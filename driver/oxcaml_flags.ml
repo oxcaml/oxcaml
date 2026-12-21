@@ -237,6 +237,7 @@ let lean_root = ref None                (* -lean-root *)
 let lean_library = ref None             (* -lean-library *)
 let lean_make_library = ref None        (* -lean-make-library *)
 let lean_modules = ref []               (* -lean-modules *)
+let lean_export_library = ref None      (* -lean-export-library *)
 let lean_deps = ref false               (* -lean-deps *)
 let lean_module = ref false             (* -lean-module *)
 

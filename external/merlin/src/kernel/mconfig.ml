@@ -931,6 +931,7 @@ let ocaml_ignored_parametrized_flags =
     "-lean-library";
     "-lean-make-library";
     "-lean-modules";
+    "-lean-export-library";
     "-cc";
     "-cclib";
     "-ccopt";

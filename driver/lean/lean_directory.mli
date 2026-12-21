@@ -28,7 +28,9 @@
 
 (** The directories that contain the units compiled from Lean's libraries: the
     Lean directory of [-lean-dir], which the driver uses as a cache, and the
-    libraries built by [-lean-make-library], which are never changed. *)
+    libraries built by [-lean-make-library], which are never changed. An export,
+    written by [-lean-export-library], contains the units of a library before
+    they are compiled. *)
 
 type error =
   | Not_owned of string
@@ -36,6 +38,7 @@ type error =
   | Missing_library of string
   | Incomplete_library of string
   | Not_a_directory of string
+  | Missing_export_file of { dir : string; unit : string; file : string }
 
 exception Error of error
 
@@ -79,3 +82,11 @@ val archive_order : search:string list -> string list -> string list
     which they were compiled. The units are visited in alphabetical order, each
     preceded by its dependencies in the order returned by
     {!Lean_records.dependencies}. *)
+
+val write_units : dir:string -> string list -> unit
+(** [write_units ~dir units] writes the file [UNITS] of the export [dir], whose
+    units are [units]. The file has one line for each unit, in the order of
+    {!archive_order}: the unit, a colon, and the units on which it depends
+    directly, each preceded by a space. The file is written last, and marks the
+    export as complete. The function fails if the exporter did not write one of
+    its files for one of the units. *)

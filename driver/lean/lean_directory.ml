@@ -34,6 +34,7 @@ type error =
   | Missing_library of string
   | Incomplete_library of string
   | Not_a_directory of string
+  | Missing_export_file of { dir : string; unit : string; file : string }
 
 exception Error of error
 
@@ -120,6 +121,37 @@ let record_library_units ~dir units =
   if changed then Lean_paths.write_lines file all;
   (all, changed)
 
+(* The file that lists the units of an export, and that is present once the
+   export is complete. *)
+let units_file = "UNITS"
+
+(* The extensions of the files that the exporter writes for each unit. *)
+let exporter_extensions = Lean_records.[ ext_lcnf; ".mli"; ext_deps; ext_main ]
+
+(* Fails unless the export [dir] has each file of the exporter for each of
+   [units]. A file of the exporter that is missing is otherwise read as an
+   empty file. *)
+let check_unit_files ~dir units =
+  List.iter
+    (fun unit ->
+      List.iter
+        (fun extension ->
+          let file = dir / (unit ^ extension) in
+          if not (Sys.file_exists file) then
+            raise (Error (Missing_export_file { dir; unit; file })))
+        exporter_extensions)
+    units
+
+let write_units ~dir units =
+  check_unit_files ~dir units;
+  let search = [ dir ] in
+  Lean_paths.write_lines (dir / units_file)
+    (List.map
+       (fun unit ->
+         String.concat " "
+           ((unit ^ ":") :: Lean_records.dependencies ~search unit))
+       (archive_order ~search units))
+
 let mark_complete dir =
   Lean_paths.write_lines (dir / complete_marker)
     [ "This Lean library is complete, and is never changed." ]
@@ -156,6 +188,11 @@ let report_error_doc ppf = function
   | Not_a_directory dir ->
       Format_doc.fprintf ppf
         "The Lean directory %s (named by -lean-dir) is not a directory" dir
+  | Missing_export_file { dir; unit; file } ->
+      Format_doc.fprintf ppf
+        "%s does not exist. It is a file of the unit %s that \
+         -lean-export-library writes to the export %s: make the export again."
+        file unit dir
 
 let () =
   Location.register_error_of_exn (function

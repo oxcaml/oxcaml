@@ -1647,6 +1647,107 @@ Two.olean" ]; then
   fi
 }
 
+# Makes the export of the modules of the test library, for the checks of the
+# commands that make a library in steps. As the library, it is made once in
+# each run of the script.
+make_test_export() {
+  if [ -f checks_lean_export.made ] && [ -f checks_lean_export/UNITS ]; then
+    return 0
+  fi
+  rm -rf checks_lean_export
+  if ! "${ocamlopt[@]}" -lean "$lean" \
+      -lean-export-library checks_lean_export \
+      -lean-modules Init.Data.Repr > make_export.log 2>&1; then
+    echo "  exporting the library checks_lean_export failed; see" \
+      "$PWD/make_export.log"
+    return 1
+  fi
+  : > checks_lean_export.made
+}
+
+# -lean-export-library writes the files of the exporter for each unit of a
+# library, and the list of the units, and compiles nothing. The files are
+# those that -lean-make-library writes for the same modules. Each line of
+# UNITS names a unit and the units on which it depends directly, which are
+# those of its .lean-deps file, and which earlier lines name. The command
+# fails as -lean-make-library does. An export is not a library.
+check_library_export() {
+  local unit expected file
+  make_test_export
+  make_test_library
+  expected=$(
+    while read -r unit; do
+      printf '%s\n' "$unit.lcnf" "$unit.lean-deps" "$unit.lean-main" \
+        "$unit.mli"
+    done < checks_lean_export/ORDER
+    printf '%s\n' MADE-BY-OCAMLOPT ORDER UNITS VERSION
+    (cd checks_lean_library && find LcnfInterface.olean LcnfExport -type f)
+  )
+  if [ "$(files_below checks_lean_export)" != "$(echo "$expected" | sort)" ]
+  then
+    echo "  $check: the files of $PWD/checks_lean_export are not the files" \
+      "of the exporter for each unit of ORDER, and the lists of units"
+    return 1
+  fi
+  for file in $expected; do
+    if ! cmp -s "checks_lean_export/$file" "checks_lean_library/$file"; then
+      echo "  $check: $file differs between $PWD/checks_lean_export and" \
+        "$PWD/checks_lean_library"
+      return 1
+    fi
+  done
+  # Each line is checked against the .lean-deps file of its unit, which
+  # lists modules. No name of a module of this library has an underscore.
+  if ! awk -v dir=checks_lean_export '
+      {
+        if ($1 !~ /^[A-Z][A-Za-z0-9_]*:$/) exit 1
+        unit = substr($1, 1, length($1) - 1)
+        expected = unit ":"
+        file = dir "/" unit ".lean-deps"
+        while ((getline line < file) > 0) {
+          if (line == "") continue
+          gsub(/\./, "__", line)
+          if (!(line in seen)) exit 1
+          expected = expected " " line
+        }
+        if ($0 != expected) exit 1
+        seen[unit] = 1
+        units++
+      }
+      END { if (units == 0) exit 1 }' checks_lean_export/UNITS \
+      || [ "$(sed 's/:.*//' checks_lean_export/UNITS | sort)" \
+        != "$(sort checks_lean_export/ORDER)" ]; then
+    echo "  $check: $PWD/checks_lean_export/UNITS does not list each unit of" \
+      "ORDER after the units of its .lean-deps file, which it names"
+    return 1
+  fi
+  rm -rf exportfull exportnone
+  mkdir exportfull
+  echo file > exportfull/file
+  fails_with "exportfull exists and is not an empty directory" \
+    "${ocamlopt[@]}" -lean "$lean" -lean-export-library exportfull \
+      -lean-modules Init.Prelude
+  fails_with "name the modules of the library with -lean-modules" \
+    "${ocamlopt[@]}" -lean "$lean" -lean-export-library exportnone
+  fails_with "-lean-export-library compiles no file given on the command" \
+    "${ocamlopt[@]}" -lean "$lean" -lean-export-library exportnone \
+      -lean-modules Init.Prelude exportfull/file.ml
+  fails_with "cannot be compiled in classic mode" \
+    "${ocamlopt[@]}" -Oclassic -lean "$lean" -lean-export-library exportnone \
+      -lean-modules Init.Prelude
+  fails_with "-lean-make-library cannot be given with -lean-export-library" \
+    "${ocamlopt[@]}" -lean "$lean" -lean-export-library exportnone \
+      -lean-make-library exportnone -lean-modules Init.Prelude
+  if [ -e exportnone ] || [ "$(ls exportfull)" != file ]; then
+    echo "  $check: a rejected -lean-export-library wrote a file"
+    return 1
+  fi
+  printf 'prelude\ndef one : Nat := 1\n' > exportfull/One.lean
+  fails_with "is not a complete Lean library" \
+    "${ocamlopt[@]}" -lean "$lean" -lean-library checks_lean_export \
+      -c exportfull/One.lean
+}
+
 # The files of a unit can be named with a lower-case first letter, as a
 # build system that names object files as dune does names them. A module
 # compiled with -o models__Shape.cmx has every file of its unit under that
@@ -4393,6 +4494,7 @@ checks=(
   unsafe_declarations lean_directory_owner entry_point_record
   string_scan_bound handwritten_interface library_make library_compile_link
   library_errors library_parallel lower_case_units manifests
+  library_export
   lean_units_in_archives lean_deps lean_version
   closed_standard_streams
   malformed_lcnf too_many_parameters stubbed_extern missing_primitive
@@ -4452,6 +4554,7 @@ if [ "$(declare -F | sed -n 's/^declare -f check_//p' | sort)" \
 fi
 
 rm -f checks_lean_library.made
+rm -f checks_lean_export.made
 failed=0
 for check in "${checks[@]}"; do
   run_check "$check"

@@ -56,14 +56,14 @@ type error =
       output : string;
     }
   | System_error of { file : string; message : string }
-  | Library_without_modules of string
-  | Library_not_empty of string
+  | Library_without_modules of { option : string; dir : string }
+  | Library_not_empty of { option : string; dir : string }
   | No_files_for_deps
   | Not_a_lean_file of string
   | Missing_file of string
   | Incompatible_options of { flag : string; other : string; why : string }
-  | Files_with_make_library of string list
-  | Modules_without_make_library
+  | Files_with_make_library of { option : string; inputs : string list }
+  | Modules_without_library
   | Module_without_library
   | Task_fibers_without_link
 
@@ -554,32 +554,45 @@ let compile ~realpath ~readlink ~symlink compilers file =
     output_prefix ^ compilers.obj_ext)
   else compile_lean ~realpath ~readlink ~symlink compilers file
 
-let make_library compilers dir =
-  let modules =
-    match !Oxcaml_flags.lean_modules with
-    | [] -> raise (Error (Library_without_modules dir))
-    | modules -> modules
-  in
+(* The checks of a command that makes a library, or the export of a library,
+   in [dir]. [option] is the option that names [dir]. *)
+let check_new_library ~option dir =
   if
     Sys.file_exists dir
     && not (Sys.is_directory dir && Array.length (Sys.readdir dir) = 0)
-  then raise (Error (Library_not_empty dir));
-  Lean_paths.check_no_manifest ("-lean-make-library " ^ dir);
-  check_supported ("-lean-make-library " ^ dir);
-  Lean_paths.check_no_colon ~what:"The Lean library" dir;
+  then raise (Error (Library_not_empty { option; dir }));
+  check_supported (option ^ " " ^ dir);
+  Lean_paths.check_no_colon ~what:"The Lean library" dir
+
+(* Exports into [dir] the modules of -lean-modules and those that they
+   import, and returns their units in the order of the exporter. The file
+   that lists the units is written last. *)
+let export_library ~option dir =
+  let modules =
+    match !Oxcaml_flags.lean_modules with
+    | [] -> raise (Error (Library_without_modules { option; dir }))
+    | modules -> modules
+  in
+  check_new_library ~option dir;
+  Lean_paths.check_no_manifest (option ^ " " ^ dir);
   let export = Lean_command.export_directory () in
   Lean_directory.claim_directory dir;
   Lean_records.check_versions ~dir ~export ~record:true;
-  List.iter Lean_paths.add_include_directory
-    (dir :: Lean_paths.runtime_include_dirs);
   Lean_command.compile_exporter_modules ~dir ~export;
   let export_what =
     Printf.sprintf "the export of the modules of the library %s from Lean" dir
   in
   Lean_command.run_exporter ~what:export_what ~path:[ dir ] ~export
     ("--closure" :: dir :: "--imports" :: modules);
-  compile_library_units compilers ~dir
-    (Lean_command.read_made ~what:export_what (dir / "ORDER"));
+  let units = Lean_command.read_made ~what:export_what (dir / "ORDER") in
+  Lean_directory.write_units ~dir units;
+  units
+
+let make_library compilers dir =
+  let units = export_library ~option:"-lean-make-library" dir in
+  List.iter Lean_paths.add_include_directory
+    (dir :: Lean_paths.runtime_include_dirs);
+  compile_library_units compilers ~dir units;
   Lean_directory.mark_complete dir
 
 let print_dependencies files =
@@ -600,19 +613,36 @@ let check_flags ~inputs =
     | [] -> ()
     | other :: _ -> raise (Error (Incompatible_options { flag; other; why }))
   in
-  (match !Oxcaml_flags.lean_make_library with
-  | Some _ -> (
-      fail_with_others "-lean-make-library" ~why:"it only builds a Lean library"
-        (given "-lean-dir" !Oxcaml_flags.lean_dir
-        @ given "-lean-library" !Oxcaml_flags.lean_library
-        @ if !Oxcaml_flags.lean_deps then [ "-lean-deps" ] else []);
-      match inputs with
-      | [] -> ()
-      | _ :: _ -> raise (Error (Files_with_make_library inputs)))
-  | None -> (
+  let flag name set = if set then [ name ] else [] in
+  let other_modes =
+    given "-lean-dir" !Oxcaml_flags.lean_dir
+    @ given "-lean-library" !Oxcaml_flags.lean_library
+    @ flag "-lean-deps" !Oxcaml_flags.lean_deps
+  in
+  let only_makes option ~why =
+    fail_with_others option ~why other_modes;
+    match inputs with
+    | [] -> ()
+    | _ :: _ -> raise (Error (Files_with_make_library { option; inputs }))
+  in
+  (match
+     (!Oxcaml_flags.lean_make_library, !Oxcaml_flags.lean_export_library)
+   with
+  | Some _, Some _ ->
+      fail_with_others "-lean-make-library"
+        ~why:
+          "the first builds a Lean library, and the second only exports its \
+           units"
+        [ "-lean-export-library" ]
+  | Some _, None ->
+      only_makes "-lean-make-library" ~why:"it only builds a Lean library"
+  | None, Some _ ->
+      only_makes "-lean-export-library"
+        ~why:"it only exports the units of a Lean library"
+  | None, None -> (
       match !Oxcaml_flags.lean_modules with
       | [] -> ()
-      | _ :: _ -> raise (Error Modules_without_make_library)));
+      | _ :: _ -> raise (Error Modules_without_library)));
   fail_with_others "-lean-library"
     ~why:
       "they are alternative ways of compiling Lean files, against a library \
@@ -631,6 +661,7 @@ let check_flags ~inputs =
      || !Clflags.make_package || !Clflags.instantiate || !Clflags.functorize
      || !Clflags.shared || !Oxcaml_flags.lean_deps
       || Option.is_some !Oxcaml_flags.lean_make_library
+      || Option.is_some !Oxcaml_flags.lean_export_library
       ||
       match !Clflags.stop_after with
       | Some pass -> Clflags.Compiler_pass.is_compilation_pass pass
@@ -647,6 +678,11 @@ let start ~realpath ~readlink ~symlink compilers ~inputs =
   if !Oxcaml_flags.lean_deps then (
     print_dependencies inputs;
     raise (Compenv.Exit_with_status 0));
+  (match !Oxcaml_flags.lean_export_library with
+  | None -> ()
+  | Some dir ->
+      ignore (export_library ~option:"-lean-export-library" dir : string list);
+      raise (Compenv.Exit_with_status 0));
   match !Oxcaml_flags.lean_make_library with
   | None -> ()
   | Some dir ->
@@ -760,17 +796,16 @@ let report_error_doc ppf = function
         output
   | System_error { file; message } ->
       Format_doc.fprintf ppf "%s: %s" file message
-  | Library_without_modules dir ->
+  | Library_without_modules { option; dir } ->
       Format_doc.fprintf ppf
-        "-lean-make-library %s: name the modules of the library with \
-         -lean-modules M1,M2,..."
-        dir
-  | Library_not_empty dir ->
+        "%s %s: name the modules of the library with -lean-modules M1,M2,..."
+        option dir
+  | Library_not_empty { option; dir } ->
       Format_doc.fprintf ppf
-        "-lean-make-library %s: %s exists and is not an empty directory. A \
-         library is made once, into a directory that does not exist yet or is \
-         empty: remove it first."
-        dir dir
+        "%s %s: %s exists and is not an empty directory. A library is made \
+         once, into a directory that does not exist yet or is empty: remove it \
+         first."
+        option dir dir
   | No_files_for_deps ->
       Format_doc.fprintf ppf
         "-lean-deps prints the imports of .lean files: give at least one."
@@ -781,15 +816,16 @@ let report_error_doc ppf = function
       Format_doc.fprintf ppf "-lean-deps: the file %s does not exist." file
   | Incompatible_options { flag; other; why } ->
       Format_doc.fprintf ppf "%s cannot be given with %s: %s." flag other why
-  | Files_with_make_library inputs ->
+  | Files_with_make_library { option; inputs } ->
       Format_doc.fprintf ppf
-        "-lean-make-library only builds a Lean library: give the files %s in a \
+        "%s compiles no file given on the command line: give the files %s in a \
          separate command."
-        (String.concat " " inputs)
-  | Modules_without_make_library ->
+        option (String.concat " " inputs)
+  | Modules_without_library ->
       Format_doc.fprintf ppf
-        "-lean-modules only applies with -lean-make-library, which builds a \
-         library of those modules."
+        "-lean-modules only applies with -lean-make-library or \
+         -lean-export-library, which build or export a library of those \
+         modules."
   | Module_without_library ->
       Format_doc.fprintf ppf
         "-lean-module only applies with -lean-library, where the outputs of a \
