@@ -282,6 +282,8 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   parameters is a cast too, in Lean's libraries and in the program:
   `def coerce {α β : Type} (h : α = β) (a : α) : β := h ▸ a` is accepted,
   and each application of `coerce` is checked as an application of `cast`.
+  The same holds for a declaration that a cast implements
+  (`@[implemented_by unsafeCast]`).
 
   When a module is compiled, every application of one of these functions
   in its definitions is examined, with the two types that Lean's
@@ -399,13 +401,14 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     accepted, and `first sorry (Shape.dot, 0)` then has any type. The same
     holds for a `match` on a proof of equality, and for the eliminator of a
     proposition that the program declares with indices, as `Eq` is.
-  - A function declared with `@[extern]`. A C function can return its
-    argument at any type. A Lean function exported with `@[export]` is
-    called through an `@[extern]` declaration of the same C name, whose
-    type can differ from that of the function wherever both are boxed.
-  - An implementation set by a metaprogram with `setImplementedBy`. The
-    attribute `@[implemented_by]` itself requires the two declarations to
-    have the same type.
+  - A declaration whose implementation has another type. The attribute
+    `@[implemented_by]` requires the two declarations to have the same
+    type, so it cannot change a type itself, but a metaprogram can call
+    `setImplementedBy` without that test. `@[extern]` has no such test: a
+    C function can return its argument at any type, and a Lean function
+    exported with `@[export]` is called through an `@[extern]`
+    declaration of the same C name, whose type can differ from that of
+    the function wherever both are boxed.
   - A cast in OxCaml code that uses a Lean module, which a declaration
     with an erased proof can provide (see D1 in `LEAN-KNOWN-ISSUES.md`).
 

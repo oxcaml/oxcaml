@@ -6172,10 +6172,12 @@ END
 # declaration and the option that accepts the cast. The first two programs
 # cast a Shape to a Paint, and an array of the one to an array of the other,
 # and take the constructor index. The other forms are the ways in which Lean
-# changes the type of a value without a check: unsafeCast, also without its
-# argument, and a cast by a proof of equality that is an axiom, sorry or
-# lcProof, also through a definition that only applies such a cast to its
-# parameter. Lean itself rejects a cast between two unboxed scalars, so the
+# changes the type of a value without a check:
+# - unsafeCast, also without its argument;
+# - a cast by a proof of equality that is an axiom, sorry or lcProof;
+# - a definition that only applies such a cast to its parameter;
+# - a declaration that a cast implements.
+# Lean itself rejects a cast between two unboxed scalars, so the
 # floating-point number is in an option. A parameter of a structure that is
 # a value can select the type of a field, so Entry true and Entry false
 # differ. A reference and a promise contain a pointer of an opaque type, and
@@ -6213,6 +6215,8 @@ structure Entry (mode : Bool) where
   item : Pick mode
   count : Nat
 axiom paintIsShape : Paint = Shape
+@[implemented_by unsafeCast]
+unsafe opaque reinterpret.{u, v} {α : Sort u} {β : Sort v} (a : α) : β
 abbrev Key := Quot (@Eq Shape)
 axiom keyIsPaint : Key = Paint
 def coerce {α β : Type} (h : α = β) (a : α) : β := h ▸ a
@@ -6266,6 +6270,7 @@ unsafe def g (x : IO.Promise Shape) : IO.Promise Paint := unsafeCast x
 def g (s : Shape) : Paint := Eq.ndrec_symm (motive := id) s paintIsShape
 def g (s : Shape) : Paint := coerce sorry s
 def g (x : Key) : Paint := cast keyIsPaint x
+unsafe def g (s : Shape) : Paint := reinterpret s
 END
   while IFS= read -r form; do
     module=$((module + 1))
@@ -6282,6 +6287,7 @@ unsafe def g {α β : Type} (a : α) : β := unsafeCast a
 unsafe def g {α : Type} (xs : Array α) : Array Nat := unsafeCast xs
 unsafe def g (x : Pick b) : Pick c := unsafeCast x
 unsafe def g (x : Entry b) : Entry c := unsafeCast x
+unsafe def g {α β : Type} (a : α) : β := reinterpret a
 END
   cat castprelude - > Castforged.lean <<'END'
 inductive Shape._impl where

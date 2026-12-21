@@ -289,14 +289,19 @@ parameters of the definition, as in
 
     def coerce {α β : Type} (h : α = β) (a : α) : β := h ▸ a
 
-An application of such a definition is then checked as an application of
-the cast. `fuel` bounds the number of definitions that are unfolded. -/
+A declaration that such a constant implements (`@[implemented_by]`) is a
+cast too. An application of such a declaration is then checked as an
+application of the cast. `fuel` bounds the number of declarations that are
+followed. -/
 def castFnOf (env : Environment) (n : Name) (fuel : Nat := 8) :
     Option CastFn :=
   match castFns.lookup n, fuel with
   | some fn, _ => some fn
   | none, 0 => none
   | none, fuel + 1 => do
+    -- The implementation has the type of the declaration.
+    if let some impl := Compiler.getImplementedBy? env n then
+      if let some fn := castFnOf env impl fuel then return fn
     let info ← env.find? n
     -- The value of a theorem is a proof.
     if info matches .thmInfo _ then failure
