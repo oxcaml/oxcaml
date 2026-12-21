@@ -222,7 +222,13 @@ code supplies is a function that OxCaml code calls. It is also the case of
 `Box (Fin 3)`, which is `Lean_value.t`, where `Box α` has the field
 `item : α`. The interface still declares the structure. The declaration is
 private where the field contains the type of a pure function, as for any
-type with such a field.
+type with such a field. The type of a value names that declaration in one
+case only: where the field is an action for the arguments given. With
+`structure Callback (α : Type) where run : Nat → α`, a
+`Callback (BaseIO Nat)` is `(unit -> Lean_types.Nat.t) callback`. OxCaml
+code cannot build a value of the private type, so it calls a Lean function
+that builds one, such as
+`def mkCallback (f : Nat → BaseIO Nat) : Callback (BaseIO Nat) := ⟨f⟩`.
 
 A field of such a type that Lean stores unboxed has the unboxed type of the
 number, and its type is private (see "Fields"). The structure is abstract

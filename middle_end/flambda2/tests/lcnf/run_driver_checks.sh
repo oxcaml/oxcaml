@@ -5785,7 +5785,9 @@ END
 # [Lean_value.t], as for a class with one method, the structure is the type
 # of the field in the type of a value. OxCaml code then names a conversion
 # to supply it, its declaration is private, and an abstract type applied to
-# it is [Lean_value.t].
+# it is [Lean_value.t]. The type of a value names the private declaration
+# where the field is an action for the arguments given. OxCaml code then
+# obtains the value from a Lean function.
 # The translation of such structures nested in each other takes a time
 # that is proportional to the depth.
 check_structures_with_one_field() {
@@ -5860,6 +5862,13 @@ def describeAll {α : Type} [Describe α] (l : List α) : String :=
   ", ".intercalate (l.map Describe.describe)
 
 def describeNat : Describe Nat := ⟨fun n => s!"#{n}"⟩
+
+structure Callback (α : Type) where
+  run : Nat → α
+
+def mkCallback (f : Nat → BaseIO Nat) : Callback (BaseIO Nat) := ⟨f⟩
+
+def Callback.call (c : Callback (BaseIO Nat)) : BaseIO Nat := c.run 41
 
 def describeKey : Key (Describe Nat) := ⟨0⟩
 
@@ -5949,6 +5958,8 @@ let () =
   print_endline
     (O.describe_all () (Lean_value.unchecked_pure string_of_int) [1; 2]);
   print_endline (O.describe_nat (nat 7));
+  print_endline
+    (show (O.callback_call (O.mk_callback (fun n () -> succ n)) ()));
   print_endline (show (O.apply_box (Lean_value.unchecked_pure succ) (nat 5)));
   print_endline (show (O.box_fin (Lean_value.unchecked O.boxed_fin)));
   Printf.printf "%d\n"
@@ -5966,7 +5977,7 @@ END
   compile -c Onefield.lean Onefielduser.lean
   link Onefield.cmx Onefielduser.cmx onefield_client.ml -o onefield.exe
   runs onefield.exe 0 'London\nAccounts\nAccounts\nSales!\nHome!\n3\n2.5\n8\n'\
-'boxed\n2.5\n2.5\nwrapped\n4\n1, 2\n#7\n6\n2\n0\n-2\nreading 254 9\n2\n'
+'boxed\n2.5\n2.5\nwrapped\n4\n1, 2\n#7\n42\n6\n2\n0\n-2\nreading 254 9\n2\n'
   while IFS='|' read -r kind use; do
     { cat onefield_values.ml; echo "let _ = $use"; } > onefield_ill_typed.ml
     fails_with "$(error_text "$kind")" \
@@ -5986,6 +5997,7 @@ type|O.box_get () "boxed"
 type|O.wrap_length "four"
 type|O.describe_all () string_of_int [1; 2]
 private|{ O.describe = string_of_int }
+private|O.callback_call { O.run = (fun n () -> succ n) } ()
 type|(O.describe_key : (Lean_types.Nat.t -> string) O.key)
 type|O.apply_box succ (nat 5)
 type|O.apply_box (O.box_get () { O.item = { O.item = succ } }) (nat 5)

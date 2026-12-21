@@ -1048,9 +1048,12 @@ The structure is declared with its field only if OxCaml code may build it
 from that field (see `keepsParams`), in which case it has no other field.
 Where the type of the field contains the type of a pure function, as for a
 class with one method, the declaration is private, as for any type that has
-such a field (see `declareTypes`). The types of values do not name that
-declaration: there the structure is the type of its field (see
-`constTy`). -/
+such a field (see `dataFields`). The type of a value is then the type of
+the field (see `constTy`). It only names the declaration where the field is
+not the type of a pure function for the arguments given: `Callback α` with
+the field `run : Nat → α` is named at `Callback (BaseIO Nat)`, whose field
+is an action. OxCaml code obtains a value of that type from a Lean
+function, since it cannot build a value of a private type. -/
 def trivialFields (info : InductiveVal) (trivial : TrivialStructureInfo) :
     TyM (Option (Array (ConstructorVal × Array Ty) × Bool)) := do
   let some field ← keepsParams info.name info trivial | return none
