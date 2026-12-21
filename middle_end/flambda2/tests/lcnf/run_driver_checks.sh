@@ -6434,6 +6434,11 @@ structure Reader where
 unsafe def readsImpl (xs : Array Reader) : Array ((b : Bool) → Pick b) :=
   unsafeCast xs
 
+/- A function that computes one type for two arguments, with a proof. -/
+def sameResult (F : Type → Type) (h : F Nat = F String) (x : F Nat) :
+    F String :=
+  cast h x
+
 /- A quotient is the value that it contains. -/
 unsafe def keyShapeImpl (key : Key) : Shape := unsafeCast key
 @[implemented_by keyShapeImpl] def keyShape (key : Key) : Shape :=
@@ -6481,6 +6486,7 @@ def main (args : List String) : IO Unit := do
   IO.println (mapInPlace Shape.name xs)
   IO.println (mapInPlace String.length (mapInPlace Shape.name xs))
   IO.println (keyShape (Quot.mk _ xs[3]!)).name
+  IO.println (sameResult (fun _ => Nat) rfl 123)
   let t := Tree.ofList [1, 2, args.length + 3]
   IO.println s!"{t.size} {t.sum} {t.ctorIdx} {Tree.leaf.ctorIdx}"
 END
@@ -6488,7 +6494,7 @@ END
   link Castsafe.cmx -o castsafe.exe
   names='#[dot, circle 3, square, rect 3 4]\n'
   expected="$names#[0, 1, 2, 3]\n$names(some (circle 3))\nfalse\n"
-  runs castsafe.exe 0 "$expected$names#[3, 8, 6, 8]\nrect 3 4\n3 6 1 0\n"
+  runs castsafe.exe 0 "$expected$names#[3, 8, 6, 8]\nrect 3 4\n123\n3 6 1 0\n"
 }
 
 # The module of Lean's libraries that implements big numbers for Lean's own

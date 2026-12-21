@@ -115,7 +115,10 @@ partial def Rep.compare : Rep → Rep → Verdict
     else if fs.size != gs.size then .unknown
     else (compareArgs as bs).and (compareArgs fs gs)
   | .unknown f as, .unknown g bs =>
-    if f != g || as.size != bs.size then .unknown else compareArgs as bs
+    -- A function that computes a type can give the same type for two
+    -- different arguments.
+    if f == g && as.size == bs.size && compareArgs as bs == .same then .same
+    else .unknown
   | .unknown .., _ | _, .unknown .. => .unknown
   | _, _ => .differ
 where
