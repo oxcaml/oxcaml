@@ -245,6 +245,10 @@ code where `emitC` does, and the final environment where `emitC` does.
 - `[never_extract]`: Lean reads it when it moves closed terms out of a
   declaration, and `emitC` does not. The closed terms stored for the
   module have its effect: see `useClosedTerms`.
+- `[tagged_return]`: Lean reads it when it lowers the marked declaration,
+  and `emitC` uses the stored signature. The exporter lowers the
+  declaration again, and rejects one whose result the attribute has
+  changed since (see `lower`).
 -/
 
 /-- Whether the code that Lean stored for the declaration `n` computes the
@@ -327,13 +331,23 @@ def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
     let ds ← ds.mapM fun (d : Decl .impure) => do
       let some sig ← getImpureSignature? d.name
         | throwError "Lean stored no signature for {d.name}"
-      let sameTypes := sig.params.size == d.params.size && sig.type == d.type
+      let sameParams := sig.params.size == d.params.size
         && (sig.params.zip d.params).all fun (p, q) => p.type == q.type
-      if !sameTypes then
-        throwError "the signature that Lean stored for {d.name} is not that \
-          of the code that Lean stored for it: the signature has the \
-          parameters {sig.params.map (·.type)} and the result {sig.type}, \
-          and the code {d.params.map (·.type)} and {d.type}"
+      -- `toImpure` reads one attribute of the declaration that it lowers,
+      -- `[tagged_return]`, which makes the result `tagged`.
+      if sameParams && sig.type != d.type && d.type == ImpureType.tagged then
+        throwError "the attribute [tagged_return] was added after the \
+          declaration of {d.name}. Lean stored the declaration with a \
+          result of type {sig.type}, which a program that it builds uses. \
+          Give the attribute in the declaration."
+      if !sameParams then
+        throwError "the signature that Lean stored for {d.name} has the \
+          parameters {sig.params.map (·.type)}, and the code that Lean \
+          stored for it has the parameters {d.params.map (·.type)}"
+      if sig.type != d.type then
+        throwError "the signature that Lean stored for {d.name} has a \
+          result of type {sig.type}, and the code that Lean stored for it \
+          has a result of type {d.type}"
       let params := Array.zipWith
         (fun (p q : Param .impure) => { p with borrow := q.borrow })
         d.params sig.params

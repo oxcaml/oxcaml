@@ -4419,6 +4419,15 @@ END
   fails_with "declaration start: the attribute [extern] was added after \
 the declaration, which was external already" \
     "${ocamlopt[@]}" "${flags[@]}" -c Initextern.lean
+  # Lean stored the signature of the declaration before the attribute, and
+  # prints 5.
+  cat > Latetagged.lean <<'END'
+@[extern "lean_nat_add"] opaque sum : Nat → Nat → Nat
+attribute [tagged_return] sum
+def main : IO Unit := IO.println (sum 2 3)
+END
+  fails_with "the attribute [tagged_return] was added after the \
+declaration of sum" "${ocamlopt[@]}" "${flags[@]}" -c Latetagged.lean
 }
 
 # A module imported with [meta import] is needed only to compile the

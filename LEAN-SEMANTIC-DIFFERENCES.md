@@ -486,7 +486,8 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   marked `[extern]` in this way is rejected: Lean calls the external
   function, but has stored the declaration as it was before, with its
   code, with the external function of an earlier `[extern]`, or with its
-  initialiser. A declaration is also rejected if Lean moved a constant
+  initialiser. A declaration that is marked `[tagged_return]` in this way
+  is rejected too. A declaration is also rejected if Lean moved a constant
   subterm out of it and the compiler does not find that subterm in the
   code that Lean stored (no program is known to cause this). A function
   marked `[never_extract]` after a declaration that calls it does not
