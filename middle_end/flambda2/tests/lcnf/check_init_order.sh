@@ -26,12 +26,14 @@
 # FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 # DEALINGS IN THE SOFTWARE.
 
-# Compares the order in which the exporter puts the initialisers of each
-# module of Lean's libraries with the order in which a program built by Lean
-# runs them. Lean does not store that order, and the exporter derives it
-# from what Lean stores (see lean/tools/LcnfExport/InitOrder.lean). The
-# reference is the C code that Lean generated for the module, in which the
-# initialisation function of the module calls the initialisers in order.
+# Compares the initialisers that the exporter gives each module of Lean's
+# libraries, and their order, with those that a program built by Lean runs.
+# Lean does not store that order, and the exporter derives it from what Lean
+# stores (see lean/tools/LcnfExport/InitOrder.lean). The reference is the C
+# code that Lean generated for the module, in which the initialisation
+# function of the module calls the initialisers in order. The table of
+# lean/tools/LcnfExport/InitOrderExceptions.lean is checked too: each of its
+# entries must be needed.
 #
 # The C code is that of a build of Lean from source, in
 # LEAN_BUILD_DIR/lib/temp (for example build/release/stage1 of a checkout of
@@ -41,11 +43,20 @@
 # lean/tools/LcnfExport/InitOrderExceptions.lean from what it reports:
 #
 #   REJECTED MODULE: MESSAGE   the exporter rejects the module. If the
-#       cause is a pair of initialisers that only their positions order,
-#       check the module by adding it to the table, and keep the entry if
-#       the check then passes.
+#       cause is that the module has initialisers of both attributes, check
+#       the module by adding it to the table, and keep the entry if the
+#       check then passes.
 #   ORDER MODULE: ...          the order of the exporter is not that of the
 #       C code. An entry of the table for the module is wrong.
+#   ONLY EXPORTER MODULE: F    the exporter runs the initialiser F, and the
+#       C code does not.
+#   ONLY LEAN MODULE: F        the C code runs the initialiser F, and the
+#       exporter does not. An action marked meta, which the exporter leaves
+#       out, is not reported.
+#   UNNEEDED MODULE            the table lists the module, which the
+#       exporter does not reject without the entry.
+#   UNKNOWN MODULE             the table lists a module that Init, Std and
+#       Lean do not import.
 #   NO C CODE MODULE           the build has no C file for the module.
 #
 # The modules are those that Init, Std and Lean import. Finding fewer than
@@ -114,6 +125,9 @@ def main (args : List String) : IO UInt32 := do
   let mut problems := 0
   let names := env.header.moduleNames
   for modName in names, modIdx in [0:names.size] do
+    let entries := regularInitAttr.ext.getModuleEntries env modIdx
+      ++ builtinInitAttr.ext.getModuleEntries env modIdx
+    if entries.isEmpty then continue
     let order? ← (LcnfExport.initialisers modIdx |>.run' context
       { env }).toBaseIO
     match order? with
@@ -121,26 +135,48 @@ def main (args : List String) : IO UInt32 := do
       problems := problems + 1
       IO.println s!"REJECTED {modName}: {← e.toMessageData.toString}"
     | .ok order =>
-      if order.isEmpty then continue
       withInitialisers := withInitialisers + 1
       -- The C function that runs an initialiser: the action, or the
       -- function that computes the constant.
+      let function (n f : Name) := (if f.isAnonymous then n else f).mangle "l_"
       let expected := order.map fun (n, isAction) =>
-        let function :=
-          if isAction then n else (getInitFnNameFor? env n).getD n
-        function.mangle "l_"
+        function n (if isAction then .anonymous else
+          (getInitFnNameFor? env n).getD n)
+      let all := entries.map fun (n, f) => function n f
+      let left := entries.filterMap fun (n, f) =>
+        if f.isAnonymous && isMarkedMeta env n then some (function n f)
+        else none
       let file := modName.components.foldl (init := build ++ "/lib/temp")
         fun path component => s!"{path}/{component}"
       let text? ← (IO.FS.readFile s!"{file}.c").toBaseIO
       let .ok text := text?
         | problems := problems + 1
           IO.println s!"NO C CODE {modName}"
-      for calls in initCalls text do
+      let functions := initCalls text
+      let called := functions.flatten
+      for calls in functions do
         let calls := calls.filter expected.contains
         if calls != expected.filter calls.contains then
           problems := problems + 1
           IO.println s!"ORDER {modName}: Lean runs {calls}; the exporter \
             gives {expected.filter calls.contains}"
+      for f in expected do
+        if !called.contains f then
+          problems := problems + 1
+          IO.println s!"ONLY EXPORTER {modName}: {f}"
+      for f in called do
+        if all.contains f && !expected.contains f && !left.contains f then
+          problems := problems + 1
+          IO.println s!"ONLY LEAN {modName}: {f}"
+  for (modName, _) in LcnfExport.initOrderExceptions do
+    let some modIdx := env.getModuleIdx? modName
+      | problems := problems + 1
+        IO.println s!"UNKNOWN {modName}"
+    let order? ← (LcnfExport.initialisers modIdx (useExceptions := false)
+      |>.run' context { env }).toBaseIO
+    if order? matches .ok _ then
+      problems := problems + 1
+      IO.println s!"UNNEEDED {modName}"
   IO.println s!"{withInitialisers} modules with initialisers, {problems} \
     problems"
   if withInitialisers < 300 then
