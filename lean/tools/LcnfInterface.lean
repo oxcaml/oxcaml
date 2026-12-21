@@ -639,12 +639,22 @@ def scalarTy (type : Expr) : Ty :=
   | .const ``Float32 _ => .con "float32_u" []
   | _ => .con "int#" []
 
-/-- Whether a type is `int#`, the type of an unboxed field that contains a
-`Bool`, a `Char`, an enumeration or an integer of at most 32 bits (see
-`scalarTy`). Such a field contains fewer numbers than `int#` has. -/
-def Ty.isSmallScalar : Ty → Bool
-  | .con "int#" [] => true
-  | _ => false
+/-- Whether the numbers that OxCaml code can store in an unboxed field of
+the type `storage` (see `scalarTy`) are the values of the Lean type of the
+field, of which `ty` is the translation. This is the case where the Lean
+type is that of the stored number: `UInt64`, `USize`, `Float` or `Float32`.
+It is not the case for `int#`, which has more numbers than a `Bool`, a
+`Char`, an enumeration or an integer of at most 32 bits. It is not the case
+either where Lean represents a structure by a number. Such a structure can
+have a proof about the number or a private constructor, and its translation
+is not a number. -/
+def Ty.isUnboxed (storage ty : Ty) : Bool :=
+  match storage, ty with
+  | .con "int64_u" [], .con "int64" [] => true
+  | .con "nativeint_u" [], .con "nativeint" [] => true
+  | .unboxedFloat, .con "float" [] => true
+  | .con "float32_u" [], .con "float32" [] => true
+  | _, _ => false
 
 /-- Records that the translation dropped `e`, which is part of a Lean type,
 or turned it into `Lean_value.t`. The type variables in scope that occur in
@@ -887,9 +897,14 @@ partial def trivialEntry (c : Name) (info : InductiveVal)
 
 /-- The fields of the blocks of a constructor, in order: the pointers, then the
 word-sized scalars, then the other scalars in order of offset (see
-`make_block` in lcnf_to_flambda.ml). -/
+`make_block` in lcnf_to_flambda.ml). A field that Lean stores unboxed has
+the type of its storage, whatever its Lean type. The second component of
+the result is whether OxCaml code may store any number of that type in
+every such field (see `Ty.isUnboxed`). The type of the storage replaces the
+Lean type of the field, so the type variables that occur in the latter are
+lost. -/
 partial def ctorFields (ctor : ConstructorVal) (entry : TypeEntry) :
-    TyM (Array Ty) := do
+    TyM (Array Ty × Bool) := do
   let layout ← getCtorLayout ctor.name
   let arity := ctor.numParams + ctor.numFields
   Meta.forallBoundedTelescope ctor.type (some arity) fun xs _ => do
@@ -897,27 +912,37 @@ partial def ctorFields (ctor : ConstructorVal) (entry : TypeEntry) :
     let mut objects := #[]
     let mut usizes := #[]
     let mut scalars := #[]
+    let mut writable := true
     for i in [0:ctor.numFields] do
       let some x := xs[ctor.numParams + i]? | continue
+      let type ← Meta.inferType x
       let ty ←
         withReader (fun c => { c with vars, bind := false, expand := true })
-          (toTy (← Meta.inferType x))
+          (toTy type)
       let ty := if ty.isErased then .obj else ty
+      let unboxed (storage : Ty) : TyM Bool := do
+        withReader (fun c => { c with vars }) (lose type)
+        return storage.isUnboxed ty
       match layout.fieldInfo[i]? with
       | some (.object index _) => objects := objects.push (index, ty)
       | some (.usize index) =>
-        usizes := usizes.push (index, .con "nativeint_u" [])
+        let storage := .con "nativeint_u" []
+        usizes := usizes.push (index, storage)
+        writable := (← unboxed storage) && writable
       | some (.scalar _ offset type) =>
-        scalars := scalars.push (offset, scalarTy type)
+        let storage := scalarTy type
+        scalars := scalars.push (offset, storage)
+        writable := (← unboxed storage) && writable
       | _ => pure ()
     let sorted (fields : Array (Nat × Ty)) :=
       fields.qsort (·.1 < ·.1) |>.map (·.2)
-    return sorted objects ++ sorted usizes ++ sorted scalars
+    return (sorted objects ++ sorted usizes ++ sorted scalars, writable)
 
 end
 
-/-- The fields of the constructors of a type of the module (see
-`ctorFields`), or `none` if the type is declared abstract. A type with
+/-- The fields of the constructors of a type of the module, and whether
+OxCaml code may build its values as well as read them (see `ctorFields`),
+or `none` if the type is declared abstract. A type with
 computed fields is abstract, since OxCaml code can only pass its values
 around. So is a type whose values OxCaml code may not build (see
 `isConstructible`), and a type that has a field whose type contains
@@ -927,20 +952,23 @@ their types do not mention one of the parameters, or lose one (see `lose`).
 A client could otherwise build a value of the type, from the fields of
 another one, with a type parameter that the value does not have. -/
 def dataFields (info : InductiveVal) (entry : TypeEntry) :
-    TyM (Option (Array (ConstructorVal × Array Ty))) := do
+    TyM (Option (Array (ConstructorVal × Array Ty) × Bool)) := do
   let env ← getEnv
   if hasComputedFields env info.name then return none
   unless ← isConstructible info do return none
-  let (ctors, lost) ← withLost do
+  let ((ctors, writable), lost) ← withLost do
     let mut ctors := #[]
+    let mut writable := true
     for c in info.ctors do
       let some (.ctorInfo ctor) := env.find? c | continue
-      ctors := ctors.push (ctor, ← ctorFields ctor entry)
-    return ctors
+      let (tys, all) ← ctorFields ctor entry
+      ctors := ctors.push (ctor, tys)
+      writable := writable && all
+    return (ctors, writable)
   let kept := !(ctors.any fun (_, tys) => tys.any (·.hasObj))
     && entry.vars.all fun v =>
       !lost.contains v && ctors.any fun (_, tys) => tys.any (·.hasVar v)
-  return if kept then some ctors else none
+  return if kept then some (ctors, writable) else none
 
 /-- Whether a type with the given constructors is declared as a record. A
 structure whose fields are all floats is not, since OxCaml would store a
@@ -1007,14 +1035,15 @@ def declareTypes (modIdx : ModuleIdx) : TyM Unit := do
     let decl ←
       match ← dataFields info entry with
       | none => pure lhs
-      | some ctors =>
-        -- OxCaml code could store any number in a field of type `int#`,
-        -- and a function that is not pure in a field whose type is that of
-        -- a pure function. A type that has such a field is therefore
-        -- private: OxCaml code reads its values, and only Lean code builds
-        -- them. Its fields are printed as Lean code supplies them.
-        let readOnly := ctors.any fun (_, tys) =>
-          tys.any fun ty => ty.isSmallScalar || ty.hasPure
+      | some (ctors, writable) =>
+        -- OxCaml code could store, in an unboxed field, a number that is
+        -- not a value of the Lean type of the field, and a function that is
+        -- not pure in a field whose type is that of a pure function. A
+        -- type that has such a field is therefore private: OxCaml code
+        -- reads its values, and only Lean code builds them. Its fields are
+        -- printed as Lean code supplies them.
+        let readOnly :=
+          !writable || ctors.any fun (_, tys) => tys.any (·.hasPure)
         let lhs := if readOnly then s!"{lhs} = private" else s!"{lhs} ="
         if isRecord env info ctors then
           pure s!"{lhs}{← recordBody info ctors[0]!.1 ctors[0]!.2}"

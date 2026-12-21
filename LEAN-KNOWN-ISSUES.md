@@ -26,7 +26,11 @@ the inputs of the compiler.
   - A type whose parameters are all types is abstract if it has a field
     that is a proof, a type or a proposition, a private constructor, or a
     field whose type contains `Lean_value.t`.
-  - A type that has a field of type `int#` is private (see D3).
+  - A type that has an unboxed field is private, unless each such field
+    is a `Float`, a `Float32`, a `UInt64` or a `USize` in Lean. A field of
+    type `int#` has more values than the Lean type (see D3). A field whose
+    Lean type is a structure that Lean represents by a number has the
+    unboxed type of the number, and the structure can have an invariant.
   - An integer of at most 32 bits has an abstract type of `Lean_types`,
     whose conversion from `int` checks the range (see D3).
   - `Decidable p` is `Lean_value.t`, since Lean code that receives `true`

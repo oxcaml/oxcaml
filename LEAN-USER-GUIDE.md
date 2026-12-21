@@ -177,6 +177,16 @@ values and matches on its constructors, and obtains the values from Lean
 functions. A field of type `Int8`, `Int16` or `Int32` contains the unsigned
 number with the same bits: 255 for the `Int8` -1.
 
+Lean also stores a field unboxed where its type is a structure that Lean
+represents by one of these numbers, such as
+`structure Amount where cents : UInt64; positive : cents > 0`. The field
+has the unboxed type of the number (`int64_u` for an `Amount`), whatever
+the OxCaml type of the structure. A type that has such a field is private
+as well: the structure can have an invariant or a private constructor, and
+OxCaml code could store a number that is not one of its values. A type is
+therefore not private only if each of its unboxed fields is a `Float`, a
+`Float32`, a `UInt64` or a `USize` in Lean.
+
 **Names.** When several declarations of a module would have the same
 OxCaml name, the declaration whose Lean name is spelt as that OxCaml name
 keeps it, if there is one. Each of the others is named with that name,
@@ -225,13 +235,16 @@ code can build only where every such value is a value of the Lean type.
   type from Lean functions and passes them back. Lean's projections are not
   exported, so to read a field it calls a Lean function that returns the
   field.
-- A type that has a field of type `int#` is private (see "Fields"). So
-  is a type that has a field whose type contains the type of a pure
-  function, such as `structure Handler where run : Nat → Nat`: OxCaml
-  code could otherwise store a function that is not pure (see "Values that
-  OxCaml code supplies"). OxCaml code reads such a field and calls the
-  function. A field that is an action, such as `run : Nat → IO Unit`, does
-  not make its type private.
+- A type that has an unboxed field is private, unless each such field is a
+  `Float`, a `Float32`, a `UInt64` or a `USize` in Lean (see "Fields").
+  This holds whatever the Lean type of the field: a `Decidable p` that Lean
+  stores as a `Bool` is read as an `int#`. So is a type that has a field
+  whose type contains the type of a pure function, such as
+  `structure Handler where run : Nat → Nat`: OxCaml code could otherwise
+  store a function that is not pure (see "Values that OxCaml code
+  supplies"). OxCaml code reads such a field and calls the function. A
+  field that is an action, such as `run : Nat → IO Unit`, does not make its
+  type private.
 - `Decidable p` is `Lean_value.t`, not `bool`: Lean code that receives
   `true` relies on `p`.
 - A declaration that takes a proof has no value in the interface, whether

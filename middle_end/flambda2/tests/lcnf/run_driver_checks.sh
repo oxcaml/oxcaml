@@ -5511,6 +5511,140 @@ END
   done
 }
 
+# A field that Lean stores unboxed has the type of its storage, also where
+# its Lean type is a structure that Lean represents by a number. Such a
+# structure can have a proof about the number, or a private constructor.
+# OxCaml code could store a number that is not a value of the structure, so
+# a type that has such a field is private: OxCaml code reads its values and
+# matches on them, and only Lean code builds them. A type parameter that
+# occurs only in the Lean type of such a field is lost, so the type is then
+# abstract.
+check_unboxed_fields_of_structures() {
+  local kind use
+  cat > Unboxedfields.lean <<'END'
+structure Amount where
+  cents : UInt64
+  positive : cents > 0
+
+structure Payment where
+  payee : String
+  amount : Amount
+
+def Payment.isPositive (p : Payment) : Bool := p.amount.cents > 0
+
+def payment : Payment := ⟨"store", ⟨5, by decide⟩⟩
+
+structure Idx where
+  i : USize
+  h : i.toNat < 4
+
+def Idx.ofNat (n : Nat) : Idx :=
+  if h : (USize.ofNat (n % 4)).toNat < 4 then ⟨USize.ofNat (n % 4), h⟩
+  else ⟨0, by decide⟩
+
+structure Slot where
+  idx : Idx
+  name : String
+
+def table : Array String := #["a", "b", "c", "d"]
+
+def Slot.get (s : Slot) : String :=
+  s.name ++ "=" ++
+    table[s.idx.i.toNat]'(by have := s.idx.h; simp [table]; omega)
+
+def slot : Slot := ⟨Idx.ofNat 2, "two"⟩
+
+structure Token where
+  private mk ::
+  id : UInt64
+
+def Token.issue (n : Nat) : Token := ⟨2 * n.toUInt64⟩
+
+structure Prob where
+  private mk ::
+  p : Float
+
+def Prob.ofFloat (x : Float) : Prob :=
+  ⟨if x < 0.0 then 0.0 else if x > 1.0 then 1.0 else x⟩
+
+inductive Event where
+  | none
+  | signed (by_ : Token) (what : String)
+  | likely (p : Prob) (what : String)
+
+def Event.show : Event → String
+  | .none => "none"
+  | .signed t what => s!"{what}: signed by token {t.id}"
+  | .likely p what => s!"{what}: probability {p.p}"
+
+def event : Event := .signed (Token.issue 21) "deploy"
+
+def likely : Event := .likely (Prob.ofFloat 0.25) "rain"
+
+structure Stamp (α : Type) where
+  private mk ::
+  time : UInt64
+
+structure Stamped (α : Type) where
+  item : α
+  stamp : Stamp α
+
+def stamped : Stamped String := ⟨"item", ⟨3⟩⟩
+
+def Stamped.time {α : Type} (s : Stamped α) : UInt64 := s.stamp.time
+END
+  cat > unboxedfields_values.ml <<'END'
+module U = Unboxedfields
+
+external box_int64 : int64_u -> int64 = "%box_int64"
+
+external box_nativeint : nativeint_u -> nativeint = "%box_nativeint"
+
+external box_float : float# -> float = "%box_float"
+END
+  cat unboxedfields_values.ml - > unboxedfields_client.ml <<'END'
+
+let () =
+  Lean_program.start ();
+  let p = U.payment in
+  Printf.printf "%s %Ld %b\n" p.payee (box_int64 p.amount)
+    (U.payment_is_positive p);
+  Printf.printf "%s %nd\n" (U.slot_get U.slot) (box_nativeint U.slot.idx);
+  (match U.event with
+   | U.Signed (what, token) -> Printf.printf "%s %Ld\n" what (box_int64 token)
+   | U.Likely _ | U.None -> ());
+  (match U.likely with
+   | U.Likely (what, p) -> Printf.printf "%s %g\n" what (box_float p)
+   | U.Signed _ | U.None -> ());
+  print_endline (U.event_show U.event);
+  Printf.printf "%Ld\n" (U.stamped_time () U.stamped)
+END
+  compile -c Unboxedfields.lean
+  link Unboxedfields.cmx unboxedfields_client.ml -o unboxedfields.exe
+  runs unboxedfields.exe 0 'store 5 true\ntwo=c 2\ndeploy 42\nrain 0.25\n'\
+'deploy: signed by token 42\n3\n'
+  while IFS='|' read -r kind use; do
+    { cat unboxedfields_values.ml; echo "let _ = $use"; } \
+      > unboxedfields_ill_typed.ml
+    fails_with "$(error_text "$kind")" \
+      "${ocamlopt[@]}" "${flags[@]}" -c unboxedfields_ill_typed.ml
+  done <<'END'
+private|{ U.payee = "store"; amount = #0L }
+private|{ U.name = "forged"; idx = #100_000_000n }
+private|{ U.slot with name = "renamed" }
+private|U.Signed ("deploy", #1L)
+private|U.Likely ("rain", #7.0)
+field|U.stamped.item
+END
+  for use in amount idx token prob "'a stamp" "'a stamped"; do
+    if ! grep -q -x -E "(type|and) $use" ../_lean/Unboxedfields.mli; then
+      echo "  $check: in ../_lean/Unboxedfields.mli, the type $use is not" \
+        "abstract"
+      return 1
+    fi
+  done
+}
+
 # An error that Lean raises while the exporter examines the parameters of a
 # type names the module and the type. Lean raises such an error, which
 # carries no position, when a reduction exceeds one of its limits.
@@ -5604,7 +5738,7 @@ checks=(
   options_that_do_not_apply backend_flags_of_command_line lcnf_without_runtime
   installed_licence needed_units runtime_of_link ordinary_link
   queued_reader_at_the_end
-  reduction_limit_in_type_parameters
+  unboxed_fields_of_structures reduction_limit_in_type_parameters
   erased_value_parameters hidden_types_in_interfaces minor_heap_at_link
 )
 
