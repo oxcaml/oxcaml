@@ -4987,7 +4987,8 @@ check_failed_elaboration() {
 # compiled under a compiler option that changes its code, an index of a
 # value that the program cast from another inductive type, and code that
 # Lean compiled once for the indices of two types where the rerun cannot
-# replace it: the rerun keeps a parameter that Lean's code has removed.
+# replace it: the rerun makes a call that Lean's code has removed, or keeps
+# a parameter that Lean's code has removed.
 # Mergedindices.lean has the merged code that the exporter does compile.
 check_untyped_ctoridx() {
   cat > Indexvariable.lean <<'END'
@@ -5030,6 +5031,25 @@ unsafe def asFlagImpl (m : Mixed) : Flag := unsafeCast m
 END
   fails_with "of a value of type Mixed as that of a value of type Flag" \
     "${ocamlopt[@]}" "${flags[@]}" -c Indexcast.lean
+  cat > Indexcall.lean <<'END'
+inductive Mixed where | none | one (n : Nat) | some
+inductive Flag where | off | on
+inductive Tag where | mixed | flag
+def Tag.type : Tag → Type
+  | .mixed => Mixed
+  | .flag => Flag
+@[noinline] def look (t : Tag) : Tag :=
+  dbg_trace "looked up"
+  t
+structure Dyn where
+  tag : Tag
+  val : (look tag).type
+@[noinline] def idx (d : Dyn) : Nat :=
+  Tag.casesOn (motive := fun t => t.type → Nat) (look d.tag)
+    (fun a => Mixed.ctorIdx a) (fun a => Flag.ctorIdx a) d.val
+END
+  fails_with "makes a computation that Lean's code for idx does not make" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Indexcall.lean
   cat > Indexvariant.lean <<'END'
 inductive Mixed where | none | one (n : Nat) | some
 inductive Flag where | off | on

@@ -128,6 +128,16 @@ stored code (see `merged?` and `exportedFromRerun`), under these conditions.
   from a view or an option that the rerun has wrong, and then the code of the
   rerun is not known to be what Lean compiles.
 - Every index of the tracked rerun has a type.
+- The code of the rerun is the stored code with more matches and no other
+  computation (`refines`): it may match on a variable where the stored code
+  does not, with the stored code in each alternative, and it may keep a join
+  point where the stored code has the code of the join point in place of
+  each jump. Nothing else may be added. Lean merges two alternatives whose
+  code is the same, and then removes the code that computed the value
+  matched on. The rerun keeps that code. A match on a parameter, or on a
+  field of a value that the stored code has, costs nothing. A call would be
+  made where Lean's code does not make it, so a rerun that needs one is
+  rejected.
 - The rerun gives the declaration the name, the parameters, the type and
   the attributes of the stored one. Stored code that calls the declaration
   is then right for the new one. A declaration that the rerun does not
@@ -408,6 +418,15 @@ structure Matching where
   /-- The lifted functions that the rerun declaration calls, each with the
   function that the stored declaration calls at the same place. -/
   lifted : Array (Name × Name) := #[]
+  /-- Whether the rerun declaration may tell apart what the stored one does
+  not (see `refines`): it may match on a variable where the stored code has
+  no match, with the stored code in each alternative, and it may have a join
+  point where the stored code has the code of the join point in place of
+  each jump. -/
+  refine : Bool := false
+  /-- With `refine`, the join points of the rerun declaration that the
+  stored one does not have. -/
+  inlined : Std.HashMap FVarId (FunDecl .pure) := {}
 
 /-- The comparison knows which names are those of the functions that the
 rerun lifted. -/
@@ -520,7 +539,17 @@ partial def matchCode (a b : Code .pure) : MatchM Bool := do
         if p.type != q.type || p.borrow != q.borrow then return false
     bindVar d.fvarId d'.fvarId
     matchCode k k'
-  | .jmp j as, .jmp j' as' =>
+  | .jmp j as, b =>
+    if let some d := (← get).inlined[j]? then
+      -- The stored code has the code of the join point in place of the
+      -- jump. Each parameter stands for the argument of this jump.
+      if as.size != d.params.size then return false
+      for p in d.params, a in as do
+        if let .fvar x := a then
+          if let some y := (← get).vars[x]? then
+            modify fun s => { s with vars := s.vars.insert p.fvarId y }
+      return ← matchCode d.value b
+    let .jmp j' as' := b | return false
     if !(← matchVar j j') then return false
     let some (ps, qs) := (← get).joins[j]? | return false
     if as.size != ps.size || as'.size != qs.size then return false
@@ -550,7 +579,25 @@ partial def matchCode (a b : Code .pure) : MatchM Bool := do
             break
         if !found then return false
     return true
-  | .cases cs, .cases cs' =>
+  | .cases cs, b =>
+    let state ← get
+    let same :=
+      match b with
+      | .cases cs' =>
+        !state.refine || (cs.typeName == cs'.typeName
+          && state.vars[cs.discr]? == some cs'.discr)
+      | _ => false
+    if !same then
+      if !state.refine then return false
+      -- The stored code does not match on this variable. Each alternative
+      -- must be the stored code, compared from the same state. A variable
+      -- that an alternative binds corresponds to no stored variable, so the
+      -- alternative can only match on it again.
+      for alt in cs.alts do
+        set { state with lifted := (← get).lifted }
+        if !(← matchCode alt.getCode b) then return false
+      return true
+    let .cases cs' := b | return false
     if cs.typeName != cs'.typeName || cs.resultType != cs'.resultType
         || cs.alts.size != cs'.alts.size then return false
     if !(← matchVar cs.discr cs'.discr) then return false
@@ -565,20 +612,27 @@ partial def matchCode (a b : Code .pure) : MatchM Bool := do
     return true
   | .return x, .return y => matchVar x y
   | .unreach t, .unreach t' => return t == t'
+  | .jp d k, b =>
+    -- The stored code has no join point here: it has the code of this one
+    -- in place of each jump.
+    if !(← get).refine then return false
+    modify fun s => { s with inlined := s.inlined.insert d.fvarId d }
+    matchCode k b
   | _, _ => return false
 
 /-- Compares the declaration `r` of the rerun with the stored declaration
 `s`. `isLifted` recognises the functions that the rerun lifted. The names of
 the two declarations and their universe level parameters are not compared.
 Returns the matching if the two are equal (see the head of this file). -/
-def matchDecl (isLifted : Name → Bool) (r s : Decl .pure) : Option Matching :=
+def matchDecl (isLifted : Name → Bool) (r s : Decl .pure) (refine := false) :
+    Option Matching :=
   let same := r.type == s.type && r.safe == s.safe
     && r.recursive == s.recursive && r.inlineAttr? == s.inlineAttr?
   match same, r.value, s.value with
   | true, .code c, .code c' =>
     let act : MatchM Bool := do
       if ← matchParams r.params s.params then matchCode c c' else pure false
-    let (equal, matching) := (act isLifted).run {}
+    let (equal, matching) := (act isLifted).run { refine }
     if equal then some matching else none
   | _, _, _ => none
 
@@ -1080,6 +1134,29 @@ partial def reproducesUntracked (lifted stored : NameMap (Decl .pure))
       (← stored.find? b) seen
   return seen
 
+/-- Whether the declaration `r` of the tracked rerun evaluates what the
+stored declaration `s` evaluates, and nothing else: `r` is the code of `s`,
+except that it may match on a variable where `s` does not, with the code of
+`s` in each alternative, and may have a join point where `s` has the code of
+the join point in place of each jump. The functions that the rerun lifted
+for `r`, given by `lifted`, are compared in the same way with the stored
+functions that `s` calls at the same places. Returns `seen` with the pairs
+of functions compared.
+
+Lean merges two alternatives whose code is the same, and then removes the
+code that computed the value matched on, if nothing else uses it. The rerun
+keeps the alternatives apart, and with them that code. Where it is a call,
+the rerun would make a call that Lean's code does not make. -/
+partial def refines (lifted stored : NameMap (Decl .pure)) (r s : Decl .pure)
+    (seen : Array (Name × Name)) : Option (Array (Name × Name)) := do
+  let matching ← matchDecl lifted.contains r s (refine := true)
+  let mut seen := seen
+  for (a, b) in matching.lifted do
+    if seen.contains (a, b) then continue
+    seen := seen.push (a, b)
+    seen ← refines lifted stored (← lifted.find? a) (← stored.find? b) seen
+  return seen
+
 /-- `found` with the functions that a rerun lifted, given by `lifted`, to
 which `d` refers directly or through one another, each after those to which
 it refers. -/
@@ -1129,6 +1206,9 @@ def exportedFromRerun (env : Environment) (stored : NameMap (Decl .pure))
     if !(sameParams && r.type == s.type && r.safe == s.safe
         && r.inlineAttr? == s.inlineAttr?) then
       throw (some s!"gives {n} other parameters or another type")
+    if (refines lifted stored r s #[]).isNone then
+      throw (some s!"makes a computation that Lean's code for {n} does \
+        not make")
     new := liftedFor lifted r new
     reruns := reruns.push r
   for d in reruns ++ new do

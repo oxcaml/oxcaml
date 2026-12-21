@@ -114,11 +114,34 @@ def oddIndex (d : Dyn) (n : Nat) : Nat :=
   | n + 1 => evenIndex d n
 end
 
+/-- Such a match whose result is used afterwards. Lean's code has the code
+that follows in the place of each alternative, and the rerun keeps a join
+point. -/
+@[noinline] def plusIndex (d : Dyn) (k : Nat) : Nat :=
+  (match d with
+   | ⟨.p, v⟩ => P.ctorIdx v
+   | ⟨.q, v⟩ => Q.ctorIdx v) * 10 + k
+
+structure Header where
+  tag : Tag
+  size : Nat
+
+structure Deep where
+  header : Header
+  val : header.tag.type
+
+/-- The value matched on is a field of a field. -/
+@[noinline] def deepIndex (d : Deep) : Nat :=
+  match d with
+  | ⟨⟨.p, _⟩, v⟩ => P.ctorIdx v
+  | ⟨⟨.q, _⟩, v⟩ => Q.ctorIdx v
+
 /-- A declaration that calls the declarations above. -/
 def allIndices (p : P) (q : Q) : List Nat :=
   [liftP (0, p), liftQ (0, q), liftBoth (0, p) (0, q), liftedP (1, p),
    liftedQ (1, q), dynIndex ⟨.p, p⟩, dynIndex ⟨.q, q⟩, evenIndex ⟨.p, p⟩ 4,
-   evenIndex ⟨.q, q⟩ 2, evenIndex ⟨.q, q⟩ 3]
+   evenIndex ⟨.q, q⟩ 2, evenIndex ⟨.q, q⟩ 3, plusIndex ⟨.p, p⟩ 3,
+   plusIndex ⟨.q, q⟩ 4, deepIndex ⟨⟨.p, 0⟩, p⟩, deepIndex ⟨⟨.q, 0⟩, q⟩]
 
 def main : IO Unit := do
   for p in ps, q in qs do

@@ -1221,8 +1221,11 @@ annotation.
     only in the type of a value that they capture. The compiler compiles
     such a declaration from the rerun, which keeps the two apart. The
     declaration is rejected only where the rerun cannot replace Lean's
-    code: the separate code uses a parameter that the merged code does
-    not, and Lean has removed that parameter. Compute each index in a
+    code. One case is that the separate code uses a parameter that the
+    merged code does not, and Lean has removed that parameter. The other
+    is that the value matched on is the result of a call, which Lean has
+    removed with the match: the separate code would make a call that
+    Lean's code does not make. Compute each index in a
     `@[noinline]` function of its own, such as
     `@[noinline] def index (s : Shape) : Nat := s.ctorIdx`, and call that
     function: the two pieces of code then differ.
