@@ -543,7 +543,7 @@ line with imported modules first, as for OxCaml files.
 | `-lean-deps` | print the imports of each `.lean` file, and do nothing else |
 | `-lean-module` | with `-lean-library`: the file starts with `module` |
 | `-lean-version` | print the name of the Lean toolchain that the compiler needs, and do nothing else |
-| `-lean-allow-unsafe-casts` | accept a cast between two types that OxCaml does not represent in the same way |
+| `-lean-allow-unsafe-casts` | accept a cast between two types that OxCaml does not represent in the same way, or cannot compare |
 
 Given `-lean-root . Render/Vec3.lean`, the file is the module
 `Render.Vec3`. The default root is the directory of the file.
@@ -582,10 +582,16 @@ under "Limitations").
 
 A module that casts a value between two types that OxCaml does not
 represent in the same way is rejected (see "Limitations").
-`-lean-allow-unsafe-casts` accepts such a module. The behaviour of the
-program is then undefined where it reads the value at the new type. The
-option applies to the Lean files of the command, and to the modules of a
-library that the command makes.
+`-lean-allow-unsafe-casts` accepts such a module, and a module with an
+`unsafeCast` between two types that cannot be compared. The behaviour of
+the program is then undefined where it reads the value at the new type.
+
+The option is a property of the command that compiles a module: it
+applies to the Lean files of the command, and to the modules of a library
+that the command makes. Nothing in the compiled files records it. A
+module that is compiled without the option, and OxCaml code, can
+therefore use a module whose casts were not checked, without a
+diagnostic.
 
 When one of the files given to the link is a unit compiled from Lean, or an
 archive that contains one, the link makes fiber stacks as large as the main

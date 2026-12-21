@@ -6385,7 +6385,7 @@ unsafe def Shape.casesOn._override.{u} {motive : Shape → Sort u} (t : Shape)
   unsafeCast dot
 attribute [implemented_by Shape.casesOn._override] Shape.casesOn
 END
-  fails_with "declaration Shape.casesOn._override: unsafeCast changes" \
+  fails_with "$unknown" \
     "${ocamlopt[@]}" "${flags[@]}" -c Castforged.lean
   cat > Castlimit.lean <<'END'
 set_option maxRecDepth 100000

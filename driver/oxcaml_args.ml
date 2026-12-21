@@ -434,7 +434,7 @@ let mk_lean_allow_unsafe_casts f =
   ( "-lean-allow-unsafe-casts",
     Arg.Unit f,
     " Accept a cast in Lean code between two types that OxCaml does not \
-     represent in the same way" )
+     represent in the same way, or cannot compare" )
 
 let mk_module_entry_functions_section f =
   if Config.function_sections then
