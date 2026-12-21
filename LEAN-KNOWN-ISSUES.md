@@ -159,8 +159,9 @@ the inputs of the compiler. The last one stands alone.
   the result of an action. A definition and the type that it abbreviates,
   where Lean hides the body of the definition from other modules.
 - **Other ways in which a typed client makes a program go wrong.** A
-  string that is not valid UTF-8, which the guide forbids: `String.toList`
-  and `String.back` do not terminate on some such strings.
+  string that is not valid UTF-8 does not make a program hang or crash,
+  but what Lean code computes from it is not specified (see "Strings that
+  are not valid UTF-8" in `LEAN-SEMANTIC-DIFFERENCES.md`).
   An OxCaml function that raises an exception inside `IO.Ref.modify`, when
   the exception is caught outside any task: the tasks that use the
   reference wait until the domain that caught the exception uses the

@@ -1458,14 +1458,18 @@ annotation.
   not checked. A value passed with `Lean_value.unchecked` must have the
   Lean type that the Lean code expects. A function passed with
   `Lean_value.unchecked_pure` must be pure (see "Values that OxCaml code
-  supplies" for both). A string must be valid
+  supplies" for both). A string should be valid
   UTF-8, as described below. A value of type `unit` that Lean code gives
   to OxCaml code is not always `()`. Where the Lean type is
   a type, a proof or the state of the world of an `IO` action, the value is
   one that OxCaml code must ignore. It must not be compared, hashed or
   serialised (see "Erased values" in `LEAN-SEMANTIC-DIFFERENCES.md`). A
-  string passed to Lean code must be valid UTF-8, including a string in a
-  field or returned as the result of a function.
+  string passed to Lean code should be valid UTF-8, including a string in a
+  field or returned as the result of a function. Lean code that receives
+  any other string terminates and does not crash, but what it computes is
+  not specified: a byte that is not part of the encoding of a character is
+  read as the character `A` (see "Strings that are not valid UTF-8" in
+  `LEAN-SEMANTIC-DIFFERENCES.md`).
 - **Use `Lean_types` and `Lean_program`, not the runtime's other
   modules.** The modules called by compiled Lean code (`Lean_runtime`,
   `Lean_array` and others) are installed beside `Lean_types`,

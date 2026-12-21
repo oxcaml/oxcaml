@@ -908,6 +908,178 @@ let check_substrings () =
        (R.lean_substring_all (sub e_a (nat 0) (nat 3)) (fun c -> c <> 65)))
     "all"
 
+(* Strings that are not valid UTF-8, which an OxCaml client can pass as a
+   [String]. Lean's string functions that are compiled from Lean rely on what
+   the primitives report about a string, and do not terminate when the
+   primitives disagree: a search backwards for the start of a character never
+   stopped in a string whose first byte continues a character, and a walk
+   forwards stepped over the end of a string that ends inside an encoding. The
+   primitives therefore read any bytes as a valid string of the same length, in
+   which each byte that is not part of an encoding is the character [A]. The
+   check reads that string with [lean_string_get_byte_fast], and requires the
+   other primitives to agree with it at every position. *)
+let invalid_strings =
+  [ "\xff\xfe"; "abc\xe2"; "a\xf0\x9f"; "\xf8\x88\x80\x80\x80"; "\xc0\x80";
+    "\xed\xa0\x80"; "\xf4\x90\x80\x80"; "\x80\x80\x80"; "\xe2"; "\xe2\x82";
+    "\xf0\x9f\x98"; "x\xc3"; "\xe0\x80\x80"; "\xf0\x80\x80\x80"; "\xc1\xbf";
+    "\xed\xbf\xbf"; "\xf5\x80\x80\x80"; "\xf7\xbf\xbf\xbf";
+    "\xfc\x80\x80\x80\x80\x80"; "\xfe"; "\xff"; "a\x80b"; "\xc3\xa9\x80";
+    "\xe2\x82\xac\xac"; "\xf0\x9f\x98\x80\x80\x80\x80\x80"; "\xc3\xc3\xa9";
+    "\xe2\xc3\xa9"; "ab\xc3 "; " \x80 "; "\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xbf";
+    "\xc3\x28"; "\xe2\x28\xa1"; "\xe2\x82\x28"; "\xf0\x28\x8c\xbc";
+    "\xf0\x90\x28\xbc"; "\xf0\x28\x8c\x28" ]
+
+let valid_strings =
+  [ "";
+    "a";
+    "h\xc3\xa9llo, \xe4\xb8\x96\xe7\x95\x8c \xf0\x9f\x98\x80";
+    "\xc2\x80\xdf\xbf";
+    "\xe0\xa0\x80\xed\x9f\xbf\xee\x80\x80\xef\xbf\xbf";
+    "\xf0\x90\x80\x80\xf4\x8f\xbf\xbf" ]
+
+let check_string_reading s =
+  let size = String.length s in
+  let int_of n = Lean_nat.small_nat_to_int n in
+  let byte i = R.tag (R.lean_string_get_byte_fast s (nat i)) in
+  let valid s i = to_bool (R.lean_string_is_valid_pos s (nat i)) in
+  let next i = int_of (R.lean_string_utf8_next s (nat i)) in
+  let prev i = int_of (R.lean_string_utf8_prev s (nat i)) in
+  let get i = R.tag (R.lean_string_utf8_get s (nat i)) in
+  let read = String.init size (fun i -> Char.chr (byte i)) in
+  check (String.is_valid_utf_8 read) "%S is read as %S, which is not valid" s
+    read;
+  check
+    ((not (String.is_valid_utf_8 s)) || String.equal read s)
+    "%S, which is valid, is read as %S" s read;
+  for i = 0 to size do
+    (* In a valid string, a character starts at every byte that does not
+       continue one. *)
+    let starts = i = size || byte i land 0xc0 <> 0x80 in
+    check
+      (Bool.equal (valid s i) starts)
+      "%S: position %d is valid: %b, but %S is read" s i (valid s i) read
+  done;
+  for i = 0 to size - 1 do
+    let after = next i in
+    if valid s i
+    then begin
+      let decoded = String.get_utf_8_uchar read i in
+      let length = Uchar.utf_decode_length decoded in
+      check
+        (get i = Uchar.to_int (Uchar.utf_decode_uchar decoded))
+        "%S: the character at %d is %d, but %S is read" s i (get i) read;
+      check
+        (R.lean_string_utf8_get_opt s (nat i) = Some (get i))
+        "%S: get? at %d" s i;
+      check (after = i + length) "%S: next %d = %d, but %S is read" s i after
+        read;
+      check (prev after = i) "%S: prev %d = %d, expected %d" s after
+        (prev after) i;
+      let replaced = R.lean_string_utf8_set s (nat i) (R.untag 0x5a) in
+      check
+        (String.equal replaced
+           (String.sub s 0 i ^ "Z" ^ String.sub s after (size - after)))
+        "%S: set at %d = %S" s i replaced
+    end
+    else begin
+      check (after = i + 1) "%S: next %d = %d inside a character" s i after;
+      check (get i = Char.code 'A') "%S: get at %d inside a character" s i;
+      check
+        (R.lean_string_utf8_get_opt s (nat i) = None)
+        "%S: get? at %d inside a character" s i;
+      check
+        (String.equal (R.lean_string_utf8_set s (nat i) (R.untag 0x5a)) s)
+        "%S: set at %d inside a character" s i
+    end
+  done;
+  for i = 1 to size do
+    let before = prev i in
+    check
+      (before >= 0 && before < i && valid s before && next before >= i)
+      "%S: prev %d = %d" s i before
+  done;
+  for start = 0 to size + 1 do
+    for stop = 0 to size + 1 do
+      let extracted = R.lean_string_utf8_extract s (nat start) (nat stop) in
+      let expected =
+        if start >= stop || start >= size || not (valid s start)
+        then ""
+        else
+          let stop = if stop > size || not (valid s stop) then size else stop in
+          String.sub s start (stop - start)
+      in
+      check
+        (String.equal extracted expected)
+        "%S: extract %d %d = %S, expected %S" s start stop extracted expected
+    done
+  done;
+  (* The functions that walk a string go from one character to the next. *)
+  let characters =
+    List.length (List.filter (valid s) (List.init size Fun.id))
+  in
+  check
+    (R.lean_string_foldl (fun count (_ : int) -> count + 1) 0 s = characters)
+    "%S: foldl does not visit %d characters" s characters;
+  check
+    (int_of (R.lean_string_offsetofpos s (nat size)) = characters)
+    "%S: the end is not character %d" s characters;
+  check
+    (String.equal (R.lean_string_drop s (nat characters)) ""
+    && String.equal (R.lean_string_dropright s (nat characters)) "")
+    "%S: dropping %d characters leaves something" s characters;
+  (* Two ranges that are found equal, one of which starts and ends at a
+     character boundary, both do. *)
+  List.iter
+    (fun other ->
+      let other_size = String.length other in
+      for from = 0 to size do
+        for other_from = 0 to other_size do
+          for length = 1 to Int.min (size - from) (other_size - other_from) do
+            let equal =
+              to_bool
+                (R.lean_string_memcmp s other (nat from) (nat other_from)
+                   (nat length))
+            in
+            check
+              ((not equal)
+              || (not (valid s from && valid s (from + length)))
+              || (valid other other_from && valid other (other_from + length))
+              )
+              "%S from %d and %S from %d: %d bytes are equal, and are not \
+               characters in both"
+              s from other other_from length
+          done
+        done
+      done;
+      check
+        ((not (to_bool (R.lean_string_isprefixof s other))) || valid other size)
+        "%S is a prefix of %S, which has no character boundary at %d" s other
+        size)
+    [ s ^ "\xa9";
+      s ^ "\x80\x80";
+      "\xe2" ^ s;
+      "\xf0\x9f" ^ s ^ "\x80";
+      "\xc3\xa9" ^ s ]
+
+let check_invalid_strings () =
+  List.iter check_string_reading invalid_strings;
+  List.iter check_string_reading valid_strings;
+  List.iter
+    (fun a -> List.iter (fun b -> check_string_reading (a ^ b)) invalid_strings)
+    (invalid_strings @ valid_strings);
+  (* Bytes chosen among those that start, continue and cannot occur in an
+     encoding. *)
+  let bytes =
+    "a\x80\x8f\x90\x9f\xa0\xbf\xc0\xc2\xdf\xe0\xe1\xed\xef\xf0\xf1\xf4\xf5\xff"
+  in
+  let state = Random.State.make [| 20 |] in
+  for _ = 1 to 5_000 do
+    check_string_reading
+      (String.init
+         (Random.State.int state 9)
+         (fun _ -> bytes.[Random.State.int state (String.length bytes)]))
+  done
+
 (* Deep copies share nothing with the original and preserve its sharing. Values
    that cannot be copied are rejected as in Lean. *)
 
@@ -3598,6 +3770,7 @@ let checks =
     "stdin", check_stdin;
     "writes", check_writes;
     "substrings", check_substrings;
+    "invalid_strings", check_invalid_strings;
     "copy", check_copy;
     "share", check_share;
     "identity", check_identity;

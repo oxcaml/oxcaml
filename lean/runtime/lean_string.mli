@@ -26,7 +26,15 @@
  ******************************************************************************)
 
 (** Strings, slices and substrings. This module is included in [Lean_runtime],
-    which describes how its functions are called. *)
+    which describes how its functions are called.
+
+    A string that Lean code creates is valid UTF-8. A string that OxCaml code
+    passes to Lean code can be any sequence of bytes. The functions that read
+    characters, step over them, test a position or read a byte all read such a
+    sequence in the same way: the UTF-8 encoding of a Unicode scalar value is
+    that character, and every other byte is a character of its own, which is
+    read as ['A']. The functions that compare, hash or copy the bytes of a
+    string use the bytes as they are. *)
 
 type nat := Lean_nat.nat
 
@@ -69,12 +77,12 @@ val lean_string_utf8_get : string -> nat -> int#
     [String.Pos.Raw.get']. The position is still checked. *)
 val lean_string_utf8_get_fast : string -> nat -> int#
 
-(** The character at a byte position of a string, or [None] if no valid
-    character starts there: [String.Pos.Raw.get?]. *)
+(** The character at a byte position of a string, or [None] if no character
+    starts there: [String.Pos.Raw.get?]. *)
 val lean_string_utf8_get_opt : string -> nat -> int option
 
 (** The character at a byte position of a string: [String.Pos.Raw.get!]. If no
-    valid character starts there, this panics and returns ['A']. *)
+    character starts there, this panics and returns ['A']. *)
 val lean_string_utf8_get_bang : string -> nat -> int#
 
 (** The byte position after the character at a position of a string, or the
@@ -113,7 +121,9 @@ val lean_string_utf8_set : string -> nat -> int# -> string
 val lean_string_is_valid_pos : string -> nat -> int#
 
 (** The byte at a position of a string, or zero if the position is out of
-    bounds: [String.getUTF8Byte]. *)
+    bounds: [String.getUTF8Byte]. A byte that is not part of the encoding of a
+    character is read as ['A'], as the character is. Lean code finds the
+    start of a character by testing the bytes that it reads. *)
 val lean_string_get_byte_fast : string -> nat -> int#
 
 (** As [lean_string_get_byte_fast], for a [USize] position:
@@ -133,7 +143,10 @@ val lean_string_compare : string -> string -> int#
 
 (** Whether two strings have the same bytes over a range, given an offset into
     each and a length: [String.Slice.Pattern.Internal.memcmpStr]. A range that
-    extends beyond the end of either string compares as different. *)
+    extends beyond the end of either string compares as different. So do two
+    ranges of which one starts and ends at a character boundary and the other
+    does not, which only strings that are not valid UTF-8 can have with the
+    same bytes. *)
 val lean_string_memcmp : string -> string -> nat -> nat -> nat -> int#
 
 (** Whether the range of bytes of the first string comes before that of the
@@ -177,7 +190,8 @@ val lean_string_isempty : string -> int#
 val lean_string_front : string -> int#
 
 (** Whether the first string is a prefix of the second:
-    [String.Internal.isPrefixOf]. *)
+    [String.Internal.isPrefixOf]. The prefix must end at a character boundary
+    of the second string, as it does when both are valid UTF-8. *)
 val lean_string_isprefixof : string -> string -> int#
 
 (** The byte position of the first occurrence of a character in a string, or the

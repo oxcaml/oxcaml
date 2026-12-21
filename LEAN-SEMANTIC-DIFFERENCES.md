@@ -900,6 +900,35 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   or heartbeats. The option `interpreter.prefer_native`, which Lean's
   interpreter registers, does not exist.
 
+## Values and functions that OxCaml code supplies
+
+- **Strings that are not valid UTF-8.** Lean code cannot create one, but
+  OxCaml code can pass any `string` where Lean expects a `String`. Lean's
+  string functions rely on the string being valid, and those that are
+  compiled from Lean do not check it. The runtime therefore reads any
+  sequence of bytes as a valid string of the same length. The UTF-8
+  encoding of a Unicode scalar value is that character. Every other byte
+  is a character of its own, which is read as `A`: a byte that cannot
+  occur in UTF-8, a byte that continues no character, a first byte whose
+  encoding is cut short, and each byte of an encoding that is too long or
+  that denotes a surrogate or a number above U+10FFFF. Every function that
+  reads characters, steps over them, tests a position or reads a byte
+  (`String.getUTF8Byte`) agrees on this, so Lean's string functions
+  terminate and stay inside the string. What they return is not specified
+  further, and the functions do not all read the same bytes:
+  - `==`, `<`, `hash`, `++`, `String.toUTF8` and the functions that copy
+    part of a string use the bytes as they are. Two strings that are read
+    as the same characters can therefore be different strings.
+  - `String.length` counts the bytes that do not have the form of a
+    continuation byte, and can differ from the number of characters that a
+    traversal visits.
+  - A comparison of a range of bytes of one string with a range of
+    another, as in `String.isPrefixOf` and in the search for a pattern,
+    finds them different, although their bytes are equal, if one starts or
+    ends at a character boundary and the other does not.
+
+  A valid string is read as Lean reads it.
+
 ## `Runtime.deepCopy`
 
 - The copy visits a value as if Lean code had created all of it. A mutable
