@@ -59,6 +59,13 @@ abstract otherwise. A function that takes a proof has no OxCaml type, and a
 declaration that takes one has no value in the interface (see `toTy` and
 `selectRoots`).
 
+Compiled Lean code also relies on the Lean type of a value of type
+`Lean_value.t`, which OxCaml does not check: `Fin 3` and `Fin 9` are both
+`Lean_value.t`. An interface therefore has this type only where Lean code
+supplies the value. Where OxCaml code supplies it, the type is
+`Lean_value.unchecked`, of which OxCaml code only obtains a value by an
+explicit conversion (see `Ty.print` and `Ty.settle`).
+
 The choices made here also determine the shape of the unit. The declarations
 that have values in the interface are the roots of the unit. The units whose
 types the interface names are among the dependencies of the unit. The type of
@@ -100,7 +107,14 @@ def initFn? (n : Name) : CoreM (Option Name) := do
 /-- OxCaml types. -/
 inductive Ty where
   | var (name : String)
+  /-- A type of OxCaml or of the runtime, applied to its arguments. A type
+  that has arguments is covariant in them, and its values are immutable:
+  `list`, `option`, and the arrays, thunks and tasks of `Lean_types`. -/
   | con (name : String) (args : List Ty)
+  /-- A type that an interface declares, applied to its arguments. It can
+  be contravariant or invariant in them, as `IO.Ref` is (see
+  `Ty.settle`). -/
+  | declared (name : String) (args : List Ty)
   | int
   /-- An unboxed float, the type of a field of type `Float` that is stored
   unboxed. -/
@@ -124,23 +138,37 @@ inductive Ty where
 def paren (b : Bool) (s : String) : String := if b then s!"({s})" else s
 
 /-- `prec` is 0 where an arrow may appear, 1 where a tuple may appear, and 2
-otherwise. -/
-partial def Ty.print (prec : Nat) : Ty → String
+otherwise.
+
+`supplied` is whether OxCaml code supplies the values of the type to Lean
+code, as opposed to Lean code supplying them to OxCaml code. Lean code
+supplies the value of a declaration. In a function type, whoever supplies
+the function supplies its result, and the other side supplies its argument.
+The parts of a tuple, a list, an option, an array, a thunk, a task and a
+result of `IO` are supplied as the whole is. A value that has no OxCaml
+type is a `Lean_value.t` where Lean code supplies it, and a
+`Lean_value.unchecked` where OxCaml code does. The argument of a declared
+type never contains either (see `Ty.settle`). -/
+partial def Ty.print (prec : Nat) (supplied : Bool := false) : Ty → String
   | .var n => "'" ++ n
-  | .con n [] => n
-  | .con n [a] => s!"{a.print 2} {n}"
-  | .con n as => s!"({", ".intercalate (as.map (·.print 0))}) {n}"
+  | .con n [] | .declared n [] => n
+  | .con n [a] | .declared n [a] => s!"{a.print 2 supplied} {n}"
+  | .con n as | .declared n as =>
+    s!"({", ".intercalate (as.map (·.print 0 supplied))}) {n}"
   | .int => "int"
   | .unboxedFloat => "float#"
-  | .result ok error => s!"({ok.print 0}, {error.print 0}) result"
-  | .arrow a b => paren (prec > 0) s!"{a.print 1} -> {b.print 0}"
-  | .tuple ts => paren (prec > 1) (" * ".intercalate (ts.map (·.print 2)))
+  | .result ok error =>
+    s!"({ok.print 0 supplied}, {error.print 0 supplied}) result"
+  | .arrow a b =>
+    paren (prec > 0) s!"{a.print 1 !supplied} -> {b.print 0 supplied}"
+  | .tuple ts =>
+    paren (prec > 1) (" * ".intercalate (ts.map (·.print 2 supplied)))
   | .erased | .proof | .void => "unit"
-  | .obj => "Lean_value.t"
+  | .obj => if supplied then "Lean_value.unchecked" else "Lean_value.t"
 
 partial def Ty.hasObj : Ty → Bool
   | .obj => true
-  | .con _ as | .tuple as => as.any hasObj
+  | .con _ as | .declared _ as | .tuple as => as.any hasObj
   | .arrow a b | .result a b => a.hasObj || b.hasObj
   | .var _ | .int | .unboxedFloat | .erased | .proof | .void => false
 
@@ -150,18 +178,53 @@ def Ty.isErased : Ty → Bool
 
 partial def Ty.hasVar (v : String) : Ty → Bool
   | .var w => v == w
-  | .con _ as | .tuple as => as.any (hasVar v)
+  | .con _ as | .declared _ as | .tuple as => as.any (hasVar v)
   | .arrow a b | .result a b => a.hasVar v || b.hasVar v
   | .int | .unboxedFloat | .erased | .proof | .void | .obj => false
 
-/-- A type with `Lean_value.t` in place of the given type variables. -/
-partial def Ty.without (vars : Std.HashSet String) : Ty → Ty
-  | .var v => if vars.contains v then .obj else .var v
-  | .con n as => .con n (as.map (·.without vars))
-  | .arrow a b => .arrow (a.without vars) (b.without vars)
-  | .result a b => .result (a.without vars) (b.without vars)
-  | .tuple ts => .tuple (ts.map (·.without vars))
-  | ty => ty
+/-- `vars`, with the type variables that occur in a type. -/
+partial def Ty.addVars (vars : Std.HashSet String) : Ty → Std.HashSet String
+  | .var v => vars.insert v
+  | .con _ as | .declared _ as | .tuple as => as.foldl addVars vars
+  | .arrow a b | .result a b => b.addVars (a.addVars vars)
+  | .int | .unboxedFloat | .erased | .proof | .void | .obj => vars
+
+/-- One step of `Ty.settle`. The state is the set of lost type variables.
+The step adds the type variables of each application that it replaces. -/
+partial def Ty.without : Ty → StateM (Std.HashSet String) Ty
+  | .var v => return if (← get).contains v then .obj else .var v
+  | .con n as => return .con n (← as.mapM without)
+  | .declared n as => do
+    let as ← as.mapM without
+    unless as.any hasObj do return .declared n as
+    modify fun lost => as.foldl addVars lost
+    return .obj
+  | .arrow a b => return .arrow (← a.without) (← b.without)
+  | .result a b => return .result (← a.without) (← b.without)
+  | .tuple ts => return .tuple (← ts.mapM without)
+  | ty => return ty
+
+/-- A type with `Lean_value.t` in place of the lost type variables, and in
+place of each application of a declared type to an argument that contains
+`Lean_value.t`.
+
+`Ty.print` decides from the position of a `Lean_value.t` whether Lean code
+or OxCaml code supplies its values. Inside the argument of a declared type
+the position does not determine this. OxCaml code both reads and writes an
+`IO.Ref (Fin 3)`, for example, through Lean functions that are polymorphic
+in the type of its contents. Printed as a reference to a `Lean_value.t`,
+it would accept a `Fin 9` from OxCaml code. Printed as a reference to a
+`Lean_value.unchecked`, it would return to OxCaml code a value that every
+Lean function accepts. The application is therefore `Lean_value.t` as a
+whole. OxCaml code can then only pass it back, through the explicit
+conversion.
+
+The type variables that occur in a replaced application are lost in turn
+(see `lose`), so the replacement is repeated until no further variable is
+lost. -/
+partial def Ty.settle (lost : Std.HashSet String) (ty : Ty) : Ty :=
+  let (settled, lost') := ty.without.run lost
+  if lost'.size == lost.size then settled else ty.settle lost'
 
 /-- The keywords of OxCaml (`all_keywords` in parsing/lexer.mll), and a few
 keywords of earlier versions. -/
@@ -654,7 +717,7 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
   let ctx ← read
   let inModule := (← getEnv).getModuleIdxFor? c == some ctx.modIdx
   let apply (entry : TypeEntry) : TyM Ty :=
-    return .con entry.name (← (List.range args.size).mapM arg)
+    return .declared entry.name (← (List.range args.size).mapM arg)
   -- The type as the interface of another unit declares it.
   let foreign : TyM Ty := do
     let some (idx, unit) ← foreignUnit? c | return ← lost
@@ -681,7 +744,12 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
     if kept && (!inModule || ctx.expand) then trivialTy trivial us args
     else if inModule then
       match ← trivialEntry c info trivial with
-      | some entry => apply entry
+      | some entry =>
+        let ty ← apply entry
+        -- An abbreviation is expanded where one of its arguments contains
+        -- `Lean_value.t`. The application would otherwise be `Lean_value.t`
+        -- as a whole (see `Ty.settle`).
+        if kept && ty.hasObj then trivialTy trivial us args else return ty
       | none => lost
     else foreign
   | some none =>
@@ -1000,7 +1068,11 @@ def maxLineLength : Nat := 80
 def valDecl (name : String) (ty : Ty) : String :=
   let line := s!"val {name} : {ty.print 0}"
   if line.length ≤ maxLineLength then line
-  else s!"val {name} :\n  " ++ " ->\n  ".intercalate (ty.spine.map (·.print 1))
+  else
+    -- OxCaml code supplies the parameters, and Lean code the result.
+    let spine := ty.spine
+    let parts := spine.mapIdx fun i ty => ty.print 1 (i + 1 < spine.length)
+    s!"val {name} :\n  " ++ " ->\n  ".intercalate parts
 
 /-- The names of the values of an interface, in order (see
 `distinctIdents`). The declaration `main` is always named `main`, even if
@@ -1047,9 +1119,9 @@ runs `main`, it is included even if it is `unsafe` or has no source range
 (for example because a metaprogram generated it). For a declaration marked
 `implemented_by`, the value is that of its implementation.
 A type variable that the translation of a type loses becomes `Lean_value.t`
-throughout that type (see `lose`). The types of the module are declared
-first (see `declareTypes`), so that the interfaces of other units can refer
-to them. -/
+throughout that type (see `lose` and `Ty.settle`). The types of the module
+are declared first (see `declareTypes`), so that the interfaces of other
+units can refer to them. -/
 def selectRoots (modIdx : ModuleIdx) : CoreM (Array Root × MliState) := do
   let env ← getEnv
   let mut candidates : Array (Name × Name) := #[]
@@ -1074,7 +1146,7 @@ def selectRoots (modIdx : ModuleIdx) : CoreM (Array Root × MliState) := do
     let act := (withLost (toTy info.type)).run { modIdx, bind := true }
       |>.run mliState
     let ((ty, lost), mliState') ← translating modIdx n act.run'
-    let ty := ty.without lost
+    let ty := ty.settle lost
     if ty.isErased || (Meta.isInstanceCore env n && ty.hasObj) then continue
     if mliState'.takesProof then continue
     mliState := mliState'

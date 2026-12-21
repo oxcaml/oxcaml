@@ -31,3 +31,7 @@ type t = Obj.t
 external to_obj : t -> Obj.t @@ portable = "%identity"
 
 external unsafe_from_obj : Obj.t -> t @@ portable = "%obj_magic"
+
+type unchecked = t
+
+external unchecked : t -> unchecked @@ portable = "%identity"

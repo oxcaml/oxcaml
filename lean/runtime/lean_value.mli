@@ -40,3 +40,16 @@ external to_obj : t -> Obj.t = "%identity"
     that the runtime stores in place of one. The optimiser does not see through
     this conversion. *)
 external unsafe_from_obj : Obj.t -> t = "%obj_magic"
+
+(** A Lean value that OxCaml code passes to Lean code. The interface of a Lean
+    module has this type, instead of [t], wherever OxCaml code supplies a value
+    whose Lean type has no OxCaml type. Compiled Lean code relies on the Lean
+    type of such a value, which nothing checks. *)
+type unchecked
+
+(** A Lean value, to be passed to Lean code. The caller must have established
+    that the value has the Lean type that the receiving Lean code expects, with
+    the same parameters: a [Fin 3] where it expects a [Fin 3]. Lean code that
+    receives a value of another Lean type can read outside an array, crash or
+    return a wrong result. *)
+external unchecked : t -> unchecked = "%identity"
