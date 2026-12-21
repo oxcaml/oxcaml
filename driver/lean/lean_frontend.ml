@@ -573,7 +573,8 @@ let compile_lean ~realpath ~readlink ~symlink compilers file =
   Lean_paths.explicit (output_prefix ^ compilers.obj_ext)
 
 (* The units of an export on which [unit] depends, directly or through other
-   units. [units] is the list that [Lean_directory.read_units] returns. *)
+   units. [units] is the list that [Lean_directory.read_units] returns, in
+   which every dependency of a unit is itself listed. *)
 let needed_units units unit =
   let dependencies = Hashtbl.of_seq (List.to_seq units) in
   let needed = Hashtbl.create 64 in
@@ -583,7 +584,7 @@ let needed_units units unit =
         if not (Hashtbl.mem needed dependency) then (
           Hashtbl.replace needed dependency ();
           visit dependency))
-      (Option.value (Hashtbl.find_opt dependencies unit) ~default:[])
+      (Hashtbl.find dependencies unit)
   in
   visit unit;
   List.filter (Hashtbl.mem needed) (List.map fst units)

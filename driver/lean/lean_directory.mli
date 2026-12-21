@@ -39,8 +39,9 @@ type error =
   | Incomplete_library of string
   | Not_a_directory of string
   | Not_an_export of string
-  | Malformed_units of string
-  | Missing_export_file of { dir : string; unit : string; file : string }
+  | Missing_export_file of { dir : string; unit : string option; file : string }
+  | Unknown_dependency of { dir : string; unit : string; dependency : string }
+  | Changed_units of string
 
 exception Error of error
 
@@ -94,13 +95,21 @@ val write_units : dir:string -> string list -> unit
     {!archive_order}: the unit, a colon, and the units on which it depends
     directly, each preceded by a space. The file is written last, and marks the
     export as complete. The function fails if the exporter did not write one of
-    its files for one of the units. *)
+    its files for one of the units, or if a unit depends on a unit that is not
+    one of [units]. *)
 
 val read_units : string -> (string * string list) list
 (** The units of the given export, each with the units on which it depends
-    directly, in the order of the file [UNITS]. Fails if the directory has no
-    such file, or lacks a file of the exporter for one of the units. The error
-    then names the unit and the file. *)
+    directly, in the order of the file [UNITS]. Every dependency is one of the
+    units.
+
+    The export is checked against itself, since a library must not be built from
+    an export that was changed. The function fails if the directory has no file
+    [UNITS], or lacks a file that [-lean-export-library] writes: the record of
+    the versions, the file [ORDER], a compiled module of the exporter, or a file
+    of the exporter for a unit of [ORDER]. It also fails if a unit depends on a
+    unit that [ORDER] does not list, or if [UNITS] is not the file that
+    {!write_units} writes for the units of [ORDER]. *)
 
 val copy_export : exported:string -> dir:string -> string list -> unit
 (** [copy_export ~exported ~dir units] copies into the library [dir] the files

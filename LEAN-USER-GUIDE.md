@@ -746,7 +746,9 @@ lines is the order of the units in the archive of the library. The name
 of a unit consists of ASCII letters, digits, underscores and apostrophes.
 A generator of rules needs no other file of `E`. An export is never
 changed afterwards, and a rule that names `E` depends on the directory as
-a whole.
+a whole. The two commands that read an export reject it if it lacks a
+file that this command writes, or if `UNITS` is not the list that `ORDER`
+and the `.lean-deps` files give.
 
 *Compiling a unit.*
 

@@ -35,8 +35,9 @@ type error =
   | Incomplete_library of string
   | Not_a_directory of string
   | Not_an_export of string
-  | Malformed_units of string
-  | Missing_export_file of { dir : string; unit : string; file : string }
+  | Missing_export_file of { dir : string; unit : string option; file : string }
+  | Unknown_dependency of { dir : string; unit : string; dependency : string }
+  | Changed_units of string
 
 exception Error of error
 
@@ -140,33 +141,53 @@ let check_unit_files ~dir units =
         (fun extension ->
           let file = dir / (unit ^ extension) in
           if not (Sys.file_exists file) then
-            raise (Error (Missing_export_file { dir; unit; file })))
+            raise (Error (Missing_export_file { dir; unit = Some unit; file })))
         exporter_extensions)
     units
 
-let write_units ~dir units =
-  check_unit_files ~dir units;
+(* The units of the export [dir], whose file [ORDER] lists [order]: each unit
+   with the units on which it depends directly, in the order of the archive.
+   Fails if the exporter did not write one of its files for a unit, or if a
+   unit depends on a unit that [order] does not list. *)
+let units_in_order ~dir order =
+  check_unit_files ~dir order;
   let search = [ dir ] in
+  List.map
+    (fun unit ->
+      let dependencies = Lean_records.dependencies ~search unit in
+      List.iter
+        (fun dependency ->
+          if not (List.mem dependency order) then
+            raise (Error (Unknown_dependency { dir; unit; dependency })))
+        dependencies;
+      (unit, dependencies))
+    (archive_order ~search order)
+
+let units_line (unit, dependencies) =
+  String.concat " " ((unit ^ ":") :: dependencies)
+
+let write_units ~dir order =
   Lean_paths.write_lines (dir / units_file)
-    (List.map
-       (fun unit ->
-         String.concat " "
-           ((unit ^ ":") :: Lean_records.dependencies ~search unit))
-       (archive_order ~search units))
+    (List.map units_line (units_in_order ~dir order))
+
+let order_file = "ORDER"
 
 let read_units dir =
   let file = dir / units_file in
   if not (Sys.file_exists file) then raise (Error (Not_an_export dir));
-  let units =
-    List.map
-      (fun line ->
-        match String.split_on_char ' ' line with
-        | unit :: dependencies when String.ends_with ~suffix:":" unit ->
-            (String.sub unit 0 (String.length unit - 1), dependencies)
-        | _ :: _ | [] -> raise (Error (Malformed_units file)))
-      (Lean_paths.read_lines file)
-  in
-  check_unit_files ~dir (List.map fst units);
+  List.iter
+    (fun name ->
+      let file = dir / name in
+      if not (Sys.file_exists file) then
+        raise (Error (Missing_export_file { dir; unit = None; file })))
+    ([ Lean_records.version_file; order_file ] @ Lean_command.exporter_oleans);
+  let units = units_in_order ~dir (Lean_paths.read_lines (dir / order_file)) in
+  if
+    not
+      (List.equal String.equal
+         (Lean_paths.read_lines file)
+         (List.map units_line units))
+  then raise (Error (Changed_units file));
   units
 
 let copy_export ~exported ~dir units =
@@ -177,7 +198,7 @@ let copy_export ~exported ~dir units =
     (List.concat_map
        (fun unit -> List.map (( ^ ) unit) exporter_extensions)
        units
-    @ [ Lean_records.version_file; "ORDER"; units_file ]
+    @ [ Lean_records.version_file; order_file; units_file ]
     @ Lean_command.exporter_oleans)
 
 let mark_complete dir =
@@ -224,14 +245,26 @@ let report_error_doc ppf = function
         dir units_file dir
   | Missing_export_file { dir; unit; file } ->
       Format_doc.fprintf ppf
-        "%s does not exist. It is a file of the unit %s that \
-         -lean-export-library writes to the export %s: make the export again."
-        file unit dir
-  | Malformed_units file ->
-      Format_doc.fprintf ppf
-        "%s: expected each line to be a unit, a colon, and the units on which \
-         the unit depends, as written by -lean-export-library"
+        "%s does not exist. It is a file %sthat -lean-export-library writes to \
+         the export %s: make the export again."
         file
+        (match unit with
+        | Some unit -> Printf.sprintf "of the unit %s " unit
+        | None -> "")
+        dir
+  | Unknown_dependency { dir; unit; dependency } ->
+      Format_doc.fprintf ppf
+        "The unit %s of the export %s depends on the unit %s, which %s/%s does \
+         not list: the export was changed after -lean-export-library wrote it. \
+         Make the export again."
+        unit dir dependency dir order_file
+  | Changed_units file ->
+      Format_doc.fprintf ppf
+        "%s does not list the units of %s with the units of their .lean-deps \
+         files, as -lean-export-library wrote it: the export was changed. Make \
+         the export again."
+        file
+        (Filename.dirname file / order_file)
 
 let () =
   Location.register_error_of_exn (function

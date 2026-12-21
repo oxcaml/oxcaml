@@ -2571,7 +2571,8 @@ check_library_units() {
 # has, with the same units in its archive, in the same order. A program
 # compiled against either library prints what Lean prints. The command fails,
 # and writes nothing, if a unit is not compiled, if its files are not those
-# that its compilation wrote, or if it was compiled from another export.
+# that its compilation wrote, if it was compiled from another export, or if
+# the export was changed after it was made.
 check_library_from_export() {
   local from=(-lean "$lean" -lean-from-export checks_lean_export)
   local unit lower extension library use output expected
@@ -2655,14 +2656,36 @@ END
   fails_with "The unit Init__Core was not compiled from the export fromother" \
     "${ocamlopt[@]}" -lean-make-library fromexport -lean "$lean" \
       -lean-from-export fromother -I steps/obj
-  # An export that lacks a file of a unit, that is not complete, or that was
-  # made by another compiler.
+  # An export that was changed: it lacks a file of a unit or a compiled
+  # module of the exporter, its list of units lacks a unit or names a unit
+  # that the export does not have, or a unit has lost its dependencies.
   cp checks_lean_export/Init__Core.lcnf fromother
   rm fromother/Init__Core.lean-main
   fails_with "fromother/Init__Core.lean-main does not exist" \
     "${ocamlopt[@]}" -lean-make-library fromexport -lean "$lean" \
       -lean-from-export fromother -I steps/obj
   cp checks_lean_export/Init__Core.lean-main fromother
+  rm fromother/LcnfInterface.olean
+  fails_with "fromother/LcnfInterface.olean does not exist" \
+    "${ocamlopt[@]}" -lean-make-library fromexport -lean "$lean" \
+      -lean-from-export fromother -I steps/obj
+  cp checks_lean_export/LcnfInterface.olean fromother
+  sed '/^Init__Data__Repr:/d' checks_lean_export/UNITS > fromother/UNITS
+  fails_with "fromother/UNITS does not list the units of fromother/ORDER" \
+    "${ocamlopt[@]}" -lean-make-library fromexport -lean "$lean" \
+      -lean-from-export fromother -I steps/obj
+  cp checks_lean_export/UNITS fromother
+  : > fromother/Init__Coe.lean-deps
+  fails_with "fromother/UNITS does not list the units of fromother/ORDER" \
+    "${ocamlopt[@]}" -lean-make-library fromexport -lean "$lean" \
+      -lean-from-export fromother -I steps/obj
+  cp checks_lean_export/Init__Coe.lean-deps fromother
+  sed '/^Init__Prelude$/d' checks_lean_export/ORDER > fromother/ORDER
+  fails_with "depends on the unit Init__Prelude, which fromother/ORDER" \
+    "${ocamlopt[@]}" -lean-make-library fromexport -lean "$lean" \
+      -lean-from-export fromother -I steps/obj
+  cp checks_lean_export/ORDER fromother
+  # An export that is not complete, or that was made by another compiler.
   rm fromother/UNITS
   fails_with "fromother is not a complete export of a Lean library" \
     "${ocamlopt[@]}" -lean-make-library fromexport -lean "$lean" \
