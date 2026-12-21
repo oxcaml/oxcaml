@@ -130,9 +130,12 @@ type end_of_input =
   { mutable seen : bool;
     descriptor : Unix.file_descr;
     mutable buffer_size : int
+        (* The size of C's buffer, or 0 before the first read. *)
   }
 
 let end_of_input descriptor = { seen = false; descriptor; buffer_size = 0 }
+
+let clear_end_of_input ended = ended.seen <- false
 
 (* C allocates the buffer of a stream at its first read, with the block size
    that the file has at that time. The block size of a file may change as the

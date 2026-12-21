@@ -531,7 +531,7 @@ let lean_io_prim_handle_rewind handle =
            Out_channel.seek output 0L;
            resync_input input 0L;
            both.reading <- true);
-      handle.ended.Lean_stream.seen <- false)
+      Lean_stream.clear_end_of_input handle.ended)
 
 (* [ftruncate] at the current position. Lean passes the result of C's [ftello],
    which is -1 for a file that has no position, such as a pipe. [ftruncate] then
