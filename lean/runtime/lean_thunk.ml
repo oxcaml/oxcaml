@@ -49,7 +49,7 @@ let pure value = { mark = Lean_mark.thunk; state = Value value }
 (** Runs the closure [f] of [t], whose state was [delayed] and which the caller
     has claimed. *)
 let run t f delayed =
-  Lean_task.hold ();
+  ignore (Lean_task.hold () : Lean_task.extent);
   match f () with
   | value ->
     Lean_task.release ();

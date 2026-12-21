@@ -773,17 +773,26 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   depth. A dedicated task is run in this way only when it is delayed and
   the caller is not on a worker of the pool (see "Scheduling"). `Task.get`
   called from a synchronous task waits. Lean panics.
-- **A reference emptied by `ST.Ref.take`.** The unsafe `ST.Ref.take`
-  empties a reference until `ST.Ref.put` fills it again. Until then,
-  `get`, `set`, `swap`, `modify` and `take` on that reference wait,
-  whichever task emptied it. Lean does the same for a reference that
+- **A reference taken by `ST.Ref.take`.** The unsafe `ST.Ref.take` claims
+  a reference until `ST.Ref.put` releases it, and `modify` is a `take`
+  followed by a `put`. Until the `put`, `get`, `set`, `swap`, `modify` and
+  `take` on that reference wait. Lean does the same for a reference that
   another thread can reach, or that an `initialize` declaration created.
   For any other reference, Lean ends the program with the internal panic
-  `null reference read`. A task that empties a reference and then uses it
-  again before the `put` therefore waits indefinitely here. The same
-  applies to a task that uses a reference after an OxCaml exception has
-  escaped from the function that it passed to `modify`, since `modify` is
-  a `take` followed by a `put`.
+  `null reference read`. Here a `take` is cancelled in two cases, and the
+  reference then has the value that it had before the `take`:
+  - when the task that called `take` ends without a `put`;
+  - when the code that called `take` uses the reference again before the
+    `put`. That code is one task, or what one thread of a domain runs
+    outside any task.
+
+  Lean code is in one of these cases after an OxCaml exception has escaped
+  from an OxCaml function that it passed to `modify`. Lean code does not
+  catch the exception, so the `put` is never reached. The reference keeps
+  the value that it had before the `modify`. When the exception is caught
+  outside any task, by the OxCaml code that called the Lean code, the
+  tasks that use the reference wait until that code uses it again, or its
+  domain ends.
 - **`LEAN_NUM_THREADS=0`** runs each task at the point where it is
   started. Waiting for something unresolved is then an error. The same
   holds when OxCaml allows a single domain (`d=1` in `OCAMLRUNPARAM`, or a

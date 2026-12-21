@@ -158,6 +158,19 @@ let report_failure exn ~what ~priority =
              (Cell.priority_number priority)
              (Printexc.to_string exn) backtrace))
 
+(* A task may leave its body while it holds something. An OxCaml exception,
+   raised by an OxCaml function that Lean code called, may have left a [modify]
+   between its [take] and its [put]. The function runs on the stack of this
+   domain, where the count would otherwise stay raised for the code that
+   continues here. A task in a fiber may end in another domain than the one in
+   which it started: [Context.slice] then restores the state of that domain. *)
+let in_extent f =
+  let held = Context.held () in
+  let outer = Context.enter_extent () in
+  Lean_exn.protect f ~finally:(fun () ->
+      Context.leave_extent outer;
+      Context.set_held held)
+
 (** How many tasks are suspended in a wait, and so are not on any domain. *)
 let suspended_tasks = Atomic.make 0
 
@@ -549,7 +562,7 @@ and run_claimed (cell : cell) job =
 and perform_claimed (cell : cell) job =
   let outer = Context.exchange_current (Some cell) in
   let outcome =
-    match Cell.perform_job job with
+    match in_extent (fun () -> Cell.perform_job job) with
     | outcome -> Ok outcome
     | exception exn ->
       report_failure exn ~what:(Cell.job_name job) ~priority:cell.priority;

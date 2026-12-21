@@ -52,6 +52,19 @@ type streams =
     error : value option
   }
 
+type extent : value mod portable contended =
+  { task : bool;
+    mutable ended : bool [@atomic]
+  }
+
+let new_extent ~task = { task; ended = false }
+
+let extent_of_task extent = extent.task
+
+let end_extent extent = Atomic.Loc.set [%atomic.loc extent.ended] true
+
+let extent_ended extent = Atomic.Loc.get [%atomic.loc extent.ended]
+
 type priority =
   | Queued of int
   | Dedicated
@@ -98,7 +111,8 @@ and suspended =
     rank : int;
     current : cell option;
     streams : streams;
-    held : int
+    held : int;
+    extent : extent
   }
 
 and waiter = { mutable waiting : (suspended * cell list) option [@atomic] }
@@ -114,8 +128,8 @@ and cell =
     priority : priority
   }
 
-let suspended ~fiber ~rank ~current ~streams ~held =
-  { fiber; rank; current; streams; held }
+let suspended ~fiber ~rank ~current ~streams ~held ~extent =
+  { fiber; rank; current; streams; held; extent }
 
 let priority_number = function
   | Queued priority -> priority

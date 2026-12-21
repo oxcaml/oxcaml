@@ -29,8 +29,8 @@
 
 (** What the code running in each domain is doing, for [Lean_task]. Part of this
     state belongs to the domain. The rest belongs to the task that the domain is
-    running: the task itself, its redirected streams, and the number of
-    references and thunks that it holds. A task in a fiber may move from one
+    running: the task itself, its redirected streams, its extent, and the number
+    of references and thunks that it holds. A task in a fiber may move from one
     domain to another at each wait, and that part of the state moves with it
     ([suspended], [slice]). *)
 
@@ -86,11 +86,27 @@ val wake_up : unit -> unit
     worker, to a wait that holds nothing or to the end of the program. *)
 val held : unit -> int
 
-(** Adds one to the count returned by [held]. *)
-val hold : unit -> unit
+(** Sets the count returned by [held]. *)
+val set_held : int -> unit
+
+(** Adds one to the count returned by [held]. Returns [extent ()]. *)
+val hold : unit -> extent
 
 (** Subtracts one from the count returned by [held], unless it is zero. *)
 val release : unit -> unit
+
+(** The extent of the code running in this domain: that of the running task, or
+    that of the domain if it is running no task. *)
+val extent : unit -> extent
+
+(** Starts a new extent, for a task that starts. Returns the extent that it
+    replaces, which the caller must give to [leave_extent] when the task
+    ends. *)
+val enter_extent : unit -> extent
+
+(** Ends the extent of the code running in this domain, and makes [outer] the
+    extent of that code. *)
+val leave_extent : extent -> unit
 
 (** Runs the function, which starts or resumes a fiber. If the first argument is
     a suspended task, the state that belongs to it replaces that of this domain

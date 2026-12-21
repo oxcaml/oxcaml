@@ -163,8 +163,11 @@ the inputs of the compiler. The last one stands alone.
   shares (D2: bytes, arrays and hash tables are merged as references are).
   A string that is not valid UTF-8, which the guide forbids:
   `String.toList` and `String.back` do not terminate on some such strings.
-  An OxCaml function that raises an exception inside `IO.Ref.modify`: the
-  reference stays taken, and the next access to it waits indefinitely.
+  An OxCaml function that raises an exception inside `IO.Ref.modify`, when
+  the exception is caught outside any task: the tasks that use the
+  reference wait until the domain that caught the exception uses the
+  reference again (see "A reference taken by `ST.Ref.take`" in
+  `LEAN-SEMANTIC-DIFFERENCES.md`).
 - **The rule is conservative on purpose.** It withholds types and values
   that are safe, so that a form that nobody has examined is not exported.
   Three refinements would restore part of the interface, and each needs

@@ -37,15 +37,19 @@ val make : Lean_value.t -> t @@ portable
 (** The value of the reference: [ST.Prim.Ref.get]. *)
 val get : t -> Lean_value.t
 
-(** Empties the reference until [put] fills it again. Until then, [get], [take]
-    and [swap] wait. A task that calls one of them on a reference that it has
-    itself emptied waits indefinitely, whereas Lean ends the program with the
-    internal panic "null reference read" if no other thread can reach the
-    reference. *)
+(** The value of the reference, which is claimed until [put] releases it:
+    [ST.Prim.Ref.take]. Until then, [get], [take] and [swap] wait, for as long
+    as the code that called [take] can still call [put]. If that code is a task
+    that has ended, or is the code that calls one of the three, the [take] is
+    cancelled: the reference is released with the value that it had. Code is in
+    that position after an OxCaml exception has left a [modify] of the
+    reference. Lean ends the program with the internal panic "null reference
+    read" when code uses a reference that it has itself taken, if no other
+    thread can reach the reference. *)
 val take : t -> Lean_value.t
 
-(** Fills the reference without waiting. This is how a reference is given back
-    after a [take]. *)
+(** Sets the value of the reference and releases it, without waiting. This is
+    how a reference is given back after a [take]. *)
 val put : t -> Lean_value.t -> unit @@ portable
 
 (** Replaces the value of the reference and returns the old one:

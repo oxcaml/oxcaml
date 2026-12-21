@@ -105,6 +105,26 @@ type streams =
     error : value option
   }
 
+(** The time during which a piece of code runs: a task, from its start to its
+    end, or all the code that a domain runs outside any task. A reference
+    records the extent of the code that took it ([Lean_ref]). Once that extent
+    has ended, the code can no longer release the reference. *)
+type extent : value mod portable contended
+
+(** An extent that has not ended. [task] tells whether it is that of a task. *)
+val new_extent : task:bool -> extent
+
+(** Whether the extent is that of a task. Only one thread at a time runs the
+    code of a task, whereas the threads of a domain share the extent of the
+    code that the domain runs outside any task. *)
+val extent_of_task : extent -> bool
+
+(** Records that the extent has ended. *)
+val end_extent : extent -> unit
+
+(** Whether the extent has ended. *)
+val extent_ended : extent -> bool
+
 type priority =
   | Queued of int
       (** The task waits in a queue of the pool. The priorities of the queues
@@ -168,7 +188,8 @@ and suspended = private
             resumed. *)
     current : cell option;
     streams : streams;
-    held : int  (** Its [Lean_task_context.held] count. *)
+    held : int;  (** Its [Lean_task_context.held] count. *)
+    extent : extent  (** Its [Lean_task_context.extent]. *)
   }
 
 (** A task that waits for one of several tasks to finish. The waiter is
@@ -199,6 +220,7 @@ val suspended :
   current:cell option ->
   streams:streams ->
   held:int ->
+  extent:extent ->
   suspended
 
 (** The number printed for the priority in a message: Lean's number for a

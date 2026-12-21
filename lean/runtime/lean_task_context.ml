@@ -36,20 +36,26 @@ type t =
     mutable in_pool : bool; [@atomic]
     mutable dedicated : bool; [@atomic]
     mutable asleep : bool; [@atomic]
-    mutable held : int [@atomic]
+    mutable held : int; [@atomic]
+    mutable extent : extent [@atomic]
   }
 
 let no_streams = { input = None; output = None; error = None }
 
+(* The extent of the code that a domain runs outside any task ends with the
+   domain. *)
 let key =
   Domain.Safe.DLS.new_key (fun () ->
+      let extent = new_extent ~task:false in
+      Domain.Safe.at_exit (fun () -> end_extent extent);
       { current = None;
         streams = no_streams;
         in_fiber = false;
         in_pool = false;
         dedicated = false;
         asleep = false;
-        held = 0
+        held = 0;
+        extent
       })
 
 (* The result must not be kept across anything that may wait, since the task may
@@ -92,12 +98,27 @@ let wake_up () = Atomic.Loc.set [%atomic.loc (get ()).asleep] false
 
 let held () = Atomic.Loc.get [%atomic.loc (get ()).held]
 
-let hold () = Atomic.Loc.incr [%atomic.loc (get ()).held]
+let set_held held = Atomic.Loc.set [%atomic.loc (get ()).held] held
+
+let hold () =
+  let context = get () in
+  Atomic.Loc.incr [%atomic.loc context.held];
+  Atomic.Loc.get [%atomic.loc context.extent]
 
 let release () =
   let context = get () in
   if Atomic.Loc.get [%atomic.loc context.held] > 0
   then Atomic.Loc.decr [%atomic.loc context.held]
+
+let extent () = Atomic.Loc.get [%atomic.loc (get ()).extent]
+
+let enter_extent () =
+  Atomic.Loc.exchange
+    [%atomic.loc (get ()).extent]
+    (new_extent ~task:true)
+
+let leave_extent outer =
+  end_extent (Atomic.Loc.exchange [%atomic.loc (get ()).extent] outer)
 
 let slice (resumed : suspended option) f =
   let context = get () in
@@ -105,6 +126,7 @@ let slice (resumed : suspended option) f =
   let streams = Atomic.Loc.get [%atomic.loc context.streams] in
   let in_fiber = Atomic.Loc.get [%atomic.loc context.in_fiber] in
   let held = Atomic.Loc.get [%atomic.loc context.held] in
+  let extent = Atomic.Loc.get [%atomic.loc context.extent] in
   (match resumed with
   | None ->
     Atomic.Loc.set [%atomic.loc context.streams] no_streams;
@@ -112,13 +134,15 @@ let slice (resumed : suspended option) f =
   | Some suspended ->
     Atomic.Loc.set [%atomic.loc context.current] suspended.current;
     Atomic.Loc.set [%atomic.loc context.streams] suspended.streams;
-    Atomic.Loc.set [%atomic.loc context.held] suspended.held);
+    Atomic.Loc.set [%atomic.loc context.held] suspended.held;
+    Atomic.Loc.set [%atomic.loc context.extent] suspended.extent);
   Atomic.Loc.set [%atomic.loc context.in_fiber] true;
   let restore () =
     Atomic.Loc.set [%atomic.loc context.current] current;
     Atomic.Loc.set [%atomic.loc context.streams] streams;
     Atomic.Loc.set [%atomic.loc context.in_fiber] in_fiber;
-    Atomic.Loc.set [%atomic.loc context.held] held
+    Atomic.Loc.set [%atomic.loc context.held] held;
+    Atomic.Loc.set [%atomic.loc context.extent] extent
   in
   Lean_exn.protect ~finally:restore f
 
@@ -133,3 +157,4 @@ let suspended continuation ~priority =
     ~current:(Atomic.Loc.get [%atomic.loc context.current])
     ~streams:(Atomic.Loc.get [%atomic.loc context.streams])
     ~held:(Atomic.Loc.get [%atomic.loc context.held])
+    ~extent:(Atomic.Loc.get [%atomic.loc context.extent])

@@ -200,7 +200,7 @@ let rec acquire t request waiter =
    callback could wait for the same lock, which would then never be released. *)
 
 let lock t mode =
-  Lean_task.hold ();
+  ignore (Lean_task.hold () : Lean_task.extent);
   acquire t (request mode) None
 
 let rec try_acquire t request =
@@ -214,7 +214,7 @@ let rec try_acquire t request =
 
 let try_lock t mode =
   let acquired = try_acquire t (request mode) in
-  if acquired then Lean_task.hold ();
+  if acquired then ignore (Lean_task.hold () : Lean_task.extent);
   acquired
 
 (** Unlocking a lock that is not held is undefined in Lean, and does nothing

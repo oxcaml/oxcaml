@@ -1687,6 +1687,83 @@ val named_fn : Lean_value.t
 END
 }
 
+# An OxCaml function that Lean code calls inside [IO.Ref.modify] can raise an
+# exception. Lean code compiles [modify] to a [take] and a [put] and does not
+# catch the exception, so the reference stayed taken, and the next use of it
+# waited indefinitely. The reference now keeps the value that it had: when the
+# caller catches the exception and uses the reference again, and when the
+# exception ends a task. Several domains of the client can modify a reference
+# at once.
+check_exception_in_modify() {
+  cat > Raisingmodify.lean <<'END'
+def newRef (x : Nat) : IO (IO.Ref Nat) := IO.mkRef x
+
+def update (r : IO.Ref Nat) (f : Nat → Nat) : IO Unit := r.modify f
+
+def updateGet (r : IO.Ref Nat) (f : Nat → Nat × Nat) : IO Nat :=
+  r.modifyGet f
+
+def read (r : IO.Ref Nat) : IO Nat := r.get
+
+def updateInTask (r : IO.Ref Nat) (f : Nat → Nat) : IO Unit := do
+  let task ← IO.asTask (prio := .dedicated) (r.modify f)
+  let _ ← IO.wait task
+
+def sum (n : Nat) : Nat := (List.range n).foldl (· + ·) 0
+END
+  cat > raisingmodify_client.ml <<'END'
+module R = Raisingmodify
+
+let nat = Lean_types.Nat.of_int
+
+let ok = function Ok x -> x | Error _ -> failwith "an IO error"
+
+let show r = Lean_types.Nat.to_string (ok (R.read r ()))
+
+let add k n = Lean_types.Nat.of_int (Lean_types.Nat.to_int n + k)
+
+let succ = Lean_value.unchecked_pure (add 1)
+
+let raising () = Lean_value.unchecked_pure (fun _ -> failwith "raised")
+
+let attempt what f =
+  match f () with
+  | (_ : (_, _) result) -> Printf.printf "%s: no exception\n%!" what
+  | exception Failure message -> Printf.printf "%s: %s\n%!" what message
+
+let () =
+  Lean_program.start ();
+  let r = ok (R.new_ref (nat 1) ()) in
+  attempt "modify" (R.update r (raising ()));
+  print_endline (show r);
+  attempt "modifyGet" (R.update_get r (raising ()));
+  ok (R.update r succ ());
+  print_endline (show r);
+  attempt "in a task" (R.update_in_task r (raising ()));
+  ok (R.update_in_task r succ ());
+  print_endline (show r);
+  (* Several domains modify the reference at once. One of them raises in one
+     modification of ten. *)
+  let spawn = (Domain.spawn [@alert "-unsafe_multidomain" "-use_multicore"]) in
+  let work () =
+    for i = 1 to 20_000 do
+      if i mod 10 = 0
+      then (
+        try ok (R.update r (raising ()) ()) with Failure _ -> ())
+      else ok (R.update r succ ());
+      if Lean_types.Nat.to_int (R.sum (Lean_types.Nat.of_int 10)) <> 45
+      then failwith "a wrong sum"
+    done
+  in
+  List.iter Domain.join (List.init 4 (fun _ -> spawn work));
+  print_endline (show r)
+END
+  compile -c Raisingmodify.lean
+  link Raisingmodify.cmx raisingmodify_client.ml -o raisingmodify.exe
+  runs raisingmodify.exe 0 \
+    'modify: raised\n1\nmodifyGet: raised\n2\nin a task: raised\n3\n72003\n'
+}
+
 # Lean declarations that would have the same OxCaml name are given different
 # names. The declaration that is spelt as the OxCaml name keeps it, and each
 # of the others is named after its own Lean name. A name therefore does not
@@ -7024,6 +7101,7 @@ checks=(
   reduction_limit_in_type_parameters
   erased_value_parameters hidden_types_in_interfaces minor_heap_at_link
   unsafe_casts big_numbers_of_lean
+  exception_in_modify
 )
 
 # Runs the check NAME and reports how it ended. A failure sets [failed] to 1.

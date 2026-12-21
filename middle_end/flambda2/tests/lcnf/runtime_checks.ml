@@ -2413,7 +2413,7 @@ let wait_beside_resumed_worker () =
   while not (Atomic.get resumed) do
     Unix.sleepf 0.001
   done;
-  Lean_task.hold ();
+  ignore (Lean_task.hold () : Lean_task.extent);
   let value = Lean_task.get (dropped_result ()) in
   Lean_task.release ();
   Atomic.set stop true;
@@ -2432,6 +2432,116 @@ let check_resumed_worker () =
   | Some status, text ->
     fail "%s: the program %s (%S)" what (describe_status status) text
   | None, _ -> fail "%s: the program does not end" what
+
+(* An OxCaml exception raised inside [IO.Ref.modify] does not leave the
+   reference claimed. Lean code compiles a [modify] to a [take] and a [put],
+   with the call of the function in between, and does not catch the exception.
+   The child, run with the argument [raising-modify], raises the exception in
+   each of the following places, and then uses the reference. It exits with the
+   number of the first case that goes wrong, and does not end if a reference
+   stays claimed, as every such reference used to.
+
+   1. The caller catches the exception and reads the reference.
+   2. The caller catches it and modifies the reference.
+   3. The caller catches it and sets the reference.
+   4. The exception ends a task. The main domain then reads the reference.
+   5. The exception ends a task while another task waits for the reference.
+   6. A task catches the exception and ends. The main domain then modifies the
+      reference.
+   7. As 1, after which the main domain resolves a dropped promise during a
+      wait. It does so only while it holds no reference.
+   8. The exception leaves a thunk that was being forced. The thunk is then
+      forced again, and its closure runs again. *)
+exception Raised_in_modify
+
+let modify_ref reference (f : int -> int) =
+  let value : int = Obj.obj (Lean_value.to_obj (Lean_ref.take reference)) in
+  Lean_ref.put reference (to_value (f value))
+
+let raise_in_modify () =
+  Lean_task.init ();
+  let reference = Lean_ref.make (to_value 1) in
+  let contains (n : int) = Lean_ref.get reference == to_value n in
+  let raise_in_modify () =
+    match modify_ref reference (fun _ -> raise Raised_in_modify) with
+    | () -> false
+    | exception Raised_in_modify -> true
+  in
+  let failed task =
+    match Lean_task.get task with
+    | () -> false
+    | exception Raised_in_modify -> true
+  in
+  if not (raise_in_modify () && contains 1) then exit 1;
+  ignore (raise_in_modify () : bool);
+  modify_ref reference succ;
+  if not (contains 2) then exit 2;
+  ignore (raise_in_modify () : bool);
+  if not (Lean_ref.swap reference (to_value 5) == to_value 2 && contains 5)
+  then exit 3;
+  let task =
+    Lean_task.spawn
+      (fun () -> modify_ref reference (fun _ -> raise Raised_in_modify))
+      ~priority:0
+  in
+  if not (failed task && contains 5) then exit 4;
+  let taken = Atomic.make false in
+  let raising =
+    Lean_task.spawn
+      (fun () ->
+        modify_ref reference (fun _ ->
+            Atomic.set taken true;
+            Unix.sleepf 0.05;
+            raise Raised_in_modify))
+      ~priority:0
+  in
+  let waiting =
+    Lean_task.spawn
+      (fun () ->
+        while not (Atomic.get taken) do
+          Unix.sleepf 0.001
+        done;
+        modify_ref reference succ)
+      ~priority:0
+  in
+  Lean_task.get waiting;
+  if not (failed raising && contains 6) then exit 5;
+  let caught =
+    Lean_task.spawn (fun () -> raise_in_modify ()) ~priority:0
+  in
+  if not (Lean_task.get caught) then exit 6;
+  modify_ref reference succ;
+  if not (contains 7) then exit 6;
+  if not (raise_in_modify () && contains 7) then exit 7;
+  let callback_ran = Atomic.make false in
+  let dropped : int option Lean_task.t = dropped_result () in
+  let callback =
+    Lean_task.map
+      (fun (_ : int option) -> Atomic.set callback_ran true)
+      dropped ~priority:0 ~sync:true
+  in
+  Lean_task.get callback;
+  if not (Atomic.get callback_ran) then exit 7;
+  let runs = ref 0 in
+  let thunk =
+    Lean_thunk.make (fun () ->
+        incr runs;
+        if !runs = 1
+        then modify_ref reference (fun _ -> raise Raised_in_modify);
+        !runs)
+  in
+  (match Lean_thunk.force thunk with
+  | (_ : int) -> exit 8
+  | exception Raised_in_modify -> ());
+  if not (Lean_thunk.force thunk = 2 && contains 7) then exit 8;
+  exit 0
+
+let check_raising_modify () =
+  check_with_task_stacks "an exception raised inside a modify of a reference"
+    ["raising-modify"];
+  check_with_task_stacks
+    "an exception raised inside a modify of a reference, without a pool"
+    ~env:["LEAN_NUM_THREADS=0"] ["raising-modify"]
 
 (* Dedicated tasks cannot take every domain. The child, run with the argument
    [dedicated-flood], may have four domains ([d=4]) and has one worker, so at
@@ -3498,6 +3608,7 @@ let checks =
     "polling_callback", check_polling_callback;
     "queued_before_callback", check_queued_before_callback;
     "resumed_worker", check_resumed_worker;
+    "raising_modify", check_raising_modify;
     "dedicated_flood", check_dedicated_flood;
     "dedicated_chain", check_dedicated_chain;
     "delayed_result", check_delayed_result;
@@ -3576,6 +3687,7 @@ let () =
   | [_; "polling-callback"] -> poll_in_callback ()
   | [_; "queued-before-callback"] -> poll_for_queued_task ()
   | [_; "resumed-worker"] -> wait_beside_resumed_worker ()
+  | [_; "raising-modify"] -> raise_in_modify ()
   | [_; "dedicated-flood"] -> flood_with_dedicated_tasks ()
   | [_; "dedicated-chain"] -> wait_in_dedicated_tasks ()
   | [_; "delayed-result"] -> drop_result_of_delayed_task ()
