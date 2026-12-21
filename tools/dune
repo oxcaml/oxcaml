@@ -198,15 +198,25 @@
 
 (executable
  (name ocamlfilt)
- (modes byte native)
+ ; ocamlfilt has C stubs (demangle.c), which dune cannot link into a plain
+ ; bytecode executable (mode byte). Its bytecode version is therefore built
+ ; in mode byte_complete: a self-contained executable with the runtime and
+ ; the stubs linked in. To link one, ocamlc compiles a C file; the flags of
+ ; build_map_ccopt.sexp keep the build directory out of that file's debug
+ ; information, as for dumpobj above.
+ (modes byte_complete native)
  (modules ocamlfilt)
  (ocamlc_flags
-  (:standard (:include %{project_root}/bytecode_launcher_flags.sexp)))
+  (:standard (:include %{project_root}/build_map_ccopt.sexp)
+             (:include %{project_root}/bytecode_launcher_flags.sexp)))
+ (foreign_stubs
+  (language c)
+  (names demangle demangle_stubs))
  (libraries ocamlfrontend))
 
 (install
  (files
-  (ocamlfilt.bc as ocamlfilt.byte)
+  (ocamlfilt.bc.exe as ocamlfilt.byte)
   (ocamlfilt.exe as ocamlfilt))
  (section bin)
  (package ocaml))

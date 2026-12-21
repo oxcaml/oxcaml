@@ -56,9 +56,9 @@ val demote_exn_handler : t -> Continuation.t -> t
 
 val demoted_exn_handlers : t -> Continuation.Set.t
 
-val code_age_relation : t -> Code_age_relation.t
+val typing_acc : t -> Flambda2_types.Typing_acc.t
 
-val with_code_age_relation : t -> code_age_relation:Code_age_relation.t -> t
+val with_typing_acc : t -> typing_acc:Flambda2_types.Typing_acc.t -> t
 
 val typing_env : t -> Flambda2_types.Typing_env.t
 

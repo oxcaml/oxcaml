@@ -56,6 +56,7 @@ type mode =
   | Prim_local
   | Prim_global
   | Prim_poly
+  | Prim_mode_poly
 
 (* CR-someday lmaurer: We should consider moving [prim_alloc], [prim_effects],
    and [prim_coeffects] into a variant to replace the [bool] in
@@ -351,7 +352,7 @@ let print p osig_val_decl =
       true
     | Unextended_bits8
     | Unextended_bits16
-    | Same_as_ocaml_repr (Base Void) -> false
+    | Same_as_ocaml_repr (Base Void | Addressable (Base Void)) -> false
       (* The [@unboxed] attribute is not supported on void in our compiler
          or the upstream compiler. *)
     | Same_as_ocaml_repr _ ->
@@ -406,7 +407,7 @@ let print p osig_val_decl =
   in
   let attrs_of_mode_and_repr (m, repr) =
     (match m with
-     | Prim_local | Prim_global -> []
+     | Prim_local | Prim_global | Prim_mode_poly -> []
      | Prim_poly -> [oattr_local_opt])
     @
     (match repr with
@@ -603,9 +604,16 @@ module Repr_check = struct
     | Success
 
   let is expected_repr repr : wrong_repr_error list =
-    if equal_native_repr expected_repr repr
-    then []
-    else [Repr_mismatch]
+    let equal =
+      match expected_repr, repr with
+      | Same_as_ocaml_repr s1, Same_as_ocaml_repr s2 ->
+        (* Addressability is ignored for external checks as it only affects
+           boxed representations, but for checks on whether externals can be
+           bound, we only care about the _calling convention_ *)
+        Jkind_types.Sort.Const.equal_up_to_addressability s1 s2
+      | _, _ -> equal_native_repr expected_repr repr
+    in
+    if equal then [] else [Repr_mismatch]
 
   let any = fun _ -> []
 
@@ -1261,7 +1269,7 @@ let prim_has_valid_reprs ~loc prim =
         is (Same_as_ocaml_repr C.bits64);
         any
       ]
-    | "%unsafe_set_ext_ptr" ->
+    | "%unsafe_set_ext_ptr" | "%unsafe_set_pinned_ptr" ->
       check [
         is (Same_as_ocaml_repr C.bits64);
         any;

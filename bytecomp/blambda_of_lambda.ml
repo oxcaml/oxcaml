@@ -475,8 +475,10 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
   | Lifused (_, exp) | Lregion (exp, _) | Lexclave exp -> comp_expr exp
   | Lprim (primitive, args, loc) -> (
     let simd_is_not_supported () =
-      let args = List.map comp_expr args in
-      Blambda.Prim (Ccall "caml_simd_bytecode_not_supported", args)
+      (* Evaluate the operands right-to-left before calling the stub with unit. *)
+      seqs
+        (List.rev_map comp_expr args)
+        (Prim (Ccall "caml_simd_bytecode_not_supported", [unit]))
     in
     let wrong_arity ~expected =
       Misc.fatal_errorf "Blambda_of_lambda: %a takes exactly %d %s"
@@ -877,6 +879,14 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
       | [ptr; value] ->
         let copied_value = copy_mixed_block_element elt (comp_expr value) in
         Prim (Ccall "caml_set_ext_ptr_bytecode", [comp_expr ptr; copied_value])
+      | _ -> wrong_arity ~expected:2)
+    | Pset_pinned_ptr layout -> (
+      let elt = Lambda.mixed_block_element_of_layout layout in
+      match args with
+      | [ptr; value] ->
+        let copied_value = copy_mixed_block_element elt (comp_expr value) in
+        Prim
+          (Ccall "caml_set_pinned_ptr_bytecode", [comp_expr ptr; copied_value])
       | _ -> wrong_arity ~expected:2)
     | Pmake_idx_field pos ->
       Const (Const_block (0, [Const_base (Const_int pos)]))

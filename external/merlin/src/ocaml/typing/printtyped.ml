@@ -286,10 +286,9 @@ let record_representation i ppf = let open Types in function
   | Record_mixed shape ->
     line i ppf "Record_mixed\n";
     array (i+1) mixed_block_element ppf shape
-  | Record_dummy { represent_as_float_array; flatten_floats } ->
-    line i ppf "Record_dummy%s%s\n"
+  | Record_dummy { represent_as_float_array } ->
+    line i ppf "Record_dummy%s\n"
       (if represent_as_float_array then " [@@represent_as_float_array]" else "")
-      (if flatten_floats then " [@@flatten_floats]" else "")
   | Record_undetermined ->
     line i ppf "Record_undetermined\n"
   | Record_variable _ ->
@@ -1528,10 +1527,13 @@ and constructor_arguments i ppf = function
   | Cstr_tuple l -> list i field_decl ppf l
   | Cstr_record l -> list i label_decl ppf l
 
-and label_decl i ppf {ld_id; ld_name = _; ld_mutable; ld_type; ld_loc;
-                      ld_attributes; ld_modalities} =
+and label_decl i ppf {ld_id; ld_name = _; ld_inherit; ld_mutable; ld_type;
+                      ld_loc; ld_attributes; ld_modalities} =
   line i ppf "%a\n" fmt_location ld_loc;
   attributes i ppf ld_attributes;
+  (match ld_inherit with
+   | Not_inherited -> ()
+   | Inherited -> line (i+1) ppf "Inherited\n");
   line (i+1) ppf "%a\n" fmt_mutable_mode_flag ld_mutable;
   line (i+1) ppf "%a" fmt_ident ld_id;
   core_type (i+1) ppf ld_type;

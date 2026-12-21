@@ -74,6 +74,14 @@ let max_conditional_expression_count = 16
 
 let max_stack_function_count = 8
 
+let max_deep_recursion_count = 2
+
+let deep_recursion_min_depth = 1_000
+
+let deep_recursion_max_depth = 10_000
+
+let max_simple_expression_depth = 3
+
 let max_probability = 10_000
 
 (* Probabilities out of [max_probability], conditional on reaching each
@@ -138,6 +146,8 @@ let reraise_probability = 5_000
 
 let conditional_expression_probability = 500
 
+let gc_call_probability = 100
+
 type assertion_mode =
   | Disabled
   | Unreachable_only
@@ -177,7 +187,9 @@ module Swarm = struct
       wide_functions : bool;
       reraises : bool;
       effects : bool;
-      stack_functions : bool
+      stack_functions : bool;
+      gc_calls : bool;
+      deep_recursion : bool
     }
 
   let create random_state =
@@ -217,7 +229,9 @@ module Swarm = struct
       wide_functions = Random.State.bool random_state;
       reraises = Random.State.bool random_state;
       effects = Random.State.bool random_state;
-      stack_functions = Random.State.bool random_state
+      stack_functions = Random.State.bool random_state;
+      gc_calls = Random.State.bool random_state;
+      deep_recursion = Random.State.bool random_state
     }
 
   let to_string t =
@@ -252,7 +266,9 @@ module Swarm = struct
       "wide_functions", t.wide_functions;
       "reraises", t.reraises;
       "effects", t.effects;
-      "stack_functions", t.stack_functions ]
+      "stack_functions", t.stack_functions;
+      "gc_calls", t.gc_calls;
+      "deep_recursion", t.deep_recursion ]
     |> List.map (fun (name, enabled) -> Format.sprintf "  %s = %b" name enabled)
     |> List.cons
          (Format.sprintf "  assertions = %s"

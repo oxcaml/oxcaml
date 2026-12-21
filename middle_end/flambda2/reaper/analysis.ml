@@ -273,10 +273,13 @@ let solve (type f) (problem : f Traverse.Problem.t)
         Types_rewriter.rewrite_typing_env types_rewrite_context ~unit_symbol
           final_typing_env
       in
-      With_types
-        (Typing_env.with_code_age_relation final_typing_env
-           (UA.rewrite_code_age_relation code_changes
-              (Typing_env.code_age_relation final_typing_env)))
+      let typing_acc = Typing_env.typing_acc final_typing_env in
+      let typing_acc =
+        Typing_acc.with_code_age_relation typing_acc
+          (UA.rewrite_code_age_relation code_changes
+             (Typing_acc.code_age_relation typing_acc))
+      in
+      With_types (Typing_env.with_typing_acc final_typing_env typing_acc)
   in
   { analysis_scope;
     has_usage = Datalog.get_table PTA.Relations.has_usage_tbl db;

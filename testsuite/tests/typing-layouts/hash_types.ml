@@ -206,7 +206,7 @@ type ('a : float64) t = { i : 'a; j : 'a; }
 type floatu_t = float# t#
 |}]
 
-(* But not float, mixed float/float#, or [@@unboxed] records *)
+(* But not float, [@@unboxed], or [@@represent_as_float_array] records *)
 type r = { f : float ; f2 : float }
 type bad = r#
 [%%expect{|
@@ -216,16 +216,6 @@ Line 2, characters 11-13:
                ^^
 Error: The type "r" has no unboxed version.
 Hint: Float records don't get unboxed versions.
-|}]
-type r = { f : float ; f2 : float# } [@@flatten_floats]
-type bad = r#
-[%%expect{|
-type r = { f : float; f2 : float#; }
-Line 2, characters 11-13:
-2 | type bad = r#
-               ^^
-Error: The type "r" has no unboxed version.
-Hint: Records with [@@flatten_floats] don't get unboxed versions.
 |}]
 type r = { i : int } [@@unboxed]
 type bad = r#

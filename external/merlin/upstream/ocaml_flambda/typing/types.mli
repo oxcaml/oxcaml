@@ -1003,7 +1003,7 @@ and record_representation =
   (* The record contains a mix of values and unboxed elements. The block
      is tagged such that polymorphic operations will not work.
   *)
-  | Record_dummy of { represent_as_float_array : bool; flatten_floats : bool }
+  | Record_dummy of { represent_as_float_array : bool }
   (* Note [Record_dummy]:
      We typecheck type declarations before updating their kinds, yet some record
      representations are kind-dependent. In particular, we don't choose between
@@ -1011,9 +1011,8 @@ and record_representation =
      type declaration jkinds are updated in [update_decls_jkind].
 
      Until then, we use [Record_dummy], which also tracks whether the
-     declaration has the attributes [@@represent_as_float_array] or
-     [@@flatten_floats], as we can't check whether either attribute is valid
-     until we know the kinds of the fields.
+     declaration has the attribute [@@represent_as_float_array], as we can't
+     check whether it is valid until we know the kinds of the fields.
 
      After [update_decls_jkind], no record should have this representation. *)
   | Record_undetermined
@@ -1087,6 +1086,7 @@ and constructor_representation =
 and label_declaration =
   {
     ld_id: Ident.t;
+    ld_inherit: inherit_flag;
     ld_mutable: mutability;
     ld_modalities: Mode.Modality.Const.t;
     ld_type: type_expr;
@@ -1120,9 +1120,14 @@ and constructor_arguments =
 
 val tys_of_constr_args : constructor_arguments -> type_expr list
 
-(* Returns the inner type, its modalities, and its mutability, if unboxed. *)
+val field_kind_operator :
+  label_declaration -> Jkind_types.Kind_operator.t
+
+(* Returns the inner type, its modalities, its mutability, and the kind
+   operator the declaration applies to it, if unboxed. *)
 val find_unboxed_type : type_declaration ->
-  (type_expr * Mode.Modality.Const.t * mutability) option
+  (type_expr * Mode.Modality.Const.t * mutability * Jkind_types.Kind_operator.t)
+  option
 
 type extension_constructor =
   {

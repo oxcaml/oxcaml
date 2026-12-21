@@ -854,9 +854,7 @@ let simplify_arm arm (switch_arm, env_at_use) (arms, dacc) =
     S.simplify_simples env_at_use args
   in
   let denv_at_use =
-    if Switch_arm.is_cold switch_arm
-    then DE.mark_as_cold denv_at_use
-    else denv_at_use
+    DE.enter_switch_arm denv_at_use ~is_cold:(Switch_arm.is_cold switch_arm)
   in
   let dacc, rewrite_id =
     DA.record_continuation_use dacc (AC.continuation action) use_kind
@@ -871,6 +869,10 @@ let simplify_arm arm (switch_arm, env_at_use) (arms, dacc) =
   let dbg = AC.debuginfo action in
   let dbg = DE.add_inlined_debuginfo (DA.denv dacc) dbg in
   let action = AC.with_debuginfo action ~dbg in
+  let annotations =
+    Branch_annotations.map_fdo_annotation annotations
+      ~f:(DE.rewrite_fdo_annotation (DA.denv dacc))
+  in
   let dacc =
     DA.map_flow_acc dacc
       ~f:
