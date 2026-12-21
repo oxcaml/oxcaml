@@ -201,7 +201,8 @@ normalise_stderr() {
   perl -n -e '
     if (/^(?:Called from|Raised at|Re-raised at) /
         || /^Raised by primitive operation at /
-        || /\(.*\) \[0x[0-9a-f]+\]$/) {
+        || /\(.*\) \[0x[0-9a-f]+\]$/
+        || /^\d+ +.*\S +0x[0-9a-f]{16} .* \+ \d+$/) {
       print "(frames)\n" unless $frames++;
       next;
     }
