@@ -63,6 +63,14 @@ type error =
       listed : string option;
       search : string list;
     }
+  | No_files_record of { file : string; unit : string; deps : string }
+  | Other_compilation of {
+      file : string;
+      unit : string;
+      extension : string;
+      found : string;
+      deps : string;
+    }
 
 exception Error of error
 
@@ -192,32 +200,43 @@ let check_export_versions ~dir ~export ~lean =
 let find ~search unit extension =
   List.find_map (fun dir -> Lean_paths.unit_file ~dir unit extension) search
 
+(* Fails because the file of [unit] with the given extension is in none of
+   the directories [search]. *)
+let missing_unit_file ~search unit extension =
+  let name = unit ^ extension in
+  (* A manifest can list a file that does not exist. *)
+  let listed =
+    List.find_map
+      (fun name ->
+        match Load_path.find name with
+        | path -> if Sys.file_exists path then None else Some path
+        | exception Not_found -> None)
+      [ name; String.uncapitalize_ascii name ]
+  in
+  raise (Error (Missing_unit_file { unit; name; listed; search }))
+
 (* The exporter writes both files for every unit, so a file that is not
    found is an error. If the file were read as empty, the unit would appear
    to have no dependencies and no initialisers. *)
 let read_unit_file ~search unit extension =
   match find ~search unit extension with
   | Some file -> Lean_paths.read_lines file
-  | None ->
-      let name = unit ^ extension in
-      (* A manifest can list a file that does not exist. *)
-      let listed =
-        List.find_map
-          (fun name ->
-            match Load_path.find name with
-            | path -> if Sys.file_exists path then None else Some path
-            | exception Not_found -> None)
-          [ name; String.uncapitalize_ascii name ]
-      in
-      raise (Error (Missing_unit_file { unit; name; listed; search }))
+  | None -> missing_unit_file ~search unit extension
 
-(* The file of a unit without dependencies contains an empty line. *)
+(* The names of the modules that the lines of a [.lean-deps] file list. The
+   list ends at the first line that starts with a parenthesis, where the
+   sections of the file start (see [recorded_digests]). The file of a unit
+   without dependencies contains an empty line. *)
+let rec module_names = function
+  | [] -> []
+  | line :: lines ->
+      if String.starts_with ~prefix:"(" line then []
+      else if String.equal line "" then module_names lines
+      else line :: module_names lines
+
 let dependencies ~search unit =
-  List.filter_map
-    (fun name ->
-      if String.equal name "" then None
-      else Some (Lean_paths.unit_of_module name))
-    (read_unit_file ~search unit ext_deps)
+  List.map Lean_paths.unit_of_module
+    (module_names (read_unit_file ~search unit ext_deps))
 
 (* Whether the unit has its own initialisers to run. Lean runs the initialisers
    of every module imported by a program, so such a unit must be linked even if
@@ -262,6 +281,170 @@ let read_main file =
   | _ -> raise (Error (Malformed_main file))
 
 let digest file = Digest.to_hex (Digest.file file)
+let digest_if_exists file = if Sys.file_exists file then digest file else "none"
+
+(* The extensions of the files that Lean reads for an imported module. They
+   follow the path of the module. *)
+let module_extensions = ".olean" :: Lean_paths.module_extensions
+
+(* The lines of dependencies of a [.lean-deps] file are followed by sections.
+   A section is an s-expression: a list whose first element is an atom, which
+   names the section. The section [digests] is added by the driver. Each of
+   its other elements is a list of the extension of a file and of the digest
+   of that file, or [none] for a file that the compilation did not write. *)
+let digests_section = "digests"
+
+let record_files ~components ~output_prefix ~obj_ext =
+  let module_path =
+    List.fold_left ( / ) (Filename.dirname output_prefix) components
+  in
+  let files =
+    List.map
+      (fun extension -> (extension, module_path ^ extension))
+      module_extensions
+    @ List.map
+        (fun extension -> (extension, output_prefix ^ extension))
+        [ ext_lcnf; ".cmi"; obj_ext ]
+  in
+  let deps = output_prefix ^ ext_deps in
+  let contents = In_channel.with_open_bin deps In_channel.input_all in
+  Misc.output_to_file_via_temporary deps (fun _ out ->
+      Out_channel.output_string out contents;
+      if not (String.ends_with ~suffix:"\n" contents) then
+        Out_channel.output_char out '\n';
+      Out_channel.output_string out ("(" ^ digests_section);
+      List.iter
+        (fun (extension, file) ->
+          Printf.fprintf out "\n (%s %s)" extension (digest_if_exists file))
+        files;
+      Out_channel.output_string out ")\n")
+
+(* The section [digests] of a [.lean-deps] file, as pairs of an extension and
+   a digest. The other sections are skipped. *)
+let recorded_digests deps =
+  let contents = In_channel.with_open_bin deps In_channel.input_all in
+  let rec sections_from position =
+    if position >= String.length contents then None
+    else if Char.equal contents.[position] '(' then Some position
+    else
+      Option.bind (String.index_from_opt contents position '\n') (fun newline ->
+          sections_from (newline + 1))
+  in
+  let sections =
+    match sections_from 0 with
+    | None -> []
+    | Some start -> (
+        let length = String.length contents - start in
+        try Lcnf_sexp.parse (String.sub contents start length)
+        with Lcnf_sexp.Error _ -> [])
+  in
+  List.find_map
+    (fun (section : Lcnf_sexp.t) ->
+      match section.form with
+      | List ({ form = Atom name; _ } :: entries)
+        when String.equal name digests_section ->
+          Some
+            (List.filter_map
+               (fun (entry : Lcnf_sexp.t) ->
+                 match entry.form with
+                 | List
+                     [ { form = Atom extension; _ }; { form = Atom digest; _ } ]
+                   ->
+                     Some (extension, digest)
+                 | Atom _ | String _ | List _ -> None)
+               entries)
+      | Atom _ | String _ | List _ -> None)
+    sections
+
+(* The path at which Lean looks for the files of a module, without their
+   extensions. Lean takes all the modules of a root from the first directory
+   of its search path that contains a directory named after the root, or the
+   [.olean] file of the root (see [findOLean] in Lean's Util/Path.lean). *)
+let module_path ~search components =
+  let has_root dir =
+    match components with
+    | [] -> false
+    | root :: _ ->
+        let root = dir / root in
+        (Sys.file_exists root && Sys.is_directory root)
+        || Sys.file_exists (root ^ ".olean")
+  in
+  Option.map
+    (fun dir -> List.fold_left ( / ) dir components)
+    (List.find_opt has_root search)
+
+let check_imported_units ~file ~search ~is_library ~obj_ext ~shown unit =
+  Compmisc.init_path ();
+  let seen = Hashtbl.create 16 in
+  let rec visit name =
+    let components = Lean_paths.components_of_module name in
+    let unit = Lean_paths.unit_of_components components in
+    if not (Hashtbl.mem seen unit) then (
+      Hashtbl.add seen unit ();
+      let deps =
+        List.find_map
+          (fun dir ->
+            Option.map
+              (fun deps -> (dir, deps))
+              (Lean_paths.unit_file ~dir unit ext_deps))
+          search
+      in
+      match deps with
+      | None -> missing_unit_file ~search unit ext_deps
+      | Some (dir, _) when is_library dir -> ()
+      | Some (_, deps) ->
+          let no_record () =
+            raise (Error (No_files_record { file; unit; deps = shown deps }))
+          in
+          let record =
+            match recorded_digests deps with
+            | Some record -> record
+            | None -> no_record ()
+          in
+          let check extension found =
+            match List.assoc_opt extension record with
+            | None -> no_record ()
+            | Some recorded ->
+                if not (String.equal recorded (digest_if_exists found)) then
+                  raise
+                    (Error
+                       (Other_compilation
+                          {
+                            file;
+                            unit;
+                            extension;
+                            found = shown found;
+                            deps = shown deps;
+                          }))
+          in
+          (* Lean has read the [.olean] file of the module, so one of the
+             directories has its root. Lean does not read a file beside the
+             [.olean] file that does not exist. *)
+          let module_path =
+            Option.value
+              (module_path ~search components)
+              ~default:(String.concat "/" components)
+          in
+          check ".olean" (module_path ^ ".olean");
+          List.iter
+            (fun extension ->
+              let found = module_path ^ extension in
+              if Sys.file_exists found then check extension found)
+            Lean_paths.module_extensions;
+          (match find ~search unit ext_lcnf with
+          | Some lcnf -> check ext_lcnf lcnf
+          | None -> missing_unit_file ~search unit ext_lcnf);
+          (* OxCaml does not read a file that it does not find. *)
+          List.iter
+            (fun extension ->
+              match Load_path.find_normalized (unit ^ extension) with
+              | found -> check extension found
+              | exception Not_found -> ())
+            [ ".cmi"; obj_ext ];
+          List.iter visit (module_names (Lean_paths.read_lines deps)))
+  in
+  List.iter visit (module_names (read_unit_file ~search unit ext_deps))
+
 let clear_record file = Lean_paths.write_lines file []
 
 let write_record file ~output_prefix ~obj_ext main =
@@ -495,6 +678,24 @@ let report_error_doc ppf = function
          module of that name was imported (%s). A project must not have a \
          module named Lean_from_lcnf in the search path of a Lean compilation."
         file found
+  | No_files_record { file; unit; deps } ->
+      Format_doc.fprintf ppf
+        "%s: %s, which lists the dependencies of the Lean unit %s, does not \
+         record the files that the compilation of the unit wrote. It was \
+         written by another version of the compiler, or by a compilation that \
+         did not finish: compile the module of the unit again."
+        file deps unit
+  | Other_compilation { file; unit; extension; found; deps } ->
+      Format_doc.fprintf ppf
+        "%s: for the Lean unit %s, %s reads %s, which is not the file that the \
+         compilation recorded in %s wrote. Lean, the driver and OxCaml must \
+         read the files of one compilation of a module: compile the module of \
+         the unit again, or search only the directory of that compilation."
+        file unit
+        (if List.exists (String.equal extension) module_extensions then "Lean"
+         else if String.equal extension ext_lcnf then "the driver"
+         else "OxCaml")
+        found deps
   | Missing_unit_file { unit; name; listed; search } ->
       Format_doc.fprintf ppf
         "The compilation needs the Lean unit %s, and %s. The exporter writes \

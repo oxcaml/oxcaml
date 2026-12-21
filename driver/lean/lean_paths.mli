@@ -117,6 +117,11 @@ val unit_of_components : string list -> string
 (** The unit of the module whose name has the given components (see [unitName]
     in LcnfInterface.lean). *)
 
+val components_of_module : string -> string list
+(** The components of the name of a module, given the name as Lean prints it:
+    the components are separated by dots, and a component that is not an
+    identifier is quoted ([Year.«2022»]). *)
+
 val unit_of_module : string -> string
 (** The unit of the module with the given name, as Lean prints it: the
     components are separated by dots, and a component that is not an identifier

@@ -655,7 +655,10 @@ directory. Give `-lean-module` if, and only if, the file starts with
 
 Lean writes the files of the first two rows, and looks for a module at
 that path, so their names do not depend on the name given with `-o`.
-`P.mli` is the generated interface. An output that exists is replaced.
+`P.mli` is the generated interface. `P.lean-deps` lists the modules on
+which the unit depends, and ends with the digests of `O/A/B.olean`, of the
+files beside it, and of `P.lcnf`, `P.cmi` and `P.cmx`. An output that
+exists is replaced.
 Any other file is written to a temporary directory, which is removed.
 
 **Reads** the source file, `L`, Lean's toolchain, the compiler's
@@ -673,11 +676,13 @@ The rule for a module must depend on all of them (see "What is not
 checked"). A compilation does not read `U.mli`, `U.lean-user` or `U.o` of
 an imported module.
 
-*With directories.* When the command is given no manifest, these files
-are looked for, under either name, in `O`, then in the directories of
-OxCaml's load path, then in `L`. The load path consists of the current
-directory unless `-nocwd` is given, then the directories of `-I`, the
-standard library and the directories of `-H`.
+*With directories.* When the command is given no manifest, Lean, the
+exporter and the driver look for the files that they read, under either
+name, in `O`, then in the directories of OxCaml's load path, then in `L`.
+The load path consists of the current directory unless `-nocwd` is given,
+then the directories of `-I`, the standard library and the directories of
+`-H`. OxCaml looks for `U.cmi` and `U.cmx` in its load path, in which `L`
+and `O` come after the directories of `-I`.
 
 - Lean looks for the modules of a root (`Models.*`) in the first of these
   directories that contains a directory or an `.olean` file of that name.
@@ -717,9 +722,13 @@ f models__Shape.cmx obj/models__Shape.cmx
   manifest. Each `PATH`, and the path of a manifest given to the command,
   is relative to the directory named by the environment variable
   `MANIFEST_FILES_ROOT`, which must be set.
-- The user modules are found through these entries only: `O` and the
+- Lean finds the user modules through these entries only: `O` and the
   directories of `-I` and `-H` are not searched for them. Lean reports a
-  module that is imported and not listed.
+  module that is imported and not listed. In OxCaml's load path, a
+  directory of `-I` comes before an entry of `-H-manifest` or `-H-file`,
+  and a directory of `-H` before an entry of `-H-manifest`. The driver and
+  OxCaml then read the file of the directory, which must be a copy of the
+  listed file (see "The files of one compilation").
 - The entries of `-I-manifest` are intended for the modules that the file
   imports itself, and the others for the modules that these need. The
   driver does not check this: any file of the table can be listed by
@@ -729,12 +738,26 @@ f models__Shape.cmx obj/models__Shape.cmx
   also fails if no manifest lists `U.cmx` and OxCaml finds `U.cmx` in a
   directory that it searches. Give `-nocwd`, since the current directory
   is otherwise one of these.
-- Lean, the exporter and the driver read the file that OxCaml uses for a
-  name. For Lean, the driver creates a temporary directory of symbolic
-  links to the listed files, and removes it when the command exits. The
-  two rules above about the directory of a module do not apply.
+- Lean, the exporter and the driver read the file that OxCaml's load
+  path gives for a name. For Lean, the driver creates a temporary
+  directory of symbolic links to these files, and removes it when the
+  command exits. The two rules above about the directory of a module do
+  not apply.
 - Without `-lean-library`, Lean reads the user modules from the Lean
   directory, and only OxCaml uses the manifests.
+
+*The files of one compilation.* For each user module that the file needs,
+the files that the command reads must be those that one compilation of
+the module wrote. The driver reads the `U.lean-deps` file of the module,
+which has the digests of the other files, and compares them with
+`A/B.olean` and the files beside it where Lean finds the module, with the
+`U.lcnf` file that it reads, and with the `U.cmi` and `U.cmx` files that
+OxCaml finds. The command fails if one of them differs, with an error
+that names the unit, that file and the `U.lean-deps` file. It also fails
+if `U.lean-deps` has no digests: the compilation of the module did not
+finish, or was made by another version of the compiler. The modules
+checked are those that the `.lean-deps` files name, from that of the file
+onwards. The units of `L` are not checked.
 
 A compilation also **fails** in these cases:
 
@@ -845,10 +868,13 @@ files compiles them as above, then links.
 
 **What is not checked.**
 
-- That the files of one module that the manifests list, or that are in
-  one directory, come from one compilation of the module. In particular,
-  an `.olean` file is never compared with the `.cmx` file of its module.
-  The build system must write and remove the files of a module together.
+- That the files of an imported module come from one compilation, where
+  no `.lean-deps` file names the module. This is the case when Lean
+  inlined all the code of the module that the file uses. Lean alone then
+  reads the module.
+- That OxCaml finds the `U.cmx` file of a module that the file needs. If
+  it does not, the unit is compiled without that file, as an OxCaml unit
+  is, and records nothing about it.
 - That the units of an archive are the files that the compilations
   wrote. No record is read for them, and only OxCaml's own consistency
   checks apply.

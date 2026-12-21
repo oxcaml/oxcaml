@@ -262,7 +262,7 @@ let add_include_directory path =
    that starts with a digit, between French quotation marks. A component of
    the name of a module that the driver compiles contains neither a dot nor
    such a mark (see [check_module_name]). *)
-let unit_of_module name =
+let components_of_module name =
   let opening = "\u{ab}" and closing = "\u{bb}" in
   let unquoted component =
     if
@@ -274,7 +274,9 @@ let unit_of_module name =
         (String.length component - quotes)
     else component
   in
-  unit_of_components (List.map unquoted (String.split_on_char '.' name))
+  List.map unquoted (String.split_on_char '.' name)
+
+let unit_of_module name = unit_of_components (components_of_module name)
 
 let check_no_manifest what =
   match (!Clflags.include_manifests, !Clflags.hidden_include_manifests) with

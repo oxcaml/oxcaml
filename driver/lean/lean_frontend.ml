@@ -442,8 +442,19 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
           Out_channel.with_open_bin (output_prefix ^ extension) (fun target ->
               Misc.copy_file source target)))
     [ Lean_records.ext_lcnf; ".mli"; Lean_records.ext_deps ];
+  (* A directory of [known] can be the library, given with -I. With a
+     manifest, an error names the listed file and not the link to it. *)
+  let real dir = Option.value (realpath dir) ~default:dir in
+  let is_library dir = String.equal (real dir) (real library) in
+  let shown path =
+    if with_manifest then Option.value (readlink path) ~default:path else path
+  in
+  Lean_records.check_imported_units ~file ~search ~is_library
+    ~obj_ext:compilers.obj_ext ~shown unit;
   finish_unit compilers ~file ~search ~source_prefix:output_prefix
-    ~output_prefix ~record unit main
+    ~output_prefix ~record unit main;
+  Lean_records.record_files ~components ~output_prefix
+    ~obj_ext:compilers.obj_ext
 
 (* Requests that the driver cannot carry out for a Lean file are rejected
    before anything is run or written. *)

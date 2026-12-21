@@ -2173,6 +2173,69 @@ END
       -o liberr/changed.exe
 }
 
+# With -lean-library, a compilation records the digests of the files that it
+# writes for its module, in the .lean-deps file of the unit. A compilation
+# that needs the module is rejected unless the files that Lean, the driver
+# and OxCaml read for the module are those files. The check covers a .cmx
+# file that OxCaml takes from a directory of -I, which it searches before
+# the directory of the output; an .olean file that a later compilation
+# replaced; and a .lean-deps file without the record. The units of the
+# library are not checked, also when the library is given with -I.
+check_files_of_imports() {
+  local lflags=(-O3 -lean "$lean" -lean-library ../checks_lean_library)
+  local report=(-lean-root src -o obj/models__Report.cmx
+    -c src/Models/Report.lean)
+  make_test_library
+  rm -rf imports
+  mkdir -p imports/src/Models imports/obj imports/old imports/installed
+  cat > imports/src/Models/Shape.lean <<END
+prelude
+import Init.Data.Repr
+@[noinline] def area (w h : Nat) : Nat := w * h + 1
+@[inline] def perimeter (w h : Nat) : Nat := w + h + 1
+END
+  cat > imports/src/Models/Report.lean <<END
+prelude
+import Models.Shape
+import Init.Data.Repr
+def report (n : Nat) : String :=
+  Std.Format.pretty (repr [area n 4, perimeter n 4])
+END
+  # An earlier compilation of Models.Shape, installed as the files of an
+  # OxCaml library are.
+  compile_in imports "${lflags[@]}" -lean-root src \
+    -o old/models__Shape.cmx -c src/Models/Shape.lean
+  cp imports/old/models__Shape.cmi imports/old/models__Shape.cmx \
+    imports/installed
+  sed -i.orig 's/h + 1/h + 2/' imports/src/Models/Shape.lean
+  compile_in imports "${lflags[@]}" -lean-root src \
+    -o obj/models__Shape.cmx -c src/Models/Shape.lean
+  fails_with "for the Lean unit Models__Shape, OxCaml reads installed/" \
+    "${in_dir[@]}" imports "${ocamlopt[@]}" "${lflags[@]}" -I installed \
+      "${report[@]}"
+  compile_in imports "${lflags[@]}" -I ../checks_lean_library \
+    "${report[@]}"
+  # A compilation under the other name of the unit fails after Lean has
+  # replaced the .olean file. The files of the earlier compilation are not
+  # used with that .olean file.
+  sed -i.orig 's/h + 2/h + 3/' imports/src/Models/Shape.lean
+  fails_with "contains both Models__Shape.lean-deps and models__Shape" \
+    "${in_dir[@]}" imports "${ocamlopt[@]}" "${lflags[@]}" -lean-root src \
+      -o obj/Models__Shape.cmx -c src/Models/Shape.lean
+  rm imports/obj/Models__Shape.*
+  fails_with "Models__Shape, Lean reads obj/Models/Shape.olean, which is" \
+    "${in_dir[@]}" imports "${ocamlopt[@]}" "${lflags[@]}" "${report[@]}"
+  compile_in imports "${lflags[@]}" -lean-root src \
+    -o obj/models__Shape.cmx -c src/Models/Shape.lean
+  compile_in imports "${lflags[@]}" "${report[@]}"
+  # The file of the dependencies of a unit without the record of its files.
+  grep -v -e '^(digests' -e '^ (' imports/obj/models__Shape.lean-deps \
+    > imports/models__Shape.lean-deps
+  mv imports/models__Shape.lean-deps imports/obj
+  fails_with "does not record the files that the compilation of the unit" \
+    "${in_dir[@]}" imports "${ocamlopt[@]}" "${lflags[@]}" "${report[@]}"
+}
+
 # Modules can be compiled against a library concurrently, even when each
 # creates the same directory for its .olean file.
 check_library_parallel() {
@@ -2695,14 +2758,16 @@ END
 # its record through the manifest, and the program prints what Lean prints.
 # A manifest that lists the .olean file of a module without the other files
 # of its unit is rejected, as is a .cmx file that OxCaml would take from a
-# directory. The links to the listed files are created whatever the
-# characters of their names and of the names of the files. A listed .olean
-# file that does not exist is reported by Lean, and a listed .lcnf file that
-# does not exist by the driver. A link that cannot be created is an error
-# that names the link. The directory of the links is removed
-# when the command exits, whether or not the compilation succeeded. The
-# names that the manifests and -H-file give to files are those that the
-# load path reads.
+# directory. A directory of -I comes before a hidden entry: a file of a
+# listed module that Lean, the driver or OxCaml would take from such a
+# directory is rejected, unless it is a copy of the listed file. The links
+# to the listed files are created whatever the characters of their names
+# and of the names of the files. A listed .olean file that does not exist
+# is reported by Lean, and a listed .lcnf file that does not exist by the
+# driver. A link that cannot be created is an error that names the link.
+# The directory of the links is removed when the command exits, whether or
+# not the compilation succeeded. The names that the manifests and -H-file
+# give to files are those that the load path reads.
 check_manifests() {
   local lflags=(-nocwd -O3 -lean "$lean" -lean-library ../checks_lean_library)
   local file number=0 output expected spaced='a b $x' long
@@ -2797,6 +2862,28 @@ END
     "${in_dir[@]}" manifests "${ocamlopt[@]}" "${lflags[@]}" -I obj \
       -I-manifest nocmx.manifest -H-manifest shape.manifest \
       -lean-root src/use -o obj/summary.cmx -c src/use/Summary.lean
+  # The directory other has another compilation of Models.Shape, and
+  # othercmx only the .cmx file of that compilation, which OxCaml alone
+  # reads. The directory copies has copies of the listed files.
+  mkdir -p manifests/src2/Models manifests/other manifests/othercmx \
+    manifests/copies
+  sed 's/w \* h + 1/w * h + 2/' manifests/src/Models/Shape.lean \
+    > manifests/src2/Models/Shape.lean
+  compile_in manifests "${lflags[@]}" -I-manifest none.manifest \
+    -lean-root src2 -o other/models__Shape.cmx -c src2/Models/Shape.lean
+  fails_with "for the Lean unit Models__Shape, Lean reads" \
+    "${in_dir[@]}" manifests "${ocamlopt[@]}" "${lflags[@]}" -I other \
+      -I-manifest report.manifest -H-manifest shape.manifest "${summary[@]}"
+  cp manifests/other/models__Shape.cmx manifests/othercmx
+  fails_with \
+    "Models__Shape, OxCaml reads othercmx/models__Shape.cmx, which is not" \
+    "${in_dir[@]}" manifests "${ocamlopt[@]}" "${lflags[@]}" -I othercmx \
+      -I-manifest report.manifest -H-manifest shape.manifest "${summary[@]}"
+  while read -r _ name path; do
+    cp "manifests/$path" "manifests/copies/$name"
+  done < manifests/shape.manifest
+  compile_in manifests "${lflags[@]}" -I copies -I-manifest report.manifest \
+    -H-manifest shape.manifest "${summary[@]}"
   # The record of a unit that a manifest names without its extension is
   # looked up through the manifests, as its object file is.
   grep -v 'Shape\.lean-user' manifests/shape.manifest \
@@ -5455,6 +5542,7 @@ checks=(
   library_errors library_parallel lower_case_units manifests
   library_export library_units library_from_export
   lean_units_in_archives lean_deps lean_version
+  files_of_imports
   closed_standard_streams
   malformed_lcnf too_many_parameters stubbed_extern missing_primitive
   unsupported_warning packed_imports descriptors_of_dropped_children

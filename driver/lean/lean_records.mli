@@ -66,6 +66,14 @@ type error =
       listed : string option;
       search : string list;
     }
+  | No_files_record of { file : string; unit : string; deps : string }
+  | Other_compilation of {
+      file : string;
+      unit : string;
+      extension : string;
+      found : string;
+      deps : string;
+    }
 
 exception Error of error
 
@@ -189,6 +197,53 @@ val read_main : string -> main option
     [main]. A value named [main] in the interface does not show that the module
     declares [main], since in a module without [main] another declaration, such
     as [Main], can have that name. *)
+
+(** {2 The files of an imported unit}
+
+    With [-lean-library], Lean, the driver and OxCaml each look up the files of
+    a module that the user compiled earlier: Lean its [.olean] file, the driver
+    the files of the exporter, and OxCaml the [.cmi] and [.cmx] files of the
+    unit. A compilation therefore records the digests of the files that it
+    wrote, and a compilation that needs the unit checks the files that are found
+    against that record.
+
+    The record is a section of the [.lean-deps] file of the unit. The lines of
+    dependencies of that file are followed by sections, each an s-expression: a
+    list whose first element is an atom that names the section. The section
+    [digests] is the record. The file that lists the dependencies of a unit
+    therefore identifies the other files of the unit. *)
+
+val record_files :
+  components:string list -> output_prefix:string -> obj_ext:string -> unit
+(** [record_files ~components ~output_prefix ~obj_ext] adds the section
+    [digests] at the end of the [.lean-deps] file at [output_prefix]. The
+    section has the digests of the files that the compilation of the module
+    named [components] wrote: the [.olean] file and the files that Lean writes
+    beside it, and the files [.lcnf], [.cmi] and [.cmx] of the unit. The
+    exporter writes the [.lean-deps] file without that section, so a unit whose
+    compilation did not finish has no record. *)
+
+val check_imported_units :
+  file:string ->
+  search:string list ->
+  is_library:(string -> bool) ->
+  obj_ext:string ->
+  shown:(string -> string) ->
+  string ->
+  unit
+(** [check_imported_units ~file ~search ~is_library ~obj_ext ~shown unit] checks
+    the units of the user's modules on which [unit], compiled from [file],
+    depends directly or through other units. For each of them, the files that
+    Lean, the driver and OxCaml read must be the files of the record in its
+    [.lean-deps] file (see {!record_files}). These are the files of the module
+    in the directory of [search] where Lean finds the module, the [.lcnf] file
+    found as for {!dependencies}, and the [.cmi] and [.cmx] files that the load
+    path gives, if any. The function fails if a file is not the recorded one, or
+    if the [.lean-deps] file has no record.
+
+    A unit whose [.lean-deps] file is found in a directory for which
+    [is_library] holds is a unit of Lean's libraries, and is not checked.
+    [shown] is applied to each path that an error names. *)
 
 (** {2 Interfaces} *)
 

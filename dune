@@ -887,6 +887,7 @@
  (libraries
   ocamlfrontend
   oxcaml_common
+  lcnf
   flambda2_identifiers
   flambda2_cmx
   flambda2_datalog
