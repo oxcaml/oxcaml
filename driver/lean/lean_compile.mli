@@ -64,8 +64,10 @@ val backend_flags : argv:string array -> Misc.ref_and_value list
     Floating-point operations are not fused ([-no-float-op-fusion]), and the
     passes of [-cfg-block-layout], [-cfg-merge-blocks],
     [-cfg-value-propagation-float], [-cfg-value-propagation-flow],
-    [-cfg-copy-propagation] and [-align-loops] are enabled. A flag that [argv],
-    the arguments of the command, sets or clears has its present value instead,
+    [-cfg-copy-propagation] and [-align-loops] are enabled. The heap is not
+    compacted before a unit is assembled ([-heap-reduction-threshold -1]), since
+    the driver compiles many units in one process. A flag that [argv], the
+    arguments of the command, sets or clears has its present value instead,
     which is the one that the command line gave it if the function is called
     once the command line has been read. A setting of [OCAMLPARAM] that is
     applied later, when a file is compiled, therefore does not replace it. *)

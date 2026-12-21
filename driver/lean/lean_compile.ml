@@ -56,7 +56,16 @@ type lcnf_to_cmm =
    LCNF file. Lean's own compiler does not fuse floating-point operations, so
    they are not fused here either: a fused multiply-add rounds once rather
    than twice. The CFG passes that are not yet enabled by default are enabled,
-   since they benefit the loops that make up Lean code. *)
+   since they benefit the loops that make up Lean code.
+
+   The heap of the compiler is not compacted before a unit is assembled, as
+   with [-heap-reduction-threshold -1]. With the default threshold, the heap
+   is compacted once more words than the threshold have been allocated in the
+   major heap since the process started (see [Emitaux.reduce_heap_size]). The
+   driver compiles the units of Lean's libraries in one process. After the
+   first hundred or so, the heap would be compacted for every unit, which
+   takes several times as long as compiling the unit. Without compaction the
+   heap is two to three times as large. *)
 let backend_defaults =
   let open Oxcaml_flags in
   [
@@ -77,10 +86,16 @@ let backend_flags ~argv =
         || String.equal argument ("-no-" ^ name))
       argv
   in
-  List.map
-    (fun (name, flag, default) ->
-      Misc.R (flag, if given name then !flag else default))
-    backend_defaults
+  let heap_reduction_threshold =
+    if given "heap-reduction-threshold" then
+      !Oxcaml_flags.heap_reduction_threshold
+    else -1
+  in
+  Misc.R (Oxcaml_flags.heap_reduction_threshold, heap_reduction_threshold)
+  :: List.map
+       (fun (name, flag, default) ->
+         Misc.R (flag, if given name then !flag else default))
+       backend_defaults
 
 let classic_mode () =
   match !Oxcaml_flags.Flambda2.classic_mode with
