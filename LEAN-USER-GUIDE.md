@@ -1455,6 +1455,11 @@ annotation.
     `getObjTagNat` itself on a `Nat`, an `Int`, a `String`, an array, a
     `Thunk`, a `Task`, a floating-point number or a fixed-width integer.
     The objects of these types do not have the tags that Lean gives them.
+  - "which Lean represents as the only field of the structure": the
+    program calls `getObjTagNat` itself on a structure whose other fields
+    do not exist at run time, such as the result of an `ST` action
+    (`ST.Out`). Lean returns the tag of the field. Take the field first,
+    as in `x.val.ctorIdx`.
   - "uses getObjTagNat as a function": the program passes `getObjTagNat`
     itself to another function, as in `apply getObjTagNat x`. Write the
     call with its value, as in `apply (fun x => getObjTagNat x) x`.

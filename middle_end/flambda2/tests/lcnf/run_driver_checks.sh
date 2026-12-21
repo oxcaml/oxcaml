@@ -5060,13 +5060,14 @@ check_failed_elaboration() {
 # A constructor index is rejected where the rerun of Lean's mono passes gives
 # it no type (see lean/tools/LcnfExport/Rerun.lean). The cases are an index
 # at a type that is not an inductive type, the primitive used as a function
-# without its value, an index at a type of the runtime, a declaration
-# compiled under a compiler option that changes its code, an index of a
-# value that the program cast from another inductive type, and code that
-# Lean compiled once for the indices of two types where the rerun cannot
-# replace it: the rerun makes a call that Lean's code has removed, or keeps
-# a parameter that Lean's code has removed.
-# Mergedindices.lean has the merged code that the exporter does compile.
+# without its value, an index at a type of the runtime or at a structure
+# that Lean represents as its field, a declaration compiled under a compiler
+# option that changes its code, an index of a value that the program cast
+# from another inductive type, and code that Lean compiled once for the
+# indices of two types where the rerun cannot replace it: the rerun makes a
+# call that Lean's code has removed, or keeps a parameter that Lean's code
+# has removed. Mergedindices.lean has the merged code that the exporter does
+# compile.
 # The check of casts rejects the cast of Indexcast.lean first. With the
 # option that accepts the cast, the constructor index is still rejected.
 check_untyped_ctoridx() {
@@ -5101,6 +5102,12 @@ unsafe def tagOf (n : Nat) : Nat := getObjTagNat n
 END
   fails_with "cannot compile a constructor index of a value of type Nat" \
     "${ocamlopt[@]}" "${flags[@]}" -c Indexruntime.lean
+  cat > Indexwrapper.lean <<'END'
+inductive Mixed where | none | one (n : Nat) | some
+unsafe def idx (x : ST.Out Unit Mixed) : Nat := getObjTagNat x
+END
+  fails_with "which Lean represents as the only field of the structure" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Indexwrapper.lean
   cat > Indexcast.lean <<'END'
 inductive Mixed where | none | one (n : Nat) | some
 inductive Flag where | off | on

@@ -370,6 +370,10 @@ inductive IndexType where
   /-- The constant is not applied to a value: the program uses the function
   itself, or applies it to its type argument only. -/
   | function
+  /-- The type `typeName` is a structure that Lean represents as its only
+  field that exists at run time, from the impure phase on. The value is
+  that field, and its tag is not a constructor index of `typeName`. -/
+  | wrapper (typeName : Name)
   /-- The call is not tracked. -/
   | unknown
 
@@ -377,6 +381,7 @@ def indexType : List Level → IndexType
   | [.param typeName] => .known typeName
   | [.param typeName, .param valueType] => .cast typeName valueType
   | [.zero] => .function
+  | [.param typeName, .zero] => .wrapper typeName
   | _ => .unknown
 
 /-- The type whose constructor index a call computes, if the call is tracked
@@ -1020,6 +1025,14 @@ def baseIndexType (type value : Arg .pure) : CompilerM (List Level) := do
       some typeName else none
   let .type type _ := type | return []
   let some typeName ← represented type | return []
+  -- `toMonoType` gives the type of the field for a structure that Lean
+  -- represents as its field in the mono phase. Lean's `toImpure` does the
+  -- same for more structures: those whose other fields are of a void type,
+  -- such as the result of an `ST` action. The value is then the field, and
+  -- Lean's `getObjTagNat` returns the tag of the field. The exporter would
+  -- match at `typeName`, which has one constructor, and give 0.
+  if (← hasTrivialImpureStructure? typeName).isSome then
+    return [.param typeName, .zero]
   if let .fvar x := value then
     let valueType ← getType x
     -- Lean's library stores a value of any type as a `NonScalar`.
@@ -1108,6 +1121,11 @@ partial def reproduce (lifted stored : NameMap (Decl .pure))
     | .function =>
       throw s!"{s.name} uses getObjTagNat as a function, without the value \
         whose constructor index it computes, so the index has no type"
+    | .wrapper typeName =>
+      throw s!"{s.name} takes the constructor index of a value of type \
+        {typeName}, which Lean represents as the only field of the \
+        structure that exists at run time, so the index would be that of \
+        the field"
     | .unknown =>
       throw s!"{s.name} takes a constructor index (getObjTagNat) at a type \
         that is not an inductive type"
