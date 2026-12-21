@@ -273,22 +273,35 @@ and it is `lcAny` if that type is not known or is not an inductive type.
 The runtime computes the tag of a value only where the Lean program confirms
 that the value has a type of the runtime. The tag that the runtime computes
 for a value of another type is not the constructor index if the type has
-both constant and non-constant constructors. -/
+both constant and non-constant constructors. The type is also `lcAny` if
+the mono code and the Lean program give the argument two different
+inductive types. -/
 def ctorIdxType? (types : Types) : LetValue .pure → CoreM (Option Name)
   | .const ``getObjTagNat _ args _ => do
     let #[_, .fvar x] := args | return some ``lcAny
     let some (Expr.const typeName _) := types.mono[x]?.map (·.getAppFn)
       | return some ``lcAny
-    if !isRuntimeBuiltinType typeName then return some typeName
+    let leanName? ←
+      match types.lean.bind fun lctx => (lctx.find? x).map (lctx, ·) with
+      | some (lctx, decl) =>
+        pure <| (← monoOfLean? lctx decl.type).bind fun type =>
+          match type.getAppFn with
+          | .const leanName _ => some leanName
+          | _ => none
+      | none => pure none
+    let isInductive (n : Name) : CoreM Bool :=
+      return (← getEnv).find? n matches some (.inductInfo _)
+    if !isRuntimeBuiltinType typeName then
+      -- The two sources of types name different inductive types.
+      if let some leanName := leanName? then
+        if leanName != typeName && (← isInductive leanName) then
+          return some ``lcAny
+      return some typeName
     -- `collectDecl` consults the types of the Lean program for a declaration
     -- in which an argument has a type of the runtime.
-    let some lctx := types.lean | return some typeName
-    let some decl := lctx.find? x | return some ``lcAny
-    let some (Expr.const leanName _) :=
-        (← monoOfLean? lctx decl.type).map (·.getAppFn)
-      | return some ``lcAny
-    let isInductive := (← getEnv).find? leanName matches some (.inductInfo _)
-    return some (if isInductive then leanName else ``lcAny)
+    if types.lean.isNone then return some typeName
+    let some leanName := leanName? | return some ``lcAny
+    return some (if ← isInductive leanName then leanName else ``lcAny)
   | _ => return none
 
 /-- The types of the fields of a constructor in a value of type `type`. These
