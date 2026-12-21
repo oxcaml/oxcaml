@@ -212,7 +212,9 @@ them, which is not always the order in which they are printed. -/
 partial def code : Code .impure → M Sexp
   | .let d k => do
     match (← get).ctorIdxTypes[d.fvarId]?, d.value with
-    | some typeName, .fap _ #[_, .fvar x] _ =>
+    | some typeName, .fap f #[_, .fvar x] _ =>
+      -- The type was recorded for a call of the primitive.
+      if f != ``getObjTagNat then untypedCtorIdx
       -- The tag of a value of a type of the runtime is left to the
       -- runtime. Lean does not compile the constructor index of such a
       -- type to `getObjTagNat`, so the program calls the function itself.
@@ -281,16 +283,20 @@ partial def code : Code .impure → M Sexp
   | .del .. => unexpected "del"
   | .fun .. => unexpected "local function"
 
-/-- Whether the code calls `getObjTagNat` where `collect` recorded no type
-for the call. `collect` examines every declaration that has code in the mono
-phase. The only call that it does not examine is that of the boxed version
-of the primitive, which Lean creates when it lowers the declaration. -/
+/-- Whether the code uses `getObjTagNat` where `collect` recorded no type
+for the result: a call of the primitive, or any use of its boxed version.
+Lean's `explicitBoxing` pass gives the boxed version to a partial
+application of the primitive, which computes the index of no known type.
+`collect` examines every declaration that has code in the mono phase. The
+only call that it does not examine is that of the boxed version itself,
+which Lean creates when it lowers the declaration (see `decl`). -/
 partial def hasUntypedTag (types : Std.HashMap FVarId Name) :
     Code .impure → Bool
   | .let d k =>
     let isTag :=
       match d.value with
-      | .fap f _ _ | .pap f _ _ => f == ``getObjTagNat
+      | .fap f _ _ | .pap f _ _ =>
+        f == ``getObjTagNat || f == .str ``getObjTagNat "_boxed"
       | _ => false
     (isTag && !types.contains d.fvarId) || hasUntypedTag types k
   | .jp d k => hasUntypedTag types d.value || hasUntypedTag types k
