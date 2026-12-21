@@ -247,6 +247,11 @@ code can build only where every such value is a value of the Lean type.
   type private.
 - `Decidable p` is `Lean_value.t`, not `bool`: Lean code that receives
   `true` relies on `p`.
+- A type applied to a sort or to a family of types, such as `List Prop` or
+  `Array (Type → Type)`, is `Lean_value.t`. The values of such an argument
+  are erased at run time, and no OxCaml type stands for it: with `unit` in
+  its place, `Cover Prop` and `Cover Unit` would be one OxCaml type. A
+  parameter of a function that is a type or a family is still `unit`.
 - A declaration that takes a proof has no value in the interface, whether
   the proof is an explicit hypothesis (`h : i < xs.size`) or an instance of
   a class of propositions (`[LawfulBEq α]`). To call it, write a Lean

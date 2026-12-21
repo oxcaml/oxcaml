@@ -5645,6 +5645,90 @@ END
   done
 }
 
+# A type argument that is a sort or a family of types has no OxCaml type:
+# [unit] in its place would be the argument for every sort and family, and
+# for [Unit]. An application that has such an argument is therefore
+# [Lean_value.t]. OxCaml code that passes a value of an abstract type
+# applied to [Unit] where Lean code expects it applied to [Prop] is then ill
+# typed, as is a list of [()] where Lean code expects a list of
+# propositions. Where OxCaml code supplies a value of such an application,
+# the type is [Lean_value.unchecked], as for any value that has no OxCaml
+# type.
+check_erased_type_arguments() {
+  local kind use
+  cat > Erasedargs.lean <<'END'
+structure Cover (α : Type) where
+  cases : List α
+  complete : ∀ i : α, i ∈ cases
+
+def singleton : Cover Unit := ⟨[()], by simp⟩
+
+def both : Cover Prop := ⟨[True, False], by
+  intro i
+  by_cases h : i <;> simp [h]⟩
+
+def enough (c : Cover Prop) : Bool := 2 ≤ c.cases.length
+
+def Cover.size {α : Type} (c : Cover α) : Nat := c.cases.length
+
+def kinds : List Prop := [True, False]
+
+def countKinds (l : List Prop) : Nat := l.length
+
+def units : List Unit := [(), ()]
+
+def countUnits (l : List Unit) : Nat := l.length
+
+def families : Array (Type → Type) := #[Option, List]
+
+def tagged (n : Nat) : Type × String := (Nat, toString n)
+END
+  cat > erasedargs_values.ml <<'END'
+module E = Erasedargs
+
+let show = Lean_types.Nat.to_string
+END
+  cat erasedargs_values.ml - > erasedargs_client.ml <<'END'
+
+let () =
+  Lean_program.start ();
+  Printf.printf "%b\n" (E.enough (Lean_value.unchecked E.both));
+  print_endline (show (E.cover_size () E.singleton));
+  print_endline (show (E.count_kinds (Lean_value.unchecked E.kinds)));
+  print_endline (show (E.count_units (() :: E.units)))
+END
+  compile -c Erasedargs.lean
+  link Erasedargs.cmx erasedargs_client.ml -o erasedargs.exe
+  runs erasedargs.exe 0 'true\n1\n2\n3\n'
+  while IFS='|' read -r kind use; do
+    { cat erasedargs_values.ml; echo "let _ = $use"; } \
+      > erasedargs_ill_typed.ml
+    fails_with "$(error_text "$kind")" \
+      "${ocamlopt[@]}" "${flags[@]}" -c erasedargs_ill_typed.ml
+  done <<'END'
+type|E.enough E.singleton
+type|E.enough E.both
+type|E.count_kinds E.units
+type|E.count_kinds [(); ()]
+type|E.count_units E.kinds
+type|(E.families : unit Lean_types.Array.t)
+type|(E.tagged (Lean_types.Nat.of_int 1) : unit * string)
+END
+  for use in both kinds families; do
+    if ! grep -q -x "val $use : Lean_value.t" ../_lean/Erasedargs.mli; then
+      echo "  $check: in ../_lean/Erasedargs.mli, the type of $use is not" \
+        "Lean_value.t"
+      return 1
+    fi
+  done
+  if ! grep -q -x "val enough : Lean_value.unchecked -> bool" \
+      ../_lean/Erasedargs.mli; then
+    echo "  $check: in ../_lean/Erasedargs.mli, enough does not take a" \
+      "Lean_value.unchecked"
+    return 1
+  fi
+}
+
 # An error that Lean raises while the exporter examines the parameters of a
 # type names the module and the type. Lean raises such an error, which
 # carries no position, when a reduction exceeds one of its limits.
@@ -5738,7 +5822,8 @@ checks=(
   options_that_do_not_apply backend_flags_of_command_line lcnf_without_runtime
   installed_licence needed_units runtime_of_link ordinary_link
   queued_reader_at_the_end
-  unboxed_fields_of_structures reduction_limit_in_type_parameters
+  unboxed_fields_of_structures erased_type_arguments
+  reduction_limit_in_type_parameters
   erased_value_parameters hidden_types_in_interfaces minor_heap_at_link
 )
 

@@ -714,7 +714,21 @@ partial def toTy (type : Expr) : TyM Ty := do
     return .con "unit" []
   | _ =>
     match type.getAppFn with
-    | .const c us => constTy c us type.getAppArgs
+    | .const c us =>
+      -- A type argument that is a sort or a family of types stands for
+      -- values that are erased at run time. `unit` in its place would be the
+      -- argument for every sort and every family, and for `Unit` as well.
+      -- Two Lean types that differ in such an argument would then be one
+      -- OxCaml type. The application therefore has no OxCaml type.
+      let ty ← constTy c us type.getAppArgs
+      let args := match ty with
+        | .con _ args | .declared _ args | .tuple args => args
+        | .result ok error => [ok, error]
+        | _ => []
+      if args.any (·.isErased) then
+        lose type
+        return .obj
+      return ty
     | .fvar x =>
       -- A type variable is not applied, since it stands for a type.
       match (← read).vars.lookup x, type.isApp with

@@ -35,6 +35,9 @@ the inputs of the compiler.
     whose conversion from `int` checks the range (see D3).
   - `Decidable p` is `Lean_value.t`, since Lean code that receives `true`
     relies on `p`.
+  - A type applied to a sort or to a family of types (`List Prop`) is
+    `Lean_value.t`. With `unit` for the argument, it would be the OxCaml
+    type of the same type applied to `Unit`.
   - A declaration that takes a proof has no value in the interface, and a
     function type that takes a proof is `Lean_value.t`.
     `def convert {α β : Type} (eq : α = β) (x : α) : β`, which was
