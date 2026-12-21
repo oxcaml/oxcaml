@@ -216,6 +216,12 @@ Smaller:
   confirmation review, `mixed`). The guide advises naming the file with
   `./`. Making the driver pass an explicit name would need a change to
   `driver/compenv.ml` that affects every OxCaml program.
+- On a file system that ignores the case of letters, such as the default one
+  of macOS, compiling a module whose name differs from that of a compiled
+  module only in the case of its first letter is rejected, but only after
+  Lean has replaced the `.olean` file of the compiled module. That module
+  must then be compiled again. The driver check `module_names` skips this
+  case there.
 - Conversion of large numbers to and from decimal is quadratic.
 - `lean_version.ml` is maintained manually, not generated from the
   toolchain. The test `Versions` compares it with the toolchain, and
