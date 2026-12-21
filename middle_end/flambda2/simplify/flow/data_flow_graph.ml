@@ -25,6 +25,20 @@ type t =
     is_toplevel : bool
   }
 
+(* This function says whether the traversal must follow code ids.
+
+   At toplevel it must, because the traversal computes which code ids are live.
+
+   Away from toplevel that result is not available: the code age relation and
+   the used value slots are unknown. But if a piece of code is required, then
+   the names that it depends on are required too. So the traversal must also
+   follow code ids when some code depends on names. This only happens during
+   speculative inlining at toplevel. In that case the upwards traversal places
+   lifted constants, and a constant that a piece of lifted code refers to can
+   depend on variables. *)
+let must_traverse_code_ids t =
+  t.is_toplevel || not (Code_id.Map.is_empty t.code_id_to_name)
+
 module Reachable = struct
   module Edge (Src_map : Container_types.Map) (Dst_set : Container_types.Set) =
   struct
@@ -56,25 +70,23 @@ module Reachable = struct
       name_queue name_enqueued =
     match Queue.take name_queue with
     | exception Queue.Empty ->
-      if t.is_toplevel
+      if must_traverse_code_ids t && not (Queue.is_empty code_id_queue)
       then
-        if Queue.is_empty code_id_queue
-        then
-          T.Data_flow_result.
-            { required_names = name_enqueued;
-              reachable_code_ids =
-                Known
-                  T.Reachable_code_ids.
-                    { live_code_ids = code_id_enqueued;
-                      ancestors_of_live_code_ids = older_enqueued
-                    }
-            }
-        else
-          reachable_code_ids t code_id_queue code_id_enqueued (Queue.create ())
-            older_enqueued name_queue name_enqueued
+        reachable_code_ids t code_id_queue code_id_enqueued (Queue.create ())
+          older_enqueued name_queue name_enqueued
       else
+        let reachable : _ Or_unknown.t =
+          if t.is_toplevel
+          then
+            Known
+              T.Reachable_code_ids.
+                { live_code_ids = code_id_enqueued;
+                  ancestors_of_live_code_ids = older_enqueued
+                }
+          else Unknown
+        in
         T.Data_flow_result.
-          { required_names = name_enqueued; reachable_code_ids = Unknown }
+          { required_names = name_enqueued; reachable_code_ids = reachable }
     | src ->
       let name_enqueued =
         Name_Name_Edge.push ~src name_enqueued name_queue t.name_to_name
@@ -106,7 +118,9 @@ module Reachable = struct
           t.code_id_to_code_id
       in
       let older_enqueued =
-        if Code_id.Set.mem src older_enqueued
+        (* Away from toplevel, the code age relation is empty and the result
+           does not contain the ancestors. So we do not collect them. *)
+        if (not t.is_toplevel) || Code_id.Set.mem src older_enqueued
         then older_enqueued
         else (
           Queue.push src older_queue;
@@ -334,9 +348,23 @@ let add_continuation_info map ~return_continuation ~exn_continuation
   let t =
     Code_id.Map.fold
       (fun src name_occurrences graph ->
-        fold_name_occurrences name_occurrences ~init:graph
-          ~names:(fun t dst -> add_code_id_dependency ~src ~dst t)
-          ~code_ids:(fun t dst -> add_code_id_to_code_id ~src ~dst t))
+        let dst =
+          if graph.is_toplevel
+          then Name_occurrences.code_ids name_occurrences
+          else
+            (* Away from toplevel, there is no code age relation, and an older
+               version of a piece of code is never replaced by [Deleted_code].
+               [Simplify_common.is_lifted_constant_used] places a piece of code
+               when it occurs in the free names of the body. An occurrence as
+               the [newer_version_of] of another piece of code counts. So an
+               older version is placed like any other code, and we must keep its
+               dependencies. *)
+            Name_occurrences.code_ids_and_newer_version_of_code_ids
+              name_occurrences
+        in
+        let graph = add_code_id_to_code_id ~src ~dst graph in
+        Name_occurrences.fold_names name_occurrences ~init:graph
+          ~f:(fun t dst -> add_code_id_dependency ~src ~dst t))
       code_ids t
   in
   (* Build the graph of dependencies between continuation parameters and
@@ -437,12 +465,12 @@ let required_names
        code_id_to_code_id = _;
        unconditionally_used;
        code_id_unconditionally_used;
-       is_toplevel
+       is_toplevel = _
      } as t) =
   let name_queue = Queue.create () in
   Name.Set.iter (fun v -> Queue.push v name_queue) unconditionally_used;
   let code_id_queue = Queue.create () in
-  if is_toplevel
+  if must_traverse_code_ids t
   then
     Code_id.Set.iter
       (fun v -> Queue.push v code_id_queue)
