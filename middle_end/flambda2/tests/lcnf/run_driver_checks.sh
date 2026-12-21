@@ -2013,38 +2013,40 @@ END
 }
 
 # With -lean-stub-missing-externs, code that cannot be compiled is reported
-# as an alert of kind lean_unsupported, which -alert can disable or make an
-# error.
-check_unsupported_alert() {
-  local log
+# by warning 223 [lean-unsupported]. The warning is printed by default, and
+# -w and -warn-error control it as they control any other warning.
+check_unsupported_warning() {
+  local log option
   local stub=("${flags[@]}" -lean-stub-missing-externs)
-  local message="Lean module Stubalert: unsupported; the program fails if \
+  local message="Lean module Stubwarning: unsupported; the program fails if \
 it reaches this code: absent, for which Lean provided no code"
-  : > Stubalert.mli
-  compile -c Stubalert.mli
-  cat > Stubalert.lcnf <<END
-(lcnf 8 "Stubalert")
+  : > Stubwarning.mli
+  compile -c Stubwarning.mli
+  cat > Stubwarning.lcnf <<END
+(lcnf 8 "Stubwarning")
 (decl "f" dep ((0 "a" "tobj")) "tobj" (noloc) default
  (code (let 1 "r" "tobj" (fap "absent" 0) (ret 1))))
 (missing "absent")
 END
   new_log compile.log
-  if ! "${ocamlopt[@]}" "${stub[@]}" -c Stubalert.lcnf > "$log" 2>&1 \
-      || ! grep -q -F -e "Alert lean_unsupported: $message" "$log"; then
-    echo "  $check: ocamlopt -lean-stub-missing-externs -c Stubalert.lcnf" \
-      "failed, or did not print the alert; see $PWD/$log"
+  if ! "${ocamlopt[@]}" "${stub[@]}" -c Stubwarning.lcnf > "$log" 2>&1 \
+      || ! grep -q -F -e "Warning 223 [lean-unsupported]: $message" "$log"
+  then
+    echo "  $check: ocamlopt -lean-stub-missing-externs -c Stubwarning.lcnf" \
+      "failed, or did not print the warning; see $PWD/$log"
     return 1
   fi
-  new_log compile.log
-  if ! "${ocamlopt[@]}" "${stub[@]}" \
-    -alert -lean_unsupported -c Stubalert.lcnf \
-      > "$log" 2>&1 || [ -s "$log" ]; then
-    echo "  $check: with -alert -lean_unsupported, ocamlopt failed or" \
-      "printed a diagnostic; see $PWD/$log"
-    return 1
-  fi
-  fails_with "Error (alert lean_unsupported): $message" \
-    "${ocamlopt[@]}" "${stub[@]}" -alert ++lean_unsupported -c Stubalert.lcnf
+  for option in -223 -lean-unsupported; do
+    new_log compile.log
+    if ! "${ocamlopt[@]}" "${stub[@]}" -w "$option" -c Stubwarning.lcnf \
+        > "$log" 2>&1 || [ -s "$log" ]; then
+      echo "  $check: with -w $option, ocamlopt failed or printed a" \
+        "diagnostic; see $PWD/$log"
+      return 1
+    fi
+  done
+  fails_with "Error (warning 223 [lean-unsupported]): $message" \
+    "${ocamlopt[@]}" "${stub[@]}" -warn-error +223 -c Stubwarning.lcnf
 }
 
 # Two Lean modules compiled for the same pack can refer to each other, as
@@ -3401,7 +3403,7 @@ checks=(
   string_scan_bound handwritten_interface library_make library_compile_link
   library_errors library_parallel lean_deps closed_standard_streams
   malformed_lcnf too_many_parameters stubbed_extern missing_primitive
-  unsupported_alert packed_imports descriptors_of_dropped_children
+  unsupported_warning packed_imports descriptors_of_dropped_children
   descriptors_across_domains spawn_after_failed_flush polling_cost
   last_line_without_newline opening_cost nonblocking_standard_input
   host_sigpipe cache_repairs root_paths unsupported_modes link_lookup

@@ -122,12 +122,13 @@ let report_problems t ~stub_missing_externs (program : Lcnf.t) =
     then
       List.iter
         (fun (loc, reason) ->
-          Location.alert ~kind:"lean_unsupported"
+          Location.prerr_warning
             (Option.value loc ~default:in_file)
-            (Printf.sprintf
-               "Lean module %s: unsupported; the program fails if it reaches \
-                this code: %s"
-               program.module_name reason))
+            (Warnings.Lean_unsupported
+               (Printf.sprintf
+                  "Lean module %s: unsupported; the program fails if it \
+                   reaches this code: %s"
+                  program.module_name reason)))
         problems
     else
       Lcnf_error.error ~loc:in_file

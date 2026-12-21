@@ -89,8 +89,8 @@ val unsupported : t -> (Location.t option * string) list
 (** Raises {!Lcnf_error.Error} if some code could not be translated, or if Lean
     provided no code for a declaration. If [stub_missing_externs] is true, as
     with [-lean-stub-missing-externs], this function instead reports each such
-    problem as an alert of kind [lean_unsupported], which [-alert] controls. An
-    alert for code that cannot be translated is reported at the declaration that
-    contains the code, if the location of that declaration is known. The program
+    problem as warning 223 [lean-unsupported], which [-w] and [-warn-error]
+    control. The warning for code that cannot be translated is reported at the
+    declaration that contains the code, if its location is known. The program
     then fails at run time if it reaches the code concerned. *)
 val report_problems : t -> stub_missing_externs:bool -> Lcnf.t -> unit
