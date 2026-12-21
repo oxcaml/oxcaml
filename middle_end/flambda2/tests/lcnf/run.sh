@@ -70,6 +70,10 @@
 #              code needs)
 #   LEAN_TEST_TIMEOUT  time limit in seconds for each run of a test program
 #              (default: 300)
+#   LEAN_TEST_IMPORT_ALL  if set and not empty, the test Importall runs too.
+#              It imports all of Lean, so its first build in WORK_DIR
+#              compiles about 1,570 modules of Lean's library, which takes
+#              about an hour and 18 GB of memory. It is skipped otherwise.
 #
 # The code compiled from Lean's libraries is kept in WORK_DIR/_lean between
 # runs. Use a new WORK_DIR after changing the compiler, the exporter or
@@ -253,14 +257,19 @@ END
   echo "$expected" > "$test.expected.status" || return 1
 }
 
-# Prints the reason why a test cannot run with the Lean in use, if it
-# cannot. The runtime reports the version of the release of Lean named in
-# lean/tools/lean-toolchain (see "Version" in LEAN-SEMANTIC-DIFFERENCES.md).
-# A Lean built from source reports another version, so Versions passes only
-# with that release.
+# Prints the reason why a test cannot run with the Lean in use, or does not
+# run with the settings in use, if that is the case. The runtime reports the
+# version of the release of Lean named in lean/tools/lean-toolchain (see
+# "Version" in LEAN-SEMANTIC-DIFFERENCES.md). A Lean built from source
+# reports another version, so Versions passes only with that release.
 unrunnable() {
   local release
   case $1 in
+    Importall)
+      if [ -z "${LEAN_TEST_IMPORT_ALL:-}" ]; then
+        echo "it compiles most of Lean's library, which takes about an" \
+          "hour; set LEAN_TEST_IMPORT_ALL to run it"
+      fi ;;
     Versions)
       release=$(sed 's/.*://' "$here/../../../../lean/tools/lean-toolchain")
       case $("$lean" --version) in

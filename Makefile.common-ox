@@ -179,7 +179,9 @@ runtest-sancov: compiler
 # Lean toolchain named in lean/tools/lean-toolchain, whose executable is LEAN.
 # Running the compile tests and the benchmark programs of Lean's repository
 # also requires a checkout of that repository at the same version
-# (LEAN_SOURCES).
+# (LEAN_SOURCES). The tests that import all of Lean run only if
+# LEAN_TEST_IMPORT_ALL is set in the environment, since their first build
+# takes about an hour and 18 GB of memory.
 #
 # The tests run in a subdirectory of LEAN_TESTS_DIR whose name is a checksum
 # of the installed compiler, runtime and exporter and of Lean's version. The

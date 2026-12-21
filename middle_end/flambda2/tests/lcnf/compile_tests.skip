@@ -46,14 +46,9 @@ vector_propagate_mark_panic needs reference counts (linearity is checked)
 issue15235 needs reference counts (prints whether values are exclusive)
 process_child_pid needs reference counts (prints whether a child is exclusive)
 
-# These programs import the whole of Lean, so most of Lean's library,
-# including the elaborator, would have to be compiled and initialised.
-budgetedCache imports all of Lean
-expr imports all of Lean
-exprBudgetedEq imports all of Lean
-large_closure_bug imports all of Lean
-module imports all of Lean
-link_lake imports Lake
+# This program has a function with 214 parameters, and the compiler rejects
+# a function with more than 126. The program also imports the whole of Lean.
+large_closure_bug has a function with 214 parameters
 
 # This program has constructors with scalar fields and 255 object fields. An
 # OxCaml block can have at most 254 values before its scalars, so the

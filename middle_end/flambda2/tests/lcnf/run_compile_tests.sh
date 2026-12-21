@@ -46,11 +46,16 @@
 # toolchain. TEST is the name of a file in tests/compile without [.lean].
 # The default is every program.)
 #
-# Four lists beside this script, with one program per line, record the
-# programs that are not expected to behave as under Lean:
+# Five lists beside this script, with one program per line, record the
+# programs that are not expected to behave as under Lean, or that are not
+# run each time:
 #   compile_tests.skip            programs that cannot work with OxCaml,
 #                                 with the reason. They are not run unless
 #                                 named on the command line.
+#   compile_tests.import_all      programs that import all of Lean or of
+#                                 Lake. They are not run unless
+#                                 LEAN_TEST_IMPORT_ALL is set and not empty,
+#                                 or they are named on the command line.
 #   compile_tests.known_failures  programs that fail because of a defect in
 #                                 the compiler or the runtime, with a
 #                                 diagnosis. They are run, and any that
@@ -65,8 +70,8 @@
 #
 # The exit status is 0 if every program behaves as expected.
 #
-# Environment: OCAMLOPT, LEAN, LEAN_TEST_LIBS and LEAN_TEST_TIMEOUT, as for
-# run.sh.
+# Environment: OCAMLOPT, LEAN, LEAN_TEST_LIBS, LEAN_TEST_TIMEOUT and
+# LEAN_TEST_IMPORT_ALL, as for run.sh.
 
 set -eu -o pipefail
 
@@ -229,6 +234,9 @@ run_test() {
 passed=0 skipped=0 known=0 failed=0 fixed=0
 for name in "$@"; do
   reason=$(listed compile_tests.skip "$name")
+  if [ -z "$reason" ] && [ -z "${LEAN_TEST_IMPORT_ALL:-}" ]; then
+    reason=$(listed compile_tests.import_all "$name")
+  fi
   if [ -z "$explicit" ] && not_compiled "$name"; then
     reason=${reason:-Lean only interprets it}
   elif [ -n "$explicit" ]; then
