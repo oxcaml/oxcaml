@@ -5779,6 +5779,8 @@ END
 # of the field in the type of a value. OxCaml code then names a conversion
 # to supply it, its declaration is private, and an abstract type applied to
 # it is [Lean_value.t].
+# The translation of such structures nested in each other takes a time
+# that is proportional to the depth.
 check_structures_with_one_field() {
   local kind use
   cat > Onefield.lean <<'END'
@@ -5887,6 +5889,12 @@ def single : Single true := ⟨(3 : Nat)⟩
 def Single.text (s : Single false) : String := s.payload
 
 def signed (x : Int64) : Int64 := x - 3
+
+def Nested : Type :=
+  Box (Box (Box (Box (Box (Box (Box (Box (Box (Box (Box (Box (Box (Box (Box
+  (Box (Box (Box (Box (Box (Box (Box (Box (Box Nat)))))))))))))))))))))))
+
+def nested (x : Nested) : Nested := x
 END
   cat > Onefielduser.lean <<'END'
 import Onefield
