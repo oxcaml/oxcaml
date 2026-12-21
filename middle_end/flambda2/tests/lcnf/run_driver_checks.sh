@@ -917,6 +917,64 @@ END
   done
 }
 
+# Compiled Lean code relies on the proofs that it takes, and OxCaml code
+# would pass [()] for them. A declaration that takes a proof therefore has no
+# value in the interface, also where the proof is an instance or relates two
+# type variables. OxCaml code calls a Lean function that checks the
+# condition instead. A function that takes a proof has the type
+# [Lean_value.t] where it is an argument.
+check_proof_parameters() {
+  local kind use
+  cat > Proofparams.lean <<'END'
+def convert {α β : Type} (eq : α = β) (x : α) : β := eq ▸ x
+
+def nth (xs : Array String) (i : Nat) (h : i < xs.size) : String := xs[i]
+
+def nth? (xs : Array String) (i : Nat) : Option String :=
+  if h : i < xs.size then some (nth xs i h) else none
+
+def first (l : List Nat) (h : l ≠ []) : Nat := l.head h
+
+def same {α : Type} [BEq α] [LawfulBEq α] (a b : α) : Bool := a == b
+
+def atOne (f : (i : Nat) → i < 3 → String) : String := f 1 (by decide)
+
+def keep {α : Type} (x : α) : α := x
+
+def names : Array String := #["a", "b"]
+END
+  cat > proofparams_values.ml <<'END'
+module P = Proofparams
+
+let nat = Lean_types.Nat.of_int
+
+let one _ () = "one"
+END
+  cat proofparams_values.ml - > proofparams_client.ml <<'END'
+
+let () =
+  Lean_program.start ();
+  print_endline (Option.value (P.nth_opt P.names (nat 1)) ~default:"none");
+  print_endline (Option.value (P.nth_opt P.names (nat 7)) ~default:"none");
+  print_endline (P.keep () "kept")
+END
+  compile -c Proofparams.lean
+  link Proofparams.cmx proofparams_client.ml -o proofparams.exe
+  runs proofparams.exe 0 'b\nnone\nkept\n'
+  while IFS='|' read -r kind use; do
+    { cat proofparams_values.ml; echo "let _ = $use"; } \
+      > proofparams_ill_typed.ml
+    fails_with "$(error_text "$kind")" \
+      "${ocamlopt[@]}" "${flags[@]}" -c proofparams_ill_typed.ml
+  done <<'END'
+value|(P.convert () () () 5 : string)
+value|P.nth P.names (nat 7) ()
+value|P.first [] ()
+value|P.same () String.equal () "a" "b"
+type|P.at_one one
+END
+}
+
 # Lean declarations that would have the same OxCaml name are given different
 # names. The declaration that is spelt as the OxCaml name keeps it, and each
 # of the others is named after its own Lean name. A name therefore does not
@@ -4058,7 +4116,7 @@ checks=(
   lean_deps_spaces wide_constructors module_names names_of_lean_modules
   lost_ctoridx_position type_variables distinct_names
   primitives_of_earlier_files main_not_last value_parameters
-  types_with_invariants
+  types_with_invariants proof_parameters
   library_units_kept files_beside_outputs for_pack quoted_module_in_archive
   compiler_in_version_record options_of_generated_files common_mistakes
   options_that_do_not_apply backend_flags_of_command_line lcnf_without_runtime

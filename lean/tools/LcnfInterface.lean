@@ -55,7 +55,9 @@ supply at the OxCaml type is a value of the Lean type. An inductive type has
 an OxCaml type only if all its parameters are types (see
 `hasOnlyTypeParams`). It is declared with its constructors only if OxCaml
 code may build its values (see `isConstructible` and `dataFields`), and is
-abstract otherwise.
+abstract otherwise. A function that takes a proof has no OxCaml type, and a
+declaration that takes one has no value in the interface (see `toTy` and
+`selectRoots`).
 
 The choices made here also determine the shape of the unit. The declarations
 that have values in the interface are the roots of the unit. The units whose
@@ -301,6 +303,9 @@ structure MliState where
   /-- The type variables in scope that the translation in progress has lost
   (see `lose`). -/
   lost : Std.HashSet String := {}
+  /-- Whether a parameter on the spine of the type of the declaration being
+  translated is a proof (see `toTy`). -/
+  takesProof : Bool := false
 
 structure MliContext where
   modIdx : ModuleIdx
@@ -549,7 +554,15 @@ partial def toTy (type : Expr) : TyM Ty := do
       match ← withReader (fun c => { c with vars })
           (toTy (b.instantiate1 x)) with
       | .erased => return .erased
-      | cod => return .arrow dom cod
+      | cod =>
+        -- A function that takes a proof relies on it, and OxCaml code would
+        -- pass `()`. Such a function has no OxCaml type.
+        if ← Meta.isProp d then
+          if ctx.bind then modify fun s => { s with takesProof := true }
+          else
+            lose type
+            return .obj
+        return .arrow dom cod
   | .proj ``Subtype 0 (.app (.const ``ST.Internal.Void.nonemptyType _) _) =>
     return .void
   -- `IO.RealWorld`, which only occurs as the type of the state of `IO`. No
@@ -990,9 +1003,11 @@ def writeMli (modName : Name) (out : System.FilePath) (state : MliState)
 /-- The declarations of a module for which its interface has values, with the
 translations of their Lean types. These are the user's declarations that have
 values, except for instances whose types cannot be described, together with
-`main`. Since a program runs `main`, it is included even if it is `unsafe` or
-has no source range (for example because a metaprogram generated it). For a
-declaration marked `implemented_by`, the value is that of its implementation.
+`main`. A declaration that takes a proof is not among them: its code relies
+on the proof, and OxCaml code would pass `()` (see `toTy`). Since a program
+runs `main`, it is included even if it is `unsafe` or has no source range
+(for example because a metaprogram generated it). For a declaration marked
+`implemented_by`, the value is that of its implementation.
 A type variable that the translation of a type loses becomes `Lean_value.t`
 throughout that type (see `lose`). The types of the module are declared
 first (see `declareTypes`), so that the interfaces of other units can refer
@@ -1023,6 +1038,7 @@ def selectRoots (modIdx : ModuleIdx) : CoreM (Array Root × MliState) := do
     let ((ty, lost), mliState') ← translating modIdx n act.run'
     let ty := ty.without lost
     if ty.isErased || (Meta.isInstanceCore env n && ty.hasObj) then continue
+    if mliState'.takesProof then continue
     mliState := mliState'
     if decl != n then implementations := implementations.insert decl
     roots := roots.push { decl, name := n, ty }
