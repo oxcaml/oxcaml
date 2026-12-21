@@ -2058,6 +2058,38 @@ check_lean_deps_spaces() {
   fi
 }
 
+# -lean-version prints the content of lean/VERSION, which names the Lean
+# toolchain that the compiler needs, and nothing else. It needs no Lean, no
+# input file and no other option. The boot compiler prints the same, if it
+# has been built in this tree.
+check_lean_version() {
+  local root=$here/../../../.. installed compiler
+  installed=$(command -v "${ocamlopt[0]}")
+  case $installed in
+    /*) ;;
+    *) installed=$PWD/$installed ;;
+  esac
+  for compiler in "$installed" "$root/_build/_bootinstall/bin/ocamlopt"; do
+    if [ ! -x "$compiler" ]; then continue; fi
+    rm -rf leanversion
+    mkdir leanversion
+    # The search path is the empty directory, so that no Lean is found.
+    if ! (cd leanversion && PATH=$PWD "$compiler" -lean-version) \
+      > leanversion.out 2> leanversion.err; then
+      echo "  $check: $compiler -lean-version fails; see" \
+        "$PWD/leanversion.err"
+      return 1
+    fi
+    if ! cmp -s leanversion.out "$root/lean/VERSION" \
+      || [ -s leanversion.err ] || any_exists leanversion/*; then
+      echo "  $check: $compiler -lean-version does not only print the" \
+        "content of lean/VERSION; see $PWD/leanversion.out," \
+        "$PWD/leanversion.err and $PWD/leanversion"
+      return 1
+    fi
+  done
+}
+
 # A standard stream that is closed when a program starts is connected to the
 # null device, as in Lean. Otherwise a pipe to a child created later would
 # reuse its descriptor, and the child would receive that pipe as the stream.
@@ -4309,7 +4341,7 @@ checks=(
   unsafe_declarations lean_directory_owner entry_point_record
   string_scan_bound handwritten_interface library_make library_compile_link
   library_errors library_parallel lower_case_units manifests
-  lean_units_in_archives lean_deps
+  lean_units_in_archives lean_deps lean_version
   closed_standard_streams
   malformed_lcnf too_many_parameters stubbed_extern missing_primitive
   unsupported_warning packed_imports descriptors_of_dropped_children

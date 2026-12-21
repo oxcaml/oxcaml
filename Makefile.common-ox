@@ -176,7 +176,7 @@ runtest-sancov: compiler
 	$(dune) build @runtest-sancov $(ws_main)
 
 # Lean code compiled by OxCaml, compared with Lean itself. This requires the
-# Lean toolchain named in lean/tools/lean-toolchain, whose executable is LEAN.
+# Lean toolchain named in lean/VERSION, whose executable is LEAN.
 # Running the compile tests and the benchmark programs of Lean's repository
 # also requires a checkout of that repository at the same version
 # (LEAN_SOURCES). The tests that import all of Lean run only if

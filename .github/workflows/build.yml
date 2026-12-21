@@ -492,7 +492,7 @@ jobs:
           echo "$ELAN_SHA256  $RUNNER_TEMP/elan.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/elan.tar.gz" -C "$RUNNER_TEMP"
           "$RUNNER_TEMP/elan-init" -y --default-toolchain \
-            "$(cat lean/tools/lean-toolchain)"
+            "$(cat lean/VERSION)"
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
       # The compile tests and benchmark programs of Lean's repository, at the

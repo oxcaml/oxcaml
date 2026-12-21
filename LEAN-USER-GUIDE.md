@@ -81,8 +81,10 @@ which it was compiled, and the link rejects any other version.
 
 ## What you need
 
-- A Lean 4 toolchain. The `lean` command is found in `PATH`, or can be
-  specified with `-lean <command>`.
+- The Lean 4 toolchain that the compiler needs. The file `lean/VERSION` of
+  the compiler's sources names it, and `ocamlopt -lean-version` prints that
+  name. The `lean` command is found in `PATH`, or can be specified with
+  `-lean <command>`.
 - An OxCaml compiler. For Lean tasks to run in parallel, it must be
   configured with `--enable-multidomain --enable-poll-insertion`.
 
@@ -348,6 +350,7 @@ line with imported modules first, as for OxCaml files.
 | `-lean-modules <m1>,<m2>,...` | the modules of the library |
 | `-lean-deps` | print the imports of each `.lean` file, and do nothing else |
 | `-lean-module` | with `-lean-library`: the file starts with `module` |
+| `-lean-version` | print the name of the Lean toolchain that the compiler needs, and do nothing else |
 
 Given `-lean-root . Render/Vec3.lean`, the file is the module
 `Render.Vec3`. The default root is the directory of the file.
@@ -445,6 +448,10 @@ command reads, what it writes and when it fails, in these terms:
   and `A/B` is the path of the module `A.B`. With
   `-o obj/models__Report.cmx`, `P` is `obj/models__Report`.
 - `L` is the library, which is a directory.
+
+A build system can ask the compiler which Lean to provide:
+`ocamlopt -lean-version` prints the name of the toolchain, in the form that
+Lean's tools take, and needs neither Lean nor a library.
 
 The examples compile two user modules, `src/Models/Shape.lean` and
 `src/Models/Report.lean`, into the directory `obj`. `Models.Report`

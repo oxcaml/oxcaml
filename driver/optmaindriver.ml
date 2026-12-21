@@ -60,6 +60,7 @@ let main unix ~realpath ~readlink ~symlink argv ppf
       ["-depend", Arg.Unit Makedepend.main_from_option,
        "<options> Compute dependencies \
         (use 'ocamlopt -depend -help' for details)"];
+    Clflags.add_arguments __LOC__ [Lean_needed_version.option];
     let argv = ref argv in
     let inputs = ref [] in
     Compenv.parse_arguments argv

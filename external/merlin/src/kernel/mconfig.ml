@@ -918,6 +918,7 @@ let ocaml_ignored_flags =
     "-no-lean-task-fibers";
     "-lean-deps";
     "-lean-module";
+    "-lean-version";
     "-jsir-inlined-frames"
   ]
 

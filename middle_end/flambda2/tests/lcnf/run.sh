@@ -259,9 +259,9 @@ END
 
 # Prints the reason why a test cannot run with the Lean in use, or does not
 # run with the settings in use, if that is the case. The runtime reports the
-# version of the release of Lean named in lean/tools/lean-toolchain (see
-# "Version" in LEAN-SEMANTIC-DIFFERENCES.md). A Lean built from source
-# reports another version, so Versions passes only with that release.
+# version of the release of Lean named in lean/VERSION (see "Version" in
+# LEAN-SEMANTIC-DIFFERENCES.md). A Lean built from source reports another
+# version, so Versions passes only with that release.
 unrunnable() {
   local release
   case $1 in
@@ -271,7 +271,7 @@ unrunnable() {
           "hour; set LEAN_TEST_IMPORT_ALL to run it"
       fi ;;
     Versions)
-      release=$(sed 's/.*://' "$here/../../../../lean/tools/lean-toolchain")
+      release=$(sed 's/.*://' "$here/../../../../lean/VERSION")
       case $("$lean" --version) in
         *[\ -]"${release#v}",*) ;;
         *) echo "$lean is not the release $release of Lean, the version of" \

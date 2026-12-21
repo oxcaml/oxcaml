@@ -53,6 +53,16 @@
 
 (copy_files# driver/lean/*.ml{,i})
 
+; The Lean toolchain that the compiler needs, which ocamlopt -lean-version
+; prints.
+
+(rule
+ (targets lean_toolchain.ml)
+ (action
+  (with-stdout-to
+   %{targets}
+   (echo "let name = \"%{read-lines:lean/VERSION}\"\n"))))
+
 (copy_files# asmcomp/*.ml{,i})
 
 (copy_files# asmcomp/dissector/*.ml{,i})
@@ -856,6 +866,8 @@
   opterrors
   optmaindriver
   ;; driver/lean/
+  lean_toolchain
+  lean_needed_version
   lean_paths
   lean_command
   lean_records
