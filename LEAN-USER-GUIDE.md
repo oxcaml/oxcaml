@@ -659,7 +659,11 @@ that path, so their names do not depend on the name given with `-o`.
 which the unit depends, and ends with the digests of `O/A/B.olean`, of the
 files beside it, and of `P.lcnf`, `P.cmi` and `P.cmx`. An output that
 exists is replaced.
-Any other file is written to a temporary directory, which is removed.
+Any other file is written to a temporary directory, which is removed
+when the command exits. A command that a signal ends does not remove it,
+nor the directory of links that is created for manifests. A build system
+can give each command a temporary directory of its own, with `TMPDIR`,
+and remove that.
 
 **Reads** the source file, `L`, Lean's toolchain, the compiler's
 installation and, for each user module `A.B` of unit `U` that the file

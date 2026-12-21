@@ -61,7 +61,8 @@ val directory :
 (** [directory ~symlink ~file ~components ~output_prefix ~obj_ext] creates the
     directory of links for the compilation of the Lean source [file] to
     [output_prefix], and returns its path. [components] is the name of the
-    module of [file]. The directory is removed when the command exits.
+    module of [file]. The directory is removed when the command exits, but not
+    when a signal ends the command.
 
     [symlink] is [Unix.symlink], which cannot be referenced from the compiler's
     library. It returns the system's description of the error if the call fails,
