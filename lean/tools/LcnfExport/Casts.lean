@@ -38,8 +38,8 @@ wrongly. A program can only obtain such a value from a function that changes
 the type of a value and that Lean's compiler erases (see `castFns`). The
 check rejects a declaration that applies such a function to two types whose
 representations differ. It also rejects an application of `unsafeCast` to
-two types whose representations cannot be compared, because one of them is
-not known where the cast is written.
+two types whose representations cannot be compared, and a cast by a proof
+between two such types if both are closed.
 
 LEAN-SEMANTIC-DIFFERENCES.md defines "the same representation", and lists
 the casts that the check accepts and those that it cannot detect.
@@ -469,8 +469,9 @@ def referenceNotCompiled? (notCompiled : NameSet) (n : Name) :
     not represent in the same way."
 
 /-- The reason for which the check rejects the declaration `n`, if it
-applies a cast to two types whose representations differ, or a cast
-without a proof to two types whose representations cannot be compared. -/
+applies a cast to two types whose representations differ, or whose
+representations cannot be compared. In the second case, a cast by a proof
+is only rejected if both types are closed. -/
 def rejectedCast? (n : Name) : MetaM (Option MessageData) := do
   let some info := (← getEnv).find? n | return none
   -- A proof is erased.
@@ -489,9 +490,12 @@ def rejectedCast? (n : Name) : MetaM (Option MessageData) := do
         throwError "the check of casts cannot compare the types \
           {← printed src} and {← printed dst} of an application of \
           {.ofConstName name}: {e.toMessageData}"
-    -- A cast by a proof between two types that are not known is accepted:
-    -- `cast` itself is one, and the proof is normally genuine.
-    let unchecked := verdict == .unknown && !fn.byProof
+    -- A cast by a proof between two types that cannot be compared is
+    -- accepted if one of them has a variable: `cast` itself is such a
+    -- cast, and the proof is normally genuine. Between two closed types,
+    -- nothing remains to be known where the cast is used.
+    let closed := !src.hasFVar && !dst.hasFVar
+    let unchecked := verdict == .unknown && (!fn.byProof || closed)
       && !(← isComputedFieldsCast n src dst)
     if verdict == .differ || unchecked then
       let src ← printed src
@@ -501,9 +505,10 @@ def rejectedCast? (n : Name) : MetaM (Option MessageData) := do
           "OxCaml does not represent these two types in the same way, so \
           the value would be read wrongly."
         else
-          "One of these types is not known where the cast is written (it \
-          is a type variable, or it is computed from a value), so OxCaml \
-          cannot check that it represents the two types in the same way."
+          "OxCaml cannot check that it represents these two types in the \
+          same way: a part of one of them is a type variable, is computed \
+          from a value that is not known, or cannot be compared with the \
+          other type."
       rejected.set <| some m!"{.ofConstName name} changes the type of a \
         value from {src} to {dst}. {reason} Remove the cast, or pass \
         {allowCastsOption} to ocamlopt, which accepts such casts: the \

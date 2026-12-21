@@ -1153,10 +1153,10 @@ annotation.
   types in the same way, so the value would be read wrongly." The casts
   that are examined are `unsafeCast` and the casts by a proof of equality
   (`cast`, `Eq.mp`, `h ▸ e`), which only change a representation when the
-  proof is `sorry` or an axiom. An `unsafeCast` between two types that are
-  not known where it is written, such as two type variables, is rejected
-  too. "Casts" in `LEAN-SEMANTIC-DIFFERENCES.md` defines when two types
-  have the same representation, and lists the casts that are accepted and
+  proof is `sorry` or an axiom. An `unsafeCast` between two types that
+  cannot be compared, such as two type variables, is rejected too.
+  "Casts" in `LEAN-SEMANTIC-DIFFERENCES.md` defines when two types have
+  the same representation, and lists the casts that are accepted and
   those that are not detected. To compile such a module:
   - replace the cast by a function that converts the value;
   - or, for a value that is only stored and read back at its own type,

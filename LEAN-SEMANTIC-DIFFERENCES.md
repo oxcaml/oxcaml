@@ -289,12 +289,17 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   in its definitions is examined, with the two types that Lean's
   elaborator recorded for it. A definition that casts a value between two
   types whose representations differ is an error. The message names the
-  declaration, the two types and the option described below. An
-  application of `unsafeCast` is also an error if the representations of
-  its two types cannot be compared, because one of them is a type variable
-  or is computed from a value that is not known.
+  declaration, the two types and the option described below.
+
+  The comparison of two types has three results, which "The same
+  representation" defines: the same, different, and not comparable. An
+  application of `unsafeCast` between two types that are not comparable
+  is an error too.
   `unsafe def coerce {α β : Type} (a : α) : β := unsafeCast a` is
-  therefore rejected, whatever its uses are. A definition is also an
+  therefore rejected, whatever its uses are. A cast by a proof between two
+  types that are not comparable is an error if neither type contains a
+  variable, and is accepted otherwise (see "Casts that are not
+  detected"). A definition is also an
   error if Lean cannot reduce a type of one of its casts within its limits,
   such as the limit on the depth of recursion. The message names the
   declaration and the two types.
@@ -346,8 +351,20 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     and `Pick c` are not the same for two variables, since a value can
     select the representation.
 
-  Two different inductive types differ, even if their constructors have
-  the same fields.
+  Two types are different if the comparison reaches two different
+  inductive types or types of the runtime (even if their constructors have
+  the same fields), or reaches one of these and a function type, or an
+  erased type and a type that is not erased. Two types that are neither
+  the same nor different are not comparable. The comparison then reaches
+  one of the following, with nothing different elsewhere:
+  - a type variable, or an application of a variable, and a type that is
+    not identical;
+  - two applications of one function that computes a type, of one opaque
+    type or of one variable, whose arguments are not identical;
+  - an application of a function that computes a type and that Lean
+    cannot reduce, and another type;
+  - two arguments that are functions to types and are not identical;
+  - two indices that are values and are not identical.
 - **Types with computed fields.** Lean implements a type `T` that has
   computed fields by a type `T._impl`, and generates casts between the
   two. One of them, in the implementation of `T.casesOn`, casts the
@@ -396,10 +413,10 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   - A value that is cast to an opaque type and cast back to another type:
     `(unsafeCast (unsafeCast s : NonScalar) : Paint)`. The field of
     `NonScalar` can also be read as a `Nat`.
-  - A cast by a proof between two types that are not known where the cast
-    is written. `cast`, `Eq.mp` and the recursors of `Eq` relate two type
-    variables wherever they are used with a genuine proof, so these are
-    accepted. The check follows such a cast to its uses only through a
+  - A cast by a proof between two types that are not comparable, where
+    one of them contains a variable. `cast`, `Eq.mp` and the recursors of
+    `Eq` relate two type variables wherever they are used with a genuine
+    proof, so these are accepted. The check follows such a cast to its uses only through a
     definition whose body is the cast of a parameter. A function that does
     more, such as
     `def first {α β : Type} (h : α = β) (p : α × Nat) : β := h ▸ p.1`, is

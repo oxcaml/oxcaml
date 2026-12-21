@@ -6187,6 +6187,8 @@ END
 # a type variable or is computed from a value, so that their representations
 # cannot be compared. An index of an inductive type that is a value is
 # compared as a whole, so two different indices cannot be compared either.
+# A cast by a proof between two types that cannot be compared is rejected
+# if both types are closed.
 # Lean generates such a cast in the implementation of
 # casesOn for a type with computed fields, which is accepted. A declaration
 # that the program writes in the same form is rejected.
@@ -6201,7 +6203,7 @@ END
 check_unsafe_casts() {
   local form module=0 names expected
   local different="does not represent these two types"
-  local unknown="One of these types is not known where the cast is written"
+  local unknown="OxCaml cannot check that it represents these two types"
   cat > castprelude <<'END'
 inductive Shape where
   | dot | circle (r : Nat) | square | rect (w h : Nat)
@@ -6219,6 +6221,7 @@ structure Entry (mode : Bool) where
 inductive HList : List Type → Type 1 where
   | nil : HList []
   | cons {α : Type} {αs : List Type} : α → HList αs → HList (α :: αs)
+axiom sameLists : HList [Shape] = HList [Paint]
 axiom paintIsShape : Paint = Shape
 @[implemented_by unsafeCast]
 unsafe opaque reinterpret.{u, v} {α : Sort u} {β : Sort v} (a : α) : β
@@ -6280,7 +6283,7 @@ END
   while IFS= read -r form; do
     module=$((module + 1))
     { cat castprelude; echo "${form//; /$'\n'}"; } > "Castform$module.lean"
-    fails_with "declaration g: unsafeCast changes the type of a value" \
+    fails_with "declaration g: " \
       "${ocamlopt[@]}" "${flags[@]}" -c "Castform$module.lean"
     if ! grep -q -F -e "$unknown" "$check.$logs.failure.log"; then
       echo "  $check: \"$form\" was not rejected for a type that is not" \
@@ -6295,6 +6298,7 @@ unsafe def g (x : Entry b) : Entry c := unsafeCast x
 unsafe def g {α β : Type} (a : α) : β := reinterpret a
 unsafe def g (f : (b : Bool) → Pick b) : (b : Bool) → Pick !b := unsafeCast f
 unsafe def g (x : HList [Shape]) : HList [Paint] := unsafeCast x
+def g (x : HList [Shape]) : HList [Paint] := cast sameLists x
 END
   cat castprelude - > Castforged.lean <<'END'
 inductive Shape._impl where
