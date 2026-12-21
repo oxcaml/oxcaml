@@ -62,9 +62,6 @@ structure State where
   /-- The closed terms, among those moved out of the declarations printed so
   far, whose values are known. -/
   knownConsts : NameMap Known := {}
-  /-- The types matched on, indexed by scrutinee, recorded from the mono
-  code. -/
-  casesTypes : Std.HashMap FVarId Name := {}
   /-- The types whose constructor indices the calls of `getObjTagNat`
   compute, indexed by the variable bound to the result, recorded from the
   mono code (see Rerun.lean). -/

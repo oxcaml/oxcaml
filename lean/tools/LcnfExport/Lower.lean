@@ -48,11 +48,11 @@ def isBoxedConstantName (n : Name) : Bool :=
   | _ => false
 
 /-- Records information from the mono code that is no longer present in the
-lowered code: the type of each constructor index (see Rerun.lean), the types
-matched on and the variables whose values are known. `known` contains the
-variables in scope whose values are known. These include a Boolean in the
-branches of a match on it, where Lean uses the variable in place of the
-constant. Returns the value of the code, if known. -/
+lowered code: the type of each constructor index (see Rerun.lean) and the
+variables whose values are known. `known` contains the variables in scope
+whose values are known. These include a Boolean in the branches of a match
+on it, where Lean uses the variable in place of the constant. Returns the
+value of the code, if known. -/
 partial def collect (known : Std.HashMap FVarId Known) (c : Code .pure) :
     M (Option Known) := do
   match c with
@@ -75,8 +75,6 @@ partial def collect (known : Std.HashMap FVarId Known) (c : Code .pure) :
     discard <| collect known d.value
     return result
   | .cases cs =>
-    modify fun s =>
-      { s with casesTypes := s.casesTypes.insert cs.discr cs.typeName }
     for a in cs.alts do
       match a with
       | .alt ctorName _ k _ =>

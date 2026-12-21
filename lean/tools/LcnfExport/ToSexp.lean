@@ -237,14 +237,19 @@ partial def code : Code .impure → M Sexp
     let j ← fv j
     return .form "jmp" (#[j] ++ (← args xs))
   | .cases c => do
-    -- The type matched on is that of the constructor of any alternative, or
-    -- failing that the type recorded for the variable from the mono code.
+    -- A match whose only alternative is a default is the code of that
+    -- alternative. No constructor names the type of such a match, and the
+    -- variable matched on need not be that of the match in the mono code,
+    -- so the type is not looked up from there.
+    if c.alts.size == 1 then
+      if let .default k := c.alts[0]! then return ← code k
+    -- The type matched on is that of the constructor of any alternative.
     let fromAlts ← c.alts.findSomeM? fun a => do
       match a with
       | .ctorAlt i _ _ => ctorType? i.name
       | _ => return none
     let type ←
-      match fromAlts <|> (← get).casesTypes[c.discr]? with
+      match fromAlts with
       | some typeName =>
         mention typeName
         pure #[.name typeName]
