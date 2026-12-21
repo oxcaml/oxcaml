@@ -159,10 +159,8 @@ the inputs of the compiler. The last one stands alone.
   the result of an action. A definition and the type that it abbreviates,
   where Lean hides the body of the definition from other modules.
 - **Other ways in which a typed client makes a program go wrong.** A
-  value with mutable parts that Lean code
-  shares (D2: bytes, arrays and hash tables are merged as references are).
-  A string that is not valid UTF-8, which the guide forbids:
-  `String.toList` and `String.back` do not terminate on some such strings.
+  string that is not valid UTF-8, which the guide forbids: `String.toList`
+  and `String.back` do not terminate on some such strings.
   An OxCaml function that raises an exception inside `IO.Ref.modify`, when
   the exception is caught outside any task: the tasks that use the
   reference wait until the domain that caught the exception uses the
@@ -186,20 +184,55 @@ the inputs of the compiler. The last one stands alone.
   to another. Such a declared type is abstract, and such a variable in the
   type of a value is `Lean_value.t` (review 8, EX-2).
 
-### D2. `ShareCommon.shareCommon` merges OxCaml references of different types
+### D2. `ShareCommon.shareCommon` does not share
 
-- **What happens.** A Lean function of type `α → α` that calls
-  `shareCommon` is exported as `'a -> 'a`. Applied to
-  `(ref 0, ref false)`, it merges the two references into one object,
-  because an OxCaml reference looks like an immutable Lean constructor with
-  one field. Writing to the first reference then changes the second.
-- **Why deferred.** The runtime traverses any value as if Lean had created
-  it. A fix must determine which OxCaml values may be passed at a
-  polymorphic Lean type.
-- **What would fix it.** Restrict the types at which a client may apply a
-  polymorphic Lean function (for example to types with a representation
-  witness), or wrap foreign values so that the traversal does not look
-  inside them.
+- **What was wrong.** `ShareCommon.shareCommon` visited a value as if Lean
+  code had created all of it, and made one object of any two equal
+  constructors, arrays, strings or numbers. A Lean function of type
+  `α → α` that calls it is exported as `'a -> 'a`, and an OxCaml client
+  can apply it at a type that has mutable values. The runtime cannot tell
+  an OxCaml reference, byte sequence, array or mutable record from a Lean
+  constructor or string. Applied to `(ref 0, ref false)`, the function
+  merged the two references into one object, and a write to the first
+  then changed the second. Withholding declarations from the interface
+  does not close this. The function also reaches a client's value through
+  a function in a field of a value whose type has no variable, and through
+  a structure that contains a type (the driver check
+  `shared_mutable_values` has both).
+- **What is done.** `ShareCommon.shareCommon` returns its argument, and
+  `ShareCommon.State.shareCommon`, which `withShareCommon` calls in
+  `ShareCommonM`, returns the value and the state unchanged. This is a
+  correct result of both functions, whose specification only requires an
+  equal value. The module `Lean_share_common` of the runtime, which
+  merges, is kept with its checks, and a `CR` in
+  `lean/runtime/lean_runtime.ml` marks the two primitives.
+  `Runtime.deepCopy` is not changed: a copy of a client's mutable value is
+  a separate object of the same type, so nothing is merged and nothing is
+  read at another type.
+- **What is lost.** The sharing, and so the memory and the time that a
+  program saves by it. Two values that Lean makes one object stay two:
+  `ptrEq` on them is false, and a later traversal that recognises a
+  subterm by its address visits it twice. Lean's elaborator and Lean's
+  formatter (`Lean.Fmt`) call `shareCommon` for this reason. The five
+  benchmarks of Lean's repository that format a document (`fmtConcat`,
+  `fmtFillSep`, `fmtFlatten`, `fmtJson` and `fmtSExprFull`) call it once
+  for each document. Without the sharing, four of them execute 1% to 5%
+  fewer instructions, and `fmtJson` executes 8% more. Their peak memory
+  is between 20% lower (`fmtFillSep`) and 11% higher (`fmtJson`). The
+  other benchmarks of `tests/compile_bench` do not call it. A program
+  whose data has many equal parts that it builds separately is the one
+  that loses.
+  The test modules `Sharecommon` and `Sharedstate` have expected outputs of
+  their own, which differ from native Lean's in the lines that report
+  sharing.
+- **How it could be lifted.** The runtime could merge again where no
+  mutable value of a client can reach the function. That is the case in a
+  program that has no OxCaml client: the driver knows at link time whether
+  every unit of a program is compiled from Lean, and could select the
+  merging primitives then. It would also be the case if the type variables
+  of generated interfaces had a kind that excludes mutable values, or if
+  a client's values were wrapped so that the visit does not look inside
+  them.
 
 ### D3. A small integer in an unboxed field is the number that Lean stores
 
@@ -542,8 +575,9 @@ Smaller:
   in `lean/tools/lean-toolchain`.
 - Two runs of the tests with the same key share one work directory.
 - In a mixed block with a `Float32` field, the unused half of the field's
-  word is not cleared. This is why `shareCommon` may leave equal records
-  as distinct objects.
+  word is not cleared. This is why `Lean_share_common`, which
+  `shareCommon` no longer calls (D2), may leave equal records as distinct
+  objects.
 - A host OxCaml program whose signal handler or finaliser raises an
   asynchronous exception (`Sys.Break` under `Sys.catch_break`, for
   instance) while a domain waits for a task leaves the scheduler in an

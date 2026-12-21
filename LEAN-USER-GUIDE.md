@@ -1328,6 +1328,15 @@ annotation.
   iteration (`while i < s.length`) takes quadratic time. Compute the
   length once before the loop, or use `String.utf8ByteSize`, which takes
   constant time.
+- **`ShareCommon.shareCommon` does not share.** It returns its argument,
+  which is a correct result, and so does `withShareCommon` in
+  `ShareCommonM`. A program that relies on the sharing uses more memory,
+  and more time where a later traversal would have visited a shared
+  subterm once. Of the five benchmarks of Lean's formatter, which call
+  it once for each document, the one that loses most takes 8% more
+  instructions and 11% more memory. The value may contain mutable values
+  of an OxCaml client, which must not be merged (D2 in
+  `LEAN-KNOWN-ISSUES.md`).
 - **Deep recursion is slow.** Lean programs often recurse very deeply, and
   the OxCaml collector scans the whole stack at each minor collection. The
   main stack is 8 MiB by default, whereas Lean runs `main` and each task on

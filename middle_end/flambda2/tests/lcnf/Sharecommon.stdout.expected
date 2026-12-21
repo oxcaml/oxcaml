@@ -1,0 +1,29 @@
+scalars: 5 c true
+equal strings: equal true, same false then false
+different strings: equal true, same false then false
+big numbers: equal true, same false then false
+different big numbers: equal true, same false then false
+negative big numbers: equal true, same false then false
+options: equal true, same false then false
+structures: equal true, same false then false
+structures, another byte: equal true, same false then false
+structures, another word: equal true, same false then false
+structures, another zero: equal true, same false then false
+arrays: equal true, same false then false
+arrays of different sizes: equal true, same false then false
+empty arrays: equal true, same false then false
+nested arrays: equal true, same false then false
+byte arrays: equal true, same false then false
+different byte arrays: equal true, same false then false
+float arrays: equal true, same false then false
+different float arrays: equal true, same false then false
+long lists: equal true, same false then false
+subterms: false false false false false abc abc [abc, abd, abc]
+elements: false false false
+versions: #[p, q, p] #[p, p, p] #[p, q, p] #[p, p, p] false
+updates: #[p, q, p, t] #[p, u, p] #[p, q, p] #[p, p, p] #[p, q, p]
+one array: false #[a, b, c, x] #[a, b, c] #[a, b, c]
+task: true false false t
+reference: true false false r
+promise: true (some kept) (some kept)
+handle: true 3 true

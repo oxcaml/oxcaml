@@ -1049,13 +1049,21 @@ let check_copy () =
 
 (* Sharing of common subterms: the result is equal to the value, equal
    subterms of the result are a single block, and objects that Lean does not
-   traverse are returned unchanged. *)
+   traverse are returned unchanged. The function that shares is checked here.
+   [ShareCommon.shareCommon] does not call it, and returns its argument, since
+   the value may contain mutable values of an OxCaml client. *)
 
-let share (x : 'a) : 'a = R.lean_sharecommon_quick x
+let share (x : 'a) : 'a =
+  Obj.obj (Lean_value.to_obj (Lean_share_common.share_common (to_value x)))
 
 let unshared s = Sys.opaque_identity (String.concat "" [s; ""])
 
 let check_share () =
+  let references = ref 0, ref 0 in
+  let kept = R.lean_sharecommon_quick references in
+  check
+    (kept == references && fst kept != snd kept)
+    "ShareCommon.shareCommon does not return its argument";
   check (share 5 = 5) "sharing a scalar";
   let s = unshared "abc" in
   check (share s == s) "a string alone is not kept";

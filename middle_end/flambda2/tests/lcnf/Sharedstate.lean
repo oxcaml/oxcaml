@@ -28,10 +28,13 @@
 import Lean.Util.ShareCommon
 
 /-! Checks `ShareCommon` with a state (`ShareCommonM`, `withShareCommon` and
-`ShareCommon.State.shareCommon`). Equal constructors, arrays, strings and
-numbers become a single object, also when they belong to values that are
-shared by different calls with the same state. Tasks, references and handles
-are kept unchanged, and their contents are not examined. -/
+`ShareCommon.State.shareCommon`). In Lean, equal constructors, arrays, strings
+and numbers become a single object, also when they belong to values that are
+shared by different calls with the same state. With OxCaml the value and the
+state are returned unchanged, so nothing is shared (see "Object identity" in
+`LEAN-SEMANTIC-DIFFERENCES.md`), and the expected output is in
+`Sharedstate.stdout.expected`. Tasks, references and handles are kept
+unchanged, and their contents are not examined. -/
 
 open Lean.ShareCommon
 

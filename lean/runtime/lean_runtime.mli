@@ -485,15 +485,18 @@ type spawn_args
 (** Starts a process as specified by the arguments: [IO.Process.spawn]. *)
 val lean_io_process_spawn : spawn_args -> child io
 
-(** A value in which equal constructors, arrays, strings and numbers are merged
-    into a single block: [ShareCommon.shareCommon]. See
-    [Lean_share_common.share_common]. *)
+(** Returns its argument: [ShareCommon.shareCommon]. Lean returns an equal
+    value in which equal constructors, arrays, strings and numbers are a single
+    object. Nothing is merged here, because the value may contain mutable
+    values of an OxCaml client (see [lean_runtime.ml]).
+    [Lean_share_common.share_common] is the function that merges. *)
 val lean_sharecommon_quick : 'a -> 'a
 
-(** Shares a value as [lean_sharecommon_quick] does, and also with the values
-    that earlier calls shared in the given state:
-    [ShareCommon.State.shareCommon]. Returns the shared value and the new state.
-    See [Lean_share_common.share_common_in_state]. *)
+(** Returns the value and the state unchanged:
+    [ShareCommon.State.shareCommon]. Lean shares the value as
+    [ShareCommon.shareCommon] does, and also with the values that earlier
+    calls shared in the given state.
+    [Lean_share_common.share_common_in_state] is the function that does so. *)
 val lean_state_sharecommon :
   Lean_share_common.factory ->
   Lean_share_common.state ->

@@ -351,15 +351,28 @@ let lean_io_process_spawn (a : spawn_args) =
     ~inherit_env:(tag a.inherit_env <> 0)
     ~setsid:(tag a.setsid <> 0)
 
-let lean_sharecommon_quick (a : 'a) : 'a =
-  of_value (Lean_share_common.share_common (to_value a))
+(* CR mshinwell: [ShareCommon.shareCommon] and [ShareCommon.State.shareCommon]
+   return their argument. This is a correct result of both functions: only the
+   sharing is lost. [Lean_share_common.share_common] and
+   [Lean_share_common.share_common_in_state] are not called, because they visit
+   a value as if Lean code had created all of it. An OxCaml client can apply an
+   exported Lean function at an OxCaml type that has mutable values, such as a
+   reference, [bytes] or an array. The visit cannot tell such a block from a
+   Lean constructor or string. It would make one block of two equal ones, and a
+   write to one would then change the other. The two functions can be called
+   again once no such value can reach them. That is the case in a program that
+   has no OxCaml client, which the driver knows at link time when every unit is
+   compiled from Lean. It would also be the case if the type variables of
+   generated interfaces had a kind that excludes mutable values. *)
 
-let lean_state_sharecommon factory state (a : 'a) :
+let lean_sharecommon_quick (a : 'a) : 'a = a
+
+let lean_state_sharecommon (_ : Lean_share_common.factory)
+    (state : Lean_share_common.state) (a : 'a) :
     'a * Lean_share_common.state =
-  let shared, state =
-    Lean_share_common.share_common_in_state factory state (to_value a)
-  in
-  of_value shared, state
+  a, state
+
+(* The two functions below read one block and change nothing. *)
 
 let lean_sharecommon_eq a b = of_bool (Lean_share_common.equal a b)
 

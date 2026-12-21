@@ -1764,6 +1764,67 @@ END
     'modify: raised\n1\nmodifyGet: raised\n2\nin a task: raised\n3\n72003\n'
 }
 
+# [ShareCommon.shareCommon] returns its argument. It used to merge the equal
+# parts of a value, which it visited as if Lean code had created all of it. An
+# OxCaml client can apply a Lean function at an OxCaml type that has mutable
+# values, and two equal references, byte sequences or arrays then became one
+# object: a write to one changed the other. The function reaches such a value
+# through a type variable ([share]), through a function in a field of a value
+# whose type has no variable ([poly]), and through a structure that contains a
+# type ([Boxed]).
+check_shared_mutable_values() {
+  cat > Sharedvalues.lean <<'END'
+structure Poly where
+  f : {α : Type} → α → α
+
+def poly : Poly := ⟨ShareCommon.shareCommon⟩
+
+def Poly.apply {α : Type} (p : Poly) (x : α) : α := p.f x
+
+structure Boxed where
+  T : Type
+  val : T
+  run : T → String
+
+def box {α : Type} (x : α) (f : α → String) : Boxed := ⟨α, x, f⟩
+
+def Boxed.share (b : Boxed) : Boxed := ShareCommon.shareCommon b
+
+def Boxed.show (b : Boxed) : String := b.run b.val
+
+def share {α : Type} (x : α) : α := ShareCommon.shareCommon x
+END
+  cat > sharedvalues_client.ml <<'END'
+module S = Sharedvalues
+
+let show (_, b) = Printf.sprintf "the second is %b" !b
+
+let second (a, b) =
+  a := 5;
+  show (a, b)
+
+let () =
+  Lean_program.start ();
+  print_endline (second (S.share () (ref 0, ref false)));
+  print_endline (second (S.poly_apply () S.poly (ref 0, ref false)));
+  let a = ref 0 in
+  let boxed = S.box () (a, ref false) (Lean_value.unchecked_pure show) in
+  let boxed = S.boxed_share boxed in
+  a := 5;
+  print_endline (S.boxed_show boxed);
+  let a, b = S.share () (Bytes.of_string "aaaa", Bytes.of_string "aaaa") in
+  Bytes.set a 0 'z';
+  Printf.printf "%s %s\n" (Bytes.to_string a) (Bytes.to_string b);
+  let a, b = S.share () ([| 1; 2 |], [| 1; 2 |]) in
+  a.(0) <- 9;
+  Printf.printf "%d %d\n" a.(0) b.(0)
+END
+  compile -c Sharedvalues.lean
+  link Sharedvalues.cmx sharedvalues_client.ml -o sharedvalues.exe
+  runs sharedvalues.exe 0 "$(printf '%s\\n' 'the second is false' \
+    'the second is false' 'the second is false' 'zaaa aaaa' '9 1')"
+}
+
 # Lean declarations that would have the same OxCaml name are given different
 # names. The declaration that is spelt as the OxCaml name keeps it, and each
 # of the others is named after its own Lean name. A name therefore does not
@@ -7101,7 +7162,7 @@ checks=(
   reduction_limit_in_type_parameters
   erased_value_parameters hidden_types_in_interfaces minor_heap_at_link
   unsafe_casts big_numbers_of_lean
-  exception_in_modify
+  exception_in_modify shared_mutable_values
 )
 
 # Runs the check NAME and reports how it ended. A failure sets [failed] to 1.

@@ -213,20 +213,19 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   32 bits that fits in 63 bits with its sign is a scalar here and a block
   in Lean. Arithmetic is the same, but `isScalar` and identity on such
   values differ.
-- **`ShareCommon.shareCommon`** returns the same object for a constructor
-  or an array whose subterms need no sharing, whereas Lean always creates a
-  new one. It shares equal strings regardless of their capacities, whereas
-  Lean only shares strings of the same capacity. A value with one field that
-  contains an unfinished task is returned unchanged and not traversed, as a
-  promise is, because the two look the same here. Two equal structures with
-  a `Float32` field may be left as distinct objects, because the unused
-  half of the field's word can differ. Lean also merges two objects of
-  different types whose representations in Lean are the same, such as
-  boxed `Float`, `UInt64` and `USize` values with the same bits. These
-  have different representations here and remain distinct.
+- **`ShareCommon.shareCommon` returns its argument.** Lean returns an
+  equal value in which equal constructors, arrays, strings and numbers are
+  one object. Here nothing is merged. The same holds for
   `ShareCommon.State.shareCommon`, which `withShareCommon` calls in
-  `ShareCommonM`, differs from Lean in the same ways, except that Lean
-  also shares equal strings of different capacities there.
+  `ShareCommonM`: it returns the value and the state unchanged. The result
+  is equal to Lean's, but object identity after the call differs. Two
+  equal subterms that Lean makes one object stay two objects: `ptrEq` on
+  them is false, their addresses differ, and a table keyed by address does
+  not find one under the other. A program that calls `shareCommon` to save
+  memory, or so that a later traversal visits a shared subterm once, uses
+  more memory and time here. The reason is that the value may contain
+  mutable values of an OxCaml client, which the runtime cannot tell from
+  Lean constructors and strings (D2 in `LEAN-KNOWN-ISSUES.md`).
 - **Sharing in `Expr`.** The functions of Lean's kernel that traverse a
   term (`instantiate`, `abstract`, `liftLooseBVars`, `hasLooseBVar`,
   `replace`, `find?`, `instantiateLevelParams`, `==`, `Expr.lt` and their
@@ -903,6 +902,12 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
 
 ## `Runtime.deepCopy`
 
+- The copy visits a value as if Lean code had created all of it. A mutable
+  value of an OxCaml client that the value contains, such as a reference,
+  `bytes` or an array, is therefore copied with its current contents, as a
+  constructor or a string is. The copy is a separate object of the same
+  type: nothing is merged, and nothing is read at another type. A later
+  write to the original is not seen through the copy.
 - A task that ended with an exception is rejected as unfinished.
 - An OxCaml custom block other than a boxed number is rejected as an
   external object.

@@ -26,10 +26,13 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Checks `ShareCommon.shareCommon`. The result is equal to the value, and
-equal constructors, arrays, strings and numbers within it become a single
-object. Tasks, references, promises and handles are kept unchanged, and their
-contents are not examined. -/
+/-! Checks `ShareCommon.shareCommon`. The result is equal to the value. In
+Lean, equal constructors, arrays, strings and numbers within it become a
+single object. With OxCaml the function returns its argument, so nothing is
+shared (see "Object identity" in `LEAN-SEMANTIC-DIFFERENCES.md`), and the
+expected output is in `Sharecommon.stdout.expected`. Tasks, references,
+promises and handles are kept unchanged, and their contents are not
+examined. -/
 
 unsafe def sameImpl {α : Type} (a b : α) : Bool := ptrEq a b
 
