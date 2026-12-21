@@ -287,9 +287,10 @@ def withIndexTypes (table : NameMap Tracked)
 
 /-- Exports one module. Returns the modules on which its unit depends: first
 those to be initialised before it (see `initImports`), in that order, then the
-others to which it refers. -/
+others to which it refers. Also returns the description of the interface of
+the unit (see `describeInterface`). -/
 def exportModule (modName : Name) (out : System.FilePath) :
-    ExportM (Array Name) := do
+    ExportM (Array Name × String) := do
   -- Auxiliary declarations created during lowering are shared by content,
   -- but those created for another module are not available to this one.
   modifyEnv fun env => auxDeclCacheExt.toEnvExtension.setState env ([], {})
@@ -526,6 +527,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
   h.putStr (Sexp.form "init-order" order).render
   h.flush
   writeMli modName (out.withExtension "mli") mliState vals
+  let description ← describeInterface modName modIdx mliState vals
   -- The driver relies on this file alone to decide how to run `main`. The
   -- file contains `none` for a module that does not declare `main`.
   IO.FS.writeFile (out.withExtension "lean-main") (entry.getD "none" ++ "\n")
@@ -533,7 +535,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
     used := used.insert env.header.moduleNames[idx]!
   let first := (← initImports modIdx).map fun idx =>
     env.header.moduleNames[idx]!
-  return first ++ used.toArray.filter (!first.contains ·)
+  return (first ++ used.toArray.filter (!first.contains ·), description)
 
 /-- Checks that the rerun of Lean's mono passes gives a type to every
 constructor index that the export of the loaded modules would lower (see
@@ -614,8 +616,26 @@ def checkIndexTypes (verbose : Bool) : ExportM Bool := do
     {reruns}; declarations rejected: {refused}"
   return refused == 0
 
-/-- Writes the modules returned by `exportModule`, one to a line. -/
-def writeDeps (file : System.FilePath) (used : Array Name) : IO Unit :=
-  IO.FS.writeFile file ("\n".intercalate (used.map toString).toList ++ "\n")
+/-- The names of modules, one to a line. -/
+def moduleLines (modules : Array Name) : String :=
+  "\n".intercalate (modules.map toString).toList ++ "\n"
+
+/-- Writes the names of modules to a file, one to a line. -/
+def writeModules (file : System.FilePath) (modules : Array Name) : IO Unit :=
+  IO.FS.writeFile file (moduleLines modules)
+
+/-- Writes the modules returned by `exportModule`, one to a line, then the
+description of the interface of the unit. The file has sections after the
+modules, each of which is a list that starts with the name of the section.
+The description is the section `interface`. -/
+def writeDeps (file : System.FilePath) (used : Array Name)
+    (description : String) : IO Unit :=
+  IO.FS.writeFile file (moduleLines used ++ description)
+
+/-- The modules that `writeDeps` wrote to a file. The sections of the file
+start at the first line that begins with a parenthesis. -/
+def readDeps (file : System.FilePath) : IO (Array Name) := do
+  let lines := (← IO.FS.lines file).takeWhile (!·.startsWith "(")
+  return lines.map String.toName
 
 end LcnfExport

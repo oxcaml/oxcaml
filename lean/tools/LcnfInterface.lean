@@ -25,6 +25,7 @@
   under the License.
 -/
 
+import LcnfExport.Sexp
 import Lean
 
 /-!
@@ -1364,5 +1365,219 @@ def selectRoots (modIdx : ModuleIdx) : CoreM (Array Root × MliState) := do
     if decl != n then implementations := implementations.insert decl
     roots := roots.push { decl, name := n, ty }
   return (roots, mliState)
+
+/-!
+### The description of the interface
+
+The description of the interface of a module records what the translation
+above decided: the types that the interface declares, in order, and the
+values with their types. `ocamlopt` reads it, chooses the OxCaml names and
+writes the interface (see `Lean_interface` in driver/lean). The description
+is one s-expression, with a type or a value to a line:
+
+    (interface MODULE
+    (type NAME (PARAMETER ...) KIND) ...
+    (value NAME (BINDER ...) TYPE) ...)
+
+    KIND ::= abstract
+           | (variant VISIBILITY [unboxed] (CONSTRUCTOR TYPE ...) ...)
+           | (record VISIBILITY [unboxed] (FIELD TYPE) ...)
+    VISIBILITY ::= public | private
+    TYPE ::= (var INDEX) | TAG | (TAG TYPE ...) | (tuple TYPE TYPE ...)
+           | (arrow TYPE ... TYPE) | (declared MODULE NAME TYPE ...)
+
+A name is the Lean name of a module, a type, a constructor, a field, a
+declaration or a binder, written as in an `.lcnf` file (see `nameText`). The
+description contains no OxCaml identifier.
+
+The types come in the order of their declarations in the interface, where
+they form one recursive group. A type that is `unboxed` is a structure that
+Lean represents by its only field (see `trivialFields`).
+
+`(var INDEX)` is the type variable of a parameter of the type, or of a
+binder of the declaration, counted from zero. A tag names a built-in type
+(see `builtinTags` and `Ty.describe`). `(declared MODULE NAME ...)` is the
+type `NAME` that the interface of `MODULE` declares, applied to its
+parameters. `arrow` lists the parameters of a function, then its result.
+
+A value that has no OxCaml type is `object` where Lean code supplies it and
+`unchecked` where OxCaml code supplies it. `(unchecked-pure (arrow ...))` is
+a pure function that OxCaml code supplies (see `Ty.print`).
+-/
+
+open LcnfExport (Sexp)
+
+/-- The tags of the built-in types of a description that are translated to
+`Ty.con`, by the names that the translation gives them. -/
+def builtinTags : List (String × String) :=
+  [("Lean_types.Nat.t", "nat"), ("Lean_types.Int.t", "int"),
+   ("Lean_types.Char.t", "char"), ("Lean_types.Byte_array.t", "byte-array"),
+   ("Lean_types.Float_array.t", "float-array"), ("string", "string"),
+   ("Lean_types.Uint8.t", "uint8"), ("Lean_types.Uint16.t", "uint16"),
+   ("Lean_types.Uint32.t", "uint32"), ("Lean_types.Int8.t", "int8"),
+   ("Lean_types.Int16.t", "int16"), ("Lean_types.Int32.t", "int32"),
+   ("int64", "uint64"), ("nativeint", "usize"), ("float", "float"),
+   ("float32", "float32"), ("bool", "bool"), ("unit", "unit"),
+   ("Lean_types.Array.t", "array"), ("Lean_types.Thunk.t", "thunk"),
+   ("Lean_types.Task.t", "task"), ("list", "list"), ("option", "option"),
+   ("int64_u", "unboxed-uint64"), ("nativeint_u", "unboxed-usize"),
+   ("float32_u", "unboxed-float32"), ("int#", "unboxed-small")]
+
+/-- The module and the Lean name of each type that an interface can name,
+by the name that the translation gives it (see `TypeEntry`). -/
+abbrev DeclaredTypes := Std.HashMap String (Name × Name)
+
+partial def Ty.hasVars : Ty → Bool
+  | .var _ => true
+  | .con _ as | .declared _ as | .tuple as => as.any hasVars
+  | .arrow a b | .result a b => a.hasVars || b.hasVars
+  | .unboxedFloat | .erased | .proof | .void | .obj => false
+
+/-- The description of a type. `vars` contains the type variables in scope,
+in the order of their binders. `supplied` is whether OxCaml code supplies
+the values of the type, as for `Ty.print`, which this function follows. -/
+partial def Ty.describe (declared : DeclaredTypes) (vars : Array String)
+    (ty : Ty) (supplied : Bool := false) : CoreM Sexp := do
+  let describe (ty : Ty) (supplied : Bool) : CoreM Sexp :=
+    ty.describe declared vars supplied
+  let apply (tag : String) (args : List Ty) : CoreM Sexp := do
+    if args.isEmpty then return .atom tag
+    return Sexp.form tag (← args.toArray.mapM (describe · supplied))
+  match ty with
+  | .var v =>
+    let some index := vars.idxOf? v
+      | throwError "the type variable '{v} has no binder"
+    return Sexp.form "var" #[.num index]
+  | .con name args =>
+    let some tag := builtinTags.lookup name
+      | throwError "the type {name} is not built in"
+    apply tag args
+  | .declared name args =>
+    let some (modName, typeName) := declared[name]?
+      | throwError "the type {name} is not declared"
+    let args ← args.toArray.mapM (describe · supplied)
+    return Sexp.form "declared" (#[.name modName, .name typeName] ++ args)
+  | .unboxedFloat => return .atom "unboxed-float"
+  | .result ok error => apply "result" [ok, error]
+  | .arrow a b =>
+    if supplied && ty.action?.isNone then
+      let spine := ty.spine
+      let parts ← spine.toArray.mapIdxM fun i ty =>
+        describe ty (i + 1 == spine.length)
+      return Sexp.form "unchecked-pure" #[Sexp.form "arrow" parts]
+    -- The parameters of a function and its result are in one list.
+    let a ← describe a !supplied
+    match ← describe b supplied with
+    | .list items =>
+      match items[0]? with
+      | some (.atom "arrow") =>
+        return .list (#[.atom "arrow", a] ++ items.extract 1 items.size)
+      | _ => return Sexp.form "arrow" #[a, .list items]
+    | b => return Sexp.form "arrow" #[a, b]
+  | .tuple tys => apply "tuple" tys
+  | .erased | .proof | .void => return .atom "unit"
+  | .obj => return .atom (if supplied then "unchecked" else "object")
+
+/-- The Lean names of the parameters of an inductive type, in the order of
+`typeVars`. -/
+def typeParamNames (info : InductiveVal) : MetaM (Array Name) :=
+  Meta.forallBoundedTelescope info.type (some info.numParams) fun ps _ =>
+    ps.mapM (·.fvarId!.getUserName)
+
+/-- The Lean names of the fields of a record type, in the order of the
+fields of its blocks (see `recordBody`). -/
+def recordFieldNames (info : InductiveVal) (ctor : ConstructorVal) :
+    CoreM (Array Name) := do
+  let layout ← getCtorLayout ctor.name
+  let fieldNames := getStructureFields (← getEnv) info.name
+  let mut fields := #[]
+  for h : i in [0:layout.fieldInfo.size] do
+    let key ← match layout.fieldInfo[i] with
+      | .object index _ => pure index
+      | .usize index => pure index
+      | .scalar _ offset _ =>
+        pure (layout.ctorInfo.size + layout.ctorInfo.usize + offset)
+      | _ => continue
+    fields := fields.push (key, fieldNames[i]?.getD (.mkSimple s!"field{i}"))
+  return (fields.qsort (·.1 < ·.1)).map (·.2)
+
+/-- The descriptions of the types of a module, in the order of their
+declarations in the interface (see `declareTypes`). The state is that of
+the translation of the module, in which every type is registered. -/
+def describeTypes (modIdx : ModuleIdx) (declared : DeclaredTypes) :
+    TyM (Array Sexp) := do
+  let env ← getEnv
+  let mut types := #[]
+  for (n, info, trivial, _) in ← declaredTypeNames modIdx do
+    let some entry := (← get).types[n]?
+      | throwError "the type {n} is not registered"
+    let describe (ty : Ty) : TyM Sexp := ty.describe declared entry.vars
+    let fields ← match trivial with
+      | some trivial => trivialFields info trivial
+      | none => dataFields info entry
+    let kind ←
+      match fields with
+      | none => pure (Sexp.atom "abstract")
+      | some (ctors, writable) =>
+        let marks :=
+          #[Sexp.atom (if writable then "public" else "private")]
+            ++ (if trivial.isSome then #[Sexp.atom "unboxed"] else #[])
+        if isRecord env info ctors then
+          let names ← recordFieldNames info ctors[0]!.1
+          let fields ← (names.zip ctors[0]!.2).mapM fun (name, ty) =>
+            return Sexp.list #[.name name, ← describe ty]
+          pure (Sexp.form "record" (marks ++ fields))
+        else
+          let alts ← ctors.mapM fun (ctor, tys) =>
+            return Sexp.list (#[.name ctor.name] ++ (← tys.mapM describe))
+          pure (Sexp.form "variant" (marks ++ alts))
+    let params := (← typeParamNames info).map Sexp.name
+    types := types.push (Sexp.form "type" #[.name n, .list params, kind])
+  return types
+
+/-- The Lean names of the binders of the type of a declaration that have
+type variables, in order. These are the binders of types on the spine of
+the type (see `toTy`). -/
+partial def typeBinders (type : Expr) : MetaM (Array Name) := do
+  if ← Meta.isProp type then return #[]
+  match ← whnfEta type with
+  | .forallE n d b bi =>
+    let binds ← isTypeBinder d
+    Meta.withLocalDecl n bi d fun x => do
+      let rest ← typeBinders (b.instantiate1 x)
+      return if binds then #[n] ++ rest else rest
+  | _ => return #[]
+
+/-- The description of a value of an interface. The binders are only listed
+if the type of the value has a type variable. -/
+def describeValue (declared : DeclaredTypes) (n : Name) (ty : Ty) :
+    CoreM Sexp := do
+  let mut binders := #[]
+  if ty.hasVars then
+    let some info := (← getEnv).find? n
+      | throwError "the declaration {n} has no type"
+    binders ← (typeBinders info.type).run'
+  let vars := binders.foldl (init := #[]) fun vars binder =>
+    vars.push (tyVarName vars.contains binder)
+  return Sexp.form "value"
+    #[.name n, .list (binders.map .name), ← ty.describe declared vars]
+
+/-- The description of the interface of a module, given the state of its
+translation and its values in the order of the interface. -/
+def describeInterface (modName : Name) (modIdx : ModuleIdx) (state : MliState)
+    (vals : Array (Name × Ty)) : CoreM String := do
+  let env ← getEnv
+  let mut declared : DeclaredTypes := {}
+  for (n, entry) in state.types do
+    declared := declared.insert entry.name (modName, n)
+  for (n, entry) in state.foreign do
+    if let some idx := env.getModuleIdxFor? n then
+      if let some foreignName := env.header.moduleNames[idx]? then
+        declared := declared.insert entry.name (foreignName, n)
+  let types ←
+    ((describeTypes modIdx declared).run { modIdx } |>.run' state).run'
+  let values ← vals.mapM fun (n, ty) => describeValue declared n ty
+  let head := #[.atom "interface", .name modName]
+  return (Sexp.block head (types ++ values)).render
 
 end LcnfInterface

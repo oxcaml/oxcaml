@@ -115,11 +115,10 @@ partial def exportClosure (dir : System.FilePath) (roots : List Name) :
     modify fun s => { s with units := s.units.insert unit.toLower m }
     let deps := dir / s!"{unit}.lean-deps"
     let used ←
-      if ← deps.pathExists then
-        pure ((← IO.FS.lines deps).map String.toName)
+      if ← deps.pathExists then readDeps deps
       else
-        let used ← exportModule m (dir / s!"{unit}.lcnf")
-        writeDeps deps used
+        let (used, description) ← exportModule m (dir / s!"{unit}.lcnf")
+        writeDeps deps used description
         pure used
     for d in used do
       if !d.isAnonymous then visit d
@@ -152,7 +151,7 @@ needs. -/
 def exportOnly (out library : System.FilePath) (known : List System.FilePath)
     (m : Name) : ExportM Unit := do
   checkUnitName m
-  let used ← exportModule m out
+  let (used, description) ← exportModule m out
   let env ← getEnv
   let imports :=
     match env.getModuleIdx? m with
@@ -204,7 +203,7 @@ def exportOnly (out library : System.FilePath) (known : List System.FilePath)
         libraries, make a library that has it, with -lean-make-library and \
         -lean-modules naming it or a module that imports it; if it is a \
         module of yours, compile it first and name its directory with -I."
-  writeDeps (out.withExtension "lean-deps") used
+  writeDeps (out.withExtension "lean-deps") used description
   -- The user's modules that Lean loaded for the module: those whose `.olean`
   -- file Lean finds in one of `known`. Lean can have inlined all the code of
   -- such a module that the module uses, in which case `used` does not name
@@ -216,6 +215,6 @@ def exportOnly (out library : System.FilePath) (known : List System.FilePath)
     let isUsers := olean.any fun olean =>
       known.any fun dir => modToFilePath dir d "olean" == olean
     if isUsers then loaded := loaded.push d
-  writeDeps (out.withExtension "lean-loaded") loaded
+  writeModules (out.withExtension "lean-loaded") loaded
 
 end LcnfExport

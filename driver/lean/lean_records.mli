@@ -154,8 +154,13 @@ val ext_lcnf : string
 (** The extension of the code that the exporter writes for a unit. *)
 
 val ext_deps : string
-(** The extension of the dependencies that the exporter writes for a unit (see
-    {!dependencies}). *)
+(** The extension of the file in which the exporter writes the dependencies of a
+    unit (see {!dependencies}), then the description of its interface. The
+    dependencies come first, one to a line. The sections of the file follow,
+    from the first line that begins with a parenthesis. Each section is a list
+    that starts with its name. The description is the section [interface] (see
+    {!Lcnf_interface}). The driver adds the section [digests] (see
+    {!record_files}). *)
 
 val ext_loaded : string
 (** The extension of the file in which the exporter lists, for a module compiled

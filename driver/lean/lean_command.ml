@@ -79,8 +79,8 @@ let run_lean ~what ~path ?stdout arguments =
    imports. *)
 let exporter_modules =
   [
-    "LcnfInterface";
     "LcnfExport.Sexp";
+    "LcnfInterface";
     "LcnfExport.KnownValues";
     "LcnfExport.Basic";
     "LcnfExport.ClosedTerms";

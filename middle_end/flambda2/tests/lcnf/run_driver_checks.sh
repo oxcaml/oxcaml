@@ -288,7 +288,8 @@ check_archive_order() {
     return 1
   fi
   while read -r unit; do
-    if ! imports=$(sed 's/\./__/g' "../_lean/$unit.lean-deps"); then
+    # The imports end where the description of the interface starts.
+    if ! imports=$(sed '/^(/,$d; s/\./__/g' "../_lean/$unit.lean-deps"); then
       echo "  $unit: cannot read ../_lean/$unit.lean-deps"
       return 1
     fi
@@ -2544,7 +2545,7 @@ END
     -o obj/models__Shape.cmx -c src/Models/Shape.lean
   compile_in imports "${lflags[@]}" "${report[@]}"
   # The file of the dependencies of a unit without the record of its files.
-  grep -v -e '^(digests' -e '^ (' imports/obj/models__Shape.lean-deps \
+  sed '/^(digests/,$d' imports/obj/models__Shape.lean-deps \
     > imports/models__Shape.lean-deps
   mv imports/models__Shape.lean-deps imports/obj
   fails_with "does not record the files that the compilation of the unit" \
@@ -2751,6 +2752,7 @@ check_library_export() {
         expected = unit ":"
         file = dir "/" unit ".lean-deps"
         while ((getline line < file) > 0) {
+          if (line ~ /^\(/) break
           if (line == "") continue
           gsub(/\./, "__", line)
           if (!(line in seen)) exit 1

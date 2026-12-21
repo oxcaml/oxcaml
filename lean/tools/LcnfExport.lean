@@ -53,7 +53,9 @@ An OxCaml interface for the module is written alongside (see
 LcnfInterface.lean). It has one value for each declaration marked `root`, in
 the order in which these declarations appear in the output. A second file
 describes how a program runs the module's `main` (see `entryPoint` in
-LcnfInterface.lean), or records that the module has none.
+LcnfInterface.lean), or records that the module has none. A third file,
+UNIT.lean-deps, lists the modules on which the unit of the module depends,
+then describes the interface (see `describeInterface` in LcnfInterface.lean).
 
 Usage: lean --run LcnfExport.lean MODULE OUTPUT.lcnf
        lean --run LcnfExport.lean --closure DIR [--imports] MODULE...
