@@ -438,17 +438,19 @@ let lambda_to_cmm ~ppf_dump ~prefixname ~machine_width ~keep_symbol_tables
 let lcnf_to_cmm ~ppf_dump ~prefixname ~machine_width ~compilation_unit
     ~runtime_field ~imported_unit ~stub_missing_externs ~library_unit file =
   let run () =
-    let { Lcnf_to_flambda.unit;
-          code_slot_offsets;
-          main_module_block_format;
-          exported_symbols;
-          required_globals
-        } =
+    let result =
       Profile.record_call "lcnf_to_flambda" (fun () ->
           Lcnf_to_flambda.convert ~machine_width ~compilation_unit
             ~runtime_field ~imported_unit ~stub_missing_externs ~library_unit
             (Lcnf.read_file file))
     in
+    let unit = Lcnf_to_flambda.unit result in
+    let code_slot_offsets = Lcnf_to_flambda.code_slot_offsets result in
+    let main_module_block_format =
+      Lcnf_to_flambda.main_module_block_format result
+    in
+    let exported_symbols = Lcnf_to_flambda.exported_symbols result in
+    let required_globals = Lcnf_to_flambda.required_globals result in
     let { flambda; all_code; offsets; reachable_names } =
       flambda_to_flambda ~ppf_dump ~prefixname ~machine_width ~code_slot_offsets
         unit

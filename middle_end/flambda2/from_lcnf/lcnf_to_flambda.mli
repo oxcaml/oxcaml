@@ -34,18 +34,7 @@
     compiled to code that fails if it is reached. *)
 
 (** The translation of a unit. *)
-type result =
-  { unit : Flambda_unit.t;
-    code_slot_offsets : Slot_offsets.t Code_id.Map.t;
-        (** The offsets of the slots that each function's code allocates. *)
-    main_module_block_format : Lambda.main_module_block_format;
-        (** The format of the module block, whose size is
-            {!Lcnf_unit.module_block_size}. *)
-    exported_symbols : Symbol.t list;  (** See {!Lcnf_unit.exported_symbols}. *)
-    required_globals : Compilation_unit.Set.t
-        (** The other units that this one refers to, with which it must be
-            linked. *)
-  }
+type result
 
 (** Translates the declarations of an LCNF file, as returned by
     {!Lcnf.read_file}, into a Flambda 2 unit. The driver provides the two
@@ -64,3 +53,19 @@ val convert :
   library_unit:bool ->
   Lcnf.t ->
   result
+
+(** The Flambda 2 unit. *)
+val unit : result -> Flambda_unit.t
+
+(** The offsets of the slots that each function's code allocates. *)
+val code_slot_offsets : result -> Slot_offsets.t Code_id.Map.t
+
+(** The format of the module block, whose size is
+    {!Lcnf_unit.module_block_size}. *)
+val main_module_block_format : result -> Lambda.main_module_block_format
+
+(** See {!Lcnf_unit.exported_symbols}. *)
+val exported_symbols : result -> Symbol.t list
+
+(** The other units that this one refers to, with which it must be linked. *)
+val required_globals : result -> Compilation_unit.Set.t

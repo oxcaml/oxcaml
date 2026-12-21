@@ -104,3 +104,13 @@ let convert ~machine_width ~compilation_unit ~runtime_field ~imported_unit
     exported_symbols = Lcnf_unit.exported_symbols translated;
     required_globals = required_globals acc t
   }
+
+let unit result = result.unit
+
+let code_slot_offsets result = result.code_slot_offsets
+
+let main_module_block_format result = result.main_module_block_format
+
+let exported_symbols result = result.exported_symbols
+
+let required_globals result = result.required_globals
