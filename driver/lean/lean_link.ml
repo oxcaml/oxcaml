@@ -48,7 +48,9 @@ type error =
 
 exception Error of error
 
-let entry_point unit ({ arguments; exit_code } : Lean_records.main) =
+let entry_point unit main =
+  let arguments = Lean_records.arguments main in
+  let exit_code = Lean_records.exit_code main in
   [
     Printf.sprintf
       "(* The entry point of a program, made by ocamlopt for the Lean module \

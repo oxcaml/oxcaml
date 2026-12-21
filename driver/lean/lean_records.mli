@@ -136,9 +136,14 @@ val initialised_imports : search:string list -> string -> string list
     [unit] must be linked with them, whether or not its code refers to them. The
     files of the units are looked up as for {!dependencies}. *)
 
-type main = { arguments : bool; exit_code : bool }
-(** How a program runs the [main] of a Lean module: whether [main] takes the
-    arguments of the program, and whether it returns an exit code. *)
+type main
+(** How a program runs the [main] of a Lean module. *)
+
+val arguments : main -> bool
+(** Whether [main] takes the arguments of the program. *)
+
+val exit_code : main -> bool
+(** Whether [main] returns an exit code. *)
 
 val main_of_words : file:string -> string list -> main option
 (** Parses the words with which the exporter describes how a program runs the

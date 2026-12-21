@@ -182,6 +182,9 @@ let has_initialisers lines =
 
 type main = { arguments : bool; exit_code : bool }
 
+let arguments main = main.arguments
+let exit_code main = main.exit_code
+
 let main_of_words ~file words =
   let flag word ~set ~unset =
     if String.equal word set then true
