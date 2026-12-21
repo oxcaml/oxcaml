@@ -32,11 +32,18 @@ open Std
 
 let { Logger.log } = Logger.for_section "Mconfig_dot"
 
+(* As well as adding SELF_S and SELF_B, the directive 'DEP' was added by the
+   "linked merlin files" change, but that's handled separately so doesn't make
+   it into the directive list *)
+type extended_directive =
+  [ Merlin_dot_protocol.Directive.Raw.t | `SELF_S of string | `SELF_B of string ]
+
 type file =
   { recurse : bool;
     includes : string list;
+    deps : string list;
     path : string;
-    directives : Merlin_dot_protocol.Directive.Raw.t list
+    directives : extended_directive list
   }
 
 module Cache = File_cache.Make (struct
@@ -46,6 +53,7 @@ module Cache = File_cache.Make (struct
     let acc = ref [] in
     let recurse = ref false in
     let includes = ref [] in
+    let deps = ref [] in
     let tell l = acc := l :: !acc in
     try
       let rec aux () =
@@ -109,6 +117,12 @@ module Cache = File_cache.Make (struct
           tell `EXCLUDE_QUERY_DIR
         else if String.is_prefixed ~by:"USE_PPX_CACHE" line then
           tell `USE_PPX_CACHE
+        else if String.is_prefixed ~by:"SELF_S " line then
+          tell (`SELF_S (String.drop 7 line))
+        else if String.is_prefixed ~by:"SELF_B " line then
+          tell (`SELF_B (String.drop 7 line))
+        else if String.is_prefixed ~by:"DEP " line then
+          deps := String.trim (String.drop 4 line) :: !deps
         else if String.is_prefixed ~by:"#" line then ()
         else tell (`UNKNOWN_TAG (String.split_on_char ~sep:' ' line |> List.hd));
         aux ()
@@ -117,8 +131,10 @@ module Cache = File_cache.Make (struct
     with
     | End_of_file ->
       close_in_noerr ic;
-      let recurse = !recurse and includes = !includes in
-      { recurse; includes; path; directives = List.rev !acc }
+      let recurse = !recurse
+      and includes = !includes
+      and deps = List.rev !deps in
+      { recurse; includes; deps; path; directives = List.rev !acc }
     | exn ->
       close_in_noerr ic;
       raise exn
@@ -137,13 +153,15 @@ let find fname =
     in
     loop fname
 
+let read_dot_merlin_file file = Cache.read file
+
 let directives_of_files filenames =
   let marked = Hashtbl.create 7 in
   let rec process acc = function
     | x :: rest when Hashtbl.mem marked x -> process acc rest
     | x :: rest ->
       Hashtbl.add marked x ();
-      let file = Cache.read x in
+      let file = read_dot_merlin_file x in
       let dir = Filename.dirname file.path in
       let rest =
         List.map ~f:(canonicalize_filename ~cwd:dir) file.includes @ rest
@@ -294,12 +312,15 @@ let empty_config =
   }
 
 let prepend_config ~cwd ~cfg =
-  List.fold_left ~init:cfg
-    ~f:(fun cfg (d : Merlin_dot_protocol.Directive.Raw.t) ->
+  List.fold_left ~init:cfg ~f:(fun cfg (d : extended_directive) ->
       match d with
       | (`B _ | `S _ | `BH _ | `SH _ | `CMI _ | `CMT _ | `INDEX _) as directive
         ->
         { cfg with to_canonicalize = (cwd, directive) :: cfg.to_canonicalize }
+      | `SELF_B path ->
+        { cfg with to_canonicalize = (cwd, `B path) :: cfg.to_canonicalize }
+      | `SELF_S path ->
+        { cfg with to_canonicalize = (cwd, `S path) :: cfg.to_canonicalize }
       | ( `EXT _
         | `SUFFIX _
         | `FLG _
@@ -363,7 +384,22 @@ let expand =
     let path = canonicalize_filename ~cwd:dir path in
     expand_glob ~filter path []
 
-let postprocess ~cwd cfg =
+(* With linked merlin files, we can end up with the same path marked as
+   both hidden and non-hidden. Merlin doesn't itself sort this out, so
+   here we'll drop any hidden path that's also visible. *)
+let dedup directives =
+  let visible_b = Hashtbl.create 64 in
+  let visible_s = Hashtbl.create 64 in
+  List.iter directives ~f:(function
+    | `B dir -> Hashtbl.add visible_b dir ()
+    | `S dir -> Hashtbl.add visible_s dir ()
+    | _ -> ());
+  List.filter directives ~f:(function
+    | `BH dir -> not (Hashtbl.mem visible_b dir)
+    | `SH dir -> not (Hashtbl.mem visible_s dir)
+    | _ -> true)
+
+let postprocess ~errs ~linked ~cwd cfg =
   let stdlib =
     match cfg.stdlib with
     | Some stdlib -> stdlib
@@ -379,22 +415,31 @@ let postprocess ~cwd cfg =
       let cmd = List.concat_map lst ~f:(fun pp -> [ "-ppx"; pp ]) in
       [ `FLG cmd ]
   in
+  let expand_paths (dir, directive) =
+    let expand_all path constructor : Merlin_dot_protocol.directive list =
+      List.map (expand ~stdlib dir path) ~f:constructor
+    in
+    match directive with
+    | `B path -> expand_all path (fun p -> `B p)
+    | `S path -> expand_all path (fun p -> `S p)
+    | `BH path -> expand_all path (fun p -> `BH p)
+    | `SH path -> expand_all path (fun p -> `SH p)
+    | `CMI path -> expand_all path (fun p -> `CMI p)
+    | `CMT path -> expand_all path (fun p -> `CMT p)
+    | `INDEX path -> expand_all path (fun p -> `INDEX p)
+  in
+  let include_paths =
+    let standard = List.concat_map cfg.to_canonicalize ~f:expand_paths in
+    match linked with
+    | [] -> standard
+    | _ ->
+      (* We only want to dedup if there are include paths from linked merlin
+         files *)
+      let linked = List.concat_map linked ~f:expand_paths in
+      dedup (standard @ linked)
+  in
   List.concat
-    [ List.concat_map cfg.to_canonicalize ~f:(fun (dir, directive) ->
-          let dirs =
-            match directive with
-            | `B path -> List.map (expand ~stdlib dir path) ~f:(fun p -> `B p)
-            | `S path -> List.map (expand ~stdlib dir path) ~f:(fun p -> `S p)
-            | `BH path -> List.map (expand ~stdlib dir path) ~f:(fun p -> `BH p)
-            | `SH path -> List.map (expand ~stdlib dir path) ~f:(fun p -> `SH p)
-            | `CMI path ->
-              List.map (expand ~stdlib dir path) ~f:(fun p -> `CMI p)
-            | `CMT path ->
-              List.map (expand ~stdlib dir path) ~f:(fun p -> `CMT p)
-            | `INDEX path ->
-              List.map (expand ~stdlib dir path) ~f:(fun p -> `INDEX p)
-          in
-          (dirs :> Merlin_dot_protocol.directive list));
+    [ include_paths;
       (cfg.pass_forward :> Merlin_dot_protocol.directive list);
       cfg.stdlib
       |> Option.map ~f:(fun stdlib -> `STDLIB stdlib)
@@ -404,8 +449,104 @@ let postprocess ~cwd cfg =
       |> Option.to_list;
       List.concat_map pkg_paths ~f:(fun p -> [ `B p; `S p ]);
       ppx;
-      List.map failures ~f:(fun s -> `ERROR_MSG s)
+      List.map (failures @ errs) ~f:(fun s -> `ERROR_MSG s)
     ]
+
+(* Merlin files can be linked to avoid needing the transitive closure of all
+   include paths in each merlin file, and instead we get the full set of paths
+   by reading linked merlin files and using the paths and deps declared
+   within. All other directives in linked merlin files are ignored.
+
+   The idea is that in a merlin file you list the [S] and [B] paths that belong
+   to the local project as [SELF_S] and [SELF_B], and for all your dependencies
+   you point to their merlin file via the [DEP] directive. If your dependency
+   doesn't have a merlin file (e.g. [+unix] or the like), then leave it as a
+   standard [S] or [B] path.
+
+   When reading a directly linked merlin file, the [SELF_*] directives behave
+   as if [S]/[B] had been written in the local merlin file. [S], [SH], [B] and
+   [BH] all behave as if [SH]/[BH] had been written locally.
+
+   Any [DEP] encountered when reading a directly linked merlin file is also
+   followed, but for these indirectly linked merlin files all paths are treated
+   as hidden, including the [SELF_*] paths.
+
+   Notes:
+   - A path found to be both visible and hidden by the above rules is treated
+     as visible.
+   - Relative paths are resolved against the parent directory of the merlin
+     file the path is read from.
+   - The directive [.] is processed before this, and merlin files linked via
+     [.] are all treated as "roots" in this traversal.
+*)
+
+let linked_load_path ~visited paths =
+  let entries_of_file ~direct file =
+    let dir = Filename.dirname file.path in
+    List.fold_right ~init:[]
+      ~f:(fun directive l ->
+        match directive with
+        | `SELF_S d -> if direct then (dir, `S d) :: l else (dir, `SH d) :: l
+        | `SELF_B d -> if direct then (dir, `B d) :: l else (dir, `BH d) :: l
+        | `S d | `SH d -> (dir, `SH d) :: l
+        | `B d | `BH d -> (dir, `BH d) :: l
+        | `WRAPPING_PREFIX _
+        | `INDEX _
+        | `SUFFIX _
+        | `USE_PPX_CACHE
+        | `FINDLIB_TOOLCHAIN _
+        | `STDLIB _
+        | `UNIT_NAME_FOR_ERROR _
+        | `FINDLIB_PATH _
+        | `READER _
+        | `CMI _
+        | `UNKNOWN_TAG _
+        | `EXT _
+        | `FLG _
+        | `UNIT_NAME_FOR _
+        | `SOURCE_ROOT _
+        | `CMT _
+        | `PKG _
+        | `EXCLUDE_QUERY_DIR
+        | `UNIT_NAME _
+        | `FINDLIB _ -> l)
+      file.directives
+  in
+  let rec loop ~direct paths (acc, errs) =
+    match paths with
+    | [] -> (List.concat (List.rev acc), List.rev errs)
+    | _ ->
+      let acc, next, errs =
+        List.fold_left ~init:(acc, [], errs)
+          ~f:(fun ((entries, next, errs) as acc) (src_file, path) ->
+            if Hashtbl.mem visited path then acc
+            else begin
+              Hashtbl.add visited path ();
+              match read_dot_merlin_file path with
+              | exception Sys_error msg ->
+                let err =
+                  Printf.sprintf
+                    "Error while handling dependency %s from file %s: %s" path
+                    src_file msg
+                in
+                (entries, next, err :: errs)
+              | file ->
+                let new_entries = entries_of_file ~direct file in
+                let file_deps =
+                  List.map
+                    ~f:(fun dep ->
+                      ( path,
+                        canonicalize_filename ~cwd:(Filename.dirname path) dep
+                      ))
+                    file.deps
+                in
+                (new_entries :: entries, List.rev_append file_deps next, errs)
+            end)
+          paths
+      in
+      loop ~direct:false (List.rev next) (acc, errs)
+  in
+  loop ~direct:true paths ([], [])
 
 let load dot_merlin_file =
   let directives = directives_of_files [ dot_merlin_file ] in
@@ -413,7 +554,25 @@ let load dot_merlin_file =
     List.fold_left directives ~init:empty_config ~f:(fun cfg file ->
         process_one ~cfg file)
   in
-  postprocess ~cwd:(Filename.dirname dot_merlin_file) cfg
+  let visited = Hashtbl.create 100 in
+  let paths =
+    List.map
+      ~f:(fun file ->
+        let p =
+          canonicalize_filename
+            ~cwd:(Filename.dirname dot_merlin_file)
+            file.path
+        in
+        Hashtbl.add visited p ();
+        List.map
+          ~f:(fun dep ->
+            ( file.path,
+              canonicalize_filename ~cwd:(Filename.dirname file.path) dep ))
+          file.deps)
+      directives
+  in
+  let linked, errs = linked_load_path ~visited (paths |> List.flatten) in
+  postprocess ~errs ~linked ~cwd:(Filename.dirname dot_merlin_file) cfg
 
 let flush ?older_than () =
   Cache.flush ?older_than ();
