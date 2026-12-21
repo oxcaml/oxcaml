@@ -6185,7 +6185,9 @@ END
 #
 # An application of unsafeCast is also rejected if one of the two types is
 # a type variable or is computed from a value, so that their representations
-# cannot be compared. Lean generates such a cast in the implementation of
+# cannot be compared. An index of an inductive type that is a value is
+# compared as a whole, so two different indices cannot be compared either.
+# Lean generates such a cast in the implementation of
 # casesOn for a type with computed fields, which is accepted. A declaration
 # that the program writes in the same form is rejected.
 #
@@ -6214,6 +6216,9 @@ def Pick : Bool → Type
 structure Entry (mode : Bool) where
   item : Pick mode
   count : Nat
+inductive HList : List Type → Type 1 where
+  | nil : HList []
+  | cons {α : Type} {αs : List Type} : α → HList αs → HList (α :: αs)
 axiom paintIsShape : Paint = Shape
 @[implemented_by unsafeCast]
 unsafe opaque reinterpret.{u, v} {α : Sort u} {β : Sort v} (a : α) : β
@@ -6289,6 +6294,7 @@ unsafe def g (x : Pick b) : Pick c := unsafeCast x
 unsafe def g (x : Entry b) : Entry c := unsafeCast x
 unsafe def g {α β : Type} (a : α) : β := reinterpret a
 unsafe def g (f : (b : Bool) → Pick b) : (b : Bool) → Pick !b := unsafeCast f
+unsafe def g (x : HList [Shape]) : HList [Paint] := unsafeCast x
 END
   cat castprelude - > Castforged.lean <<'END'
 inductive Shape._impl where

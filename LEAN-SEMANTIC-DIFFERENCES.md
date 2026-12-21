@@ -334,7 +334,10 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     parameters of each application, must also have the same
     representation, in order. `Entry true` and `Entry false` therefore
     differ, and `Vector α n` and `Vector α m` are the same, because no
-    field that is not a proof depends on the length;
+    field that is not a proof depends on the length. An index that is a
+    value must be identical in both types: `HList [Shape]` and
+    `HList [Paint]`, for a type indexed by the list of the types of its
+    elements, are not the same;
   - both are applications of the same type variable, or of the same
     function that computes a type from a value. Their arguments that are
     types have the same representation, in order, and their arguments

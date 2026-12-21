@@ -60,10 +60,11 @@ inductive Rep where
   | opaque (head : Name) (args : Array Rep)
   /-- A type of functions. -/
   | fn (dom cod : Rep)
-  /-- An inductive type or a type of the runtime, with those of its arguments
-  that are types. A parameter that is a value can select the type of a
-  field (`structure Entry (b : Bool) where item : Pick b`). If the type has
-  such a parameter, `fields` are the representations of the fields of its
+  /-- An inductive type or a type of the runtime, with those of its
+  parameters that are types and those of its indices that are not proofs.
+  A parameter that is a value can select the type of a field
+  (`structure Entry (b : Bool) where item : Pick b`). If the type has such
+  a parameter, `fields` are the representations of the fields of its
   constructors for the parameters of this application. -/
   | data (type : Name) (args fields : Array Rep)
   /-- A type that is not known where it is written: a type variable, or a
@@ -202,7 +203,10 @@ partial def repOf (type : Expr) (visiting : List Expr := [])
       let fields ←
         if ← params.anyM isValue then fieldReps ind us params
         else pure #[]
-      return .data n (← typeArgs args) fields
+      -- An index that is a value can select the types of the fields too
+      -- (`HList [Shape]`). It is compared as a whole.
+      let indices ← allArgs args[ind.numParams...*]
+      return .data n ((← typeArgs params) ++ indices) fields
     | some info =>
       let ctor ← getConstInfoCtor info.ctorName
       let fields ← instantiateForall (ctor.instantiateTypeLevelParams us)
