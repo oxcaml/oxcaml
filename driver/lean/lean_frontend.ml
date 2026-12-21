@@ -351,9 +351,9 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
         compilers.obj_ext;
         Config.ext_obj;
       ]
-    @ (if !Clflags.binary_annotations then
-         [ output_prefix ^ ".cmt"; output_prefix ^ ".cmti" ]
-       else [])
+    (* The unit is not compiled from OxCaml source, so no [.cmt] file is
+       written for it. *)
+    @ (if !Clflags.binary_annotations then [ output_prefix ^ ".cmti" ] else [])
     @ if !Clflags.keep_asm_file then [ output_prefix ^ ".s" ] else []
   in
   let module_outputs =

@@ -4810,12 +4810,14 @@ check_outputs_outside_library() {
     "${ocamlopt[@]}" "${lflags[@]}" ${libs[@]+"${libs[@]}"} libout/Hard.cmx \
     -o libout/via/../prog
   rmdir checks_lean_library/sub
-  # The .cmt and .cmti files are outputs only with -bin-annot. Without that
-  # option they are left untouched.
+  # The .cmti file is an output only with -bin-annot. The .cmt file is
+  # never one: the command does not write it, and leaves it untouched.
   echo kept > libout/Hard.cmt
   compile_in . "${lflags[@]}" -c libout/Hard.lean
-  if [ "$(cat libout/Hard.cmt)" != kept ]; then
-    echo "  $check: libout/Hard.cmt, not an output, was changed"
+  compile_in . "${lflags[@]}" -bin-annot -c libout/Hard.lean
+  if [ "$(cat libout/Hard.cmt)" != kept ] || [ ! -f libout/Hard.cmti ]; then
+    echo "  $check: libout/Hard.cmt, not an output, was changed, or" \
+      "-bin-annot did not write libout/Hard.cmti"
     return 1
   fi
   if ! cmp -s libout.lean-deps \
