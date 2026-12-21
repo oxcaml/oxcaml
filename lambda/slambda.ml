@@ -830,9 +830,8 @@ let product_array_kind ~loc elt_layout (layouts : layout iarray) =
         (ignorable_kinds layouts)
     | Ptop | Pbottom | Psplicevar _ -> unexpected layout
   and ignorable_kinds layouts =
-    let layouts = Iarray.to_list layouts in
-    let kinds = List.filter_map ignorable_kind layouts in
-    if List.compare_lengths kinds layouts = 0 then Some kinds else None
+    Misc.Stdlib.List.some_if_all_elements_are_some
+      (Misc.Stdlib.Iarray.to_list_map ignorable_kind layouts)
   in
   let rec scannable_kind (layout : layout) : scannable_product_element_kind =
     match layout with
