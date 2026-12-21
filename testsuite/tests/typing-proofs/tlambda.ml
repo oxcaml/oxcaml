@@ -1,5 +1,5 @@
 (* TEST
-   flags = "-extension laws -dtlambda -dno-unique-ids";
+   flags = "-extension proofs -dtlambda -dno-unique-ids";
    expect;
  *)
 

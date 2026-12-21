@@ -9947,7 +9947,7 @@ and type_expect_
       let exp_extra = (Texp_stack, loc, []) :: exp.exp_extra in
       {exp with exp_extra}
   | Pexp_safe (why, e) ->
-      Language_extension.assert_enabled ~loc Laws ();
+      Language_extension.assert_enabled ~loc Proofs ();
       (* CR-soon wsturgeon: remove this check when proofs are supported *)
       if why = Proven_safe then
         Location.raise_errorf ~loc

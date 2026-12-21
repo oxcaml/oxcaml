@@ -1,5 +1,5 @@
 (* TEST
- flags = "-extension laws -dsource";
+ flags = "-extension proofs -dsource";
  expect;
 *)
 
