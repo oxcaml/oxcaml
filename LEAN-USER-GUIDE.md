@@ -548,6 +548,9 @@ line with imported modules first, as for OxCaml files.
 | `-lean-library <dir>` | use a prebuilt library instead of `-lean-dir` |
 | `-lean-make-library <dir>` | build such a library, and do nothing else |
 | `-lean-modules <m1>,<m2>,...` | the modules of the library |
+| `-lean-export-library <dir>` | export the units of such a library, to be compiled one by one, and do nothing else |
+| `-lean-library-unit` | compile the `.lcnf` file of a unit of an export |
+| `-lean-from-export <dir>` | with `-lean-make-library`: build the library from an export and its compiled units |
 | `-lean-deps` | print the imports of each `.lean` file, and do nothing else |
 | `-lean-module` | with `-lean-library`: the file starts with `module` |
 | `-lean-version` | print the name of the Lean toolchain that the compiler needs, and do nothing else |
@@ -688,8 +691,8 @@ nothing explicitly.
 - **Writes** the directory `L` and nothing else: for each unit, `U.lcnf`,
   `U.mli`, `U.lean-main`, `U.lean-deps`, `U.cmi`, `U.cmx` and `U.o`; then
   `lean_lib.cmxa`, `lean_lib.a`, `LcnfInterface.olean`,
-  `LcnfExport/*.olean`, `VERSION`, `ORDER`, `LIBRARY`, `MADE-BY-OCAMLOPT`
-  and, last, `COMPLETE`.
+  `LcnfExport/*.olean`, `VERSION`, `ORDER`, `UNITS`, `LIBRARY`,
+  `MADE-BY-OCAMLOPT` and, last, `COMPLETE`.
 - **Fails**, before it writes anything, if `L` exists and is not an empty
   directory. It also fails then if the command is given a file,
   `-I-manifest`, `-H-manifest`, or an option or a mode that is rejected
@@ -698,13 +701,120 @@ nothing explicitly.
 
 The units are compiled one after another, with the options of the command
 except `-for-pack`. `Init` (687 units) takes about 20 minutes at `-O3` on
-a Linux x86-64 machine.
+a Linux x86-64 machine. "Making the library in steps" describes commands
+that compile the units in parallel.
 
 A library is never changed afterwards. A compilation reads its files from
 the directory itself, not through manifests, so a rule that names `L`
 depends on the directory as a whole. A library is rejected by a compiler,
 a runtime or a version of Lean other than those that made it, so the rule
 for `L` depends on the compiler's installation and on Lean's toolchain.
+
+**Making the library in steps.** Three kinds of command make the same
+library with one process for each unit. A build system can then compile
+the units in parallel, and compile again only those that change. `E` is
+the export, which is a directory.
+
+*Exporting the units.*
+
+```
+ocamlopt -lean-export-library lean_export -lean-modules Init
+```
+
+The command runs Lean and compiles no unit.
+
+- **Reads** Lean's toolchain and the compiler's installation.
+- **Writes** the directory `E` and nothing else: for each unit, `U.lcnf`,
+  `U.mli`, `U.lean-main` and `U.lean-deps`; then `LcnfInterface.olean`,
+  `LcnfExport/*.olean`, `VERSION`, `ORDER`, `MADE-BY-OCAMLOPT` and, last,
+  `UNITS`.
+- **Fails** as the command of "Making the library" does.
+
+The units of a library are not known before this command runs.
+`E/UNITS` lists them, with one line for each unit: the unit, a colon,
+and the units on which it depends directly, each preceded by a space.
+
+```
+Init__Prelude:
+Init__Coe: Init__Prelude
+Init__Core: Init__Prelude
+Init__Control__Basic: Init__Prelude Init__Core
+```
+
+A unit is listed after the units on which it depends. The order of the
+lines is the order of the units in the archive of the library. The name
+of a unit consists of ASCII letters, digits, underscores and apostrophes.
+A generator of rules needs no other file of `E`. An export is never
+changed afterwards, and a rule that names `E` depends on the directory as
+a whole.
+
+*Compiling a unit.*
+
+```
+ocamlopt -O3 -c -lean-library-unit -I obj \
+  -o obj/init__Core.cmx lean_export/Init__Core.lcnf
+```
+
+The file is `E/U.lcnf`, for a unit `U` of `E/UNITS`. The base name of
+the output must be `u` or `U`, and `O` must exist. Give `-o`: without it,
+`P` is `E/U`, and the command writes to the export.
+
+- **Writes** `P.cmi`, `P.cmx`, `P.o` and `P.lean-unit`, and `P.cmti` with
+  `-bin-annot` and `P.s` with `-S`. `P.lean-unit` is the record of the
+  unit: it identifies the three compiled files and the files of `E` from
+  which they were compiled.
+- **Reads** `E`, the compiler's installation and, for each unit `D` on
+  which `U` depends, directly or through other units, `D.cmi` and `D.cmx`.
+  The command does not run Lean. When it is given no manifest, these
+  files are looked for, under either name, in `O`, then in the directories
+  of OxCaml's load path. A manifest lists them as `D.cmi` or `d.cmi`, and
+  `D.cmx` or `d.cmx`. Give `-nocwd` with manifests.
+- **Fails**, before it writes anything, if `D.cmi` or `D.cmx` is not
+  found for one of these units. The error names the unit, which must be
+  compiled first. The command also fails then if `-c` is not given, if `E`
+  is not a complete export, if `E` was made by another compiler, runtime
+  or exporter, or if the command is given an option or a mode that is
+  rejected for a Lean file.
+
+The unit is compiled with the options of the command, except `-for-pack`.
+The units of one library can be compiled with different options, as the
+units of an OxCaml archive can. The compiled files depend only on the
+command line and on the files that the command reads. `P.cmi` records the
+path of `E/U.mli` as the command line gives it, as any compiled interface
+records the path of its source. Commands for different units can run at
+the same time.
+
+*Making the library from the compiled units.*
+
+```
+ocamlopt -lean-make-library lean_lib -lean-from-export lean_export -I obj
+```
+
+- **Reads** `E`, Lean's toolchain, the compiler's installation and, for
+  each unit of `E/UNITS`, `U.cmi`, `U.cmx`, `U.o` and `U.lean-unit`. These
+  four files are looked for, under either name, in OxCaml's load path,
+  which consists of directories or of the entries of manifests.
+- **Writes** the directory `L` and nothing else. `L` has the files that
+  the command of "Making the library" writes: copies of the files of `E`
+  and of the three compiled files of each unit, named `U.cmi`, `U.cmx` and
+  `U.o`, then the archive and the other files.
+- **Fails**, before it writes anything, if `L` exists and is not an empty
+  directory, or if `E` is not a complete export. It also fails then if
+  `E` was made by a compiler, a runtime, an exporter or a version of Lean
+  other than those of the command. It fails then if a file of a unit is
+  not found, if the record of a unit shows that the unit was compiled
+  from other files than those of `E`, or if the compiled files found are
+  not those that the record identifies. Each of these errors names the
+  unit. An option or a mode that is rejected for a Lean file is rejected
+  too.
+
+The library is used as a library made by one command is. The `.cmi`,
+`.cmx` and `.o` files of the two libraries differ, because the files that
+the compiler produces for a unit depend on what the same process compiled
+before (see `LEAN-KNOWN-ISSUES.md`), and because a `.cmi` file records
+the path of its source. For `Init` at `-O3`, the three steps take about
+3 minutes with 8 processes on the same machine. The export takes half of
+that time, and needs 1.4 GB of memory. The largest unit needs 0.6 GB.
 
 **Asking what a file imports.**
 
@@ -1029,6 +1139,86 @@ target `(dir Models)`, but only in one rule. All the modules of a root
 can therefore be compiled by one rule, whose action runs one command for
 each module and whose targets include `(dir ROOT)`.
 
+The library can be made in steps instead, with `(lang dune 3.14)` or
+later. Dune reads the rules of a directory before it builds anything, and
+the units are not known before the export is made. The rules for the
+units are therefore generated from `UNITS`, and read with
+`dynamic_include`, which requires the generated file to be in another
+directory than the `dune` file that includes it. The rules below make the
+units in the directory `obj`. They replace the first rule above. In
+`dune`:
+
+```
+(rule
+ (targets (dir lean_export))
+ (action
+  (run %{ocamlopt} -lean-export-library lean_export -lean-modules Init)))
+
+(rule
+ (targets (dir lean_lib))
+ (deps lean_export (glob_files obj/*.{cmi,cmx,o,lean-unit}))
+ (action
+  (run %{ocamlopt} -lean-make-library lean_lib -lean-from-export
+   lean_export -I obj)))
+```
+
+In `gen/dune`:
+
+```
+(rule
+ (deps ../lean_export)
+ (action
+  (with-stdout-to units.inc
+   (run awk -f %{dep:rules.awk} ../lean_export/UNITS))))
+```
+
+In `obj/dune`:
+
+```
+(dynamic_include ../gen/units.inc)
+```
+
+`gen/rules.awk` prints the rule of each unit. A unit is listed after the
+units on which it depends, so the script knows, for each of these, the
+units that it needs in turn:
+
+```
+function lower(unit) { return tolower(substr(unit, 1, 1)) substr(unit, 2) }
+{
+  unit = substr($1, 1, length($1) - 1)
+  split("", seen)
+  needed[unit] = ""
+  for (i = 2; i <= NF; i++) {
+    count = split($i " " needed[$i], units, " ")
+    for (j = 1; j <= count; j++)
+      if (!(units[j] in seen)) {
+        seen[units[j]] = 1
+        needed[unit] = needed[unit] " " units[j]
+      }
+  }
+  name = lower(unit)
+  printf "(rule\n (targets %s.cmi %s.cmx %s.o %s.lean-unit)\n", \
+    name, name, name, name
+  printf " (deps ../lean_export"
+  count = split(needed[unit], units, " ")
+  for (j = 1; j <= count; j++)
+    printf " %s.cmi %s.cmx", lower(units[j]), lower(units[j])
+  printf ")\n (action\n  (run %%{ocamlopt} -O3 -c -lean-library-unit"
+  printf " -o %s.cmx ../lean_export/%s.lcnf)))\n\n", name, unit
+}
+```
+
+The rule that it prints for `Init__Core` is:
+
+```
+(rule
+ (targets init__Core.cmi init__Core.cmx init__Core.o init__Core.lean-unit)
+ (deps ../lean_export init__Prelude.cmi init__Prelude.cmx)
+ (action
+  (run %{ocamlopt} -O3 -c -lean-library-unit -o init__Core.cmx
+   ../lean_export/Init__Core.lcnf)))
+```
+
 ## What works
 
 - **The language**: inductive types, structures, type classes, pattern
@@ -1312,8 +1502,7 @@ annotation.
   checked, and no interface is checked against it.
 - **Build integration is basic**: a build system can use `-lean-library`
   (see "Compiling under a build system"), but no Dune or Lake support
-  generates the rules. A library is compiled by one process, one unit
-  after another, and no prebuilt Lean library is shipped.
+  generates the rules. No prebuilt Lean library is shipped.
 - **The Lean directory is a cache for interactive use.** It is not safe
   for two compilers to use it at the same time. An interrupted command can
   leave it inconsistent, in which case remove it. Remove it also if the

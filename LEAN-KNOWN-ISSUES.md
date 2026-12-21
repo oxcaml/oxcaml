@@ -390,8 +390,7 @@ Design:
   belongs with D1 to D3.
 - **The library way** (`-lean-library`): libraries can only be made from
   the toolchain's own modules. The modules below one root must be compiled
-  into one output directory. A library is compiled by one process, one
-  unit after another (24 minutes for all of `Init` at `-O3`).
+  into one output directory.
 - **The Lean directory** (`-lean-dir`) remains a cache for interactive
   use. It has no lock, and does not record the options with which its
   units were compiled.
