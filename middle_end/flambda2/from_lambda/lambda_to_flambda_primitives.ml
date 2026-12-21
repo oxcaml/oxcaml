@@ -2051,8 +2051,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     let field_arity = Flambda_arity.create [field_arity_component] in
     let num_fields_prior_to_projected_fields =
       Iarray.sub layouts ~pos:0 ~len:n
-      |> Iarray.to_list
-      |> List.map
+      |> Misc.Stdlib.Iarray.to_list_map
            (Flambda_arity.Component_for_creation.from_lambda ~machine_width)
       |> Flambda_arity.create |> Flambda_arity.cardinal_unarized
     in

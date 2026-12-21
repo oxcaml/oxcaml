@@ -523,6 +523,8 @@ module Stdlib = struct
     external unsafe_of_array : 'a array -> 'a iarray = "%opaque"
 
     let of_list_map f l = unsafe_of_array (Array.of_list_map f l)
+
+    let to_list_map f a = Iarray.fold_right (fun x l -> f x :: l) a []
   end
 
   module String = struct

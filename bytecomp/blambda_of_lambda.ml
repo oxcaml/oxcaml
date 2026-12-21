@@ -298,7 +298,7 @@ let overwrite_singleton_product shape ~block value =
 (** [duplicate_mixed_block shape expr] generates Blambda code that duplicates
     the block [expr] deeply by first using [caml_obj_dup], then deeply copying
     each contained mixed block. *)
-let duplicate_mixed_block (shape : Lambda.layout iarray) expr =
+let duplicate_mixed_block (shape : Lambda.mixed_block_shape) expr =
   let dup_id = Ident.create_local "dup" in
   let copy_field i elt =
     copy_if_product elt (Prim (Getfield i, [Var dup_id]))

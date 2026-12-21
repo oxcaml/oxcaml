@@ -934,7 +934,7 @@ let mixed_block_of_block_shape (shape : block_shape) : mixed_block_shape option
 let is_uniform_block_shape (shape : block_shape) : bool =
   Option.is_none (mixed_block_of_block_shape shape)
 
-let singleton_product_shape_for_bytecode (shape : layout iarray) =
+let singleton_product_shape_for_bytecode (shape : mixed_block_shape) =
   match shape with
   | [| Punboxed_product elements |] -> Some elements
   | _ -> None
@@ -1609,7 +1609,7 @@ let layout_boxed_mask = non_null_value Pboxedmaskval
 
 let layout_tupled_vector v =
   let vec128 = Punboxed_vector Unboxed_vec128 in
-  let fields : layout iarray =
+  let fields : mixed_block_shape =
     match v with
     | Boxed_vec128 -> [| vec128 |]
     | Boxed_vec256 -> [| vec128; vec128 |]

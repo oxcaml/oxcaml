@@ -989,7 +989,7 @@ let boxed_vector_fields ~loc vec arg =
       L.Lprim
         (Pmixedfield ([i], split_vector_layouts vec, Reads_agree), [arg], loc))
 
-let split_mask_layouts : L.layout iarray =
+let split_mask_layouts : L.mixed_block_shape =
   [| L.Punboxed_or_untagged_integer Unboxed_int64 |]
 
 let make_boxed_mask ~loc ~mode arg =

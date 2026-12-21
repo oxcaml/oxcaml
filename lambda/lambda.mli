@@ -1397,9 +1397,10 @@ val mixed_block_of_block_shape : block_shape -> mixed_block_shape option
     [singleton_product_shape_for_bytecode shape] returns [Some elements] if
     [shape] is such a block, where [elements] is the shape of its flattened
     fields, and [None] otherwise. *)
-val singleton_product_shape_for_bytecode : layout iarray -> layout iarray option
+val singleton_product_shape_for_bytecode :
+  mixed_block_shape -> layout iarray option
 
-val mixed_block_shape_has_splices : layout iarray -> bool
+val mixed_block_shape_has_splices : mixed_block_shape -> bool
 
 (* Translate a representable layout, turning generalized sorts into splices.
    Rejects [Any] and [Univar]. *)
@@ -1538,7 +1539,8 @@ val structured_constant_layout : structured_constant -> layout
 
 (** Returns the layout at the given path in a mixed block shape.
     The path is a list of field indices for navigating into nested products. *)
-val project_from_mixed_block_shape : layout iarray -> path:int list -> layout
+val project_from_mixed_block_shape :
+  mixed_block_shape -> path:int list -> layout
 
 (** [Immediate] if a type of [scannable] jkind is GC-ignorable based on its
     provided externality, and [Pointer] otherwise. *)

@@ -489,7 +489,8 @@ end = struct
   and symbol_arg_of_unboxed_product layouts =
     (* CR layout poly: this should be synced up with unarize. *)
     "("
-    ^ String.concat "_" (List.map symbol_arg_of_layout (Iarray.to_list layouts))
+    ^ String.concat "_"
+        (Misc.Stdlib.Iarray.to_list_map symbol_arg_of_layout layouts)
     ^ ")"
 
   and symbol_arg_of_layout = function
@@ -802,11 +803,11 @@ and eval_record_representation env loc (old_repr : record_representation) =
 
 and eval_mixed_block_shape :
     Env.t ->
-    layout iarray ->
+    mixed_block_shape ->
     check_at:scoped_location option
       (* If [Some loc], perform block shape check, reporting errors at [loc].
       *) ->
-    layout iarray =
+    mixed_block_shape =
  fun env old_shape ~check_at ->
   let new_shape = Misc.Stdlib.Iarray.map_sharing (eval_layout env) old_shape in
   (match check_at with

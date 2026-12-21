@@ -352,6 +352,8 @@ module Stdlib : sig
     val all_somes : 'a option iarray -> 'a iarray option
 
     val of_list_map : ('a -> 'b) -> 'a list -> 'b iarray
+
+    val to_list_map : ('a -> 'b) -> 'a iarray -> 'b list
   end
 
 (** {2 Extensions to the String module} *)

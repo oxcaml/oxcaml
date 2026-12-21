@@ -273,7 +273,7 @@ and build_tree_list :
     sub_layouts
   |> Iarray.to_array
 
-let of_layouts (original_shape : Lambda.layout iarray) : t =
+let of_layouts (original_shape : Lambda.mixed_block_shape) : t =
   let flattened_shape_with_paths = flatten_list original_shape in
   let prefix = ref [] in
   let suffix = ref [] in
