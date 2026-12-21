@@ -36,6 +36,7 @@
    Int_replace_polymorphic_compare))
  (libraries
   ocamlfrontend
+  lcnf
   flambda2_algorithms
   flambda2_terms
   flambda2_bound_identifiers

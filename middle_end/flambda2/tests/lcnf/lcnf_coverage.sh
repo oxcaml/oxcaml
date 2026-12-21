@@ -77,7 +77,7 @@ mkdir -p coverage
 runtime_interface coverage
 
 perl - coverage/lean_runtime_interface.txt \
-  "$here/../../from_lcnf/lcnf.ml" "$@" \
+  "$here/../../../../lean/lcnf/lcnf.ml" "$@" \
   <<'END_OF_PERL'
 use strict;
 use warnings;
