@@ -393,14 +393,9 @@ structure TypeEntry where
 structure MliState where
   /-- The types of the module that the interface declares. -/
   types : Std.HashMap Name TypeEntry := {}
-  /-- The names under which the interface declares the types of the module
-  (see `declaredTypeNames`). -/
-  names : Std.HashMap Name String := {}
   /-- Declarations of variants, records and abstract types, which form one
   recursive group. -/
   datas : Array String := #[]
-  /-- Abbreviations, which only refer to the types in `datas`. -/
-  aliases : Array String := #[]
   /-- The types that the interfaces of the other loaded units can declare. -/
   foreign : Std.HashMap Name TypeEntry := {}
   /-- The modules whose types are in `foreign`. -/
@@ -408,8 +403,7 @@ structure MliState where
   /-- The modules of the units whose types the interface names. -/
   foreignModules : Std.HashSet Nat := {}
   /-- For each structure with one relevant field encountered so far, whether
-  the type of that field determines the type parameters of the structure
-  (see `keepsParams`). -/
+  OxCaml code may build it from that field (see `keepsParams`). -/
   kept : Std.HashMap Name Bool := {}
   /-- The type variables in scope that the translation in progress has lost
   (see `lose`). -/
@@ -426,19 +420,16 @@ structure MliContext where
   case on the spine of the type of a declaration, as OxCaml types are
   prenex. -/
   bind : Bool := false
-  /-- Whether to expand the abbreviations of the module instead of naming
-  them (in type declarations). -/
-  expand : Bool := false
-  /-- The number of trivial structures being expanded (see
+  /-- The number of trivial structures whose fields are being examined (see
   `maxTrivialDepth`). -/
   depth : Nat := 0
 
 abbrev TyM := ReaderT MliContext (StateRefT MliState MetaM)
 
 /-- The number of trivial structures, each the type of the relevant field of
-the previous one, beyond which the translation of a type no longer expands
-them. The type is then `Lean_value.t`. This bounds the translation of a type
-whose expansion does not end. -/
+the previous one, beyond which the translation of a type no longer examines
+their fields. The type is then `Lean_value.t`. This bounds the translation
+of a type whose examination does not end. -/
 def maxTrivialDepth : Nat := 32
 
 /-- As in `toLCNFType`. -/
@@ -576,9 +567,10 @@ def translating [Monad m] [MonadEnv m] [MonadRuntimeException m]
 
 /-- The inductive types of a module that its interface can declare, sorted by
 name. A structure with one relevant field comes with the description of that
-field. Its interface declares it either as an abbreviation of the type of
-the field, or as an abstract type (see `keepsParams`). The other types are
-those whose interface declares them as variants, records or abstract types.
+field. Its interface declares it either with that field, as a type that has
+the representation of the field, or as an abstract type (see
+`trivialFields`). The other types are those whose interface declares them
+as variants, records or abstract types.
 A type that has a parameter that is not a type is not among them (see
 `hasOnlyTypeParams`). -/
 def declaredTypes (modIdx : ModuleIdx) :
@@ -809,35 +801,34 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
     apply entry
   match ← trivialStructure? c with
   | none => lost
-  | some (some trivial) =>
-    if ctx.depth > maxTrivialDepth then return ← lost
-    -- A structure that has a parameter that is not a type has no OxCaml
-    -- type. If its field is all that it contains, its values for these
-    -- arguments are the values of the type of the field for these arguments.
-    if !typed then
-      return ← if ← isConstructible info then trivialTy trivial us args
-        else lost
-    -- A structure whose field is a proof for these arguments, such as
-    -- `PLift p`, is erased at run time as a proof is.
-    if ← args.anyM (Meta.isProp ·) then
-      if (← trivialTy trivial us args) matches .proof then return .proof
-    let kept ← keepsParams c info trivial
-    if kept && (!inModule || ctx.expand) then trivialTy trivial us args
-    else if inModule then
-      match ← trivialEntry c info trivial with
-      | some entry =>
-        let ty ← apply entry
-        if !kept then return ty
-        -- An abbreviation is expanded where its expansion contains
-        -- `Lean_value.t` or the type of a pure function, which are printed
-        -- according to their positions (see `Ty.print`).
+  | some trivial =>
+    if let some trivial := trivial then
+      if ctx.depth > maxTrivialDepth then return ← lost
+      -- A structure whose field is a proof for these arguments, such as
+      -- `PLift p`, is erased at run time as a proof is.
+      if ← args.anyM (Meta.isProp ·) then
+        if (← trivialTy trivial us args) matches .proof then return .proof
+    -- A type that has a parameter that is not a type has no OxCaml type,
+    -- also where Lean represents it by its only field: for these arguments
+    -- it would be the OxCaml type of that field.
+    if !typed then return ← lost
+    if let some trivial := trivial then
+      -- A structure with one relevant field that OxCaml code may build is
+      -- the type of that field where, for these arguments, that type
+      -- contains `Lean_value.t` or the type of a pure function. These are
+      -- printed according to their positions (see `Ty.print`), so OxCaml
+      -- code names a conversion to supply them. No declared type has such
+      -- a type as an argument (see `Ty.settle`), so it does not matter
+      -- that two structures are then one OxCaml type.
+      if ← keepsParams c info trivial then
+        let named := (← get).foreignModules
         let body ← trivialTy trivial us args
-        return if body.hasObj || body.hasPure then body else ty
-      | none => lost
-    else foreign
-  | some none =>
-    if !typed then lost
-    else if inModule then
+        if body.hasObj || body.hasPure then return body
+        modify fun s => { s with foreignModules := named }
+    -- A structure with one relevant field is otherwise named as the other
+    -- types are. Lean represents its values by those of the field, but it
+    -- is not the type of the field (see `trivialFields`).
+    if inModule then
       match (← get).types[c]? with
       | some entry => apply entry
       | none => lost
@@ -864,19 +855,20 @@ partial def trivialBody (info : InductiveVal) (trivial : TrivialStructureInfo)
     (entry : TypeEntry) : TyM (Ty × Std.HashSet String) :=
   Meta.forallBoundedTelescope info.type (some info.numParams) fun ps _ => do
     let vars := (ps.zip entry.vars).toList.map fun (p, v) => (p.fvarId!, v)
-    let ctx := { modIdx := (← read).modIdx, vars, expand := true }
+    let ctx := { modIdx := (← read).modIdx, vars }
     withLost <| withReader (fun _ => ctx)
       (trivialTy trivial (info.levelParams.map mkLevelParam) ps)
 
-/-- Whether a trivial structure is represented by the type of its only
+/-- Whether OxCaml code may build a trivial structure from its only
 relevant field. This requires that OxCaml code may build its values (see
 `isConstructible`), and that the translation of the type of the field does
 not contain `Lean_value.t`. It also requires that this type determines the
 type parameters of the structure: its translation mentions every type
 parameter and loses none. A client could otherwise give a value of the
 structure another type parameter than the one it has. A structure that fails
-one of these conditions is declared abstract, with all its type parameters.
-A structure that depends on itself is treated in the same way. -/
+one of these conditions is declared abstract, with all its type parameters
+(see `trivialFields`). A structure that depends on itself is treated in the
+same way. -/
 partial def keepsParams (c : Name) (info : InductiveVal)
     (trivial : TrivialStructureInfo) : TyM Bool := do
   if let some kept := (← get).kept[c]? then return kept
@@ -886,28 +878,11 @@ partial def keepsParams (c : Name) (info : InductiveVal)
   let named := (← get).foreignModules
   let vars ← typeVars info
   let (ty, lost) ← trivialBody info trivial { name := "", vars }
-  let kept := (← isConstructible info) && !ty.hasObj
+  let kept := (← isConstructible info) && !ty.isErased && !ty.hasObj
     && vars.all fun v => ty.hasVar v && !lost.contains v
   modify fun s =>
     { s with kept := s.kept.insert c kept, foreignModules := named }
   return kept
-
-/-- The declaration of a trivial structure of the module, which is made when
-it is first requested. The structure is declared as an abbreviation of the
-type of its relevant field if that type determines its type parameters (see
-`keepsParams`), and as an abstract type otherwise. -/
-partial def trivialEntry (c : Name) (info : InductiveVal)
-    (trivial : TrivialStructureInfo) : TyM (Option TypeEntry) := do
-  if let some entry := (← get).types[c]? then return some entry
-  let some name := (← get).names[c]? | return none
-  let entry ← registerType c info name
-  let lhs := s!"{typeParams entry.vars}{entry.name}"
-  if ← keepsParams c info trivial then
-    let (body, _) ← trivialBody info trivial entry
-    let decl := s!"type {lhs} = {body.print 0}"
-    modify fun s => { s with aliases := s.aliases.push decl }
-  else modify fun s => { s with datas := s.datas.push lhs }
-  return some entry
 
 /-- The fields of the blocks of a constructor, in order: the pointers, then the
 word-sized scalars, then the other scalars in order of offset (see
@@ -931,8 +906,7 @@ partial def ctorFields (ctor : ConstructorVal) (entry : TypeEntry) :
       let some x := xs[ctor.numParams + i]? | continue
       let type ← Meta.inferType x
       let ty ←
-        withReader (fun c => { c with vars, bind := false, expand := true })
-          (toTy type)
+        withReader (fun c => { c with vars, bind := false }) (toTy type)
       let ty := if ty.isErased then .obj else ty
       let unboxed (storage : Ty) : TyM Bool := do
         withReader (fun c => { c with vars }) (lose type)
@@ -984,6 +958,32 @@ def dataFields (info : InductiveVal) (entry : TypeEntry) :
       !lost.contains v && ctors.any fun (_, tys) => tys.any (·.hasVar v)
   return if kept then some (ctors, writable) else none
 
+/-- The constructor and the field of a structure with one relevant field
+(see `trivialStructure?`), in the form of the result of `dataFields`, or
+`none` if the structure is declared abstract. Lean represents a value of
+such a structure by the value of the field. The structure is declared as a
+record or a variant with the attribute `[@@unboxed]`, which has the
+representation of its field in OxCaml and is a type of its own. An
+abbreviation of the type of the field would be one OxCaml type for every
+structure that has a field of that type. A client could then pass a value
+of an abstract type applied to one of these structures where Lean code
+expects it applied to another.
+
+The structure is declared with its field only if OxCaml code may build it
+from that field (see `keepsParams`), in which case it has no other field.
+Where the type of the field contains the type of a pure function, as for a
+class with one method, the declaration is private, as for any type that has
+such a field (see `declareTypes`). The types of values do not name that
+declaration: there the structure is the type of its field (see
+`constTy`). -/
+def trivialFields (info : InductiveVal) (trivial : TrivialStructureInfo)
+    (entry : TypeEntry) :
+    TyM (Option (Array (ConstructorVal × Array Ty) × Bool)) := do
+  unless ← keepsParams info.name info trivial do return none
+  let some (.ctorInfo ctor) := (← getEnv).find? trivial.ctorName | return none
+  let (ty, _) ← trivialBody info trivial entry
+  return some (#[(ctor, #[ty])], true)
+
 /-- Whether a type with the given constructors is declared as a record. A
 structure whose fields are all floats is not, since OxCaml would store a
 record of floats differently. -/
@@ -1033,21 +1033,19 @@ def ctorNames (ctors : Array Name) : Array String :=
 /-- Declares the types of the module (see `declaredTypes`). -/
 def declareTypes (modIdx : ModuleIdx) : TyM Unit := do
   let env ← getEnv
-  let declared ← declaredTypeNames modIdx
-  modify fun s =>
-    { s with
-      names := declared.foldl (fun m (n, _, _, name) => m.insert n name) {} }
-  -- The variants, records and abstract types can refer to each other, so
-  -- all of them are registered before any field is translated.
+  -- The types can refer to each other, so all of them are registered before
+  -- any field is translated.
   let mut datas := #[]
-  for (n, info, trivial, name) in declared do
-    if trivial.isNone then
-      datas :=
-        datas.push (info, ← translating modIdx n (registerType n info name))
-  for (info, entry) in datas do translating modIdx info.name do
+  for (n, info, trivial, name) in ← declaredTypeNames modIdx do
+    datas := datas.push
+      (info, trivial, ← translating modIdx n (registerType n info name))
+  for (info, trivial, entry) in datas do translating modIdx info.name do
     let lhs := s!"{typeParams entry.vars}{entry.name}"
+    let fields ← match trivial with
+      | some trivial => trivialFields info trivial entry
+      | none => dataFields info entry
     let decl ←
-      match ← dataFields info entry with
+      match fields with
       | none => pure lhs
       | some (ctors, writable) =>
         -- OxCaml code could store, in an unboxed field, a number that is
@@ -1068,13 +1066,9 @@ def declareTypes (modIdx : ModuleIdx) : TyM Unit := do
             let fields := " * ".intercalate (tys.toList.map (·.print 2))
             s!"\n  | {name}" ++ (if tys.isEmpty then "" else " of " ++ fields)
           pure s!"{lhs}{String.join alts.toList}"
+    let unboxed := trivial.isSome && fields.isSome
+    let decl := if unboxed then decl ++ " [@@unboxed]" else decl
     modify fun s => { s with datas := s.datas.push decl }
-  -- A trivial structure that is abstract is declared whether or not the
-  -- interface uses it, since the interfaces of other units refer to it.
-  for (n, info, trivial, _) in declared do
-    if let some trivial := trivial then translating modIdx n do
-      unless ← keepsParams n info trivial do
-        discard <| trivialEntry n info trivial
 
 /-- Makes the type of a declaration agree with its parameters in LCNF, which
 are the arguments that its closure takes. -/
@@ -1205,7 +1199,6 @@ def writeMli (modName : Name) (out : System.FilePath) (state : MliState)
   for d in state.datas do
     h.putStrLn s!"\n{keyword} {d}"
     keyword := "and"
-  for d in state.aliases do h.putStrLn s!"\n{d}"
   for (n, ty) in vals, name in valNames vals do
     h.putStrLn s!"\n(* {mliComment n} *)\n{valDecl name ty}"
   h.flush

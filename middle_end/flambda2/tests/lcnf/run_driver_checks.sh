@@ -615,8 +615,8 @@ END
 # [Lean_value.t], whether or not the parameter occurs in its fields. OxCaml
 # code that builds a value of such a type, or reads its fields, is then ill
 # typed. It can only pass a [Lean_value.t] from one Lean function to another.
-# A structure with one field at run time and no other field is the type of
-# that field for the parameters given.
+# This also holds for a structure with one field at run time, which is not
+# the type of that field for the parameters given.
 check_value_parameters() {
   local kind use
   cat > Valueparams.lean <<'END'
@@ -751,13 +751,11 @@ END
 
 let () =
   Lean_program.start ();
-  print_endline (show one);
-  print_endline (V.single_text "text");
   print_endline (show (V.bounded_get (nat 5) (Lean_value.unchecked V.bounded)))
 END
   compile -c Valueparams.lean
   link Valueparams.cmx valueparams_client.ml -o valueparams.exe
-  runs valueparams.exe 0 '1\ntext\n3\n'
+  runs valueparams.exe 0 '3\n'
   while IFS='|' read -r kind use; do
     { cat valueparams_values.ml; echo "let _ = $use"; } \
       > valueparams_ill_typed.ml
@@ -765,7 +763,8 @@ END
       "${ocamlopt[@]}" "${flags[@]}" -c valueparams_ill_typed.ml
   done <<'END'
 type|V.right_choice () () (nat 1)
-type|V.single_text one
+type|show one
+type|V.single_text "text"
 type|(V.wrapped_get () (V.wrapped (nat 1)) : string)
 field|V.bounded.name
 field|V.pool.tag
@@ -898,16 +897,13 @@ let () =
   print_endline (I.dyn_show I.number);
   print_endline (I.sealed_name (I.sealed_of_nat (nat 7)));
   print_endline (String.concat " " (List.map show (I.chain_weights I.chain)));
-  print_endline
-    (show
-       (I.counted_size () (Lean_value.unchecked_pure String.equal) ["a"; "b"]));
   print_endline I.choose_two;
   print_endline (show (I.point_sum { I.x = nat 1; y = nat 2 }));
   print_endline (show (I.named_pred { I.named with name = "other" }))
 END
   compile -c Invariants.lean
   link Invariants.cmx invariants_client.ml -o invariants.exe
-  runs invariants.exe 0 '6\nc\nz\nsloty\n6\nmid\n2\n2\nr\n3\n6\n'
+  runs invariants.exe 0 '6\nc\nz\nsloty\n6\nmid\n2\nr\n3\n6\n'
   while IFS='|' read -r kind use; do
     { cat invariants_values.ml; echo "let _ = $use"; } \
       > invariants_ill_typed.ml
@@ -922,6 +918,7 @@ field|I.dyn_show { I.number with render = I.text.render }
 type|I.sealed_name (nat 7)
 constructor|I.chain_weights (I.Link (I.Start, nat 7))
 type|I.choose (nat 7) true
+type|I.counted_size () (Lean_value.unchecked_pure String.equal) ["a"; "b"]
 type|I.named_pred { I.name = "zero"; item = nat 0 }
 END
   for use in positive table slot dyn sealed chain; do
@@ -984,7 +981,7 @@ let () =
   print_endline (Option.value (P.nth_opt P.names (nat 1)) ~default:"none");
   print_endline (Option.value (P.nth_opt P.names (nat 7)) ~default:"none");
   print_endline (P.keep () "kept");
-  print_endline (Lean_types.Nat.to_string (P.unbox (nat 3)))
+  print_endline (Lean_types.Nat.to_string (P.unbox { P.item = nat 3 }))
 END
   compile -c Proofparams.lean
   link Proofparams.cmx proofparams_client.ml -o proofparams.exe
@@ -1273,8 +1270,10 @@ END
 # types is not accepted for another. A signed integer is stored as the
 # unsigned integer with the same bits. Its conversions take and return the
 # signed number, as an argument, as a result and in a function that Lean
-# code calls. A field contains the stored number. The integers of 64 bits
-# and the characters have OxCaml types with the same values.
+# code calls. A field contains the stored number. The unsigned integers of
+# 64 bits and the characters have OxCaml types with the same values. A
+# signed integer of 64 bits is a structure with one field, as it is in Lean
+# (see check_structures_with_one_field).
 check_small_integers() {
   local use
   cat > Smallints.lean <<'END'
@@ -1391,7 +1390,8 @@ let () =
     (show
        (S.sum_bytes (L.Array.of_list (List.map L.Uint8.of_int [200; 100]))));
   print_endline (show (S.u64_to_nat (-1L)));
-  print_endline (int (S.i64_to_int (-1L)));
+  print_endline
+    (int (S.i64_to_int { Init__Data__SInt__Basic.to_uint64 = -1L }));
   print_endline (show (S.usize_to_nat (-1n)));
   print_endline (show (S.code (Uchar.of_int 0x10FFFF)));
   List.iter
@@ -5729,6 +5729,235 @@ END
   fi
 }
 
+# Lean represents a structure that has one field at run time by that field.
+# Its OxCaml type is a record or a variant with the attribute [@@unboxed],
+# which has that representation and is a type of its own: OxCaml code
+# builds and reads it, and it is not the type of the field. An abstract type
+# applied to one such structure is therefore not the same type applied to
+# another, nor applied to the type of the field. This holds for a field
+# that is a number, a structure of the same kind or a type parameter, and
+# for a type of another module. A field that is an integer of at most 32
+# bits has the checked type of that integer. Where Lean stores such a
+# structure unboxed in a field of another type, that type is private and
+# the field contains the stored number. A structure that has a parameter
+# that is not a type is [Lean_value.t].
+# Where the type of the field contains the type of a pure function or
+# [Lean_value.t], as for a class with one method, the structure is the type
+# of the field in the type of a value. OxCaml code then names a conversion
+# to supply it, its declaration is private, and an abstract type applied to
+# it is [Lean_value.t].
+check_structures_with_one_field() {
+  local kind use
+  cat > Onefield.lean <<'END'
+structure Department where
+  name : String
+  deriving Inhabited
+
+structure Office where
+  name : String
+  deriving Inhabited
+
+structure Key (α : Type) where
+  private mk ::
+  index : Nat
+
+def departments : Array Department := #[⟨"Shipping"⟩, ⟨"Accounts"⟩]
+
+def offices : Array Office := #[⟨"London"⟩]
+
+def accounts : Key Department := ⟨1⟩
+
+def london : Key Office := ⟨0⟩
+
+def departmentName (key : Key Department) : String :=
+  departments[key.index]!.name
+
+def officeName (key : Key Office) : String := offices[key.index]!.name
+
+def Department.shout (d : Department) : String := d.name ++ "!"
+
+structure Meters where
+  val : Float
+
+def Meters.double (m : Meters) : Meters := ⟨m.val * 2⟩
+
+structure Run where
+  dist : Meters
+
+def Run.next (r : Run) : Run := ⟨⟨r.dist.val + 1⟩⟩
+
+structure Stamp where
+  time : UInt64
+
+def Stamp.next (s : Stamp) : Stamp := ⟨s.time + 1⟩
+
+structure Box (α : Type) where
+  item : α
+
+def Box.get {α : Type} (b : Box α) : α := b.item
+
+def boxed : Box Float := ⟨2.5⟩
+
+def boxKey : Key (Box String) := ⟨1⟩
+
+def Box.sum (b : Box Float) (c : Box (Box Nat)) : Float :=
+  b.item + c.item.item.toFloat
+
+inductive Wrap where
+  | mk (s : String)
+
+def wrap : Wrap := .mk "wrapped"
+
+def Wrap.length : Wrap → Nat
+  | .mk s => s.length
+
+class Describe (α : Type) where
+  describe : α → String
+
+def describeAll {α : Type} [Describe α] (l : List α) : String :=
+  ", ".intercalate (l.map Describe.describe)
+
+def describeNat : Describe Nat := ⟨fun n => s!"#{n}"⟩
+
+def describeKey : Key (Describe Nat) := ⟨0⟩
+
+def applyBox (b : Box (Nat → Nat)) (n : Nat) : Nat := b.item n
+
+def boxedFin : Box (Fin 3) := ⟨2⟩
+
+def Box.fin (b : Box (Fin 3)) : Nat := b.item
+
+def finKey : Key (Box (Fin 3)) := ⟨0⟩
+
+structure Level where
+  n : UInt8
+
+def Level.up (l : Level) : Level := ⟨l.n + 1⟩
+
+structure Temp where
+  deg : Int8
+
+def Temp.colder (t : Temp) : Temp := ⟨t.deg - 1⟩
+
+structure Reading where
+  temp : Temp
+  level : Level
+  name : String
+
+def reading : Reading := ⟨⟨-2⟩, ⟨9⟩, "reading"⟩
+
+structure Single (wide : Bool) where
+  payload : if wide then Nat else String
+
+def single : Single true := ⟨(3 : Nat)⟩
+
+def Single.text (s : Single false) : String := s.payload
+
+def signed (x : Int64) : Int64 := x - 3
+END
+  cat > Onefielduser.lean <<'END'
+import Onefield
+
+def home : Department := ⟨"Home"⟩
+
+def homeKey : Key Department := accounts
+
+def keyOfBox : Key (Box String) := boxKey
+END
+  cat > onefield_values.ml <<'END'
+module O = Onefield
+
+let nat = Lean_types.Nat.of_int
+
+let sales : O.department = { name = "Sales" }
+
+let length = { O.val_ = 1.5 }
+
+let boxed_nat = { O.item = { O.item = nat 2 } }
+
+let show = Lean_types.Nat.to_string
+
+let succ n = nat (Lean_types.Nat.to_int n + 1)
+
+external tag : int# -> int = "%tag_int"
+END
+  cat onefield_values.ml - > onefield_client.ml <<'END'
+
+let () =
+  Lean_program.start ();
+  print_endline (O.office_name O.london);
+  print_endline (O.department_name O.accounts);
+  print_endline (O.department_name Onefielduser.home_key);
+  print_endline (O.department_shout sales);
+  print_endline (O.department_shout Onefielduser.home);
+  Printf.printf "%g\n" (O.meters_double length).O.val_;
+  Printf.printf "%g\n" (O.run_next { O.dist = length }).O.dist.O.val_;
+  Printf.printf "%Ld\n" (O.stamp_next { O.time = 7L }).O.time;
+  print_endline (O.box_get () { O.item = "boxed" });
+  Printf.printf "%g\n" (O.box_get () O.boxed);
+  Printf.printf "%g\n" (O.box_sum { O.item = 0.5 } boxed_nat);
+  (match O.wrap with O.Mk s -> print_endline s);
+  print_endline (Lean_types.Nat.to_string (O.wrap_length (O.Mk "four")));
+  print_endline
+    (O.describe_all () (Lean_value.unchecked_pure string_of_int) [1; 2]);
+  print_endline (O.describe_nat (nat 7));
+  print_endline (show (O.apply_box (Lean_value.unchecked_pure succ) (nat 5)));
+  print_endline (show (O.box_fin (Lean_value.unchecked O.boxed_fin)));
+  Printf.printf "%d\n"
+    (Lean_types.Uint8.to_int
+       (O.level_up { O.n = Lean_types.Uint8.of_int 255 }).O.n);
+  Printf.printf "%d\n"
+    (Lean_types.Int8.to_int
+       (O.temp_colder { O.deg = Lean_types.Int8.of_int (-1) }).O.deg);
+  Printf.printf "%s %d %d\n" O.reading.name (tag O.reading.temp)
+    (tag O.reading.level);
+  Printf.printf "%Ld\n"
+    (O.signed { Init__Data__SInt__Basic.to_uint64 = 5L })
+      .Init__Data__SInt__Basic.to_uint64
+END
+  compile -c Onefield.lean Onefielduser.lean
+  link Onefield.cmx Onefielduser.cmx onefield_client.ml -o onefield.exe
+  runs onefield.exe 0 'London\nAccounts\nAccounts\nSales!\nHome!\n3\n2.5\n8\n'\
+'boxed\n2.5\n2.5\nwrapped\n4\n1, 2\n#7\n6\n2\n0\n-2\nreading 254 9\n2\n'
+  while IFS='|' read -r kind use; do
+    { cat onefield_values.ml; echo "let _ = $use"; } > onefield_ill_typed.ml
+    fails_with "$(error_text "$kind")" \
+      "${ocamlopt[@]}" "${flags[@]}" -c onefield_ill_typed.ml
+  done <<'END'
+type|O.office_name O.accounts
+type|O.department_name O.london
+type|(O.accounts : string O.key)
+type|O.office_name Onefielduser.home_key
+type|(Onefielduser.key_of_box : string O.key)
+type|O.department_shout "Sales"
+type|O.department_shout ({ O.name = "Sales" } : O.office)
+type|O.meters_double 1.5
+type|O.run_next length
+type|O.stamp_next 7L
+type|O.box_get () "boxed"
+type|O.wrap_length "four"
+type|O.describe_all () string_of_int [1; 2]
+private|{ O.describe = string_of_int }
+type|(O.describe_key : (Lean_types.Nat.t -> string) O.key)
+type|O.apply_box succ (nat 5)
+type|O.apply_box (O.box_get () { O.item = { O.item = succ } }) (nat 5)
+type|O.box_fin O.boxed_fin
+type|O.level_up { O.n = 3 }
+type|O.temp_colder { O.deg = Lean_types.Uint8.of_int 3 }
+private|{ O.reading with name = "other" }
+type|O.signed 5L
+type|(O.single : Lean_types.Nat.t)
+type|O.single_text "text"
+END
+  for use in describe_key boxed_fin fin_key; do
+    if ! grep -q -x "val $use : Lean_value.t" ../_lean/Onefield.mli; then
+      echo "  $check: in ../_lean/Onefield.mli, the type of $use is not" \
+        "Lean_value.t"
+      return 1
+    fi
+  done
+}
+
 # An error that Lean raises while the exporter examines the parameters of a
 # type names the module and the type. Lean raises such an error, which
 # carries no position, when a reduction exceeds one of its limits.
@@ -5823,6 +6052,7 @@ checks=(
   installed_licence needed_units runtime_of_link ordinary_link
   queued_reader_at_the_end
   unboxed_fields_of_structures erased_type_arguments
+  structures_with_one_field
   reduction_limit_in_type_parameters
   erased_value_parameters hidden_types_in_interfaces minor_heap_at_link
 )

@@ -128,13 +128,14 @@ Each Lean module has a generated interface, which is written to
 | inductive type `Shape` | variant type `shape`, with the constructors in the same order, each named after the last component of its Lean name (`Shape.circle` is `Circle`) |
 | structure | record, with the fields named as declarations are (`fooBar` is `foo_bar`) |
 | structure whose fields are all `Float` | variant type with one constructor, as in `Mk of float# * float#` |
-| structure with one field | the type of that field, or an abstract type (see "What OxCaml code may build" and "Type variables" below) |
+| structure with one field | record with that field and the attribute `[@@unboxed]`, or an abstract type (see "Structures with one field" below) |
 | `List α`, `Option α`, `α × β` | `'a list`, `'a option`, `'a * 'b` |
 | `Bool`, `Unit`, `String` | `bool`, `unit`, `string` |
 | `Nat`, `Int` | `Lean_types.Nat.t`, `Lean_types.Int.t` (arbitrary precision) |
 | `Array α` | `'a Lean_types.Array.t` |
 | `Float`, `Float32` | `float`, `float32` |
-| `UInt64`, `Int64`, `USize`, `ISize` | `int64`, `int64`, `nativeint`, `nativeint` |
+| `UInt64`, `USize` | `int64`, `nativeint` |
+| `Int64`, `ISize` | records with one field of type `int64` and `nativeint` (see "Structures with one field" below) |
 | `UInt8`, `UInt16`, `UInt32`, `Int8`, `Int16`, `Int32` | `Lean_types.Uint8.t`, `Lean_types.Uint16.t`, `Lean_types.Uint32.t`, `Lean_types.Int8.t`, `Lean_types.Int16.t`, `Lean_types.Int32.t` (see "Small integers" below) |
 | `Char` | `Lean_types.Char.t`, which is `Uchar.t` |
 | `IO α` | `unit -> ('a, io_error) result` |
@@ -187,6 +188,48 @@ OxCaml code could store a number that is not one of its values. A type is
 therefore not private only if each of its unboxed fields is a `Float`, a
 `Float32`, a `UInt64` or a `USize` in Lean.
 
+**Structures with one field.** Lean represents a structure that has one
+field at run time by the value of that field. The OxCaml type of such a
+structure is a record with the attribute `[@@unboxed]`, which has the same
+representation and is a type of its own:
+
+```lean
+structure Department where
+  name : String
+```
+
+is `type department = { name : string } [@@unboxed]`. OxCaml code builds a
+value with `{ name = "Sales" }` and reads the field as for any record. The
+record is not the type `string`: Lean does not accept a `Department` where
+it expects a `String`, or a value of `Key Department` where it expects a
+`Key Office`, and neither does OxCaml. The same holds for:
+
+- an inductive type with one constructor that has one field, which is a
+  variant with the attribute (`Mk of string [@@unboxed]`);
+- `Int64` and `ISize`, which are structures of `UInt64` and `USize` in
+  Lean: an `Int64` is `{ Init__Data__SInt__Basic.to_uint64 = 5L }`, and
+  the `int64` -1 in that field is the `Int64` -1. The signed integers of
+  at most 32 bits have types of `Lean_types` instead (see "Small
+  integers").
+
+Where the type of the field contains the type of a pure function or
+`Lean_value.t`, the structure is the type of its field in the type of a
+value, so that each part is written as the side that supplies it requires
+(see "Values that OxCaml code supplies"). This is the case of a class with
+one method: an argument `[BEq α]` is
+`('a -> 'a -> bool) Lean_value.unchecked_pure`, and an instance that Lean
+code supplies is a function that OxCaml code calls. It is also the case of
+`Box (Fin 3)`, which is `Lean_value.t`, where `Box α` has the field
+`item : α`. The interface still declares the structure. The declaration is
+private where the field contains the type of a pure function, as for any
+type with such a field.
+
+A field of such a type that Lean stores unboxed has the unboxed type of the
+number, and its type is private (see "Fields"). The structure is abstract
+if OxCaml code may not build its values, or if the field does not determine
+its type parameters (see "What OxCaml code may build" and "Type variables"
+below).
+
 **Names.** When several declarations of a module would have the same
 OxCaml name, the declaration whose Lean name is spelt as that OxCaml name
 keeps it, if there is one. Each of the others is named with that name,
@@ -222,16 +265,12 @@ code can build only where every such value is a value of the Lean type.
   ```
 
   `Choice true α β` and `Choice false α β` are both `Lean_value.t`, and so
-  are `α` and `β` in the type of a function that takes or returns one. The
-  exception is a structure with one field and no other, which is the type
-  of that field for the arguments given: if `Single k` has the only field
-  `payload : k.Payload`, then `Single .num` is the type of
-  `Kind.num.Payload`.
+  are `α` and `β` in the type of a function that takes or returns one.
 - A type whose parameters are all types is abstract if it has a field that
   is a proof, a type or a proposition, a private constructor, or a field
   whose type contains `Lean_value.t`. The structure
   `structure Positive where val : Nat; pos : 0 < val` is the abstract type
-  `positive`, not `Lean_types.Nat.t`. OxCaml code obtains values of such a
+  `positive`, not a record. OxCaml code obtains values of such a
   type from Lean functions and passes them back. Lean's projections are not
   exported, so to read a field it calls a Lean function that returns the
   field.
@@ -268,7 +307,7 @@ without using `Obj`. The interface therefore follows two rules.
   its representation does not mention one of them, or mentions it only
   inside something that OxCaml cannot express. The structure
   `structure Tagged (α : Type) where n : Nat` is the abstract type
-  `'a tagged`, not `Lean_types.Nat.t`, and `IO.Ref α` is abstract. OxCaml
+  `'a tagged`, not a record, and `IO.Ref α` is abstract. OxCaml
   code obtains values of such a type from Lean functions and passes them
   back.
 - In the type of a value, a type variable that also occurs in a part of
@@ -360,9 +399,10 @@ outside the range of the Lean type: `Lean_types.Uint8.of_int 256` and
 signed type, both conversions use the signed number:
 `Lean_types.Int8.of_int (-1)` is the `Int8` -1, and `to_int` returns -1
 for it. An unboxed field shows what Lean stores instead (see "Fields").
-`UInt64` and `Int64` are both `int64`, and `USize` and `ISize` are both
-`nativeint`. Every value of these OxCaml types is a value of the Lean
-type: the `int64` -1 is the `UInt64` 18446744073709551615.
+`UInt64` is `int64` and `USize` is `nativeint`. Every value of these
+OxCaml types is a value of the Lean type: the `int64` -1 is the `UInt64`
+18446744073709551615. `Int64` and `ISize` are structures with one field of
+these types (see "Structures with one field").
 
 **What OxCaml code must not do.** The types of an interface do not rule
 out the following, and compiled Lean code does not check for it.

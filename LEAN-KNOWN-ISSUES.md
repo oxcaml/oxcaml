@@ -21,8 +21,15 @@ the inputs of the compiler.
     its values are `Lean_value.t`. Such a parameter is a value, an
     instance, a proposition or a family of types. `Fin n`, `Vector α n`,
     `{ x // p x }`, `Std.HashMap α β` and the classes of monads are
-    examples. A structure whose only field is all that it contains is the
-    type of that field for the arguments given.
+    examples.
+  - A structure with one field at run time, which Lean represents by that
+    field, is a record with the attribute `[@@unboxed]`, and not an
+    abbreviation of the type of the field. Two Lean types are then not one
+    OxCaml type, which matters where they are arguments of an abstract
+    type: `Key Department` is not `Key Office`. Where the type of the
+    field contains `Lean_value.t` or the type of a pure function, the
+    structure is the type of its field in the type of a value, as a class
+    with one method is. A declared type applied to it is `Lean_value.t`.
   - A type whose parameters are all types is abstract if it has a field
     that is a proof, a type or a proposition, a private constructor, or a
     field whose type contains `Lean_value.t`.
@@ -144,9 +151,9 @@ the inputs of the compiler.
   the signed number, so a client no longer reads 255 for the `Int8` -1.
   560 values of `Init`, `Std` and `Lean` have one of the six types in
   their signatures. The other types of numbers have exactly the values of
-  their OxCaml types (`UInt64` and `Int64` are `int64`, `USize` and
-  `ISize` are `nativeint`), and `Char` is `Uchar.t`, which only has the
-  valid characters.
+  their OxCaml types (`UInt64` is `int64` and `USize` is `nativeint`;
+  `Int64` and `ISize` are records with one field of these types), and
+  `Char` is `Uchar.t`, which only has the valid characters.
 - **What remains.** A field that Lean stores unboxed in at most 32 bits
   has the type `int#`, and its type is private. A client reads the number
   that Lean stores: for a field of type `Int8`, `Int16` or `Int32`, the
