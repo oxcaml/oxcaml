@@ -155,9 +155,9 @@ val main_of_words : file:string -> string list -> main option
     [file] is the file that contains the words. *)
 
 val read_main : string -> main option
-(** Reads the file [UNIT.main]. For each module that it exports, the exporter
-    records in [UNIT.main] how a program runs the module's [main]. In the
-    interface of the unit, the value for that declaration is always named
+(** Reads the file [UNIT.lean-main]. For each module that it exports, the
+    exporter records in [UNIT.lean-main] how a program runs the module's [main].
+    In the interface of the unit, the value for that declaration is always named
     [main]. A value named [main] in the interface does not show that the module
     declares [main], since in a module without [main] another declaration, such
     as [Main], can have that name. *)

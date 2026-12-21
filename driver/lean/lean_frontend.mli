@@ -114,20 +114,21 @@ val compile :
 
     Without [-lean-library], the function writes the [.cmi], [.cmx] and object
     files of the unit at its output prefix. In the Lean directory, it writes the
-    module's [.olean] file and the unit's [.lcnf], [.mli], [.main], [.deps] and
-    [.user] files. The [.user] file records the digests of the [.cmx] and object
-    files. Whether other files are written to the Lean directory (the units of
-    Lean's libraries, their archive and their records) depends on its existing
-    contents. With [-lean-library], the units of Lean's libraries are taken from
-    that library. The module's [.olean] file and the unit's [.lcnf], [.mli],
-    [.deps], [.user], [.cmi], [.cmx] and object files are written beside the
-    output, and nothing else is written except in a temporary directory.
+    module's [.olean] file and the unit's [.lcnf], [.mli], [.lean-main],
+    [.lean-deps] and [.lean-user] files. The [.lean-user] file records the
+    digests of the [.cmx] and object files. Whether other files are written to
+    the Lean directory (the units of Lean's libraries, their archive and their
+    records) depends on its existing contents. With [-lean-library], the units
+    of Lean's libraries are taken from that library. The module's [.olean] file
+    and the unit's [.lcnf], [.mli], [.lean-deps], [.lean-user], [.cmi], [.cmx]
+    and object files are written beside the output, and nothing else is written
+    except in a temporary directory.
 
     For a file that starts with [module], Lean writes four more files beside the
     [.olean] file. With [-lean-library], these files are outputs only if
     [-lean-module] is given, and the compilation fails if that option is given
     for a file that does not start with [module] or is missing for one that
-    does. The record of the unit ([.user]) is in the Lean directory without
+    does. The record of the unit ([.lean-user]) is in the Lean directory without
     [-lean-library], and beside the [.cmx] file with it.
 
     Without [-lean-library], Lean finds the user's modules that the file imports
@@ -154,8 +155,8 @@ val compile :
     files, a file whose path does not form the name of a module, a module named
     after a root of Lean's own libraries, a hand-written interface, an output
     that is not named after the unit and a file outside [-lean-root]. If a
-    compilation fails later, the [.user] record of the unit is left empty, so
-    that the files of an earlier compilation are not linked. A failure raises
+    compilation fails later, the [.lean-user] record of the unit is left empty,
+    so that the files of an earlier compilation are not linked. A failure raises
     [Error], or the exception [Error] of another module of [driver/lean]. The
     driver reports these exceptions as errors. *)
 
@@ -206,8 +207,8 @@ val link_inputs :
 
     A unit is located in the same way as the linker locates it. The unit is
     treated as compiled from Lean if its [.cmx] file imports [Lean_from_lcnf].
-    In that case its record ([.user]) must exist and must match that [.cmx] file
-    and the object file beside it, otherwise the link fails.
+    In that case its record ([.lean-user]) must exist and must match that [.cmx]
+    file and the object file beside it, otherwise the link fails.
 
     A unit of an archive is treated as compiled from Lean by the same test. No
     record is read for it, so the link does not check its files, and does not

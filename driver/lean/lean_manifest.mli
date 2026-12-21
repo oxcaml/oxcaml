@@ -66,18 +66,19 @@ val directory :
     the files that Lean writes beside it for a file under [module] in the same
     way ([A.B.olean.server], [A.B.olean.private], [A.B.ir] and [A.B.ir.sig]).
     The link to such a file is at the path of the module ([A/B.olean]), where
-    Lean looks for it. A manifest names the files [.deps] and [.lcnf] of a unit
-    as OxCaml names the files of a unit ([A__B.deps] or [a__B.deps]), and the
-    link has that name. Entries of both kinds can be hidden entries.
+    Lean looks for it. A manifest names the files [.lean-deps] and [.lcnf] of a
+    unit as OxCaml names the files of a unit ([A__B.lean-deps] or
+    [a__B.lean-deps]), and the link has that name. Entries of both kinds can be
+    hidden entries.
 
     The directory also has links to the files that the compilation itself writes
     for its module and reads back. These are the [.olean] file and the files
     beside it, which are written below the directory of [output_prefix], and the
-    files [.deps] and [.lcnf] at [output_prefix]. An entry of a manifest with
-    the name of one of them is ignored.
+    files [.lean-deps] and [.lcnf] at [output_prefix]. An entry of a manifest
+    with the name of one of them is ignored.
 
     The function fails if a manifest lists the [.olean] file of a module without
-    the files [.deps], [.lcnf] and [.cmi] of its unit. It also fails if no
+    the files [.lean-deps], [.lcnf] and [.cmi] of its unit. It also fails if no
     manifest lists the [.cmx] file of that unit, whose extension is [obj_ext],
     and OxCaml finds one in a directory. OxCaml would otherwise read files of
     the module that the manifests do not name. *)

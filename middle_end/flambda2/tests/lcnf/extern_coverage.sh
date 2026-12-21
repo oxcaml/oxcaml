@@ -66,8 +66,8 @@ read_settings || exit 2
 
 cd "$work"
 if [ $# -eq 0 ]; then
-  for file in _lean/*.user; do
-    if [ -f "$file" ]; then set -- "$@" "$(basename "$file" .user)"; fi
+  for file in _lean/*.lean-user; do
+    if [ -f "$file" ]; then set -- "$@" "$(basename "$file" .lean-user)"; fi
   done
   if [ $# -eq 0 ]; then
     echo "no test module is compiled in $work/_lean; run run.sh first" >&2

@@ -281,7 +281,7 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
   let record = dir / (unit ^ Lean_records.ext_record) in
   Lean_records.clear_record record;
   Lean_command.elaborate ~file ~components ~path:[ dir ] ~root olean;
-  (* The exporter skips a module whose [.deps] file already exists. *)
+  (* The exporter skips a module whose [.lean-deps] file already exists. *)
   let deps = dir / (unit ^ Lean_records.ext_deps) in
   if Sys.file_exists deps then Sys.remove deps;
   let main_file = dir / (unit ^ Lean_records.ext_main) in

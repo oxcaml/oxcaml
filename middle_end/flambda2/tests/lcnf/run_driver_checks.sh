@@ -271,8 +271,8 @@ check_archive_order() {
     return 1
   fi
   while read -r unit; do
-    if ! imports=$(sed 's/\./__/g' "../_lean/$unit.deps"); then
-      echo "  $unit: cannot read ../_lean/$unit.deps"
+    if ! imports=$(sed 's/\./__/g' "../_lean/$unit.lean-deps"); then
+      echo "  $unit: cannot read ../_lean/$unit.lean-deps"
       return 1
     fi
     for import in $imports; do
@@ -1021,11 +1021,11 @@ check_entry_point_record() {
   compile -c -opaque Record.lean
   fails_with "are not the files produced by that compilation" \
     "${ocamlopt[@]}" "${link_flags[@]}" -I saved saved/Record.cmx -o record.exe
-  rm ../_lean/Record.main
+  rm ../_lean/Record.lean-main
   link Record.cmx -o record.exe
   runs record.exe 0 'third\n'
-  echo 'cmx 0' > ../_lean/Record.user
-  fails_with "Record.user: unexpected contents" \
+  echo 'cmx 0' > ../_lean/Record.lean-user
+  fails_with "Record.lean-user: unexpected contents" \
     "${ocamlopt[@]}" "${link_flags[@]}" Record.cmx -o record.exe
 }
 
@@ -1163,7 +1163,7 @@ compile_in() {
 # Lean module A.B is compiled to P, together with the source of the module.
 module_files() {
   local unit=$1 path=$2 extension
-  for extension in cmi cmx deps lcnf mli o user; do
+  for extension in cmi cmx lcnf lean-deps lean-user mli o; do
     echo "$unit.$extension"
   done
   echo "$path.lean"
@@ -1385,8 +1385,8 @@ END
     skip "the file system does not distinguish case, so a directory cannot" \
       "have a file of a unit under both names"
   else
-    cp lower/obj/models__Shape.deps lower/obj/Models__Shape.deps
-    fails_with "obj contains both Models__Shape.deps and models__Shape.deps" \
+    cp lower/obj/models__Shape.lean-deps lower/obj/Models__Shape.lean-deps
+    fails_with "obj contains both Models__Shape.lean-deps and models__Shape" \
       "${in_dir[@]}" lower "${ocamlopt[@]}" "${lflags[@]}" -I obj \
         -o use/summary.cmx -c use/Summary.lean
   fi
@@ -1469,8 +1469,8 @@ END
   : > manifests/none.manifest
   compile_in manifests "${lflags[@]}" -I-manifest none.manifest \
     -lean-root src -o obj/models__Shape.cmx -c src/Models/Shape.lean
-  for file in models__Shape.cmi models__Shape.cmx models__Shape.deps \
-      models__Shape.lcnf models__Shape.o models__Shape.user \
+  for file in models__Shape.cmi models__Shape.cmx models__Shape.lean-deps \
+      models__Shape.lcnf models__Shape.o models__Shape.lean-user \
       Models/Shape.olean; do
     number=$((number + 1))
     mv "manifests/obj/$file" "manifests/store/$number"
@@ -1478,7 +1478,7 @@ END
   done
   compile_in manifests "${lflags[@]}" -I-manifest shape.manifest \
     -lean-root src -o obj/models__Report.cmx -c src/Models/Report.lean
-  for file in models__Report.cmi models__Report.cmx models__Report.deps \
+  for file in models__Report.cmi models__Report.cmx models__Report.lean-deps \
       models__Report.lcnf Models/Report.olean; do
     echo "f ${file//\//.} obj/$file" >> manifests/report.manifest
   done
@@ -1504,8 +1504,9 @@ END
     "${in_dir[@]}" manifests "${ocamlopt[@]}" "${lflags[@]}" \
       -I-manifest shape.manifest -lean-root src/use -o obj/summary.cmx \
       -c src/use/Summary.lean
-  grep -v 'Report\.deps' manifests/report.manifest > manifests/nodeps.manifest
-  fails_with "no manifest lists Models__Report.deps" \
+  grep -v 'Report\.lean-deps' manifests/report.manifest \
+    > manifests/nodeps.manifest
+  fails_with "no manifest lists Models__Report.lean-deps" \
     "${in_dir[@]}" manifests "${ocamlopt[@]}" "${lflags[@]}" \
       -I-manifest nodeps.manifest -H-manifest shape.manifest \
       -lean-root src/use -o obj/summary.cmx -c src/use/Summary.lean
@@ -1516,8 +1517,9 @@ END
       -lean-root src/use -o obj/summary.cmx -c src/use/Summary.lean
   # The record of a unit that a manifest names without its extension is
   # looked up through the manifests, as its object file is.
-  grep -v 'Shape\.user' manifests/shape.manifest > manifests/nouser.manifest
-  fails_with "models__Shape.user is therefore looked up in the same way" \
+  grep -v 'Shape\.lean-user' manifests/shape.manifest \
+    > manifests/nouser.manifest
+  fails_with "models__Shape.lean-user is therefore looked up in the same" \
     "${in_dir[@]}" manifests "${ocamlopt[@]}" "${lflags[@]}" \
       -I-manifest nouser.manifest ${libs[@]+"${libs[@]}"} \
       models__Shape.cmx -o bin/nouser.exe
@@ -2768,8 +2770,9 @@ public def main : IO Unit := IO.println "hello"
 END
   compile -c Metadep.lean
   compile -c Metamain.lean
-  if grep -qx Metadep ../_lean/Metamain.deps; then
-    echo "  $check: Metamain.deps lists Metadep, which it only meta-imports"
+  if grep -qx Metadep ../_lean/Metamain.lean-deps; then
+    echo "  $check: Metamain.lean-deps lists Metadep, which it only" \
+      "meta-imports"
     return 1
   fi
   link Metamain.cmx -o metamain.exe
@@ -2845,7 +2848,7 @@ check_unit_names() {
   # rejected before anything is written there.
   echo 'def x : Nat := 1' > Std.lean
   # Std.lean would hide Lean's library Std from the checks that follow.
-  trap 'rm -f Std.lean ../_lean/Std.olean ../_lean/Std.user' EXIT
+  trap 'rm -f Std.lean ../_lean/Std.olean ../_lean/Std.lean-user' EXIT
   fails_with "also start with Std" "${ocamlopt[@]}" "${flags[@]}" -c Std.lean
   if [ -e ../_lean/Std.olean ]; then
     echo "  $check: the files of the module Std are in the Lean directory"
@@ -2874,7 +2877,7 @@ check_module_names() {
   echo 'def x : Nat := 1' > named/Left__Right/Inner.lean
   echo 'def x : Nat := 1' > named/Trailing_.lean
   echo 'def x : Nat := 1' > named/Odd-name.lean
-  rm -f ../_lean/Left__Right__Inner.user ../_lean/Trailing_.user
+  rm -f ../_lean/Left__Right__Inner.lean-user ../_lean/Trailing_.lean-user
   fails_with "module Left__Right.Inner maps to the OxCaml unit \
 Left__Right__Inner, which could also be the unit of another module" \
     "${ocamlopt[@]}" "${flags[@]}" -lean-root named \
@@ -2883,8 +2886,8 @@ Left__Right__Inner, which could also be the unit of another module" \
     "${ocamlopt[@]}" "${flags[@]}" -lean-root named -c named/Trailing_.lean
   # Such a unit could be that of a module of Lean's libraries, which a
   # record in the Lean directory would turn into a module of the user.
-  if [ -e ../_lean/Left__Right__Inner.user ] \
-      || [ -e ../_lean/Trailing_.user ]; then
+  if [ -e ../_lean/Left__Right__Inner.lean-user ] \
+      || [ -e ../_lean/Trailing_.lean-user ]; then
     echo "  $check: a rejected module has a record in the Lean directory"
     return 1
   fi
@@ -3015,15 +3018,17 @@ check_missing_record() {
   local lflags=(-O3 -lean "$lean" -lean-library checks_lean_library)
   echo 'def main : IO Unit := IO.println "recorded"' > Missrec.lean
   compile -c Missrec.lean
-  rm ../_lean/Missrec.user ../_lean/Missrec.lcnf ../_lean/Missrec.deps
-  fails_with "Missrec.user, the record of how it was compiled, is missing" \
+  rm ../_lean/Missrec.lean-user ../_lean/Missrec.lcnf \
+    ../_lean/Missrec.lean-deps
+  fails_with "Missrec.lean-user, the record of how it was compiled, is" \
     "${ocamlopt[@]}" "${link_flags[@]}" Missrec.cmx -o missrec.exe
   echo 'let () = print_endline "plain"' > Plainrec.ml
-  : > ../_lean/Plainrec.user
-  : > ../_lean/Plainrec.deps
+  : > ../_lean/Plainrec.lean-user
+  : > ../_lean/Plainrec.lean-deps
   : > ../_lean/Plainrec.olean
   link Plainrec.ml -o plainrec.exe
-  rm ../_lean/Plainrec.user ../_lean/Plainrec.deps ../_lean/Plainrec.olean
+  rm ../_lean/Plainrec.lean-user ../_lean/Plainrec.lean-deps \
+    ../_lean/Plainrec.olean
   runs plainrec.exe 0 'plain\n'
   make_test_library
   rm -rf libmiss
@@ -3032,12 +3037,12 @@ check_missing_record() {
     > libmiss/Libmiss.lean
   compile_in . "${lflags[@]}" -c libmiss/Libmiss.lean
   cp libmiss/Libmiss.cmx libmiss/Libmiss.o libmiss/only
-  fails_with "Libmiss.user, the record of how it was compiled, is missing" \
+  fails_with "Libmiss.lean-user, the record of how it was compiled, is" \
     "${ocamlopt[@]}" "${lflags[@]}" ${libs[@]+"${libs[@]}"} \
     libmiss/only/Libmiss.cmx -o libmiss.exe
   echo 'let () = print_endline "plain"' > libmiss/Plainlib.ml
-  : > libmiss/Plainlib.user
-  : > libmiss/Plainlib.deps
+  : > libmiss/Plainlib.lean-user
+  : > libmiss/Plainlib.lean-deps
   compile_in libmiss -O3 -lean "$lean" -lean-library ../checks_lean_library \
     ${libs[@]+"${libs[@]}"} Plainlib.ml -o plainlib.exe
   (cd libmiss && runs plainlib.exe 0 'plain\n')
@@ -3147,21 +3152,21 @@ check_outputs_outside_library() {
       -o Srcpkg__Inlink.cmx -c input/Srcpkg/Inlink.lean
   # The same holds for an output that is a symbolic link to a file of the
   # library.
-  cp checks_lean_library/Init__Data__Repr.deps libout.deps
-  ln -s ../checks_lean_library/Init__Data__Repr.deps libout/Leaf.deps
+  cp checks_lean_library/Init__Data__Repr.lean-deps libout.lean-deps
+  ln -s ../checks_lean_library/Init__Data__Repr.lean-deps libout/Leaf.lean-deps
   printf 'prelude\nimport Init.Data.Repr\ndef z : Nat := 1\n' \
     > libout/Leaf.lean
-  fails_with "Leaf.deps would be in the Lean library" \
+  fails_with "Leaf.lean-deps would be in the Lean library" \
     "${ocamlopt[@]}" "${lflags[@]}" -c libout/Leaf.lean
   # An output that is a hard link to a file of the library is replaced
   # instead of being written through. With -S, the assembly file is also an
   # output. An output path that contains .. is rejected, because a link
   # before the .. could lead into the library.
-  ln checks_lean_library/Init__Data__Repr.deps libout/Hard.deps
+  ln checks_lean_library/Init__Data__Repr.lean-deps libout/Hard.lean-deps
   printf 'prelude\nimport Init.Data.Repr\ndef h : Nat := 1\n' \
     > libout/Hard.lean
   compile_in . "${lflags[@]}" -c libout/Hard.lean
-  ln -s ../checks_lean_library/Init__Data__Repr.deps libout/Asm.s
+  ln -s ../checks_lean_library/Init__Data__Repr.lean-deps libout/Asm.s
   cp libout/Hard.lean libout/Asm.lean
   fails_with "Asm.s would be in the Lean library" \
     "${ocamlopt[@]}" "${lflags[@]}" -S -c libout/Asm.lean
@@ -3186,7 +3191,8 @@ check_outputs_outside_library() {
     echo "  $check: libout/Hard.cmt, not an output, was changed"
     return 1
   fi
-  if ! cmp -s libout.deps checks_lean_library/Init__Data__Repr.deps; then
+  if ! cmp -s libout.lean-deps \
+      checks_lean_library/Init__Data__Repr.lean-deps; then
     echo "  $check: the command changed a file of checks_lean_library"
     return 1
   fi
@@ -3460,24 +3466,24 @@ check_lookalike_units() {
   printf 'prelude\nimport Init.Data.Repr\ndef x : Nat := 1\n' \
     > lookalike/Opq.lean
   compile_in lookalike "${lflags[@]}" -opaque -c Opq.lean
-  rm lookalike/Opq.user
+  rm lookalike/Opq.lean-user
   # A Lean file is not compiled against a project's Lean_from_lcnf, which
   # would make its unit appear to be an OxCaml unit.
   fails_with "Lean_from_lcnf is a module of the Lean runtime" \
     "${in_dir[@]}" lookalike "${ocamlopt[0]}" -I project -I +unix \
       -I +lean_runtime "${lflags[@]}" -c Opq.lean
   compile_in lookalike "${lflags[@]}" -opaque -c Opq.lean
-  rm lookalike/Opq.user
+  rm lookalike/Opq.lean-user
   # A runtime archive without the interfaces of the runtime still identifies
   # the unit: the archive records the digest of the interface of the marker.
   mkdir -p lookalike/bundle
   cp "$("${ocamlopt[0]}" -where)/lean_runtime/lean_runtime.cmxa" \
     lookalike/bundle
-  fails_with "Opq.user, the record of how it was compiled, is missing" \
+  fails_with "Opq.lean-user, the record of how it was compiled, is missing" \
     "${in_dir[@]}" lookalike "${ocamlopt[0]}" -I bundle -I +unix \
       -I +lean_runtime "${lflags[@]}" ${libs[@]+"${libs[@]}"} Opq.cmx \
       -o reloc.exe
-  fails_with "Opq.user, the record of how it was compiled, is missing" \
+  fails_with "Opq.lean-user, the record of how it was compiled, is missing" \
     "${in_dir[@]}" lookalike "${ocamlopt[@]}" "${lflags[@]}" -I project \
     ${libs[@]+"${libs[@]}"} Opq.cmx \
       -o opq.exe

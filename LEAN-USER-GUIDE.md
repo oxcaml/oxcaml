@@ -248,9 +248,9 @@ successful invocation writes:
 - `D/A/B.olean`, written by Lean, together with `D/A/B.olean.server`,
   `D/A/B.olean.private`, `D/A/B.ir` and `D/A/B.ir.sig` for a file that
   starts with `module`;
-- `D/U.lcnf`, `D/U.mli`, `D/U.main` and `D/U.deps`, written by the
+- `D/U.lcnf`, `D/U.mli`, `D/U.lean-main` and `D/U.lean-deps`, written by the
   exporter;
-- `D/U.user`, which records the digests of `P.cmx` and `P.o`, and how to
+- `D/U.lean-user`, which records the digests of `P.cmx` and `P.o`, and how to
   run the module's `main`.
 
 The command never writes an `.mli` file anywhere else. The other files that
@@ -266,8 +266,8 @@ files as dune does uses that name. The driver uses the first name, unless
 `-o` names the output with the second. With `-o models__Foo.cmx`, every
 file that the command writes at the output prefix has the second name
 (`models__Foo.cmi` and `models__Foo.o`, and with `-lean-library` also
-`models__Foo.lcnf`, `models__Foo.mli`, `models__Foo.deps` and
-`models__Foo.user`). No other name is accepted for the output. The files
+`models__Foo.lcnf`, `models__Foo.mli`, `models__Foo.lean-deps` and
+`models__Foo.lean-user`). No other name is accepted for the output. The files
 in the Lean directory always have the first name. The `.olean` file is
 named after the module, not after the unit. Lean looks for the module
 `Models.Foo` in the file `Models/Foo.olean` of a directory that it
@@ -276,7 +276,7 @@ output.
 
 A unit is found under either name by a module that imports its module, by
 OxCaml code and by the link. A compilation fails if it needs the file
-`U.deps` or `U.lcnf` of a unit and a directory has that file under both
+`U.lean-deps` or `U.lcnf` of a unit and a directory has that file under both
 names. OxCaml uses the first `.cmi` or `.cmx` file that it finds, as for
 any unit.
 
@@ -414,7 +414,7 @@ directory must either not exist or be empty. The command writes into it:
 
 - for each module named, and each module that they import at run time
   (not with `meta import`), directly or indirectly: `U.lcnf`, `U.mli`,
-  `U.main`, `U.deps`, `U.cmi`, `U.cmx` and `U.o`;
+  `U.lean-main`, `U.lean-deps`, `U.cmi`, `U.cmx` and `U.o`;
 - the archive `lean_lib.cmxa` and `lean_lib.a`;
 - `LcnfInterface.olean`, `LcnfExport/*.olean`, `VERSION`, `ORDER`,
   `LIBRARY` and `MADE-BY-OCAMLOPT`;
@@ -439,12 +439,12 @@ ocamlopt -O3 -c -lean-library lean_lib [-I dir]... [-lean-root R] \
 ```
 
 On every successful run, this command writes these eight files:
-`O/A/B.olean`, `P.lcnf`, `P.mli`, `P.deps`, `P.user`, `P.cmi`, `P.cmx` and
-`P.o`. It also writes the files that other options request (`P.cmti` with
-`-bin-annot`, `P.s` with `-S`; see below). Any other file is written to
-a temporary directory, which is removed. The base name of `P` must be `U`,
-or `U` with a lower-case first letter, in which case the seven files at `P`
-have that name (see "The names of the files of a unit").
+`O/A/B.olean`, `P.lcnf`, `P.mli`, `P.lean-deps`, `P.lean-user`, `P.cmi`,
+`P.cmx` and `P.o`. It also writes the files that other options request
+(`P.cmti` with `-bin-annot`, `P.s` with `-S`; see below). Any other file is
+written to a temporary directory, which is removed. The base name of `P`
+must be `U`, or `U` with a lower-case first letter, in which case the seven
+files at `P` have that name (see "The names of the files of a unit").
 
 For a file that starts with `module` (Lean's module system), Lean writes
 four more files, which a module that imports it needs:
@@ -500,7 +500,7 @@ ocamlopt -lean-library lean_lib [-I dir]... Foo.cmx main.cmx -o prog
 ```
 
 This command writes only `prog`, which must not be in the library. It
-reads the objects given, the files `P.o` and `P.user` beside each `.cmx`
+reads the objects given, the files `P.o` and `P.lean-user` beside each `.cmx`
 file made from Lean, and the library. The objects are found as the linker
 finds them. An object that the same command compiles from a Lean file is
 passed to the linker by an explicit path. An object that it compiles from
@@ -517,8 +517,8 @@ the interface of the runtime's module `Lean_from_lcnf`, with the digest
 that the `lean_runtime` archive of the link records for that interface.
 `Lean_from_lcnf` is a module name of the
 runtime, and the compilation of a Lean file rejects a module of the project
-with that name. The `P.user` file beside such a `.cmx` contains the digests
-of `P.cmx` and `P.o`. The link fails if `P.user` is missing, or if those
+with that name. The `P.lean-user` file beside such a `.cmx` contains the digests
+of `P.cmx` and `P.o`. The link fails if `P.lean-user` is missing, or if those
 digests are not those of the files given. It also fails, naming both
 files, if one `.cmx` given was compiled against another version of the
 unit of another `.cmx` given.
@@ -535,7 +535,7 @@ ocamlopt -lean-library lean_lib [-I dir]... models.cmxa main.cmx -o prog
 
 The first command makes an archive of units made from Lean as it does for
 other units. The driver adds nothing to it, and the command needs neither
-`-lean-library` nor the records `P.user`. It reads `P.cmx` and `P.o`, and
+`-lean-library` nor the records `P.lean-user`. It reads `P.cmx` and `P.o`, and
 writes `models.cmxa` and `models.a`.
 
 A link examines the units of each `.cmxa` file that it is given. A unit of
@@ -590,22 +590,22 @@ imports directly or indirectly, the manifests list these files:
 - `A.B.olean`, under the name of the module followed by `.olean`. For a
   module compiled with `-lean-module`, they also list `A.B.olean.server`,
   `A.B.olean.private`, `A.B.ir` and `A.B.ir.sig`.
-- `U.deps`, `U.lcnf`, `U.cmi` and `U.cmx`, under either name of the files
+- `U.lean-deps`, `U.lcnf`, `U.cmi` and `U.cmx`, under either name of the files
   of the unit.
 
 Only the name of an entry matters: the file itself can have any name and be
 in any directory. Lean reads the files of the first group, the exporter and
-the driver read `U.deps` and `U.lcnf`, and OxCaml reads `U.cmi` and
-`U.cmx`. A compilation reads neither `U.mli`, `U.user` nor `U.o`. The
+the driver read `U.lean-deps` and `U.lcnf`, and OxCaml reads `U.cmi` and
+`U.cmx`. A compilation reads neither `U.mli`, `U.lean-user` nor `U.o`. The
 driver creates a temporary directory of symbolic links to the files that
-the manifests list under the names of the first group and as `U.deps` and
+the manifests list under the names of the first group and as `U.lean-deps` and
 `U.lcnf`. Lean, the exporter and the driver look for the user's modules
 there, and then in the library. Each link points to the file that OxCaml
 uses for the name. Lean and OxCaml therefore read the same compilation of a
 module, provided that the entries for the module name the files of one
 compilation. The command fails in these cases:
 
-- A manifest lists `A.B.olean`, and no manifest lists `U.deps`, `U.lcnf`
+- A manifest lists `A.B.olean`, and no manifest lists `U.lean-deps`, `U.lcnf`
   or `U.cmi`.
 - A manifest lists `A.B.olean`, no manifest lists `U.cmx`, and OxCaml finds
   `U.cmx` in a directory that it searches.
@@ -630,11 +630,11 @@ directory, and the manifests are only used by OxCaml, for the `.cmi` and
 `.cmx` files of their units.
 
 In a link, a `.cmx` file made from Lean can be given by a path or by a name
-that a manifest lists. The driver reads `P.o` with it, and `P.user` with
+that a manifest lists. The driver reads `P.o` with it, and `P.lean-user` with
 `-lean-library`. As the linker does for `P.o`, it expects both beside the
 `.cmx` file. If a manifest names the `.cmx` file by a path that does not
 end in `.cmx`, both are instead looked up as the `.cmx` file was, under the
-same name with the extensions `.o` and `.user`. The manifest must then
+same name with the extensions `.o` and `.lean-user`. The manifest must then
 list them. The entry point that runs a Lean `main` is OxCaml code that
 names the last unit, so the `.cmi` file of that unit must be beside its
 `.cmx` file or be listed by a visible entry.
@@ -682,14 +682,14 @@ A Dune project could use the following rules (with
  (action (run %{ocamlopt} -O3 -lean-make-library lean_lib -lean-modules Init)))
 
 (rule
- (targets Foo.olean Foo.lcnf Foo.mli Foo.deps Foo.user
+ (targets Foo.olean Foo.lcnf Foo.mli Foo.lean-deps Foo.lean-user
           Foo.cmi Foo.cmx Foo.o)
  (deps Foo.lean lean_lib)
  (action (run %{ocamlopt} -O3 -c -lean-library lean_lib Foo.lean)))
 
 (rule
  (targets prog)
- (deps Foo.cmx Foo.o Foo.user main.cmx main.o lean_lib)
+ (deps Foo.cmx Foo.o Foo.lean-user main.cmx main.o lean_lib)
  (action
   (run %{ocamlopt} -lean-library lean_lib Foo.cmx main.cmx -o prog)))
 ```
@@ -912,7 +912,7 @@ annotation.
 - **The Lean directory is a cache for interactive use.** It is not safe
   for two compilers to use it at the same time. An interrupted command can
   leave it inconsistent, in which case remove it. Remove it also if the
-  record `UNIT.user` of one of the user's modules has been lost: the driver
+  record `UNIT.lean-user` of one of the user's modules has been lost: the driver
   then takes the module for one of Lean's libraries, and a later link can
   use the code of an earlier compilation of it. The directory records
   the versions of Lean, of the Lean runtime and of the exporter, the

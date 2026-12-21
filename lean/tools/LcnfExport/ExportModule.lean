@@ -340,7 +340,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
   writeMli modName (out.withExtension "mli") mliState vals
   -- The driver relies on this file alone to decide how to run `main`. The
   -- file contains `none` for a module that does not declare `main`.
-  IO.FS.writeFile (out.withExtension "main") (entry.getD "none" ++ "\n")
+  IO.FS.writeFile (out.withExtension "lean-main") (entry.getD "none" ++ "\n")
   for idx in mliState.foreignModules do
     used := used.insert env.header.moduleNames[idx]!
   let first := (← initImports modIdx).map fun idx =>

@@ -62,13 +62,14 @@ Usage: lean --run LcnfExport.lean MODULE OUTPUT.lcnf
 
 LEAN_PATH must contain the directory of MODULE.olean and the directory in
 which the modules that this file imports (`LcnfInterface` and `LcnfExport.*`)
-are compiled. The first form also writes OUTPUT.mli and OUTPUT.main.
-The second form writes UNIT.lcnf, UNIT.mli, UNIT.main and UNIT.deps for each
-module needed, and DIR/ORDER. With --imports, the modules needed include all
-those that the named modules import at run time (not with meta import),
-directly or indirectly. The third form writes OUTPUT.mli, OUTPUT.main and
-OUTPUT.deps for MODULE only. It fails unless every module that MODULE needs
-has its UNIT.deps in the library or in one of the known directories.
+are compiled. The first form also writes OUTPUT.mli and OUTPUT.lean-main.
+The second form writes UNIT.lcnf, UNIT.mli, UNIT.lean-main and
+UNIT.lean-deps for each module needed, and DIR/ORDER. With --imports, the
+modules needed include all those that the named modules import at run time
+(not with meta import), directly or indirectly. The third form writes
+OUTPUT.mli, OUTPUT.lean-main and OUTPUT.lean-deps for MODULE only. It fails
+unless every module that MODULE needs has its UNIT.lean-deps in the library
+or in one of the known directories.
 -/
 
 open Lean Compiler LCNF

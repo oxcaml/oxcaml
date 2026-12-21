@@ -99,7 +99,7 @@ structure ClosureState where
   order : Array String := #[]
 
 /-- Exports the given modules, and every module on which their units depend
-transitively, into a directory as `UNIT.lcnf` and `UNIT.mli`. `UNIT.deps`
+transitively, into a directory as `UNIT.lcnf` and `UNIT.mli`. `UNIT.lean-deps`
 lists the modules on which a unit depends, as returned by `exportModule`, and
 a module is skipped if this file already exists. Returns the units needed, in
 an order in which they can be compiled and linked. In this order, the modules
@@ -113,7 +113,7 @@ partial def exportClosure (dir : System.FilePath) (roots : List Name) :
     | none => pure ()
     checkUnitName m
     modify fun s => { s with units := s.units.insert unit.toLower m }
-    let deps := dir / s!"{unit}.deps"
+    let deps := dir / s!"{unit}.lean-deps"
     let used ←
       if ← deps.pathExists then
         pure ((← IO.FS.lines deps).map String.toName)
@@ -141,13 +141,14 @@ def withImports (modNames : List Name) : CoreM (List Name) := do
   let names := indices.toList.filterMap fun i => env.header.moduleNames[i]?
   return (names.toArray.qsort Name.lt).toList
 
-/-- Exports one module into `out`, with `UNIT.deps` beside it, regardless of
-what is already on disk. Every other module that it imports at run time or
-needs must already have been exported, as shown by its `UNIT.deps` in
-`library` or in one of `known`. That file must be in only one of these
-directories, otherwise Lean and OxCaml could each use a different copy. The
-imports are checked as named in the header, since a use that is optimised
-away leaves no trace in the set of modules that the module needs. -/
+/-- Exports one module into `out`, with `UNIT.lean-deps` beside it,
+regardless of what is already on disk. Every other module that it imports at
+run time or needs must already have been exported, as shown by its
+`UNIT.lean-deps` in `library` or in one of `known`. That file must be in only
+one of these directories, otherwise Lean and OxCaml could each use a
+different copy. The imports are checked as named in the header, since a use
+that is optimised away leaves no trace in the set of modules that the module
+needs. -/
 def exportOnly (out library : System.FilePath) (known : List System.FilePath)
     (m : Name) : ExportM Unit := do
   checkUnitName m
@@ -180,14 +181,14 @@ def exportOnly (out library : System.FilePath) (known : List System.FilePath)
     -- The name of a file of a unit is the name of the unit, or that name with
     -- a lower-case first letter, as for an OxCaml unit.
     let found ← dirs.toList.filterM fun dir =>
-      (dir / s!"{unit}.deps").pathExists
-        <||> (dir / s!"{unit.decapitalize}.deps").pathExists
+      (dir / s!"{unit}.lean-deps").pathExists
+        <||> (dir / s!"{unit.decapitalize}.lean-deps").pathExists
     match found with
     | [_] => continue
     | first :: second :: _ =>
       throwError "module {m} imports or needs the module {d}, which is \
-        compiled in both {first} and {second} ({unit}.deps is in both): Lean \
-        and OxCaml could each use a different one. Keep only one."
+        compiled in both {first} and {second} ({unit}.lean-deps is in \
+        both): Lean and OxCaml could each use a different one. Keep only one."
     | [] =>
     let olean ← try some <$> findOLean d catch _ => pure none
     let isUsers := olean.any fun olean =>
@@ -198,11 +199,11 @@ def exportOnly (out library : System.FilePath) (known : List System.FilePath)
         ocamlopt -c -lean-library {library} first."
     else
       throwError "module {m} needs the module {d}, which is not in the Lean \
-        library {library} ({unit}.deps is not there) nor compiled by \
+        library {library} ({unit}.lean-deps is not there) nor compiled by \
         ocamlopt in a directory given with -I. If it is a module of Lean's \
         libraries, make a library that has it, with -lean-make-library and \
         -lean-modules naming it or a module that imports it; if it is a \
         module of yours, compile it first and name its directory with -I."
-  writeDeps (out.withExtension "deps") used
+  writeDeps (out.withExtension "lean-deps") used
 
 end LcnfExport
