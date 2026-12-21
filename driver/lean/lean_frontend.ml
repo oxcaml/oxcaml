@@ -71,6 +71,12 @@ type error =
       record : string;
     }
   | Stale_unit of { unit : string; record : string; files : string list }
+  | Not_compiled_together of {
+      unit : string;
+      file : string;
+      dependency : string;
+      other_file : string;
+    }
   | From_export_without_make_library
   | No_files_for_deps
   | Not_a_lean_file of string
@@ -747,6 +753,63 @@ let compiled_unit_files compilers ~exported unit =
       raise
         (Error (Stale_unit { unit; record; files = [ cmi; cmx; object_file ] }))
 
+(* Fails unless the compiled units of an export were compiled against each
+   other. [compiled] is a list of each unit with the files that
+   [compiled_unit_files] returns for it. A [.cmx] file records the digest of
+   the interface and of the [.cmx] file of each unit that its compilation
+   read. A unit that is compiled again with other options, after a unit that
+   depends on it, has another [.cmx] file, and the archiver would reject the
+   two files once they are in the library. *)
+let check_compiled_together compilers compiled =
+  let name import = Compilation_unit.Name.to_string (Import_info.name import) in
+  let digest_of imports unit =
+    Option.bind
+      (List.find_opt (fun import -> String.equal (name import) unit) imports)
+      Import_info.crc
+  in
+  let units =
+    List.map
+      (fun (unit, files) ->
+        let file = List.assoc compilers.obj_ext files in
+        let (info : Cmx_format.unit_infos), digest =
+          Compilenv.read_unit_info file
+        in
+        (unit, file, info, digest))
+      compiled
+  in
+  (* For each unit, its [.cmx] file, the digest of its interface, which the
+     unit itself imports, and the digest of the [.cmx] file. *)
+  let digests = Hashtbl.create 64 in
+  List.iter
+    (fun (unit, file, (info : Cmx_format.unit_infos), digest) ->
+      Hashtbl.replace digests unit
+        (file, digest_of info.ui_imports_cmi unit, Some digest))
+    units;
+  List.iter
+    (fun (unit, file, (info : Cmx_format.unit_infos), _) ->
+      let check imports digest_of_dependency =
+        List.iter
+          (fun import ->
+            let dependency = name import in
+            match
+              (Hashtbl.find_opt digests dependency, Import_info.crc import)
+            with
+            | Some ((other_file, _, _) as found), Some recorded
+              when not (String.equal dependency unit) -> (
+                match digest_of_dependency found with
+                | Some digest when not (String.equal digest recorded) ->
+                    raise
+                      (Error
+                         (Not_compiled_together
+                            { unit; file; dependency; other_file }))
+                | Some _ | None -> ())
+            | Some _, (Some _ | None) | None, (Some _ | None) -> ())
+          imports
+      in
+      check info.ui_imports_cmi (fun (_, interface, _) -> interface);
+      check info.ui_imports_cmx (fun (_, _, implementation) -> implementation))
+    units
+
 let make_library_from_export compilers ~exported dir =
   let option = "-lean-make-library" in
   check_new_library ~option dir;
@@ -755,13 +818,15 @@ let make_library_from_export compilers ~exported dir =
     ~export:(Lean_command.export_directory ())
     ~lean:true;
   try
-    (* Every unit is checked before anything is written. *)
+    (* The record of each unit, and the versions of the units against which
+       each unit was compiled, are checked before anything is written. *)
     Compmisc.init_path ();
     let compiled =
       List.map
         (fun unit -> (unit, compiled_unit_files compilers ~exported unit))
         units
     in
+    check_compiled_together compilers compiled;
     Lean_directory.claim_directory dir;
     Lean_directory.copy_export ~exported ~dir units;
     List.iter
@@ -1058,6 +1123,12 @@ let report_error_doc ppf = function
         "The files %s of the unit %s are not the files that its compilation \
          wrote, according to its record %s: compile the unit again."
         (String.concat ", " files) unit record
+  | Not_compiled_together { unit; file; dependency; other_file } ->
+      Format_doc.fprintf ppf
+        "The unit %s (%s) was compiled against a version of the unit %s other \
+         than %s. A unit is compiled after the units on which it depends: \
+         compile %s again."
+        unit file dependency other_file unit
   | From_export_without_make_library ->
       Format_doc.fprintf ppf
         "-lean-from-export only applies with -lean-make-library, which then \

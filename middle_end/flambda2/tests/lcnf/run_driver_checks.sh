@@ -2578,8 +2578,9 @@ check_library_units() {
 # has, with the same units in its archive, in the same order. A program
 # compiled against either library prints what Lean prints. The command fails,
 # and writes nothing, if a unit is not compiled, if its files are not those
-# that its compilation wrote, if it was compiled from another export, or if
-# the export was changed after it was made.
+# that its compilation wrote, if it was compiled from another export, if it
+# was compiled against other files of a unit than those found, or if the
+# export was changed after it was made.
 check_library_from_export() {
   local from=(-lean "$lean" -lean-from-export checks_lean_export)
   local unit lower extension library use output expected
@@ -2663,6 +2664,14 @@ END
   echo >> fromstale/Init__Core.o
   fails_with "are not the files that its compilation wrote" \
     "${ocamlopt[@]}" -lean-make-library fromexport "${from[@]}" -I fromstale
+  # A unit that was compiled again, with other options, after the units
+  # that depend on it.
+  rm -rf frommixed
+  cp -R steps/obj frommixed
+  compile_in . -c -opaque -lean-library-unit \
+    -o frommixed/Init__Prelude.cmx checks_lean_export/Init__Prelude.lcnf
+  fails_with "was compiled against a version of the unit Init__Prelude" \
+    "${ocamlopt[@]}" -lean-make-library fromexport "${from[@]}" -I frommixed
   # A unit compiled from another export.
   cp -R checks_lean_export fromother
   echo >> fromother/Init__Core.lcnf

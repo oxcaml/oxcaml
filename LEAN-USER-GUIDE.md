@@ -807,9 +807,12 @@ ocamlopt -lean-make-library lean_lib -lean-from-export lean_export -I obj
   other than those of the command. It fails then if a file of a unit is
   not found, if the record of a unit shows that the unit was compiled
   from other files than those of `E`, or if the compiled files found are
-  not those that the record identifies. Each of these errors names the
-  unit. An option or a mode that is rejected for a Lean file is rejected
-  too.
+  not those that the record identifies. It fails then if a unit was
+  compiled against other files of a unit than those found, as happens
+  when a unit is compiled again with other options after the units that
+  depend on it. Each of these errors names the unit. An option or a mode
+  that is rejected for a Lean file is rejected too. If the command fails
+  later, remove `L` before running it again.
 
 The library is used as a library made by one command is. The `.cmi`,
 `.cmx` and `.o` files of the two libraries differ, because the files that

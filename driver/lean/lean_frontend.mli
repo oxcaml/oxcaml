@@ -81,6 +81,12 @@ type error =
       record : string;
     }
   | Stale_unit of { unit : string; record : string; files : string list }
+  | Not_compiled_together of {
+      unit : string;
+      file : string;
+      dependency : string;
+      other_file : string;
+    }
   | From_export_without_make_library
   | No_files_for_deps
   | Not_a_lean_file of string
@@ -216,9 +222,10 @@ val make_library_from_export : compilers -> exported:string -> string -> unit
     the units. The compiled files and the record of each unit are found in the
     load path. The function fails, before it writes anything, unless the record
     of every unit shows that the files found are those that were compiled from
-    this export. It also fails then if the export was made by another version of
-    the compiler, of the runtime, of the exporter or of Lean. [dir] must either
-    not exist or be empty. *)
+    this export, and each unit was compiled against the files found for the
+    units on which it depends. It also fails then if the export was made by
+    another version of the compiler, of the runtime, of the exporter or of Lean.
+    [dir] must either not exist or be empty. *)
 
 val print_dependencies : string list -> unit
 (** Prints the Lean modules imported by each of the given [.lean] files, for
