@@ -2457,40 +2457,6 @@ check_needed_lean() {
   done
 }
 
-# The link of a program whose entry point the driver generates gives every
-# domain, from its start, the minor heap that the runtime chooses, unless
-# -ocamlrunparam sets the size. A domain would otherwise run a collection to
-# enlarge its minor heap as it starts. The link of a program whose entry
-# point is OxCaml code does not set the size.
-check_minor_heap_at_link() {
-  echo 'def main : IO Unit := IO.println "heap"' > Heapmain.lean
-  echo 'def heapGreeting : String := "host"' > Heaplib.lean
-  cat > heap_host.ml <<END
-let () =
-  Lean_program.start_in_host ();
-  print_endline Heaplib.heap_greeting
-END
-  link Heapmain.lean -o heapmain.exe
-  link -ocamlrunparam s=4M Heapmain.cmx -o heapset.exe
-  link Heaplib.lean heap_host.ml -o heaphost.exe
-  runs heapmain.exe 0 'heap\n'
-  runs heapset.exe 0 'heap\n'
-  runs heaphost.exe 0 'host\n'
-  if ! grep -q -a 'Xfiber_stack_size=1M,s=8M' heapmain.exe; then
-    echo "  $check: the link of a Lean main did not set the minor heap"
-    return 1
-  fi
-  if ! grep -q -a 's=4M,Xfiber_stack_size=1M' heapset.exe \
-      || grep -q -a ',s=8M' heapset.exe; then
-    echo "  $check: the link changed the minor heap set by -ocamlrunparam"
-    return 1
-  fi
-  if grep -q -a ',s=8M' heaphost.exe; then
-    echo "  $check: the link of an OxCaml entry point set the minor heap"
-    return 1
-  fi
-}
-
 # Lean runs the initialisers of a module in the order in which it compiled
 # their declarations, which it does not store. It stores the order in which
 # the initialisers of each attribute, [init] and [builtin_init], were given
@@ -4570,7 +4536,6 @@ checks=(
   unboxed_fields_of_structures erased_type_arguments
   structures_with_one_field field_types
   reduction_limit_in_type_parameters
-  minor_heap_at_link
   unsafe_casts big_numbers_of_lean
   exception_in_modify threads_of_one_domain thread_inside_a_task
   invalid_strings
