@@ -102,12 +102,45 @@ def mainRunsOnce : CoreM Bool := do
       | .const n .. => n == `main
       | _ => false
 
+/-- The stored closed terms whose computations a function `n` that the
+rerun lifted out of a declaration can have (see "Code that Lean merged" in
+Rerun.lean), or `none` if `n` is not such a function. The function has a
+name that Lean did not use, so Lean stored no closed terms under it. Its
+code is that of the stored functions of the declaration, with two
+computations kept apart, and Lean moved the constant subterms of that code
+into the closed terms of the declaration and of the functions that it lifted
+out of it. These are returned.
+
+A closed term that computes a constructor index, directly or through
+another closed term, is left out. The rerun keeps two computations apart
+because of such an index, and one closed term cannot have the types of
+both. -/
+def liftedClosedTerms (n : Name) : CoreM (Option (Array Name)) := do
+  let env ← getEnv
+  if env.contains n || (← getMonoDecl? n).isSome then return none
+  let source := Rerun.origin env (parentName n)
+  let some modIdx := env.getModuleIdxFor? source | return none
+  let stored := monoExt.getModuleIREntries env modIdx
+    ++ monoExt.getModuleEntries env modIdx
+  let mut names := #[]
+  for d in stored do
+    if !isClosedTerm env d.name || Rerun.origin env d.name != source then
+      continue
+    let reached ← withClosedTermsUsed #[d.name]
+    let hasIndex ← reached.toArray.anyM fun m => do
+      let some stored ← getMonoDecl? m | return false
+      return Rerun.hasIndex stored
+    if !hasIndex then names := names.push d.name
+  return some names
+
 /-- The mono declaration `d` with fresh variables, made to refer to the
 closed terms that Lean moved out of it (see `useClosedTerms`), and these
 closed terms, each with the computation that it replaces. The closed terms of
 a `main` that runs once (see `mainRunsOnce`) are left where the stored code
 of `main` has them, and the code stored for a closed term already refers to
-the closed terms that Lean moved out of it.
+the closed terms that Lean moved out of it. A function that the rerun
+lifted out of a declaration refers to the closed terms of that declaration
+(see `liftedClosedTerms`).
 
 With `check`, it is an error if a closed term that Lean created for `d` is
 not found in the stored code of `d`. A caller that reports no place for an
@@ -133,7 +166,8 @@ def useStoredClosedTerms (d : Decl .pure) (check : Bool := true) :
     -- account. The closed terms stored for the module determine the rest.
     let context := { baseName := d.name, sccDecls := #[d] }
     let own ← ownClosedTerms d.name
-    let certain ← withClosedTermsUsed own
+    let certain ←
+      withClosedTermsUsed ((← liftedClosedTerms d.name).getD own)
     let (value, uses) ← (d.value.mapCodeM useClosedTerms).run { certain }
       |>.run context |>.run' {}
     -- Lean computes each closed term that it created for the declaration
