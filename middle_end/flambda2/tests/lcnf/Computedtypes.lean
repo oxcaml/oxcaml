@@ -116,6 +116,31 @@ def constantIndex (n : Nat) : Nat :=
   let shape : Shape := (shapeStep 7).get
   shape.ctorIdx + n
 
+/-! The structure is an element of an array. The function of the library
+that maps an array treats it as an array of another type while it replaces
+the elements. -/
+
+def indices (steps : Array (Step shapes)) : Array Nat :=
+  steps.map fun s =>
+    let shape : Shape := s.out
+    shape.ctorIdx
+
+/-! The structure is an element of a list, in a function that Lean
+specialises. -/
+
+abbrev Steps := List (Step shapes)
+
+def countSquares (steps : Steps) : Nat :=
+  let squares := steps.filter fun s =>
+    let shape : Shape := s.out
+    decide (shape = .square)
+  squares.length
+
+def sumIndices (steps : List (Step shapes)) : Nat :=
+  steps.foldl (init := 0) fun sum s =>
+    let shape : Shape := s.out
+    sum * 4 + shape.ctorIdx
+
 /-! The structure is a field. -/
 
 structure Outer where
@@ -194,6 +219,9 @@ def main (args : List String) : IO Unit := do
   IO.println s!"get: {range.map fun i => getIndex ⟨i, shapeOf i⟩}"
   IO.println s!"first: {range.map fun i =>
     firstIndex [⟨i, shapeOf (i + 1)⟩] ⟨i, shapeOf i⟩}"
+  let steps : Steps := range.map fun i => ⟨i, shapeOf i⟩
+  IO.println s!"indices: {indices steps.toArray}"
+  IO.println s!"squares: {countSquares steps} {sumIndices steps}"
   IO.println s!"inner: {range.map fun i => innerIndex ⟨⟨i, shapeOf i⟩, 10⟩}"
   IO.println s!"pair: {range.map fun i => pairIndex (10, ⟨i, shapeOf i⟩)}"
   IO.println s!"holder: {range.map fun i => holderIndex ⟨i, shapeOf i⟩}"

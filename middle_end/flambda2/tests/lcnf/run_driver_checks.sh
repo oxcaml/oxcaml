@@ -3347,7 +3347,10 @@ check_failed_elaboration() {
 # A constructor index whose type the exporter cannot recover is rejected,
 # with a message that names the declaration and explains how to avoid the
 # problem. The type is first a type parameter determined only by an instance
-# argument, then a type that depends on a variable.
+# argument, then a type that depends on a variable, then a type computed
+# from a constant in a parameter of a lambda that Lean does not inline. In
+# the last program, Lean creates one function for two lambdas with the same
+# code, which receives values of two types.
 check_lost_ctoridx_type() {
   cat > Lostindex.lean <<'END'
 inductive Mixed where | none | one (n : Nat) | some
@@ -3378,6 +3381,34 @@ def idx (b : Bool) (x : Kind b) : Nat :=
 END
   fails_with "declaration idx: cannot compile a constructor index" \
     "${ocamlopt[@]}" "${flags[@]}" -c Lostvariable.lean
+  cat > Lostlambda.lean <<'END'
+inductive Mixed where | none | one (n : Nat) | some
+structure Proto where Out : Type
+def mixed : Proto := ⟨Mixed⟩
+structure Step (P : Proto) where
+  n : Nat
+  out : P.Out
+@[noinline] def apply (f : Step mixed → Nat) (s : Step mixed) : Nat := f s
+def idx (s : Step mixed) (k : Nat) : Nat :=
+  apply (fun t => let m : Mixed := t.out; m.ctorIdx + k) s
+END
+  fails_with "declaration idx._lam_0: cannot compile a constructor index" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Lostlambda.lean
+  cat > Lostshared.lean <<'END'
+inductive Mixed where | none | one (n : Nat) | some
+inductive Flag where | off | on
+@[noinline] def apply (f : Nat → Nat) : Nat := f 1
+def mixedIdx (x : Nat × Mixed) : Nat :=
+  match x.1 with
+  | 0 => 0
+  | n + 1 => apply fun k => x.2.ctorIdx + n + k
+def flagIdx (x : Nat × Flag) : Nat :=
+  match x.1 with
+  | 0 => 0
+  | n + 1 => apply fun k => x.2.ctorIdx + n + k
+END
+  fails_with "_lam_0: cannot compile a constructor index" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Lostshared.lean
 }
 
 # When the type is lost in a function of Lean's library that Lean specialised

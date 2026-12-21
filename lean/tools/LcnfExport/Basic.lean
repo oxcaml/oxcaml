@@ -38,9 +38,11 @@ open Lean Compiler LCNF
 namespace LcnfExport
 
 /-- The types of the arguments that the code passes for the parameters of a
-join point, at the jumps recorded so far: for each parameter, the type in the
-mono code and the type in the Lean program. A type is `none` if the jumps
-pass values of different types, or a value whose type is not known. -/
+join point or of a function, at the jumps or calls recorded so far: for each
+parameter, the type in the mono code and the type in the Lean program. A type
+is `none` if the jumps or calls pass values of different types, or a value
+whose type is not known. A call with fewer arguments than the function has
+parameters leaves the other parameters without types. -/
 abbrev ArgTypes := Array (Option Expr × Option Expr)
 
 structure State where
@@ -60,6 +62,12 @@ structure State where
   from the mono code when the types of the Lean program are consulted (see
   `addArgTypes`). -/
   jumps : Std.HashMap FVarId ArgTypes := {}
+  /-- The types of the arguments of the calls, in the declarations of the
+  module, of each function that Lean's compiler created for the module, or
+  `none` if they have not been recorded (see `recordCalls`). -/
+  calls : Option (NameMap ArgTypes) := none
+  /-- Whether `collect` records `calls`. -/
+  recordsCalls : Bool := false
   /-- The inductive types mentioned by the code printed so far. -/
   inductives : NameSet := {}
 

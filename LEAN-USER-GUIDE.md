@@ -855,12 +855,15 @@ annotation.
   and cannot be recovered. The type is recovered where it follows from
   the type of a parameter of the declaration or of the result of a call,
   including the type of a field that is computed from a constant, such as
-  the field `out : P.Out` of a `Step proto`. It is not recovered where it
-  depends on a variable, such as that of `x : Kind b` after a match on
-  `b`, or where it comes from a type parameter that only an instance
-  argument determines. The error message states the location. Compute the
-  index in a `@[noinline]` function whose parameter has the inductive
-  type.
+  the field `out : P.Out` of a `Step proto`. It is also recovered for such
+  a value that a lambda captures, or that a function receives which Lean
+  specialised for the declaration. It is not recovered where it depends on
+  a variable, such as that of `x : Kind b` after a match on `b`, for such
+  a field of a parameter of a lambda that Lean neither inlines nor
+  specialises, or where it comes from a type parameter that only an
+  instance argument determines. The error message states the location.
+  Compute the index in a `@[noinline]` function whose parameter has the
+  inductive type.
 - **Functions with more than 126 parameters** are rejected, with an error
   that names the function.
 - **A constructor with a scalar field can have at most 254 other fields.**

@@ -253,6 +253,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
   let mut used : NameSet := {}
   let mut inductives : NameSet := {}
   let mut knownConsts : NameMap Known := {}
+  let mut calls : Option (NameMap ArgTypes) := none
   let mut imported : Option (Std.HashSet Nat) := none
   while !closed.isEmpty || !todo.isEmpty || !pending.isEmpty do
     if closed.isEmpty && todo.isEmpty then
@@ -283,7 +284,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
     match d? with
     | some d =>
       let ((ds, once), state) ← inDecl modName d.name <|
-        (lower d).run { inductives, knownConsts }
+        (lower d).run { inductives, knownConsts, calls }
       let mut state := state
       let mut text := ""
       let mut refs := #[]
@@ -320,6 +321,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
         todo := todo ++ earlier ++ refs
       inductives := state.inductives
       knownConsts := state.knownConsts
+      calls := state.calls
     | none => h.putStr (Sexp.form "missing" #[.name n]).render
   -- An action is presented as a constant holding its (unit) result.
   for n in actions do

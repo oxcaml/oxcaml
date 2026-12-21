@@ -209,14 +209,18 @@ def Types.bindParams (types : Types) (ps : Array (Param .pure))
 for the same parameters: for each argument, its type in `types.mono` and its
 type in the Lean program. Two Lean types agree if they are definitionally
 equal, or differ only in universe levels: the mono code has none, so the
-levels of a type found from it are not all known (see `leanResultType?`). -/
+levels of a type found from it are not all known (see `leanResultType?`). If
+`closed` is set, the parameters are not in the scope of the variables of the
+arguments, so a Lean type that mentions a variable is unknown. -/
 def addArgTypes (types : Types) (args : Array (Arg .pure))
-    (earlier : Option ArgTypes) : CoreM ArgTypes := do
+    (earlier : Option ArgTypes) (closed := false) : CoreM ArgTypes := do
   let lctx := types.lean.getD {}
   let withoutLevels (type : Expr) := type.replaceLevel fun _ => some .zero
   let here : ArgTypes := args.map fun arg =>
     match arg with
-    | .fvar x => (types.mono[x]?, (lctx.find? x).map (·.type))
+    | .fvar x =>
+      let leanType := (lctx.find? x).map (·.type)
+      (types.mono[x]?, leanType.filter fun type => !(closed && type.hasFVar))
     | _ => (none, none)
   let some earlier := earlier | return here
   let mut both := #[]
@@ -483,6 +487,30 @@ partial def leanResultType? (types : Types) (value : LetValue .pure) :
     | _ => none
   return if result.hasAnyFVar unknown.contains then none else some result
 
+/-- Whether `n` is a function that Lean's compiler created for the module
+that contains it: a lambda that it lifted out of a declaration (`f._lam_N`,
+or `f._elam_N` before specialisation), a specialisation (`f._at_.g.spec_N`),
+or one of these without its unused parameters (`_redArg`). Such a name is
+not that of a constant of the program.
+
+No code outside the module calls such a function, except a copy of a call
+that Lean made by inlining a declaration of the module. Lean keeps its
+specialisations, and the lambdas whose code it shares, for the module that
+it is compiling. -/
+def isLocalFunction (env : Environment) (n : Name) : Bool :=
+  !env.contains n && created n.eraseMacroScopes
+where
+  created : Name → Bool
+    | .str p s =>
+      if s == "_redArg" then created p
+      else s.startsWith "_lam_" || s.startsWith "_elam_"
+        || (s.startsWith "spec_" && specialised p)
+    | _ => false
+  specialised : Name → Bool
+    | .str p s => s == "_at_" || specialised p
+    | .num p _ => specialised p
+    | .anonymous => false
+
 /-- Records information from the mono code that is no longer present in the
 lowered code. `types` contains the types of the variables in scope, and
 `known` the variables whose values are known. These include a Boolean in the
@@ -520,6 +548,11 @@ partial def collect (types : Types) (known : Std.HashMap FVarId Known)
           | none => pure none
         | _ => pure none
     let leanType ← leanResultType? types d.value
+    if let (true, .const f _ args) := ((← get).recordsCalls, d.value) then
+      if isLocalFunction (← getEnv) f then
+        let calls := (← get).calls.getD {}
+        let entry ← addArgTypes types args (calls.find? f) (closed := true)
+        modify fun s => { s with calls := some (calls.insert f entry) }
     let types ← types.bind d.fvarId d.binderName d.type leanType recovered
     collect types known k
   | .fun d k _ =>
@@ -556,12 +589,24 @@ partial def collect (types : Types) (known : Std.HashMap FVarId Known)
   | _ => return none
 
 /-- The types of the parameters of the declaration `d`, with their types in
-the Lean program where these are known. They are known for a declaration
-whose code is compiled from the definition of a constant: each parameter is a
-binder of the type of the constant (see `bindersOf?`). As a check of that
-correspondence, the types are only used if each gives, by Lean's
-conversions, the type that the parameter has in the mono code. -/
-def declTypes (d : Decl .pure) : CoreM Types := do
+the Lean program where these are known.
+
+They are known for a declaration whose code is compiled from the definition
+of a constant: each parameter is a binder of the type of the constant (see
+`bindersOf?`). As a check of that correspondence, the types are only used if
+Lean's conversions turn each into the type that the parameter has in the
+mono code.
+
+A parameter of a function that Lean's compiler created for the module has
+the type of the arguments of its calls, if all the calls recorded agree (see
+`recordCalls`). These are all the calls of the function (see
+`isLocalFunction`). The agreement of the calls is required because Lean
+uses one function for two lambdas that have the same mono code, and the same
+mono code can compute the constructor indices of two different types. -/
+def declTypes (d : Decl .pure) : M Types := do
+  if isLocalFunction (← getEnv) d.name then
+    let calls := ((← get).calls.bind (·.find? d.name)).getD #[]
+    return ← ({ lean := some {} } : Types).bindParams d.params calls
   let plain : Types :=
     { mono := d.params.foldl (fun mono p => mono.insert p.fvarId p.type) {},
       lean := some {} }
@@ -579,15 +624,53 @@ def declTypes (d : Decl .pure) : CoreM Types := do
     types ← types.bind p.fvarId p.binderName p.type leanType
   return types
 
+/-- Records, in `calls`, the types of the arguments of the calls of the
+functions that Lean's compiler created for the module (see
+`isLocalFunction`), in all the declarations `names` of the module. The types
+of the arguments in the code of such a function depend on the types of its
+own parameters, so its code is examined once a call of it has been recorded,
+and again until no type changes. A type only changes to `none`. The code of
+a function that no declaration calls is never run, and is not examined.
+Neither is a computation that Lean's compiler moved out of a declaration,
+whose calls are copies of calls in the code stored for that declaration. -/
+def recordCalls (names : Array Name) : M Unit := do
+  let env ← getEnv
+  let examine (n : Name) : M Unit := do
+    let some d ← getMonoDecl? n | return
+    let .code c := d.value | return
+    if d.params.isEmpty && !env.contains n then return
+    -- The variables of a stored declaration are not distinct from those of
+    -- another declaration, so only `calls` is kept of the state.
+    let act : M Unit := do discard <| collect (← declTypes d) {} c
+    let (_, state) ← act.run { calls := (← get).calls, recordsCalls := true }
+    modify fun s => { s with calls := state.calls }
+  modify fun s => { s with calls := some {} }
+  let (created, others) := names.partition (isLocalFunction env)
+  others.forM examine
+  repeat
+    let before := ((← get).calls.getD {}).toList
+    for n in created do
+      if ((← get).calls.getD {}).contains n then examine n
+    if ((← get).calls.getD {}).toList == before then break
+
 /-- Records the information of `collect` for the code `c` of the declaration
-`d`. The types of the Lean program are consulted only if the mono types
-leave a constructor index without its type. A declaration for which they
-suffice is therefore exported from them alone. -/
+`d`. The types of the Lean program, and for a function that Lean's compiler
+created the types of the arguments of its calls, are consulted only if the
+mono types leave a constructor index without its type. A declaration for
+which they suffice is therefore exported from them alone. -/
 def collectDecl (d : Decl .pure) (c : Code .pure) : M (Option Known) := do
   let mono := d.params.foldl (fun mono p => mono.insert p.fvarId p.type) {}
   let result ← collect { mono } {} c
   let isLost := (← get).ctorIdxTypes.fold (init := false) fun isLost _ type =>
     isLost || type == ``lcAny
-  if isLost then collect (← declTypes d) {} c else return result
+  if !isLost then return result
+  let env ← getEnv
+  if isLocalFunction env d.name && (← get).calls.isNone then
+    if let some modIdx := env.getModuleIdxFor? d.name then
+      let decls := monoExt.getModuleIREntries env modIdx
+        ++ monoExt.getModuleEntries env modIdx
+      let names : NameSet := decls.foldl (·.insert ·.name) {}
+      recordCalls names.toArray
+  collect (← declTypes d) {} c
 
 end LcnfExport
