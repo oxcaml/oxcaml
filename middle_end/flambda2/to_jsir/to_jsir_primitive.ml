@@ -1018,8 +1018,7 @@ let ternary_exn ~env ~res (f : Flambda_primitive.ternary_primitive) x y z =
   | Atomic_exchange (offset_units, _, _) ->
     atomic_field ~env ~res offset_units "caml_atomic_exchange_field" ~base:x
       ~offset:y [z]
-  | Write_offset (_, kind, _) ->
-    write_offset ~env ~res ~kind ~base:x ~offset:y z
+  | Write_offset (_, kind) -> write_offset ~env ~res ~kind ~base:x ~offset:y z
 
 let quaternary_exn ~env ~res (f : Flambda_primitive.quaternary_primitive) w x y
     z =
