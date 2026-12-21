@@ -172,6 +172,38 @@ def closedTermTypes (decls : Array (Decl .pure)) :
           types"
   return types
 
+/-!
+## Attributes added after a declaration
+
+Lean compiles a declaration in the environment of that moment, and stores
+the code. The exporter reads the environment of the end of the module,
+which also has the attributes that later `attribute` commands added. The
+function of Lean that writes the C code of a module (`emitC`) reads that
+final environment too, for a few attributes. The exporter uses the stored
+code where `emitC` does, and the final environment where `emitC` does.
+
+- `[init]` and `[builtin_init]`: `emitC` reads the final environment. It
+  runs the initialiser of a constant, and not the stored code of the
+  constant. The exporter does the same (`ToSexp.decl`, `runsStoredCode`).
+  `emitC` runs the initialisers in the order in which Lean compiled their
+  declarations, which Lean does not store: see InitOrder.lean.
+- `[extern]`: `emitC` reads the final environment at each call, and calls
+  the external function. The exporter rejects a declaration that has
+  stored code and is marked `[extern]` (see `lower`). Calling the external
+  function instead would also change whether the declaration is a value of
+  the unit, how other units refer to it, and its boxed version.
+- `[export]`: `emitC` reads the final environment to name the C function.
+  The exporter reads it to find the declaration that an `[extern]`
+  declaration names (`exportedAs?`).
+- `[implemented_by]`, `[inline]`, `[noinline]`, `[macro_inline]`,
+  `[specialize]`, `[nospecialize]` and `[csimp]`: Lean reads these when it
+  compiles a declaration that refers to the marked one, and `emitC` does
+  not. The stored code has their effect, and the exporter uses it.
+- `[never_extract]`: Lean reads it when it moves closed terms out of a
+  declaration, and `emitC` does not. The closed terms stored for the
+  module have its effect: see `useClosedTerms`.
+-/
+
 /-- Whether the code that Lean stored for the declaration `n` computes the
 value of `n` in a program. An attribute added after a declaration (with the
 command `attribute`) does not change its stored code. Lean does not run the
@@ -200,9 +232,17 @@ The declaration is made to refer to the closed terms that Lean moved out of
 it (see `useStoredClosedTerms`). These are declarations of the module, which
 are lowered separately. A closed term that computes a constructor index must
 have the types that the computation gives its indices (see
-`closedTermTypes`). -/
+`closedTermTypes`).
+
+A declaration that was marked `[extern]` after Lean compiled it is rejected
+(see "Attributes added after a declaration"). -/
 def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
   let env ← getEnv
+  if d.value matches .code _ && isExtern env d.name then
+    throwError "the attribute [extern] was added after the declaration. \
+      Lean calls the external function, but it stored the code of the \
+      declaration, which a program compiled here would run. Give the \
+      attribute in the declaration."
   let isClosed := isClosedTerm env d.name
   let (d, replaced) ← useStoredClosedTerms d
   for (name, computation) in replaced do

@@ -3241,6 +3241,20 @@ END
     "${ocamlopt[@]}" "${flags[@]}" -c Sameplace.lean
 }
 
+# Lean calls the external function of a declaration that an [attribute]
+# command marks [extern] after the declaration (Lean prints -3.250000). It
+# stored the code of the declaration, which is not what it runs, so the
+# declaration is rejected.
+check_attributes_added_later() {
+  cat > Lateextern.lean <<'END'
+@[noinline] opaque transform (x : Float) : Float := x
+attribute [extern "lean_float_negate"] transform
+def main : IO Unit := IO.println (transform 3.25)
+END
+  fails_with "declaration transform: the attribute [extern] was added after" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Lateextern.lean
+}
+
 # A module imported with [meta import] is needed only to compile the
 # importing module. A program built from the importing module does not
 # contain the imported one and does not run its initialisers, as in Lean
@@ -4386,8 +4400,8 @@ checks=(
   descriptors_across_domains spawn_after_failed_flush polling_cost
   last_line_without_newline opening_cost nonblocking_standard_input
   host_sigpipe cache_repairs root_paths unsupported_modes link_lookup
-  macro_initialisers initialiser_order meta_imports runtime_exports
-  unit_names
+  macro_initialisers initialiser_order attributes_added_later meta_imports
+  runtime_exports unit_names
   export_runs_nothing module_files lookalike_interface missing_record
   library_duplicates undeclared_companions search_scope
   outputs_outside_library unit_versions failed_elaboration untyped_ctoridx
