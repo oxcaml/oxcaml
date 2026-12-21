@@ -33,31 +33,8 @@
     must act on, if there is one. The scheduler applies these functions
     atomically. ['a] is the type of the items that the pool runs. *)
 
-(** A queue of items. *)
-type 'a queue = private
-  { front : 'a list;  (** The items that leave first, in that order. *)
-    back : 'a list  (** The other items, the most recently added first. *)
-  }
-
 (** The state of the scheduler. *)
-type 'a t = private
-  { queues : 'a queue list;  (** By priority, the highest first. *)
-    queued : int;
-    workers : int;  (** The domains of the pool. *)
-    idle : int;  (** Those not running a task. *)
-    blocked : int;
-        (** Workers asleep inside a task that could not be suspended. *)
-    dedicated_domains : int;  (** The domains created for dedicated tasks. *)
-    dedicated_running : int;  (** Those whose task is not asleep in a wait. *)
-    delayed : 'a queue;
-        (** Dedicated tasks that the first of those domains to finish its task
-            will run. *)
-    worker_limit : int;
-        (** The pool creates no more domains than this. The limit is lowered
-            when a domain cannot be created, and restored later
-            ([allow_spawns]). *)
-    shutting_down : bool
-  }
+type 'a t : immutable_data with 'a
 
 (** The highest priority that selects a queue of the pool. The priorities of the
     queues are 0 to [max_priority], as in Lean. *)
@@ -92,6 +69,22 @@ val dedicated_limit : int
 
 (** The state of a scheduler with no domain and nothing to run. *)
 val create : unit -> 'a t
+
+(** The number of items queued. *)
+val queued : 'a t -> int
+
+(** The number of domains of the pool. *)
+val workers : 'a t -> int
+
+(** The number of dedicated domains whose task is not asleep in a wait. *)
+val dedicated_running : 'a t -> int
+
+(** The pool creates no more domains than this. The limit is lowered when a
+    domain cannot be created, and restored later ([allow_spawns]). *)
+val worker_limit : 'a t -> int
+
+(** Whether [shut_down] has been called. *)
+val shutting_down : 'a t -> bool
 
 (** The number of workers running a task. *)
 val running : 'a t -> int

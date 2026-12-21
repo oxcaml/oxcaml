@@ -25,20 +25,24 @@
  * under the License.                                                         *
  ******************************************************************************)
 
+(** A queue of items. *)
 type 'a queue =
-  { front : 'a list;
-    back : 'a list
+  { front : 'a list;  (** The items that leave first, in that order. *)
+    back : 'a list  (** The other items, the most recently added first. *)
   }
 
 type 'a t =
-  { queues : 'a queue list;
+  { queues : 'a queue list;  (** By priority, the highest first. *)
     queued : int;
-    workers : int;
-    idle : int;
+    workers : int;  (** The domains of the pool. *)
+    idle : int;  (** Those not running a task. *)
     blocked : int;
-    dedicated_domains : int;
-    dedicated_running : int;
+        (** Workers asleep inside a task that could not be suspended. *)
+    dedicated_domains : int;  (** The domains created for dedicated tasks. *)
+    dedicated_running : int;  (** Those whose task is not asleep in a wait. *)
     delayed : 'a queue;
+        (** Dedicated tasks that the first of those domains to finish its task
+            will run. *)
     worker_limit : int;
     shutting_down : bool
   }
@@ -111,6 +115,16 @@ let create () =
     worker_limit = hard_worker_limit;
     shutting_down = false
   }
+
+let queued s = s.queued
+
+let workers s = s.workers
+
+let dedicated_running s = s.dedicated_running
+
+let worker_limit s = s.worker_limit
+
+let shutting_down s = s.shutting_down
 
 let running s = s.workers - s.idle - s.blocked
 

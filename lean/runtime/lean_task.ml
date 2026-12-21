@@ -428,7 +428,8 @@ let check_canceled () =
   match Context.current () with
   | None -> false
   | Some cell ->
-    Atomic.Loc.get [%atomic.loc cell.canceled] || (Pool.state ()).shutting_down
+    Atomic.Loc.get [%atomic.loc cell.canceled]
+    || Scheduler.shutting_down (Pool.state ())
 
 (* No dropped promise is resolved here, as Lean code may hold a lock of the
    runtime (see [finalize]). *)
@@ -535,7 +536,9 @@ let[@inline never] promise_result (promise : 'a promise) : 'a option t =
 let finalize () =
   let s = Pool.state () in
   let has_work =
-    s.workers > 0 || s.dedicated_running > 0 || s.queued > 0
+    Scheduler.workers s > 0
+    || Scheduler.dedicated_running s > 0
+    || Scheduler.queued s > 0
     || (not (List.is_empty (Atomic.get sleepers)))
     || Atomic.get Dropped.unresolved > 0
   in

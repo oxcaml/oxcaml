@@ -171,7 +171,7 @@ let settled () =
   let s = Atomic.get scheduler in
   let outside = Atomic.get outside_waiting > 0 in
   if Scheduler.quiet s && outside then Atomic.incr quiet_epoch;
-  if s.shutting_down || (Scheduler.quiet s && outside)
+  if Scheduler.shutting_down s || (Scheduler.quiet s && outside)
   then Sleep.wake_waiters ()
 
 (** As [Context.without_streams], for starting [cell] on the stack of this
@@ -239,7 +239,7 @@ let last_failed_spawn = Atomic.make 0
     becomes available when a dedicated task finishes, for example. *)
 let allow_spawns () =
   if
-    (Atomic.get scheduler).worker_limit < Scheduler.hard_worker_limit
+    Scheduler.worker_limit (Atomic.get scheduler) < Scheduler.hard_worker_limit
     && Backoff.now () - Atomic.get last_failed_spawn >= Backoff.first_wait
   then change Scheduler.allow_spawns
 
@@ -424,7 +424,7 @@ and work ~wait =
            only add one at a poll, and there is no poll between here and the
            wait. *)
         if
-          (s.queued = 0
+          (Scheduler.queued s = 0
           || Scheduler.at_capacity s ~resolving:(Atomic.get Dropped.resolving))
           && Sleep.collections () = seen
           && not (Dropped.has_dropped ())
@@ -450,7 +450,7 @@ and drain_dropped () =
       allow_spawns ();
       call_worker
         (update (fun s ->
-             Scheduler.call_worker s ~pending:s.queued
+             Scheduler.call_worker s ~pending:(Scheduler.queued s)
                ~resolving:(Atomic.get Dropped.resolving))));
     let none = Done (carry (to_value None)) in
     let resolved =
@@ -530,7 +530,8 @@ and handler ~priority : (unit, unit) Effect.Deep.handler =
                  first, regardless of their priority. The task being waited for
                  may be one of them, with a lower priority. *)
               let suspended = Context.suspended continuation ~priority:0 in
-              if (Atomic.get scheduler).queued = 0 then Backoff.pause ();
+              if Scheduler.queued (Atomic.get scheduler) = 0
+              then Backoff.pause ();
               enqueue (Resume suspended) ~first:false)
         | _ -> None)
   }
