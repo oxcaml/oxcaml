@@ -107,12 +107,14 @@ def closedTermOf? (decl : LetDecl .pure) :
 
 /-- The closed terms that Lean's `extractClosed` pass created for the
 declaration `n`, and stored. The pass numbers the closed terms of a
-declaration from 0, and names each after the declaration. -/
+declaration from 0, and names each after the declaration. A declaration of
+the program with such a name is not a closed term (see `isClosedTerm`). -/
 def ownClosedTerms (n : Name) : CoreM (Array Name) := do
+  let env ← getEnv
   let mut names := #[]
   repeat
     let name := n ++ Name.mkSimple s!"{closedTermPrefix}{names.size}"
-    if (← getMonoDecl? name).isNone then break
+    if !isClosedTerm env name || (← getMonoDecl? name).isNone then break
     names := names.push name
   return names
 

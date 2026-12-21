@@ -107,8 +107,13 @@ closed terms that Lean moved out of it (see `useClosedTerms`), and these
 closed terms, each with the computation that it replaces. The closed terms of
 a `main` that runs once (see `mainRunsOnce`) are left where the stored code
 of `main` has them, and the code stored for a closed term already refers to
-the closed terms that Lean moved out of it. -/
-def useStoredClosedTerms (d : Decl .pure) :
+the closed terms that Lean moved out of it.
+
+With `check`, it is an error if a closed term that Lean created for `d` is
+not found in the stored code of `d`. A caller that reports no place for an
+error does not ask for the check, which `lower` makes for every declaration
+that is exported. -/
+def useStoredClosedTerms (d : Decl .pure) (check : Bool := true) :
     CoreM (Decl .pure × Array (Name × Code .pure)) := do
   let env ← getEnv
   let extract : CompilerM (Decl .pure × Array (Name × Code .pure)) := do
@@ -140,8 +145,9 @@ def useStoredClosedTerms (d : Decl .pure) :
     let cached (name : Name) : CoreM Name := do
       let some { value := .code c, .. } ← getMonoDecl? name | return name
       return (getClosedTermName? env c.toExpr).getD name
-    if let some name ← own.findM? fun name =>
-        return !found.contains name && !found.contains (← cached name) then
+    let missing? ← if !check then pure none else own.findM? fun name =>
+      return !found.contains name && !found.contains (← cached name)
+    if let some name := missing? then
       let isStored ← match ← getMonoDecl? d.name, given.value with
         | some { value := .code stored, .. }, .code c =>
           pure ((withoutLevels c).toExpr == (withoutLevels stored).toExpr)
@@ -192,7 +198,7 @@ def closedTermTypes (decls : Array (Decl .pure)) :
   let mut types : NameMap (Except String (Decl .pure)) := {}
   for d in decls do
     if !Rerun.hasIndex d then continue
-    let (_, replaced) ← useStoredClosedTerms d
+    let (_, replaced) ← useStoredClosedTerms d (check := false)
     for (name, computation) in replaced do
       let some use ← closedTermUse name computation | continue
       let same :=
