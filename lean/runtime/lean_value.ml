@@ -35,3 +35,7 @@ external unsafe_from_obj : Obj.t -> t @@ portable = "%obj_magic"
 type unchecked = t
 
 external unchecked : t -> unchecked @@ portable = "%identity"
+
+type 'f unchecked_pure = 'f
+
+external unchecked_pure : 'f -> 'f unchecked_pure @@ portable = "%identity"

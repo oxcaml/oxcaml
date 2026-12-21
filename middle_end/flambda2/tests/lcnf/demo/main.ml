@@ -55,7 +55,10 @@ let () =
   let add4 = Demo.adder (nat 4) in
   Printf.printf "adder 4 38 = %d\n" (int (add4 (nat 38)));
   Printf.printf "twice succ 0 = %d\n"
-    (int (Demo.twice (fun x -> nat (int x + 1)) (nat 0)));
+    (int
+       (Demo.twice
+          (Lean_value.unchecked_pure (fun x -> nat (int x + 1)))
+          (nat 0)));
   Printf.printf "answer = %d\n" (int Demo.answer);
   Printf.printf "greeting = %s\n" Demo.greeting;
   Printf.printf "twiceIO 40 = %d\n" (int (Demo.twice_io (nat 40) ()));

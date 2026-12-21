@@ -53,3 +53,21 @@ type unchecked
     receives a value of another Lean type can read outside an array, crash or
     return a wrong result. *)
 external unchecked : t -> unchecked = "%identity"
+
+(** A function that OxCaml code passes to Lean code as a pure function, where
+    ['f] is the type of the function. The interface of a Lean module has this
+    type wherever OxCaml code supplies a function that is not an action of
+    [IO] or [ST]. Compiled Lean code relies on the function being pure, which
+    nothing checks. *)
+type 'f unchecked_pure
+
+(** A function, to be passed to Lean code as a pure function. The caller must
+    have established that the function returns the same result whenever it is
+    applied to the same arguments, and that it has no effect that the program
+    observes. An action of [IO] is not such a function, and neither is a
+    function that reads a mutable value that changes. Lean code can call the
+    function fewer or more times than its source does. It can also use a proof
+    about the result of one call for the result of another. With a function
+    that is not pure, it can then read outside an array, crash or return a
+    wrong result. *)
+external unchecked_pure : 'f -> 'f unchecked_pure = "%identity"

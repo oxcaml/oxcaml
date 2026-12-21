@@ -114,13 +114,15 @@ fails_with() {
 }
 
 # Prints the text of the error that the compiler reports for a use of an
-# interface: a value of another type than the one expected (type), or a
-# record field (field), a constructor (constructor) or a value (value) that
-# the interface does not have, or a value of a private type that OxCaml code
-# builds (private).
+# interface: a value of another type than the one expected (type), a
+# function where a pure function is expected (function), or a record field
+# (field), a constructor (constructor) or a value (value) that the interface
+# does not have, or a value of a private type that OxCaml code builds
+# (private).
 error_text() {
   case $1 in
     type) echo "but an expression was expected of type" ;;
+    function) echo "This expression should not be a function" ;;
     field) echo "Unbound record field" ;;
     constructor) echo "Unbound constructor" ;;
     value) echo "Unbound value" ;;
@@ -574,7 +576,9 @@ let () =
   (match read with
    | Ok n -> print_endline (show n)
    | Error _ -> print_endline "error");
-  print_endline (String.concat " " (T.map_list () () show [nat 6; nat 7]));
+  print_endline
+    (String.concat " "
+       (T.map_list () () (Lean_value.unchecked_pure show) [nat 6; nat 7]));
   Printf.printf "%b\n" (T.tagged_same () first (T.tagged () (nat 1)))
 END
   compile -c Typevars.lean
@@ -894,7 +898,9 @@ let () =
   print_endline (I.dyn_show I.number);
   print_endline (I.sealed_name (I.sealed_of_nat (nat 7)));
   print_endline (String.concat " " (List.map show (I.chain_weights I.chain)));
-  print_endline (show (I.counted_size () String.equal ["a"; "b"]));
+  print_endline
+    (show
+       (I.counted_size () (Lean_value.unchecked_pure String.equal) ["a"; "b"]));
   print_endline I.choose_two;
   print_endline (show (I.point_sum { I.x = nat 1; y = nat 2 }));
   print_endline (show (I.named_pred { I.named with name = "other" }))
@@ -1150,6 +1156,8 @@ structure Handler (α : Type) where
 
 def handler : Handler (Fin 3) := ⟨pick, "pick"⟩
 
+def upper (name : String) : Handler String := ⟨String.toUpper, name⟩
+
 def Handler.apply {α : Type} (h : Handler α) (x : α) : String := h.run x
 
 structure Wrapper (α : Type) where
@@ -1176,6 +1184,8 @@ let nat = Lean_types.Nat.of_int
 let ok = function Ok x -> x | Error _ -> failwith "error"
 
 let cell = ok (U.small_ref ())
+
+let pure = Lean_value.unchecked_pure
 END
   cat unchecked_values.ml - > unchecked_client.ml <<'END'
 
@@ -1184,10 +1194,10 @@ let pass = Lean_value.unchecked
 let () =
   Lean_program.start ();
   print_endline (U.pick (pass U.small));
-  print_endline (U.pick_with (fun _ -> pass U.small));
-  print_endline (U.with_big (fun _ -> "big"));
+  print_endline (U.pick_with (pure (fun _ -> pass U.small)));
+  print_endline (U.with_big (pure (fun _ -> "big")));
   print_endline (U.picker (nat 1) (pass U.small));
-  print_endline (U.twice (fun pick -> pick (pass U.small)));
+  print_endline (U.twice (pure (fun pick -> pick (pass U.small))));
   print_endline (U.pick_all (List.map pass U.smalls));
   print_endline (U.pick_some (Some (pass U.small)));
   print_endline (U.pick_pair (pass U.small, nat 1));
@@ -1197,12 +1207,11 @@ let () =
           (List.map pass (Lean_types.Array.to_list U.small_array))));
   print_endline
     (ok (U.pick_io (fun () -> Result.map pass (U.small_io ())) ()));
-  print_endline (U.pick_thunk (U.map_thunk () () pass U.small_thunk));
+  print_endline (U.pick_thunk (U.map_thunk () () (pure pass) U.small_thunk));
   print_endline (U.named_pick (pass U.named_small));
   print_endline (U.named_get () { U.name = "own"; item = "item" });
   print_endline (ok (U.pick_ref (pass cell) ()));
-  print_endline
-    (U.handler_apply () { U.run = String.uppercase_ascii; name = "up" } "up");
+  print_endline (U.handler_apply () (U.upper "up") "up");
   print_endline (U.wrapper_pick (List.map pass U.wrapper))
 END
   compile -c Unchecked.lean
@@ -1217,10 +1226,10 @@ END
   done <<'END'
 U.pick U.big
 U.pick U.small
-U.pick_with (fun _ -> U.small)
-U.with_big U.pick
+U.pick_with (pure (fun _ -> U.small))
+U.with_big (pure U.pick)
 U.picker (nat 1) U.small
-U.twice (fun pick -> pick U.small)
+U.twice (pure (fun pick -> pick U.small))
 U.pick_all U.smalls
 U.pick_some (Some U.small)
 U.pick_pair (U.small, nat 1)
@@ -1243,10 +1252,9 @@ END
   done <<'END'
 val small : Lean_value.t
 val pick : Lean_value.unchecked -> string
-val pick_with : (Lean_types.Nat.t -> Lean_value.unchecked) -> string
-val with_big : (Lean_value.t -> string) -> string
+val with_big : (Lean_value.t -> string) Lean_value.unchecked_pure -> string
 val picker : Lean_types.Nat.t -> Lean_value.unchecked -> string
-val twice : ((Lean_value.unchecked -> string) -> string) -> string
+  ((Lean_value.unchecked -> string) -> string) Lean_value.unchecked_pure ->
 val smalls : Lean_value.t list
 val pick_all : Lean_value.unchecked list -> string
 val small_thunk : Lean_value.t Lean_types.Thunk.t
@@ -1362,8 +1370,9 @@ let () =
   Printf.printf "%d %d %d\n" (L.Int8.to_int S.i8) (L.Int16.to_int S.i16)
     (L.Int32.to_int S.i32);
   print_endline
-    (S.i8_apply (fun x ->
-         L.Int8.of_int (if L.Int8.to_int x = -3 then -128 else 1)));
+    (S.i8_apply
+       (Lean_value.unchecked_pure (fun x ->
+            L.Int8.of_int (if L.Int8.to_int x = -3 then -128 else 1))));
   print_endline (S.signed_show S.minus);
   print_endline
     (S.signed_show
@@ -1434,8 +1443,184 @@ S.sum_bytes S.wide
 S.sum_bytes (L.Array.of_list [1; 2])
 (S.u8_succ (L.Uint8.of_int 1) : int)
 (S.i8 : int)
-S.i8_apply (fun x -> x + 1)
+S.i8_apply (Lean_value.unchecked_pure (fun x -> x + 1))
 S.mk_signed (-1) (-1) (-1)
+END
+}
+
+# Compiled Lean code relies on a function being pure: it uses a proof about
+# the result of one call for the result of another. A function that OxCaml
+# code supplies, and that is not an action of [IO], therefore has the type
+# [Lean_value.unchecked_pure], and OxCaml code names the conversion to pass
+# one. Without it, an action of [IO] does not pass for a function, and
+# neither does an OxCaml function with a counter, which made the Lean code
+# read outside an array. An action that OxCaml code supplies and a function
+# that Lean code supplies are OxCaml functions. An action of [ST] for every
+# state is a pure function, since [runST] runs it as one. A type with a
+# field that is a pure function is private, and a declared type applied to
+# the type of a pure function is [Lean_value.t].
+check_pure_functions() {
+  local kind use line
+  cat > Purefns.lean <<'END'
+structure Stable where
+  query : Unit → String
+  checked : query () = "1"
+
+def check (query : Unit → String) : Option Stable :=
+  if h : query () = "1" then some ⟨query, h⟩ else none
+
+def version (s : Stable) : String := s.query ()
+
+initialize current : IO.Ref String ← IO.mkRef "1"
+
+def readVersion : BaseIO String := current.get
+
+def upgrade : BaseIO Unit := current.set "2"
+
+def gather (f : Nat → Nat) (xs : Array String) (n : Nat) : List String :=
+  if h : ∀ i, i < n → f i < xs.size then
+    (List.range n).attach.map fun ⟨i, hi⟩ =>
+      xs[f i]'(h i (List.mem_range.mp hi))
+  else []
+
+def names : Array String := #["a", "b", "c", "d"]
+
+def adder (n : Nat) : Nat → Nat := fun x => x + n
+
+def compose (f g : Nat → Nat) : Nat → Nat := f ∘ g
+
+def each (act : Nat → IO Unit) (n : Nat) : IO Unit := (List.range n).forM act
+
+def runTwice (act : ∀ σ, ST σ Nat) (xs : Array String) : String :=
+  if h : runST act < xs.size then xs[runST act] else "none"
+
+def withAdder (k : (Nat → Nat) → Nat) : Nat := k (adder 1)
+
+def fromIO (act : IO (Nat → Nat)) : IO Nat := do return (← act) 1
+
+def fns : List (Nat → Nat) := [adder 1, adder 2]
+
+def applyAll (fs : List (Nat → Nat)) (x : Nat) : List Nat := fs.map (· x)
+
+structure Handler where
+  run : Nat → Nat
+  name : String
+
+def handler : Handler := ⟨adder 5, "five"⟩
+
+def mkHandler (run : Nat → Nat) (name : String) : Handler := ⟨run, name⟩
+
+def Handler.apply (h : Handler) (x : Nat) : Nat := h.run x
+
+structure Hook where
+  act : Nat → IO Unit
+  name : String
+
+def Hook.fire (h : Hook) (n : Nat) : IO Unit := h.act n
+
+structure Named (α : Type) where
+  name : String
+  item : α
+
+def namedFn : Named (Nat → Nat) := ⟨"named", adder 1⟩
+
+def Named.apply (n : Named (Nat → Nat)) (x : Nat) : Nat := n.item x
+
+def fnRef : IO (IO.Ref (Nat → Nat)) := IO.mkRef (adder 1)
+
+def setRef {α : Type} (r : IO.Ref α) (x : α) : IO Unit := r.set x
+END
+  cat > purefns_values.ml <<'END'
+module P = Purefns
+
+let nat = Lean_types.Nat.of_int
+
+let int = Lean_types.Nat.to_int
+
+let ok = function Ok x -> x | Error _ -> failwith "error"
+
+let calls = ref 0
+
+let counter _ =
+  incr calls;
+  nat (if !calls <= 3 then 0 else 1_000_000)
+END
+  cat purefns_values.ml - > purefns_client.ml <<'END'
+
+let pure = Lean_value.unchecked_pure
+
+let () =
+  Lean_program.start ();
+  print_endline
+    (String.concat ","
+       (P.gather (pure (fun i -> nat (int i mod 4))) P.names (nat 6)));
+  (match P.check (pure (fun () -> "1")) with
+   | Some stable ->
+     P.upgrade ();
+     print_endline (P.version stable)
+   | None -> print_endline "none");
+  print_endline (P.read_version ());
+  Printf.printf "%d\n" (int (P.adder (nat 1) (nat 2)));
+  let double x = nat (2 * int x) in
+  Printf.printf "%d\n"
+    (int (P.compose (pure (P.adder (nat 1))) (pure double) (nat 5)));
+  let seen = ref 0 in
+  let add n () =
+    seen := !seen + int n;
+    Ok ()
+  in
+  ok (P.each add (nat 4) ());
+  Printf.printf "%d\n" !seen;
+  print_endline (P.run_twice (pure (fun () () -> nat 1)) P.names);
+  Printf.printf "%d\n" (int (P.with_adder (pure (fun add -> add (nat 41)))));
+  Printf.printf "%d\n"
+    (int (ok (P.from_io (fun () -> Ok (pure (P.adder (nat 2)))) ())));
+  print_endline
+    (String.concat ","
+       (List.map
+          (fun n -> string_of_int (int n))
+          (P.apply_all (List.map pure P.fns) (nat 10))));
+  Printf.printf "%s %d\n" P.handler.name (int (P.handler.run (nat 1)));
+  Printf.printf "%d\n"
+    (int (P.handler_apply (P.mk_handler (pure (fun x -> x)) "id") (nat 7)));
+  ok (P.hook_fire { P.act = add; name = "hook" } (nat 9) ());
+  Printf.printf "%d\n" !seen;
+  Printf.printf "%d\n"
+    (int (P.named_apply (Lean_value.unchecked P.named_fn) (nat 1)))
+END
+  compile -c Purefns.lean
+  link Purefns.cmx purefns_client.ml -o purefns.exe
+  runs purefns.exe 0 \
+    'a,b,c,d,a,b\n1\n2\n3\n11\n6\nb\n42\n3\n11,12\nfive 6\n7\n15\n2\n'
+  while IFS='|' read -r kind use; do
+    { cat purefns_values.ml; echo "let _ = $use"; } > purefns_ill_typed.ml
+    fails_with "$(error_text "$kind")" \
+      "${ocamlopt[@]}" "${flags[@]}" -c purefns_ill_typed.ml
+  done <<'END'
+type|P.check P.read_version
+type|P.gather counter P.names (nat 3)
+type|P.compose (P.adder (nat 1)) (P.adder (nat 2))
+function|P.run_twice (fun () -> counter) P.names
+function|P.with_adder (fun add -> add (nat 1))
+type|P.from_io (fun () -> Ok (P.adder (nat 2)))
+type|P.apply_all P.fns (nat 1)
+type|P.mk_handler counter "counter"
+private|P.handler_apply { P.run = counter; name = "counter" } (nat 1)
+type|P.named_apply { P.name = "counter"; item = counter } (nat 1)
+type|P.named_apply P.named_fn (nat 1)
+type|P.set_ref () (ok (P.fn_ref ())) counter
+END
+  while IFS= read -r line; do
+    if ! grep -q -x -F -e "$line" ../_lean/Purefns.mli; then
+      echo "  $check: ../_lean/Purefns.mli does not have the line: $line"
+      return 1
+    fi
+  done <<'END'
+val check : (unit -> string) Lean_value.unchecked_pure -> stable option
+val read_version : unit -> string
+val adder : Lean_types.Nat.t -> Lean_types.Nat.t -> Lean_types.Nat.t
+type handler = private {
+val named_fn : Lean_value.t
 END
 }
 
@@ -5267,7 +5452,7 @@ checks=(
   type_variables distinct_names
   primitives_of_earlier_files main_not_last value_parameters
   types_with_invariants proof_parameters small_unboxed_fields
-  unchecked_values small_integers
+  unchecked_values small_integers pure_functions
   library_units_kept files_beside_outputs for_pack quoted_module_in_archive
   compiler_in_version_record options_of_generated_files common_mistakes
   options_that_do_not_apply backend_flags_of_command_line lcnf_without_runtime

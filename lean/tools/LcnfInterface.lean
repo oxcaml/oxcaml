@@ -66,6 +66,14 @@ supplies the value. Where OxCaml code supplies it, the type is
 `Lean_value.unchecked`, of which OxCaml code only obtains a value by an
 explicit conversion (see `Ty.print` and `Ty.settle`).
 
+Compiled Lean code relies in the same way on a function being pure. It may
+call the function once where the source calls it twice, and it uses a proof
+about the result of one call for the result of another. An OxCaml function
+can have effects, and an action of `IO` is an OxCaml function too. A
+function that OxCaml code supplies, and that is not an action, therefore
+has the type `Lean_value.unchecked_pure`, which also requires an explicit
+conversion. A type that has a field of such a type is private.
+
 The choices made here also determine the shape of the unit. The declarations
 that have values in the interface are the roots of the unit. The units whose
 types the interface names are among the dependencies of the unit. The type of
@@ -136,6 +144,24 @@ inductive Ty where
 
 def paren (b : Bool) (s : String) : String := if b then s!"({s})" else s
 
+/-- The parameter types and the result type of a function type. -/
+def Ty.spine : Ty → List Ty
+  | .arrow a b => a :: b.spine
+  | ty => [ty]
+
+/-- The parameters and the result of an action of `IO` or `ST`, or of a
+function that returns one once it has its parameters, as `α → IO β` does.
+The parameters are those that precede the token of the state. A function
+type that is not of this form is the type of a pure function. So is a
+function type that takes a type, such as `∀ σ, ST σ α`: `runST` runs such
+an action as a pure computation. -/
+def Ty.action? : Ty → Option (List Ty × Ty)
+  | .arrow .erased _ => none
+  | .arrow .void value => some ([], value)
+  | .arrow dom cod =>
+    cod.action?.map fun (params, value) => (dom :: params, value)
+  | _ => none
+
 /-- `prec` is 0 where an arrow may appear, 1 where a tuple may appear, and 2
 otherwise.
 
@@ -146,8 +172,11 @@ the function supplies its result, and the other side supplies its argument.
 The parts of a tuple, a list, an option, an array, a thunk, a task and a
 result of `IO` are supplied as the whole is. A value that has no OxCaml
 type is a `Lean_value.t` where Lean code supplies it, and a
-`Lean_value.unchecked` where OxCaml code does. The argument of a declared
-type never contains either (see `Ty.settle`). -/
+`Lean_value.unchecked` where OxCaml code does. A pure function that OxCaml
+code supplies is a `Lean_value.unchecked_pure` (see `Ty.action?`). An
+action that OxCaml code supplies, and any function that Lean code supplies,
+is an OxCaml function. The argument of a declared type never contains a
+`Lean_value.t` or the type of a pure function (see `Ty.settle`). -/
 partial def Ty.print (prec : Nat) (supplied : Bool := false) : Ty → String
   | .var n => "'" ++ n
   | .con n [] | .declared n [] => n
@@ -157,8 +186,13 @@ partial def Ty.print (prec : Nat) (supplied : Bool := false) : Ty → String
   | .unboxedFloat => "float#"
   | .result ok error =>
     s!"({ok.print 0 supplied}, {error.print 0 supplied}) result"
-  | .arrow a b =>
-    paren (prec > 0) s!"{a.print 1 !supplied} -> {b.print 0 supplied}"
+  | ty@(.arrow a b) =>
+    if supplied && ty.action?.isNone then
+      let spine := ty.spine
+      let parts :=
+        spine.mapIdx fun i ty => ty.print 1 (i + 1 == spine.length)
+      s!"({" -> ".intercalate parts}) Lean_value.unchecked_pure"
+    else paren (prec > 0) s!"{a.print 1 !supplied} -> {b.print 0 supplied}"
   | .tuple ts =>
     paren (prec > 1) (" * ".intercalate (ts.map (·.print 2 supplied)))
   | .erased | .proof | .void => "unit"
@@ -180,6 +214,17 @@ partial def Ty.hasVar (v : String) : Ty → Bool
   | .arrow a b | .result a b => a.hasVar v || b.hasVar v
   | .unboxedFloat | .erased | .proof | .void | .obj => false
 
+/-- Whether a type contains the type of a pure function (see
+`Ty.action?`). -/
+partial def Ty.hasPure : Ty → Bool
+  | ty@(.arrow ..) =>
+    match ty.action? with
+    | some (params, value) => params.any hasPure || value.hasPure
+    | none => true
+  | .con _ as | .declared _ as | .tuple as => as.any hasPure
+  | .result a b => a.hasPure || b.hasPure
+  | .var _ | .unboxedFloat | .erased | .proof | .void | .obj => false
+
 /-- `vars`, with the type variables that occur in a type. -/
 partial def Ty.addVars (vars : Std.HashSet String) : Ty → Std.HashSet String
   | .var v => vars.insert v
@@ -194,7 +239,7 @@ partial def Ty.without : Ty → StateM (Std.HashSet String) Ty
   | .con n as => return .con n (← as.mapM without)
   | .declared n as => do
     let as ← as.mapM without
-    unless as.any hasObj do return .declared n as
+    unless as.any fun a => a.hasObj || a.hasPure do return .declared n as
     modify fun lost => as.foldl addVars lost
     return .obj
   | .arrow a b => return .arrow (← a.without) (← b.without)
@@ -204,7 +249,7 @@ partial def Ty.without : Ty → StateM (Std.HashSet String) Ty
 
 /-- A type with `Lean_value.t` in place of the lost type variables, and in
 place of each application of a declared type to an argument that contains
-`Lean_value.t`.
+`Lean_value.t` or the type of a pure function.
 
 `Ty.print` decides from the position of a `Lean_value.t` whether Lean code
 or OxCaml code supplies its values. Inside the argument of a declared type
@@ -215,7 +260,8 @@ it would accept a `Fin 9` from OxCaml code. Printed as a reference to a
 `Lean_value.unchecked`, it would return to OxCaml code a value that every
 Lean function accepts. The application is therefore `Lean_value.t` as a
 whole. OxCaml code can then only pass it back, through the explicit
-conversion.
+conversion. The same holds for an `IO.Ref (Nat → Nat)`, to which OxCaml
+code could write a function that is not pure.
 
 The type variables that occur in a replaced application are lost in turn
 (see `lose`), so the replacement is repeated until no further variable is
@@ -753,10 +799,12 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
       match ← trivialEntry c info trivial with
       | some entry =>
         let ty ← apply entry
-        -- An abbreviation is expanded where one of its arguments contains
-        -- `Lean_value.t`. The application would otherwise be `Lean_value.t`
-        -- as a whole (see `Ty.settle`).
-        if kept && ty.hasObj then trivialTy trivial us args else return ty
+        if !kept then return ty
+        -- An abbreviation is expanded where its expansion contains
+        -- `Lean_value.t` or the type of a pure function, which are printed
+        -- according to their positions (see `Ty.print`).
+        let body ← trivialTy trivial us args
+        return if body.hasObj || body.hasPure then body else ty
       | none => lost
     else foreign
   | some none =>
@@ -956,11 +1004,14 @@ def declareTypes (modIdx : ModuleIdx) : TyM Unit := do
       match ← dataFields info entry with
       | none => pure lhs
       | some ctors =>
-        -- OxCaml code could store any number in a field of type `int#`. A
-        -- type that has such a field is therefore private: OxCaml code
-        -- reads its values, and only Lean code builds them.
-        let small := ctors.any fun (_, tys) => tys.any (·.isSmallScalar)
-        let lhs := if small then s!"{lhs} = private" else s!"{lhs} ="
+        -- OxCaml code could store any number in a field of type `int#`,
+        -- and a function that is not pure in a field whose type is that of
+        -- a pure function. A type that has such a field is therefore
+        -- private: OxCaml code reads its values, and only Lean code builds
+        -- them. Its fields are printed as Lean code supplies them.
+        let readOnly := ctors.any fun (_, tys) =>
+          tys.any fun ty => ty.isSmallScalar || ty.hasPure
+        let lhs := if readOnly then s!"{lhs} = private" else s!"{lhs} ="
         if isRecord env info ctors then
           pure s!"{lhs}{← recordBody info ctors[0]!.1 ctors[0]!.2}"
         else if ctors.isEmpty then pure s!"{lhs} |"
@@ -1062,11 +1113,6 @@ def mliComment (n : Name) : String :=
   let s := n.toString (escape := false)
   String.ofList (s.toList.map fun c =>
     if c == '"' || c == '*' || c == '{' then '?' else c)
-
-/-- The parameter types and the result type of a function type. -/
-def Ty.spine : Ty → List Ty
-  | .arrow a b => a :: b.spine
-  | ty => [ty]
 
 /-- The width beyond which the declaration of a value in an interface is
 split over several lines. -/
