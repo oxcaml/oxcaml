@@ -110,7 +110,7 @@ let split_scalar_initialisation ~block (k : Lcnf.code) =
       | Lit _ | Box _ | Unbox _ ->
         split k' ((binder, value) :: hoisted) usets ssets
       | Erased_value | Ap _ | Mk _ | Plain_object _ | Oproj _ | Uproj _
-      | Sproj _ | Fap _ | Pap _ | Ctor_index _ ->
+      | Sproj _ | Fap _ | Pap _ ->
         stop ())
     | Jp _ | Jmp _ | Cases _ | Ret _ | Unreach -> stop ()
   in
@@ -132,8 +132,7 @@ let value_uses var (value : Lcnf.value) =
   | Uproj (_, var')
   | Sproj (_, _, var')
   | Box (_, var')
-  | Unbox var'
-  | Ctor_index (_, var') ->
+  | Unbox var' ->
     Lcnf.Var.equal var var'
 
 (** Whether the code uses the value of the variable. *)
@@ -173,7 +172,7 @@ let address_operand t (value : Lcnf.value) =
   | Fap (name, [_; arg]) when is_runtime_function t name "lean_ptr_addr" -> (
     match arg with Var var -> Some var | Erased_arg -> None)
   | Fap _ | Pap _ | Ap _ | Lit _ | Erased_value | Mk _ | Plain_object _
-  | Oproj _ | Uproj _ | Sproj _ | Box _ | Unbox _ | Ctor_index _ ->
+  | Oproj _ | Uproj _ | Sproj _ | Box _ | Unbox _ ->
     None
 
 (** Whether the value is the comparison for equality of the two variables, which
@@ -187,7 +186,7 @@ let is_comparison_of t (value : Lcnf.value) var var' =
       || (Lcnf.Var.equal x var' && Lcnf.Var.equal y var)
     | Var _, Erased_arg | Erased_arg, (Var _ | Erased_arg) -> false)
   | Fap _ | Pap _ | Ap _ | Lit _ | Erased_value | Mk _ | Plain_object _
-  | Oproj _ | Uproj _ | Sproj _ | Box _ | Unbox _ | Ctor_index _ ->
+  | Oproj _ | Uproj _ | Sproj _ | Box _ | Unbox _ ->
     false
 
 (** Lean inlines [ptrEq a b] to two calls of [ptrAddrUnsafe] followed by a
@@ -272,7 +271,7 @@ and let_ acc t (env : E.t) (binder : Lcnf.binder) (value : Lcnf.value)
     then let_block_with_scalars acc t env binder ctor args k
     else bind_value acc t env binder value ~body
   | Fap _ | Pap _ | Ap _ | Lit _ | Erased_value | Plain_object _ | Oproj _
-  | Uproj _ | Sproj _ | Box _ | Unbox _ | Ctor_index _ -> (
+  | Uproj _ | Sproj _ | Box _ | Unbox _ -> (
     match address_comparison t binder value k with
     | Some (a, b, result, k) ->
       B.bind_prim t env result.hint
@@ -358,16 +357,6 @@ and bind_value ?(tail = false) acc t (env : E.t) (binder : Lcnf.binder)
     B.bind_prim t env binder.hint
       (Variadic (Make_block (block_kind, Immutable, B.heap env), fields))
       ~body:define
-  | Ctor_index (inductive, var) -> (
-    match inductive.ctors with
-    | [] ->
-      (* No value has this type. *)
-      Calls.fail acc t env
-        (Format.asprintf
-           "The constructor index of a value of the empty type %a is requested \
-            %s"
-           Lcnf.Name.print inductive.type_name (Calls.site env))
-    | _ :: _ as ctors -> ctor_index acc t env binder var ctors ~body)
   | Oproj (field, block) ->
     B.bind_prim t env binder.hint
       (B.block_load t ?ctor:(E.known_ctor env block) ~field
@@ -397,23 +386,6 @@ and bind_value ?(tail = false) acc t (env : E.t) (binder : Lcnf.binder)
   | Pap (name, args) -> apply (Calls.partial_application acc t env name args)
   | Ap (closure, args) -> apply (Calls.closure_application acc env closure args)
 
-(** Binds [binder] to the index of the constructor of [var] among [ctors], all
-    the constructors of its type, as a natural number. *)
-and ctor_index acc t env (binder : Lcnf.binder) var ctors ~(body : E.t -> RE.t)
-    : RE.t =
-  let scrutinee, ty = E.find_var env var in
-  let cont = Continuation.create ~name:"ctor_index" () in
-  let index, param = B.fresh_param binder.hint KS.any_value in
-  let arms =
-    List.map
-      (fun (ctor : Lcnf_ctor.t) ->
-        Match.arm ctor cont [G.tagged_int t (Lcnf_ctor.cidx ctor)])
-      ctors
-  in
-  B.let_cont cont [param]
-    ~handler:(body (E.add_var env binder (Simple.var index)))
-    ~body:(Match.dispatch acc t env ~scrutinee ~ty arms)
-
 and cases acc t env var (inductive : Lcnf.inductive option)
     (alts : Lcnf.alt list) : RE.t =
   let scrutinee, ty = E.find_var env var in
@@ -441,13 +413,19 @@ and cases acc t env var (inductive : Lcnf.inductive option)
         (List.map (fun (ctor, _, cont) -> Match.arm ctor cont []) explicit)
       ~default_cont:(Option.map snd default)
   in
-  match arms with
-  | None ->
+  match inductive, arms with
+  | Some { ctors = []; type_name; _ }, Some [] ->
+    (* No value has this type. The exporter writes such a match for the
+       constructor index of a value of the type. *)
+    Calls.fail acc t env
+      (Format.asprintf "A value of the empty type %a is matched on %s"
+         Lcnf.Name.print type_name (Calls.site env))
+  | (Some _ | None), None ->
     unsupported acc t env
       "match on variable %a with a default, whose type is not given or has no \
        constructors"
       Lcnf.Var.print var
-  | Some arms ->
+  | (Some _ | None), Some arms ->
     let body = Match.dispatch acc t env ~scrutinee ~ty arms in
     let body =
       match default with

@@ -34,9 +34,10 @@ The types of constructor indices, taken from a rerun of Lean's mono passes.
 
 Lean compiles `T.ctorIdx x` to `getObjTagNat (T ..) x`, which returns the tag
 of the object. The tag is the constructor index in Lean's representation
-only, so the translator needs the name of `T`. Lean's conversion to the mono
-phase erases the type argument, and the mono code that Lean stores does not
-name `T`.
+only, so the exporter replaces the call by a match on `x` at the type `T`
+(see `ctorIndex` in ToSexp.lean), for which it needs the name of `T`. Lean's
+conversion to the mono phase erases the type argument, and the mono code
+that Lean stores does not name `T`.
 
 Lean also stores the base-phase form of each declaration, in which every call
 still has its type argument. For each group of declarations that Lean

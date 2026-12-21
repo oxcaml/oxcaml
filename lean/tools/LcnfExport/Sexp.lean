@@ -122,6 +122,6 @@ def Sexp.type (e : Expr) : Sexp :=
 
 /-- The version of the format of `.lcnf` files, which the reader checks
 (`format_version` in lean/lcnf/lcnf.ml). -/
-def formatVersion : Nat := 8
+def formatVersion : Nat := 9
 
 end LcnfExport

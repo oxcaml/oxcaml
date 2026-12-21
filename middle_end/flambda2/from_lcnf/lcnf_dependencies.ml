@@ -33,7 +33,7 @@ let value_dependencies (value : Lcnf.value) acc =
   match value with
   | Fap (name, _) | Pap (name, _) -> name :: acc
   | Lit _ | Erased_value | Ap _ | Mk _ | Plain_object _ | Oproj _ | Uproj _
-  | Sproj _ | Box _ | Unbox _ | Ctor_index _ ->
+  | Sproj _ | Box _ | Unbox _ ->
     acc
 
 let rec code_dependencies (c : Lcnf.code) acc =

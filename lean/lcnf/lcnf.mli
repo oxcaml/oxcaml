@@ -144,9 +144,6 @@ type value = private
   | Pap of Name.t * arg list  (** Partial application of a declaration. *)
   | Box of ty * Var.t
   | Unbox of Var.t
-  | Ctor_index of inductive * Var.t
-      (** The index of the constructor of a variable of the given type among all
-          constructors of that type, as a natural number. *)
 
 type code = private
   | Let of binder * value * code
@@ -310,12 +307,6 @@ type error =
       { ctor : ctor;
         found : int
       }
-  | Ctoridx_call_mismatch of
-      { var : Var.t;
-        found : string
-      }
-      (** The call that follows a constructor index does not end with the
-          variable. *)
   | Wrong_number_of_arguments of
       { callee : Name.t;
         params : int;

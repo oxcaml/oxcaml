@@ -152,27 +152,55 @@ def untypedCtorIdx : M α :=
     [getObjTagNat] has no type. Only a call of [getObjTagNat] with its two \
     arguments, in a declaration that Lean's compiler stored, is given one."
 
+/-- The code that binds the variable of `d` to the constructor index of the
+variable `x`, whose type is the inductive type `typeName`, and continues
+with `rest`. Lean computes the index with `getObjTagNat`, which reads the tag
+of the object. OxCaml does not number the constructors of a type as Lean
+does, so the index is computed by a match on `x` at that type, with one
+alternative for each constructor. Each alternative jumps with the index of
+its constructor to a join point that holds `rest`. No value has a type
+without constructors: the match then has no alternative, and the translator
+makes the program fail there. -/
+def ctorIndex (typeName : Name) (x : FVarId) (d : LetDecl .impure)
+    (rest : M Sexp) : M Sexp := do
+  let some (.inductInfo info) := (← getEnv).find? typeName
+    | throwError "cannot compile a constructor index: {typeName} is not an \
+        inductive type"
+  mention typeName
+  if info.ctors.isEmpty then
+    return .form "cases" #[← fv x, .name typeName]
+  let bound ← binder d.fvarId d.binderName d.type
+  let j ← fv (← mkFreshFVarId)
+  let rest ← rest
+  let mut alts := #[]
+  for c in info.ctors do
+    let some (.ctorInfo ctor) := (← getEnv).find? c
+      | throwError "cannot compile a constructor index: {c} is not a \
+          constructor"
+    let index ← binder (← mkFreshFVarId) d.binderName d.type
+    let jump := Sexp.form "jmp" #[j, index[0]!]
+    alts := alts.push <| .form "alt"
+      #[.name c,
+        .block (#[.atom "let"] ++ index ++ #[lit (.nat ctor.cidx)]) #[jump]]
+  return .block #[.atom "jp", j, .packed #[.list bound]]
+    #[rest, .block #[.atom "cases", ← fv x, .name typeName] alts]
+
 /-- Variables are numbered in the order in which this function encounters
 them, which is not always the order in which they are printed. -/
 partial def code : Code .impure → M Sexp
   | .let d k => do
+    match (← get).ctorIdxTypes[d.fvarId]?, d.value with
+    | some typeName, .fap _ #[_, .fvar x] _ =>
+      -- The tag of a value of a type of the runtime is left to the
+      -- runtime. Lean does not compile the constructor index of such a
+      -- type to `getObjTagNat`, so the program calls the function itself.
+      if !isRuntimeBuiltinType typeName then
+        return ← ctorIndex typeName x d (code k)
+    -- A value that is not a call with the two arguments of `getObjTagNat`,
+    -- such as a partial application, computes the index of no known type.
+    | some _, _ => untypedCtorIdx
+    | none, _ => pure ()
     let v ← value d.value
-    -- A call that computes the constructor index of its argument is marked
-    -- as such.
-    let v ←
-      match (← get).ctorIdxTypes[d.fvarId]?, d.value with
-      | some typeName, .fap _ #[_, .fvar x] _ =>
-        -- The tag of a value of a type of the runtime is left to the
-        -- runtime. Lean does not compile the constructor index of such a
-        -- type to `getObjTagNat`, so the program calls the function itself.
-        if isRuntimeBuiltinType typeName then pure v
-        else
-          mention typeName
-          pure (.form "ctoridx" #[.name typeName, ← fv x, v])
-      -- A value that is not a call with the two arguments of `getObjTagNat`,
-      -- such as a partial application, computes the index of no known type.
-      | some _, _ => untypedCtorIdx
-      | none, _ => pure v
     -- A known floating-point number is printed as a literal.
     let v :=
       ((← get).known[d.fvarId]?.bind (Known.literal? d.type)).getD v

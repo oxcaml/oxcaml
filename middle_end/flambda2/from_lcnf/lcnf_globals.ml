@@ -171,7 +171,7 @@ let closed_term ~runtime ~decls ~globals (c : Lcnf.code) =
     | Mk (ctor, _) -> not (Lcnf_ctor.is_block ctor)
     | Pap (_, _ :: _)
     | Ap _ | Plain_object _ | Oproj _ | Uproj _ | Sproj _ | Fap _ | Box _
-    | Unbox _ | Ctor_index _ ->
+    | Unbox _ ->
       false
   in
   let is_static (value : Lcnf.value) =
@@ -189,7 +189,7 @@ let closed_term ~runtime ~decls ~globals (c : Lcnf.code) =
         false)
     | Lit _ | Erased_value | Pap _
     | Fap (_, _ :: _)
-    | Ap _ | Oproj _ | Uproj _ | Sproj _ | Ctor_index _ ->
+    | Ap _ | Oproj _ | Uproj _ | Sproj _ ->
       is_atom value
   in
   let is_recomputable (value : Lcnf.value) =
@@ -215,7 +215,7 @@ let closed_term ~runtime ~decls ~globals (c : Lcnf.code) =
       | None ->
         false)
     | Lit _ | Erased_value | Mk _ | Pap _ | Ap _ | Plain_object _ | Oproj _
-    | Uproj _ | Sproj _ | Box _ | Unbox _ | Ctor_index _ ->
+    | Uproj _ | Sproj _ | Box _ | Unbox _ ->
       is_atom value
   in
   match straight_line c [] with

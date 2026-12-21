@@ -2551,7 +2551,7 @@ END
 malformed_lcnf_case() {
   local text=$1 body=$2 extra=${3:-}
   {
-    echo '(lcnf 8 "Badlcnf")'
+    echo '(lcnf 9 "Badlcnf")'
     echo "(decl \"test\" dep ((0 \"n\" \"tobj\")) \"tobj\" (noloc) default"
     echo " $body)"
     echo '(inductive "T" (ctor "T.a" 0 0 0 0 (scalars))'
@@ -2756,7 +2756,7 @@ it reaches this code: absent, for which Lean provided no code"
   : > Stubwarning.mli
   compile -c Stubwarning.mli
   cat > Stubwarning.lcnf <<END
-(lcnf 8 "Stubwarning")
+(lcnf 9 "Stubwarning")
 (decl "f" dep ((0 "a" "tobj")) "tobj" (noloc) default
  (code (let 1 "r" "tobj" (fap "absent" 0) (ret 1))))
 (missing "absent")
@@ -3830,6 +3830,23 @@ END
 [2, 12, 21202, 2, 2, 14]]\n"
 }
 
+# The constructor index of a value of a type without constructors is exported
+# as a match without alternatives (see ctorIndex in
+# lean/tools/LcnfExport/ToSexp.lean). No value has the type, and the code
+# compiled for the match fails. The program does not run that code.
+check_index_of_empty_type() {
+  cat > Emptyindex.lean <<'END'
+inductive Nothing where
+
+unsafe def emptyIndex (x : Nothing) : Nat := getObjTagNat x + 1
+
+def main (args : List String) : IO Unit := IO.println args.length
+END
+  compile -c Emptyindex.lean
+  link Emptyindex.cmx -o emptyindex.exe
+  runs emptyindex.exe 0 "0\n"
+}
+
 # Handles sent through promises that have been resolved and dropped are
 # closed when descriptors run out. The promises that have not yet been
 # dropped do not keep the values of the others alive. Under a limit of 64
@@ -4244,6 +4261,7 @@ checks=(
   handles_sent_through_promises quick_start lookalike_units search_path_limits
   lean_deps_spaces wide_constructors module_names names_of_lean_modules
   untyped_ctoridx_position index_types_of_libraries index_types_in_modules
+  index_of_empty_type
   type_variables distinct_names
   primitives_of_earlier_files main_not_last value_parameters
   types_with_invariants proof_parameters small_unboxed_fields

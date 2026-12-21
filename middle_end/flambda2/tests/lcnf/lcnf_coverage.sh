@@ -172,8 +172,6 @@ expect(map { "sproj of type $_" }
   grep { $scalar{$_} && $_ ne 'USize' } @types);
 expect(map { "box of type $_" } grep { $scalar{$_} } @types);
 expect(map { "unbox to type $_" } grep { $scalar{$_} } @types);
-expect(map { "constructor index: $_" } 'of a type with constructors',
-  'of an empty type', 'of an unknown type', 'of a scalar');
 expect(map { ("call of $_", "tail call of $_") } @callees);
 expect(map { "full application of $_" } @constants, @failing);
 expect('full application with the wrong number of arguments');
@@ -437,7 +435,7 @@ sub allocation {
 }
 
 sub value {
-  my ($binder_type, $var, $value, $k, $types) = @_;
+  my ($binder_type, $var, $value, $k) = @_;
   if (!ref $value || !@$value) {
     hit('unknown value');
     return;
@@ -462,14 +460,6 @@ sub value {
     my $named = ref $rest[-1] eq 'SCALAR';
     hit($form . ($named ? ' naming the constructor' : ' not naming it'));
     hit("sproj of type $binder_type") if $form eq 'sproj';
-  } elsif ($form eq 'ctoridx') {
-    my $ctors = $ctors_of{ string($rest[0]) };
-    my $is_scalar = $scalar{ $types->{ $rest[1] } // '' };
-    my $of = !$ctors ? 'of an unknown type'
-      : !@$ctors ? 'of an empty type'
-      : $is_scalar ? 'of a scalar' : 'of a type with constructors';
-    hit("constructor index: $of");
-    told_apart(@$ctors) if $ctors && !$is_scalar;
   } elsif ($form eq 'fap' || $form eq 'pap') {
     application($value, is_form($k, 'ret') && $k->[1] == $var);
   } elsif ($form eq 'box') {
@@ -537,7 +527,7 @@ sub code {
       $type = type($type);
       $types->{$var} = $type;
       hit("let of type $type");
-      value($type, $var, $value, $k, $types);
+      value($type, $var, $value, $k);
       $node = $k;
     } elsif (is_form($node, 'uset') || is_form($node, 'sset')) {
       hit($initialising{$node} ? 'scalar field set after the allocation'

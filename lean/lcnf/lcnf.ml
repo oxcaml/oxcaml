@@ -164,7 +164,6 @@ type value =
   | Pap of Name.t * arg list
   | Box of ty * Var.t
   | Unbox of Var.t
-  | Ctor_index of inductive * Var.t
 
 type code =
   | Let of binder * value * code
@@ -301,10 +300,6 @@ type error =
   | Wrong_number_of_fields of
       { ctor : ctor;
         found : int
-      }
-  | Ctoridx_call_mismatch of
-      { var : Var.t;
-        found : string
       }
   | Wrong_number_of_arguments of
       { callee : Name.t;
@@ -700,7 +695,7 @@ let partial_application st sexp f args =
     fail_at sexp (Partial_application_of_unboxed name)
   | Some _ | None -> Pap (name, args)
 
-let rec value st sexp =
+let value st sexp =
   match sexp.form with
   | List ({ form = Atom op; _ } :: operands) -> (
     match op with
@@ -789,10 +784,6 @@ let rec value st sexp =
       | [base; offset; x] ->
         Sproj (int ~what:"base" base, int ~what:"byte offset" offset, var x)
       | _ -> expected sexp "(sproj base byte-offset var)")
-    | "ctoridx" -> (
-      match operands with
-      | [type_sexp; x; call] -> ctor_index st type_sexp x call
-      | _ -> expected sexp "(ctoridx \"type\" var (fap ...))")
     | "fap" -> (
       match operands with
       | f :: args -> full_application st sexp f args
@@ -811,24 +802,6 @@ let rec value st sexp =
       | _ -> expected sexp "(unbox var)")
     | _ -> expected sexp "a value")
   | Atom _ | String _ | List _ -> expected sexp "a value"
-
-(** The value [(ctoridx type x call)]. The last argument of [call] must be [x].
-*)
-and ctor_index st type_sexp x call =
-  let type_name = lean_name ~what:"type name" type_sexp in
-  let inductive = find_inductive st type_sexp type_name in
-  let x' = var x in
-  match value st call with
-  | Fap (_, args)
-    when match List.rev args with
-         | Var last :: _ -> Var.equal last x'
-         | Erased_arg :: _ | [] -> false ->
-    Ctor_index (inductive, x')
-  | Fap _ | Lit _ | Erased_value | Ap _ | Mk _ | Plain_object _ | Oproj _
-  | Uproj _ | Sproj _ | Pap _ | Box _ | Unbox _ | Ctor_index _ ->
-    fail_at call
-      (Ctoridx_call_mismatch
-         { var = x'; found = Format.asprintf "%a" print_sexp call })
 
 let check_uset st sexp x index =
   match Var.Tbl.find_opt st.allocated x with
@@ -880,13 +853,12 @@ let rec code st sexp =
               (Literal_of_wrong_type
                  { literal = lit_ty lit; var = binder.var; ty = binder.ty })
           | Lit _ | Erased_value | Ap _ | Mk _ | Plain_object _ | Oproj _
-          | Uproj _ | Sproj _ | Fap _ | Pap _ | Box _ | Unbox _ | Ctor_index _
-            ->
+          | Uproj _ | Sproj _ | Fap _ | Pap _ | Box _ | Unbox _ ->
             ());
           (match value with
           | Mk (ctor, _) -> Var.Tbl.replace st.allocated binder.var ctor
           | Lit _ | Erased_value | Ap _ | Plain_object _ | Oproj _ | Uproj _
-          | Sproj _ | Fap _ | Pap _ | Box _ | Unbox _ | Ctor_index _ ->
+          | Sproj _ | Fap _ | Pap _ | Box _ | Unbox _ ->
             ());
           continue (fun k -> Let (binder, value, k)) k
         | _ -> expected sexp "(let ID \"hint\" \"type\" value code)")
@@ -1294,7 +1266,7 @@ let read_items ~file ~module_name ~line_of items =
   let init_order = init_order ~line_of ~declared items.init_order in
   { file; module_name; decls; inductives; init_order; missing }
 
-let format_version = "8"
+let format_version = "9"
 
 (** The first form of a file. *)
 let header = Printf.sprintf "(lcnf %s \"module\")" format_version
@@ -1432,9 +1404,6 @@ let rec report_error ppf error =
   | Wrong_number_of_fields { ctor; found } ->
     fprintf ppf "Constructor %s has %s; got %d" (name ctor.ctor_name)
       (plural ctor.size "object field")
-      found
-  | Ctoridx_call_mismatch { var; found } ->
-    fprintf ppf "Expected a call whose last argument is %d, got %s" (number var)
       found
   | Wrong_number_of_arguments { callee; params; found } ->
     fprintf ppf "Call to %s expects %s, got %d" (name callee)
