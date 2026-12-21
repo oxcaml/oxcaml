@@ -58,6 +58,7 @@ type error =
   | Not_generated of { mli : string; header : string }
   | Hand_written_interface of { file : string; mli : string; cmi : string }
   | Unreadable_runtime_archive of string
+  | Runtime_archive_without_marker of string
   | Foreign_lean_from_lcnf of { file : string; found : string }
   | Missing_unit_file of {
       unit : string;
@@ -102,14 +103,21 @@ val import_lean_from_lcnf : unit -> bool
     this interface tells the linker that the unit's [.cmx] file was compiled
     from Lean. Returns false if the interface is not on the load path. *)
 
-val runtime_marker_crc : lib_ext:string -> string list -> string option
-(** [runtime_marker_crc ~lib_ext objects] is the digest of the interface
-    [Lean_from_lcnf] of the runtime used by the link of [objects], as the
-    [lean_runtime] archive records it. The archive is either given on the
-    command line or, if the driver adds it, located as the linker would locate
-    it (in the load path, then in [+lean_runtime]). The interface is never
-    looked up by its own name in the load path, where it could be a project's
-    module of the same name. *)
+val runtime_archive_marker :
+  archive:string -> Cmx_format.library_infos -> string
+(** The digest of the interface [Lean_from_lcnf] that the units of the runtime
+    import, as recorded by the archive [archive] of the runtime, whose contents
+    are given. The function fails if the archive does not record that interface,
+    in which case it is not the Lean runtime. *)
+
+val runtime_marker_crc : lib_ext:string -> string option
+(** The digest of the interface [Lean_from_lcnf] of the runtime that the driver
+    adds to a link, as the [lean_runtime] archive records it (see
+    {!runtime_archive_marker}). The archive is located as the linker would
+    locate it (in the load path, then in [+lean_runtime]). The result is [None]
+    if there is no such archive. The interface is never looked up by its own
+    name in the load path, where it could be a project's module of the same
+    name. *)
 
 val check_marker :
   file:string ->

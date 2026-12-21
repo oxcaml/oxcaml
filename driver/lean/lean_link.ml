@@ -46,6 +46,7 @@ type error =
   | Malformed_record of string
   | Output_in_library of { output : string; library : string }
   | Unlisted_companion of { file : string; found : string; name : string }
+  | Two_runtimes of { file : string; other : string }
 
 exception Error of error
 
@@ -145,20 +146,69 @@ let unit_compiled_from_lean ~marker file =
           else None)
   | exception (Compilenv.Error _ | Sys_error _) -> None
 
+(* What an archive given to the link records about its units. A file that is
+   not an archive, or that cannot be read, has no units. *)
+let read_archive ~lib_ext file =
+  if not (Filename.check_suffix file lib_ext) then None
+  else
+    match Compilenv.read_library_info (Load_path.find file) with
+    | info -> Some info
+    | exception (Not_found | Compilenv.Error _ | Sys_error _) -> None
+
+let unit_names (info : Cmx_format.library_infos) =
+  List.map
+    (fun (unit : Cmx_format.lib_unit_info) ->
+      Compilation_unit.name_as_string unit.li_name)
+    info.lib_units
+
+let runtime_unit = "Lean_runtime"
+
+(* The digest of the interface of the runtime's Lean_from_lcnf, for the
+   runtime that the link uses. This is the runtime that the command gives, as
+   an archive that has the name of the runtime's or that contains the unit
+   Lean_runtime. If the command gives none, it is the archive that the driver
+   adds. The given archives are examined first, since a directory of the load
+   path can contain another archive that has the name of the runtime's.
+
+   The link fails if the runtime does not record the digest, or if the
+   command gives two runtimes that record different digests. The units
+   compiled from Lean could then not be told from the others, and would be
+   linked as OxCaml units. The result is [None] if the command gives no
+   runtime and there is none to add. The linker then reports the units of
+   the runtime that a unit compiled from Lean needs. *)
+let runtime_marker ~lib_ext objects libraries =
+  let name = Lean_paths.runtime_archive ^ lib_ext in
+  let given =
+    List.concat
+      (List.map2
+         (fun file library ->
+           match library with
+           | Some info
+             when String.equal (Filename.basename file) name
+                  || List.exists (String.equal runtime_unit) (unit_names info)
+             ->
+               [
+                 (file, Lean_records.runtime_archive_marker ~archive:file info);
+               ]
+           | Some _ | None -> [])
+         objects libraries)
+  in
+  match given with
+  | [] -> Lean_records.runtime_marker_crc ~lib_ext
+  | (file, marker) :: others ->
+      List.iter
+        (fun (other, other_marker) ->
+          if not (String.equal marker other_marker) then
+            raise (Error (Two_runtimes { file; other })))
+        others;
+      Some marker
+
 (* The names of the units of an archive given to the link, and whether one
    of them was compiled from Lean. As for a [.cmx] file, such a unit imports
    the interface of the runtime's Lean_from_lcnf and is not a pack. The unit
    Lean_from_lcnf of the runtime itself, which imports its own interface, is
-   not one. A file that is not an archive, or that cannot be read, has no
-   units. *)
-let archive_units ~marker ~lib_ext file =
-  let info =
-    if not (Filename.check_suffix file lib_ext) then None
-    else
-      match Compilenv.read_library_info (Load_path.find file) with
-      | info -> Some info
-      | exception (Not_found | Compilenv.Error _ | Sys_error _) -> None
-  in
+   not one. *)
+let archive_units ~marker info =
   match info with
   | None -> ([], false)
   | Some (info : Cmx_format.library_infos) ->
@@ -174,11 +224,7 @@ let archive_units ~marker ~lib_ext file =
         (match unit.li_defines with _ :: _ :: _ -> false | [] | [ _ ] -> true)
         && List.exists Fun.id (List.mapi imports_marker imports)
       in
-      ( List.map
-          (fun (unit : Cmx_format.lib_unit_info) ->
-            Compilation_unit.name_as_string unit.li_name)
-          info.lib_units,
-        List.exists compiled_from_lean info.lib_units )
+      (unit_names info, List.exists compiled_from_lean info.lib_units)
 
 (* For a [.cmx] file that this compiler produced from a Lean module, returns
    the [.cmx] file as the linker finds it, the unit, and how to run the
@@ -309,13 +355,14 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
         ((fun ~beside _ -> beside Lean_records.ext_record), library)
   in
   Compmisc.init_path ();
-  let marker = lazy (Lean_records.runtime_marker_crc ~lib_ext objects) in
+  let libraries = List.map (read_archive ~lib_ext) objects in
+  let marker = lazy (runtime_marker ~lib_ext objects libraries) in
   let found =
     List.map
       (fun file -> (file, lean_unit ~record_of ~marker ~obj_ext file))
       objects
   in
-  let archives = List.map (archive_units ~marker ~lib_ext) objects in
+  let archives = List.map (archive_units ~marker) libraries in
   let has_lean_file =
     List.exists (fun (_, unit) -> Option.is_some unit) found
   in
@@ -420,7 +467,7 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
         place 0
           ([
              (unix, position unix ~is_unit:(String.equal "Unix"));
-             (runtime, position runtime ~is_unit:(String.equal "Lean_runtime"));
+             (runtime, position runtime ~is_unit:(String.equal runtime_unit));
            ]
           @ if adds_lean_lib then [ (lean_lib_archive, None) ] else [])
       in
@@ -518,6 +565,12 @@ let report_error_doc ppf = function
          it %s, without its extension. %s is therefore looked up in the same \
          way, and no manifest lists it: add an entry for it."
         file found name
+  | Two_runtimes { file; other } ->
+      Format_doc.fprintf ppf
+        "The link is given two archives of the Lean runtime, %s and %s, which \
+         record different digests of the interface Lean_from_lcnf. That digest \
+         identifies the units compiled from Lean: give one runtime only."
+        file other
 
 let () =
   Location.register_error_of_exn (function

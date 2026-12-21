@@ -55,6 +55,7 @@ type error =
   | Not_generated of { mli : string; header : string }
   | Hand_written_interface of { file : string; mli : string; cmi : string }
   | Unreadable_runtime_archive of string
+  | Runtime_archive_without_marker of string
   | Foreign_lean_from_lcnf of { file : string; found : string }
   | Missing_unit_file of {
       unit : string;
@@ -361,40 +362,36 @@ let check_no_interface ~file ~components ~output_prefix =
     (List.sort_uniq String.compare
        [ Filename.remove_extension file ^ ".mli"; output_prefix ^ ".mli" ])
 
-let runtime_marker_crc ~lib_ext objects =
+(* The archive of the runtime records the digest of the interface of each of
+   its units, as every unit imports its own interface. The digest is
+   therefore known wherever the linker can read the archive, including where
+   a manifest names the archive and no interface is beside it. *)
+let runtime_archive_marker ~archive (info : Cmx_format.library_infos) =
+  match
+    Option.bind
+      (find_lean_from_lcnf (Array.to_list info.lib_imports_cmi))
+      Import_info.crc
+  with
+  | Some crc -> crc
+  | None -> raise (Error (Runtime_archive_without_marker archive))
+
+let runtime_marker_crc ~lib_ext =
   let archive = Lean_paths.runtime_archive ^ lib_ext in
-  let find file = try Some (Load_path.find file) with Not_found -> None in
   let found =
-    match
-      List.find_opt
-        (fun file -> String.equal (Filename.basename file) archive)
-        objects
-    with
-    | Some given -> find given
-    | None -> (
-        match find archive with
-        | Some found -> Some found
-        | None ->
-            let path =
-              Misc.expand_directory Config.standard_library
-                Lean_paths.runtime_dir
-              / archive
-            in
-            if Sys.file_exists path then Some path else None)
+    match Load_path.find archive with
+    | found -> Some found
+    | exception Not_found ->
+        let path =
+          Misc.expand_directory Config.standard_library Lean_paths.runtime_dir
+          / archive
+        in
+        if Sys.file_exists path then Some path else None
   in
   match found with
   | None -> None
   | Some archive -> (
-      (* The archive records the digest of the interface of each of its units,
-         as every unit imports its own interface. The digest is therefore
-         known wherever the linker can read the archive, including where a
-         manifest names the archive and no interface is beside it. *)
       match Compilenv.read_library_info archive with
-      | info ->
-          Option.bind
-            (find_lean_from_lcnf
-               (Array.to_list info.Cmx_format.lib_imports_cmi))
-            Import_info.crc
+      | info -> Some (runtime_archive_marker ~archive info)
       | exception (Compilenv.Error _ | Sys_error _) ->
           raise (Error (Unreadable_runtime_archive archive)))
 
@@ -407,7 +404,7 @@ let check_marker ~file ~output_prefix ~obj_ext ~lib_ext =
           Import_info.crc
     | exception (Compilenv.Error _ | Sys_error _) -> None
   in
-  match (imported, runtime_marker_crc ~lib_ext []) with
+  match (imported, runtime_marker_crc ~lib_ext) with
   | Some crc, Some runtime when String.equal crc runtime -> ()
   | _ ->
       let found =
@@ -484,6 +481,13 @@ let report_error_doc ppf = function
         "The Lean runtime archive %s cannot be read. It records the digest of \
          the interface Lean_from_lcnf, which identifies the units compiled \
          from Lean: install the runtime again."
+        archive
+  | Runtime_archive_without_marker archive ->
+      Format_doc.fprintf ppf
+        "The archive %s is taken for the Lean runtime, by its name or because \
+         it contains the unit Lean_runtime, but it does not record the \
+         interface Lean_from_lcnf, whose digest identifies the units compiled \
+         from Lean. Remove it from the command or from the search path."
         archive
   | Foreign_lean_from_lcnf { file; found } ->
       Format_doc.fprintf ppf

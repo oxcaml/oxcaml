@@ -4557,6 +4557,31 @@ check_lookalike_units() {
       -o opq.exe
 }
 
+# The link recognises the units compiled from Lean by the runtime that it
+# uses. A runtime that the command gives under another name is that runtime,
+# although a searched directory has another archive with the name of the
+# runtime's. Without the given runtime, the driver would add that archive,
+# which is not a Lean runtime, and the link fails. A unit compiled from Lean
+# is not linked as an OxCaml unit, without its main.
+check_runtime_of_link() {
+  local where search
+  where=$("${ocamlopt[0]}" -where)
+  rm -rf rtlink
+  mkdir -p rtlink/unused
+  echo 'def main : IO Unit := IO.println "started"' > Rtlink.lean
+  compile -c Rtlink.lean
+  cp "$where/lean_runtime/lean_runtime.cmxa" rtlink/renamed.cmxa
+  cp "$where/lean_runtime/lean_runtime.a" rtlink/renamed.a
+  run_in rtlink/unused "${ocamlopt[0]}" -a -o lean_runtime.cmxa
+  search=(-I rtlink/unused -I +unix -I +lean_runtime "${flags[@]}")
+  run_in . "${ocamlopt[0]}" "${search[@]}" unix.cmxa rtlink/renamed.cmxa \
+    ../_lean/lean_lib.cmxa Rtlink.cmx -o rtlink.exe
+  runs rtlink.exe 0 'started\n'
+  fails_with "rtlink/unused/lean_runtime.cmxa is taken for the Lean runtime" \
+    "${ocamlopt[0]}" "${search[@]}" unix.cmxa ../_lean/lean_lib.cmxa \
+      Rtlink.cmx -o rtlink.exe
+}
+
 # A link without any unit compiled from Lean does not depend on the Lean
 # runtime. It succeeds when the installed runtime lacks its interfaces.
 check_ordinary_link() {
@@ -4815,7 +4840,8 @@ checks=(
   library_units_kept files_beside_outputs for_pack quoted_module_in_archive
   compiler_in_version_record options_of_generated_files common_mistakes
   options_that_do_not_apply backend_flags_of_command_line lcnf_without_runtime
-  installed_licence needed_units ordinary_link queued_reader_at_the_end
+  installed_licence needed_units runtime_of_link ordinary_link
+  queued_reader_at_the_end
   erased_value_parameters hidden_types_in_interfaces minor_heap_at_link
 )
 

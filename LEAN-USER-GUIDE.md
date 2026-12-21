@@ -688,6 +688,11 @@ stacks (see `-no-lean-task-fibers` in "Options").
   given by an archive of any name that contains the unit `Unix`, the unit
   `Lean_runtime` or a unit of Lean's libraries, respectively: `Init`,
   `Std`, `Lean`, or a name that starts with `Init__`, `Std__` or `Lean__`.
+- The units compiled from Lean are recognised by the runtime of the link.
+  This is the runtime that the command gives or, if it gives none, the
+  archive `lean_runtime.cmxa` that the load path has. The link fails if
+  that archive is not the Lean runtime, or if the command gives two
+  runtimes that differ.
 - Each library uses those before it in the order `unix`, `lean_runtime`,
   `lean_lib`. A library that the driver adds is placed after the last
   given library that precedes it in that order, and before all the files
