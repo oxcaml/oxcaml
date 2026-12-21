@@ -242,11 +242,20 @@ read as one. The levels of the stored code are ignored.
 The passes of the mono phase look up by name, besides the declaration itself:
 the signature of the impure phase (`floatLetIn`), the function summary
 (`elimDeadBranches`) and the attribute `never_extract` (`cse`). The first two
-are registered under the fresh name, and the attribute is copied to it. The
-passes also test that no declaration has the name that they give to a lifted
-function, and Lean's compilation found none either. The attributes that
-control inlining and specialisation are fields of the declaration, or are
-read in the base phase only. The marker `inline` requires a declaration of
+are registered under the fresh name. For the attribute, Lean's test
+(`hasNeverExtractAttribute`) also holds for a name that the compiler made,
+one with a component that starts with `_`, if a prefix of the name has the
+attribute: `panic._at_.f.spec_0` has it because `panic` has. The fresh name
+of `f` is given the attribute where the test holds for `f`, and the first
+component of the fresh names does not start with `_`, so that a fresh name
+is a name of the compiler exactly where the name itself is one. The test
+then gives for a fresh name, and for a name that a pass derives from one,
+what it gave Lean for the name itself.
+
+The passes also test that no declaration has the name that they give to a
+lifted function (see above). The attributes that control inlining and
+specialisation are fields of the declaration, or are read in the base phase
+only. The marker `inline` requires a declaration of
 the module that is being compiled. A rerun of a module of the module system
 finds the declarations of the module among the imported ones, so a
 declaration that uses the marker on a declaration of its own module is
@@ -678,10 +687,12 @@ phase, as any module sees them (`views`). These are all the names that the
 passes of the mono phase can look up. A program can declare a constant under
 any name that it can write, so a fixed prefix would not do: a declaration
 `p.f` of the program, where `p` is the prefix, would be found in place of the
-declaration `f` that is rerun under the name `p.f`. -/
+declaration `f` that is rerun under the name `p.f`. The component does not
+start with `_`, which would make every fresh name a name of the compiler for
+Lean (`Name.isInternal`). -/
 def freshPrefixFor (env : Environment) (views : Array View) : Name :=
   Id.run do
-  let stem := "_rerun"
+  let stem := "rerun"
   let add (roots : Std.HashSet String) (n : Name) : Std.HashSet String :=
     match n.getRoot with
     | .str _ s => if s.startsWith stem then roots.insert s else roots
@@ -1252,9 +1263,11 @@ def rerunModule (i : Nat) : M Unit := do
     let names := stored.map (·.name) ++ base.map (·.name)
     modify fun s => { s with fresh := names.foldl (·.insert ·) s.fresh }
     -- The attribute `never_extract`, which Lean's `cse` pass looks up by the
-    -- name of the function called, is given to the fresh names too.
+    -- name of the function called, is given to the fresh names for which
+    -- Lean's test holds. The test also holds for a name of the compiler of
+    -- which a prefix has the attribute.
     modifyEnv fun env => names.foldl (init := env) fun env n =>
-      if neverExtractAttr.hasTag env n
+      if hasNeverExtractAttribute env n
           && !neverExtractAttr.hasTag env (toFresh n) then
         neverExtractAttr.ext.addEntry env (toFresh n)
       else env

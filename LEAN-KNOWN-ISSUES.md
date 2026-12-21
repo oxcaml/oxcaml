@@ -267,8 +267,9 @@ Design:
   - which attributes the passes look up by the name of a declaration. A
     module outside the module system is rerun under fresh names, because
     Lean has no public function that replaces the entries that it stored
-    for the interpreter (`irBaseExts`), and only `never_extract` is
-    copied to the fresh names.
+    for the interpreter (`irBaseExts`). Of the attributes, only
+    `never_extract` is given to the fresh names, as Lean's test for it
+    (`hasNeverExtractAttribute`) finds it for the names themselves.
 
   Two further points:
   - A declaration in which Lean merged the code for the constructor

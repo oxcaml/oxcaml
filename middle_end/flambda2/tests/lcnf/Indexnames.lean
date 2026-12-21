@@ -51,30 +51,30 @@ choose followed by the name of the first. The rerun of `score` must inline
 the first. -/
 @[inline] def cfg._override : Bool := true
 
-@[inline] def _rerun.cfg._override : Bool := false
+@[inline] def rerun.cfg._override : Bool := false
 
-@[inline] def _rerun_1.cfg._override : Bool := false
+@[inline] def rerun_1.cfg._override : Bool := false
 
 @[noinline] def score (b : Bool) (x : Ty b) (h : b = cfg._override) : Nat :=
   Bool.casesOn (motive := fun b => Ty b → Nat) cfg._override
     (fun y => Q.ctorIdx y) (fun y => P.ctorIdx y) (h ▸ x)
 
 /-- Types and functions whose names start as the fresh names do. -/
-inductive _rerun where
+inductive rerun where
   | a
   | b (n : Nat)
   | c
 
-inductive _rerun_1 where
+inductive rerun_1 where
   | a (n : Nat)
   | b
   | c
 
-@[noinline] def _rerun.idx (x : _rerun) : Nat := x.ctorIdx
+@[noinline] def rerun.idx (x : rerun) : Nat := x.ctorIdx
 
-@[noinline] def _rerun_1.idx (x : _rerun_1) : Nat := x.ctorIdx
+@[noinline] def rerun_1.idx (x : rerun_1) : Nat := x.ctorIdx
 
-@[noinline] def idx (x : Nat × _rerun_1) : Nat := x.2.ctorIdx
+@[noinline] def idx (x : Nat × rerun_1) : Nat := x.2.ctorIdx
 
 @[noinline] def app (f : α → Nat) (x : α) : Nat := f x
 
@@ -87,8 +87,8 @@ lifts out of `lifted`, which takes the index of another type. -/
 
 def main : IO Unit := do
   IO.println [score true P.a rfl, score true (P.b 1) rfl, score true P.c rfl]
-  IO.println [_rerun.idx .a, _rerun.idx (.b 1), _rerun.idx .c]
-  IO.println [_rerun_1.idx (.a 1), _rerun_1.idx .b, _rerun_1.idx .c]
+  IO.println [rerun.idx .a, rerun.idx (.b 1), rerun.idx .c]
+  IO.println [rerun_1.idx (.a 1), rerun_1.idx .b, rerun_1.idx .c]
   IO.println [idx (0, .a 1), idx (0, .b), idx (0, .c)]
   IO.println [lifted._lam_0 P.a, lifted._lam_0 (P.b 1), lifted._lam_0 P.c]
   IO.println [lifted (Q.a 1), lifted Q.b, lifted Q.c]

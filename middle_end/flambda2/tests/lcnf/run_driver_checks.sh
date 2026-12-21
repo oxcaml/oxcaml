@@ -3877,10 +3877,10 @@ check_index_names_in_module() {
 module
 public section
 inductive T | a | b (n : Nat) | c
-namespace _rerun
+namespace rerun
 @[noinline] def score (x : T) : Nat := x.ctorIdx + 1
-end _rerun
-def main : IO Unit := IO.println (_rerun.score .c)
+end rerun
+def main : IO Unit := IO.println (rerun.score .c)
 END
   compile -c Indexprefix.lean
   link Indexprefix.cmx -o indexprefix.exe
