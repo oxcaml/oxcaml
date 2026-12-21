@@ -183,8 +183,10 @@ runtest-sancov: compiler
 # LEAN_TEST_IMPORT_ALL is set in the environment, since their first build
 # takes about an hour and 18 GB of memory.
 #
-# The test modules are dune rules, under the alias runtest-lean. They use the
-# compiler, the runtime and the exporter of the build.
+# The test modules and the checks of the runtime are dune rules, under the
+# alias runtest-lean. They use the compiler, the runtime and the exporter of
+# the build. LEAN_TEST_SEED is the seed of the randomised checks of
+# runtime_checks.ml. A failure of these checks reports the seed.
 #
 # The other tests are scripts, which use the installed compiler. They run in
 # a subdirectory of LEAN_TESTS_DIR whose name is a checksum of the installed
@@ -193,9 +195,6 @@ runtest-sancov: compiler
 # once any of these has changed. Older subdirectories are not removed
 # automatically. check_extern_signatures.sh reads the LCNF files of a run of
 # all the tests: those that the scripts leave, and those of the dune rules.
-#
-# LEAN_TEST_SEED is the seed of the randomised checks of runtime_checks.ml.
-# A failure of these checks reports the seed.
 LEAN ?= lean
 LEANC ?= $(if $(findstring /,$(LEAN)),$(dir $(LEAN))leanc,leanc)
 LEAN_SOURCES ?=
@@ -215,17 +214,13 @@ lean_tests_key = $(shell input=$$(mktemp) && \
       > "$$input" && cksum < "$$input" | cut -d ' ' -f 1; \
     rm -f "$$input"; })
 runtest-lean: _install
-	LEAN='$(LEAN)' LEANC='$(LEANC)' $(dune) build @runtest-lean $(ws_main)
+	LEAN='$(LEAN)' LEANC='$(LEANC)' LEAN_TEST_SEED='$(LEAN_TEST_SEED)' \
+	  $(dune) build @runtest-lean $(ws_main)
 	$(eval lean_tests_key := $(lean_tests_key))
 	$(if $(lean_tests_key),,$(error cannot read the installed compiler, \
 	  runtime and exporter, or run $(LEAN) --version))
 	$(eval lean_tests_work := $(LEAN_TESTS_DIR)/$(lean_tests_key))
 	mkdir -p '$(lean_tests_work)'
-	cp $(lean_tests)/runtime_checks.ml '$(lean_tests_work)'
-	cd '$(lean_tests_work)' && \
-	  '$(CURDIR)/_install/bin/ocamlopt' -I +unix -I +lean_runtime unix.cmxa \
-	    lean_runtime.cmxa runtime_checks.ml -o runtime_checks.exe && \
-	  ./runtime_checks.exe '$(LEAN_TEST_SEED)'
 	$(lean_tests_env) bash $(lean_tests)/run_stress.sh '$(lean_tests_work)'
 	$(lean_tests_env) bash $(lean_tests)/run_driver_checks.sh \
 	  '$(lean_tests_work)'

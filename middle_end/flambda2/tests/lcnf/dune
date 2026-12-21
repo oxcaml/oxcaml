@@ -72,3 +72,33 @@
  (name runtest-lean)
  (deps
   (alias runtest-lean-rules)))
+
+; The checks of the runtime for which Lean cannot serve as an oracle. Like the
+; runtime, they are compiled by the compiler that builds the main context.
+; They are compiled without -O3, which would remove some of the allocations
+; and comparisons that they are about, and without the warnings on principal
+; types and fragile matches, which the file does not observe.
+; LEAN_TEST_SEED is the seed of the randomised checks. Like the programs of
+; the test modules, the checks do not run while another test program does.
+
+(executable
+ (name runtime_checks)
+ (enabled_if
+  (= %{context_name} main))
+ (modes native)
+ (modules runtime_checks)
+ (flags
+  (:standard -no-principal -w -4))
+ (ocamlopt_flags
+  (:standard \ -O3))
+ (libraries unix lean_runtime))
+
+(rule
+ (alias runtest-lean)
+ (enabled_if
+  (= %{context_name} main))
+ (deps
+  (sandbox always))
+ (locks test_program)
+ (action
+  (run ./runtime_checks.exe %{env:LEAN_TEST_SEED=0})))
