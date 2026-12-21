@@ -410,6 +410,34 @@ def inlineAttrStr : Option InlineAttributeKind → String
   | some .inlineIfReduce => "inline_if_reduce"
   | some .alwaysInline => "always_inline"
 
+/-- Whether a parameter is passed to a C function. The C code that Lean
+writes for a call of an external function passes neither the arguments that
+are erased, such as proofs, nor those of the type of the state of `IO`. -/
+def isPassed (p : Param .impure) : Bool :=
+  !(p.type.isVoid || p.type.isErased)
+
+/-- The arguments with which the external declaration `d` calls the Lean
+declaration `target` that replaces it (see `exportTarget?`). The parameters
+of the two that are passed to a C function correspond, in order. Each other
+parameter of `target` receives the parameter of `d` at the same place among
+them if there is one of that type, and an erased value otherwise. -/
+def targetArgs (d : Decl .impure) (target : Name) : M (Array Sexp) := do
+  let some sig ← getImpureSignature? target
+    | throwError "Lean stored no signature for {target}, which is exported \
+        under the name of the external function of {d.name}"
+  let mut xs := #[]
+  let mut rest := d.params.toList
+  for p in sig.params do
+    if isPassed p then rest := rest.dropWhile (!isPassed ·)
+    match rest with
+    | q :: later =>
+      if isPassed p || (!isPassed q && q.type == p.type) then
+        xs := xs.push (← fv q.fvarId)
+        rest := later
+      else xs := xs.push (.atom "erased")
+    | [] => xs := xs.push (.atom "erased")
+  return xs
+
 /-- `target` is the Lean declaration to call for an external function that is
 replaced by one (see `exportTarget?`). `isClosed` indicates that the
 declaration is a constant without effects, which is only computed if it is
@@ -427,7 +455,7 @@ def decl (isRoot : Bool) (d : Decl .impure) (target : Option Name := none)
         if hasUntypedTag (← get).ctorIdxTypes c then untypedCtorIdx
       pure (.block #[.atom (if isClosed then "once" else "code")] #[← code c])
     | none, .extern _, some target =>
-      let xs ← args (d.params.map fun p => .fvar p.fvarId)
+      let xs ← targetArgs d target
       let result ← mkFreshFVarId
       let bound ← binder result (.num `_x 1) d.type
       let call := .form "fap" (#[.name target] ++ xs)

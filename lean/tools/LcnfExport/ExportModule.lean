@@ -86,12 +86,15 @@ def exportedAs? (name : String) : ExportM (Option Name) := do
 under which a Lean declaration is exported with `@[export name]`. This is
 Lean's way of declaring a function before the module that defines it.
 
-The replacement is only made when the two declarations have parameters and
-results of the same types, and when the Lean declaration belongs either to
-the module being exported or to one of `imported` (the modules that it
-imports, directly or indirectly). Units cannot depend on each other
-cyclically, so a unit cannot call a declaration of a module that comes after
-it. In the other cases the declaration remains an external function. -/
+The replacement is only made when the two declarations have results of the
+same type and parameters of the same types, and when the Lean declaration
+belongs either to the module being exported or to one of `imported` (the
+modules that it imports, directly or indirectly). Units cannot depend on
+each other cyclically, so a unit cannot call a declaration of a module that
+comes after it. In the other cases the declaration remains an external
+function. The parameters compared are those that are passed to a C function
+(see `isPassed`): a proof that only one of the two declarations takes does
+not prevent the replacement. -/
 def exportTarget? (modIdx : ModuleIdx) (imported : Std.HashSet Nat)
     (d : Decl .impure) : ExportM (Option Name) := do
   let .extern data := d.value | return none
@@ -102,8 +105,10 @@ def exportTarget? (modIdx : ModuleIdx) (imported : Std.HashSet Nat)
   let some idx := (← getEnv).getModuleIdxFor? target | return none
   if idx != modIdx && !imported.contains idx.toNat then return none
   let some sig ← getImpureSignature? target | return none
-  let sameTypes := sig.params.size == d.params.size && sig.type == d.type
-    && (sig.params.zip d.params).all fun (p, q) => p.type == q.type
+  let expected := sig.params.filter isPassed
+  let given := d.params.filter isPassed
+  let sameTypes := expected.size == given.size && sig.type == d.type
+    && (expected.zip given).all fun (p, q) => p.type == q.type
   return if sameTypes then some target else none
 
 /-- The first of `n.stem`, `n.stem_1`, `n.stem_2`, ... that is not `taken`.
