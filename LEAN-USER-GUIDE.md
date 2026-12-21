@@ -184,9 +184,21 @@ represents by one of these numbers, such as
 has the unboxed type of the number (`int64_u` for an `Amount`), whatever
 the OxCaml type of the structure. A type that has such a field is private
 as well: the structure can have an invariant or a private constructor, and
-OxCaml code could store a number that is not one of its values. A type is
+OxCaml code could store a number that is not one of its values. This does
+not apply to a structure that OxCaml code may build from its field in any
+case (see "Structures with one field"), such as `Int64`, which is a
+structure of a `UInt64`, or `structure Meters where v : Float`. A type is
 therefore not private only if each of its unboxed fields is a `Float`, a
-`Float32`, a `UInt64` or a `USize` in Lean.
+`Float32`, a `UInt64` or a `USize` in Lean, or such a structure of one of
+them:
+
+```lean
+structure Entry where
+  amount : Int64
+  memo : String
+```
+
+is `{ memo : string; amount : int64_u }`, which OxCaml code builds.
 
 **Structures with one field.** Lean represents a structure that has one
 field at run time by the value of that field. The OxCaml type of such a
@@ -231,7 +243,7 @@ that builds one, such as
 `def mkCallback (f : Nat → BaseIO Nat) : Callback (BaseIO Nat) := ⟨f⟩`.
 
 A field of such a type that Lean stores unboxed has the unboxed type of the
-number, and its type is private (see "Fields"). The structure is abstract
+number (see "Fields"). The structure is abstract
 if OxCaml code may not build its values, or if the field does not determine
 its type parameters (see "What OxCaml code may build" and "Type variables"
 below).
@@ -281,7 +293,8 @@ code can build only where every such value is a value of the Lean type.
   exported, so to read a field it calls a Lean function that returns the
   field.
 - A type that has an unboxed field is private, unless each such field is a
-  `Float`, a `Float32`, a `UInt64` or a `USize` in Lean (see "Fields").
+  `Float`, a `Float32`, a `UInt64` or a `USize` in Lean, or a structure of
+  one of them that OxCaml code may build (see "Fields").
   This holds whatever the Lean type of the field: a `Decidable p` that Lean
   stores as a `Bool` is read as an `int#`. So is a type that has a field
   whose type contains the type of a pure function, such as

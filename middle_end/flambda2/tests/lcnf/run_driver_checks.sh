@@ -5586,6 +5586,10 @@ END
 # matches on them, and only Lean code builds them. A type parameter that
 # occurs only in the Lean type of such a field is lost, so the type is then
 # abstract.
+# A structure that OxCaml code may build from its field in any case, such
+# as a signed integer of 64 bits or a structure of a float without a proof,
+# does not make the type private: every number that OxCaml code can store
+# in the field is a value that it can build.
 check_unboxed_fields_of_structures() {
   local kind use
   cat > Unboxedfields.lean <<'END'
@@ -5659,6 +5663,25 @@ structure Stamped (α : Type) where
 def stamped : Stamped String := ⟨"item", ⟨3⟩⟩
 
 def Stamped.time {α : Type} (s : Stamped α) : UInt64 := s.stamp.time
+
+structure Meters where
+  v : Float
+
+structure Distance where
+  meters : Meters
+
+structure Entry where
+  amount : Int64
+  memo : String
+
+structure Leg where
+  dist : Distance
+  name : String
+
+def Entry.total (es : List Entry) : Int :=
+  es.foldl (fun a e => a + e.amount.toInt) 0
+
+def Leg.length (l : Leg) : Float := l.dist.meters.v
 END
   cat > unboxedfields_values.ml <<'END'
 module U = Unboxedfields
@@ -5684,12 +5707,17 @@ let () =
    | U.Likely (what, p) -> Printf.printf "%s %g\n" what (box_float p)
    | U.Signed _ | U.None -> ());
   print_endline (U.event_show U.event);
-  Printf.printf "%Ld\n" (U.stamped_time () U.stamped)
+  Printf.printf "%Ld\n" (U.stamped_time () U.stamped);
+  let entry amount memo : U.entry = { memo; amount } in
+  print_endline
+    (Lean_types.Int.to_string
+       (U.entry_total [entry (-#5L) "a"; entry #7L "b"]));
+  Printf.printf "%g\n" (U.leg_length { U.name = "leg"; dist = #2.5 })
 END
   compile -c Unboxedfields.lean
   link Unboxedfields.cmx unboxedfields_client.ml -o unboxedfields.exe
   runs unboxedfields.exe 0 'store 5 true\ntwo=c 2\ndeploy 42\nrain 0.25\n'\
-'deploy: signed by token 42\n3\n'
+'deploy: signed by token 42\n3\n2\n2.5\n'
   while IFS='|' read -r kind use; do
     { cat unboxedfields_values.ml; echo "let _ = $use"; } \
       > unboxedfields_ill_typed.ml

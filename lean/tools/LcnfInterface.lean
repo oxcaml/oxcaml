@@ -675,10 +675,9 @@ the type `storage` (see `scalarTy`) are the values of the Lean type of the
 field, of which `ty` is the translation. This is the case where the Lean
 type is that of the stored number: `UInt64`, `USize`, `Float` or `Float32`.
 It is not the case for `int#`, which has more numbers than a `Bool`, a
-`Char`, an enumeration or an integer of at most 32 bits. It is not the case
-either where Lean represents a structure by a number. Such a structure can
-have a proof about the number or a private constructor, and its translation
-is not a number. -/
+`Char`, an enumeration or an integer of at most 32 bits. Where Lean
+represents a structure by a number, the translation of the structure is not
+a number (see `storesAll`). -/
 def Ty.isUnboxed (storage ty : Ty) : Bool :=
   match storage, ty with
   | .con "int64_u" [], .con "int64" [] => true
@@ -940,12 +939,46 @@ partial def keepsParams (c : Name) (info : InductiveVal)
     { s with kept := s.kept.insert c field, foreignModules := named }
   return field
 
+/-- Whether OxCaml code may store any number of the type `storage` in an
+unboxed field of the Lean type `type`, of which `ty` is the translation.
+This is the case where the Lean type is that of the stored number (see
+`Ty.isUnboxed`). It is also the case where the Lean type is a structure
+with one relevant field that the interface declares with that field, and
+not as a private type (see `trivialFields`), if the same holds for the type
+of that field. OxCaml code can build any value of such a structure from a
+value of its field, so every number that it can store in the unboxed field
+is a value that it can build in any case. `Int64`, which is a structure of
+a `UInt64`, is an example. A structure that has a proof about the number,
+or a private constructor, is not declared with its field. -/
+partial def storesAll (storage ty : Ty) (type : Expr) : TyM Bool := do
+  if storage.isUnboxed ty then return true
+  let type ← whnfEta type
+  let .const c us := type.getAppFn | return false
+  let args := type.getAppArgs
+  let env ← getEnv
+  let some (.inductInfo info) := env.find? c | return false
+  if info.numIndices != 0 || args.size != info.numParams || info.isUnsafe then
+    return false
+  let some (some trivial) ← trivialStructure? c | return false
+  unless ← hasOnlyTypeParams info do return false
+  let some field ← keepsParams c info trivial | return false
+  if field.ty.hasPure then return false
+  let some (.ctorInfo ctor) := env.find? trivial.ctorName | return false
+  if us.length != ctor.levelParams.length then return false
+  let ctorType := ctor.type.instantiateLevelParams ctor.levelParams us
+  let ctorType ← Meta.instantiateForall ctorType args[*...trivial.numParams]
+  Meta.forallBoundedTelescope ctorType (some ctor.numFields) fun fields _ => do
+    let some x := fields[trivial.fieldIdx]? | return false
+    let type ← Meta.inferType x
+    let ty ← withReader (fun c => { c with bind := false }) (toTy type)
+    storesAll storage ty type
+
 /-- The fields of the blocks of a constructor, in order: the pointers, then the
 word-sized scalars, then the other scalars in order of offset (see
 `make_block` in lcnf_to_flambda.ml). A field that Lean stores unboxed has
 the type of its storage, whatever its Lean type. The second component of
 the result is whether OxCaml code may store any number of that type in
-every such field (see `Ty.isUnboxed`). The type of the storage replaces the
+every such field (see `storesAll`). The type of the storage replaces the
 Lean type of the field, so the type variables that occur in the latter are
 lost. -/
 partial def ctorFields (ctor : ConstructorVal) (entry : TypeEntry) :
@@ -966,7 +999,7 @@ partial def ctorFields (ctor : ConstructorVal) (entry : TypeEntry) :
       let ty := if ty.isErased then .obj else ty
       let unboxed (storage : Ty) : TyM Bool := do
         withReader (fun c => { c with vars }) (lose type)
-        return storage.isUnboxed ty
+        withReader (fun c => { c with vars }) (storesAll storage ty type)
       match layout.fieldInfo[i]? with
       | some (.object index _) => objects := objects.push (index, ty)
       | some (.usize index) =>

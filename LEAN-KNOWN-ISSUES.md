@@ -38,6 +38,8 @@ the inputs of the compiler. The last one stands alone.
     type `int#` has more values than the Lean type (see D3). A field whose
     Lean type is a structure that Lean represents by a number has the
     unboxed type of the number, and the structure can have an invariant.
+    A structure that a client may build from its field in any case, such
+    as `Int64`, does not make the type private.
   - An integer of at most 32 bits has an abstract type of `Lean_types`,
     whose conversion from `int` checks the range (see D3).
   - `Decidable p` is `Lean_value.t`, since Lean code that receives `true`
