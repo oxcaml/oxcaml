@@ -6156,6 +6156,10 @@ END
 # casesOn for a type with computed fields, which is accepted. A declaration
 # that the program writes in the same form is rejected.
 #
+# A cast whose types Lean cannot reduce within its limit on the depth of
+# recursion is rejected with a message that names the declaration and the
+# two types.
+#
 # A cast is accepted if the two types have the same representation, or if
 # one of them is opaque. The program then prints what the program that Lean
 # builds prints.
@@ -6246,6 +6250,19 @@ attribute [implemented_by Shape.casesOn._override] Shape.casesOn
 END
   fails_with "declaration Shape.casesOn._override: unsafeCast changes" \
     "${ocamlopt[@]}" "${flags[@]}" -c Castforged.lean
+  cat > Castlimit.lean <<'END'
+set_option maxRecDepth 100000
+
+def count : Nat → Nat → Nat
+  | 0, acc => acc + 1
+  | n + 1, acc => count n (count n acc)
+
+def Payload (n : Nat) : Type := if count n 0 = 0 then Nat else String
+
+unsafe def g (x : Payload 12) : Nat := unsafeCast x
+END
+  fails_with "g: the check of casts cannot compare the types Payload 12 and" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Castlimit.lean
   compile -c -lean-allow-unsafe-casts Castvalue.lean
   cat castprelude - > Castsafe.lean <<'END'
 def Shape.name : Shape → String

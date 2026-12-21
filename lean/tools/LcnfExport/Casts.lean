@@ -162,14 +162,20 @@ where
   /-- The representations of the arguments that are types. An argument that
   is a function to types is compared as a whole. With `values`, an argument
   that is a value is compared as a whole too. Proofs, propositions and
-  predicates are omitted. The statement of a proof is not reduced, as Lean's
-  compiler does not reduce it. -/
+  predicates are omitted.
+
+  The type of an argument is not reduced if it is a proposition or belongs
+  to `Type`. Lean's compiler does not reduce the statement of a proof, and
+  an argument whose type belongs to `Type` is a value, a proposition or a
+  predicate, whatever its type reduces to. -/
   typeArgs (args : Array Expr) (values := false) : MetaM (Array Rep) :=
     args.filterMapM fun arg => do
       let type ← inferType arg
+      let value := if values then some (.unknown arg #[]) else none
       if ← isProp type then return none
-      else if !(← isTypeFormerType type) then
-        return if values then some (.unknown arg #[]) else none
+      else if let .sort u ← inferType type then
+        if u.isEquiv Level.one then return value
+      if !(← isTypeFormerType type) then return value
       else if ← Compiler.LCNF.isPropFormerType type then return none
       else if (← whnfD type).isSort then return some (← repOf arg)
       else return some (.unknown (← whnfEta arg) #[])
@@ -330,15 +336,22 @@ def rejectedCast? (n : Name) : MetaM (Option MessageData) := do
   let rejected ← IO.mkRef none
   forEachCast value fun fn src dst => do
     if (← rejected.get).isSome then return
-    let verdict := (← repOf src).compare (← repOf dst)
+    -- Each type is printed on one line.
+    let printed (type : Expr) : MetaM String :=
+      return (← ppExpr type).pretty (width := 100000)
+    -- A type that Lean cannot reduce within its limits cannot be compared.
+    let verdict ← tryCatchRuntimeEx
+      (do return (← repOf src).compare (← repOf dst)) fun e => do
+        throwError "the check of casts cannot compare the types \
+          {← printed src} and {← printed dst} of an application of \
+          {.ofConstName fn}: {e.toMessageData}"
     -- A cast by a proof between two types that are not known is accepted:
     -- `cast` itself is one, and the proof is normally genuine.
     let unchecked := verdict == .unknown && fn == ``unsafeCast
       && !(← isComputedFieldsCast n src dst)
     if verdict == .differ || unchecked then
-      -- Each type is printed on one line.
-      let src := (← ppExpr src).pretty (width := 100000)
-      let dst := (← ppExpr dst).pretty (width := 100000)
+      let src ← printed src
+      let dst ← printed dst
       let reason :=
         if verdict == .differ then
           "OxCaml does not represent these two types in the same way, so \
@@ -370,7 +383,14 @@ def checkModuleCasts (modName : Name) (modIdx : ModuleIdx) : CoreM Bool := do
     if let some reason ← referenceNotCompiled? notCompiled n then
       inDecl modName n (throwError reason)
     if allowed then continue
-    let some reason ← (rejectedCast? n).run' | continue
+    -- A failure of Lean while a declaration is examined is an error that
+    -- names the declaration.
+    let rejected? ← inDecl modName n <|
+      tryCatchRuntimeEx (rejectedCast? n).run' fun e =>
+        if e.isRuntime then
+          throwError "the check of casts failed: {e.toMessageData}"
+        else throw e
+    let some reason := rejected? | continue
     match exceptions.find? (·.isPrefixOf (privateToUserName n)) with
     | some d => unused := unused.erase d
     | none =>

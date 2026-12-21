@@ -263,8 +263,8 @@ def exportModule (modName : Name) (out : System.FilePath) :
   let some modIdx := env.getModuleIdx? modName
     | throwError "module {modName} is not loaded; check that {modName}.olean \
       is in LEAN_PATH"
-  let notCompiled ← checkModuleCasts modName modIdx
   let (roots, mliState) ← selectRoots modIdx
+  let notCompiled ← checkModuleCasts modName modIdx
   let types : NameMap Root :=
     roots.foldl (fun m root => m.insert root.decl root) {}
   let h ← IO.FS.Handle.mk out .write

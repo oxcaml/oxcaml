@@ -288,7 +288,10 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   its two types cannot be compared, because one of them is a type variable
   or is computed from a value that is not known.
   `unsafe def coerce {α β : Type} (a : α) : β := unsafeCast a` is
-  therefore rejected, whatever its uses are.
+  therefore rejected, whatever its uses are. A definition is also an
+  error if Lean cannot reduce a type of one of its casts within its limits,
+  such as the limit on the depth of recursion. The message names the
+  declaration and the two types.
 - **`-lean-allow-unsafe-casts`** accepts these casts in the modules that
   the command compiles. The behaviour of the program is then undefined
   where it reads the value at the new type. A `match` on the value, a
