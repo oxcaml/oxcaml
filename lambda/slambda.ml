@@ -81,6 +81,24 @@ and assert_array_kind_contains_no_splices = function
   | Punspecializedarray ->
     ()
 
+and assert_array_ref_kind_contains_no_splices = function
+  | Ptemplatearray_ref (layout, _) -> assert_layout_contains_no_splices layout
+  | Pgenarray_ref _ | Paddrarray_ref | Pgcignorableaddrarray_ref | Pintarray_ref
+  | Pfloatarray_ref _ | Punboxedfloatarray_ref _
+  | Punboxedoruntaggedintarray_ref _ | Punboxedvectorarray_ref _
+  | Punboxedmaskarray_ref | Pgcscannableproductarray_ref _
+  | Pgcignorableproductarray_ref _ | Punspecializedarray_ref _ ->
+    ()
+
+and assert_array_set_kind_contains_no_splices = function
+  | Ptemplatearray_set (layout, _) -> assert_layout_contains_no_splices layout
+  | Pgenarray_set _ | Paddrarray_set _ | Pgcignorableaddrarray_set
+  | Pintarray_set | Pfloatarray_set | Punboxedfloatarray_set _
+  | Punboxedoruntaggedintarray_set _ | Punboxedvectorarray_set _
+  | Punboxedmaskarray_set | Pgcscannableproductarray_set _
+  | Pgcignorableproductarray_set _ | Punspecializedarray_set _ ->
+    ()
+
 and assert_constructor_shape_contains_no_splices = function
   | Constructor_shape_undetermined -> ()
   | Constructor_shape_uniform value_kinds ->
@@ -117,13 +135,11 @@ let assert_primitive_contains_no_splices (prim : Lambda.primitive) =
   | Parraylength array_kind ->
     assert_array_kind_contains_no_splices array_kind
   | Parrayrefu (array_ref_kind, _, _) | Parrayrefs (array_ref_kind, _, _) ->
-    assert_array_kind_contains_no_splices
-      (array_kind_of_array_ref_kind array_ref_kind)
+    assert_array_ref_kind_contains_no_splices array_ref_kind
   | Parrayblit { dst_array_set_kind = array_set_kind; _ }
   | Parraysetu (array_set_kind, _)
   | Parraysets (array_set_kind, _) ->
-    assert_array_kind_contains_no_splices
-      (array_kind_of_array_set_kind array_set_kind)
+    assert_array_set_kind_contains_no_splices array_set_kind
   | Pmake_unboxed_product layouts | Punboxed_product_field (_, layouts) ->
     Iarray.iter assert_layout_contains_no_splices layouts
   | Pmakeblock (_, _, Shape shape, _)
