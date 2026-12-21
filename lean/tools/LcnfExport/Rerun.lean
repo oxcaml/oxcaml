@@ -157,9 +157,12 @@ stored code except where two computations stay apart. Each index then has
 the type of its own computation, as in every other declaration.
 
 The functions that the rerun lifted out of these declarations are new. Each
-keeps the name that the rerun gave it, with a number added if a stored
-declaration or a declaration of the environment has that name. Only the
-declaration out of which it was lifted refers to it.
+keeps the name that the rerun gave it, with a number added if that name is
+a prefix of a name in use: of a constant, or of a declaration or signature
+that Lean's compiler stored. The lowering derives the names of the boxed
+version and of the boxed constants of a function from its name, and takes
+an existing constant of such a name for the declaration that it would
+create. Only the declaration out of which it was lifted refers to it.
 
 A stored function that Lean lifted, and that no reproduced declaration
 calls, is not exported (`Tracked.unused`), even where the rerun lifted a
@@ -1487,13 +1490,18 @@ def rerunModule (i : Nat) : M Unit := do
       if !failed.isEmpty && typed then
         if let .ok untracked ← rerun false then
           if merged? env storedMap failed untracked then
-            -- A new function has a name that no constant has and that
-            -- Lean's compiler stored for no module.
-            let storedNames : NameSet :=
-              (← get).whole.foldl (init := {}) fun names v =>
-                v.decls.foldl (·.insert ·.name) names
-            let isTaken (n : Name) :=
-              storedNames.contains n || env.contains n
+            -- A new function has a name that is a prefix of no name in
+            -- use: of no constant, and of no declaration or signature that
+            -- Lean's compiler stored for a module. The names that the
+            -- lowering derives from it (`f._boxed`, `f._boxed_const_N`) are
+            -- then free as well. The exporter takes an existing constant of
+            -- such a name for the declaration that it would create.
+            let mut inUse : Array Name :=
+              env.constants.fold (fun names n _ => names.push n) #[]
+            for v in (← get).whole ++ (← get).exported do
+              inUse := v.decls.foldl (·.push ·.name) inUse
+              inUse := v.sigs.foldl (·.push ·.name) inUse
+            let isTaken (n : Name) := inUse.any (n.isPrefixOf ·)
             let outcomes :=
               match exportedFromRerun env storedMap isTaken failed decls with
               | .ok outcomes => outcomes

@@ -85,6 +85,23 @@ lifts out of `lifted`, which takes the index of another type. -/
 @[noinline] def lifted (x : Ty false) : Nat :=
   app (fun (y : Ty false) => Q.ctorIdx y + 1) x
 
+@[noinline] def run8 (f : UInt8 → Nat) : Nat := f 1 + f 2
+
+/-- Lean lifts the two lambdas to one function, and the exporter exports the
+declaration with two functions, to which it gives names (see "Code that Lean
+merged" in Rerun.lean). A partial application of a function with a scalar
+parameter calls its boxed version, whose name is that of the function with a
+suffix. The declaration that follows has that name for the name that the
+second function would have. -/
+@[noinline] def boxed (x : Nat × P) (y : Nat × Q) : Nat :=
+  let v := x.2
+  let w := y.2
+  run8 (fun j => v.ctorIdx + j.toNat)
+    + 100 * run8 (fun j => w.ctorIdx + j.toNat)
+
+@[noinline] def boxed._lam_1._boxed (x : Q) (n : Nat) : Nat :=
+  x.ctorIdx + n + 42
+
 def main : IO Unit := do
   IO.println [score true P.a rfl, score true (P.b 1) rfl, score true P.c rfl]
   IO.println [rerun.idx .a, rerun.idx (.b 1), rerun.idx .c]
@@ -92,3 +109,5 @@ def main : IO Unit := do
   IO.println [idx (0, .a 1), idx (0, .b), idx (0, .c)]
   IO.println [lifted._lam_0 P.a, lifted._lam_0 (P.b 1), lifted._lam_0 P.c]
   IO.println [lifted (Q.a 1), lifted Q.b, lifted Q.c]
+  IO.println [boxed (0, P.a) (0, Q.b), boxed (0, P.c) (0, Q.a 1),
+    boxed._lam_1._boxed Q.b 1]

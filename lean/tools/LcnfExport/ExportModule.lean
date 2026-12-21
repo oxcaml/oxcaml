@@ -360,6 +360,12 @@ def exportModule (modName : Name) (out : System.FilePath) :
     let some (.rerun _ new) := table.find? d.name | continue
     for l in new do
       if lifted.contains l.name then continue
+      -- The rerun chose a name of which no name in use is an extension
+      -- (see `rerunModule`). A constant with the name of the boxed version
+      -- would be called in place of the version that the lowering creates.
+      if env.contains (.str l.name "_boxed") then
+        throwError "the function {l.name}, which the exporter creates, has \
+          a boxed version whose name is that of a constant"
       lifted := lifted.insert l.name l
       let lower : CompilerM (Array (Decl .impure)) := do
         withPhase .mono (toImpure.run #[← l.internalize])
