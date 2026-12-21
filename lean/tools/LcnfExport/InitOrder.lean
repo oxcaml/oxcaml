@@ -170,8 +170,13 @@ def initialisers (modIdx : ModuleIdx) : CoreM (Array (Name × Bool)) := do
         if (f.isAnonymous && isMarkedMeta env n)
             || entries.any (·.1 == n) then entries
         else entries.push (n, f)
-  let builtin := entries builtinInitAttr
-  let regular := (entries regularInitAttr).filter fun (n, _) =>
+  -- Lean runs the initialisers among the declarations that it compiled. It
+  -- compiles no code for a declaration that is also marked
+  -- `[implemented_by]`, and does not run such an initialiser.
+  let compiled (entries : Array (Name × Name)) :=
+    entries.filterM fun (n, _) => return (← getMonoDecl? n).isSome
+  let builtin ← compiled (entries builtinInitAttr)
+  let regular ← compiled <| (entries regularInitAttr).filter fun (n, _) =>
     !builtin.any (·.1 == n)
   let kinds (ns : Array (Name × Name)) :=
     ns.map fun (n, f) => (n, f.isAnonymous)
