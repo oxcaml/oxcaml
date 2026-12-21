@@ -270,6 +270,13 @@ partial def Ty.settle (lost : Std.HashSet String) (ty : Ty) : Ty :=
   let (settled, lost') := ty.without.run lost
   if lost'.size == lost.size then settled else ty.settle lost'
 
+/-- `Ty.settle` for the types of the fields of a type, with the type
+variables that are lost in the end. -/
+partial def Ty.settleAll (lost : Std.HashSet String) (tys : Array Ty) :
+    Array Ty × Std.HashSet String :=
+  let (settled, lost') := (tys.mapM Ty.without).run lost
+  if lost'.size == lost.size then (settled, lost) else settleAll lost' tys
+
 /-- The keywords of OxCaml (`all_keywords` in parsing/lexer.mll), and a few
 keywords of earlier versions. -/
 def keywords : List String :=
@@ -850,14 +857,17 @@ partial def trivialTy (trivial : TrivialStructureInfo) (us : List Level)
       (toTy (← Meta.inferType field))
 
 /-- The type of the only relevant field of a trivial structure, in terms of
-the type variables of `entry`, with the type variables that it loses. -/
+the type variables of `entry`, with the type variables that it loses. The
+type is settled, as the type of any field is (see `dataFields`). -/
 partial def trivialBody (info : InductiveVal) (trivial : TrivialStructureInfo)
     (entry : TypeEntry) : TyM (Ty × Std.HashSet String) :=
   Meta.forallBoundedTelescope info.type (some info.numParams) fun ps _ => do
     let vars := (ps.zip entry.vars).toList.map fun (p, v) => (p.fvarId!, v)
     let ctx := { modIdx := (← read).modIdx, vars }
-    withLost <| withReader (fun _ => ctx)
+    let (ty, lost) ← withLost <| withReader (fun _ => ctx)
       (trivialTy trivial (info.levelParams.map mkLevelParam) ps)
+    let (tys, lost) := Ty.settleAll lost #[ty]
+    return (tys[0]!, lost)
 
 /-- Whether OxCaml code may build a trivial structure from its only
 relevant field. This requires that OxCaml code may build its values (see
@@ -929,8 +939,8 @@ partial def ctorFields (ctor : ConstructorVal) (entry : TypeEntry) :
 end
 
 /-- The fields of the constructors of a type of the module, and whether
-OxCaml code may build its values as well as read them (see `ctorFields`),
-or `none` if the type is declared abstract. A type with
+OxCaml code may build its values as well as read them, or `none` if the
+type is declared abstract. A type with
 computed fields is abstract, since OxCaml code can only pass its values
 around. So is a type whose values OxCaml code may not build (see
 `isConstructible`), and a type that has a field whose type contains
@@ -938,7 +948,19 @@ around. So is a type whose values OxCaml code may not build (see
 field. So is a type whose fields do not determine its type parameters:
 their types do not mention one of the parameters, or lose one (see `lose`).
 A client could otherwise build a value of the type, from the fields of
-another one, with a type parameter that the value does not have. -/
+another one, with a type parameter that the value does not have.
+
+OxCaml code may not build the values of a type that has a field whose type
+contains the type of a pure function, since it could store a function that
+is not pure.
+
+The types of the fields are settled as the type of a value is (see
+`Ty.settle`), so that a Lean type is the same OxCaml type in a field and
+in a value. A declared type applied to the type of a pure function is then
+`Lean_value.t` in a field too. OxCaml code could otherwise read the field
+and write a function that is not pure into its value, through a Lean
+function that is polymorphic in the argument of the declared type. The
+type variables that this loses count as lost. -/
 def dataFields (info : InductiveVal) (entry : TypeEntry) :
     TyM (Option (Array (ConstructorVal × Array Ty) × Bool)) := do
   let env ← getEnv
@@ -951,12 +973,19 @@ def dataFields (info : InductiveVal) (entry : TypeEntry) :
       let some (.ctorInfo ctor) := env.find? c | continue
       let (tys, all) ← ctorFields ctor entry
       ctors := ctors.push (ctor, tys)
-      writable := writable && all
+      writable := writable && all && !tys.any (·.hasPure)
     return (ctors, writable)
-  let kept := !(ctors.any fun (_, tys) => tys.any (·.hasObj))
-    && entry.vars.all fun v =>
-      !lost.contains v && ctors.any fun (_, tys) => tys.any (·.hasVar v)
-  return if kept then some (ctors, writable) else none
+  if ctors.any fun (_, tys) => tys.any (·.hasObj) then return none
+  let (tys, lost) := Ty.settleAll lost (ctors.flatMap (·.2))
+  let mut settled := #[]
+  let mut first := 0
+  for (ctor, fields) in ctors do
+    let last := first + fields.size
+    settled := settled.push (ctor, tys.extract first last)
+    first := last
+  let kept := entry.vars.all fun v =>
+    !lost.contains v && tys.any (·.hasVar v)
+  return if kept then some (settled, writable) else none
 
 /-- The constructor and the field of a structure with one relevant field
 (see `trivialStructure?`), in the form of the result of `dataFields`, or
@@ -982,7 +1011,7 @@ def trivialFields (info : InductiveVal) (trivial : TrivialStructureInfo)
   unless ← keepsParams info.name info trivial do return none
   let some (.ctorInfo ctor) := (← getEnv).find? trivial.ctorName | return none
   let (ty, _) ← trivialBody info trivial entry
-  return some (#[(ctor, #[ty])], true)
+  return some (#[(ctor, #[ty])], !ty.hasPure)
 
 /-- Whether a type with the given constructors is declared as a record. A
 structure whose fields are all floats is not, since OxCaml would store a
@@ -1054,9 +1083,7 @@ def declareTypes (modIdx : ModuleIdx) : TyM Unit := do
         -- type that has such a field is therefore private: OxCaml code
         -- reads its values, and only Lean code builds them. Its fields are
         -- printed as Lean code supplies them.
-        let readOnly :=
-          !writable || ctors.any fun (_, tys) => tys.any (·.hasPure)
-        let lhs := if readOnly then s!"{lhs} = private" else s!"{lhs} ="
+        let lhs := if writable then s!"{lhs} =" else s!"{lhs} = private"
         if isRecord env info ctors then
           pure s!"{lhs}{← recordBody info ctors[0]!.1 ctors[0]!.2}"
         else if ctors.isEmpty then pure s!"{lhs} |"

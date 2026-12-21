@@ -5991,6 +5991,97 @@ END
   done
 }
 
+# A Lean type is the same OxCaml type in a field and in a value. A declared
+# type applied to the type of a pure function is [Lean_value.t] in both.
+# OxCaml code could otherwise read such a field and, through a Lean function
+# that is polymorphic in the argument of the declared type, give its value
+# a function that is not pure. The type that has the field is private, and
+# it is abstract where the application mentions one of its type parameters.
+check_field_types() {
+  local kind use
+  cat > Fieldtypes.lean <<'END'
+structure Slot (α : Type) where
+  private mk ::
+  item : α
+
+structure Table where
+  slot : Slot (Nat → Nat)
+  title : String
+
+def table : Table := ⟨⟨Nat.succ⟩, "counter"⟩
+
+def current : Slot (Nat → Nat) := table.slot
+
+def evaluate (s : Slot (Nat → Nat)) : Nat := s.item 41
+
+def Slot.put {α : Type} (s : Slot α) (x : α) : Slot α := { s with item := x }
+
+inductive Entry where
+  | empty
+  | full (slot : Slot (Nat → Nat)) (title : String)
+
+def entry : Entry := .full table.slot "entry"
+
+structure Hooks (α : Type) where
+  slot : Slot (α → Nat)
+  item : α
+
+structure Plain where
+  slot : Slot Nat
+  title : String
+END
+  cat > fieldtypes_values.ml <<'END'
+module F = Fieldtypes
+
+let show = Lean_types.Nat.to_string
+
+let other n = n
+END
+  cat fieldtypes_values.ml - > fieldtypes_client.ml <<'END'
+
+let () =
+  Lean_program.start ();
+  print_endline F.table.title;
+  print_endline (show (F.evaluate (Lean_value.unchecked F.current)));
+  print_endline (show (F.evaluate (Lean_value.unchecked F.table.slot)));
+  match F.entry with
+  | F.Full (slot, title) ->
+    print_endline title;
+    print_endline (show (F.evaluate (Lean_value.unchecked slot)))
+  | F.Empty -> ()
+END
+  compile -c Fieldtypes.lean
+  link Fieldtypes.cmx fieldtypes_client.ml -o fieldtypes.exe
+  runs fieldtypes.exe 0 'counter\n42\n42\nentry\n42\n'
+  while IFS='|' read -r kind use; do
+    { cat fieldtypes_values.ml; echo "let _ = $use"; } \
+      > fieldtypes_ill_typed.ml
+    fails_with "$(error_text "$kind")" \
+      "${ocamlopt[@]}" "${flags[@]}" -c fieldtypes_ill_typed.ml
+  done <<'END'
+type|F.slot_put () F.table.slot other
+type|F.evaluate F.table.slot
+private|{ F.table with title = "other" }
+private|F.Full (F.table.slot, "other")
+END
+  if ! grep -q -x "  slot : Lean_value.t;" ../_lean/Fieldtypes.mli; then
+    echo "  $check: in ../_lean/Fieldtypes.mli, the field slot of table is" \
+      "not a Lean_value.t"
+    return 1
+  fi
+  if ! grep -q -x -E "(type|and) 'a hooks" ../_lean/Fieldtypes.mli; then
+    echo "  $check: in ../_lean/Fieldtypes.mli, the type hooks is not" \
+      "abstract"
+    return 1
+  fi
+  if ! grep -q -x "  slot : Lean_types.Nat.t slot;" ../_lean/Fieldtypes.mli
+  then
+    echo "  $check: in ../_lean/Fieldtypes.mli, the field slot of plain is" \
+      "not a slot of a natural number"
+    return 1
+  fi
+}
+
 # An error that Lean raises while the exporter examines the parameters of a
 # type names the module and the type. Lean raises such an error, which
 # carries no position, when a reduction exceeds one of its limits.
@@ -6312,7 +6403,7 @@ checks=(
   installed_licence needed_units runtime_of_link ordinary_link
   queued_reader_at_the_end
   unboxed_fields_of_structures erased_type_arguments
-  structures_with_one_field
+  structures_with_one_field field_types
   reduction_limit_in_type_parameters
   erased_value_parameters hidden_types_in_interfaces minor_heap_at_link
   unsafe_casts big_numbers_of_lean
