@@ -59,6 +59,12 @@ type error =
   | Hand_written_interface of { file : string; mli : string; cmi : string }
   | Unreadable_runtime_archive of string
   | Foreign_lean_from_lcnf of { file : string; found : string }
+  | Missing_unit_file of {
+      unit : string;
+      name : string;
+      listed : string option;
+      search : string list;
+    }
 
 exception Error of error
 
@@ -141,13 +147,16 @@ val dependencies : search:string list -> string -> string list
     With -lean-library, it is the directory of the output, the directories of
     the load path (see {!Lean_paths.include_directories}), then the library. In
     each directory, the name of a file can have either spelling (see
-    {!Lean_paths.unit_file}). *)
+    {!Lean_paths.unit_file}). The function fails if the file of the unit is in
+    none of the directories. *)
 
 val initialised_imports : search:string list -> string -> string list
 (** [initialised_imports ~search unit] returns the units with their own
     initialisers that Lean initialises before [unit]. A program containing
     [unit] must be linked with them, whether or not its code refers to them. The
-    files of the units are looked up as for {!dependencies}. *)
+    files of the units are looked up as for {!dependencies}. The function reads
+    the files [.lean-deps] and [.lcnf] of every unit on which [unit] depends,
+    directly or through other units, and fails if one of them is not found. *)
 
 type main
 (** How a program runs the [main] of a Lean module. *)

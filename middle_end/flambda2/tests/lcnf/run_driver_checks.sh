@@ -326,7 +326,10 @@ check_archive_order() {
 }
 
 # A module imported only for the effect of its initialiser must be linked,
-# and is initialised before the module that imports it.
+# and is initialised before the module that imports it. The driver learns
+# from the .lcnf file of an imported module whether the module has
+# initialisers. A compilation fails if that file is missing, since the
+# module would otherwise not be linked from an archive.
 check_imported_initialisers() {
   echo 'initialize seen : IO.Ref (List String) ← IO.mkRef []' > Seen.lean
   printf 'import Seen\ninitialize seen.modify ("one" :: ·)\n' > Seenone.lean
@@ -342,6 +345,11 @@ END
   runs seen.exe 0 '[one]\n'
   fails_with "No implementations provided" \
     "${ocamlopt[@]}" "${link_flags[@]}" Seen.cmx Seenmain.cmx -o seen.exe
+  mv ../_lean/Seenone.lcnf Seenone.lcnf.kept
+  fails_with "its file Seenone.lcnf is in none of the directories searched" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Seenmain.lean
+  mv Seenone.lcnf.kept ../_lean/Seenone.lcnf
+  compile -c Seenmain.lean
 }
 
 # A module that is imported only for the effect of its initialiser is
@@ -2143,9 +2151,10 @@ END
 # A manifest that lists the .olean file of a module without the other files
 # of its unit is rejected, as is a .cmx file that OxCaml would take from a
 # directory. The links to the listed files are created whatever the
-# characters of their names and of the names of the files. A listed file
-# that does not exist is reported by Lean, and a link that cannot be created
-# is an error that names the link. The directory of the links is removed
+# characters of their names and of the names of the files. A listed .olean
+# file that does not exist is reported by Lean, and a listed .lcnf file that
+# does not exist by the driver. A link that cannot be created is an error
+# that names the link. The directory of the links is removed
 # when the command exits, whether or not the compilation succeeded. The
 # names that the manifests and -H-file give to files are those that the
 # load path reads.
@@ -2291,6 +2300,12 @@ END
   fails_with "of module Models.Shape does not exist" \
     "${in_dir[@]}" manifests "${ocamlopt[@]}" "${lflags[@]}" \
       -I-manifest report.manifest -H-manifest dangling.manifest \
+      "${summary[@]}"
+  sed 's|^f models__Shape.lcnf .*|f models__Shape.lcnf store/none|' \
+    manifests/shape.manifest > manifests/nolcnf.manifest
+  fails_with "for its file Models__Shape.lcnf, does not exist" \
+    "${in_dir[@]}" manifests "${ocamlopt[@]}" "${lflags[@]}" \
+      -I-manifest report.manifest -H-manifest nolcnf.manifest \
       "${summary[@]}"
   # A name longer than a file system accepts for a file.
   long=$(printf '%0300d' 0)

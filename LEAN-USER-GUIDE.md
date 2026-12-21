@@ -636,6 +636,9 @@ A compilation also **fails** in these cases:
 - The source is a symbolic link to a file that is not below the Lean
   root: Lean resolves the link.
 - The file needs a module that is not found. The error names the module.
+- The file `U.lean-deps` or `U.lcnf` of a module that the file imports,
+  directly or indirectly, is not found. The error names the unit and the
+  file.
 - A searched directory contains, or the manifests list, both
   `U.lean-deps` and `u.lean-deps`, or both `U.lcnf` and `u.lcnf`, of a
   unit that the compilation needs. OxCaml uses the first `.cmi` or `.cmx`

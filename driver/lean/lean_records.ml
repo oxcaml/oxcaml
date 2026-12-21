@@ -56,6 +56,12 @@ type error =
   | Hand_written_interface of { file : string; mli : string; cmi : string }
   | Unreadable_runtime_archive of string
   | Foreign_lean_from_lcnf of { file : string; found : string }
+  | Missing_unit_file of {
+      unit : string;
+      name : string;
+      listed : string option;
+      search : string list;
+    }
 
 exception Error of error
 
@@ -185,11 +191,26 @@ let check_export_versions ~dir ~export ~lean =
 let find ~search unit extension =
   List.find_map (fun dir -> Lean_paths.unit_file ~dir unit extension) search
 
+(* The exporter writes both files for every unit, so a file that is not
+   found is an error. If the file were read as empty, the unit would appear
+   to have no dependencies and no initialisers. *)
 let read_unit_file ~search unit extension =
   match find ~search unit extension with
   | Some file -> Lean_paths.read_lines file
-  | None -> []
+  | None ->
+      let name = unit ^ extension in
+      (* A manifest can list a file that does not exist. *)
+      let listed =
+        List.find_map
+          (fun name ->
+            match Load_path.find name with
+            | path -> if Sys.file_exists path then None else Some path
+            | exception Not_found -> None)
+          [ name; String.uncapitalize_ascii name ]
+      in
+      raise (Error (Missing_unit_file { unit; name; listed; search }))
 
+(* The file of a unit without dependencies contains an empty line. *)
 let dependencies ~search unit =
   List.filter_map
     (fun name ->
@@ -283,15 +304,14 @@ let initialised_imports ~search =
       else (
         Hashtbl.add seen unit ();
         List.fold_left
-          (fun found name ->
-            let import = Lean_paths.unit_of_module name in
+          (fun found import ->
             let found = visit found import in
             if has_initialisers import && not (Hashtbl.mem listed import) then (
               Hashtbl.add listed import ();
               import :: found)
             else found)
           found
-          (read_unit_file ~search unit ext_deps))
+          (dependencies ~search unit))
     in
     List.filter (fun import -> not (String.equal import unit)) (visit [] unit)
 
@@ -471,6 +491,20 @@ let report_error_doc ppf = function
          module of that name was imported (%s). A project must not have a \
          module named Lean_from_lcnf in the search path of a Lean compilation."
         file found
+  | Missing_unit_file { unit; name; listed; search } ->
+      Format_doc.fprintf ppf
+        "The compilation needs the Lean unit %s, and %s. The exporter writes \
+         this file when the module of the unit is compiled."
+        unit
+        (match listed with
+        | Some path ->
+            Printf.sprintf
+              "%s, which the search path gives for its file %s, does not exist"
+              path name
+        | None ->
+            Printf.sprintf
+              "its file %s is in none of the directories searched (%s)" name
+              (String.concat ", " search))
 
 let () =
   Location.register_error_of_exn (function
