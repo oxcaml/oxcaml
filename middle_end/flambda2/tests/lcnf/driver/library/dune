@@ -1,0 +1,30 @@
+; The checks of the driver that use a Lean library (-lean-library and
+; -lean-make-library). Each check is a cram test, as in the parent directory
+; (see ../dune), and depends on small_library. These checks use no Lean
+; directory, so they have no setup script.
+;
+; This directory must have no other cram stanza (see ../dune).
+
+(cram
+ (enabled_if
+  (= %{context_name} main))
+ (alias runtest-lean)
+ (runtest_alias false)
+ (timeout 1800)
+ (deps
+  %{bin:ocamlopt_lean}
+  ../../lean_backend.key
+  small_library))
+
+; A small library for the checks of -lean-library. Init is much larger.
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets
+  (dir small_library))
+ (deps
+  ../../lean_backend.key)
+ (action
+  (run ocamlopt_lean -lean-make-library small_library -lean-modules
+   Init.Data.Repr)))

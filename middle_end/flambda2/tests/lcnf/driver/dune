@@ -20,9 +20,16 @@
   ../lean_backend.key
   lean_seed))
 
-(cram
- (applies_to library_make)
- (deps small_library))
+; This directory must have no other cram stanza. Of the stanzas that apply to
+; a test, dune 3.24 uses the field runtest_alias of the last one only, and a
+; stanza without the field leaves the test attached to the alias runtest. A
+; second stanza for some of the checks, such as
+; (cram (applies_to NAME) (deps ...)), therefore attaches them to runtest
+; again, and make runtest then needs Lean. Dune rejects the field in two
+; stanzas that apply to one test. The dependencies of every check of this
+; directory are therefore in the stanza above. A group of checks with an
+; expensive dependency of its own has a subdirectory, with a dune file and a
+; single cram stanza of its own, as library has.
 
 ; The Lean directory with which each check starts. Without it, every check
 ; would first compile the exporter and the units of Lean's libraries that its
@@ -39,16 +46,3 @@
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -lean-dir lean_seed -c Seed.lean)))
-
-; A small library for the checks of -lean-library. Init is much larger.
-
-(rule
- (enabled_if
-  (= %{context_name} main))
- (targets
-  (dir small_library))
- (deps
-  ../lean_backend.key)
- (action
-  (run ocamlopt_lean -lean-make-library small_library -lean-modules
-   Init.Data.Repr)))

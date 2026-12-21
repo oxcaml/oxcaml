@@ -189,6 +189,10 @@ runtest-sancov: compiler
 # the randomised checks of runtime_checks.ml. A failure of these checks
 # reports the seed.
 #
+# Nothing of these tests is attached to the alias runtest, so that make runtest
+# needs no Lean. The recipe checks this first: it builds the alias runtest of
+# the directory of the tests with a LEAN and a LEANC that do not exist.
+#
 # The other tests are scripts, which use the installed compiler. They run in
 # a subdirectory of LEAN_TESTS_DIR whose name is a checksum of the installed
 # compiler, runtime and exporter and of Lean's version. The units compiled
@@ -215,6 +219,8 @@ lean_tests_key = $(shell input=$$(mktemp) && \
       > "$$input" && cksum < "$$input" | cut -d ' ' -f 1; \
     rm -f "$$input"; })
 runtest-lean: _install
+	LEAN=/nonexistent/lean LEANC=/nonexistent/leanc \
+	  $(dune) build @$(lean_tests)/runtest $(ws_main)
 	LEAN='$(LEAN)' LEANC='$(LEANC)' LEAN_TEST_SEED='$(LEAN_TEST_SEED)' \
 	  $(dune) build @runtest-lean $(ws_main)
 	$(eval lean_tests_key := $(lean_tests_key))
