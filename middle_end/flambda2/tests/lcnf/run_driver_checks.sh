@@ -2508,6 +2508,13 @@ check_library_units() {
   fails_with "the unit depends on the unit Init__Prelude, and Init__Prelude" \
     "${ocamlopt[@]}" -c -lean-library-unit -o unitalone/Init__Core.cmx \
       checks_lean_export/Init__Core.lcnf
+  # A manifest that lists a file that does not exist: nothing is written.
+  printf 'f %s\n' "Init__Prelude.cmi steps/obj/Init__Prelude.cmi" \
+    "Init__Prelude.cmx unitalone/absent.cmx" > unitalone.manifest
+  fails_with "the unit depends on the unit Init__Prelude, and Init__Prelude" \
+    env MANIFEST_FILES_ROOT=. "${ocamlopt[@]}" -c -nocwd \
+      -lean-library-unit -I-manifest unitalone.manifest \
+      -o unitalone/Init__Core.cmx checks_lean_export/Init__Core.lcnf
   fails_with "the output of the unit Init__Prelude must be named after it" \
     "${ocamlopt[@]}" -c -lean-library-unit -o unitalone/Prelude.cmx \
       checks_lean_export/Init__Prelude.lcnf
@@ -2645,6 +2652,12 @@ END
   : > fromstale/Init__Core.lean-unit
   fails_with "The last compilation of the unit Init__Core did not finish" \
     "${ocamlopt[@]}" -lean-make-library fromexport "${from[@]}" -I fromstale
+  # A file that a manifest lists and that does not exist.
+  sed 's|steps/low/init__Core.cmx|steps/low/absent.cmx|' \
+    steps/manifests/all > steps/manifests/dangling
+  fails_with "Init__Core.cmx is in none of the directories" \
+    "${ocamlopt[@]}" -nocwd -lean-make-library fromexport "${from[@]}" \
+      -I-manifest steps/manifests/dangling
   # Files that are not those of the compilation.
   cp steps/obj/Init__Core.lean-unit fromstale
   echo >> fromstale/Init__Core.o

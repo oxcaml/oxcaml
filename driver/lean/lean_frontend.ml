@@ -589,6 +589,14 @@ let needed_units units unit =
   visit unit;
   List.filter (Hashtbl.mem needed) (List.map fst units)
 
+(* The file that the load path gives for [name], under either name of a
+   unit, if that file exists. A manifest can list a file that does not
+   exist. *)
+let find_in_load_path name =
+  match Load_path.find_normalized name with
+  | file when Sys.file_exists file -> Some file
+  | (_ : string) | (exception Not_found) -> None
+
 (* Compiles one unit of Lean's libraries from the files that
    -lean-export-library wrote for it, for -lean-library-unit. [file] is the
    [.lcnf] file of the unit in the export. The compiled files of the unit are
@@ -638,9 +646,9 @@ let compile_library_unit compilers file =
         List.iter
           (fun extension ->
             let missing = needed ^ extension in
-            match Load_path.find_normalized missing with
-            | (_ : string) -> ()
-            | exception Not_found ->
+            match find_in_load_path missing with
+            | Some (_ : string) -> ()
+            | None ->
                 raise
                   (Error (Unit_not_compiled { file; unit = needed; missing })))
           [ ".cmi"; compilers.obj_ext ])
@@ -717,10 +725,9 @@ let make_library compilers dir =
 let compiled_unit_files compilers ~exported unit =
   let find extension =
     let missing = unit ^ extension in
-    match Load_path.find_normalized missing with
-    | file -> file
-    | exception Not_found ->
-        raise (Error (Missing_unit_file { exported; unit; missing }))
+    match find_in_load_path missing with
+    | Some file -> file
+    | None -> raise (Error (Missing_unit_file { exported; unit; missing }))
   in
   let record = find Lean_records.ext_unit_record in
   let cmi = find ".cmi" in
@@ -1020,8 +1027,9 @@ let report_error_doc ppf = function
   | Unit_not_compiled { file; unit; missing } ->
       Format_doc.fprintf ppf
         "%s: the unit depends on the unit %s, and %s is in none of the \
-         directories that OxCaml searches, nor listed by a manifest. Compile \
-         %s.lcnf first, and name the directory of its output with -I."
+         directories that OxCaml searches, nor listed by a manifest as a file \
+         that exists. Compile %s.lcnf first, and name the directory of its \
+         output with -I."
         file unit missing unit
   | Library_unit_without_compile_only ->
       Format_doc.fprintf ppf
@@ -1030,9 +1038,9 @@ let report_error_doc ppf = function
   | Missing_unit_file { exported; unit; missing } ->
       Format_doc.fprintf ppf
         "The unit %s of the export %s is not compiled: %s is in none of the \
-         directories that OxCaml searches, nor listed by a manifest. Compile \
-         %s/%s.lcnf with -lean-library-unit, and name the directory of its \
-         output with -I."
+         directories that OxCaml searches, nor listed by a manifest as a file \
+         that exists. Compile %s/%s.lcnf with -lean-library-unit, and name the \
+         directory of its output with -I."
         unit exported missing exported unit
   | Unfinished_unit { unit; record } ->
       Format_doc.fprintf ppf
