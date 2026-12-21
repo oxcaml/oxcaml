@@ -653,9 +653,9 @@ Line 2, characters 2-32:
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This definition has type "'b -> unit" which is less general than
          "'a. 'a -> unit"
-       The layout of 'c is value
+       The layout of 'a is value
          because it is or unifies with an unannotated universal variable.
-       But the layout of 'c must be a sublayout of value non_pointer
+       But the layout of 'a must be a sublayout of value non_pointer
          because of the definition of t6_imm at line 1, characters 0-42.
        Note: The layout of immediate is value non_pointer.
 |}];;
@@ -670,9 +670,9 @@ Line 3, characters 4-34:
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This method has type "'b -> unit" which is less general than
          "'a. 'a -> unit"
-       The layout of 'c is value
+       The layout of 'a is value
          because it is or unifies with an unannotated universal variable.
-       But the layout of 'c must be a sublayout of value non_pointer
+       But the layout of 'a must be a sublayout of value non_pointer
          because of the definition of t6_imm at line 1, characters 0-42.
        Note: The layout of immediate is value non_pointer.
 |}];;

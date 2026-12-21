@@ -985,9 +985,9 @@ Line 1, characters 40-70:
                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This definition has type "'b option -> unit" which is less general than
          "'a. 'a option -> unit"
-       The kind of 'c is value
+       The kind of 'a is value
          because it is or unifies with an unannotated universal variable.
-       But the kind of 'c must be a subkind of value mod portable
+       But the kind of 'a must be a subkind of value mod portable
          because of the definition of require_portability at line 1, characters 4-23.
 |}, Principal{|
 Line 1, characters 69-70:

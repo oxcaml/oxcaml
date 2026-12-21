@@ -874,9 +874,9 @@ Line 1, characters 30-33:
                                   ^^^
 Error: This field value has type "'a -> 'a" which is less general than
          "('f : any box). 'f -> 'f"
-       The layout of 'b is any box
+       The layout of 'f is any box
          because of the definition of pf at line 1, characters 0-42.
-       But the layout of 'b must be a sublayout of any box non_null
+       But the layout of 'f must be a sublayout of any box non_null
          because of the definition of pg at line 2, characters 0-51.
 |}]
 
@@ -890,9 +890,9 @@ Line 2, characters 30-33:
                                   ^^^
 Error: This field value has type "'a -> 'a" which is less general than
          "('h : any box non_float). 'h -> 'h"
-       The layout of 'b is any box non_float
+       The layout of 'h is any box non_float
          because of the definition of ph at line 1, characters 0-52.
-       But the layout of 'b must be a sublayout of any box non_float non_null
+       But the layout of 'h must be a sublayout of any box non_float non_null
          because of the definition of pg at line 2, characters 0-51.
 |}]
 
@@ -903,9 +903,9 @@ Line 1, characters 30-33:
                                   ^^^
 Error: This field value has type "'a -> 'a" which is less general than
          "('g : any box non_null). 'g -> 'g"
-       The layout of 'b is any box non_null
+       The layout of 'g is any box non_null
          because of the definition of pg at line 2, characters 0-51.
-       But the layout of 'b must be a sublayout of any box non_float non_null
+       But the layout of 'g must be a sublayout of any box non_float non_null
          because of the definition of ph at line 1, characters 0-52.
 |}]
 

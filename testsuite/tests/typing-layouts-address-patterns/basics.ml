@@ -414,9 +414,9 @@ Line 1, characters 40-59:
                                             ^^^^^^^^^^^^^^^^^^^
 Error: This definition has type "'b addr -> unit" which is less general than
          "('a : any). 'a addr -> unit"
-       The layout of 'c is any
+       The layout of 'a is any
          because of the annotation on the universal variable 'a.
-       But the layout of 'c must be representable
+       But the layout of 'a must be representable
          because it's the type of the value at an address
          in an address pattern.
 |}]
@@ -428,9 +428,9 @@ Line 1, characters 44-67:
                                                 ^^^^^^^^^^^^^^^^^^^^^^^
 Error: This definition has type "'b addr_imm -> unit"
        which is less general than "('a : any). 'a addr_imm -> unit"
-       The layout of 'c is any
+       The layout of 'a is any
          because of the annotation on the universal variable 'a.
-       But the layout of 'c must be representable
+       But the layout of 'a must be representable
          because it's the type of the value at an address
          in an address pattern.
 |}]
