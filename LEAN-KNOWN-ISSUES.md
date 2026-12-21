@@ -11,56 +11,75 @@ first three form one piece of work: deciding which values may pass between
 OxCaml and Lean, and at which types. The last two form another: checking
 the inputs of the compiler.
 
-### D1. Erasing a proof turns a safe function into a cast
+### D1. What the typed interface may export
 
-- **What happens.** The interface generator drops arguments and fields
-  that are proofs, but keeps the type variables that the proofs relate.
-  `def convert {α β : Type} (eq : α = β) (x : α) : β` is exported as
-  `unit -> unit -> unit -> 'a -> 'b`. An OxCaml client can use it to
-  change the type of any value without using `Obj`.
-- **Why deferred.** The fix determines what the typed interface may
-  export. Either such declarations are left out, or the proof becomes a
-  typed witness that the client must supply. Both options change which
-  Lean declarations OxCaml code can call.
-- **What would fix it.** Do not export a declaration (or make a type
-  abstract) when an erased proof relates type variables that are
-  otherwise unrelated in its OxCaml type.
+- **The rule.** Compiled Lean code relies on what Lean's type checker has
+  established about the values that it receives. The interface generator
+  therefore gives a Lean type an OxCaml type whose values a client can
+  build only where every such value is a value of the Lean type.
+  - A type that has a parameter that is not a type has no OxCaml type, and
+    its values are `Lean_value.t`. Such a parameter is a value, an
+    instance, a proposition or a family of types. `Fin n`, `Vector α n`,
+    `{ x // p x }`, `Std.HashMap α β` and the classes of monads are
+    examples. A structure whose only field is all that it contains is the
+    type of that field for the arguments given.
+  - A type whose parameters are all types is abstract if it has a field
+    that is a proof, a type or a proposition, a private constructor, or a
+    field whose type contains `Lean_value.t`.
+  - A type that has a field of type `int#` is private (see D3).
+  - `Decidable p` is `Lean_value.t`, since Lean code that receives `true`
+    relies on `p`.
+  - A declaration that takes a proof has no value in the interface, and a
+    function type that takes a proof is `Lean_value.t`.
+    `def convert {α β : Type} (eq : α = β) (x : α) : β`, which was
+    `unit -> unit -> unit -> 'a -> 'b`, is no longer exported.
+- **What it costs.** Of the 2,689 interfaces of `Init`, `Std` and `Lean`,
+  1,126 change. The types that a client can build (records, variants and
+  abbreviations) go from 2,902 to 1,517. Another 359 are private, and 814
+  are abstract (62 before). The exported
+  values go from 29,237 to 26,915, and those whose type does not mention
+  `Lean_value.t` from 24,316 to 20,344. A user's module of functions over
+  numbers, strings, lists, options, and structures and inductive types
+  without proofs keeps its interface, except that a type with a field that
+  is a `Bool`, a `Char`, an enumeration or a small integer is private.
+- **What remains: a `Lean_value.t` is not checked.** A client can pass a
+  value of type `Lean_value.t`, or of a type that contains it, from one
+  Lean function to another that expects a value of another Lean type.
+  `Fin 3` and `Fin 4` are both `Lean_value.t`. Such a client names neither
+  `Obj` nor `Lean_value.t`, and the Lean code can then crash. The guide
+  asks the client to pass such a value back only at its own Lean type.
+  6,129 values of the three libraries take such an argument.
+- **What would close it.** Either of two changes to the generator. The
+  first prints `Lean_value.t` differently where the client supplies the
+  value (an argument, the result of a function that the client passes),
+  as a second abstract type of `Lean_value` with an explicit conversion
+  from `Lean_value.t`. A client that passes such a value then names the
+  conversion. The second leaves out every declaration that takes such an
+  argument. Both change which Lean declarations OxCaml code can call, and
+  how.
+- **Other ways in which a typed client makes a program go wrong.** A
+  number out of range (D3). A value with mutable parts that Lean code
+  shares (D2: bytes, arrays and hash tables are merged as references are).
+  A string that is not valid UTF-8, which the guide forbids:
+  `String.toList` and `String.back` do not terminate on some such strings.
+  An OxCaml function that raises an exception inside `IO.Ref.modify`: the
+  reference stays taken, and the next access to it waits indefinitely.
+- **The rule is conservative on purpose.** It withholds types and values
+  that are safe, so that a form that nobody has examined is not exported.
+  Three refinements would restore part of the interface, and each needs
+  an argument for its soundness. A type with a proof field could be
+  private instead of abstract, so that a client reads its fields. OxCaml
+  infers the variance of a private type from the fields that it sees, and
+  an erased field can constrain a type parameter in another way. A type
+  such as `Fin n` could be a number where Lean code returns it, and
+  `Lean_value.t` only where a client supplies it. A declaration could be
+  exported where its proof parameters are known not to matter to the
+  compiled code.
 - **Related, fixed.** Declarations marked `unsafe` are no longer
   exported, except a program's `main`. A type variable no longer survives
   where the translation drops or loses the part of a type that relates it
   to another. Such a declared type is abstract, and such a variable in the
-  type of a value is `Lean_value.t` (review 8, EX-2). A type whose
-  representation depends on a parameter that is a value, such as
-  `Choice (b : Bool)` with a field of type `if b then α else β`, is no
-  longer declared, and its values are `Lean_value.t`. Proofs are not covered,
-  since almost every proof mentions the type variables of its declaration.
-- **Related, conservative.** The exporter decides whether the
-  representation of a type depends on a parameter that is a value from the
-  syntax of the types of the fields. The type is not declared, and its
-  values are `Lean_value.t`, if the parameter occurs in any part of the
-  type of a field that OxCaml cannot express: a conditional, a quotient, an
-  indexed family, an application whose head is a variable, or an argument
-  of one of these. A parameter that occurs only in proofs, or in arguments
-  of declared types whose own representation does not depend on it
-  (`Fin n`, `Vector α n`), does not count. The rule is conservative on
-  purpose. It also withholds types whose representation does not depend on
-  the parameter, where the part is erased at run time or does not
-  determine what is stored. In Lean's libraries these are `Std.ExtHashMap`
-  and the five other extensional maps and sets, `Std.IteratorAccess`,
-  `Lean.MonadHashMapCacheAdapter` and `Lean.Compiler.LCNF.MonadFVarSubst`
-  (15 interfaces of `Init`, `Std` and `Lean` name them). OxCaml code still
-  passes their values between Lean functions. The compiler no longer
-  rejects a map that is passed where Lean expects a map of another type.
-  The rule does not cover two forms, which are declared although a value
-  selects what they store. In the first, a field that is a proof relates a
-  field that is a type to the parameter (`T : Type`,
-  `h : T = if b then Nat else String`, `x : T`). This is the hazard of this
-  entry inside a type, and it needs no classical logic. In the second, the
-  parameter occurs in a type argument of a declared type, which applies a
-  family of types to that argument (`boxed : Boxed (Fin n) α Body`, where
-  `Boxed` has the field `payload : Body T α`). The family must then
-  distinguish `Fin 3` from `Fin 4`, which needs classical logic. The
-  precise rule is part of the decision above.
+  type of a value is `Lean_value.t` (review 8, EX-2).
 
 ### D2. `ShareCommon.shareCommon` merges OxCaml references of different types
 
@@ -81,27 +100,25 @@ the inputs of the compiler.
 
 - **What happens.** `def toNat (x : UInt32) : Nat` is exported as
   `int -> Lean_types.Nat.t`. A client can pass `-1` and get a negative
-  `Nat`, which the abstract `Nat` type is supposed to rule out.
-- **Unboxed fields.** The same holds for a field that Lean stores unboxed.
-  A `Bool`, a `Char`, an enumeration and the integers of at most 32 bits
-  are all exported as `int#`, so a client that builds a record or a
-  constructor can store any number there. The constructor
-  `| tagged (c : Color) (n : UInt32) (name : String)` is
-  `Tagged of string * int# * int#`. For an enumeration, a number that is
-  not the index of a constructor makes a Lean `match` on the field jump
-  outside its table, and the program crashes (review 8, EX-4:
-  `Iface.lean`, `client2.ml`). The field cannot have the OxCaml type of
-  the enumeration, because a value of that type is a tagged integer and
-  the field contains an untagged one.
+  `Nat`, which the abstract `Nat` type is supposed to rule out. The same
+  holds for `UInt8` and `UInt16`. Lean code that relies on the range goes
+  wrong: a `UInt8` that indexes an array of 256 elements reads beyond it.
+  `UInt8`, `UInt16` and `UInt32` are also one OxCaml type, so a client can
+  pass an `Array UInt32` where Lean expects an `Array UInt8`. `Char` is
+  not affected: it is `Uchar.t`, which only has the valid characters.
 - **Why deferred.** This needs the same decision as D1 and D2. The
   interface exports bounded unsigned types as `int` and trusts the client.
-- **What would fix it.** Export `UInt8`, `UInt16`, `UInt32` and `Char` as
-  abstract types with checked constructors, or wrap each exported
-  function so that it checks or masks such arguments. For unboxed fields,
-  export a type that has such a field with `private` constructors, so
-  that only Lean code creates its values.
+  A fix changes the OxCaml type of these integers for every client.
+- **What would fix it.** Export `UInt8`, `UInt16` and `UInt32` as three
+  abstract types of `Lean_types` with checked constructors, or wrap each
+  exported function so that it checks or masks such arguments.
 - **Related, fixed.** `getObjTagNat` on an immediate no longer returns a
-  negative or 64-bit `Nat`.
+  negative or 64-bit `Nat`. A field that Lean stores unboxed in at most 32
+  bits (a `Bool`, a `Char`, an enumeration, a `UInt8`, a `UInt16` or a
+  `UInt32`) has the type `int#`, in which a client could store any number.
+  A Lean `match` on an enumeration then jumped outside its table (review
+  8, EX-4). A type that has such a field is now private: OxCaml code reads
+  its values, and only Lean code builds them.
 
 ### D4. A hand-written `.mli` is not checked against a `.lcnf` file
 

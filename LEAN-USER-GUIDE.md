@@ -126,19 +126,21 @@ Each Lean module has a generated interface, which is written to
 | inductive type `Shape` | variant type `shape`, with the constructors in the same order, each named after the last component of its Lean name (`Shape.circle` is `Circle`) |
 | structure | record, with the fields named as declarations are (`fooBar` is `foo_bar`) |
 | structure whose fields are all `Float` | variant type with one constructor, as in `Mk of float# * float#` |
-| structure with one field at run time | the type of that field, or an abstract type (see "Type variables" below) |
+| structure with one field | the type of that field, or an abstract type (see "What OxCaml code may build" and "Type variables" below) |
 | `List α`, `Option α`, `α × β` | `'a list`, `'a option`, `'a * 'b` |
 | `Bool`, `Unit`, `String` | `bool`, `unit`, `string` |
 | `Nat`, `Int` | `Lean_types.Nat.t`, `Lean_types.Int.t` (arbitrary precision) |
 | `Array α` | `'a Lean_types.Array.t` |
 | `Float`, `UInt64`, ... | `float`, `int64`, ... |
 | `IO α` | `unit -> ('a, io_error) result` |
-| `Std.HashMap α β` | `('a, 'b) Std__Data__DHashMap__RawDef.std_dhash_map_raw` |
+| `Fin n`, `Vector α n`, `{ x // p x }`, `Std.HashMap α β` | `Lean_value.t` (see "What OxCaml code may build" below) |
 | `IO.Ref α` | `(unit, 'a) Init__System__ST.st_ref` |
 | a type OxCaml cannot express | an abstract type or `Lean_value.t` |
 
-**Fields.** A field that is a proof or a type is not part of the record or
-of the constructor. A field that Lean stores unboxed has an unboxed type:
+**Fields.** A type that has a field that is a proof or a type is abstract
+(see "What OxCaml code may build" below), so a record or a constructor has
+all the fields of the Lean declaration. A field that Lean stores unboxed has
+an unboxed type:
 
 - `float#` for `Float`;
 - `float32_u` for `Float32`;
@@ -161,7 +163,12 @@ structure Person where
   age : Nat
 ```
 
-is `{ name : string; age : Lean_types.Nat.t; score : float#; tall : int# }`.
+is
+`private { name : string; age : Lean_types.Nat.t; score : float#; tall : int# }`.
+A type that has a field of type `int#` is private, because `int#` has more
+values than such a field can contain. OxCaml code reads the fields of its
+values and matches on its constructors, and obtains the values from Lean
+functions.
 
 **Names.** When several declarations of a module would have the same
 OxCaml name, the declaration whose Lean name is spelt as that OxCaml name
@@ -177,10 +184,54 @@ named in the same way. Constructors of different types can have the same
 name, as in OxCaml. A type annotation is needed where the compiler cannot
 tell which type is meant. The declaration `main` is always `main`.
 
+**What OxCaml code may build.** Compiled Lean code relies on what Lean's
+type checker has established about the values that it receives: that an
+index is below a bound, that a case cannot occur, that a structure satisfies
+its invariant. A Lean type therefore has an OxCaml type whose values OxCaml
+code can build only where every such value is a value of the Lean type.
+
+- A type that has a parameter that is not a type has no OxCaml type, and
+  its values are `Lean_value.t`. Such a parameter is a value (`n` in `Fin n`
+  and `Vector α n`), an instance (`Std.HashMap α β` has two), a proposition
+  or a predicate (`p` in `{ x // p x }`), or a family of types (`m` in a
+  class of monads, `β` in `Std.DHashMap α β`). An OxCaml type has no
+  parameter for it, so two Lean types that differ in it would be the same
+  OxCaml type. With
+
+  ```lean
+  structure Choice (b : Bool) (α β : Type) where
+    item : if b then α else β
+    tag : String
+  ```
+
+  `Choice true α β` and `Choice false α β` are both `Lean_value.t`, and so
+  are `α` and `β` in the type of a function that takes or returns one. The
+  exception is a structure with one field and no other, which is the type
+  of that field for the arguments given: if `Single k` has the only field
+  `payload : k.Payload`, then `Single .num` is the type of
+  `Kind.num.Payload`.
+- A type whose parameters are all types is abstract if it has a field that
+  is a proof, a type or a proposition, a private constructor, or a field
+  whose type contains `Lean_value.t`. The structure
+  `structure Positive where val : Nat; pos : 0 < val` is the abstract type
+  `positive`, not `Lean_types.Nat.t`. OxCaml code obtains values of such a
+  type from Lean functions and passes them back. Lean's projections are not
+  exported, so to read a field it calls a Lean function that returns the
+  field.
+- A type that has a field of type `int#` is private (see "Fields").
+- `Decidable p` is `Lean_value.t`, not `bool`: Lean code that receives
+  `true` relies on `p`.
+- A declaration that takes a proof has no value in the interface, whether
+  the proof is an explicit hypothesis (`h : i < xs.size`) or an instance of
+  a class of propositions (`[LawfulBEq α]`). To call it, write a Lean
+  function that checks the condition (`if h : i < xs.size then ... else
+  ...`) and call that. A function type that takes a proof is `Lean_value.t`
+  where it is the type of an argument or of a field.
+
 **Type variables.** An OxCaml type variable represents a Lean type
 parameter only where the OxCaml type relates its occurrences as the Lean
 type does. Otherwise OxCaml code could read a value at the wrong type
-without using `Obj`. The interface therefore follows three rules.
+without using `Obj`. The interface therefore follows two rules.
 
 - A declared type keeps all its type parameters. The type is abstract if
   its representation does not mention one of them, or mentions it only
@@ -189,12 +240,6 @@ without using `Obj`. The interface therefore follows three rules.
   `'a tagged`, not `Lean_types.Nat.t`, and `IO.Ref α` is abstract. OxCaml
   code obtains values of such a type from Lean functions and passes them
   back.
-- A parameter that is a family of types, such as `β : α → Type` in
-  `Std.DHashMap α β`, has an OxCaml type parameter. Where the family is
-  constant, the argument is the value of the family, so `Std.HashMap α β`
-  keeps `β`. For any other family, the argument is `Lean_value.t`, and so
-  are the values whose types the family determines: `Std.DHashMap.get?`
-  returns `Lean_value.t option`.
 - In the type of a value, a type variable that also occurs in a part of
   the Lean type that OxCaml cannot express is `Lean_value.t` throughout.
   If `Vec α n` is a type indexed by its length,
@@ -202,34 +247,11 @@ without using `Obj`. The interface therefore follows three rules.
   `unit -> Lean_types.Nat.t -> Lean_value.t -> Lean_value.t`. An instance
   whose type loses a variable in this way is not exported.
 
-An OxCaml type has no parameter for a parameter of a Lean type that is a
-value, such as `n` in `Vector α n`. The parameter is dropped where the
-representation of the type does not depend on it. This is the case for
-`Fin n` and `Vector α n`, and for a structure whose fields mention `n` only
-in proofs or in such types. Where the representation depends on the
-parameter, the type is not declared, and its values are `Lean_value.t`. The
-exporter decides this conservatively. It also treats a type in this way
-where the parameter occurs in a part of the type of a field that OxCaml
-cannot express, even if that part is erased at run time or does not
-determine what is stored. `Std.ExtHashMap α β` is such a type: its field is
-a quotient by a relation that names the instances. A structure with the
-field `pred : (if b then Nat else String) → Prop` is another. With
-
-```lean
-structure Choice (b : Bool) (α β : Type) where
-  item : if b then α else β
-  tag : String
-```
-
-`Choice true α β` and `Choice false α β` are both `Lean_value.t`, and so
-are `α` and `β` in the type of a function that takes or returns one. A
-structure of this kind with one field at run time, which would otherwise be
-the type of that field, is the type of the field for the arguments given:
-if `Single k` has the only field `payload : k.Payload`, then `Single .num`
-is the type of `Kind.num.Payload`.
-
 A value of type `Lean_value.t` that comes from Lean code may only be passed
-back to Lean code where Lean expects a value of the same Lean type.
+back to Lean code where Lean expects a value of the same Lean type. The same
+holds for a value whose type contains `Lean_value.t`, such as a
+`Lean_value.t list`. The compiler does not check this: `Fin 3` and `Fin 4`
+are both `Lean_value.t`.
 
 The generated interface is always used. A hand-written interface is an
 error, whether it is `Foo.mli` beside `Foo.lean` or at the path of the
@@ -282,8 +304,8 @@ any unit.
 
 Lean values are ordinary OxCaml heap values, managed by the OxCaml garbage
 collector. A Lean list is an OxCaml list. OxCaml code can build Lean data
-with constructors and pattern-match on it, and OxCaml closures can be
-passed where Lean expects functions.
+with the constructors that an interface declares and pattern-match on it,
+and OxCaml closures can be passed where Lean expects functions.
 
 A program whose entry point is OxCaml code calls
 `Lean_program.start ()` once, after the Lean modules have been
@@ -833,15 +855,18 @@ annotation.
   fails only when it is reached (see "Options"). Programs that depend on
   registrations made by Lean modules that they do not import (Lean's own
   parser, for example) do not work.
-- **Interfaces are approximate**: types that OxCaml cannot express become
-  abstract types or `Lean_value.t`. OxCaml code that uses a Lean module is
-  type-checked against the OxCaml translation of its Lean types, and
-  nothing more. The propositions in Lean types (the bound of a `Fin n`, the
-  property of a subtype `{ x // p x }`, the invariants of a structure) are
-  not checked. Values of abstract types or of `Lean_value.t` must come from
-  Lean code. A value of type `Lean_value.t` must be passed back only where
-  Lean expects a value of the same Lean type. A value of type `unit` that
-  Lean code gives to OxCaml code is not always `()`. Where the Lean type is
+- **Interfaces are conservative, and not everything is checked**: a type
+  whose values OxCaml code could build wrongly is abstract, private or
+  `Lean_value.t`, and a declaration that takes a proof is not exported (see
+  "What OxCaml code may build"). OxCaml code cannot supply the bound of a
+  `Fin n`, the property of a subtype `{ x // p x }` or the invariant of a
+  structure, so it obtains such values from Lean code. Three things are
+  not checked. A value of type `Lean_value.t`, or of a type that contains
+  it, must be passed back only where Lean expects a value of the same Lean
+  type. A number passed where Lean expects a `UInt8`, a `UInt16` or a
+  `UInt32` must be in the range of that type. A string must be valid
+  UTF-8, as described below. A value of type `unit` that Lean code gives
+  to OxCaml code is not always `()`. Where the Lean type is
   a type, a proof or the state of the world of an `IO` action, the value is
   one that OxCaml code must ignore. It must not be compared, hashed or
   serialised (see "Erased values" in `LEAN-SEMANTIC-DIFFERENCES.md`). A

@@ -351,6 +351,14 @@ def isTypeBinder (type : Expr) : MetaM Bool := do
   | .sort _ => return true
   | _ => return false
 
+/- CR mshinwell: A Lean type has an OxCaml type that a client can build only
+where every value that the client can build is a value of the Lean type.
+Anything else is abstract, private or `Lean_value.t`, and a declaration that
+takes a proof is not exported. In `Init`, `Std` and `Lean`, a client can no
+longer build 1,385 of 2,902 types, and 3,972 of 24,316 values lose their
+typed signature. What the typed interface may export is the decision D1 of
+LEAN-KNOWN-ISSUES.md. -/
+
 /-- Whether every parameter of an inductive type is a type. An OxCaml type
 has a parameter for each of these, and for no other parameter. A parameter
 that is a value (an instance or a proposition, for example) or a family of
