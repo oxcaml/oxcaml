@@ -57,7 +57,6 @@ let unboxed_product_uninitialized_array_check loc ~prim_name array_kind =
   | Pgcscannableproductarray _ | Pgcignorableproductarray _ ->
     raise (Error (loc, Invalid_array_kind_for_uninitialized_makearray_dynamic))
   | Ptemplatearray _ ->
-    (* CR layout poly: consider delaying this check until after slambda eval *)
     raise (Error (loc, Template_array_unsupported prim_name))
   | Punspecializedarray ->
     Misc.fatal_error
