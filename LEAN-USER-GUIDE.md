@@ -821,8 +821,10 @@ stacks (see `-no-lean-task-fibers` in "Options").
   given by a file named `unix.cmxa`, `lean_runtime.cmxa` or
   `lean_lib.cmxa`, in any directory or through a manifest. It is also
   given by an archive of any name that contains the unit `Unix`, the unit
-  `Lean_runtime` or a unit of Lean's libraries, respectively: `Init`,
-  `Std`, `Lean`, or a name that starts with `Init__`, `Std__` or `Lean__`.
+  `Lean_runtime` or a unit of Lean's libraries, respectively. A unit of
+  Lean's libraries is a unit compiled from Lean that is named `Init`,
+  `Std` or `Lean`, or whose name starts with `Init__`, `Std__` or
+  `Lean__`. An OxCaml unit with such a name is not one.
 - The units compiled from Lean are recognised by the runtime of the link.
   This is the runtime that the command gives or, if it gives none, the
   archive `lean_runtime.cmxa` that the load path has. The link fails if

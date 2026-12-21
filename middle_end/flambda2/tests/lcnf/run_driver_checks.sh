@@ -2958,8 +2958,10 @@ END
 # unit compiled from Lean among its files is. A library that the command
 # gives is not added again, whether it is given under its own name or as
 # another archive of the same units. A library that the driver adds comes
-# after the given libraries on which it depends. Each program prints what
-# Lean prints.
+# after the given libraries on which it depends. An archive of OxCaml units
+# does not give the library of Lean's units, although one of its units has
+# the name of a module of Lean's libraries. Each program prints what Lean
+# prints.
 check_lean_units_in_archives() {
   local lflags=(-O3 -lean "$lean" -lean-library ../checks_lean_library)
   local name expected
@@ -3011,7 +3013,12 @@ END
   cp checks_lean_library/lean_lib.a inarchive/renamed.a
   compile_in inarchive "${lflags[@]}" renamed.cmxa models.cmxa main.cmx \
     -o renamed.exe
-  for name in none all unix runtime renamed; do
+  # The command gives an archive with an OxCaml unit named Std.
+  echo 'let x = 42' > inarchive/std.ml
+  compile_in inarchive -a std.ml -o helpers.cmxa
+  compile_in inarchive "${lflags[@]}" helpers.cmxa models.cmxa main.cmx \
+    -o std.exe
+  for name in none all unix runtime renamed std; do
     if [ "$("inarchive/$name.exe")" != "$expected" ]; then
       echo "  $check: $name.exe prints something different from Lean"
       return 1

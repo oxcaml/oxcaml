@@ -204,28 +204,40 @@ let runtime_marker ~lib_ext objects libraries =
         others;
       Some marker
 
-(* The names of the units of an archive given to the link, and whether one
-   of them was compiled from Lean. As for a [.cmx] file, such a unit imports
-   the interface of the runtime's Lean_from_lcnf and is not a pack. The unit
+(* The units of an archive given to the link, each with whether it was
+   compiled from Lean. As for a [.cmx] file, such a unit imports the
+   interface of the runtime's Lean_from_lcnf and is not a pack. The unit
    Lean_from_lcnf of the runtime itself, which imports its own interface, is
    not one. *)
 let archive_units ~marker info =
   match info with
-  | None -> ([], false)
+  | None -> []
   | Some (info : Cmx_format.library_infos) ->
-      let imports = Array.to_list info.lib_imports_cmi in
-      let compiled_from_lean (unit : Cmx_format.lib_unit_info) =
-        let imports_marker index import =
-          Misc.Bitmap.get unit.li_imports_cmi index
-          && (not
-                (Import_info.has_name import
-                   ~name:(Compilation_unit.name unit.li_name)))
-          && is_marker ~marker import
-        in
-        (match unit.li_defines with _ :: _ :: _ -> false | [] | [ _ ] -> true)
-        && List.exists Fun.id (List.mapi imports_marker imports)
+      (* The imports of the runtime's Lean_from_lcnf among the interfaces
+         that the units of the archive import, with their positions. *)
+      let markers =
+        List.filter
+          (fun (_, import) -> is_marker ~marker import)
+          (List.mapi
+             (fun index import -> (index, import))
+             (Array.to_list info.lib_imports_cmi))
       in
-      (unit_names info, List.exists compiled_from_lean info.lib_units)
+      List.map
+        (fun (unit : Cmx_format.lib_unit_info) ->
+          let imports_marker (index, import) =
+            Misc.Bitmap.get unit.li_imports_cmi index
+            && not
+                 (Import_info.has_name import
+                    ~name:(Compilation_unit.name unit.li_name))
+          in
+          let compiled_from_lean =
+            (match unit.li_defines with
+              | _ :: _ :: _ -> false
+              | [] | [ _ ] -> true)
+            && List.exists imports_marker markers
+          in
+          (Compilation_unit.name_as_string unit.li_name, compiled_from_lean))
+        info.lib_units
 
 (* For a [.cmx] file that this compiler produced from a Lean module, returns
    the [.cmx] file as the linker finds it, the unit, and how to run the
@@ -382,7 +394,9 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
     List.exists (fun (_, unit) -> Option.is_some unit) found
   in
   let has_lean_archive =
-    List.exists (fun (_, compiled_from_lean) -> compiled_from_lean) archives
+    List.exists
+      (List.exists (fun (_, compiled_from_lean) -> compiled_from_lean))
+      archives
   in
   match has_lean_file || has_lean_archive with
   | false ->
@@ -397,12 +411,13 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
       (* The position among [objects] of the last file that gives a library
          that Lean code needs. Such a file has the name of the library, or is
          an archive that contains a unit of the library, as [is_unit]
-         recognises it. The driver does not add a library that the command
-         gives. *)
+         recognises it from the name of a unit and from whether the unit was
+         compiled from Lean. The driver does not add a library that the
+         command gives. *)
       let position library ~is_unit =
         let _, position =
           List.fold_left2
-            (fun (index, position) file (units, _) ->
+            (fun (index, position) file units ->
               let gives =
                 String.equal (Filename.basename file)
                   (Filename.basename library)
@@ -425,10 +440,14 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
          is all in archives, and the command names neither a Lean library nor
          a Lean directory, the archive is only added if the default Lean
          directory exists. Otherwise the linker reports the units that are
-         missing, as it did before the driver examined archives. *)
+         missing, as it did before the driver examined archives.
+
+         A unit of Lean's libraries was compiled from Lean. An OxCaml unit of
+         a project can have the name of one, such as Std. *)
       let adds_lean_lib =
         Option.is_none
-          (position lean_lib_archive ~is_unit:Lean_paths.has_reserved_root)
+          (position lean_lib_archive ~is_unit:(fun (unit, compiled_from_lean) ->
+               compiled_from_lean && Lean_paths.has_reserved_root unit))
         && (has_lean_file
            || Option.is_some !Oxcaml_flags.lean_library
            || Option.is_some !Oxcaml_flags.lean_dir
@@ -470,8 +489,12 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
         in
         place 0
           ([
-             (unix, position unix ~is_unit:(String.equal "Unix"));
-             (runtime, position runtime ~is_unit:(String.equal runtime_unit));
+             ( unix,
+               position unix ~is_unit:(fun (unit, _) ->
+                   String.equal unit "Unix") );
+             ( runtime,
+               position runtime ~is_unit:(fun (unit, _) ->
+                   String.equal unit runtime_unit) );
            ]
           @ if adds_lean_lib then [ (lean_lib_archive, None) ] else [])
       in

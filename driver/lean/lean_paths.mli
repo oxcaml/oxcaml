@@ -142,7 +142,8 @@ val check_module_name : file:string -> unit:string -> string list -> unit
 val has_reserved_root : string -> bool
 (** Whether a unit is that of a module whose name starts with a component
     reserved for Lean's own libraries and for the exporter (see
-    {!check_module_name}). No module of the user has such a unit. *)
+    {!check_module_name}). No Lean module of the user has such a unit. An OxCaml
+    module of the user can have one. *)
 
 val module_extensions : string list
 (** The extensions of the extra files that Lean writes beside the [.olean] file
