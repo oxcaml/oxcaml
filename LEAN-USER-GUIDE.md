@@ -1116,13 +1116,15 @@ annotation.
   which imports the other, may therefore be initialised here in the
   opposite order from Lean.
 - **Initialisers of a module.** Declare the initialisers of a module with
-  `initialize`. A module is rejected if it has both an initialiser with
-  `[init]` (or `initialize`) and one with `[builtin_init]` (or
-  `builtin_initialize`), unless both are declared with `initialize` or
-  `builtin_initialize`: Lean does not record the order in which it runs
-  two such initialisers. A module is also rejected if an `attribute`
-  command adds `[init]` to a declaration that precedes another
-  initialiser. Give the attribute in the declaration.
+  `initialize`, each in a command of its own. A module is rejected if it
+  has both an initialiser with `[init]` (which `initialize` gives) and one
+  with `[builtin_init]` (which `builtin_initialize` gives, as do
+  attributes such as `[builtin_term_elab]`): Lean does not record the
+  order in which it runs two such initialisers. Put the initialisers of
+  the two kinds in separate modules. A module is also rejected if the
+  order in which its initialisers were given `[init]` is not that of their
+  positions: after an `attribute` command that adds `[init]` to an earlier
+  declaration, and under a macro that reorders its arguments.
 - **Lean packages with C code** (`@[extern]` to C written against `lean.h`)
   do not work, because Lean objects here are OxCaml values, not Lean's C
   objects. A name that starts with `lean_` is taken for a primitive of

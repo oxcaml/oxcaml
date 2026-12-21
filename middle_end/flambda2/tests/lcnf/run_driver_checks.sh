@@ -4326,14 +4326,14 @@ check_link_lookup() {
   (cd lookup_cwd && runs lookup_param.exe 0 'looked up\n')
 }
 
-# The two initialisers declared by a single use of a macro, one with
-# [initialize] and one with [builtin_initialize], run in the order in which
-# the macro declares them, as in Lean (which prints first, second, main).
+# The two initialisers that a single use of a macro declares with
+# [initialize] run in the order in which the macro declares them, as in Lean
+# (which prints first, second, main).
 check_macro_initialisers() {
   cat > Bothinits.lean <<'END'
 macro "makeBoth" : command => `(
     initialize IO.println "first"
-    builtin_initialize IO.println "second")
+    initialize IO.println "second")
 makeBoth
 def main : IO Unit := IO.println "main"
 END
@@ -4343,12 +4343,13 @@ END
 }
 
 # Lean runs the initialisers of a module in the order in which it compiled
-# their declarations, which it does not store. A macro that elaborates the
-# commands that it is given in another order than that of the source does
-# not change the result (Lean prints 42). A module is rejected if the stored
-# order of the attributes and the positions of the declarations disagree,
-# or if it has an initialiser with [init] and one with [builtin_init] that
-# are not both declared with initialize or builtin_initialize.
+# their declarations, which it does not store. It stores the order in which
+# the initialisers of each attribute, [init] and [builtin_init], were given
+# it. A module with initialisers of both attributes is rejected, since
+# nothing orders two of them with certainty: a macro can make Lean compile
+# its arguments in another order than that of the source (Lean prints 42
+# for the first program). A module is also rejected if the positions of two
+# initialisers of one attribute contradict the stored order.
 check_initialiser_order() {
   cat > Reverse.lean <<'END'
 macro "later " a:command " after " b:command : command =>
@@ -4358,9 +4359,16 @@ later builtin_initialize counter.modify (fun n => n * 2)
   after initialize counter.set 21
 def main : IO Unit := do IO.println (← counter.get)
 END
-  compile -c Reverse.lean
-  link Reverse.cmx -o reverse.exe
-  runs reverse.exe 0 '42\n'
+  fails_with "Lean does not record the order in which it compiled two such \
+initialisers" "${ocamlopt[@]}" "${flags[@]}" -c Reverse.lean
+  cat > Twokinds.lean <<'END'
+initialize IO.println "regular"
+builtin_initialize IO.println "builtin"
+def main : IO Unit := IO.println "main"
+END
+  fails_with "the initialisers initFn (at line 2, column 0) and initFn (at \
+line 1, column 0): the first has the attribute [builtin_init]" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Twokinds.lean
   cat > Lateinit.lean <<'END'
 def first : IO Unit := IO.println "first"
 def second : IO Unit := IO.println "second"
@@ -4369,24 +4377,8 @@ attribute [init] first
 def main : IO Unit := IO.println "main"
 END
   fails_with "the initialisers second (at line 2, column 0) and first (at \
-line 1, column 0)" "${ocamlopt[@]}" "${flags[@]}" -c Lateinit.lean
-  cat > Sameplace.lean <<'END'
-macro "makeBoth" : command => `(
-    @[init] def regular : IO Unit := IO.println "regular"
-    @[builtin_init] def builtin : IO Unit := IO.println "builtin")
-makeBoth
-def main : IO Unit := IO.println "main"
-END
-  fails_with "Lean does not record which it compiled first" \
-    "${ocamlopt[@]}" "${flags[@]}" -c Sameplace.lean
-  cat > Twokinds.lean <<'END'
-initialize IO.println "regular"
-@[builtin_init] def builtin : IO Unit := IO.println "builtin"
-def main : IO Unit := IO.println "main"
-END
-  fails_with "the initialisers builtin (at line 2, column 0) and initFn (at \
-line 1, column 0): one has the attribute [builtin_init] and the other [init]" \
-    "${ocamlopt[@]}" "${flags[@]}" -c Twokinds.lean
+line 1, column 0): Lean gave the first its attribute before the second" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Lateinit.lean
 }
 
 # Lean calls the external function of a declaration that an [attribute]

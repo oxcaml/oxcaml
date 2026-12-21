@@ -459,20 +459,25 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   declarations of a module made with `initialize`, `builtin_initialize`,
   `[init]` and `[builtin_init]` in the order in which it compiled them. It
   does not store that order. It stores the order in which the declarations
-  of each of the two kinds were given their attribute, and the position of
-  each declaration. The compiler uses the stored order of each kind. It
-  places the two kinds among each other only where both declarations are
-  made with `initialize` or `builtin_initialize`: by their macro scopes if
-  one command makes both, and by their positions otherwise. A module is
-  rejected, with a message that names two declarations, in two cases. The
-  first is a module that has a declaration with `[init]` and one with
-  `[builtin_init]` that are not both made with `initialize` or
-  `builtin_initialize`. The second is a module in which the positions of
-  two declarations contradict the stored order of their kind, which
-  happens when an `attribute` command adds `[init]` to a declaration after
-  a later initialiser. Lean compiles such modules. One case in which the
-  order differs from that of Lean is not detected: see "The order of two
-  `[init]` actions" in `LEAN-KNOWN-ISSUES.md`.
+  of each of the two kinds (`[init]`, which `initialize` gives, and
+  `[builtin_init]`, which `builtin_initialize` gives) were given their
+  attribute, and the position of each declaration. The compiler uses the
+  stored order of a kind. A module is rejected, with a message that names
+  two declarations, in two cases. Lean compiles such modules.
+  - The module has initialisers of both kinds. Nothing that Lean stores
+    orders two initialisers of different kinds with certainty. Declare the
+    initialisers of each kind in a module of their own.
+    `builtin_initialize` and `[builtin_init]` are meant for the code that
+    is built into Lean itself. Attributes such as `[builtin_term_elab]`
+    also declare an initialiser with `[builtin_init]`.
+  - The positions of two declarations contradict the stored order of their
+    kind. This happens when an `attribute` command adds `[init]` to a
+    declaration after a later initialiser, and when a macro declares two
+    initialisers in another order than that of the source. Give the
+    attribute in the declaration.
+
+  One case in which the order differs from that of Lean is not detected:
+  see "The order of two `[init]` actions" in `LEAN-KNOWN-ISSUES.md`.
 - **Attributes added after a declaration.** An `attribute` command can
   mark a declaration after Lean has compiled it. A declaration that is
   marked `[extern]` in this way is rejected: Lean calls the external

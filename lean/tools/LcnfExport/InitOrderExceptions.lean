@@ -28,15 +28,13 @@
 import Lean
 
 /-!
-The modules of Lean's libraries in which two initialisers of different
-kinds are ordered by their positions.
+The modules of Lean's libraries that have initialisers of both kinds.
 
 Lean runs the initialisers of a module in the order in which it compiled
 their declarations, and does not store that order. The exporter rejects a
-module that has an initialiser with `[init]` and one with `[builtin_init]`,
-unless both are declared with `initialize` or `builtin_initialize` (see
-`initialisers` in InitOrder.lean). Each module of this table has such a
-pair, and the exporter orders the pair by the positions of the two
+module that has an initialiser with `[init]` and one with `[builtin_init]`
+(see `initialisers` in InitOrder.lean). For a module of this table, it
+merges the stored orders of the two kinds by the positions of the
 declarations. For each module, the resulting order was compared with the
 order of the calls in the initialisation function of the C code that Lean
 generated for the module (`check_init_order.sh` in the tests of the
@@ -54,20 +52,24 @@ open Lean
 
 namespace LcnfExport
 
-/-- The modules, each with the pair of initialisers that the positions
-order. -/
+/-- The modules, each with its initialisers of the two kinds. -/
 def initOrderExceptions : List (Name × String) := [
+  (`Lean.Meta.CoeAttr,
+    "an `initialize`, then a `builtin_initialize`"),
   (`Lean.Elab.Tactic.RCases,
     "the `register_option` of `linter.unusedRCasesPattern`, then the \
      actions of the definitions marked `[builtin_tactic]`"),
   (`Lean.Meta.Tactic.Rfl,
-    "the `initialize` of `reflExt`, then the action that registers the \
-     documentation of the `builtin_initialize` that follows it"),
+    "the `initialize` of `reflExt`, then a `builtin_initialize` and the \
+     action that registers its documentation"),
   (`Lean.Elab.Tactic.Do.ProofMode.Specialize,
     "an `initialize`, then the actions of the definitions marked \
      `[builtin_tactic]`"),
   (`Lean.Elab.Tactic.Do.ProofMode.Cases,
     "an `initialize`, then the action of the definition marked \
-     `[builtin_tactic]`")]
+     `[builtin_tactic]`"),
+  (`Lean.Linter.Extra.UnreachableTactic,
+    "a `builtin_initialize`, then the `initialize` of \
+     `ignoreTacticKindsRef`, then a `builtin_initialize`")]
 
 end LcnfExport

@@ -44,8 +44,8 @@ def hasInitialisers (env : Environment) (modIdx : ModuleIdx) : Bool :=
   !(builtinInitAttr.ext.getModuleEntries env modIdx).isEmpty
     || !(regularInitAttr.ext.getModuleEntries env modIdx).isEmpty
 
-/-- What the environment of a module records about the moment at which Lean
-compiled one of its initialisers. -/
+/-- What the environment of a module records about the place of one of its
+initialisers. -/
 structure InitEvidence where
   /-- The initialiser: the constant, or the action. -/
   decl : Name
@@ -56,12 +56,6 @@ structure InitEvidence where
   position? : Option (Nat × Nat)
   /-- Whether the position is that of another declaration. -/
   derived : Bool
-  /-- For an initialiser declared with `initialize` or `builtin_initialize`,
-  the hygiene context and the macro scope of the action that the command
-  declares. Lean creates one context for each command of the module, and
-  numbers the macro scopes of a context in the order in which it elaborates
-  the commands that the command expands to. -/
-  hygiene? : Option (Name × Nat)
   deriving Inhabited
 
 /-- The position of the nearest declaration of the module `modIdx` whose
@@ -79,48 +73,24 @@ partial def initPosition (modIdx : ModuleIdx) (n : Name)
     return (some (ranges.range.pos.line, ranges.range.pos.column), derived)
   initPosition modIdx (parentName n) true
 
-/-- The evidence for the initialiser `n`, which the function `f` computes
-(`f` is anonymous for an action). `initialize` names `initFn`, with macro
-scopes, the action that it declares or the function that computes its
-constant. -/
-def initEvidence (modIdx : ModuleIdx) (n f : Name) : CoreM InitEvidence := do
+/-- The evidence for the initialiser `n`. -/
+def initEvidence (modIdx : ModuleIdx) (n : Name) : CoreM InitEvidence := do
   let (position?, derived) ← initPosition modIdx n
-  let action := if f.isAnonymous then n else f
-  let view := extractMacroScopes action
-  let hygiene? :=
-    match action.hasMacroScopes, view.name, view.scopes with
-    | true, .str _ "initFn", [scope] => some (view.imported ++ view.ctx, scope)
-    | _, _, _ => none
-  return { decl := n, position?, derived, hygiene? }
+  return { decl := n, position?, derived }
 
-/-- Whether Lean compiled the initialiser `a` before `b`, where the
-environment determines this.
-
-Lean elaborates the commands of a module in the order of the source, and
-compiles a declaration while it elaborates the command that declares it.
-Two initialisers declared by different commands are therefore compiled in
-the order of their positions. One command can elaborate several commands,
-in any order (a macro can expand to its arguments in another order). Its
-initialisers declared with `initialize` and `builtin_initialize` are
-compiled in the order of their macro scopes.
-
-The hygiene contexts of two initialisers declared with `initialize` or
-`builtin_initialize` show whether one command declares both. For any other
-pair the environment does not record this. The positions of such a pair
-are only compared if `byPosition` holds. -/
-def InitEvidence.before? (a b : InitEvidence) (byPosition : Bool) :
-    Option Bool :=
-  let positions :=
-    match a.position?, b.position? with
-    | some p, some q =>
-      if p == q then none else some (p.1 < q.1 || (p.1 == q.1 && p.2 < q.2))
-    | _, _ => none
-  match a.hygiene?, b.hygiene? with
-  | some (context, scope), some (context', scope') =>
-    if context != context' then positions
-    else if scope == scope' then none
-    else some (scope < scope')
-  | _, _ => if byPosition then positions else none
+/-- Whether the declaration of `a` is before that of `b` in the source, if
+both have positions and these differ. Lean elaborates the commands of a
+module in the order of the source, and compiles a declaration while it
+elaborates the command that declares it. The positions do not give the
+order of compilation of two declarations of one command, which can
+elaborate several commands in any order (a macro can expand to its arguments
+in another order), and the environment does not record which declarations
+one command made. -/
+def InitEvidence.before? (a b : InitEvidence) : Option Bool :=
+  match a.position?, b.position? with
+  | some p, some q =>
+    if p == q then none else some (p.1 < q.1 || (p.1 == q.1 && p.2 < q.2))
+  | _, _ => none
 
 /-- A description of an initialiser for a message. -/
 def InitEvidence.describe (e : InitEvidence) : String :=
@@ -150,17 +120,17 @@ of each of the two kinds in the order in which they were given the attribute
 The stored order of a kind is the order of compilation unless an attribute
 is added after the declaration (with the command `attribute`). It is used,
 and the module is rejected if the positions of two declarations of the kind
-contradict it (see `InitEvidence.before?`). The positions are not compared
-for an action that Lean derived from a declaration, which Lean compiles
-when it gives it the attribute.
+contradict it. The positions are not compared for an action that Lean
+derived from a declaration, which Lean compiles when it gives it the
+attribute.
 
-Two initialisers of different kinds are ordered if both are declared with
-`initialize` or `builtin_initialize` (see `InitEvidence.before?`). The
-module is rejected if it has another pair of different kinds, or if the
-order of the pairs contradicts the stored orders. The modules of Lean's
-libraries listed in `initOrderExceptions` have such pairs, and theirs are
-ordered by position. -/
-def initialisers (modIdx : ModuleIdx) : CoreM (Array (Name × Bool)) := do
+Nothing that Lean stores orders an initialiser of one kind and one of the
+other with certainty (see `InitEvidence.before?`). A module that has both
+kinds is rejected. The modules of Lean's libraries listed in
+`initOrderExceptions` have both, and the two kinds are merged by position
+for them. Without `useExceptions`, these modules are rejected too. -/
+def initialisers (modIdx : ModuleIdx) (useExceptions : Bool := true) :
+    CoreM (Array (Name × Bool)) := do
   let env ← getEnv
   -- A declaration that is given the attribute twice has two entries. Lean
   -- runs it once, where it compiled the declaration.
@@ -182,27 +152,34 @@ def initialisers (modIdx : ModuleIdx) : CoreM (Array (Name × Bool)) := do
     ns.map fun (n, f) => (n, f.isAnonymous)
   if builtin.size + regular.size < 2 then return kinds (builtin ++ regular)
   let evidence (ns : Array (Name × Name)) :=
-    ns.mapM fun (n, f) => initEvidence modIdx n f
+    ns.mapM fun (n, _) => initEvidence modIdx n
   let builtinAt ← evidence builtin
   let regularAt ← evidence regular
   let modName := env.header.moduleNames[modIdx]!
-  let byPosition := initOrderExceptions.any (·.1 == modName)
-  let unordered := "one has the attribute [builtin_init] and the other \
-    [init], and Lean does not record which it compiled first unless both \
-    are declared with initialize or builtin_initialize. Declare the \
-    initialisers of the module with initialize."
   let reject (a b : InitEvidence) (cause : String) : CoreM Unit :=
     throwError "module {modName}: cannot determine the order in which Lean \
       runs the initialisers {a.describe} and {b.describe}: {cause}"
   for stored in [builtinAt, regularAt] do
     for a in stored, i in [0:stored.size] do
       for b in stored[i + 1:] do
-        if !a.derived && !b.derived && a.before? b true == some false then
+        if !a.derived && !b.derived && a.before? b == some false then
           reject a b "Lean gave the first its attribute before the \
             second, but the second is declared first. Give the attribute \
             [init] or [builtin_init] in the declaration, and do not let a \
             macro declare initialisers in another order than that of the \
             source."
+  if builtin.isEmpty || regular.isEmpty then return kinds (builtin ++ regular)
+  if !(useExceptions && initOrderExceptions.any (·.1 == modName)) then
+    reject builtinAt[0]! regularAt[0]! "the first has the attribute \
+      [builtin_init] (builtin_initialize gives it) and the second has the \
+      attribute [init] (initialize gives it). Lean does not record the \
+      order in which it compiled two such initialisers. Declare the \
+      initialisers of each of the two kinds in a module of their own."
+  -- A module of `initOrderExceptions`: the two stored orders are merged by
+  -- position.
+  let unordered := "the module is listed in initOrderExceptions, but the \
+    positions of these two do not give an order that agrees with the \
+    stored orders"
   let mut out := #[]
   -- For each builtin initialiser, the number of regular ones before it.
   let mut ranks := #[]
@@ -212,7 +189,7 @@ def initialisers (modIdx : ModuleIdx) : CoreM (Array (Name × Bool)) := do
     let builtinFirst ←
       if i == builtin.size then pure false
       else if j == regular.size then pure true
-      else match builtinAt[i]!.before? regularAt[j]! byPosition with
+      else match builtinAt[i]!.before? regularAt[j]! with
         | some first => pure first
         | none =>
           reject builtinAt[i]! regularAt[j]! unordered
@@ -224,18 +201,11 @@ def initialisers (modIdx : ModuleIdx) : CoreM (Array (Name × Bool)) := do
     else
       out := out.push regular[j]!
       j := j + 1
-  -- The evidence must agree with the result for every pair of initialisers
+  -- The positions must agree with the result for every pair of initialisers
   -- of different kinds, not only for the pairs that the merge compared.
   for a in builtinAt, rank in ranks do
     for b in regularAt, k in [0:regularAt.size] do
-      match a.before? b byPosition with
-      | none => reject a b unordered
-      | some first =>
-        if first != decide (rank ≤ k) then
-          reject a b "their positions and the orders in which Lean gave \
-            the attributes [init] and [builtin_init] disagree. Give each \
-            attribute in the declaration, and do not let a macro declare \
-            initialisers in another order than that of the source."
+      if a.before? b != some (decide (rank ≤ k)) then reject a b unordered
   return kinds out
 
 /-- The modules with initialisers imported by a module, in the order of the
