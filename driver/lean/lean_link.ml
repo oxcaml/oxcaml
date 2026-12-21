@@ -249,7 +249,8 @@ let archive_units ~marker info =
    [Optlink.find_companion_object_file]). They are beside the [.cmx] file,
    unless a manifest names that file without its extension. In that case they
    are looked up in the load path, under the name of [requested] with their
-   own extensions, so the manifest must list them. *)
+   own extensions. An entry of a manifest or a directory of the load path
+   can provide them. *)
 let lean_unit ~record_of ~marker ~obj_ext requested =
   match
     Option.bind (find_unit_file ~obj_ext requested) (fun file ->
@@ -595,7 +596,7 @@ let report_error_doc ppf = function
       Format_doc.fprintf ppf
         "Cannot link %s: it was made from a Lean module, and a manifest names \
          it %s, without its extension. %s is therefore looked up in the same \
-         way, and no manifest lists it: add an entry for it."
+         way, and is not found: add an entry for it."
         file found name
   | Two_runtimes { file; other } ->
       Format_doc.fprintf ppf

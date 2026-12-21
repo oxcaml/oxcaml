@@ -860,8 +860,10 @@ stacks (see `-no-lean-task-fibers` in "Options").
 `P.lean-user`. The object file and the record are beside the `.cmx` file,
 with the same base name. However, if a manifest maps the name of the
 `.cmx` file to a path that does not end in `.cmx`, they are looked up
-through the manifests, under that name with `.o` and `.lean-user` in place
-of `.cmx`, and both must be listed. The linker has the same rule for
+in the load path, under that name with `.o` and `.lean-user` in place of
+`.cmx`. A manifest can list them, and a directory of the load path can
+have them: list both files where the link must read only the files that
+its rule declares. The linker has the same rule for
 `.o`, and for the `.a` file of a `.cmxa` file. The unit of a `.cmx` file
 is read from the file, not taken from its name. With `-nocwd`, a file
 given by a relative path that does not start with `./` is looked up in
