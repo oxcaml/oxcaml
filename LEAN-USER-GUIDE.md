@@ -519,6 +519,7 @@ line with imported modules first, as for OxCaml files.
 | `-lean-deps` | print the imports of each `.lean` file, and do nothing else |
 | `-lean-module` | with `-lean-library`: the file starts with `module` |
 | `-lean-version` | print the name of the Lean toolchain that the compiler needs, and do nothing else |
+| `-lean-allow-unsafe-casts` | accept a cast between two types that OxCaml does not represent in the same way |
 
 Given `-lean-root . Render/Vec3.lean`, the file is the module
 `Render.Vec3`. The default root is the directory of the file.
@@ -554,6 +555,13 @@ with "the call was reached while the modules of the program were being
 initialised". With the Lean version of this compiler, no module of Lean's
 libraries or of Lake has such a constant (see "Importing all of `Lean`"
 under "Limitations").
+
+A module that casts a value between two types that OxCaml does not
+represent in the same way is rejected (see "Limitations").
+`-lean-allow-unsafe-casts` accepts such a module. The behaviour of the
+program is then undefined where it reads the value at the new type. The
+option applies to the Lean files of the command, and to the modules of a
+library that the command makes.
 
 When one of the files given to the link is a unit compiled from Lean, or an
 archive that contains one, the link makes fiber stacks as large as the main
@@ -1115,13 +1123,36 @@ annotation.
   either. Lean implements them in C++ over the metavariable context of the
   elaborator, which that code reads and updates by calling functions
   compiled from Lean. Of the rest of `Init` and `Std`, the runtime lacks
-  `Std.Net.interfaceAddresses`, and the primitives of `Init.Data.Nat.Big`
-  and `Init.Data.Nat.BigRuntime`, Lean's own implementation of big
-  numbers, which no other module imports. As with any primitive that the
-  runtime lacks, a call to one of these in a module of Lean's libraries
-  fails only when it is reached (see "Options"). Programs that depend on
+  `Std.Net.interfaceAddresses`, and the primitive of `Init.Data.Nat.Big`,
+  the arithmetic of Lean's own big numbers, which no other compiled
+  module uses. As with any primitive that the runtime lacks, a call to one of
+  these in a module of Lean's libraries fails only when it is reached (see
+  "Options"). `Init.Data.Nat.BigRuntime`, which implements the big numbers
+  of Lean's own runtime with that arithmetic, is not compiled, because it
+  reads a big number as Lean represents it. A module that refers to one of
+  its declarations is rejected. An `@[extern]` function of the program
+  with the C name of one of its functions, such as `lean_nat_big_add`, is
+  a primitive that the runtime lacks. Programs that depend on
   registrations made by Lean modules that they do not import (Lean's own
   parser, for example) do not work.
+- **Casts between types with different representations** are rejected,
+  because OxCaml does not represent every Lean value as Lean does. The
+  message is, for example, "module M, declaration f: unsafeCast changes the
+  type of a value from Shape to Paint. OxCaml does not represent these two
+  types in the same way, so the value would be read wrongly." The casts
+  that are examined are `unsafeCast` and the casts by a proof of equality
+  (`cast`, `Eq.mp`, `h ▸ e`), which only change a representation when the
+  proof is `sorry` or an axiom. An `unsafeCast` between two types that are
+  not known where it is written, such as two type variables, is rejected
+  too. "Casts" in `LEAN-SEMANTIC-DIFFERENCES.md` defines when two types
+  have the same representation, and lists the casts that are accepted and
+  those that are not detected. To compile such a module:
+  - replace the cast by a function that converts the value;
+  - or, for a value that is only stored and read back at its own type,
+    cast it to an opaque type such as `NonScalar`, as Lean's libraries do;
+  - or compile the module with `-lean-allow-unsafe-casts`, if the two
+    types are known to have the same representation in OxCaml. The
+    behaviour is undefined if they do not.
 - **Interfaces are conservative, and not everything is checked**: a type
   whose values OxCaml code could build wrongly is abstract, private or
   `Lean_value.t`, and a declaration that takes a proof is not exported (see

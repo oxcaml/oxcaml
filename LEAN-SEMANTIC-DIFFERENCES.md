@@ -253,6 +253,143 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   bounded number of them (see "Sharing in `Expr`"). They can therefore
   return `undef` where Lean returns a definite answer, or the reverse.
 
+## Casts
+
+- **A cast between two types with different representations is
+  rejected.** OxCaml does not represent a Lean value as Lean does, so a
+  value that is built at one type and read at another can be read wrongly
+  here where the program that Lean builds works. Three examples, with
+  `inductive Shape | dot | circle (r : Nat) | square | rect (w h : Nat)`
+  and `inductive Paint | red | green | blue`:
+  - Lean numbers the constructors of a type in order. Here the
+    constructors without fields and the constructors with fields are
+    numbered separately. `Shape.square` cast to `Paint` is `blue` in Lean
+    and `green` here.
+  - Lean truncates a small integer when it unboxes it, and OxCaml does not.
+    The `Nat` 300 cast to `UInt8` is 44 in Lean and 300 here.
+  - A boxed `Float`, a boxed `UInt64` and a boxed `USize` are one kind of
+    object in Lean and three kinds of value here. `some 1.0` cast to
+    `Option UInt64` contains 4607182418800017408 in Lean. Here the program
+    reads another number, or stops.
+
+  A program can change the type of a value without a check in two ways:
+  with `unsafeCast`, and with a cast by a proof that two types are equal,
+  where the proof is `sorry`, an axiom or `lcProof`. Lean's compiler erases
+  both. The casts by a proof are `cast`, `Eq.mp`, `Eq.mpr`, `h ▸ e`, a
+  rewrite of a type by a tactic, and the recursors of `Eq` and `HEq` to
+  which Lean elaborates these.
+
+  When a module is compiled, every application of one of these functions
+  in its definitions is examined, with the two types that Lean's
+  elaborator recorded for it. A definition that casts a value between two
+  types whose representations differ is an error. The message names the
+  declaration, the two types and the option described below. An
+  application of `unsafeCast` is also an error if the representations of
+  its two types cannot be compared, because one of them is a type variable
+  or is computed from a value that is not known.
+  `unsafe def coerce {α β : Type} (a : α) : β := unsafeCast a` is
+  therefore rejected, whatever its uses are.
+- **`-lean-allow-unsafe-casts`** accepts these casts in the modules that
+  the command compiles. The behaviour of the program is then undefined
+  where it reads the value at the new type. A `match` on the value, a
+  field and a constructor index can each give a wrong answer or stop the
+  program.
+- **The same representation.** The two types of a cast are compared after
+  their definitions are unfolded, as Lean's compiler unfolds them, so that
+  a type computed from a constant is the type that it computes. A
+  structure that Lean represents as its only field (`Subtype`, `Fin`, a
+  structure with one field that is not a proof) is replaced by that field,
+  and the type `T._impl` by which Lean implements a type `T` with computed
+  fields is replaced by `T`. Two types then have the same representation
+  in these cases only:
+  - both are types of types or of proofs, whose values Lean erases;
+  - one of them is opaque: it is declared with `opaque` or `axiom`, or is
+    built from such a declaration (`Dynamic`), or is `NonScalar` or
+    `PNonScalar`. Lean code cannot inspect a value of an opaque type;
+  - both are function types, their argument types have the same
+    representation, and so have their result types;
+  - both are applications of the same inductive type or of the same type
+    of the runtime (`Nat`, `Array`, `String`), and their arguments that
+    are types have the same representation, in order. Their arguments
+    that are values or proofs are not compared, because these do not
+    change the representation of an inductive type: `Vector α n` and
+    `Vector α m` are the same;
+  - both are applications of the same type variable, or of the same
+    function that computes a type from a value. Their arguments that are
+    types have the same representation, in order, and their arguments
+    that are values are identical. With
+    `def Pick : Bool → Type | true => Shape | false => Paint`, `Pick b`
+    and `Pick c` are not the same for two variables, since a value can
+    select the representation.
+
+  Two different inductive types differ, even if their constructors have
+  the same fields.
+- **Types with computed fields.** Lean implements a type `T` that has
+  computed fields by a type `T._impl`, and generates casts between the
+  two. One of them, in the implementation of `T.casesOn`, casts the
+  result of each alternative from `motive (C x)` to `motive t`, which are
+  applications of a variable to different values. This cast is accepted,
+  because `t` is `C x` in that alternative. It is recognised by the
+  declaration that contains it: the implementation of `T.casesOn` named
+  `T.casesOn._override`, for an inductive type `T._impl`, with no position
+  in a source file. A declaration of that name written in the program has
+  a position, and is checked as any other. The rule and the reason are in
+  `lean/tools/LcnfExport/CastExceptions.lean`.
+- **Casts that are accepted and correct.** A value that is cast to an
+  opaque type and cast back to its own type is unchanged. This is how the
+  state of an environment extension, a `Dynamic` and the method tables of
+  Lean's elaborator are stored. A cast between two types with the same
+  representation is the identity here as in Lean. `Array.map` and
+  `Array.mapM` cast the elements of an array to `NonScalar`, so that Lean
+  can store the results in the array of the arguments. Here an array is a
+  persistent vector whose elements are always boxed and which is never
+  updated in place (see `lean/runtime/lean_array.mli`), so these casts
+  change nothing.
+- **The casts of Lean's libraries.** The libraries are checked when they
+  are compiled, and five of their declarations contain a cast that the
+  check rejects. They are listed, with the reason for each, in
+  `lean/tools/LcnfExport/CastExceptions.lean`. A rejected cast in any other
+  declaration of the libraries is an error when the library is made.
+  - `Lean.Expr.ReplaceLevelImpl.initCache` and
+    `Lean.ForEachExprWhere.initCache` cast a pair of units to `Expr`, as a
+    key of an empty cache. A key is only compared by address.
+  - `Array.modifyMUnsafe` casts a unit to the type of the elements, and
+    stores it in place of the element that it passes to the function. The
+    unit is replaced by the result before the array is returned.
+  - `Lake.Job.collectVector` casts a unit to the type of the results, and
+    fills the vector of results with it. Every index is assigned before
+    the vector is returned.
+  - `Lean.Runtime.rt`, in `Init.Data.Nat.BigRuntime`, casts between a
+    `Nat` or an `Int` and the byte array of its digits. The module
+    implements big numbers for Lean's own runtime, and would read a big
+    number of the OxCaml runtime wrongly. The module is therefore not
+    compiled, and a declaration that refers to one of its declarations is
+    rejected, with or without `-lean-allow-unsafe-casts`. No module of
+    Lean's libraries refers to it, since the OxCaml runtime implements the
+    primitives of arithmetic itself.
+- **Casts that are not detected.** The result of each of these is
+  undefined, as with `-lean-allow-unsafe-casts`.
+  - A value that is cast to an opaque type and cast back to another type:
+    `(unsafeCast (unsafeCast s : NonScalar) : Paint)`. The field of
+    `NonScalar` can also be read as a `Nat`.
+  - A cast by a proof between two types that are not known where the cast
+    is written. `cast`, `Eq.mp` and the recursors of `Eq` relate two type
+    variables wherever they are used with a genuine proof, so these are
+    accepted. A function `def coerce {α β : Type} (h : α = β) (a : α) : β
+    := h ▸ a` is accepted, and `coerce sorry Shape.dot` then has any type.
+    The same holds for a `match` on a proof of equality, and for the
+    eliminator of a proposition that the program declares with indices, as
+    `Eq` is.
+  - A function declared with `@[extern]`. A C function can return its
+    argument at any type. A Lean function exported with `@[export]` is
+    called through an `@[extern]` declaration of the same C name, whose
+    type can differ from that of the function wherever both are boxed.
+  - An implementation set by a metaprogram with `setImplementedBy`. The
+    attribute `@[implemented_by]` itself requires the two declarations to
+    have the same type.
+  - A cast in OxCaml code that uses a Lean module, which a declaration
+    with an erased proof can provide (see D1 in `LEAN-KNOWN-ISSUES.md`).
+
 ## Compilation
 
 - **Initialisation order.** As with OxCaml units, modules are initialised
