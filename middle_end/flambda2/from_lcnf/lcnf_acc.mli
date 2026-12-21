@@ -77,20 +77,28 @@ val runtime_used : t -> bool
 
 (** {1 Code that cannot be translated} *)
 
-(** Records that the unit contains code that cannot be translated, for the given
-    reason. [loc] is the location in the Lean source of the declaration that
-    contains the code, if it is known. *)
+(** Records that the unit contains code that cannot be translated, or a use of a
+    function that the runtime lacks, for the given reason. [loc] is the location
+    in the Lean source of the declaration that contains the code, if it is
+    known. *)
 val record_unsupported : t -> loc:Location.t option -> string -> unit
 
 (** The recorded reasons with their locations, in the order in which they were
     first recorded. *)
 val unsupported : t -> (Location.t option * string) list
 
-(** Raises {!Lcnf_error.Error} if some code could not be translated, or if Lean
-    provided no code for a declaration. If [stub_missing_externs] is true, as
-    with [-lean-stub-missing-externs], this function instead reports each such
-    problem as warning 223 [lean-unsupported], which [-w] and [-warn-error]
-    control. The warning for code that cannot be translated is reported at the
-    declaration that contains the code, if its location is known. The program
+(** Reports the code of the unit that cannot be compiled: each reason recorded
+    with {!record_unsupported}, and each declaration for which Lean provided no
+    code. The recorded reasons are the constructs that the translator does not
+    support, and the uses of a function of Lean's runtime that the OxCaml
+    runtime lacks. Such a use is not recorded in a unit of Lean's libraries (see
+    {!Lcnf_globals.Missing_extern}), so it is not reported there.
+
+    If [stub_missing_externs] is false, this function raises {!Lcnf_error.Error}
+    if there is anything to report. If it is true, as with
+    [-lean-stub-missing-externs], each reason and each declaration is reported
+    as warning 223 [lean-unsupported], which [-w] and [-warn-error] control. The
+    warning for a recorded reason is at the declaration that contains the code,
+    if its location is known. The other warnings are at the file. The program
     then fails at run time if it reaches the code concerned. *)
 val report_problems : t -> stub_missing_externs:bool -> Lcnf.t -> unit

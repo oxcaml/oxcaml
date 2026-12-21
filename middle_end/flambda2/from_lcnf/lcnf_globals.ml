@@ -79,7 +79,8 @@ type global =
       }
   | Missing_extern of
       { decl : Lcnf.decl;
-        c_name : string
+        c_name : string;
+        reported : bool
       }
   | Missing_declaration
   | Unsupported_global of string
@@ -235,6 +236,10 @@ let closed_term ~runtime ~decls ~globals (c : Lcnf.code) =
       then Recomputed
       else Computed)
 
+let missing_primitive c_name =
+  "is the primitive " ^ c_name
+  ^ ", which the OxCaml Lean runtime does not implement"
+
 let make_global compilation_unit ~runtime ~imported_unit ~stub_missing_externs
     ~library_unit ~decls ~globals ~cyclic ~lazy_count (decl : Lcnf.decl) =
   let lazy_constant () =
@@ -288,12 +293,10 @@ let make_global compilation_unit ~runtime ~imported_unit ~stub_missing_externs
     | None when not (Lcnf_runtime.is_runtime_name c_name) ->
       External { decl; symbol = Lcnf_names.external_symbol c_name }
     | None when stub_missing_externs || library_unit ->
-      Missing_extern { decl; c_name }
+      Missing_extern { decl; c_name; reported = not library_unit }
     | None ->
       (* A call by name of a function of Lean's runtime could not be linked. *)
-      Unsupported_global
-        ("is the primitive " ^ c_name
-       ^ ", which the OxCaml Lean runtime does not implement"))
+      Unsupported_global (missing_primitive c_name))
   | [], Extern c_name ->
     Unsupported_global
       ("names the external constant " ^ c_name

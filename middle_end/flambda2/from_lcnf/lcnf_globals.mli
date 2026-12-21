@@ -108,18 +108,30 @@ type global = private
       }  (** A C function of the program. *)
   | Missing_extern of
       { decl : Lcnf.decl;
-        c_name : string
+        c_name : string;
+        reported : bool
       }
       (** A function of Lean's runtime (see {!Lcnf_runtime.is_runtime_name})
           that the OxCaml runtime does not provide, in a unit that is compiled
           nevertheless. Calling the function fails. A unit of Lean's libraries
           is compiled in this way, since a program can import the unit without
           calling the function. Any unit is compiled in this way under
-          [-lean-stub-missing-externs]. *)
+          [-lean-stub-missing-externs].
+
+          [reported] is whether each declaration that uses the function is
+          reported as unsupported, for the reason {!missing_primitive}. It is
+          false in a unit of Lean's libraries, and true in any other unit, which
+          is rejected for that reason without the option. *)
   | Missing_declaration
       (** A declaration for which the exporter found no code. Calling it fails.
       *)
   | Unsupported_global of string
+
+(** The reason for which a declaration is unsupported when it is the function of
+    Lean's runtime with the given name, and the OxCaml runtime does not provide
+    that function. As the reason of [Unsupported_global], it is worded to follow
+    the name of the declaration. *)
+val missing_primitive : string -> string
 
 (** The globals of a unit. *)
 type t

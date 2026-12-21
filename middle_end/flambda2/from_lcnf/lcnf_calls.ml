@@ -187,10 +187,26 @@ let site (env : E.t) =
       Format.asprintf "in %a (%s:%d)" Lcnf.Name.print decl.name
         loc.loc_start.pos_fname loc.loc_start.pos_lnum)
 
+let record_unsupported acc (env : E.t) reason =
+  let loc = Option.bind (E.decl env) (fun (decl : Lcnf.decl) -> decl.loc) in
+  Acc.record_unsupported acc ~loc (site env ^ ": " ^ reason);
+  Printf.sprintf "Unsupported LCNF code %s: %s" (site env) reason
+
 let stubbed = "; it was compiled with -lean-stub-missing-externs"
 
-(* Without the option, only a unit of Lean's libraries contains this message. *)
-let missing_extern_message t env c_name =
+(* Returns the message with which a use of [name] fails. [name] is the function
+   [c_name] of Lean's runtime, which the OxCaml runtime lacks. Without the
+   option, only a unit of Lean's libraries contains this message. If [reported],
+   the use is also recorded as unsupported, for the reason for which the unit is
+   rejected without the option. *)
+let missing_extern acc t env name ~c_name ~reported =
+  if reported
+  then
+    ignore
+      (record_unsupported acc env
+         (Format.asprintf "%a %s" Lcnf.Name.print name
+            (G.missing_primitive c_name))
+        : string);
   Printf.sprintf "%s, used %s, is not implemented in the OxCaml Lean runtime%s"
     c_name (site env)
     (if G.stub_missing_externs t then stubbed else "")
@@ -224,8 +240,8 @@ let full_application acc t env name args =
   | Imported { decl; closure_symbol } -> imported_call closure_symbol decl args
   | Runtime { decl; field } -> runtime_call t field decl args
   | External { decl; symbol } -> c_call symbol decl args
-  | Missing_extern { c_name; decl = _ } ->
-    Failing_application (missing_extern_message t env c_name)
+  | Missing_extern { c_name; reported; decl = _ } ->
+    Failing_application (missing_extern acc t env name ~c_name ~reported)
   | Missing_declaration ->
     Failing_application (missing_declaration_message env name)
   | Unsupported_global reason -> unsupported_global name reason
@@ -244,8 +260,8 @@ let partial_application acc t env name args =
   | Runtime { decl; field } when Ty.is_closure_compatible decl ->
     apply (Runtime_field field)
   (* A closure that fails when it is called, so the arguments are dropped. *)
-  | Missing_extern { c_name; decl = _ } ->
-    failing_closure acc t (missing_extern_message t env c_name)
+  | Missing_extern { c_name; reported; decl = _ } ->
+    failing_closure acc t (missing_extern acc t env name ~c_name ~reported)
   | Missing_declaration ->
     failing_closure acc t (missing_declaration_message env name)
   | Unsupported_global reason -> unsupported_global name reason
@@ -392,11 +408,6 @@ let fail acc t (env : E.t) message =
       (B.apply_cont env
          (E.return_continuation env)
          [B.zero_of_ty t (E.return_ty env)])
-
-let record_unsupported acc (env : E.t) reason =
-  let loc = Option.bind (E.decl env) (fun (decl : Lcnf.decl) -> decl.loc) in
-  Acc.record_unsupported acc ~loc (site env ^ ": " ^ reason);
-  Printf.sprintf "Unsupported LCNF code %s: %s" (site env) reason
 
 let unsupported acc t env fmt =
   Format.kasprintf

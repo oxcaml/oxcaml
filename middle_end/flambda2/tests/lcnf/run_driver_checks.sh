@@ -3096,25 +3096,68 @@ check_wide_constructors() {
     "${ocamlopt[@]}" "${flags[@]}" -c Wide255.lean
 }
 
-# With -lean-stub-missing-externs, a call to a function missing from the
-# runtime compiles. When run, the call fails with a message that names the
+# With -lean-stub-missing-externs, a call to a primitive that the runtime
+# lacks compiles. Warning 223 [lean-unsupported] reports it once for each
+# declaration that calls the primitive: here [main] and the boxed version
+# that Lean generates for the primitive. -warn-error +223 makes the warning
+# an error. When run, the call fails with a message that names the
 # function, the place where it is used and the option. The call is a
 # constant subterm of [main], which stays in [main], so the message names
 # [main] and not a closed term.
 #
+# In a module of Lean's libraries the call is not reported. The library
+# module of the check is one that the user did not compile, as in
+# check_missing_primitive.
+#
 # The option does not change a call to a C function of the program. The
-# call is compiled as a call, and the program runs as it does without the
-# option.
+# call is compiled as a call and is not reported, and the program runs as
+# it does without the option.
 check_stubbed_extern() {
+  local log site
+  local stub=("${flags[@]}" -lean-stub-missing-externs)
+  local unsupported="Lean module Stubbed: unsupported; the program fails if \
+it reaches this code: in"
+  local reason="noSuchFunction is the primitive lean_no_such_function, which \
+the OxCaml Lean runtime does not implement"
   cat > Stubbed.lean <<END
 @[extern "lean_no_such_function"] opaque noSuchFunction : Nat → Nat
 def main : IO Unit := IO.println (noSuchFunction 3)
 END
-  compile -lean-stub-missing-externs -c Stubbed.lean
+  new_log compile.log
+  if ! "${ocamlopt[@]}" "${stub[@]}" -c Stubbed.lean > "$log" 2>&1; then
+    echo "  $check: ocamlopt -lean-stub-missing-externs -c Stubbed.lean" \
+      "failed; see $PWD/$log"
+    return 1
+  fi
+  for site in "noSuchFunction._boxed (Stubbed.lean:1)" \
+      "main (Stubbed.lean:2)"; do
+    if [ "$(grep -c -F -e "Warning 223 [lean-unsupported]: $unsupported \
+$site: $reason" "$log")" != 1 ]; then
+      echo "  $check: ocamlopt -lean-stub-missing-externs -c Stubbed.lean" \
+        "did not print warning 223 once for $site; see $PWD/$log"
+      return 1
+    fi
+  done
   link Stubbed.cmx -o stubbed.exe
   fails_with "lean_no_such_function, used in main (Stubbed.lean:2), is not \
 implemented in the OxCaml Lean runtime; it was compiled with \
 -lean-stub-missing-externs\")" ./stubbed.exe
+  fails_with "Error (warning 223 [lean-unsupported]): $unsupported main \
+(Stubbed.lean:2): $reason" \
+    "${ocamlopt[@]}" "${stub[@]}" -warn-error +223 -c Stubbed.lean
+  cat > Stubbedlibrary.lean <<END
+@[extern "lean_no_such_function"] opaque noSuchFunction : Nat → Nat
+@[noinline] def callMissing (n : Nat) : Nat := noSuchFunction n
+END
+  cat > Usesstubbed.lean <<END
+import Stubbedlibrary
+def main (args : List String) : IO Unit :=
+  IO.println (if args.isEmpty then 0 else callMissing 3)
+END
+  run_in . "$lean" -o ../_lean/Stubbedlibrary.olean Stubbedlibrary.lean
+  link -lean-stub-missing-externs -warn-error +223 Usesstubbed.lean \
+    -o usesstubbed.exe
+  runs usesstubbed.exe 0 '0\n'
   cat > Calledextern.lean <<END
 @[extern "lcnf_test_add"] opaque add : UInt64 → UInt64 → UInt64
 def main : IO Unit := IO.println (add 20 22)
@@ -3123,7 +3166,8 @@ END
 #include <stdint.h>
 uint64_t lcnf_test_add(uint64_t x, uint64_t y) { return x + y; }
 END
-  compile -lean-stub-missing-externs -c Calledextern.lean calledextern_stubs.c
+  compile -lean-stub-missing-externs -warn-error +223 -c Calledextern.lean \
+    calledextern_stubs.c
   link Calledextern.cmx calledextern_stubs.o -o calledextern.exe
   runs calledextern.exe 0 '42\n'
 }
@@ -3193,12 +3237,16 @@ call was reached while the modules of the program were being initialised\")" \
 
 # With -lean-stub-missing-externs, code that cannot be compiled is reported
 # by warning 223 [lean-unsupported]. The warning is printed by default, and
-# -w and -warn-error control it as they control any other warning.
+# -w and -warn-error control it as they control any other warning. A
+# primitive that the runtime lacks is also reported where it is used as a
+# closure. Lean does not generate such a use, since the closure of a
+# primitive is that of its boxed version, so the file is written by hand.
 check_unsupported_warning() {
   local log option
   local stub=("${flags[@]}" -lean-stub-missing-externs)
-  local message="Lean module Stubwarning: unsupported; the program fails if \
-it reaches this code: absent, for which Lean provided no code"
+  local unsupported="Lean module Stubwarning: unsupported; the program fails \
+if it reaches this code:"
+  local message="$unsupported absent, for which Lean provided no code"
   : > Stubwarning.mli
   compile -c Stubwarning.mli
   cat > Stubwarning.lcnf <<END
@@ -3206,13 +3254,20 @@ it reaches this code: absent, for which Lean provided no code"
 (decl "f" dep ((0 "a" "tobj")) "tobj" (noloc) default
  (code (let 1 "r" "tobj" (fap "absent" 0) (ret 1))))
 (missing "absent")
+(decl "g" dep ((0 "a" "tobj")) "obj" (noloc) default
+ (code (let 1 "r" "obj" (pap "noSuchFunction") (ret 1))))
+(decl "noSuchFunction" dep ((0 "a" "tobj")) "tobj" (noloc) default
+ (extern "lean_no_such_function"))
 END
   new_log compile.log
   if ! "${ocamlopt[@]}" "${stub[@]}" -c Stubwarning.lcnf > "$log" 2>&1 \
-      || ! grep -q -F -e "Warning 223 [lean-unsupported]: $message" "$log"
+      || ! grep -q -F -e "Warning 223 [lean-unsupported]: $message" "$log" \
+      || ! grep -q -F -e "Warning 223 [lean-unsupported]: $unsupported in g: \
+noSuchFunction is the primitive lean_no_such_function, which the OxCaml Lean \
+runtime does not implement" "$log"
   then
     echo "  $check: ocamlopt -lean-stub-missing-externs -c Stubwarning.lcnf" \
-      "failed, or did not print the warning; see $PWD/$log"
+      "failed, or did not print the two warnings; see $PWD/$log"
     return 1
   fi
   for option in -223 -lean-unsupported; do
