@@ -586,6 +586,7 @@ module MenhirInterpreter : sig
     | N_let_binding_body : (Parsetree.pattern * Parsetree.expression *
   Parsetree.value_constraint option * Parsetree.modes * bool * bool) nonterminal
     | N_law_param : (string Location.loc * Parsetree.core_type option) nonterminal
+    | N_law_flag : (Asttypes.law_flag) nonterminal
     | N_law_declaration : (Parsetree.law_declaration) nonterminal
     | N_law_body : (Parsetree.expression list * Parsetree.expression) nonterminal
     | N_labeled_tuple_pattern_pattern_no_exn_ : (Parsetree.pattern_desc) nonterminal
