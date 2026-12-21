@@ -1315,6 +1315,37 @@ let split_vectors_in_ccall ~loc (desc : L.external_call_description) args =
     native_repr_res ->
     ccall native_repr_res
 
+let jsir_compile_time_constant (const : L.compile_time_constant) loc : L.lambda
+    =
+  let int n = L.Lconst (L.const_int n) in
+  let bool b = int (Bool.to_int b) in
+  let backend_type name =
+    (* [Sys.Other name] *)
+    L.Lconst (Const_block (0, [Const_immstring name]))
+  in
+  let runtime_primitive name =
+    let desc = L.simple_prim_on_values ~name ~arity:1 ~alloc:false in
+    L.Lprim (Pccall desc, [L.lambda_unit], loc)
+  in
+  match const, Clflags.jsir_target_exn () with
+  | Big_endian, (Js | Wasm) -> bool false
+  | Word_size, Js -> int 32
+  | Word_size, Wasm -> int 64
+  | Int_size, Js -> int 32
+  | Int_size, Wasm -> int 63
+  | Max_wosize, Js -> int 0x1fff_ffff
+  | Max_wosize, Wasm -> int 0xfff_ffff
+  | Ostype_unix, (Js | Wasm) -> runtime_primitive "caml_sys_const_ostype_unix"
+  | Ostype_win32, (Js | Wasm) -> runtime_primitive "caml_sys_const_ostype_win32"
+  | Ostype_cygwin, (Js | Wasm) -> bool false
+  | Backend_type, Js -> backend_type "js_of_ocaml"
+  | Backend_type, Wasm -> backend_type "wasm_of_ocaml"
+  | Standard_library_default, (Js | Wasm) ->
+    runtime_primitive "caml_sys_const_standard_library_default"
+  | Arch_amd64, (Js | Wasm) -> runtime_primitive "caml_sys_const_arch_amd64"
+  | Arch_arm64, (Js | Wasm) -> runtime_primitive "caml_sys_const_arch_arm64"
+  | Target_is_jsir, (Js | Wasm) -> bool true
+
 let transform_primitive0 env (prim : L.primitive) args loc =
   match prim, args with
   (* For Psequor and Psequand, earlier passes (notably for region handling)
@@ -1420,25 +1451,10 @@ let transform_primitive0 env (prim : L.primitive) args loc =
           "Lambda_to_flambda.transform_primitive: Pbigarrayset with unknown \
            layout and elements should only have dimensions between 1 and 3 \
            (see translprim).")
-  | Pctconst const, _ when Clflags.target_is_jsir () -> (
-    let runtime name =
-      let name = Format.sprintf "caml_sys_const_%s" name in
-      let desc = L.simple_prim_on_values ~name ~arity:1 ~alloc:false in
-      Primitive (L.Pccall desc, [L.lambda_unit], loc)
-    in
-    match const with
-    | Big_endian -> runtime "big_endian"
-    | Word_size -> runtime "word_size"
-    | Int_size -> runtime "int_size"
-    | Max_wosize -> runtime "max_wosize"
-    | Ostype_unix -> runtime "ostype_unix"
-    | Ostype_win32 -> runtime "ostype_win32"
-    | Ostype_cygwin -> runtime "ostype_cygwin"
-    | Backend_type -> runtime "backend_type"
-    | Standard_library_default -> runtime "standard_library_default"
-    | Arch_amd64 -> runtime "arch_amd64"
-    | Arch_arm64 -> runtime "arch_arm64"
-    | Target_is_jsir -> Primitive (prim, args, loc))
+  | Pctconst const, [arg] when Clflags.target_is_jsir () ->
+    let lam = jsir_compile_time_constant const loc in
+    Transformed
+      (match arg with L.Lconst _ -> lam | _ -> L.Lsequence (arg, lam))
   | Pstring_load_vec ({ size; mode; index_kind; boxed; _ } as desc), [arr; idx]
     when vector_is_split size ->
     split_vector_load ~loc ~mode ~index_kind ~boxed ~size ~arr ~idx ~stride:1
