@@ -60,16 +60,33 @@ mentions a type parameter that the code no longer has, so a function
 `α → β` becomes `lcAny → lcAny`. -/
 def hasAny (type : Expr) : Bool := (type.find? (·.isAny)).isSome
 
+/-- Whether two mono types can be the types of one value: they are equal
+wherever neither is `lcAny`. -/
+partial def compatibleTypes (a b : Expr) : Bool :=
+  let a := a.consumeMData
+  let b := b.consumeMData
+  a.isAny || b.isAny || a == b
+    || match a, b with
+      | .forallE _ d r _, .forallE _ d' r' _ =>
+        compatibleTypes d d' && compatibleTypes r r'
+      | .app .., .app .. =>
+        a.getAppFn == b.getAppFn && a.getAppNumArgs == b.getAppNumArgs
+          && (a.getAppArgs.zip b.getAppArgs).all fun (x, y) =>
+            compatibleTypes x y
+      | _, _ => false
+
 /-- The type to give a variable whose type in the mono code is `declared`,
 when the surrounding code shows it to have type `recovered`. The result is
 `recovered` if it is more informative, that is if `declared` is `lcAny` and
 `recovered` is known (see `isKnownType`), or if `declared` mentions `lcAny`
 and `recovered` does not. Otherwise the result is `declared`, which is never
-replaced by a less informative type. -/
+replaced by a less informative type, nor by a type that contradicts it (see
+`compatibleTypes`). -/
 def refine (env : Environment) (declared : Expr) : Option Expr → Expr
   | some recovered =>
     if (declared.isAny && isKnownType env recovered)
-        || (hasAny declared && !hasAny recovered) then recovered
+        || (hasAny declared && !hasAny recovered
+          && compatibleTypes declared recovered) then recovered
     else declared
   | none => declared
 
@@ -338,16 +355,23 @@ def projType? (typeName : Name) (idx : Nat) (type : Expr) :
 /-- Adds to `found` the types that the variables of `pattern` denote if
 `pattern` is the type `actual`. The two types are compared where both apply
 the same constant to the same number of arguments, and where both are
-functions whose result does not depend on their argument. A variable keeps
-the first type found for it, and nothing is found in an unknown type. -/
+functions whose result does not depend on their argument. Nothing is found
+in an unknown type. A variable keeps the first type found for it if the
+later ones are compatible with it (see `compatibleTypes`). Otherwise the
+code has cast one of the values, and the variable denotes `lcAny`. -/
 partial def matchType (pattern actual : Expr)
     (found : Std.HashMap FVarId Expr) : Std.HashMap FVarId Expr :=
   let pattern := pattern.consumeMData
   let actual := actual.consumeMData
   match pattern with
   | .fvar x =>
-    if actual.isAny || actual.isErased || found.contains x then found
-    else found.insert x actual
+    if actual.isAny || actual.isErased then found
+    else
+      match found[x]? with
+      | none => found.insert x actual
+      | some earlier =>
+        if compatibleTypes earlier actual then found
+        else found.insert x anyExpr
   | .forallE _ d b _ =>
     match actual with
     | .forallE _ d' b' _ =>
@@ -441,13 +465,22 @@ def atBinders (args : Array (Arg .pure)) (positions : Array Nat) :
 denote if a value of Lean type `actual` has type `pattern`. Only the
 arguments of an inductive type are compared, since two applications of such a
 type are equal only if their arguments are. A variable keeps the first term
-found for it. -/
+found for it if the later ones are equal to it: definitionally, or up to
+universe levels, which the mono code does not have. Otherwise the code has
+cast one of the values, and the variable stays unknown: it then denotes
+itself in `found`. -/
 partial def matchLeanType (unknown : Array FVarId) (pattern actual : Expr)
     (found : Std.HashMap FVarId Expr) : MetaM (Std.HashMap FVarId Expr) := do
   -- The type of a borrowed parameter is annotated.
   let pattern := pattern.consumeMData
   if let .fvar x := pattern then
-    return if unknown.contains x then found.insertIfNew x actual else found
+    if !unknown.contains x then return found
+    let some earlier := found[x]? | return found.insert x actual
+    let withoutLevels (type : Expr) := type.replaceLevel fun _ => some .zero
+    let same ← pure (earlier == pattern)
+      <||> pure (withoutLevels earlier == withoutLevels actual)
+      <||> Meta.withTransparency .all (Meta.isDefEq earlier actual)
+    return if same then found else found.insert x pattern
   let .const typeName _ := pattern.getAppFn | return found
   let some (.inductInfo _) := (← getEnv).find? typeName | return found
   let actual ← Meta.withTransparency .all (Meta.whnf actual)
@@ -537,6 +570,46 @@ where
     | .num p _ => specialised p
     | .anonymous => false
 
+/-- The function of which `n` is a specialisation, if it is one. Lean names
+`g._at_.f.spec_N` a function that it specialises from `g` for the declaration
+`f`, which may itself be a specialisation. -/
+def specialisedFunction? : Name → Option Name
+  | .str p s =>
+    (specialisedFunction? p).orElse fun _ =>
+      if s == "_at_" then some p else none
+  | .num p _ => specialisedFunction? p
+  | .anonymous => none
+
+/-- Whether `n` is a specialisation of one of the two functions of Lean's
+library that replace every element of an array by a value computed from it:
+`Array.mapMUnsafe.map` and `Array.mapFinIdxMUnsafe.map`. `Array.map`,
+`Array.mapM`, `Array.mapIdx` and the other functions that map an array are
+implemented by these two.
+
+These functions take an array `bs` and an index `i`. They return `bs` if `i`
+is the size of the array. Otherwise they read the element at `i`, compute a
+value from it, store that value at `i` with `Array.uset`, and call
+themselves with the new array and `i + 1`. The only call from another
+function passes the array to map and the index 0. The functions declare
+`bs` as an array of `NonScalar` throughout, and cast the elements.
+
+An element that such a function reads is therefore an element of the array
+of the call from the other function: the elements below `i` have been
+replaced, and are not read again. For the elements read, the parameter `bs`
+has the type of the argument of the calls from other functions. The call of
+the function to itself is not recorded as a call (see `collect`): it passes
+an array whose elements have two types. Its other arguments are the next
+index and the variables that the function of the library captures, which it
+passes unchanged. -/
+def isArrayMap (env : Environment) (n : Name) : Bool :=
+  isLocalFunction env n
+    && match specialisedFunction? n.eraseMacroScopes with
+      | some g =>
+        g == mkPrivateNameCore `Init.Data.Array.Basic `Array.mapMUnsafe.map
+          || g == mkPrivateNameCore `Init.Data.Array.Basic
+            `Array.mapFinIdxMUnsafe.map
+      | none => false
+
 /-- Records information from the mono code that is no longer present in the
 lowered code. `types` contains the types of the variables in scope, and
 `known` the variables whose values are known. These include a Boolean in the
@@ -575,7 +648,9 @@ partial def collect (types : Types) (known : Std.HashMap FVarId Known)
         | _ => pure none
     let leanType ← leanResultType? types d.value
     if let (true, .const f _ args) := ((← get).recordsCalls, d.value) then
-      if isLocalFunction (← getEnv) f then
+      -- A function that maps an array passes to itself an array whose
+      -- elements have two types (see `isArrayMap`).
+      if isLocalFunction (← getEnv) f && (← get).mapping.head? != some f then
         let calls := (← get).calls.getD {}
         let entry ← addArgTypes types args (calls.find? f) (closed := true)
         modify fun s => { s with calls := some (calls.insert f entry) }
@@ -668,7 +743,9 @@ def recordCalls (names : Array Name) : M Unit := do
     -- The variables of a stored declaration are not distinct from those of
     -- another declaration, so only `calls` is kept of the state.
     let act : M Unit := do discard <| collect (← declTypes d) {} c
-    let (_, state) ← act.run { calls := (← get).calls, recordsCalls := true }
+    let mapping := if isArrayMap env n then [n] else []
+    let (_, state) ← act.run
+      { calls := (← get).calls, recordsCalls := true, mapping }
     modify fun s => { s with calls := state.calls }
   modify fun s => { s with calls := some {} }
   let (created, others) := names.partition (isLocalFunction env)

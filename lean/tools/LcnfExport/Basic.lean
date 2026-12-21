@@ -68,6 +68,9 @@ structure State where
   calls : Option (NameMap ArgTypes) := none
   /-- Whether `collect` records `calls`. -/
   recordsCalls : Bool := false
+  /-- The functions that map an array whose code is being examined, innermost
+  first (see `isArrayMap`). -/
+  mapping : List Name := []
   /-- The inductive types mentioned by the code printed so far. -/
   inductives : NameSet := {}
 
