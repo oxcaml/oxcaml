@@ -42,3 +42,33 @@
    (progn
     (run cksum %{deps})
     (run %{env:LEAN=lean} --version)))))
+
+; The rules of the Lean libraries and of the test modules are generated (see
+; tools/gen_dune.ml). dune.inc must be what the generator prints.
+
+(include dune.inc)
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (deps
+  (glob_files *.lean)
+  (glob_files *.args)
+  (glob_files *.stdin)
+  (glob_files *.expected))
+ (action
+  (with-stdout-to
+   dune.inc.gen
+   (run tools/gen_dune.exe %{deps}))))
+
+(rule
+ (alias runtest-lean-rules)
+ (enabled_if
+  (= %{context_name} main))
+ (action
+  (diff dune.inc dune.inc.gen)))
+
+(alias
+ (name runtest-lean)
+ (deps
+  (alias runtest-lean-rules)))

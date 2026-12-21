@@ -176,32 +176,34 @@ runtest-sancov: compiler
 	$(dune) build @runtest-sancov $(ws_main)
 
 # Lean code compiled by OxCaml, compared with Lean itself. This requires the
-# Lean toolchain named in lean/VERSION, whose executable is LEAN.
+# Lean toolchain named in lean/VERSION, whose executables are LEAN and LEANC.
 # Running the compile tests and the benchmark programs of Lean's repository
 # also requires a checkout of that repository at the same version
 # (LEAN_SOURCES). The tests that import all of Lean run only if
 # LEAN_TEST_IMPORT_ALL is set in the environment, since their first build
 # takes about an hour and 18 GB of memory.
 #
-# The tests run in a subdirectory of LEAN_TESTS_DIR whose name is a checksum
-# of the installed compiler, runtime and exporter and of Lean's version. The
-# units compiled from Lean's libraries are therefore kept between runs, but
-# are not reused once any of these has changed. Older subdirectories are not
-# removed automatically.
+# The test modules are dune rules, under the alias runtest-lean. They use the
+# compiler, the runtime and the exporter of the build.
+#
+# The other tests are scripts, which use the installed compiler. They run in
+# a subdirectory of LEAN_TESTS_DIR whose name is a checksum of the installed
+# compiler, runtime and exporter and of Lean's version. The units compiled
+# from Lean's libraries are therefore kept between runs, but are not reused
+# once any of these has changed. Older subdirectories are not removed
+# automatically. check_extern_signatures.sh reads the LCNF files of a run of
+# all the tests: those that the scripts leave, and those of the dune rules.
 #
 # LEAN_TEST_SEED is the seed of the randomised checks of runtime_checks.ml.
 # A failure of these checks reports the seed.
 LEAN ?= lean
+LEANC ?= $(if $(findstring /,$(LEAN)),$(dir $(LEAN))leanc,leanc)
 LEAN_SOURCES ?=
 LEAN_TESTS_DIR ?= _lean_tests
 LEAN_TEST_SEED ?= 0
 lean_tests = middle_end/flambda2/tests/lcnf
 lean_tests_env = LEAN='$(LEAN)' \
   OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime'
-# The tests that also run without -O3 and with -g. The units of Lean's
-# libraries that they need are compiled in that way too.
-lean_tests_without_O3 = Arrays Bignats Closures Ctorindices Data Fixedwidth \
-  Floats Inits Layouts Panics Programs Scalars Strings Tasks
 # Computed once, when the recipe starts (after _install is up to date). The
 # key is empty if any of its inputs cannot be read. The input of the checksum
 # is written to a temporary file private to this run.
@@ -213,6 +215,7 @@ lean_tests_key = $(shell input=$$(mktemp) && \
       > "$$input" && cksum < "$$input" | cut -d ' ' -f 1; \
     rm -f "$$input"; })
 runtest-lean: _install
+	LEAN='$(LEAN)' LEANC='$(LEANC)' $(dune) build @runtest-lean $(ws_main)
 	$(eval lean_tests_key := $(lean_tests_key))
 	$(if $(lean_tests_key),,$(error cannot read the installed compiler, \
 	  runtime and exporter, or run $(LEAN) --version))
@@ -223,9 +226,6 @@ runtest-lean: _install
 	  '$(CURDIR)/_install/bin/ocamlopt' -I +unix -I +lean_runtime unix.cmxa \
 	    lean_runtime.cmxa runtime_checks.ml -o runtime_checks.exe && \
 	  ./runtime_checks.exe '$(LEAN_TEST_SEED)'
-	$(lean_tests_env) bash $(lean_tests)/run.sh '$(lean_tests_work)'
-	$(lean_tests_env) LEAN_TEST_FLAGS=-g bash $(lean_tests)/run.sh \
-	  '$(lean_tests_work)/without_O3' $(lean_tests_without_O3)
 	$(lean_tests_env) bash $(lean_tests)/run_stress.sh '$(lean_tests_work)'
 	$(lean_tests_env) bash $(lean_tests)/run_driver_checks.sh \
 	  '$(lean_tests_work)'
@@ -238,8 +238,14 @@ runtest-lean: _install
 	  $(lean_tests_env) bash $(lean_tests)/run_compile_tests.sh \
 	    '$(LEAN_SOURCES)' '$(lean_tests_work)'; \
 	fi
+	rm -rf '$(lean_tests_work)/lcnf'
+	mkdir -p '$(lean_tests_work)/lcnf/_lean'
+	cp '$(lean_tests_work)'/_lean/*.lcnf '$(lean_tests_work)/lcnf/_lean'
+	cp _build/main/$(lean_tests)/*.lcnf \
+	  _build/main/$(lean_tests)/lean_lib/*.lcnf \
+	  '$(lean_tests_work)/lcnf/_lean'
 	$(lean_tests_env) bash $(lean_tests)/check_extern_signatures.sh \
-	  '$(lean_tests_work)'
+	  '$(lean_tests_work)/lcnf'
 	$(lean_tests_env) bash $(lean_tests)/check_missing_externs.sh \
 	  '$(lean_tests_work)'
 

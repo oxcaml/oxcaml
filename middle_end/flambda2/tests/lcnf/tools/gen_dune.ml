@@ -1,0 +1,487 @@
+(******************************************************************************
+ *                                  OxCaml                                    *
+ *                                Jane Street                                 *
+ * -------------------------------------------------------------------------- *
+ *                               MIT License                                  *
+ *                                                                            *
+ * Copyright (c) 2026 Jane Street Group LLC                                   *
+ * opensource-contacts@janestreet.com                                         *
+ *                                                                            *
+ * Permission is hereby granted, free of charge, to any person obtaining a    *
+ * copy of this software and associated documentation files (the "Software"), *
+ * to deal in the Software without restriction, including without limitation  *
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,   *
+ * and/or sell copies of the Software, and to permit persons to whom the      *
+ * Software is furnished to do so, subject to the following conditions:       *
+ *                                                                            *
+ * The above copyright notice and this permission notice shall be included    *
+ * in all copies or substantial portions of the Software.                     *
+ *                                                                            *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR *
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,   *
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL    *
+ * THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER *
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING    *
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
+ * DEALINGS IN THE SOFTWARE.                                                  *
+ ******************************************************************************)
+
+(* Prints the dune rules of the Lean test modules: the contents of dune.inc. The
+   arguments are the files of the directory of the tests that the rules depend
+   on: the Lean modules, and the files NAME.args, NAME.stdin,
+   NAME.stdout.expected and NAME.stderr.expected of the tests.
+
+   A test is a Lean module that defines either [results : List String], whose
+   elements are printed, or [main]. Each test is compiled by OxCaml and by
+   Lean's native backend (lean -c, then leanc). Both programs run with the
+   arguments listed in NAME.args, one per line, and with NAME.stdin as their
+   standard input, if these files exist. The exit status, the standard output
+   and the standard error of the OxCaml program must be those of the native
+   program. The standard error of both is normalised first (see lean_test.ml).
+
+   A test of a difference from Lean that LEAN-SEMANTIC-DIFFERENCES.md describes
+   has a file NAME.stdout.expected or NAME.stderr.expected. The output of the
+   OxCaml program on that stream is compared with the contents of the file, and
+   not with the output of Lean.
+
+   A module that is not a test is one that tests import. *)
+
+(* The options that select how OxCaml compiles the test modules, and the name of
+   the Lean library against which they are compiled. *)
+type variant =
+  { subdir : string option;
+    flags : string;
+    library : string;
+    tests : string list option (* Every test, if [None]. *)
+  }
+
+let checks = "-dflambda-invariants -flambda2-kind-checks"
+
+let variants =
+  [ { subdir = None;
+      flags = "-O3 " ^ checks;
+      library = "lean_lib";
+      tests = None
+    };
+    (* A sample of the tests also runs without -O3 and with -g. *)
+    { subdir = Some "without_O3";
+      flags = "-g " ^ checks;
+      library = "lean_lib_g";
+      tests =
+        Some
+          [ "Arrays";
+            "Bignats";
+            "Closures";
+            "Ctorindices";
+            "Data";
+            "Fixedwidth";
+            "Floats";
+            "Inits";
+            "Layouts";
+            "Panics";
+            "Programs";
+            "Scalars";
+            "Strings";
+            "Tasks" ]
+    } ]
+
+(* The tests that are compared with Lean only if Lean is the release named in
+   lean/tools/lean-toolchain. The runtime reports the version of that release
+   (see "Version" in LEAN-SEMANTIC-DIFFERENCES.md), and a Lean built from source
+   reports another. *)
+let needs_release = ["Versions"]
+
+type kind =
+  | Results
+  | Main
+  | Imported
+
+type lean_module =
+  { name : string;
+    kind : kind;
+    imports : string list;
+        (* The modules of the directory that the module imports, directly. *)
+    library_imports : string list
+        (* The modules of Lean's libraries that the module imports. *)
+  }
+
+let files = List.map Filename.basename (List.tl (Array.to_list Sys.argv))
+
+let exists file = List.mem file files
+
+let read name =
+  let lines =
+    In_channel.with_open_text (name ^ ".lean") In_channel.input_lines
+  in
+  let defines prefix = List.exists (String.starts_with ~prefix) lines in
+  let kind =
+    if defines "def results "
+    then Results
+    else if defines "def main " || defines "unsafe def main "
+    then Main
+    else Imported
+  in
+  let imported =
+    List.filter_map
+      (fun line ->
+        match String.split_on_char ' ' line with
+        | ["import"; imported] -> Some imported
+        | _ -> None)
+      lines
+  in
+  let imports, library_imports =
+    List.partition (fun imported -> exists (imported ^ ".lean")) imported
+  in
+  { name; kind; imports; library_imports }
+
+let modules =
+  List.filter_map
+    (fun file ->
+      if Filename.check_suffix file ".lean"
+      then Some (read (Filename.chop_suffix file ".lean"))
+      else None)
+    (List.sort String.compare files)
+
+let find name = List.find (fun m -> String.equal m.name name) modules
+
+(* The module [m] after the modules that it imports, directly or indirectly,
+   each once. This is the order in which their units are linked. *)
+let with_imports m =
+  let rec add order m =
+    if List.mem m.name order
+    then order
+    else m.name :: List.fold_left add order (List.map find m.imports)
+  in
+  List.rev (add [] m)
+
+let imports m =
+  List.filter (fun name -> not (String.equal name m.name)) (with_imports m)
+
+(* [field name items] is the field [(name items...)] of a stanza, on as many
+   lines as its items need. *)
+let field name items =
+  let buffer = Buffer.create 80 in
+  let column = ref 0 in
+  let add text =
+    Buffer.add_string buffer text;
+    column := !column + String.length text
+  in
+  add (" (" ^ name);
+  List.iter
+    (fun item ->
+      if !column + 1 + String.length item > 78
+      then (
+        Buffer.add_string buffer "\n ";
+        column := 1);
+      add (" " ^ item))
+    items;
+  Buffer.add_string buffer ")";
+  Buffer.contents buffer
+
+let rule fields =
+  print_string "(rule\n";
+  print_string
+    (String.concat "\n"
+       (field "enabled_if" ["(= %{context_name} main)"] :: fields));
+  print_string ")\n\n"
+
+let run_action items = " (action\n " ^ field "run" items ^ ")"
+
+let files_of names extensions =
+  List.concat_map
+    (fun name -> List.map (fun extension -> name ^ extension) extensions)
+    names
+
+(* The files that the compilation of a Lean module against a library writes, by
+   extension. A module that imports it reads them. *)
+let unit_extensions =
+  [".cmi"; ".cmx"; ".o"; ".olean"; ".lcnf"; ".mli"; ".lean-deps"; ".lean-user"]
+
+(* The files of a unit that a link reads. *)
+let linked_extensions = [".cmi"; ".cmx"; ".o"; ".lean-user"]
+
+let in_subdir subdir print =
+  match subdir with
+  | None -> print ()
+  | Some subdir ->
+    Printf.printf "(subdir\n %s\n\n" subdir;
+    print ();
+    print_string ")\n\n"
+
+(* The path, from the directory of a variant, of a file of the directory of the
+   tests. *)
+let source variant file =
+  match variant.subdir with None -> file | Some _ -> "../" ^ file
+
+(* The file that changes when the compiler, the runtime or the exporter of the
+   build changes, or Lean does (see dune). *)
+let backend variant = source variant "lean_backend.key"
+
+(* Lean rejects a source file that is outside its root directory once symbolic
+   links are resolved, as the links of a sandbox are. The rules that run Lean
+   therefore require a sandbox of copies or hard links. *)
+let real_files = "(sandbox preserve_file_kind)"
+
+let compile variant m =
+  let file = source variant (m.name ^ ".lean") in
+  let library = source variant variant.library in
+  (* The output is otherwise written beside the source. *)
+  let output =
+    match variant.subdir with None -> [] | Some _ -> ["-o"; m.name ^ ".cmx"]
+  in
+  rule
+    [ field "targets" (files_of [m.name] unit_extensions);
+      field "deps"
+        ([file; library; backend variant; real_files]
+        @ files_of (imports m) unit_extensions);
+      run_action
+        (["ocamlopt_lean"; variant.flags; "-lean-library"; library; "-c"]
+        @ output @ [file]) ]
+
+(* The units of Lean's libraries that the modules [compiled] need, built once
+   for a variant and compiled with its options. A module compiled against a
+   library must find there every module of Lean's libraries that it imports. The
+   library therefore contains Init, which every module imports, the modules that
+   [compiled] import explicitly, and all the modules that these import. *)
+let library variant compiled =
+  let imported =
+    List.sort_uniq String.compare
+      (List.concat_map (fun m -> m.library_imports) compiled)
+  in
+  rule
+    [ field "targets" ["(dir " ^ variant.library ^ ")"];
+      field "deps" ["lean_backend.key"];
+      run_action
+        [ "ocamlopt_lean";
+          variant.flags;
+          "-lean-make-library";
+          variant.library;
+          "-lean-modules";
+          String.concat "," ("Init" :: imported) ] ]
+
+(* The client of a module that defines [results], and the program that prints
+   them under Lean. A module that defines [main] is itself the program: the
+   driver generates the entry point when the last unit of a program is a Lean
+   module that defines [main]. *)
+let client m =
+  match m.kind with Results -> [m.name ^ "_main.ml"] | Main | Imported -> []
+
+let write_file file lines =
+  rule
+    [ Printf.sprintf " (action\n  (with-stdout-to %s\n   (progn\n%s)))" file
+        (String.concat "\n"
+           (List.map
+              (fun line -> Printf.sprintf "    (echo %S)" (line ^ "\n"))
+              lines)) ]
+
+let write_client m =
+  List.iter
+    (fun file ->
+      write_file file
+        [ "let () = Lean_program.start ()";
+          Printf.sprintf "let () = List.iter print_endline %s.results" m.name ])
+    (client m)
+
+let link variant m =
+  let units = with_imports m in
+  let library = source variant variant.library in
+  let objects = files_of units [".cmx"] @ client m in
+  rule
+    [ field "targets"
+        ((m.name ^ ".exe")
+        :: files_of
+             (List.map Filename.remove_extension (client m))
+             [".cmi"; ".cmx"; ".o"]);
+      field "deps"
+        (library :: backend variant :: real_files
+         :: files_of units linked_extensions
+        @ client m);
+      run_action
+        (["ocamlopt_lean"; variant.flags; "-lean-library"; library; "-o"]
+        @ ((m.name ^ ".exe") :: objects)) ]
+
+(* The rules of Lean's native backend are in the subdirectory native, where Lean
+   writes the .olean file of a module. OxCaml writes another in the directory of
+   the tests. *)
+let translate name ~file ~imports =
+  rule
+    [ field "targets" [name ^ ".olean"; name ^ ".c"];
+      field "deps" (file :: real_files :: files_of imports [".olean"]);
+      Printf.sprintf " (action\n  (setenv LEAN_PATH .\n  %s))"
+        (field "run"
+           [ "%{env:LEAN=lean}";
+             "--root=" ^ Filename.dirname file;
+             "-o";
+             name ^ ".olean";
+             "-c";
+             name ^ ".c";
+             file ]) ]
+
+let runner m =
+  match m.kind with Results -> ["Run" ^ m.name] | Main | Imported -> []
+
+let native m =
+  in_subdir (Some "native") (fun () ->
+      translate m.name ~file:("../" ^ m.name ^ ".lean") ~imports:(imports m);
+      List.iter
+        (fun runner ->
+          write_file (runner ^ ".lean")
+            [ "import " ^ m.name;
+              "def main : IO Unit := do";
+              "  for line in results do IO.println line" ];
+          translate runner ~file:(runner ^ ".lean") ~imports:(with_imports m))
+        (runner m))
+
+let native_program m =
+  let c_files =
+    List.map (fun name -> "native/" ^ name ^ ".c") (with_imports m @ runner m)
+  in
+  rule
+    [ field "targets" [m.name ^ ".native"];
+      field "deps" c_files;
+      run_action
+        (["%{env:LEANC=leanc}"; "-O3"; "-o"; m.name ^ ".native"] @ c_files) ]
+
+let outputs prefix = files_of [prefix] [".status"; ".stdout"; ".stderr"]
+
+(* The programs of the tests run one at a time. Many of them start tasks on
+   every processor, or measure time, and would disturb one another. *)
+let one_at_a_time variant = field "locks" [source variant "test_program"]
+
+(* The files that a program of the test [m] reads when it runs from the
+   directory of [variant], and the action that runs it. The program reads
+   NAME.stdin and receives the arguments of NAME.args, if these files exist. The
+   action writes [outputs prefix]. *)
+let run variant m ~program ~prefix ~must_exit =
+  let source = source variant in
+  let input flag extension =
+    if exists (m.name ^ extension)
+    then [flag, source (m.name ^ extension)]
+    else []
+  in
+  let inputs = input "-stdin" ".stdin" @ input "-args" ".args" in
+  let rules = source "stderr.rules" in
+  ( [program; rules; "(sandbox always)"] @ List.map snd inputs,
+    field "run"
+      (["%{exe:" ^ source "tools/lean_test.exe" ^ "}"; "run"]
+      @ (if must_exit then ["-must-exit"] else [])
+      @ ["-timeout"; "%{env:LEAN_TEST_TIMEOUT=300}"]
+      @ List.concat_map (fun (flag, file) -> [flag; file]) inputs
+      @ ["-normalise"; rules; "-name"; m.name; "-o"; prefix; "./" ^ program]) )
+
+(* How the program that Lean's native backend builds for [m] ends, and its
+   output. The rule fails unless the program exits. *)
+let reference variant m =
+  let prefix = m.name ^ ".native" in
+  let deps, action = run variant m ~program:prefix ~prefix ~must_exit:true in
+  rule
+    [ field "targets" (outputs prefix);
+      field "deps" deps;
+      one_at_a_time variant;
+      " (action\n " ^ action ^ ")" ]
+
+(* The test of [m] in [variant]: the program that OxCaml builds must end as the
+   reference does, with the same output. Its output is a target of the rule and
+   not of a rule of its own, so that a test that has failed runs again at the
+   next build. *)
+let test variant m =
+  let reference = source variant (m.name ^ ".native") in
+  let expected stream =
+    if exists (m.name ^ stream ^ ".expected")
+    then Some (source variant (m.name ^ stream ^ ".expected"))
+    else None
+  in
+  (* What each output of the program must be, and the output. *)
+  let wanted =
+    List.map
+      (fun stream ->
+        ( Option.value (expected stream) ~default:(reference ^ stream),
+          m.name ^ stream ))
+      [".status"; ".stdout"; ".stderr"]
+  in
+  let deps, action =
+    run variant m ~program:(m.name ^ ".exe") ~prefix:m.name ~must_exit:false
+  in
+  let toolchain = "%{project_root}/lean/tools/lean-toolchain" in
+  let needs_release = List.mem m.name needs_release in
+  let release = if needs_release then [toolchain] else [] in
+  let comparisons =
+    if needs_release
+    then
+      [ field "run"
+          [ "%{exe:" ^ source variant "tools/lean_test.exe" ^ "}";
+            "if-release";
+            toolchain;
+            m.name;
+            "sh";
+            "-c";
+            Printf.sprintf "\"%s\""
+              (String.concat " && "
+                 (List.map
+                    (fun (wanted, ours) ->
+                      Printf.sprintf "diff -u %s %s" wanted ours)
+                    wanted)) ] ]
+    else
+      List.map
+        (fun (wanted, ours) -> field "run" ["diff"; "-u"; wanted; ours])
+        wanted
+  in
+  rule
+    [ " (alias runtest-lean)";
+      field "targets" (outputs m.name);
+      field "deps" (deps @ List.map fst wanted @ release);
+      one_at_a_time variant;
+      Printf.sprintf " (action\n  (progn\n  %s))"
+        (String.concat "\n  " (action :: comparisons)) ]
+
+let is_test m = match m.kind with Results | Main -> true | Imported -> false
+
+let () =
+  print_string
+    "; Generated by tools/gen_dune.exe, which describes the rules. To update \
+     this\n\
+     ; file after adding a test or changing what a test imports, run\n\
+     ;   dune build @runtest-lean-rules --auto-promote\n\n";
+  List.iter
+    (fun m ->
+      Printf.printf "; %s: Lean's native backend\n\n" m.name;
+      native m;
+      if is_test m
+      then (
+        native_program m;
+        reference (List.hd variants) m))
+    modules;
+  List.iter
+    (fun variant ->
+      let tests =
+        List.filter
+          (fun m ->
+            is_test m
+            &&
+            match variant.tests with
+            | None -> true
+            | Some tests -> List.mem m.name tests)
+          modules
+      in
+      (* The tests, and the modules that they import. *)
+      let compiled =
+        List.filter
+          (fun m ->
+            List.exists (fun test -> List.mem m.name (with_imports test)) tests)
+          modules
+      in
+      Printf.printf "; The Lean library of the modules compiled with %s\n\n"
+        variant.flags;
+      library variant compiled;
+      in_subdir variant.subdir (fun () ->
+          List.iter
+            (fun m ->
+              Printf.printf "; %s: OxCaml, with %s\n\n" m.name variant.flags;
+              compile variant m;
+              if List.memq m tests
+              then (
+                write_client m;
+                link variant m;
+                test variant m))
+            compiled))
+    variants

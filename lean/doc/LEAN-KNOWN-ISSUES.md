@@ -708,8 +708,8 @@ Smaller:
   manually. The build checks them against the name of the toolchain in
   `lean/VERSION`. That name contains neither the commit nor, for a nightly,
   the numbers. The test `Versions` compares all of them with the toolchain,
-  and `run.sh` skips that test when the Lean in use is not the release named
-  in `lean/VERSION`.
+  and is skipped when the Lean in use is not the release named in
+  `lean/VERSION`.
 - Two runs of the tests with the same key share one work directory.
 - In a mixed block with a `Float32` field, the unused half of the field's
   word is not cleared. This is why `Lean_share_common`, which

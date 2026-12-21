@@ -2,7 +2,7 @@
 ; the unix library, which is only built in the main context.
 
 (executables
- (names lean_test ocamlopt_lean)
+ (names gen_dune lean_test ocamlopt_lean)
  (enabled_if
   (= %{context_name} main))
  (modes native)
