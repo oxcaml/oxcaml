@@ -180,6 +180,12 @@ val pure_applicative_functors_log : string option ref
 (* Lines logged when [-pure-app-funct-log +cms] is given, appended to the
    .cms file after its contents. *)
 val pure_applicative_functors_census : string list ref
+(* Uids (as printed) of module bindings of impure applicative functors,
+   recorded when logging. *)
+val pure_applicative_functors_impure_uids : string list ref
+(* -pure-app-funct-generative: a file of uids of functors to treat as
+   generative (not applicative). *)
+val pure_applicative_functors_generative : string option ref
 val typing_recovery : bool ref
 val make_runtime : bool ref
 val c_compiler : string option ref

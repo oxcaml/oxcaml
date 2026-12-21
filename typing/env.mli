@@ -309,6 +309,7 @@ type lookup_error =
   | Abstract_used_as_structure of Longident.t * Path.t * structure_components_reason
   | Generative_used_as_applicative of Longident.t
   | Impure_functor_argument_in_type of Longident.t
+  | Generative_functor_in_type_path of Longident.t
   | Illegal_reference_to_recursive_module of
       { container : string option; unbound : string }
   | Illegal_reference_to_recursive_class_type of
@@ -835,6 +836,8 @@ val check_well_formed_module:
     (t -> Location.t -> string -> module_type -> unit) ref
 (* Forward declaration to break mutual recursion with Typecore. *)
 val add_delayed_check_forward: ((unit -> unit) -> unit) ref
+(* For -pure-app-funct-generative, set by Typemod. *)
+val is_generative_functor: (Path.t -> t -> bool) ref
 (* Forward declaration to break mutual recursion with Mtype. *)
 val scrape_alias:
     (t -> Subst.Lazy.module_type -> Subst.Lazy.module_type) ref

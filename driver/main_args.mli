@@ -41,6 +41,7 @@ module type Common_options = sig
   val _pure_app_funct : unit -> unit
   val _pure_app_funct_args : unit -> unit
   val _pure_app_funct_log : string -> unit
+  val _pure_app_funct_generative : string -> unit
   val _directory : string -> unit
   val _disable_all_extensions : unit -> unit
   val _only_erasable_extensions : unit -> unit

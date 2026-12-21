@@ -151,6 +151,21 @@ let save_cms target modname binary_annots initial_env shape
           }
         in
         output_cms oc cms;
+        let impure = !Clflags.pure_applicative_functors_impure_uids in
+        if impure <> [] then begin
+          let str uid = Format.asprintf "%a" Shape.Uid.print uid in
+          List.iter (fun (_, u1, u2) ->
+            let s1 = str u1 and s2 = str u2 in
+            if List.mem s1 impure then
+              Clflags.pure_applicative_functors_census :=
+                ("UID\t" ^ s2 ^ "\tdecl-of\t" ^ s1 ^ "\n")
+                :: !Clflags.pure_applicative_functors_census;
+            if List.mem s2 impure then
+              Clflags.pure_applicative_functors_census :=
+                ("UID\t" ^ s1 ^ "\tdecl-of\t" ^ s2 ^ "\n")
+                :: !Clflags.pure_applicative_functors_census)
+            cms_declaration_dependencies
+        end;
         match List.rev !Clflags.pure_applicative_functors_census with
         | [] -> ()
         | lines ->

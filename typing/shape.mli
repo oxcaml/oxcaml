@@ -67,6 +67,10 @@ module Uid : sig
 
   val reinit : unit -> unit
 
+  (* For undoing speculative typing, so that uids stay deterministic. *)
+  val get_stamp : unit -> int
+  val set_stamp : int -> unit
+
   val mk : current_unit:(Unit_info.t option) -> t
   val of_compilation_unit_id : Compilation_unit.t -> t
   val of_compilation_unit_name : Compilation_unit.Name.t -> t

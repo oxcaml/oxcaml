@@ -312,6 +312,13 @@ let pure_functor_body ~funct_body =
    [-pure-app-funct-log]. *)
 let current_functor = ref Location.none
 
+(* The applicative functors found to have impure bodies. *)
+let impure_functors : (Location.t, unit) Hashtbl.t = Hashtbl.create 16
+
+let census_line line =
+  Clflags.pure_applicative_functors_census :=
+    line :: !Clflags.pure_applicative_functors_census
+
 let log_line file ~kind ~detail loc =
   let pos : Lexing.position = loc.Location.loc_start in
   let fpos : Lexing.position = !current_functor.Location.loc_start in
@@ -321,9 +328,7 @@ let log_line file ~kind ~detail loc =
       (pos.pos_cnum - pos.pos_bol) loc.Location.loc_ghost kind detail
       fpos.pos_fname fpos.pos_lnum (fpos.pos_cnum - fpos.pos_bol)
   in
-  if String.equal file "+cms" then
-    Clflags.pure_applicative_functors_census :=
-      line :: !Clflags.pure_applicative_functors_census
+  if String.equal file "+cms" then census_line line
   else
     let oc =
       open_out_gen [Open_wronly; Open_append; Open_creat; Open_text] 0o666 file
@@ -332,6 +337,11 @@ let log_line file ~kind ~detail loc =
       output_string oc line)
 
 let log_impure_functor_body file ~detail loc reason =
+  (match reason with
+   | Stateless_ok -> ()
+   | Impure_binding | Generative_extension_constructor
+   | Generative_functor_application | Impure_unpack | Impure_class ->
+       Hashtbl.replace impure_functors !current_functor ());
   let kind =
     match reason with
     | Impure_binding -> "binding"
@@ -352,6 +362,63 @@ let log_functor ~funct_body loc f =
       log_line file ~kind:"functor" ~detail:"" loc;
       Misc.try_finally f ~always:(fun () -> current_functor := saved)
   | Some _ | None -> f ()
+
+let rec functor_chain_locs modl =
+  match modl.mod_desc with
+  | Tmod_functor (_, body, _) -> modl.mod_loc :: functor_chain_locs body
+  | Tmod_constraint (modl, _, _, _) -> functor_chain_locs modl
+  | Tmod_ident _ | Tmod_structure _ | Tmod_apply _ | Tmod_apply_unit _
+  | Tmod_unpack _ -> []
+
+let uid_to_string uid = Format.asprintf "%a" Shape.Uid.print uid
+
+(* With -pure-app-funct-log, record the uids of module bindings of functors
+   whose bodies (or curried bodies) are impure. *)
+let record_impure_functor_uid modl md_uid name loc =
+  match !Clflags.pure_applicative_functors_log with
+  | None -> ()
+  | Some _ ->
+      if List.exists (Hashtbl.mem impure_functors) (functor_chain_locs modl)
+      then begin
+        let uid = uid_to_string md_uid in
+        Clflags.pure_applicative_functors_impure_uids :=
+          uid :: !Clflags.pure_applicative_functors_impure_uids;
+        let pos : Lexing.position = loc.Location.loc_start in
+        census_line
+          (Printf.sprintf "UID\t%s\timpl\t%s\t%s:%d\n" uid
+             (Option.value name ~default:"_") pos.pos_fname pos.pos_lnum)
+      end
+
+(* -pure-app-funct-generative *)
+let generative_uids =
+  lazy (
+    match !Clflags.pure_applicative_functors_generative with
+    | None -> Hashtbl.create 1
+    | Some file ->
+        let tbl = Hashtbl.create 1024 in
+        let ic = open_in file in
+        Fun.protect ~finally:(fun () -> close_in ic) (fun () ->
+          try
+            while true do
+              let line = String.trim (input_line ic) in
+              if line <> "" then Hashtbl.replace tbl line ()
+            done
+          with End_of_file -> ());
+        tbl)
+
+let is_generative_functor path env =
+  match !Clflags.pure_applicative_functors_generative with
+  | None -> false
+  | Some _ ->
+      match
+        Env.find_module_lazy (Env.normalize_module_path None env path) env
+      with
+      | md ->
+          Hashtbl.mem (Lazy.force generative_uids)
+            (uid_to_string md.Subst.Lazy.md_uid)
+      | exception Not_found -> false
+
+let () = Env.is_generative_functor := is_generative_functor
 
 let impure_functor_body ?(detail = "") loc reason =
   match !Clflags.pure_applicative_functors_log with
@@ -383,11 +450,13 @@ let stateless_env loc env =
 (* Snapshot both type and mode changes, and the delayed checks registered
    while typing (e.g. for unused values), so that typing can be undone. *)
 let snapshot_typing () =
-  Btype.snapshot (), Typecore.snapshot_delayed_checks ()
+  Btype.snapshot (), Typecore.snapshot_delayed_checks (),
+  Shape.Uid.get_stamp ()
 
-let backtrack_typing (snap, checks) =
+let backtrack_typing (snap, checks, stamp) =
   Btype.backtrack snap;
-  Typecore.restore_delayed_checks checks
+  Typecore.restore_delayed_checks checks;
+  Shape.Uid.set_stamp stamp
 
 (* Run [f] without reporting warnings (the same code has already been typed),
    undoing it and returning [None] if it fails. *)
@@ -3889,12 +3958,25 @@ and type_application loc ~strengthen ~funct_body env smod =
     | _ -> smod, sargs
   in
   let sfunct, args = extract_application ~funct_body env [] smod in
+  (* -pure-app-funct-generative: apply the functor without strengthening it,
+     so that its abstract types are fresh at each application. *)
+  let generative =
+    match sfunct.pmod_desc with
+    | Pmod_ident lid -> begin
+        match Env.lookup_module_path ~load:true ~loc lid.txt env with
+        | path, _ -> is_generative_functor path env
+        | exception _ -> false
+      end
+    | _ -> false
+  in
   let funct, funct_shape =
     let has_path { arg } = match arg with
       | None | Some { path = None } -> false
       | Some { path = Some _ } -> true
     in
-    let strengthen = strengthen && List.for_all has_path args in
+    let strengthen =
+      strengthen && List.for_all has_path args && not generative
+    in
     type_module ~strengthen ~funct_body None env sfunct
   in
   List.fold_left
@@ -4484,6 +4566,7 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
           }
         in
         let md_shape = Shape.set_uid_if_none md_shape md_uid in
+        record_impure_functor_uid modl md_uid name.txt pmb_loc;
         Typecore.lower_nongen loc env outer_scope md.md_type;
         let id, newenv, sg =
           match name.txt with

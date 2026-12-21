@@ -77,6 +77,9 @@ module Uid = struct
 
   let reinit () = id := (-1)
 
+  let get_stamp () = !id
+  let set_stamp i = id := i
+
   let mk  ~current_unit =
       let comp_unit, from =
         let open Unit_info in
