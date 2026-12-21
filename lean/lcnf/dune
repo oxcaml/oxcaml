@@ -4,7 +4,7 @@
 (library
  (name lcnf)
  (wrapped false)
- (modules lcnf lcnf_sexp)
+ (modules lcnf lcnf_interface lcnf_sexp)
  (instrumentation
   (backend bisect_ppx))
  (ocamlopt_flags

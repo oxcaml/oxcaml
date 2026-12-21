@@ -874,6 +874,7 @@
   lean_paths
   lean_command
   lean_records
+  lean_interface
   lean_directory
   lean_manifest
   lean_link
