@@ -516,6 +516,13 @@ def scalarTy (type : Expr) : Ty :=
   | .const ``Float32 _ => .con "float32_u" []
   | _ => .con "int#" []
 
+/-- Whether a type is `int#`, the type of an unboxed field that contains a
+`Bool`, a `Char`, an enumeration or an integer of at most 32 bits (see
+`scalarTy`). Such a field contains fewer numbers than `int#` has. -/
+def Ty.isSmallScalar : Ty → Bool
+  | .con "int#" [] => true
+  | _ => false
+
 /-- Records that the translation dropped `e`, which is part of a Lean type,
 or turned it into `Lean_value.t`. The type variables in scope that occur in
 `e` are then lost: OxCaml no longer relates these occurrences to the others.
@@ -851,15 +858,20 @@ def declareTypes (modIdx : ModuleIdx) : TyM Unit := do
       match ← dataFields info entry with
       | none => pure lhs
       | some ctors =>
+        -- OxCaml code could store any number in a field of type `int#`. A
+        -- type that has such a field is therefore private: OxCaml code
+        -- reads its values, and only Lean code builds them.
+        let small := ctors.any fun (_, tys) => tys.any (·.isSmallScalar)
+        let lhs := if small then s!"{lhs} = private" else s!"{lhs} ="
         if isRecord env info ctors then
-          pure s!"{lhs} ={← recordBody info ctors[0]!.1 ctors[0]!.2}"
-        else if ctors.isEmpty then pure s!"{lhs} = |"
+          pure s!"{lhs}{← recordBody info ctors[0]!.1 ctors[0]!.2}"
+        else if ctors.isEmpty then pure s!"{lhs} |"
         else
           let names := ctorNames (ctors.map (·.1.name))
           let alts := (names.zip ctors).map fun (name, _, tys) =>
             let fields := " * ".intercalate (tys.toList.map (·.print 2))
             s!"\n  | {name}" ++ (if tys.isEmpty then "" else " of " ++ fields)
-          pure s!"{lhs} ={String.join alts.toList}"
+          pure s!"{lhs}{String.join alts.toList}"
     modify fun s => { s with datas := s.datas.push decl }
   -- A trivial structure that is abstract is declared whether or not the
   -- interface uses it, since the interfaces of other units refer to it.
