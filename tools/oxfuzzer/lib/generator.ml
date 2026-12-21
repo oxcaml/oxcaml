@@ -5,6 +5,7 @@ module Binding = Ir.Binding
 module Exn = Ir.Exn
 module Expr = Ir.Expr
 module Function = Ir.Function
+module Gc_call = Ir.Gc_call
 module Handler = Ir.Handler
 module Inline = Ir.Inline
 module Name = Ir.Name
@@ -36,7 +37,8 @@ module State = struct
       mutable recursive_callees : Name.t list;
       mutable handles_remaining : int;
       mutable conditional_expressions_remaining : int;
-      mutable stack_functions_remaining : int
+      mutable stack_functions_remaining : int;
+      mutable deep_recursions_remaining : int
     }
 
   let create random_state =
@@ -60,7 +62,8 @@ module State = struct
       handles_remaining = Config.max_handle_count;
       conditional_expressions_remaining =
         Config.max_conditional_expression_count;
-      stack_functions_remaining = Config.max_stack_function_count
+      stack_functions_remaining = Config.max_stack_function_count;
+      deep_recursions_remaining = Config.max_deep_recursion_count
     }
 
   let fresh t = Fresh.next t.names
@@ -560,6 +563,15 @@ let gen_inline (st : State.t) : Inline.t =
          1, Gen.when_ st.swarm.always_inline (fun () -> Inline.Always);
          1, Gen.return Inline.Default ])
 
+let gen_gc_call (st : State.t) : Gc_call.t =
+  Gen.run_exn
+    (Gen.weighted st.random_state
+       [ 4, Gen.return Gc_call.Minor;
+         2, Gen.return Gc_call.Major_slice;
+         1, Gen.return Gc_call.Major;
+         1, Gen.return Gc_call.Full_major;
+         1, Gen.return Gc_call.Compact ])
+
 let can_convert (st : State.t) from to_ =
   match from, to_ with
   | Ty.Number _, Ty.Number _ -> true
@@ -863,6 +875,48 @@ let gen_array st env element_ty dimensions =
     in
     Expr.Array_make { dimensions; init_name = State.fresh st; init }
 
+(* A number computed from [variables] without calls, loops or exceptions, so
+   that it is cheap to evaluate many times. *)
+let rec gen_simple_number (st : State.t) variables (nty : NumberTy.t) ~depth =
+  let ty = Ty.Number nty in
+  let gen_operand () = gen_simple_number st variables nty ~depth:(depth - 1) in
+  if depth = 0 || Random.State.bool st.random_state
+  then
+    if Random.State.bool st.random_state
+    then Gen.run_exn (gen_scalar_const st ty)
+    else
+      let name, from = random_element st variables in
+      Expr.Convert { expr = Expr.Read (Place.Variable name); from; to_ = nty }
+  else if Random.State.bool st.random_state
+  then
+    let op =
+      Un_op.ops_for_ty ty
+      |> List.filter (fun (op : Un_op.t) ->
+          match op with
+          | Bit_not -> st.swarm.bitwise_operations
+          | Neg | Abs | Succ | Pred | Sqrt | Round | Trunc | Ceil | Floor | Not
+            ->
+            true)
+      |> random_element st
+    in
+    Expr.Un_op { ty; op; arg = gen_operand () }
+  else
+    let op =
+      Bin_op.numeric_ops_for_ty ty
+      |> List.filter (fun (op : Bin_op.t) ->
+          match op with
+          | Add | Sub | Mul | Min | Max | Min_num | Max_num -> true
+          | Bit_and | Bit_or | Bit_xor -> st.swarm.bitwise_operations
+          | Div | Rem | Unsigned_div | Unsigned_rem | Shift_left | Shift_right
+          | Shift_right_logical | Eq | Ne | Lt | Le | Gt | Ge | Compare
+          | Unsigned_compare | And | Or ->
+            false)
+      |> random_element st
+    in
+    let lhs = gen_operand () in
+    let rhs = gen_operand () in
+    Expr.Bin_op { ty; op; lhs; rhs }
+
 let can_gen_try (st : State.t) =
   st.swarm.exceptions && st.tries_remaining > 0
   && not (List.is_empty st.exceptions)
@@ -989,6 +1043,7 @@ let rec gen_number (st : State.t) (env : Env.t) (nty : NumberTy.t) =
          1, gen_closure_call st env (Ty.Number nty);
          1, gen_recursive_call st env (Ty.Number nty);
          1, gen_let_rec st env (Ty.Number nty);
+         2, gen_deep_recursion st env nty;
          1, gen_perform st env (Ty.Number nty);
          1, gen_let_stack_function st env (Ty.Number nty);
          1, gen_handle st env (Ty.Number nty);
@@ -1528,6 +1583,115 @@ and gen_let_rec_call (st : State.t) (env : Env.t) ty (first : Local_function.t)
         { func = Expr.Opaque (Expr.Apply { func; args = [fuel] }); args }
     else Expr.Apply { func; args = fuel :: args }
 
+and gen_deep_recursion (st : State.t) (env : Env.t) (nty : NumberTy.t) =
+  Gen.when_
+    (st.swarm.deep_recursion && st.deep_recursions_remaining > 0)
+    (fun () ->
+      st.deep_recursions_remaining <- st.deep_recursions_remaining - 1;
+      let ty = Ty.Number nty in
+      let name = State.fresh st in
+      let depth = State.fresh st in
+      let accumulator = State.fresh st in
+      let live = State.fresh st in
+      let live_nty = random_number_ty st in
+      let result = State.fresh st in
+      let read name = Expr.Read (Place.Variable name) in
+      let int n = Expr.Const { number = Number.Int n; unboxed = false } in
+      let params = [depth, NumberTy.boxed Int; accumulator, nty] in
+      let gen_simple variables nty =
+        gen_simple_number st variables nty
+          ~depth:Config.max_simple_expression_depth
+      in
+      let base = gen_simple params nty in
+      let live_value =
+        Expr.Bin_op
+          { ty = Ty.Number live_nty;
+            op = Add;
+            lhs =
+              Expr.Convert
+                { expr = read accumulator; from = nty; to_ = live_nty };
+            rhs = gen_simple params live_nty
+          }
+      in
+      let variables = (live, live_nty) :: params in
+      let argument = gen_simple variables nty in
+      let call =
+        Expr.Apply
+          { func = read name;
+            args =
+              [ Expr.Bin_op
+                  { ty = Recursion.fuel_ty;
+                    op = Sub;
+                    lhs = read depth;
+                    rhs = int 1
+                  };
+                argument ]
+          }
+      in
+      let combined =
+        let offset = gen_simple variables nty in
+        let factor = gen_simple ((result, nty) :: variables) nty in
+        Expr.Bin_op
+          { ty;
+            op = Add;
+            lhs = Expr.Bin_op { ty; op = Sub; lhs = read result; rhs = offset };
+            rhs =
+              Expr.Bin_op
+                { ty;
+                  op = Mul;
+                  lhs =
+                    Expr.Convert
+                      { expr = read live; from = live_nty; to_ = nty };
+                  rhs = factor
+                }
+          }
+      in
+      let body =
+        Expr.If
+          { condition =
+              Expr.Bin_op
+                { ty = Recursion.fuel_ty;
+                  op = Le;
+                  lhs = read depth;
+                  rhs = int 0
+                };
+            if_true = base;
+            if_false =
+              Expr.Let
+                { name = live;
+                  expr = live_value;
+                  body =
+                    Expr.Let { name = result; expr = call; body = combined }
+                }
+          }
+      in
+      let binding (name, nty) =
+        { Binding.name; ty = Ty.Number nty; is_mutable = false }
+      in
+      let lambda =
+        Expr.Lambda
+          { params = List.map binding params;
+            inline = gen_inline st;
+            body;
+            result_ty = ty
+          }
+      in
+      let initial_depth =
+        random_int_in_range st ~min:Config.deep_recursion_min_depth
+          ~max:Config.deep_recursion_max_depth
+      in
+      let initial_depth =
+        if Random.State.bool st.random_state
+        then Expr.Opaque (int initial_depth)
+        else int initial_depth
+      in
+      let initial = gen_value st env ty in
+      Expr.Let_rec
+        { functions = [name, lambda];
+          body =
+            Expr.Apply { func = read name; args = [initial_depth; initial] }
+        })
+
 (* An anonymous function allocated on the stack, then an expression that applies
    it, which is all it can do with a local value. *)
 and gen_let_stack_function (st : State.t) (env : Env.t) ty =
@@ -1673,6 +1837,12 @@ and gen_value (st : State.t) env ty =
     let if_true = gen_value st env ty in
     let if_false = gen_value st env ty in
     Expr.If { condition; if_true; if_false })
+  else if
+    st.swarm.gc_calls
+    && with_probability st ~probability:Config.gc_call_probability
+  then
+    let call = gen_gc_call st in
+    Expr.Gc { call; body = gen_value_of_type st env ty }
   else gen_value_of_type st env ty
 
 and gen_value_of_type (st : State.t) env ty =
@@ -1957,6 +2127,10 @@ and gen_fun_body (st : State.t) (env : Env.t) depth =
       let gen_empty =
         Gen.when_ (List.is_empty targets) (fun () -> env, Statement.Seq [])
       in
+      let gen_gc =
+        Gen.when_ st.swarm.gc_calls (fun () ->
+            continue env (Statement.Gc (gen_gc_call st)))
+      in
       let allowed =
         if depth >= Config.max_block_depth
         then [4, gen_assign; 4, gen_empty; 1, gen_raise_stmt]
@@ -1966,7 +2140,8 @@ and gen_fun_body (st : State.t) (env : Env.t) depth =
             1, gen_bounded_loop;
             1, gen_local_decl;
             1, gen_try_stmt;
-            1, gen_raise_stmt ]
+            1, gen_raise_stmt;
+            1, gen_gc ]
       in
       match Gen.weighted st.random_state allowed with
       | Some generate -> generate ()

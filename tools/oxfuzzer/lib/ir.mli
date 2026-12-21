@@ -271,6 +271,15 @@ module Inline : sig
     | Default
 end
 
+module Gc_call : sig
+  type t =
+    | Minor
+    | Major_slice
+    | Major
+    | Full_major
+    | Compact
+end
+
 module Expr : sig
   type t =
     | Const of
@@ -387,6 +396,10 @@ module Expr : sig
         { name : Name.t;
           args : t list
         }  (** Not a tail call, as a local function cannot be one. *)
+    | Gc of
+        { call : Gc_call.t;
+          body : t
+        }
 
   and raise =
     { exn : Exn.t;
@@ -459,6 +472,7 @@ module Statement : sig
         { body : t;
           handlers : t Handler.t list
         }
+    | Gc of Gc_call.t
 
   val let_binding :
     Binding.t ->

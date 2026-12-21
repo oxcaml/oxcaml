@@ -70,6 +70,14 @@ val max_conditional_expression_count : int
 
 val max_stack_function_count : int
 
+val max_deep_recursion_count : int
+
+val deep_recursion_min_depth : int
+
+val deep_recursion_max_depth : int
+
+val max_simple_expression_depth : int
+
 val max_probability : int
 
 (* Probabilities out of [max_probability]. *)
@@ -133,6 +141,8 @@ val reraise_probability : int
 
 val conditional_expression_probability : int
 
+val gc_call_probability : int
+
 type assertion_mode =
   | Disabled
   | Unreachable_only
@@ -172,7 +182,9 @@ module Swarm : sig
       wide_functions : bool;
       reraises : bool;
       effects : bool;
-      stack_functions : bool
+      stack_functions : bool;
+      gc_calls : bool;
+      deep_recursion : bool
     }
 
   val create : Random.State.t -> t
