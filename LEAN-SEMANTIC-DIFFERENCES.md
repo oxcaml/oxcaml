@@ -309,10 +309,10 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   provided that the type of the field mentions every type parameter of the
   structure. `IO.Ref α` and `IO.Promise α` are structures whose only field
   is a pointer of an opaque type, and they are not replaced: `Ref.get`
-  reads an `α`. The type `T._impl` by which Lean implements a type `T`
-  with computed
-  fields is replaced by `T`. Two types then have the same representation
-  in these cases only:
+  reads an `α`. A quotient (`Quot`, `Quotient`, `Squash`) is replaced by
+  the type that it divides. The type `T._impl` by which Lean implements a
+  type `T` with computed fields is replaced by `T`. Two types then have
+  the same representation in these cases only:
   - both are types of types or of proofs, whose values Lean erases;
   - one of them is opaque: it is declared with `opaque` or `axiom`, or is
     built from such a declaration (`Dynamic`), or is `NonScalar` or

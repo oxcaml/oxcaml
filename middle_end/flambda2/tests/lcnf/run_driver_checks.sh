@@ -6191,9 +6191,9 @@ END
 # recursion is rejected with a message that names the declaration and the
 # two types.
 #
-# A cast is accepted if the two types have the same representation, or if
-# one of them is opaque. The program then prints what the program that Lean
-# builds prints.
+# A cast is accepted if the two types have the same representation, as a
+# quotient and the type that it divides have, or if one of them is opaque.
+# The program then prints what the program that Lean builds prints.
 check_unsafe_casts() {
   local form module=0 names expected
   local different="does not represent these two types"
@@ -6213,6 +6213,8 @@ structure Entry (mode : Bool) where
   item : Pick mode
   count : Nat
 axiom paintIsShape : Paint = Shape
+abbrev Key := Quot (@Eq Shape)
+axiom keyIsPaint : Key = Paint
 def coerce {α β : Type} (h : α = β) (a : α) : β := h ▸ a
 END
   cat castprelude - > Castvalue.lean <<'END'
@@ -6263,6 +6265,7 @@ unsafe def g (x : IO.Ref Shape) : IO.Ref Paint := unsafeCast x
 unsafe def g (x : IO.Promise Shape) : IO.Promise Paint := unsafeCast x
 def g (s : Shape) : Paint := Eq.ndrec_symm (motive := id) s paintIsShape
 def g (s : Shape) : Paint := coerce sorry s
+def g (x : Key) : Paint := cast keyIsPaint x
 END
   while IFS= read -r form; do
     module=$((module + 1))
@@ -6332,6 +6335,11 @@ unsafe def unwrapImpl (ws : Array Wrapped) : Array Shape := unsafeCast ws
 axiom sameSize (n m : Nat) : n = m
 def resize (m : Nat) (v : Vector Shape n) : Vector Shape m := sameSize n m ▸ v
 
+/- A quotient is the value that it contains. -/
+unsafe def keyShapeImpl (key : Key) : Shape := unsafeCast key
+@[implemented_by keyShapeImpl] def keyShape (key : Key) : Shape :=
+  Quot.lift id (fun _ _ h => h) key
+
 /- A type with a computed field, which Lean implements by another type and
 by casts between the two. -/
 inductive Tree where
@@ -6373,6 +6381,7 @@ def main (args : List String) : IO Unit := do
   IO.println ((dynamic.get? Paint).isSome)
   IO.println (mapInPlace Shape.name xs)
   IO.println (mapInPlace String.length (mapInPlace Shape.name xs))
+  IO.println (keyShape (Quot.mk _ xs[3]!)).name
   let t := Tree.ofList [1, 2, args.length + 3]
   IO.println s!"{t.size} {t.sum} {t.ctorIdx} {Tree.leaf.ctorIdx}"
 END
@@ -6380,7 +6389,7 @@ END
   link Castsafe.cmx -o castsafe.exe
   names='#[dot, circle 3, square, rect 3 4]\n'
   expected="$names#[0, 1, 2, 3]\n$names(some (circle 3))\nfalse\n"
-  runs castsafe.exe 0 "$expected$names#[3, 8, 6, 8]\n3 6 1 0\n"
+  runs castsafe.exe 0 "$expected$names#[3, 8, 6, 8]\nrect 3 4\n3 6 1 0\n"
 }
 
 # The module of Lean's libraries that implements big numbers for Lean's own

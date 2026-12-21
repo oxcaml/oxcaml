@@ -162,6 +162,8 @@ partial def repOf (type : Expr) (visiting : List Expr := []) : MetaM Rep := do
     let head := type.getAppFn
     let args := type.getAppArgs
     let .const n us := head | return .unknown head (← allArgs args)
+    -- A quotient is represented as a value of the type that it divides.
+    if n == ``Quot && args.size == 2 then return ← repOf args[0]! visiting
     let some (.inductInfo _) := env.find? n
       | return .unknown head (← allArgs args)
     let trivial? ←
