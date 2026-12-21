@@ -59,6 +59,7 @@ Usage: lean --run LcnfExport.lean MODULE OUTPUT.lcnf
        lean --run LcnfExport.lean --closure DIR [--imports] MODULE...
        lean --run LcnfExport.lean --only OUTPUT.lcnf --library DIR
          [--known DIR]... MODULE
+       lean --run LcnfExport.lean --check-index-types [--verbose] MODULE...
 
 LEAN_PATH must contain the directory of MODULE.olean and the directory in
 which the modules that this file imports (`LcnfInterface` and `LcnfExport.*`)
@@ -69,7 +70,10 @@ modules needed include all those that the named modules import at run time
 (not with meta import), directly or indirectly. The third form writes
 OUTPUT.mli, OUTPUT.lean-main and OUTPUT.lean-deps for MODULE only. It fails
 unless every module that MODULE needs has its UNIT.lean-deps in the library
-or in one of the known directories.
+or in one of the known directories. The fourth form exports nothing. It
+checks that every constructor index of the modules named, and of those that
+they import, has a type (see LcnfExport/Rerun.lean), and prints the
+declarations for which this fails.
 -/
 
 open Lean Compiler LCNF
@@ -80,11 +84,12 @@ inductive Mode where
   | single (modName : Name) (out : String)
   | closure (dir : String) (imports : Bool) (modNames : List Name)
   | only (out library : String) (known : List String) (modName : Name)
+  | check (verbose : Bool) (modNames : List Name)
 
 /-- The modules named on the command line, which the exporter imports. -/
 def Mode.modNames : Mode → List Name
   | .single m _ | .only _ _ _ m => [m]
-  | .closure _ _ ms => ms
+  | .closure _ _ ms | .check _ ms => ms
 
 /-- The name of a module from its components separated by dots, as the driver
 writes it. Each component is a string, even one made only of digits, as in
@@ -109,7 +114,11 @@ def parseArgs : List String → Option Mode
   | "--only" :: out :: "--library" :: library :: rest =>
     (parseKnown rest).map fun (known, m) =>
       .only out library known (moduleName m)
-  | "--closure" :: _ | "--only" :: _ => none
+  | "--check-index-types" :: "--verbose" :: mods@(_ :: _) =>
+    some (.check true (mods.map moduleName))
+  | "--check-index-types" :: mods@(_ :: _) =>
+    some (.check false (mods.map moduleName))
+  | "--closure" :: _ | "--only" :: _ | "--check-index-types" :: _ => none
   | [modName, out] => some (.single (moduleName modName) out)
   | _ => none
 
@@ -117,7 +126,8 @@ def main (args : List String) : IO UInt32 := do
   let some mode := parseArgs args
     | IO.eprintln s!"LcnfExport: expected MODULE OUTPUT.lcnf, \
         --closure DIR [--imports] MODULE [MODULE ...] or --only OUTPUT.lcnf \
-        --library DIR [--known DIR]... MODULE; got {" ".intercalate args}"
+        --library DIR [--known DIR]... MODULE or --check-index-types \
+        [--verbose] MODULE [MODULE ...]; got {" ".intercalate args}"
       return 1
   let modNames := mode.modNames
   let imports := modNames.toArray.map fun m => { module := m : Import }
@@ -162,9 +172,14 @@ def main (args : List String) : IO UInt32 := do
       LcnfExport.exportOnly out library (known.map System.FilePath.mk) m
     | .single m out => do
       let _ ← LcnfExport.exportModule m out
+    | .check verbose _ => do
+      if !(← LcnfExport.checkIndexTypes verbose) then
+        throwError "the rerun of Lean's mono passes does not give a type to \
+          every constructor index"
   let stage :=
     match mode with
     | .closure dir .. => s!"while exporting into {dir}"
+    | .check .. => "while checking the types of constructor indices"
     | .only out _ _ m | .single m out => s!"while exporting {m} into {out}"
   match ← ((act.run' {}).run ctx { env }).toBaseIO with
   | .ok _ => return 0

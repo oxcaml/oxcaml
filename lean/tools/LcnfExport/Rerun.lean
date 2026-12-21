@@ -1,0 +1,1168 @@
+/-
+                                OxCaml
+                             Jane Street
+
+                          Apache License 2.0
+
+  Copyright (c) 2026 Jane Street Group LLC
+  opensource-contacts@janestreet.com
+
+  Parts of this file are derived from Lean 4, which is
+  Copyright (c) Microsoft Corporation, Lean FRO, LLC, Amazon.com, Inc. or its
+  affiliates, and other contributors, and is released under the Apache
+  License, Version 2.0. Those parts have been modified.
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may
+  not use this file except in compliance with the License. You may obtain a
+  copy of the License in the file LICENSE in this directory, or at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+  WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+  License for the specific language governing permissions and limitations
+  under the License.
+-/
+
+import LcnfExport.ClosedTerms
+import LcnfExport.Basic
+import Lean
+
+/-!
+The types of constructor indices, taken from a rerun of Lean's mono passes.
+
+Lean compiles `T.ctorIdx x` to `getObjTagNat (T ..) x`, which returns the tag
+of the object. The tag is the constructor index in Lean's representation
+only, so the translator needs the name of `T`. Lean's conversion to the mono
+phase erases the type argument, and the mono code that Lean stores does not
+name `T`.
+
+Lean also stores the base-phase form of each declaration, in which every call
+still has its type argument. For each group of declarations that Lean
+compiled together, `rerunGroup` runs Lean's own passes of the mono phase
+again on the stored base forms, up to the pass that stores the mono code.
+Each call of `getObjTagNat` is tracked through the passes: the name of `T` is
+recorded in the universe levels of the constant, where the mono code has
+none. The result is compared with the mono code that Lean stored. Where the
+two are equal, the stored code is exported, and each of its calls has the
+type of the corresponding call of the rerun. No type is inferred from the
+types of variables. A declaration for which the comparison fails is
+rejected.
+
+### Why the type of a call of the rerun is right
+
+The rerun starts from Lean's own base code, in which each call names its
+type. A pass of the mono phase copies a call together with its levels (when
+it inlines a function or duplicates a join point), deletes it, or moves it to
+another declaration. A pass treats two values as one only if they are equal,
+universe levels included. This holds for `cse`, for the alternatives of a
+`cases` that `simp` merges, and for the cache of lifted functions, which all
+use the equality of `LetValue` or `Code.alphaEqv`. A call in the result of
+the rerun therefore computes the index of a value of the type in its levels.
+`check_untyped_ctoridx` in tests/lcnf/run_driver_checks.sh contains programs
+that compile, and print a wrong index, if a later Lean merges two calls of
+different types.
+
+### What "equal" means
+
+`matchDecl` traverses the declaration of the rerun and the stored
+declaration together, one instruction at a time, and builds a one-to-one
+correspondence between their variables. The two are equal if every pair of
+instructions is the same instruction on corresponding variables. Types,
+constructor names, literals and the names of the constants called must be
+identical. Binder names, which are hints, are not compared. There are three
+exceptions.
+
+- A call of `getObjTagNat` of the rerun has levels, and the stored call must
+  have none. The levels are recorded for the stored variable that is bound to
+  the result. The type of a stored call is therefore that of the call of the
+  rerun at the same place in equal code. The calls are never counted or
+  matched by their order alone.
+- The parameters of a join point may be in another order, since Lean's
+  `extendJoinPointContext` pass orders them by the identifiers of variables,
+  which are not stored. A parameter is matched with the stored parameter
+  that the code of the join point uses in its place, or, if the code does not
+  use it, with a stored parameter of the same type that receives the same
+  argument at the first jump. Every jump must then pass corresponding
+  arguments for corresponding parameters, so the permutation is the same at
+  each jump.
+- A function that the rerun lifted out of a declaration (`f._lam_N`) has a
+  name of its own. Lean numbers these functions for the module, and uses one
+  function for two lambdas with the same mono code. A call of such a function
+  matches a call of any stored function at the same place. `reproduce` then
+  compares the two functions in the same way, and requires the stored
+  function to have the types that the function of the rerun gives it. A
+  stored function receives its types from the first declaration compared.
+  Every other declaration that calls it must give it the same types, or it
+  is not reproduced.
+
+A stored declaration that refers to a lifted function that needs types needs
+the comparison itself (see `needingTypes`). A lifted function has lost the
+types of its parameters, so only the comparison shows that a caller passes
+values of the types of its indices. A stored declaration that needs the
+comparison is never visible to a rerun as it is stored. A rerun finds it with
+its types once it is reproduced, and without its code otherwise (`viewOf`),
+so code that was not compared is never inlined into code that is.
+
+A closed term is not rerun. Lean extracts closed terms after it stores the
+mono code, and the exporter replaces each computation by the stored closed
+term that has the same code (see `useClosedTerms`). The types of the indices
+of a closed term are those of the computations that it replaces, which must
+all agree (see `closedTermTypes`).
+
+### Code that Lean merged
+
+Lean merges two calls that compute the indices of two different types where
+their mono code is the same: two lambdas lifted to one function, or two
+alternatives of a `cases` replaced by a default. No type is right for the
+stored call. The rerun keeps the two apart, since their levels differ, so
+its result is not the stored code, and the declaration is rejected. The
+rerun without tracking then gives the stored code, which is how `merged?`
+recognises the case, for the message.
+
+### What the rerun assumes about Lean
+
+Each assumption fails closed: if it does not hold, the declarations concerned
+are rejected. `--check-index-types` checks all of Lean's libraries, and is
+the check to run when the pinned Lean changes.
+
+- The passes of the mono phase are those of `builtinPassManager`, in its
+  order, up to the pass named `saveMono`. They are used as data. If the name
+  is missing, every rerun fails. A pass that a module installs with
+  `@[cpass]` is not run, so the result differs from the stored code.
+- The conversion to the mono phase keeps the variable of each binding of a
+  call of `getObjTagNat`. Otherwise the call stays without levels, and a
+  declaration with such a call is rejected.
+- No pass of the mono phase removes or changes the universe levels of a
+  constant. Otherwise a call loses its levels, with the same result.
+- The stored mono code has no universe levels. A stored constant with levels
+  matches nothing.
+- Lean compiles together the declarations of a mutual block and the
+  specialisations and lifted functions that the base phase created for them
+  (see `groupsOf`). Lean compiles a declaration after those to which it
+  refers. A module of the module system sees of another the public
+  declarations, with their code where Lean exports it, their signatures and
+  no function summary, and it sees everything of a module that it imports
+  with `import all` (see `showViewsFor`). The declarations are compiled with
+  the default compiler options. Where any of this is wrong, the rerun
+  inlines other functions than Lean did, and its result differs from the
+  stored code.
+- The type argument of `getObjTagNat` in the base code is represented by an
+  inductive type in the mono phase. A call at another type, such as a type
+  variable, is not tracked.
+- The value has that type in the base code, or a type that no inductive type
+  represents, or `NonScalar`, as which Lean's library stores values of any
+  type. A value of another inductive type has been cast, and the declaration
+  is rejected (see `baseIndexType`).
+
+### Fresh names
+
+Lean looks a declaration up first in the entries that it stored for the
+interpreter, which no public function replaces. For a module outside the
+module system these entries contain the stored mono code, so it cannot be
+hidden while its group is rerun, nor replaced by its tracked form afterwards.
+Every declaration of such a module is therefore rerun and registered under a
+fresh name (`toFresh`), which is only found in the local state, and the
+result is renamed back. A result that still refers to a declaration of such a
+module by its own name is rejected.
+
+The passes of the mono phase look up by name, besides the declaration itself:
+the signature of the impure phase (`floatLetIn`), the function summary
+(`elimDeadBranches`) and the attribute `never_extract` (`cse`). The first two
+are registered under the fresh name, and the attribute is copied to it. The
+passes also test that no declaration has the name that they give to a lifted
+function, and Lean's compilation found none either. The attributes that
+control inlining and specialisation are fields of the declaration, or are
+read in the base phase only. The marker `inline` requires a declaration of
+the module that is being compiled. A rerun of a module of the module system
+finds the declarations of the module among the imported ones, so a
+declaration that uses the marker on a declaration of its own module is
+rejected there.
+-/
+
+open Lean Compiler LCNF
+
+namespace LcnfExport
+
+namespace Rerun
+
+/-! ### Names -/
+
+/-- Whether a declaration is a function that Lean's `lambdaLifting` pass
+created (`f._lam_N`). As for a closed term, the suffix comes before the macro
+scopes of a hygienic name, and a declaration of the program with such a name
+is not a lifted function. -/
+def isLifted (env : Environment) (n : Name) : Bool :=
+  !env.contains n
+    && match n.eraseMacroScopes with
+      | .str _ s =>
+        s.startsWith "_lam_" && (s.drop 5).all Char.isDigit && s.length > 5
+      | _ => false
+
+/-- The declaration, among those that have a base form, from which Lean's
+mono passes created the declaration `n`: `f` for `f._redArg`, `f._lam_N` and
+`f._closed_N`, repeatedly. -/
+partial def origin (env : Environment) (n : Name) : Name :=
+  if env.contains n then n
+  else
+    let derived :=
+      match n.eraseMacroScopes with
+      | .str _ s => s == "_redArg"
+      | _ => false
+    if derived || isLifted env n || isClosedTerm env n then
+      origin env (parentName n)
+    else n
+
+/-- The first component of the names under which the declarations of a
+module are rerun when their stored forms cannot be hidden (see
+`rerunModule`). -/
+def freshPrefix : Name := `_rerun
+
+def toFresh (n : Name) : Name := Name.appendCore freshPrefix n
+
+def ofFresh (n : Name) : Name := n.replacePrefix freshPrefix .anonymous
+
+/-! ### Code -/
+
+/-- The constants to which a declaration refers. -/
+def references (d : Decl .pure) : Array Name :=
+  foldDecl d #[] fun acc l =>
+    match l.value with
+    | .const n .. => acc.push n
+    | _ => acc
+
+/-- Applies `f` to the name of a declaration and to the names of the
+constants to which its code refers. -/
+def mapNames (f : Name → Name) (d : Decl .pure) : Decl .pure :=
+  { d with
+    name := f d.name
+    value := d.value.mapCode <| mapValues fun l =>
+      match l.value with
+      | .const n us args _ =>
+        let n' := f n
+        if n' == n then l.value else .const n' us args
+      | v => v }
+
+/-- A declaration without its code, as another module sees a declaration
+whose code Lean does not export. -/
+def opaqueDecl (d : Decl .pure) : Decl .pure :=
+  { d with value := .extern { entries := [.opaque] } }
+
+/-! ### Constructor indices
+
+Lean compiles `T.ctorIdx x` to `getObjTagNat (T ..) x`. The conversion to the
+mono phase erases the type argument. The rerun writes the name of `T` in the
+universe levels of the constant instead, as a level parameter. The mono code
+has no universe levels otherwise. -/
+
+/-- Whether a value is a call of `getObjTagNat`, or the function itself. -/
+def isIndex : LetValue .pure → Bool
+  | .const ``getObjTagNat .. => true
+  | _ => false
+
+def hasIndex (d : Decl .pure) : Bool :=
+  foldDecl d false fun found l => found || isIndex l.value
+
+/-- What the universe levels of a call of `getObjTagNat` record. -/
+inductive IndexType where
+  /-- The index is that of the inductive type `typeName`. -/
+  | known (typeName : Name)
+  /-- The index is that of `typeName`, and the base code gave the value the
+  inductive type `valueType`. -/
+  | cast (typeName valueType : Name)
+  /-- The call is not tracked. -/
+  | unknown
+
+def indexType : List Level → IndexType
+  | [.param typeName] => .known typeName
+  | [.param typeName, .param valueType] => .cast typeName valueType
+  | _ => .unknown
+
+/-- The type whose constructor index a call computes, if the call is tracked
+and its value was not cast. -/
+def indexTypeOf? : LetValue .pure → Option Name
+  | .const ``getObjTagNat us .. =>
+    match indexType us with
+    | .known typeName => some typeName
+    | _ => none
+  | _ => none
+
+/-- The declaration with the given universe levels at its calls of
+`getObjTagNat`, indexed by the variables bound to their results. -/
+def withTypes (types : Std.HashMap FVarId (List Level)) (d : Decl .pure) :
+    Decl .pure :=
+  if types.isEmpty then d
+  else
+    { d with
+      value := d.value.mapCode <| mapValues fun l =>
+        match l.value, types[l.fvarId]? with
+        | .const ``getObjTagNat _ args _, some us =>
+          .const ``getObjTagNat us args
+        | v, _ => v }
+
+/-! ### Comparison of a rerun declaration with a stored one -/
+
+structure Matching where
+  /-- The variable of the stored declaration for each bound variable of the
+  rerun one. -/
+  vars : Std.HashMap FVarId FVarId := {}
+  /-- The variables of the stored declaration that are matched. -/
+  taken : Std.HashSet FVarId := {}
+  /-- The parameters of each join point of the rerun declaration, and those of
+  the stored join point. -/
+  joins : Std.HashMap FVarId (Array (Param .pure) × Array (Param .pure)) := {}
+  /-- The parameters of join points that are not matched yet, with the join
+  point of the rerun declaration. -/
+  free : Std.HashMap FVarId FVarId := {}
+  freeStored : Std.HashMap FVarId FVarId := {}
+  /-- The universe levels of each call of `getObjTagNat` of the rerun
+  declaration, indexed by the variable of the stored declaration that is bound
+  to the result of the corresponding call. -/
+  types : Std.HashMap FVarId (List Level) := {}
+  /-- The lifted functions that the rerun declaration calls, each with the
+  function that the stored declaration calls at the same place. -/
+  lifted : Array (Name × Name) := #[]
+
+/-- The comparison knows which names are those of the functions that the
+rerun lifted. -/
+abbrev MatchM := ReaderT (Name → Bool) (StateM Matching)
+
+def bindVar (x y : FVarId) : MatchM Unit :=
+  modify fun s =>
+    { s with vars := s.vars.insert x y, taken := s.taken.insert y,
+             free := s.free.erase x, freeStored := s.freeStored.erase y }
+
+def matchVar (x y : FVarId) : MatchM Bool := do
+  let s ← get
+  match s.vars[x]? with
+  | some y' => return y' == y
+  | none =>
+    -- Two parameters of one join point that nothing has used so far.
+    match s.free[x]?, s.freeStored[y]? with
+    | some j, some j' =>
+      if j == j' && !s.taken.contains y then
+        bindVar x y
+        return true
+      else return false
+    | _, _ => return false
+
+def matchArg (a b : Arg .pure) : MatchM Bool :=
+  match a, b with
+  | .erased, .erased => pure true
+  | .fvar x, .fvar y => matchVar x y
+  | .type e _, .type e' _ => pure (e == e')
+  | _, _ => pure false
+
+def matchArgs (as bs : Array (Arg .pure)) : MatchM Bool := do
+  if as.size != bs.size then return false
+  for a in as, b in bs do
+    if !(← matchArg a b) then return false
+  return true
+
+def matchValue (a b : LetValue .pure) : MatchM Bool := do
+  match a, b with
+  | .lit v, .lit v' => return v == v'
+  | .erased, .erased => return true
+  | .proj t i x _, .proj t' i' x' _ =>
+    if t == t' && i == i' then matchVar x x' else return false
+  | .const n us as _, .const n' us' as' _ =>
+    if n == ``getObjTagNat then
+      -- The levels of the rerun call are recorded by `matchCode`.
+      if n' == n && us'.isEmpty then matchArgs as as' else return false
+    else if (← read) n then
+      -- A function that the rerun lifted has a name and universe levels of
+      -- its own. `reproduce` compares it with the stored function.
+      if us'.isEmpty && (← matchArgs as as') then
+        modify fun s => { s with lifted := s.lifted.push (n, n') }
+        return true
+      else return false
+    else if n == n' && us == us' then matchArgs as as'
+    else return false
+  | .fvar f as, .fvar f' as' =>
+    if ← matchVar f f' then matchArgs as as' else return false
+  | _, _ => return false
+
+def matchParams (ps qs : Array (Param .pure)) : MatchM Bool := do
+  if ps.size != qs.size then return false
+  for p in ps, q in qs do
+    if p.type != q.type || p.borrow != q.borrow then return false
+    bindVar p.fvarId q.fvarId
+  return true
+
+/-- The type of the result of a join point with `arity` parameters. -/
+def joinResult (type : Expr) : Nat → Expr
+  | 0 => type
+  | arity + 1 =>
+    match type with
+    | .forallE _ _ body _ => joinResult body arity
+    | _ => type
+
+partial def matchCode (a b : Code .pure) : MatchM Bool := do
+  match a, b with
+  | .let d k, .let d' k' =>
+    if d.type != d'.type then return false
+    if !(← matchValue d.value d'.value) then return false
+    if let .const ``getObjTagNat us .. := d.value then
+      modify fun s => { s with types := s.types.insert d'.fvarId us }
+    bindVar d.fvarId d'.fvarId
+    matchCode k k'
+  | .fun d k _, .fun d' k' _ =>
+    if d.type != d'.type then return false
+    if !(← matchParams d.params d'.params) then return false
+    if !(← matchCode d.value d'.value) then return false
+    bindVar d.fvarId d'.fvarId
+    matchCode k k'
+  | .jp d k, .jp d' k' =>
+    let (ps, qs) := (d.params, d'.params)
+    if ps.size != qs.size then return false
+    -- The type of a join point lists the types of its parameters in their
+    -- order. The types of the parameters are compared once these are
+    -- matched.
+    if joinResult d.type ps.size != joinResult d'.type qs.size then
+      return false
+    modify fun s =>
+      { s with
+        joins := s.joins.insert d.fvarId (ps, qs)
+        free := ps.foldl (fun m p => m.insert p.fvarId d.fvarId) s.free
+        freeStored :=
+          qs.foldl (fun m q => m.insert q.fvarId d.fvarId) s.freeStored }
+    if !(← matchCode d.value d'.value) then return false
+    let s ← get
+    for p in ps do
+      if let some y := s.vars[p.fvarId]? then
+        let some q := qs.find? (·.fvarId == y) | return false
+        if p.type != q.type || p.borrow != q.borrow then return false
+    bindVar d.fvarId d'.fvarId
+    matchCode k k'
+  | .jmp j as, .jmp j' as' =>
+    if !(← matchVar j j') then return false
+    let some (ps, qs) := (← get).joins[j]? | return false
+    if as.size != ps.size || as'.size != qs.size then return false
+    for p in ps, a in as do
+      let s ← get
+      match s.vars[p.fvarId]? with
+      | some y =>
+        let some i := qs.findIdx? (·.fvarId == y) | return false
+        if !(← matchArg a as'[i]!) then return false
+      | none =>
+        -- The code of the join point does not use the parameter. It is
+        -- matched with a parameter that is not matched yet, has the same
+        -- type and receives the same argument at this jump. The later jumps
+        -- then pass the same arguments for the two.
+        let mut found := false
+        for q in qs, b in as' do
+          if s.taken.contains q.fvarId || q.type != p.type
+              || q.borrow != p.borrow then continue
+          let same :=
+            match a, b with
+            | .erased, .erased => true
+            | .fvar x, .fvar y => s.vars[x]? == some y
+            | _, _ => false
+          if same then
+            bindVar p.fvarId q.fvarId
+            found := true
+            break
+        if !found then return false
+    return true
+  | .cases cs, .cases cs' =>
+    if cs.typeName != cs'.typeName || cs.resultType != cs'.resultType
+        || cs.alts.size != cs'.alts.size then return false
+    if !(← matchVar cs.discr cs'.discr) then return false
+    for x in cs.alts, y in cs'.alts do
+      match x, y with
+      | .default k, .default k' => if !(← matchCode k k') then return false
+      | .alt c ps k _, .alt c' ps' k' _ =>
+        if c != c' then return false
+        if !(← matchParams ps ps') then return false
+        if !(← matchCode k k') then return false
+      | _, _ => return false
+    return true
+  | .return x, .return y => matchVar x y
+  | .unreach t, .unreach t' => return t == t'
+  | _, _ => return false
+
+/-- Compares the declaration `r` of the rerun with the stored declaration
+`s`. `isLifted` recognises the functions that the rerun lifted. The names of
+the two declarations and their universe level parameters are not compared.
+Returns the matching if the two are equal (see the head of this file). -/
+def matchDecl (isLifted : Name → Bool) (r s : Decl .pure) : Option Matching :=
+  let same := r.type == s.type && r.safe == s.safe
+    && r.recursive == s.recursive && r.inlineAttr? == s.inlineAttr?
+  match same, r.value, s.value with
+  | true, .code c, .code c' =>
+    let act : MatchM Bool := do
+      if ← matchParams r.params s.params then matchCode c c' else pure false
+    let (equal, matching) := (act isLifted).run {}
+    if equal then some matching else none
+  | _, _, _ => none
+
+/-! ### The environment of a rerun -/
+
+section Extensions
+
+variable {α β σ : Type} [Inhabited σ]
+
+/-- Replaces the entries that the environment has for module `i` in a
+persistent extension. -/
+def setImported (ext : PersistentEnvExtension α β σ) (env : Environment)
+    (i : Nat) (entries : Array α) : Environment :=
+  let old := ext.toEnvExtension.getState (asyncMode := .sync) env
+  ext.toEnvExtension.setState (asyncMode := .sync) (log := .unlogged) env
+    { old with importedEntries := old.importedEntries.set! i entries }
+
+/-- The entries that a persistent extension has for the module that is being
+compiled. -/
+def localState (ext : PersistentEnvExtension α β σ) (env : Environment) : σ :=
+  (ext.toEnvExtension.getState (asyncMode := .sync) env).state
+
+def setLocalState (ext : PersistentEnvExtension α β σ) (env : Environment)
+    (state : σ) : Environment :=
+  let old := ext.toEnvExtension.getState (asyncMode := .sync) env
+  ext.toEnvExtension.setState (asyncMode := .sync) (log := .unlogged) env
+    { old with state }
+
+end Extensions
+
+open UnreachableBranches (functionSummariesExt)
+
+/-- A function that gives an environment the local state that `env` has in
+the three extensions that the mono passes read and write: the mono
+declarations, the signatures of the impure phase and the function
+summaries. -/
+def localStateOf (env : Environment) : Environment → Environment :=
+  let decls := localState monoExt env
+  let sigs := localState impureSigExt env
+  let summaries := localState functionSummariesExt env
+  fun env =>
+    let env := setLocalState monoExt env decls
+    let env := setLocalState impureSigExt env sigs
+    setLocalState functionSummariesExt env summaries
+
+/-- What the mono passes can find about the declarations of a module. -/
+structure View where
+  decls : Array (Decl .pure) := #[]
+  sigs : Array (Signature .impure) := #[]
+  summaries : Array (Name × UnreachableBranches.Value) := #[]
+  deriving Inhabited
+
+/-- Gives the environment the view `v` of module `i`. -/
+def setView (i : Nat) (v : View) : CoreM Unit :=
+  modifyEnv fun env =>
+    let env := setImported monoExt env i v.decls
+    let env := setImported impureSigExt env i v.sigs
+    setImported functionSummariesExt env i v.summaries
+
+/-- The stored mono declaration `d` as a rerun sees it: with the types of its
+constructor indices if the rerun has reproduced it, and without its code if
+it needs these types and the rerun has not. A declaration that another module
+sees without its code stays so. -/
+def viewOf (table : NameMap Tracked) (d : Decl .pure) : Decl .pure :=
+  match d.value, table.find? d.name with
+  | .code _, some (.decl tracked) => tracked
+  | .code _, some _ => opaqueDecl d
+  | _, _ => d
+
+structure State where
+  /-- For each module, everything that Lean stored for it. A module outside
+  the module system, or one that imports the module with `import all`, sees
+  this. -/
+  whole : Array View
+  /-- For each module, what another module of the module system sees of it:
+  the public declarations, without their code unless Lean exports it. -/
+  exported : Array View
+  /-- For each module of the module system, whether the environment has its
+  whole view. -/
+  showsWhole : Array Bool
+  /-- The stored declarations that need the types of constructor indices
+  (see `needingTypes`), each with the outcome of the rerun. -/
+  table : NameMap Tracked := {}
+  /-- The lifted functions among them. -/
+  typed : NameSet := {}
+  /-- The declarations of the modules whose stored forms cannot be hidden,
+  which are rerun under fresh names. -/
+  fresh : NameSet := {}
+
+abbrev M := StateRefT State CoreM
+
+def isModule (env : Environment) (i : Nat) : Bool :=
+  (env.header.moduleData[i]?.map (·.isModule)).getD false
+
+/-- The mono declarations that Lean stored for module `i`. -/
+def storedDecls (env : Environment) (i : Nat) : Array (Decl .pure) :=
+  let ir := monoExt.getModuleIREntries env i
+  if ir.isEmpty then monoExt.getModuleEntries env i else ir
+
+/-- The views of the loaded modules. The exported views are read from a
+second import of the modules of the module system, at the level at which
+such a module imports another. -/
+def initialState : CoreM State := do
+  let env ← getEnv
+  let names := env.header.moduleNames
+  let whole := (Array.range names.size).map fun i =>
+    { decls := storedDecls env i
+      sigs := impureSigExt.getModuleEntries env i
+      summaries := functionSummariesExt.getModuleEntries env i : View }
+  let roots := (Array.range names.size).filterMap fun i =>
+    if isModule env i then some ({ module := names[i]! } : Import) else none
+  let mut exported := whole
+  if !roots.isEmpty then
+    let exportedEnv ← importModules roots {} (level := .exported)
+    let mut index : Std.HashMap Name Nat := {}
+    for name in exportedEnv.header.moduleNames,
+        j in [0:exportedEnv.header.moduleNames.size] do
+      index := index.insert name j
+    for i in [0:names.size] do
+      if isModule env i then
+        let view : View :=
+          match index[names[i]!]? with
+          | some j =>
+            { decls := monoExt.getModuleEntries exportedEnv j
+              sigs := impureSigExt.getModuleEntries exportedEnv j }
+          | none => {}
+        exported := exported.set! i view
+  return { whole, exported, showsWhole := Array.replicate names.size false }
+
+/-- Gives the environment the views that module `i` has of the other modules
+of the module system: the whole view if `i` is outside the module system or
+imports the module with `import all`, and the exported view otherwise. -/
+def showViewsFor (i : Nat) : M Unit := do
+  let env ← getEnv
+  let all : Std.HashSet Nat :=
+    (env.header.moduleData[i]!.imports.filter (·.importAll)).foldl
+      (init := {}) fun all imp =>
+        match env.getModuleIdx? imp.module with
+        | some j => all.insert j.toNat
+        | none => all
+  for j in [0:env.header.moduleNames.size] do
+    if j == i || !isModule env j then continue
+    let whole := !isModule env i || all.contains j
+    let state ← get
+    if state.showsWhole[j]! != whole then
+      setView j (if whole then state.whole[j]! else state.exported[j]!)
+      set { state with showsWhole := state.showsWhole.set! j whole }
+
+/-! ### Which declarations need types, and which are compiled together -/
+
+/-- The stored declarations of a module that need the types of constructor
+indices, and `typed` with the lifted functions among them. These are the
+declarations that compute a constructor index, and those that refer to a
+lifted function that needs types. A lifted function has lost the types of its
+parameters, and Lean uses one for two lambdas with the same mono code, so
+the types of its indices are only right for the callers whose rerun calls an
+equal function with the same types. A closed term is not rerun: the types of
+its indices are those of the code that it replaces (see `closedTermTypes`). -/
+def needingTypes (env : Environment) (typed : NameSet)
+    (stored : Array (Decl .pure)) : NameSet × NameSet := Id.run do
+  let needs (typed : NameSet) (d : Decl .pure) : Bool :=
+    foldDecl d false fun found l =>
+      found || match l.value with
+        | .const n .. => n == ``getObjTagNat || typed.contains n
+        | _ => false
+  let lifted := stored.filter (isLifted env ·.name)
+  let mut typed := typed
+  -- A lifted function may call another one.
+  let mut changed := true
+  while changed do
+    changed := false
+    for d in lifted do
+      if !typed.contains d.name && needs typed d then
+        typed := typed.insert d.name
+        changed := true
+  let mut needed : NameSet := {}
+  for d in stored do
+    if !isClosedTerm env d.name && needs typed d then
+      needed := needed.insert d.name
+  return (needed, typed)
+
+/-- The declaration with which Lean compiled the base declaration `n`, if
+the name of `n` shows it: the declaration for which a specialisation was
+created (`g._at_.f.spec_N` for `f`), or out of which a function was lifted
+before specialisation (`f._elam_N`). `isBase` recognises the base
+declarations of the module. -/
+def compiledWith? (isBase : Name → Bool) (n : Name) : Option Name := Id.run do
+  if let .str p s := n then
+    if s.startsWith "_elam_" && isBase p then return some p
+  let components := n.components.toArray
+  for i in [0:components.size] do
+    if components[i]! == `_at_ then
+      let caller := (components.extract (i + 1) (components.size - 1)).foldl
+        Name.appendCore .anonymous
+      if isBase caller then return some caller
+  return none
+
+/-- The base declarations of a module in the groups in which Lean compiled
+them: the declarations of a mutual block, with the specialisations and the
+lifted functions that the base phase created for them. Each group is in an
+order in which a declaration comes after those of the group to which it
+refers. -/
+def groupsOf (env : Environment) (base : Array (Decl .pure)) :
+    Array (Array (Decl .pure)) := Id.run do
+  let byName : NameMap (Decl .pure) :=
+    base.foldl (fun m d => m.insert d.name d) {}
+  -- Union-find: `parent` leads from each declaration to the representative
+  -- of its group.
+  let find (parent : NameMap Name) (n : Name) : Name := Id.run do
+    let mut n := n
+    for _ in [0:base.size] do
+      match parent.find? n with
+      | some p => if p == n then break else n := p
+      | none => break
+    return n
+  let mut parent : NameMap Name := {}
+  for d in base do
+    let mut linked := #[]
+    if let some info := env.find? d.name then
+      linked := info.all.toArray.filter byName.contains
+    if let some other := compiledWith? byName.contains d.name then
+      linked := linked.push other
+    for other in linked do
+      let a := find parent d.name
+      let b := find parent other
+      if a != b then parent := parent.insert a b
+  let mut members : NameMap (Array Name) := {}
+  let mut representatives := #[]
+  for d in base do
+    let r := find parent d.name
+    match members.find? r with
+    | some names => members := members.insert r (names.push d.name)
+    | none =>
+      members := members.insert r #[d.name]
+      representatives := representatives.push r
+  let mut groups := #[]
+  for r in representatives do
+    let names := (members.find? r).getD #[]
+    let inGroup : NameSet := names.foldl (·.insert ·) {}
+    -- Depth-first, from the constants of the program first.
+    let roots := names.filter env.contains ++ names.filter (!env.contains ·)
+    let mut seen : NameSet := {}
+    let mut group := #[]
+    for root in roots do
+      if seen.contains root then continue
+      seen := seen.insert root
+      let mut stack : Array (Decl .pure × Array Name × Nat) := #[]
+      if let some d := byName.find? root then
+        stack := stack.push (d, (references d).filter inGroup.contains, 0)
+      while !stack.isEmpty do
+        let (d, refs, next) := stack.back!
+        if h : next < refs.size then
+          stack := stack.pop.push (d, refs, next + 1)
+          let callee := refs[next]
+          if !seen.contains callee then
+            seen := seen.insert callee
+            if let some d' := byName.find? callee then
+              stack := stack.push
+                (d', (references d').filter inGroup.contains, 0)
+        else
+          stack := stack.pop
+          group := group.push d
+    groups := groups.push group
+  return groups
+
+/-- The indices of the groups in an order in which each comes after the
+groups to which its base code refers. A cycle between groups is cut where it
+is met. -/
+def orderOf (groups : Array (Array (Decl .pure))) : Array Nat := Id.run do
+  let mut groupOf : NameMap Nat := {}
+  for group in groups, g in [0:groups.size] do
+    for d in group do
+      groupOf := groupOf.insert d.name g
+  let callees (g : Nat) : Array Nat :=
+    groups[g]!.foldl (init := #[]) fun acc d =>
+      (references d).foldl (init := acc) fun acc n =>
+        match groupOf.find? n with
+        | some h => if h != g then acc.push h else acc
+        | none => acc
+  let mut seen := Array.replicate groups.size false
+  let mut order := #[]
+  for start in [0:groups.size] do
+    if seen[start]! then continue
+    seen := seen.set! start true
+    let mut stack : Array (Nat × Array Nat × Nat) :=
+      #[(start, callees start, 0)]
+    while !stack.isEmpty do
+      let (g, hs, next) := stack.back!
+      if h : next < hs.size then
+        stack := stack.pop.push (g, hs, next + 1)
+        let callee := hs[next]
+        if !seen[callee]! then
+          seen := seen.set! callee true
+          stack := stack.push (callee, callees callee, 0)
+      else
+        stack := stack.pop
+        order := order.push g
+  return order
+
+/-! ### The rerun of a group -/
+
+/-- Runs passes of Lean's pass manager on declarations of the pure phases. -/
+def runPasses (passes : Array Pass) (decls : Array (Decl .pure)) :
+    CompilerM (Array (Decl .pure)) := do
+  let mut state : (pu : Purity) × Array (Decl pu) := ⟨.pure, decls⟩
+  for pass in passes do
+    let decls ← withPhase pass.phase do
+      state.fst.withAssertPurity pass.phase.toPurity fun h =>
+        pass.run (h ▸ state.snd)
+    state := ⟨_, decls⟩
+  return state.fst.withAssertPurity .pure fun h => h ▸ state.snd
+
+/-- Applies `f` to every binding of a value in the code, and records the new
+bindings in the local context of the compiler. -/
+partial def mapLetsM (f : LetDecl .pure → CompilerM (LetDecl .pure))
+    (c : Code .pure) : CompilerM (Code .pure) := do
+  match c with
+  | .let d k => return c.updateLet! (← f d) (← mapLetsM f k)
+  | .fun d k _ | .jp d k =>
+    let d ← d.updateValue (← mapLetsM f d.value)
+    return c.updateFun! d (← mapLetsM f k)
+  | .cases cs =>
+    let alts ← cs.alts.mapMonoM fun alt =>
+      return alt.updateCode (← mapLetsM f alt.getCode)
+    return c.updateAlts! alts
+  | _ => return c
+
+/-- The universe levels that record what the base code shows of a call of
+`getObjTagNat` with the type argument `type` and the value `value` (see
+`IndexType`). The type recorded is the inductive type that represents the
+type argument in the mono phase, as given by Lean's `toMonoType`: the type
+itself, except that `Decidable` is represented by `Bool` and a structure
+that Lean compiles to its field by the type of that field. The call is not
+tracked if there is no such type. -/
+def baseIndexType (type value : Arg .pure) : CompilerM (List Level) := do
+  let env ← getEnv
+  let represented (type : Expr) : CompilerM (Option Name) := do
+    let .const typeName _ := (← toMonoType type).getAppFn | return none
+    return if env.find? typeName matches some (.inductInfo _) then
+      some typeName else none
+  let .type type _ := type | return []
+  let some typeName ← represented type | return []
+  if let .fvar x := value then
+    let valueType ← getType x
+    -- Lean's library stores a value of any type as a `NonScalar`.
+    let isOpaque := valueType.getAppFn.isConstOf ``NonScalar
+      || valueType.getAppFn.isConstOf ``PNonScalar
+    if !isOpaque then
+      if let some valueType ← represented valueType then
+        if valueType != typeName then
+          return [.param typeName, .param valueType]
+  return [.param typeName]
+
+/-- Reruns Lean's passes of the mono phase on the base declarations `group`,
+which Lean compiled together. Each constructor index is tracked, unless
+`tracked` is unset. Returns the declarations as Lean's `saveMono` pass stores
+them. -/
+def rerunGroup (group : Array (Decl .pure)) (tracked := true) :
+    CompilerM (Array (Decl .pure)) := do
+  let manager := builtinPassManager
+  let some last :=
+      manager.monoPassesNoLambda.findIdx? (·.name == Pass.saveMono.name)
+    | throwError "Lean's pass manager has no pass {Pass.saveMono.name}"
+  let decls ← group.mapM (·.internalize)
+  -- The conversion to the mono phase keeps the variable of each binding.
+  let mut types : Std.HashMap FVarId (List Level) := {}
+  for d in decls do
+    let calls := foldDecl d #[] fun calls l =>
+      match l.value with
+      | .const ``getObjTagNat _ #[type, value] _ =>
+        calls.push (l.fvarId, type, value)
+      | _ => calls
+    for (x, type, value) in calls do
+      if tracked then types := types.insert x (← baseIndexType type value)
+  let decls ← runPasses #[toMono] decls
+  let decls ← decls.mapM fun d => do
+    let value ← d.value.mapCodeM <| mapLetsM fun l => do
+      match l.value, types[l.fvarId]? with
+      | .const ``getObjTagNat _ args _, some us =>
+        l.updateValue (.const ``getObjTagNat us args)
+      | _, _ => pure l
+    let d := { d with value }
+    d.saveMono
+    pure d
+  let decls ← runPasses manager.monoPasses decls
+  let mut result := #[]
+  for scc in ← splitScc decls do
+    result := result
+      ++ (← runPasses (manager.monoPassesNoLambda.extract 0 (last + 1)) scc)
+  return result
+
+/-! ### The rerun of a module -/
+
+/-- Compares the declaration `r` of a rerun with the stored declaration `s`,
+and the functions that the rerun lifted for `r`, given by `lifted`, with the
+stored functions that `s` calls at the same places. `stored` contains the
+stored declarations of the module. Returns `found` with the stored
+declarations compared, each with the types of its constructor indices, or the
+reason why the rerun does not give these types. -/
+partial def reproduce (lifted stored : NameMap (Decl .pure))
+    (table : NameMap Tracked) (r s : Decl .pure)
+    (found : NameMap (Decl .pure)) : Except String (NameMap (Decl .pure)) := do
+  let some matching := matchDecl lifted.contains r s
+    | throw s!"the rerun of Lean's mono passes does not give the code that \
+        Lean stored for {s.name}"
+  let mut found := found
+  for (a, b) in matching.lifted do
+    let some ra := lifted.find? a
+      | throw s!"the rerun of {s.name} calls {a}, which it did not create"
+    let some sb := stored.find? b
+      | throw s!"{s.name} calls {b} where its rerun calls a function that \
+          it lifted, and {b} is not a declaration of the module"
+    found ← reproduce lifted stored table ra sb found
+  for (_, us) in matching.types.toList do
+    match indexType us with
+    | .known _ => pure ()
+    | .cast typeName valueType =>
+      throw s!"{s.name} takes the constructor index of a value of type \
+        {valueType} as that of a value of type {typeName}, which the \
+        constructors of {valueType} cannot give"
+    | .unknown =>
+      throw s!"{s.name} takes a constructor index (getObjTagNat) at a type \
+        that is not an inductive type"
+  let tracked := withTypes matching.types s
+  let earlier ←
+    match found.find? s.name, table.find? s.name with
+    | some d, _ | none, some (.decl d) => pure (some d)
+    | none, some (.refused cause) => throw cause
+    | none, none => pure none
+  if earlier.any (· != tracked) then
+    throw s!"Lean shares {s.name} between two pieces of code that take the \
+      constructor index of two different types"
+  return found.insert s.name tracked
+
+/-- Whether the declaration `r` of a rerun without tracking is the stored
+declaration `s`, and the functions that the rerun lifted for `r`, given by
+`lifted`, are the stored functions that `s` calls at the same places.
+Returns `seen` with the stored declarations compared. -/
+partial def reproducesUntracked (lifted stored : NameMap (Decl .pure))
+    (r s : Decl .pure) (seen : NameSet) : Option NameSet := do
+  let matching ← matchDecl lifted.contains r s
+  let mut seen := seen.insert s.name
+  for (a, b) in matching.lifted do
+    seen ← reproducesUntracked lifted stored (← lifted.find? a)
+      (← stored.find? b) seen
+  return seen
+
+/-- Whether Lean merged code that takes the constructor index of two types
+in the stored declarations `failed` of a group, which the tracked rerun did
+not reproduce. This is the case if the rerun without tracking, whose result
+is `untracked`, gives the stored code of each of them: the difference then
+comes from the tracking alone. No type is right for the stored code. -/
+def merged? (env : Environment) (stored : NameMap (Decl .pure))
+    (failed : Array Name) (untracked : Array (Decl .pure)) : Bool :=
+  let lifted : NameMap (Decl .pure) := untracked.foldl (init := {}) fun m d =>
+    if isLifted env d.name then m.insert d.name d else m
+  let seen : Option NameSet := do
+    let mut seen : NameSet := {}
+    for n in failed do
+      if isLifted env n then continue
+      seen ← reproducesUntracked lifted stored
+        (← untracked.find? (·.name == n)) (← stored.find? n) seen
+    return seen
+  seen.any fun seen => failed.all seen.contains
+
+/-- Whether a declaration refers to a constant for which `stale` holds. -/
+def refersTo (stale : Name → Bool) (d : Decl .pure) : Bool :=
+  foldDecl d false fun found l =>
+    found || match l.value with
+      | .const n .. => stale n
+      | _ => false
+
+/-- Records that the rerun does not give the types of those of the
+declarations `names` that have no outcome yet. -/
+def refuse (names : Array Name) (cause : String) : M Unit :=
+  modify fun s =>
+    let table := names.foldl (init := s.table) fun table n =>
+      if table.contains n then table else table.insert n (.refused cause)
+    { s with table }
+
+def rerunModule (i : Nat) : M Unit := do
+  let env ← getEnv
+  let stored := (← get).whole[i]!.decls
+  let (needed, typed) := needingTypes env (← get).typed stored
+  modify fun s => { s with typed }
+  if needed.isEmpty then return
+  let storedMap : NameMap (Decl .pure) :=
+    stored.foldl (fun m d => m.insert d.name d) {}
+  let sigs : NameMap (Signature .impure) :=
+    (← get).whole[i]!.sigs.foldl (fun m s => m.insert s.name s) {}
+  let summaries : NameMap UnreachableBranches.Value :=
+    (← get).whole[i]!.summaries.foldl (fun m (n, v) => m.insert n v) {}
+  let ir := baseExt.getModuleIREntries env i
+  let base := if ir.isEmpty then baseExt.getModuleEntries env i else ir
+  let groups := groupsOf env base
+  let mut groupOf : NameMap Nat := {}
+  for group in groups, g in [0:groups.size] do
+    for d in group do
+      groupOf := groupOf.insert d.name g
+  -- The stored declarations that Lean created from each group, and the
+  -- groups to rerun.
+  let mut members : Array (Array Name) := Array.replicate groups.size #[]
+  let mut wanted := Array.replicate groups.size false
+  let mut hidden : NameSet := {}
+  for d in stored do
+    match groupOf.find? (origin env d.name) with
+    | some g =>
+      members := members.modify g (·.push d.name)
+      if needed.contains d.name then wanted := wanted.set! g true
+    | none =>
+      if needed.contains d.name then
+        let cause := s!"Lean stored no base form from which to rerun {d.name}"
+        refuse #[d.name] cause
+  for g in [0:groups.size] do
+    if wanted[g]! then
+      hidden := members[g]!.foldl (·.insert ·) hidden
+  showViewsFor i
+  -- Lean compiled a declaration before the mono forms, the signatures and
+  -- the summaries of its group existed. The stored ones are therefore hidden
+  -- until their group is rerun. Lean looks a declaration up first in what it
+  -- stored for the interpreter, which no public function changes. A module
+  -- whose declarations are stored there is rerun under fresh names, which
+  -- are only found in the local state.
+  /- CR mshinwell: the fresh names would not be needed if Lean had a public
+     function that replaces the entries of an extension that
+     `PersistentEnvExtension.getModuleIREntries` reads (the field
+     `irBaseExts` of `Kernel.Environment`). -/
+  let isFresh := !(monoExt.getModuleIREntries env i).isEmpty
+  let restore := localStateOf env
+  if isFresh then
+    let names := stored.map (·.name) ++ base.map (·.name)
+    modify fun s => { s with fresh := names.foldl (·.insert ·) s.fresh }
+    -- The attribute `never_extract`, which Lean's `cse` pass looks up by the
+    -- name of the function called, is given to the fresh names too.
+    modifyEnv fun env => names.foldl (init := env) fun env n =>
+      if neverExtractAttr.hasTag env n
+          && !neverExtractAttr.hasTag env (toFresh n) then
+        neverExtractAttr.ext.addEntry env (toFresh n)
+      else env
+  let fresh := (← get).fresh
+  let enter (n : Name) : Name := if fresh.contains n then toFresh n else n
+  -- Makes the stored declarations `names` visible to the groups rerun later.
+  let reveal (names : Array Name) : M Unit := do
+    let table := (← get).table
+    modifyEnv fun env => names.foldl (init := env) fun env n =>
+      let env :=
+        match storedMap.find? n with
+        | some d => monoExt.addEntry env (mapNames enter (viewOf table d))
+        | none => env
+      let env :=
+        match sigs.find? n with
+        | some sig => impureSigExt.addEntry env { sig with name := enter n }
+        | none => env
+      match summaries.find? n with
+      | some v => functionSummariesExt.addEntry env (enter n, v)
+      | none => env
+  if isFresh then
+    reveal ((stored.map (·.name)).filter (!hidden.contains ·))
+  else
+    let whole := (← get).whole[i]!
+    let table := (← get).table
+    setView i
+      { decls := (whole.decls.filter (!hidden.contains ·.name)).map
+          (viewOf table)
+        sigs := whole.sigs.filter (!hidden.contains ·.name)
+        summaries := whole.summaries.filter (!hidden.contains ·.1) }
+  for g in orderOf groups do
+    if !wanted[g]! then continue
+    let restoreGroup := localStateOf (← getEnv)
+    let group := groups[g]!.map (mapNames enter)
+    let rerun (tracked : Bool) : M (Except String (Array (Decl .pure))) := do
+      -- Lean keeps the cache of lifted functions for the module. It is
+      -- emptied for each group, so that the result does not depend on the
+      -- order of the groups. `reproduce` finds the functions that Lean
+      -- shared between groups.
+      modifyEnv fun env =>
+        auxDeclCacheExt.toEnvExtension.setState env ([], {})
+      let result ← Core.tryCatchRuntimeEx
+        (do
+          let decls ← (rerunGroup group tracked).run (phase := .base)
+          pure (Except.ok decls))
+        fun e => do
+          pure (Except.error s!"the rerun of Lean's mono passes failed: \
+            {← e.toMessageData.toString}")
+      modifyEnv restoreGroup
+      return result.bind fun decls =>
+        -- A reference to the stored form of a declaration that is rerun
+        -- under a fresh name could bring in code that is not tracked.
+        match decls.find? (refersTo fresh.contains) with
+        | some d =>
+          .error s!"the rerun of {ofFresh d.name} refers to a stored \
+            declaration of a module that is rerun under fresh names"
+        | none => .ok (decls.map (mapNames ofFresh))
+    let result ← rerun true
+    let names := members[g]!.filter needed.contains
+    match result with
+    | .error cause => refuse names cause
+    | .ok decls =>
+      let lifted : NameMap (Decl .pure) := decls.foldl (init := {}) fun m d =>
+        if isLifted env d.name then m.insert d.name d else m
+      -- The declarations that have their own names in the rerun, then the
+      -- lifted functions that no declaration of the rerun calls.
+      for d in decls.filter (!lifted.contains ·.name) ++ decls.filter
+          (lifted.contains ·.name) do
+        let table := (← get).table
+        if !needed.contains d.name || table.contains d.name then continue
+        let some s := storedMap.find? d.name | continue
+        match reproduce lifted storedMap table d s {} with
+        | .ok found =>
+          modify fun s =>
+            let table := found.foldl (init := s.table) fun table n d =>
+              table.insert n (.decl d)
+            { s with table }
+        | .error cause =>
+          if !lifted.contains d.name then
+            modify fun s =>
+              { s with table := s.table.insert d.name (.refused cause) }
+      refuse names "the rerun of Lean's mono passes does not produce it"
+      let table := (← get).table
+      let failed := names.filter fun n =>
+        !(table.find? n matches some (.decl _))
+      -- An index of the rerun that has no type is not the result of a
+      -- merge, and the declarations stay rejected for that.
+      let typed := decls.all fun d =>
+        foldDecl d true fun typed l =>
+          typed && match l.value with
+            | .const ``getObjTagNat us .. => (indexType us matches .known _)
+            | _ => true
+      if !failed.isEmpty && typed then
+        if let .ok untracked ← rerun false then
+          if merged? env storedMap failed untracked then
+            modify fun s =>
+              let table := failed.foldl (init := s.table) fun table n =>
+                table.insert n (.refused s!"Lean compiled one body for two \
+                  types: {n} takes the constructor indices of two types \
+                  with the same code, which Lean's compiler merged, so no \
+                  type is right for it")
+              { s with table }
+    reveal members[g]!
+  let table := (← get).table
+  modify fun s =>
+    { s with
+      whole := s.whole.modify i fun v =>
+        { v with decls := v.decls.map (viewOf table) }
+      exported := s.exported.modify i fun v =>
+        { v with decls := v.decls.map (viewOf table) } }
+  if !isFresh then
+    modifyEnv restore
+    setView i (← get).exported[i]!
+    modify fun s => { s with showsWhole := s.showsWhole.set! i false }
+
+/-- The stored declarations that need the types of constructor indices, in
+all the loaded modules, each with the outcome of the rerun of the group in
+which Lean compiled it. The environment is left as it was. -/
+def run : CoreM (NameMap Tracked) := do
+  let env ← getEnv
+  try
+    withAtLeastMaxRecDepth 8192 do
+      let state ← initialState
+      for i in [0:env.header.moduleNames.size] do
+        if isModule env i then setView i state.exported[i]!
+      let act : M Unit := do
+        for i in [0:env.header.moduleNames.size] do
+          rerunModule i
+      let ((), state) ← act.run state
+      return state.table
+  finally
+    setEnv env
+
+end Rerun
+
+end LcnfExport

@@ -29,21 +29,22 @@ import LcnfExport.KnownValues
 import Lean
 
 /-!
-The state of the export of a module and of a run of the exporter, and the
-imports of modules.
+The state of the export of a module and of a run of the exporter, the imports
+of modules, and traversals of the mono code.
 -/
 
 open Lean Compiler LCNF
 
 namespace LcnfExport
 
-/-- The types of the arguments that the code passes for the parameters of a
-join point or of a function, at the jumps or calls recorded so far: for each
-parameter, the type in the mono code and the type in the Lean program. A type
-is `none` if the jumps or calls pass values of different types, or a value
-whose type is not known. A call with fewer arguments than the function has
-parameters leaves the other parameters without types. -/
-abbrev ArgTypes := Array (Option Expr × Option Expr)
+/-- The outcome of the rerun of Lean's mono passes (see Rerun.lean) for a
+stored declaration that needs the types of constructor indices. -/
+inductive Tracked where
+  /-- The stored declaration, with the type of each constructor index in the
+  universe levels of its call of `getObjTagNat`. -/
+  | decl (d : Decl .pure)
+  /-- The rerun does not give the types, for the reason `cause`. -/
+  | refused (cause : String)
 
 structure State where
   fvars : Std.HashMap FVarId Nat := {}
@@ -55,31 +56,16 @@ structure State where
   /-- The types matched on, indexed by scrutinee, recorded from the mono
   code. -/
   casesTypes : Std.HashMap FVarId Name := {}
-  /-- The types of the arguments of `getObjTagNat`, indexed by the variable
-  bound to the result, recorded from the mono code (see `ctorIdxType?`). -/
+  /-- The types whose constructor indices the calls of `getObjTagNat`
+  compute, indexed by the variable bound to the result, recorded from the
+  mono code (see Rerun.lean). -/
   ctorIdxTypes : Std.HashMap FVarId Name := {}
-  /-- The types of the arguments of the jumps to each join point, recorded
-  from the mono code when the types of the Lean program are consulted (see
-  `addArgTypes`). -/
-  jumps : Std.HashMap FVarId ArgTypes := {}
-  /-- The types of the arguments of the calls, in the declarations of the
-  module, of each function that Lean's compiler created for the module, or
-  `none` if they have not been recorded (see `recordCalls`). -/
-  calls : Option (NameMap ArgTypes) := none
-  /-- Whether `collect` records `calls`. -/
-  recordsCalls : Bool := false
-  /-- The functions that map an array whose code is being examined, innermost
-  first (see `isArrayMap` and `mappedArrayType?`). -/
-  mapping : List Name := []
-  /-- In the code of the first function of `mapping`, the type of the element
-  that each call of `Array.uset` stores, indexed by the variable bound to
-  the result of the call. -/
-  stored : Std.HashMap FVarId ArgTypes := {}
-  /-- The type of the elements stored in the arrays that the first function
-  of `mapping` passes to itself, at the calls recorded so far. -/
-  replaced : Option ArgTypes := none
   /-- The inductive types mentioned by the code printed so far. -/
   inductives : NameSet := {}
+  /-- The closed terms of the module that compute a constructor index, each
+  with the types of its indices, or the reason why it has none (see
+  `closedTermTypes`). -/
+  closedTerms : NameMap (Except String (Decl .pure)) := {}
 
 abbrev M := StateRefT State CoreM
 
@@ -91,6 +77,10 @@ structure Shared where
   entry is `none` for a name under which more than one declaration is
   exported. Computed when first needed. -/
   exported : Option (Std.HashMap String (Option Name)) := none
+  /-- The stored declarations of the loaded modules that need the types of
+  constructor indices, each with the outcome of the rerun of Lean's mono
+  passes (see Rerun.lean). Computed when first needed. -/
+  tracked : Option (NameMap Tracked) := none
 
 abbrev ExportM := StateRefT Shared CoreM
 
@@ -121,5 +111,34 @@ def parentName (n : Name) : Name :=
     if view.name.isAnonymous then .anonymous
     else { view with name := view.name.getPrefix }.review
   else n.getPrefix
+
+/-- Applies `f` to the value of every binding in the code. -/
+partial def mapValues (f : LetDecl .pure → LetValue .pure) (c : Code .pure) :
+    Code .pure :=
+  match c with
+  | .let d k => c.updateLet! { d with value := f d } (mapValues f k)
+  | .fun d k _ | .jp d k =>
+    c.updateFun! (d.updateCore d.type d.params (mapValues f d.value))
+      (mapValues f k)
+  | .cases cs =>
+    c.updateAlts! (cs.alts.mapMono fun alt =>
+      alt.updateCode (mapValues f alt.getCode))
+  | c => c
+
+/-- Folds `f` over the bindings in the code. -/
+partial def foldLets (c : Code .pure) (init : σ) (f : σ → LetDecl .pure → σ) :
+    σ :=
+  match c with
+  | .let d k => foldLets k (f init d) f
+  | .fun d k _ | .jp d k => foldLets k (foldLets d.value init f) f
+  | .cases cs =>
+    cs.alts.foldl (fun acc alt => foldLets alt.getCode acc f) init
+  | _ => init
+
+/-- Folds `f` over the bindings in the code of a declaration. -/
+def foldDecl (d : Decl .pure) (init : σ) (f : σ → LetDecl .pure → σ) : σ :=
+  match d.value with
+  | .code c => foldLets c init f
+  | .extern .. => init
 
 end LcnfExport

@@ -143,17 +143,14 @@ def params (ps : Array (Param .impure)) (type : Expr → Expr := id) : M Sexp :=
   return .packed (← ps.mapM fun p =>
     return .list (← binder p.fvarId p.binderName (type p.type)))
 
-/-- Rejects a constructor index whose type is not certain (see
-`ctorIdxType?`). -/
-def lostCtorIdxType : M α :=
-  throwError "cannot compile a constructor index ([T.ctorIdx], which \
-    derived instances also use): Lean's compiled code has lost the type of \
-    the value (lcAny), and the exporter cannot recover it from the \
-    surrounding code, for example when a type parameter of the function \
-    that returned the value is determined only by an instance argument, or \
-    when the value is an element of an array that a function of the library \
-    has mapped. Compute the index in a @[noinline] function whose parameter \
-    has the inductive type, and call that."
+/-- Rejects a use of `getObjTagNat` for which the mono code records no type
+(see `collect`). The rerun gives a type to every call of the function with
+its two arguments, or the declaration is rejected before it is lowered (see
+`withIndexTypes`). -/
+def untypedCtorIdx : M α :=
+  throwError "cannot compile a constructor index: this use of \
+    [getObjTagNat] has no type. Only a call of [getObjTagNat] with its two \
+    arguments, in a declaration that Lean's compiler stored, is given one."
 
 /-- Variables are numbered in the order in which this function encounters
 them, which is not always the order in which they are printed. -/
@@ -165,16 +162,16 @@ partial def code : Code .impure → M Sexp
     let v ←
       match (← get).ctorIdxTypes[d.fvarId]?, d.value with
       | some typeName, .fap _ #[_, .fvar x] _ =>
-        if typeName == ``lcAny then lostCtorIdxType
         -- The tag of a value of a type of the runtime is left to the
-        -- runtime.
+        -- runtime. Lean does not compile the constructor index of such a
+        -- type to `getObjTagNat`, so the program calls the function itself.
         if isRuntimeBuiltinType typeName then pure v
         else
           mention typeName
           pure (.form "ctoridx" #[.name typeName, ← fv x, v])
       -- A value that is not a call with the two arguments of `getObjTagNat`,
       -- such as a partial application, computes the index of no known type.
-      | some _, _ => lostCtorIdxType
+      | some _, _ => untypedCtorIdx
       | none, _ => pure v
     -- A known floating-point number is printed as a literal.
     let v :=
@@ -343,7 +340,7 @@ def decl (isRoot : Bool) (d : Decl .impure) (target : Option Name := none)
     | none, .code c, _ =>
       if d.name != .str ``getObjTagNat "_boxed"
           && hasUntypedTag (← get).ctorIdxTypes c then
-        lostCtorIdxType
+        untypedCtorIdx
       pure (.block #[.atom (if isClosed then "once" else "code")] #[← code c])
     | none, .extern _, some target =>
       let xs ← args (d.params.map fun p => .fvar p.fvarId)

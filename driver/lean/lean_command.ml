@@ -83,8 +83,8 @@ let exporter_modules =
     "LcnfExport.Sexp";
     "LcnfExport.KnownValues";
     "LcnfExport.Basic";
-    "LcnfExport.TypeRecovery";
     "LcnfExport.ClosedTerms";
+    "LcnfExport.Rerun";
     "LcnfExport.Lower";
     "LcnfExport.ToSexp";
     "LcnfExport.InitOrder";

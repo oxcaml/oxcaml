@@ -25,6 +25,7 @@
   under the License.
 -/
 
+import LcnfExport.Basic
 import Lean
 
 /-!
@@ -77,20 +78,41 @@ partial def closedTerms (env : Environment) (c : Code .pure)
     cs.alts.foldl (init := acc) fun acc a => closedTerms env a.getCode acc
   | _ => acc
 
+/-- The code without universe levels. The mono code that Lean stores has
+none. The exporter records the type of a constructor index in those of its
+call (see Rerun.lean). -/
+def withoutLevels (c : Code .pure) : Code .pure :=
+  mapValues (c := c) fun l =>
+    match l.value with
+    | .const n (_ :: _) args _ => .const n [] args
+    | v => v
+
 /-- The closed term that Lean stored for the computation of a binding, if
 its `extractClosed` pass moved that computation out of a declaration when the
 module was compiled. The computation consists of the binding and of those on
 which it depends, as in `ExtractClosed.visitCode.performExtraction`. It is
 looked up in Lean's cache of closed terms, which `exportModule` fills with
-the closed terms stored for the module. -/
-def closedTermOf? (decl : LetDecl .pure) : CompilerM (Option Name) := do
+the closed terms stored for the module. The computation is returned with the
+closed term, since it has the types of the constructor indices, which the
+stored closed term does not have. -/
+def closedTermOf? (decl : LetDecl .pure) :
+    CompilerM (Option (Name × Code .pure)) := do
   let ((), decls) ← (ExtractClosed.extractLetValue decl.value).run #[]
   let decls := decls.reverse.push (.let decl)
   let decls ← decls.mapM Internalize.internalizeCodeDecl |>.run' {}
   let closed := attachCodeDecls decls (.return decls.back!.fvarId)
-  let name? := getClosedTermName? (← getEnv) closed.toExpr
+  let name? := getClosedTermName? (← getEnv) (withoutLevels closed).toExpr
   eraseCode closed
-  return name?
+  return name?.map (·, closed)
+
+/-- The state of `useClosedTerms`. -/
+structure ClosedTermUses where
+  /-- The bindings that `ExtractClosed.visitCode` would move out, but for
+  which no closed term is stored. -/
+  kept : FVarIdSet := {}
+  /-- The closed terms to which the code now refers, each with the
+  computation that it replaces. -/
+  replaced : Array (Name × Code .pure) := #[]
 
 /-- Replaces each computation that Lean's `extractClosed` pass moved out of
 the code, when the module was compiled, by a reference to the closed term
@@ -102,15 +124,16 @@ case throughout a declaration compiled under
 `set_option compiler.extract_closed false`, and for a call of a function
 that Lean compiled together with the declaration.
 
-The state contains the bindings that the function would move out, but for
-which no closed term is stored. Lean left in place every computation that
-uses one that it left in place, so such a computation is not looked up. -/
+Lean left in place every computation that uses one that it left in place, so
+such a computation is not looked up. -/
 partial def useClosedTerms (code : Code .pure) :
-    StateRefT FVarIdSet ExtractClosed.M (Code .pure) := do
+    StateRefT ClosedTermUses ExtractClosed.M (Code .pure) := do
   match code with
   | .let decl k =>
-    let replace (decl : LetDecl .pure) (k : Code .pure) (name : Name) := do
-      let decl ← decl.updateValue (.const name [] #[])
+    let replace (decl : LetDecl .pure) (k : Code .pure)
+        (closed : Name × Code .pure) := do
+      modify fun s => { s with replaced := s.replaced.push closed }
+      let decl ← decl.updateValue (.const closed.1 [] #[])
       return code.updateLet! decl (← useClosedTerms k)
     -- An empty array is moved out. An array with a capacity is not, unless
     -- it is the start of an array literal.
@@ -124,17 +147,17 @@ partial def useClosedTerms (code : Code .pure) :
       | _ => pure none
     if empty?.isNone then
       if let some (last, rest) ← ExtractClosed.searchArrayLiteral decl k then
-        if let some name ← closedTermOf? last then
-          return ← replace last rest name
+        if let some closed ← closedTermOf? last then
+          return ← replace last rest closed
     let wanted ←
       match empty? with
       | some empty => pure empty
       | none => ExtractClosed.shouldExtractLetValue true decl.value
     if wanted then
-      if !decl.value.dependsOn (← get) then
-        if let some name ← closedTermOf? decl then
-          return ← replace decl k name
-      modify (·.insert decl.fvarId)
+      if !decl.value.dependsOn (← get).kept then
+        if let some closed ← closedTermOf? decl then
+          return ← replace decl k closed
+      modify fun s => { s with kept := s.kept.insert decl.fvarId }
     return code.updateLet! decl (← useClosedTerms k)
   | .fun decl k _ | .jp decl k =>
     let decl ← decl.updateValue (← useClosedTerms decl.value)

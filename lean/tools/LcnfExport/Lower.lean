@@ -26,12 +26,13 @@
 -/
 
 import LcnfExport.ClosedTerms
-import LcnfExport.TypeRecovery
+import LcnfExport.Rerun
 import Lean
 
 /-!
 The lowering of a mono declaration by Lean's own `toImpure` and
-`explicitBoxing` passes.
+`explicitBoxing` passes, and the information that the lowered code no longer
+contains, recorded from the mono code.
 -/
 
 open Lean Compiler LCNF
@@ -46,6 +47,133 @@ def isBoxedConstantName (n : Name) : Bool :=
   | .str _ s => s.startsWith "_boxed_const_"
   | _ => false
 
+/-- Records information from the mono code that is no longer present in the
+lowered code: the type of each constructor index (see Rerun.lean), the types
+matched on and the variables whose values are known. `known` contains the
+variables in scope whose values are known. These include a Boolean in the
+branches of a match on it, where Lean uses the variable in place of the
+constant. Returns the value of the code, if known. -/
+partial def collect (known : Std.HashMap FVarId Known) (c : Code .pure) :
+    M (Option Known) := do
+  match c with
+  | .let d k =>
+    if let some typeName := Rerun.indexTypeOf? d.value then
+      modify fun s =>
+        { s with ctorIdxTypes := s.ctorIdxTypes.insert d.fvarId typeName }
+    let known ←
+      match knownValue known (← get).knownConsts d.value with
+      | some v =>
+        modify fun s => { s with known := s.known.insert d.fvarId v }
+        pure (known.insert d.fvarId v)
+      | none => pure known
+    collect known k
+  | .fun d k _ =>
+    discard <| collect known d.value
+    collect known k
+  | .jp d k =>
+    let result ← collect known k
+    discard <| collect known d.value
+    return result
+  | .cases cs =>
+    modify fun s =>
+      { s with casesTypes := s.casesTypes.insert cs.discr cs.typeName }
+    for a in cs.alts do
+      match a with
+      | .alt ctorName _ k _ =>
+        let known :=
+          if ctorName == ``Bool.true then known.insert cs.discr (.bool true)
+          else if ctorName == ``Bool.false then
+            known.insert cs.discr (.bool false)
+          else known
+        discard <| collect known k
+      | .default k | .ctorAlt _ k _ => discard <| collect known k
+    return none
+  | .return x => return known[x]?
+  | _ => return none
+
+/-- The mono declaration `d` with fresh variables, made to refer to the
+closed terms that Lean moved out of it (see `useClosedTerms`), and these
+closed terms, each with the computation that it replaces. The closed terms of
+`main` are left where the stored code of `main` has them, and the code stored
+for a closed term already refers to the closed terms that Lean moved out of
+it. -/
+def useStoredClosedTerms (d : Decl .pure) :
+    CoreM (Decl .pure × Array (Name × Code .pure)) := do
+  let env ← getEnv
+  let extract : CompilerM (Decl .pure × Array (Name × Code .pure)) := do
+    -- The declaration was loaded with the variable identifiers with which it
+    -- was compiled, and those created by the passes below could clash with
+    -- them.
+    let d ← d.internalize
+    if isClosedTerm env d.name then return (d, #[])
+    -- `main` runs once, so a closed term of `main` is computed once wherever
+    -- it stands. Moving it out would only keep its value alive until the
+    -- program ends, and some programs build large values there, which the
+    -- collector would then traverse at each major collection.
+    if d.name == `main then return (d, #[])
+    -- Only `d` itself is known of the declarations that Lean compiled
+    -- together, which `ExtractClosed.shouldExtractLetValue` takes into
+    -- account. The closed terms stored for the module determine the rest.
+    let context := { baseName := d.name, sccDecls := #[d] }
+    let (value, uses) ← (d.value.mapCodeM useClosedTerms).run {}
+      |>.run context |>.run' {}
+    -- As `Decl.extractClosed` does.
+    if uses.replaced.isEmpty then return (d, #[])
+    return (← Decl.elimDeadVars { d with value }, uses.replaced)
+  extract.run (phase := .mono)
+
+/-- The closed term `name` with the types of the constructor indices of
+`computation`, which it replaces in a declaration (see `closedTermOf?`), if
+the computation has such an index. -/
+def closedTermUse (name : Name) (computation : Code .pure) :
+    CoreM (Option (Except String (Decl .pure))) := do
+  let hasIndex := foldLets computation false fun found l =>
+    found || Rerun.isIndex l.value
+  if !hasIndex then return none
+  let some stored ← getMonoDecl? name
+    | return some (.error s!"the closed term {name} has no code")
+  let matching :=
+    Rerun.matchDecl (fun _ => false) { stored with value := .code computation }
+      stored
+  let known := matching.filter fun matching =>
+    matching.types.toList.all fun (_, us) =>
+      (Rerun.indexType us matches .known _)
+  return some <|
+    match known with
+    | some matching => .ok (Rerun.withTypes matching.types stored)
+    | none =>
+      .error s!"the closed term {name} replaces a computation whose \
+        constructor indices have no types"
+
+/-- The closed terms of a module that compute a constructor index, each with
+the types of its indices. `decls` are the other declarations of the module,
+with the types of their own indices. A closed term replaces a computation in
+each declaration that refers to it, and the types of its indices are those
+of that computation. They must be the same in every such declaration, since
+Lean uses one closed term for all the computations that have the same mono
+code. Otherwise the closed term has no types, and the reason is returned.
+Lean's cache of closed terms must contain those of the module (see
+`exportModule`). -/
+def closedTermTypes (decls : Array (Decl .pure)) :
+    CoreM (NameMap (Except String (Decl .pure))) := do
+  let mut types : NameMap (Except String (Decl .pure)) := {}
+  for d in decls do
+    if !Rerun.hasIndex d then continue
+    let (_, replaced) ← useStoredClosedTerms d
+    for (name, computation) in replaced do
+      let some use ← closedTermUse name computation | continue
+      let same :=
+        match types.find? name, use with
+        | none, _ => true
+        | some (.ok earlier), .ok here => earlier == here
+        | _, _ => false
+      types := types.insert name <|
+        if same then use
+        else .error s!"Lean shares the closed term {name} between two \
+          computations that take the constructor index of two different \
+          types"
+  return types
+
 /-- Lowers one mono declaration, possibly producing auxiliary declarations as
 well. Also returns the names of those returned declarations that are
 constants without effects, which are only computed if they are used. These
@@ -58,40 +186,27 @@ declarations added by `explicitBoxing` whose names start with
 mistaken for a boxed constant.
 
 The declaration is made to refer to the closed terms that Lean moved out of
-it (see `useClosedTerms`). These are declarations of the module, which are
-lowered separately. The closed terms of `main` are the exception, and are
-left where the stored code of `main` has them. -/
+it (see `useStoredClosedTerms`). These are declarations of the module, which
+are lowered separately. A closed term that computes a constructor index must
+have the types that the computation gives its indices (see
+`closedTermTypes`). -/
 def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
   let env ← getEnv
   let isClosed := isClosedTerm env d.name
-  let extract : CompilerM (Decl .pure) := do
-    -- The declaration was loaded with the variable identifiers with which it
-    -- was compiled, and those created by the passes below could clash with
-    -- them.
-    let d ← d.internalize
-    -- The code stored for a closed term already refers to the closed terms
-    -- that Lean moved out of it.
-    if isClosed then return d
-    -- `main` runs once, so a closed term of `main` is computed once wherever
-    -- it stands. Moving it out would only keep its value alive until the
-    -- program ends, and some programs build large values there, which the
-    -- collector would then traverse at each major collection.
-    if d.name == `main then return d
-    -- Only `d` itself is known of the declarations that Lean compiled
-    -- together, which `ExtractClosed.shouldExtractLetValue` takes into
-    -- account. The closed terms stored for the module determine the rest.
-    let context := { baseName := d.name, sccDecls := #[d] }
-    let value ← (d.value.mapCodeM useClosedTerms).run' {} |>.run context
-      |>.run' {}
-    let moved :=
-      match value with
-      | .code c => !(closedTerms env c).isEmpty
-      | .extern .. => false
-    -- As `Decl.extractClosed` does.
-    if moved then Decl.elimDeadVars { d with value } else return d
-  let d ← extract.run (phase := .mono)
+  let (d, replaced) ← useStoredClosedTerms d
+  for (name, computation) in replaced do
+    let some use ← closedTermUse name computation | continue
+    match (← get).closedTerms.find? name, use with
+    | some (.ok expected), .ok here =>
+      if expected != here then
+        throwError "the closed term {name} computes the constructor index \
+          of another type than the computation that it replaces"
+    | some (.error cause), _ | _, .error cause => throwError cause
+    | none, _ =>
+      throwError "the closed term {name} computes a constructor index whose \
+        type is not known"
   if let .code c := d.value then
-    let result ← collectDecl d c
+    let result ← collect {} c
     if let (some v, true) := (result, d.params.isEmpty) then
       modify fun s => { s with knownConsts := s.knownConsts.insert d.name v }
   let act : CompilerM (Array (Decl .impure) × NameSet) := do

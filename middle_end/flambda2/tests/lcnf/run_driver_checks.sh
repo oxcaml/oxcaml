@@ -3678,31 +3678,59 @@ check_failed_elaboration() {
     "${ocamlopt[@]}" "${link_flags[@]}" Flip.cmx -o flip.exe
 }
 
-# A constructor index whose type the exporter cannot recover is rejected,
-# with a message that names the declaration and explains how to avoid the
-# problem. The type is first a type parameter determined only by an instance
-# argument, then a type that depends on a variable, then a type computed
-# from a constant in a parameter of a lambda that Lean does not inline. In
-# the last program, Lean creates one function for two lambdas with the same
-# code, which receives values of two types.
-check_lost_ctoridx_type() {
-  cat > Lostindex.lean <<'END'
-inductive Mixed where | none | one (n : Nat) | some
-class Source (α : Type) where get : Nat → α
-instance : Source Mixed := ⟨fun n => .one n⟩
-@[noinline, nospecialize] def fetch {α : Type} [Source α] (n : Nat) : α :=
-  Source.get n
-@[noinline] def idx (n : Nat) : Nat := (fetch (α := Mixed) n).ctorIdx
+# A constructor index is rejected where the rerun of Lean's mono passes gives
+# it no type (see lean/tools/LcnfExport/Rerun.lean). The cases are an index
+# at a type that is not an inductive type, an index of a value that the
+# program cast from another inductive type, and code that Lean compiled once
+# for the indices of two types: two alternatives of a match, two alternatives
+# after which a parameter is no longer used, and two lambdas that Lean lifts
+# to one function. If a later Lean no longer keeps the indices of two types
+# apart in the rerun, the last three programs compile.
+check_untyped_ctoridx() {
+  cat > Indexvariable.lean <<'END'
+unsafe def tagOf {α : Type} (x : α) : Nat := getObjTagNat x
 END
-  fails_with "declaration idx: cannot compile a constructor index" \
-    "${ocamlopt[@]}" "${flags[@]}" -c Lostindex.lean
-  local hint="@[noinline] function whose parameter has the inductive type"
-  if ! grep -q -F "$hint" "$check.$logs.failure.log"; then
-    echo "  $check: the message suggests no workaround; see" \
+  fails_with "declaration tagOf._redArg: cannot compile a constructor index" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Indexvariable.lean
+  if ! grep -q -F "at a type that is not an inductive type" \
+      "$check.$logs.failure.log"; then
+    echo "  $check: the message does not give the cause; see" \
       "$PWD/$check.$logs.failure.log"
     return 1
   fi
-  cat > Lostvariable.lean <<'END'
+  cat > Indexcast.lean <<'END'
+inductive Mixed where | none | one (n : Nat) | some
+inductive Flag where | off | on
+unsafe def asFlagImpl (m : Mixed) : Flag := unsafeCast m
+@[implemented_by asFlagImpl] def asFlag (_ : Mixed) : Flag := .off
+@[noinline] def idx (m : Mixed) : Nat := (asFlag m).ctorIdx
+END
+  fails_with "of a value of type Mixed as that of a value of type Flag" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Indexcast.lean
+  cat > Indexdependent.lean <<'END'
+inductive Mixed where | none | one (n : Nat) | some
+inductive Flag where | off | on
+inductive Tag where | mixed | flag
+def Tag.type : Tag → Type
+  | .mixed => Mixed
+  | .flag => Flag
+structure Dyn where
+  tag : Tag
+  val : tag.type
+@[noinline] def idx (d : Dyn) : Nat :=
+  match d with
+  | ⟨.mixed, v⟩ => Mixed.ctorIdx v
+  | ⟨.flag, v⟩ => Flag.ctorIdx v
+END
+  fails_with "declaration idx: cannot compile a constructor index" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Indexdependent.lean
+  if ! grep -q -F "Lean compiled one body for two types" \
+      "$check.$logs.failure.log"; then
+    echo "  $check: the message does not give the cause; see" \
+      "$PWD/$check.$logs.failure.log"
+    return 1
+  fi
+  cat > Indexvariant.lean <<'END'
 inductive Mixed where | none | one (n : Nat) | some
 inductive Flag where | off | on
 def Kind : Bool → Type
@@ -3713,22 +3741,9 @@ def idx (b : Bool) (x : Kind b) : Nat :=
   | true, m => Mixed.ctorIdx m
   | false, f => Flag.ctorIdx f
 END
-  fails_with "declaration idx: cannot compile a constructor index" \
-    "${ocamlopt[@]}" "${flags[@]}" -c Lostvariable.lean
-  cat > Lostlambda.lean <<'END'
-inductive Mixed where | none | one (n : Nat) | some
-structure Proto where Out : Type
-def mixed : Proto := ⟨Mixed⟩
-structure Step (P : Proto) where
-  n : Nat
-  out : P.Out
-@[noinline] def apply (f : Step mixed → Nat) (s : Step mixed) : Nat := f s
-def idx (s : Step mixed) (k : Nat) : Nat :=
-  apply (fun t => let m : Mixed := t.out; m.ctorIdx + k) s
-END
-  fails_with "declaration idx._lam_0: cannot compile a constructor index" \
-    "${ocamlopt[@]}" "${flags[@]}" -c Lostlambda.lean
-  cat > Lostshared.lean <<'END'
+  fails_with "Lean compiled one body for two types" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Indexvariant.lean
+  cat > Indexshared.lean <<'END'
 inductive Mixed where | none | one (n : Nat) | some
 inductive Flag where | off | on
 @[noinline] def apply (f : Nat → Nat) : Nat := f 1
@@ -3741,60 +3756,77 @@ def flagIdx (x : Nat × Flag) : Nat :=
   | 0 => 0
   | n + 1 => apply fun k => x.2.ctorIdx + n + k
 END
-  fails_with "_lam_0: cannot compile a constructor index" \
-    "${ocamlopt[@]}" "${flags[@]}" -c Lostshared.lean
-  # The function of the library that maps an array stores the elements at
-  # another type, and the type of the elements of the array that the first
-  # call returns in an option is not known.
-  cat > Lostcast.lean <<'END'
-inductive Mixed where | none | one (n : Nat) | some
-def next : Mixed → Option Mixed
-  | .none => some (.one 1)
-  | .one _ => some .some
-  | .some => none
-def idx (xs : Array Mixed) : Array Nat :=
-  match xs.mapM next with
-  | some ys => ys.map (·.ctorIdx)
-  | none => #[]
-END
-  fails_with "spec_1: cannot compile a constructor index" \
-    "${ocamlopt[@]}" "${flags[@]}" -c Lostcast.lean
-  # The array that is mapped is the result of a function that Lean
-  # specialised, which has no type in the Lean program.
-  cat > Lostfilter.lean <<'END'
-inductive Mixed where | none | one (n : Nat) | some
-def idx (xs : Array Mixed) : Array Nat :=
-  (xs.filter fun m => m.ctorIdx != 0).map (·.ctorIdx)
-END
-  fails_with "spec_0: cannot compile a constructor index" \
-    "${ocamlopt[@]}" "${flags[@]}" -c Lostfilter.lean
-  # The type parameter of the function is determined only by a proof.
-  cat > Lostproof.lean <<'END'
-inductive Mixed where | none | one (n : Nat) | some
-@[noinline] def castTo {α β : Type} (h : α = β) (x : α) : β := h ▸ x
-@[noinline] def idx (m : Mixed) : Nat := (castTo (β := Mixed) rfl m).ctorIdx
-END
-  fails_with "declaration idx: cannot compile a constructor index" \
-    "${ocamlopt[@]}" "${flags[@]}" -c Lostproof.lean
+  fails_with "Lean compiled one body for two types" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Indexshared.lean
 }
 
-# When the type is lost in a function of Lean's library that Lean specialised
-# for a declaration of the program, the message gives the position of that
-# declaration, which the user can change.
-check_lost_ctoridx_position() {
-  cat > Lostplace.lean <<'END'
+# When a constructor index is rejected in a function of Lean's library that
+# Lean specialised for a declaration of the program, the message gives the
+# position of that declaration, which the user can change.
+check_untyped_ctoridx_position() {
+  cat > Indexplace.lean <<'END'
 inductive Mixed where | none | one (n : Nat) | some
-class Source (α : Type) where get : Nat → α
-instance : Source Mixed := ⟨fun n => .one n⟩
-@[noinline, nospecialize] def fetch {α : Type} [Source α] (n : Nat) : α :=
-  Source.get n
 
-def indices (ns : List Nat) : List Nat :=
-  ns.map fun n => (fetch (α := Mixed) n).ctorIdx
+unsafe def tags {α : Type} (xs : List α) : List Nat :=
+  xs.map fun x => getObjTagNat x
 END
-  fails_with "Lostplace.lean:7:0: module Lostplace, declaration \
-List.mapTR.loop._at_.indices.spec_0: cannot compile a constructor index" \
-    "${ocamlopt[@]}" "${flags[@]}" -c Lostplace.lean
+  fails_with "Indexplace.lean:3:0: module Indexplace, declaration \
+List.mapTR.loop._at_.tags.spec_0._redArg: cannot compile a constructor index" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Indexplace.lean
+}
+
+# Every constructor index of Lean's libraries gets its type from the rerun of
+# Lean's mono passes. This is the check to look at first when the pinned
+# Lean changes: a pass that has changed gives declarations that the rerun no
+# longer reproduces, and the exporter prints each of them with the cause.
+check_index_types_of_libraries() {
+  local export
+  echo 'def indexProbe : Nat := 1' > Indexprobe.lean
+  # This compiles the modules of the exporter into the Lean directory.
+  compile -c Indexprobe.lean
+  export=$("${ocamlopt[@]}" -where)/lean_export
+  succeeds_with "declarations refused: 0" \
+    env LEAN_PATH=../_lean "$lean" --run "$export/LcnfExport.lean" \
+    --check-index-types Init Std Lean
+}
+
+# The rerun gives the same types whatever the kind of the module: a module of
+# Lean's module system, with a private declaration; a module that imports it
+# with import all; a file outside the module system that imports both, with
+# a function that Lean inlines into its importer; and that importer.
+check_index_types_in_modules() {
+  cat > Indexmod.lean <<'END'
+module
+public inductive Mixed where | none | one (n : Nat) | some
+public def Mixed.index (m : Mixed) : Nat := m.ctorIdx
+def hidden (x : Nat × Mixed) : Nat := x.2.ctorIdx + 10
+public def viaHidden (m : Mixed) : Nat := hidden (0, m)
+END
+  cat > Indexmodall.lean <<'END'
+module
+import all Indexmod
+public import Indexmod
+public def both (m : Mixed) : Nat :=
+  m.index + 100 * hidden (1, m) + 10000 * m.ctorIdx
+END
+  cat > Indexuser.lean <<'END'
+import Indexmodall
+@[inline] def firstIndex (x : Option Mixed) : Nat := (x.getD .some).ctorIdx
+def userIndex (m : Mixed) : Nat := m.ctorIdx + viaHidden m
+END
+  cat > Indexmain.lean <<'END'
+import Indexuser
+@[noinline] def all (m : Mixed) : List Nat :=
+  [m.index, viaHidden m, both m, firstIndex (some m), firstIndex none,
+   userIndex m]
+def main : IO Unit :=
+  IO.println ([Mixed.none, .one 1, .some].map all)
+END
+  compile -c Indexmod.lean Indexmodall.lean Indexuser.lean
+  link Indexmod.cmx Indexmodall.cmx Indexuser.cmx Indexmain.lean \
+    -o indexmods.exe
+  runs indexmods.exe 0 "[[0, 10, 1000, 0, 2, 10], [1, 11, 11101, 1, 2, 12], \
+[2, 12, 21202, 2, 2, 14]]\n"
 }
 
 # Handles sent through promises that have been resolved and dropped are
@@ -4207,10 +4239,11 @@ checks=(
   macro_initialisers meta_imports runtime_exports unit_names
   export_runs_nothing module_files lookalike_interface missing_record
   library_duplicates undeclared_companions search_scope
-  outputs_outside_library unit_versions failed_elaboration lost_ctoridx_type
+  outputs_outside_library unit_versions failed_elaboration untyped_ctoridx
   handles_sent_through_promises quick_start lookalike_units search_path_limits
   lean_deps_spaces wide_constructors module_names names_of_lean_modules
-  lost_ctoridx_position type_variables distinct_names
+  untyped_ctoridx_position index_types_of_libraries index_types_in_modules
+  type_variables distinct_names
   primitives_of_earlier_files main_not_last value_parameters
   types_with_invariants proof_parameters small_unboxed_fields
   library_units_kept files_beside_outputs for_pack quoted_module_in_archive

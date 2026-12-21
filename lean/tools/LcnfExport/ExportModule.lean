@@ -195,6 +195,52 @@ def printClosedTerms (h : IO.FS.Handle) (names : Array Name)
       else stack := stack ++ earlier
   return (pending, deps)
 
+/-- Makes Lean's cache of closed terms, which is indexed by their code,
+contain exactly the closed terms among the declarations `names` of a module.
+Returns these closed terms. -/
+def cacheClosedTerms (names : Array Name) : CoreM (Array Name) := do
+  let env ← getEnv
+  modifyEnv fun env => closedTermCacheExt.setState env {}
+  let mut closed := #[]
+  for n in names do
+    if isClosedTerm env n then
+      if let some { value := .code c, .. } ← getMonoDecl? n then
+        modifyEnv (cacheClosedTermName · c.toExpr n)
+        closed := closed.push n
+  return closed
+
+/-- The stored declarations of the loaded modules that need the types of
+constructor indices, each with the outcome of the rerun (see `Rerun.run`). -/
+def trackedDecls : ExportM (NameMap Tracked) := do
+  if let some table := (← get).tracked then return table
+  let table ← Rerun.run
+  modify fun s => { s with tracked := some table }
+  return table
+
+/-- The message for a declaration whose constructor indices have no types,
+for the reason `cause`. -/
+def noIndexTypes (cause : String) : CoreM α :=
+  throwError "cannot compile a constructor index ([T.ctorIdx], which \
+    derived instances also use): Lean's compiled code does not name the \
+    type, and the exporter cannot take it from a rerun of Lean's compiler: \
+    {cause}"
+
+/-- The stored declaration `d` with the types of its constructor indices
+(see `Tracked`), if it needs them. `closedTerms` contains the closed terms of
+the module. -/
+def withIndexTypes (table : NameMap Tracked)
+    (closedTerms : NameMap (Except String (Decl .pure))) (d : Decl .pure) :
+    CoreM (Decl .pure) := do
+  if isClosedTerm (← getEnv) d.name then
+    match closedTerms.find? d.name with
+    | some (.ok tracked) => return tracked
+    | some (.error cause) => noIndexTypes cause
+    | none => return d
+  match table.find? d.name with
+  | some (.decl tracked) => return tracked
+  | some (.refused cause) => noIndexTypes cause
+  | none => return d
+
 /-- Exports one module. Returns the modules on which its unit depends: first
 those to be initialised before it (see `initImports`), in that order, then the
 others to which it refers. -/
@@ -238,13 +284,27 @@ def exportModule (modName : Name) (out : System.FilePath) :
   -- that contains the same computation refer to the closed term of `main`.
   -- Such a closed term is lowered when a declaration that refers to it has
   -- been visited. The other closed terms of `main` are not exported.
-  modifyEnv fun env => closedTermCacheExt.setState env {}
-  let mut closed := #[]
-  for n in all do
-    if isClosedTerm env n then
-      if let some { value := .code c, .. } ← getMonoDecl? n then
-        modifyEnv (cacheClosedTermName · c.toExpr n)
-        if n.getPrefix != `main then closed := closed.push n
+  let mut closed := (← cacheClosedTerms all).filter (·.getPrefix != `main)
+  -- The types of the constructor indices. The rerun that gives them is
+  -- only needed for a module that computes such an index, or that refers to
+  -- a lifted function that may compute one: one of the module that does, or
+  -- any one of another module.
+  let stored ← all.filterMapM fun n => getMonoDecl? n
+  let foreign : NameSet := stored.foldl (init := {}) fun foreign d =>
+    foldDecl d foreign fun foreign l =>
+      match l.value with
+      | .const n .. =>
+        if Rerun.isLifted env n && env.getModuleIdxFor? n != some modIdx then
+          foreign.insert n
+        else foreign
+      | _ => foreign
+  let (needed, _) := Rerun.needingTypes env foreign stored
+  let table ← if needed.isEmpty then pure {} else trackedDecls
+  let closedTypes ← closedTermTypes <|
+    stored.filterMap fun d =>
+      match table.find? d.name with
+      | some (.decl tracked) => some tracked
+      | _ => none
   let mut pending : PendingClosedTerms := {}
   let mut vals := #[]
   let mut entry : Option String := none
@@ -253,7 +313,6 @@ def exportModule (modName : Name) (out : System.FilePath) :
   let mut used : NameSet := {}
   let mut inductives : NameSet := {}
   let mut knownConsts : NameMap Known := {}
-  let mut calls : Option (NameMap ArgTypes) := none
   let mut imported : Option (Std.HashSet Nat) := none
   while !closed.isEmpty || !todo.isEmpty || !pending.isEmpty do
     if closed.isEmpty && todo.isEmpty then
@@ -283,8 +342,9 @@ def exportModule (modName : Name) (out : System.FilePath) :
     done := done.insert n
     match d? with
     | some d =>
-      let ((ds, once), state) ← inDecl modName d.name <|
-        (lower d).run { inductives, knownConsts, calls }
+      let ((ds, once), state) ← inDecl modName d.name <| do
+        let d ← withIndexTypes table closedTypes d
+        (lower d).run { inductives, knownConsts, closedTerms := closedTypes }
       let mut state := state
       let mut text := ""
       let mut refs := #[]
@@ -321,7 +381,6 @@ def exportModule (modName : Name) (out : System.FilePath) :
         todo := todo ++ earlier ++ refs
       inductives := state.inductives
       knownConsts := state.knownConsts
-      calls := state.calls
     | none => h.putStr (Sexp.form "missing" #[.name n]).render
   -- An action is presented as a constant holding its (unit) result.
   for n in actions do
@@ -348,6 +407,62 @@ def exportModule (modName : Name) (out : System.FilePath) :
   let first := (← initImports modIdx).map fun idx =>
     env.header.moduleNames[idx]!
   return first ++ used.toArray.filter (!first.contains ·)
+
+/-- Checks that the rerun of Lean's mono passes gives a type to every
+constructor index of the loaded modules (see Rerun.lean), without exporting
+anything. Prints the declarations for which it does not, each with the cause,
+then the numbers of declarations that need types and of indices. With
+`verbose`, also prints the types found for each declaration. Returns whether
+every index has a type. -/
+def checkIndexTypes (verbose : Bool) : ExportM Bool := do
+  let env ← getEnv
+  let table ← trackedDecls
+  let mut decls := 0
+  let mut indices := 0
+  let mut refused := 0
+  let names := env.header.moduleNames
+  for modName in names, modIdx in [0:names.size] do
+    let names := (monoExt.getModuleIREntries env modIdx
+      ++ monoExt.getModuleEntries env modIdx).map (·.name)
+    let stored ← names.filterMapM fun n => getMonoDecl? n
+    let tracked := stored.filterMap fun d =>
+      match table.find? d.name with
+      | some (.decl tracked) => some tracked
+      | _ => none
+    if !stored.any Rerun.hasIndex && tracked.isEmpty then continue
+    discard <| cacheClosedTerms names
+    let closedTerms ← closedTermTypes tracked
+    let mut seen : NameSet := {}
+    for d in stored do
+      if seen.contains d.name then continue
+      seen := seen.insert d.name
+      let outcome :=
+        if isClosedTerm env d.name then
+          (closedTerms.find? d.name).map fun
+            | .ok tracked => Tracked.decl tracked
+            | .error cause => Tracked.refused cause
+        else table.find? d.name
+      match outcome with
+      | some (.decl tracked) =>
+        let types := foldDecl tracked #[] fun types l =>
+          match Rerun.indexTypeOf? l.value with
+          | some typeName => types.push typeName
+          | none => types
+        if types.isEmpty then continue
+        decls := decls + 1
+        indices := indices + types.size
+        if verbose then IO.println s!"{modName}: {d.name}: {types}"
+      | some (.refused cause) =>
+        refused := refused + 1
+        IO.println s!"REFUSED {modName}: {d.name}: {cause}"
+      | none =>
+        if Rerun.hasIndex d then
+          refused := refused + 1
+          IO.println s!"REFUSED {modName}: {d.name}: the declaration \
+            computes a constructor index that no declaration uses"
+  IO.println s!"declarations with a constructor index: {decls}; \
+    constructor indices: {indices}; declarations refused: {refused}"
+  return refused == 0
 
 /-- Writes the modules returned by `exportModule`, one to a line. -/
 def writeDeps (file : System.FilePath) (used : Array Name) : IO Unit :=
