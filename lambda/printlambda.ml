@@ -18,7 +18,24 @@ open Asttypes
 open Primitive
 open Lambda
 
-let unboxed_integer_suffix = function
+let unboxed_integer = function
+  | Untagged_int8 -> "unboxed_int8"
+  | Untagged_int16 -> "unboxed_int16"
+  | Untagged_int -> "unboxed_int"
+  | Unboxed_nativeint -> "unboxed_nativeint"
+  | Unboxed_int32 -> "unboxed_int32"
+  | Unboxed_int64 -> "unboxed_int64"
+
+let unboxed_float = function
+  | Unboxed_float64 -> "unboxed_float64"
+  | Unboxed_float32 -> "unboxed_float32"
+
+let unboxed_vector = function
+  | Unboxed_vec128 -> "unboxed_vec128"
+  | Unboxed_vec256 -> "unboxed_vec256"
+  | Unboxed_vec512 -> "unboxed_vec512"
+
+let unboxed_integer_layout = function
   | Untagged_int8 -> "bits8"
   | Untagged_int16 -> "bits16"
   | Untagged_int -> "untagged_immediate"
@@ -26,24 +43,14 @@ let unboxed_integer_suffix = function
   | Unboxed_int32 -> "bits32"
   | Unboxed_int64 -> "bits64"
 
-let unboxed_float_suffix = function
+let unboxed_float_layout = function
   | Unboxed_float64 -> "float64"
   | Unboxed_float32 -> "float32"
 
-let unboxed_vector_suffix = function
+let unboxed_vector_layout = function
   | Unboxed_vec128 -> "vec128"
   | Unboxed_vec256 -> "vec256"
   | Unboxed_vec512 -> "vec512"
-
-(* Uses in most contexts get the "unboxed_" prefix *)
-let unboxed_integer ui = "unboxed_" ^ unboxed_integer_suffix ui
-let unboxed_float uf = "unboxed_" ^ unboxed_float_suffix uf
-let unboxed_vector uv = "unboxed_" ^ unboxed_vector_suffix uv
-
-(* As a layout it's just the name *)
-let unboxed_integer_layout = unboxed_integer_suffix
-let unboxed_float_layout = unboxed_float_suffix
-let unboxed_vector_layout = unboxed_vector_suffix
 
 let boxed_integer = function
   | Boxed_nativeint -> "nativeint"
@@ -169,29 +176,26 @@ let locality_mode ppf = function
   | Alloc_heap -> fprintf ppf "heap"
   | Alloc_local -> fprintf ppf "local"
 
-let rec constructor_shape print_value_kind ppf shape =
+let rec constructor_shape ppf shape =
   match shape with
   | Constructor_shape_undetermined -> fprintf ppf "?"
   | Constructor_shape_uniform fields ->
      Format.pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",@ ")
-       print_value_kind ppf fields
+       value_kind ppf fields
   | Constructor_shape_mixed shape->
     fprintf ppf "@[<hov 1>%a@]"
       (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",@,") layout)
       shape
 
-and tag_and_constructor_shape print_value_kind ppf (tag, shape) =
-  fprintf ppf "@[<hov 1>[%d:@ %a]@]"
-    tag
-    (constructor_shape print_value_kind)
-    shape
+and tag_and_constructor_shape ppf (tag, shape) =
+  fprintf ppf "@[<hov 1>[%d:@ %a]@]" tag constructor_shape shape
 
-and variant_kind print_value_kind ppf ~consts ~non_consts =
+and variant_kind ppf ~consts ~non_consts =
   fprintf ppf "@[<hov 1>(consts (%a))@ (non_consts (%a))@]"
     (Format.pp_print_list ~pp_sep:Format.pp_print_space Format.pp_print_int)
     consts
     (Format.pp_print_list ~pp_sep:Format.pp_print_space
-      (tag_and_constructor_shape print_value_kind))
+      tag_and_constructor_shape)
     non_consts
 
 and or_null_suffix ppf nullable =
@@ -209,7 +213,7 @@ and raw_value_kind ppf rk =
   | Pboxedvectorval bv -> fprintf ppf "%s" (boxed_vector bv)
   | Pboxedmaskval -> fprintf ppf "mask"
   | Pvariant { consts; non_consts; } ->
-    variant_kind value_kind ppf ~consts ~non_consts
+    variant_kind ppf ~consts ~non_consts
 
 and value_kind ppf vk =
   match vk with
@@ -284,7 +288,7 @@ let return_kind ppf (mode, kind) =
       fprintf ppf ": %smask%s@ " smode or_null_suffix
     | Pvariant { consts; non_consts; } ->
       fprintf ppf ": %a@ "
-        (fun ppf () -> variant_kind value_kind ppf ~consts ~non_consts) ()
+        (fun ppf () -> variant_kind ppf ~consts ~non_consts) ()
   end
   | Punboxed_float bf -> fprintf ppf ": %s@ " (unboxed_float bf)
   | Punboxed_or_untagged_integer bi -> fprintf ppf ": %s@ " (unboxed_integer bi)
