@@ -185,6 +185,21 @@ test_modules() {
   echo "$modules" | sed 's/\.lean$//'
 }
 
+# expected_file TEST STREAM
+# Prints the name of the file of this directory that contains the expected
+# output of TEST on STREAM (stdout or stderr), if there is one: the one for
+# this system if it exists, and otherwise the one for every system.
+expected_file() {
+  local here name
+  here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+  for name in "$1.$2.expected-$(uname -s)" "$1.$2.expected"; do
+    if [ -f "$here/$name" ]; then
+      echo "$name"
+      return 0
+    fi
+  done
+}
+
 # normalise_stderr TEST FILE
 # Prints FILE, the standard error of the program of test TEST, in the form
 # used for comparison. The frames of a backtrace differ between the Lean
