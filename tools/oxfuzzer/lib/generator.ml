@@ -2118,6 +2118,11 @@ and gen_fun_body (st : State.t) (env : Env.t) depth =
                   upper_bound = max initial_value bound_value
                 }
             in
+            let kind : Statement.loop_kind =
+              if for_loop
+              then For (if scale > 0 then Asttypes.Downto else Asttypes.Upto)
+              else While { stride = -scale }
+            in
             let _, inner = gen_fun_body st loop_env (depth + 1) in
             continue env
               (Statement.Bounded_loop
@@ -2126,8 +2131,7 @@ and gen_fun_body (st : State.t) (env : Env.t) depth =
                    bound =
                      Expr.Const
                        { number = Number.Int bound_value; unboxed = false };
-                   stride = -scale;
-                   for_loop;
+                   kind;
                    body = inner
                  }))
       in

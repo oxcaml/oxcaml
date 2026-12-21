@@ -455,6 +455,10 @@ module Place : sig
 end
 
 module Statement : sig
+  type loop_kind =
+    | For of Asttypes.direction_flag
+    | While of { stride : int }
+
   type t =
     | Assign of Place.t * Expr.t
     | Seq of t list
@@ -464,8 +468,7 @@ module Statement : sig
         { var : Name.t;
           init : Expr.t;
           bound : Expr.t;
-          stride : int;
-          for_loop : bool;
+          kind : loop_kind;
           body : t
         }
     | Raise of Expr.raise
