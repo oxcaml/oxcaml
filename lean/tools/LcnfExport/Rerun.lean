@@ -343,12 +343,16 @@ inductive IndexType where
   /-- The index is that of `typeName`, and the base code gave the value the
   inductive type `valueType`. -/
   | cast (typeName valueType : Name)
+  /-- The constant is not applied to a value: the program uses the function
+  itself, or applies it to its type argument only. -/
+  | function
   /-- The call is not tracked. -/
   | unknown
 
 def indexType : List Level → IndexType
   | [.param typeName] => .known typeName
   | [.param typeName, .param valueType] => .cast typeName valueType
+  | [.zero] => .function
   | _ => .unknown
 
 /-- The type whose constructor index a call computes, if the call is tracked
@@ -986,7 +990,11 @@ def rerunGroup (group : Array (Decl .pure)) (tracked := true) :
       -- never those of the program, whose universe parameters may be named
       -- as types are.
       | .const ``getObjTagNat _ args _ =>
-        l.updateValue (.const ``getObjTagNat (types[l.fvarId]?.getD []) args)
+        -- A constant without both arguments is marked as such, for the
+        -- message.
+        let untracked := if args.size == 2 then [] else [.zero]
+        l.updateValue
+          (.const ``getObjTagNat (types[l.fvarId]?.getD untracked) args)
       | _ => pure l
     let d := { d with value }
     d.saveMono
@@ -1027,6 +1035,9 @@ partial def reproduce (lifted stored : NameMap (Decl .pure))
       throw s!"{s.name} takes the constructor index of a value of type \
         {valueType} as that of a value of type {typeName}, which the \
         constructors of {valueType} cannot give"
+    | .function =>
+      throw s!"{s.name} uses getObjTagNat as a function, without the value \
+        whose constructor index it computes, so the index has no type"
     | .unknown =>
       throw s!"{s.name} takes a constructor index (getObjTagNat) at a type \
         that is not an inductive type"

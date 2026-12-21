@@ -933,6 +933,9 @@ annotation.
     function: the two pieces of code then differ.
   - "at a type that is not an inductive type": the program calls
     `getObjTagNat` itself, at a type variable.
+  - "uses getObjTagNat as a function": the program passes `getObjTagNat`
+    itself to another function, as in `apply getObjTagNat x`. Write the
+    call with its value, as in `apply (fun x => getObjTagNat x) x`.
   - "takes the constructor index of a value of type P as that of a value
     of type Q": the program has cast the value from one inductive type to
     another.
