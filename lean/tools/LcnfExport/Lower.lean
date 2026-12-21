@@ -302,17 +302,23 @@ def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
     -- Callers decide whether to use the `_boxed` version of a declaration from
     -- its stored signature, which records borrowed parameters. The
     -- declaration is made to agree with that signature, so that the same
-    -- boxed versions are generated here.
+    -- boxed versions are generated here. The signature must otherwise be
+    -- that of the lowered declaration. A difference is an error, since
+    -- nothing here could choose between the two.
     let ds ← ds.mapM fun (d : Decl .impure) => do
-      match ← getImpureSignature? d.name with
-      | some sig =>
-        if sig.params.size == d.params.size then
-          let params := Array.zipWith
-            (fun (p q : Param .impure) => { p with borrow := q.borrow })
-            d.params sig.params
-          pure { d with params }
-        else pure d
-      | none => pure d
+      let some sig ← getImpureSignature? d.name
+        | throwError "Lean stored no signature for {d.name}"
+      let sameTypes := sig.params.size == d.params.size && sig.type == d.type
+        && (sig.params.zip d.params).all fun (p, q) => p.type == q.type
+      if !sameTypes then
+        throwError "the signature that Lean stored for {d.name} is not that \
+          of the code that Lean stored for it: the signature has the \
+          parameters {sig.params.map (·.type)} and the result {sig.type}, \
+          and the code {d.params.map (·.type)} and {d.type}"
+      let params := Array.zipWith
+        (fun (p q : Param .impure) => { p with borrow := q.borrow })
+        d.params sig.params
+      pure { d with params }
     let boxed ← withPhase .impure (explicitBoxing.run ds)
     let given := ds.foldl (fun names d => names.insert d.name) ({} : NameSet)
     let once := boxed.foldl (init := ({} : NameSet)) fun names d =>
