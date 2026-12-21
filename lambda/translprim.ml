@@ -702,12 +702,17 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
     Lambda.layout_of_extern_repr repr
   in
   let mixed_block_shape_of_layouts layouts =
-    if List.for_all (function Pvalue _ -> true | _ -> false) layouts
+    if Iarray.for_all (function Pvalue _ -> true | _ -> false) layouts
     then None
-    else Some (Iarray.of_list layouts)
+    else Some layouts
   in
   let get_shape_of_all_args () =
-    match get_arg_layouts () |> mixed_block_shape_of_layouts with
+    match
+      Misc.Stdlib.Iarray.of_list_map
+        (fun (_, repr) -> Lambda.layout_of_extern_repr repr)
+        lambda_prim.prim_native_repr_args
+      |> mixed_block_shape_of_layouts
+    with
     | None -> All_value
     | Some shape -> Shape shape
   in
@@ -715,7 +720,7 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
     let mixed_block_shape =
       (* Since this primitive only works for a block with one field, we can get
          the whole block shape from the layout of the result. *)
-      [ get_res_layout () ] |> mixed_block_shape_of_layouts
+      [| get_res_layout () |] |> mixed_block_shape_of_layouts
     in
     let prim =
       match mixed_block_shape with
@@ -730,7 +735,7 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
          the whole block shape from the layout of the second argument (the new
          value for the field). *)
       let second_arg_layout = List.nth (get_arg_layouts ()) 1 in
-      [ second_arg_layout ] |> mixed_block_shape_of_layouts
+      [| second_arg_layout |] |> mixed_block_shape_of_layouts
     in
     let prim =
       let mode = get_first_arg_mode () in

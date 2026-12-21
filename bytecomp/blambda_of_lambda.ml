@@ -253,11 +253,10 @@ and copy_product_fields elements expr ~make_block =
   (* Bind expr to a variable so it's only evaluated once *)
   let id = Ident.create_local "copy_src" in
   let copied_fields =
-    Iarray.to_list
-      (Iarray.mapi
-         (fun i field_layout ->
-           copy_of_layout field_layout (Prim (Getfield i, [Var id])))
-         elements)
+    Misc.Stdlib.Iarray.to_list_mapi
+      (fun i field_layout ->
+        copy_of_layout field_layout (Prim (Getfield i, [Var id])))
+      elements
   in
   Let { id; arg = expr; body = make_block copied_fields }
 
@@ -305,7 +304,7 @@ let duplicate_mixed_block (shape : Lambda.mixed_block_shape) expr =
     |> Option.map (fun field -> Prim (Setfield i, [Var dup_id; field]))
   in
   let copies =
-    List.filter_map Fun.id (List.mapi copy_field (Iarray.to_list shape))
+    Misc.Stdlib.Iarray.to_list_mapi copy_field shape |> List.filter_map Fun.id
   in
   Let
     { id = dup_id;

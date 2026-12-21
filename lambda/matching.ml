@@ -2263,10 +2263,11 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
       match layout with
       | Pvoid -> Lprim (Punbox_unit, [lambda_unit], loc), layout_unboxed_unit
       | Punboxed_product layouts ->
-        let ll, layouts =
-          Iarray.map lambda_void_of_layout layouts |> Iarray.split
-        in
-        Lprim (Pmake_unboxed_product layouts, Iarray.to_list ll, loc),
+        let lls = Iarray.map lambda_void_of_layout layouts in
+        let layouts = Iarray.map snd lls in
+        Lprim
+          (Pmake_unboxed_product layouts,
+           Misc.Stdlib.Iarray.to_list_map fst lls, loc),
         Punboxed_product layouts
       | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
       | Punboxed_vector _ | Punboxed_mask | Pbottom | Psplicevar _ ->
@@ -2840,12 +2841,11 @@ let get_expr_args_record_unboxed_product ~scopes head
       assert false
   in
   let lbl_layouts =
-    Array.map (fun lbl ->
+    Misc.Stdlib.Iarray.of_array_map (fun lbl ->
       Typeopt.layout_of_sort lbl.lbl_loc
         (Jkind.Sort.default_for_transl_and_get
            (unboxed_label_sort lbl lbl_repres))
     ) all_labels
-    |> Iarray.of_array
   in
   let rec make_args pos =
     if pos >= Array.length all_labels then

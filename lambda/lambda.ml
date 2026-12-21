@@ -2274,14 +2274,14 @@ let rec transl_mixed_product_element (element : Types.mixed_block_element)
   | Void -> Pvoid
   | Product shape ->
     Punboxed_product
-      (Iarray.of_array (Array.map transl_mixed_product_element shape))
+      (Misc.Stdlib.Iarray.of_array_map transl_mixed_product_element shape)
   | Addressable elt ->
     (* CR box: Addressability should be preserved here once it affects boxed
        representations *)
     transl_mixed_product_element elt
 
 let transl_mixed_product_shape shape =
-  Iarray.of_array (Array.map transl_mixed_product_element shape)
+  Misc.Stdlib.Iarray.of_array_map transl_mixed_product_element shape
 
 let mixed_block_shape_has_splices shape =
   let rec has_splices : layout -> bool = function
@@ -2322,12 +2322,12 @@ let transl_module_representation repr =
        axes in [shape] will all be [max]. This should not matter, though, since
        it is not possible to reassign / directly mutate a [val] in a module. *)
     let shape =
-      Iarray.map
+      Misc.Stdlib.Iarray.of_array_map
         (fun sort ->
            transl_layout
              (Jkind.Layout.Const.of_sort_const sort
                 Jkind_types.Scannable_axes.max))
-        (Iarray.of_array sorts)
+        sorts
     in
     Module_mixed shape
 

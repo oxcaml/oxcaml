@@ -245,8 +245,9 @@ let rec flatten_one : int -> Lambda.layout -> shape_with_paths =
 
 and flatten_list : Lambda.layout iarray -> shape_with_paths =
  fun sub_layouts ->
-  Iarray.mapi flatten_one sub_layouts
-  |> Iarray.to_array |> Misc.Stdlib.Array.concat_arrays
+  Array.init (Iarray.length sub_layouts) (fun i ->
+      flatten_one i (Iarray.get sub_layouts i))
+  |> Misc.Stdlib.Array.concat_arrays
 
 let rec build_tree_one :
     (path, int) Hashtbl.t -> path -> int -> Lambda.layout -> tree =
@@ -268,10 +269,8 @@ let rec build_tree_one :
 and build_tree_list :
     (path, int) Hashtbl.t -> path -> Lambda.layout iarray -> tree array =
  fun old_path_to_new_index path sub_layouts ->
-  Iarray.mapi
-    (fun i sub_layout -> build_tree_one old_path_to_new_index path i sub_layout)
-    sub_layouts
-  |> Iarray.to_array
+  Array.init (Iarray.length sub_layouts) (fun i ->
+      build_tree_one old_path_to_new_index path i (Iarray.get sub_layouts i))
 
 let of_layouts (original_shape : Lambda.mixed_block_shape) : t =
   let flattened_shape_with_paths = flatten_list original_shape in

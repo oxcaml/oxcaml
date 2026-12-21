@@ -49,11 +49,10 @@ let transl_instantiated_shape env loc sorts_and_types kind =
          [Typeopt.layout] instead would skip the product work, but would lose
          immediacy for values inside products. *)
       let shape =
-        Array.map2
-          (fun sort (_sort, ty) ->
-            Typeopt.layout_of_sort loc sort |> Typeopt.refine_layout env loc ty)
-          consts sorts_and_types
-        |> Iarray.of_array
+        Iarray.init (Array.length consts) (fun i ->
+            let _sort, ty = sorts_and_types.(i) in
+            Typeopt.layout_of_sort loc consts.(i)
+            |> Typeopt.refine_layout env loc ty)
       in
       (* Shapes containing splices are checked after static evaluation *)
       if not (Lambda.mixed_block_shape_has_splices shape)

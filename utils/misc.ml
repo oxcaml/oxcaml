@@ -524,7 +524,27 @@ module Stdlib = struct
 
     let of_list_map f l = unsafe_of_array (Array.of_list_map f l)
 
-    let to_list_map f a = Iarray.fold_right (fun x l -> f x :: l) a []
+    let of_array_map f a = unsafe_of_array (Stdlib.Array.map f a)
+
+    let to_list_map f a =
+      let len = Iarray.length a in
+      let[@tail_mod_cons] rec loop i =
+        if i = len then []
+        else
+          let x = f (Iarray.get a i) in
+          x :: loop (i + 1)
+      in
+      loop 0
+
+    let to_list_mapi f a =
+      let len = Iarray.length a in
+      let[@tail_mod_cons] rec loop i =
+        if i = len then []
+        else
+          let x = f i (Iarray.get a i) in
+          x :: loop (i + 1)
+      in
+      loop 0
   end
 
   module String = struct

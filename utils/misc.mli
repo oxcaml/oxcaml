@@ -353,7 +353,13 @@ module Stdlib : sig
 
     val of_list_map : ('a -> 'b) -> 'a list -> 'b iarray
 
+    val of_array_map : ('a -> 'b) -> 'a array -> 'b iarray
+
     val to_list_map : ('a -> 'b) -> 'a iarray -> 'b list
+    (** [f] is applied to the elements in order, from index 0. *)
+
+    val to_list_mapi : (int -> 'a -> 'b) -> 'a iarray -> 'b list
+    (** [f] is applied to the elements in order, from index 0. *)
   end
 
 (** {2 Extensions to the String module} *)
