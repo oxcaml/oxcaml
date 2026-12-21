@@ -1159,7 +1159,8 @@ annotation.
   reads a big number as Lean represents it. A module that refers to one of
   its declarations is rejected. An `@[extern]` function of the program
   with the C name of one of its functions, such as `lean_nat_big_add`, is
-  a primitive that the runtime lacks. Programs that depend on
+  a primitive that the runtime lacks, unless the OxCaml runtime implements
+  that primitive itself, as it does `lean_nat_pow`. Programs that depend on
   registrations made by Lean modules that they do not import (Lean's own
   parser, for example) do not work.
 - **Casts between types with different representations** are rejected,
