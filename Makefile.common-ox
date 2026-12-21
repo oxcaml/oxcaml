@@ -183,11 +183,11 @@ runtest-sancov: compiler
 # LEAN_TEST_IMPORT_ALL is set in the environment, since their first build
 # takes about an hour and 18 GB of memory.
 #
-# The test modules, the checks of the runtime and some of the checks of the
-# driver are dune rules, under the alias runtest-lean. They use the compiler,
-# the runtime and the exporter of the build. LEAN_TEST_SEED is the seed of
-# the randomised checks of runtime_checks.ml. A failure of these checks
-# reports the seed.
+# The test modules, their stress runs, the checks of the runtime and some of
+# the checks of the driver are dune rules, under the alias runtest-lean. They
+# use the compiler, the runtime and the exporter of the build. LEAN_TEST_SEED
+# is the seed of the randomised checks of runtime_checks.ml. A failure of
+# these checks reports the seed.
 #
 # Nothing of these tests is attached to the alias runtest, so that make runtest
 # needs no Lean. The recipe checks this first: it builds the alias runtest of
@@ -229,7 +229,6 @@ runtest-lean: _install
 	  runtime and exporter, or run $(LEAN) --version))
 	$(eval lean_tests_work := $(LEAN_TESTS_DIR)/$(lean_tests_key))
 	mkdir -p '$(lean_tests_work)'
-	$(lean_tests_env) bash $(lean_tests)/run_stress.sh '$(lean_tests_work)'
 	$(lean_tests_env) bash $(lean_tests)/run_driver_checks.sh \
 	  '$(lean_tests_work)'
 

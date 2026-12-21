@@ -41,7 +41,7 @@ def output (cmd : String) (args : Array String := #[]) : IO String := do
   return s!"{out.exitCode} {repr out.stdout} {repr out.stderr}"
 
 /-- Whether the size of the minor heap has been set through the environment,
-as run_stress.sh does. A handle dropped soon after it was created is found by
+as the stress runs do. A handle dropped soon after it was created is found by
 a minor collection, which the runtime runs before it starts a child or
 sleeps. With a small minor heap, the handle has left the minor heap by then,
 and is only found by a later major collection. -/
