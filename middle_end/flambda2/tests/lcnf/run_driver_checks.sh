@@ -5106,9 +5106,9 @@ check_failed_elaboration() {
 # option that changes its code, an index of a value that the program cast
 # from another inductive type, and code that Lean compiled once for the
 # indices of two types where the rerun cannot replace it: the rerun makes a
-# call that Lean's code has removed, or keeps a parameter that Lean's code
-# has removed. Mergedindices.lean has the merged code that the exporter does
-# compile.
+# call that Lean's code has removed, Lean moved the merged index into a
+# closed term, or the rerun keeps a parameter that Lean's code has removed.
+# Mergedindices.lean has the merged code that the exporter does compile.
 # The check of casts rejects the cast of Indexcast.lean first. With the
 # option that accepts the cast, the constructor index is still rejected.
 check_untyped_ctoridx() {
@@ -5210,6 +5210,29 @@ END
   fails_with "idx takes the constructor index of a value of type Mixed as \
 that of a value of type Flag" \
     "${ocamlopt[@]}" "${flags[@]}" -c Indexrewritten.lean
+  cat > Indexclosed.lean <<'END'
+inductive Mixed where | none | one (n : Nat) | some
+inductive Flag where | off | on
+inductive Tag where | mixed | flag
+def Tag.type : Tag → Type
+  | .mixed => Mixed
+  | .flag => Flag
+structure Dyn where
+  tag : Tag
+  val : tag.type
+instance : Inhabited Dyn := ⟨⟨.mixed, .none⟩⟩
+@[noinline] partial def entry (n : Nat) : Dyn :=
+  if n > 100 then entry (n - 100)
+  else if n % 2 == 0 then ⟨.mixed, .one n⟩ else ⟨.flag, .on⟩
+@[noinline] def value (d : Dyn) : d.tag.type := d.val
+def idx (k : Nat) : Nat :=
+  k + (match h : (entry 3).tag with
+       | .mixed => Mixed.ctorIdx (h ▸ value (entry 3) : Tag.type .mixed)
+       | .flag => Flag.ctorIdx (h ▸ value (entry 3) : Tag.type .flag))
+END
+  fails_with "between two computations that take the constructor index of \
+two different types" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Indexclosed.lean
   cat > Indexvariant.lean <<'END'
 inductive Mixed where | none | one (n : Nat) | some
 inductive Flag where | off | on

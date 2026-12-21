@@ -469,9 +469,13 @@ Design:
     Lean's: the functions lifted out of it have other names, and a
     computation that refers to one of them is not moved into a closed
     term.
-    Such a declaration is rejected if Lean removed a parameter that only
-    the separate code uses (the user guide gives the form), and so is a
-    declaration of another group into which Lean inlined the merged code.
+    Such a declaration is rejected in the cases that the user guide
+    lists: Lean removed a parameter that only the separate code uses, the
+    separate code would make a call that Lean removed, or Lean moved the
+    merged index into a closed term. A declaration of another group into
+    which Lean inlined the merged code is rejected too. The closed term
+    could be left out and its computation left in the declaration, as is
+    done for a computation that refers to a new lifted function.
     No declaration of Lean's libraries is exported from the rerun.
   - The rerun uses the default compiler options. Lean does not record the
     options under which it compiled a declaration, so a declaration that

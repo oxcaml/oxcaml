@@ -150,6 +150,11 @@ stored code (see `merged?` and `exportedFromRerun`), under these conditions.
   rerun reproduced, or a declaration outside the group, which the rerun saw
   as the exporter exports it.
 
+One more case is rejected after these conditions hold. Where the merged
+index does not depend on the parameters, Lean moves it into a closed term.
+The declaration of the rerun has that computation twice, with two types, and
+a closed term has one (`closedTermTypes`).
+
 The code of the tracked rerun is right for the same reason as Lean's: it is
 the result of Lean's passes on the base form that Lean stored. The levels
 change what the passes find equal and nothing else, so the result is the

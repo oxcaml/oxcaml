@@ -1455,12 +1455,23 @@ annotation.
     value depends on the value matched, and for two lambdas that differ
     only in the type of a value that they capture. The compiler compiles
     such a declaration from the rerun, which keeps the two apart. The
-    declaration is rejected only where the rerun cannot replace Lean's
-    code. One case is that the separate code uses a parameter that the
-    merged code does not, and Lean has removed that parameter. The other
-    is that the value matched on is the result of a call, which Lean has
-    removed with the match: the separate code would make a call that
-    Lean's code does not make. Compute each index in a
+    declaration is rejected where the rerun cannot replace Lean's code:
+    - the separate code uses a parameter that the merged code does not,
+      and Lean has removed that parameter;
+    - the value matched on is the result of a call, which Lean has
+      removed with the match, so that the separate code would make a
+      call that Lean's code does not make;
+    - the merged index does not depend on the parameters, and Lean has
+      moved it into a constant that is computed once (the message is
+      then "Lean shares the closed term ... between two computations
+      that take the constructor index of two different types");
+    - Lean has inlined the declaration into another one, which is then
+      rejected with "does not give the code that Lean stored";
+    - one of the two indices is of a value whose type a proof of
+      equality rewrites (see "of a value of type P as that of a value of
+      type Q" below).
+
+    In each case, compute each index in a
     `@[noinline]` function of its own, such as
     `@[noinline] def index (s : Shape) : Nat := s.ctorIdx`, and call that
     function: the two pieces of code then differ.
