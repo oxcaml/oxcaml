@@ -303,12 +303,6 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
   finish_unit compilers ~file ~search:[ dir ] ~source_prefix:(dir / unit)
     ~output_prefix ~record unit main
 
-(* The extensions of the extra files that Lean writes beside the [.olean]
-   file of a module, for a file under [module] (Lean's module system). Each
-   extension follows the path of the module. Lean reads these files when
-   another module imports the module. *)
-let module_extensions = [ ".olean.server"; ".olean.private"; ".ir"; ".ir.sig" ]
-
 (* Compiles the module of [file] against a library. The files of the module
    are written beside [output_prefix], and nothing else is written except in
    a temporary directory. *)
@@ -348,7 +342,7 @@ let compile_with_library ~realpath ~readlink compilers ~library ~export ~file
     @ if !Clflags.keep_asm_file then [ output_prefix ^ ".s" ] else []
   in
   let module_outputs =
-    List.map (( ^ ) module_path) (".olean" :: module_extensions)
+    List.map (( ^ ) module_path) (".olean" :: Lean_paths.module_extensions)
   in
   List.iter
     (fun output ->
@@ -358,7 +352,22 @@ let compile_with_library ~realpath ~readlink compilers ~library ~export ~file
           ~dir:library_path
       then raise (Error (Output_in_library { file; output; library })))
     (unit_outputs @ module_outputs);
-  let known = output_dir :: Lean_paths.include_directories () in
+  (* The directories in which Lean, the exporter and the driver look for the
+     user's modules that the module imports. A manifest names files, and its
+     entries come before the directories in the load path of OxCaml. If Lean
+     searched the directories, Lean and OxCaml could each use a different
+     compilation of a module. With a manifest, the modules are therefore
+     looked up in a directory of links to the files that the manifests list,
+     and in no other directory. *)
+  let with_manifest = Lean_manifest.given () in
+  let known =
+    if with_manifest then
+      [
+        Lean_manifest.directory ~file ~components ~output_prefix
+          ~obj_ext:compilers.obj_ext;
+      ]
+    else output_dir :: Lean_paths.include_directories ()
+  in
   List.iter
     (fun dir ->
       if String.contains dir ':' then
@@ -366,14 +375,17 @@ let compile_with_library ~realpath ~readlink compilers ~library ~export ~file
     known;
   let search = known @ [ library ] in
   List.iter Lean_paths.add_include_directory
-    (library :: output_dir :: Lean_paths.runtime_include_dirs);
+    ((library :: (if with_manifest then [] else [ output_dir ]))
+    @ Lean_paths.runtime_include_dirs);
   (* The files that Lean writes for a file under [module] are outputs only
      with -lean-module. Without that option, an existing file of this kind is
      not touched. It may belong to the user, or have been left by a
      compilation of the file when the file was under [module], in which case
      an importing module would read it. *)
   let olean = module_path ^ ".olean" in
-  let module_files = List.map (( ^ ) module_path) module_extensions in
+  let module_files =
+    List.map (( ^ ) module_path) Lean_paths.module_extensions
+  in
   (if not !Oxcaml_flags.lean_module then
      match List.filter Sys.file_exists module_files with
      | [] -> ()
@@ -421,7 +433,6 @@ let compile_with_library ~realpath ~readlink compilers ~library ~export ~file
 (* Requests that the driver cannot carry out for a Lean file are rejected
    before anything is run or written. *)
 let check_supported file =
-  Lean_paths.check_no_manifest file;
   if Lean_compile.classic_mode () then raise (Error (Classic_mode file));
   (match Clflags.jsir_target () with
   | Some target ->
@@ -553,6 +564,7 @@ let make_library compilers dir =
     Sys.file_exists dir
     && not (Sys.is_directory dir && Array.length (Sys.readdir dir) = 0)
   then raise (Error (Library_not_empty dir));
+  Lean_paths.check_no_manifest ("-lean-make-library " ^ dir);
   check_supported ("-lean-make-library " ^ dir);
   Lean_paths.check_no_colon ~what:"The Lean library" dir;
   let export = Lean_command.export_directory () in

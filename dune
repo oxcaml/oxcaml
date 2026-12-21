@@ -860,6 +860,7 @@
   lean_command
   lean_records
   lean_directory
+  lean_manifest
   lean_link
   lean_frontend
   lean_lookup

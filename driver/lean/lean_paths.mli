@@ -130,6 +130,12 @@ val check_module_name : file:string -> unit:string -> string list -> unit
     component must start with a letter: the module [Year.2022] has the unit
     [Year__2022]. *)
 
+val module_extensions : string list
+(** The extensions of the extra files that Lean writes beside the [.olean] file
+    of a module, for a file under [module] (Lean's module system). Each
+    extension follows the path of the module. Lean reads these files when
+    another module imports the module. *)
+
 val unit_file : dir:string -> string -> string -> string option
 (** [unit_file ~dir unit extension] is the file of [unit] with the extension
     [extension] in the directory [dir], if there is one. The name of a file of a
@@ -166,7 +172,8 @@ val add_include_directory : string -> unit
     already. *)
 
 val check_no_manifest : string -> unit
-(** Rejects -I-manifest and -H-manifest, whose entries take precedence over
-    directories in the load path. The driver checks the directories that Lean
-    and OxCaml search for a module, and cannot check a manifest. The argument
-    describes what is being compiled or linked. *)
+(** Rejects -I-manifest and -H-manifest for the command that makes a Lean
+    library, which the argument describes. The entries of a manifest take
+    precedence over directories in the load path, so an entry could replace a
+    file of a unit of the library while the library is made. A compilation and a
+    link accept manifests (see {!Lean_manifest}). *)

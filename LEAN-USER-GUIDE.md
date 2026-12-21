@@ -512,9 +512,9 @@ directory, as an OxCaml client of the last unit given. It reads the
 any other.
 
 A `.cmx` file is a unit made from Lean if it is not a pack and it imports
-the interface of the runtime's module `Lean_from_lcnf`, with the digest of
-the `lean_from_lcnf.cmi` beside the `lean_runtime` archive that the link
-uses (that file must exist). `Lean_from_lcnf` is a module name of the
+the interface of the runtime's module `Lean_from_lcnf`, with the digest
+that the `lean_runtime` archive of the link records for that interface.
+`Lean_from_lcnf` is a module name of the
 runtime, and the compilation of a Lean file rejects a module of the project
 with that name. The `P.user` file beside such a `.cmx` contains the digests
 of `P.cmx` and `P.o`. The link fails if `P.user` is missing, or if those
@@ -524,6 +524,70 @@ unit of another `.cmx` given.
 
 `ocamlopt -lean-library lean_lib Foo.lean main.ml -o prog` compiles and
 links in one command.
+
+**Give the search path as manifests.** A build system can name the files
+that a command may read with `-I-manifest`, `-H-manifest` and `-H-file`,
+where `-I` and `-H` name directories (see `ocamlopt -help`). A compilation
+of a Lean file and a link accept these options. The command that makes a
+library rejects the first two.
+
+When a compilation against a library has one of these options, the user's
+modules that `Foo` imports are found through the entries of the manifests,
+and in no directory: `O` and the directories of `-I` and `-H` are not
+searched for them. For each user module `A.B`, of unit `U`, that `Foo`
+imports directly or indirectly, the manifests list these files:
+
+- `A.B.olean`, under the name of the module followed by `.olean`. For a
+  module compiled with `-lean-module`, they also list `A.B.olean.server`,
+  `A.B.olean.private`, `A.B.ir` and `A.B.ir.sig`.
+- `U.deps`, `U.lcnf`, `U.cmi` and `U.cmx`, under either name of the files
+  of the unit.
+
+Only the name of an entry matters: the file itself can have any name and be
+in any directory. Lean reads the files of the first group, the exporter and
+the driver read `U.deps` and `U.lcnf`, and OxCaml reads `U.cmi` and
+`U.cmx`. A compilation reads neither `U.mli`, `U.user` nor `U.o`. The
+driver creates a temporary directory of symbolic links to the files that
+the manifests list under the names of the first group and as `U.deps` and
+`U.lcnf`. Lean, the exporter and the driver look for the user's modules
+there, and then in the library. Each link points to the file that OxCaml
+uses for the name. Lean and OxCaml therefore read the same compilation of a
+module, provided that the entries for the module name the files of one
+compilation. The command fails in these cases:
+
+- A manifest lists `A.B.olean`, and no manifest lists `U.deps`, `U.lcnf`
+  or `U.cmi`.
+- A manifest lists `A.B.olean`, no manifest lists `U.cmx`, and OxCaml finds
+  `U.cmx` in a directory that it searches.
+- `Foo` imports a module that no manifest lists. Lean then reports that the
+  module does not exist, even if its files are in `O` or in a directory of
+  `-I`.
+
+The check for a module that is compiled in two of the searched directories
+does not apply to manifests: the entry that OxCaml uses for a name is the
+one that Lean uses. The modules below one root need not be compiled into
+the same output directory either.
+
+As for an OxCaml file, the entries of `-I-manifest` are for the modules
+that `Foo` imports itself, and those of `-H-manifest` and `-H-file` are
+for the modules that these need. Any of the files above can be listed by a
+hidden entry. Lean has a single search path, so the driver does not check
+that a module that `Foo` imports itself is listed by a visible entry. The
+same holds for the directories of `-H`.
+
+Without `-lean-library`, Lean reads the user's modules from the Lean
+directory, and the manifests are only used by OxCaml, for the `.cmi` and
+`.cmx` files of their units.
+
+In a link, a `.cmx` file made from Lean can be given by a path or by a name
+that a manifest lists. The driver reads `P.o` with it, and `P.user` with
+`-lean-library`. As the linker does for `P.o`, it expects both beside the
+`.cmx` file. If a manifest names the `.cmx` file by a path that does not
+end in `.cmx`, both are instead looked up as the `.cmx` file was, under the
+same name with the extensions `.o` and `.user`. The manifest must then
+list them. The entry point that runs a Lean `main` is OxCaml code that
+names the last unit, so the `.cmi` file of that unit must be beside its
+`.cmx` file or be listed by a visible entry.
 
 **Ask what a Lean file imports.**
 
@@ -590,7 +654,6 @@ already exists is replaced, not written through. The command rejects the
 following, which it could not check or pass to Lean:
 
 - an output path with a `..` component;
-- `-I-manifest` and `-H-manifest`;
 - a searched directory whose name contains a colon.
 
 Building against a library has two limitations.

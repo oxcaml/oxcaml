@@ -45,6 +45,7 @@ type error =
     }
   | Malformed_record of string
   | Output_in_library of { output : string; library : string }
+  | Unlisted_companion of { file : string; found : string; name : string }
 
 exception Error of error
 

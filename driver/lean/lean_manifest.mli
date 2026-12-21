@@ -1,0 +1,83 @@
+(******************************************************************************
+ *                                  OxCaml                                    *
+ *                                Jane Street                                 *
+ * -------------------------------------------------------------------------- *
+ *                               MIT License                                  *
+ *                                                                            *
+ * Copyright (c) 2026 Jane Street Group LLC                                   *
+ * opensource-contacts@janestreet.com                                         *
+ *                                                                            *
+ * Permission is hereby granted, free of charge, to any person obtaining a    *
+ * copy of this software and associated documentation files (the "Software"), *
+ * to deal in the Software without restriction, including without limitation  *
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,   *
+ * and/or sell copies of the Software, and to permit persons to whom the      *
+ * Software is furnished to do so, subject to the following conditions:       *
+ *                                                                            *
+ * The above copyright notice and this permission notice shall be included    *
+ * in all copies or substantial portions of the Software.                     *
+ *                                                                            *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR *
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,   *
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL    *
+ * THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER *
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING    *
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
+ * DEALINGS IN THE SOFTWARE.                                                  *
+ ******************************************************************************)
+
+(** The files of Lean modules that the manifests of the load path list.
+
+    The options [-I-manifest], [-H-manifest] and [-H-file] name files, where
+    [-I] and [-H] name directories. Lean looks for the [.olean] file of a module
+    in the directories of [LEAN_PATH], and the exporter and the driver look for
+    the files of a unit in directories too. For a compilation whose load path
+    has such options, the driver therefore creates a directory of symbolic links
+    to the files of Lean modules that they list. Lean, the exporter and the
+    driver search that directory in place of the directories of the load path.
+    Each link points to the file that [Load_path.find] returns for the name, so
+    Lean and OxCaml use the same file for a name. *)
+
+type error =
+  | Incomplete_module of { file : string; olean : string; missing : string }
+  | Unlisted_cmx of { file : string; olean : string; found : string }
+  | Links_failed of { file : string; script : string }
+
+exception Error of error
+
+val report_error : Format.formatter -> error -> unit
+
+val given : unit -> bool
+(** Whether the load path of the command has files named by [-I-manifest],
+    [-H-manifest] or [-H-file]. *)
+
+val directory :
+  file:string ->
+  components:string list ->
+  output_prefix:string ->
+  obj_ext:string ->
+  string
+(** [directory ~file ~components ~output_prefix ~obj_ext] creates the directory
+    of links for the compilation of the Lean source [file] to [output_prefix],
+    and returns its path. [components] is the name of the module of [file]. The
+    directory is removed when the command exits.
+
+    A manifest names the [.olean] file of the module [A.B] as [A.B.olean], and
+    the files that Lean writes beside it for a file under [module] in the same
+    way ([A.B.olean.server], [A.B.olean.private], [A.B.ir] and [A.B.ir.sig]).
+    The link to such a file is at the path of the module ([A/B.olean]), where
+    Lean looks for it. A manifest names the files [.deps] and [.lcnf] of a unit
+    as OxCaml names the files of a unit ([A__B.deps] or [a__B.deps]), and the
+    link has that name. Entries of both kinds can be hidden entries.
+
+    The directory also has links to the files that the compilation itself writes
+    for its module and reads back. These are the [.olean] file and the files
+    beside it, which are written below the directory of [output_prefix], and the
+    files [.deps] and [.lcnf] at [output_prefix]. An entry of a manifest with
+    the name of one of them is ignored.
+
+    The function fails if a manifest lists the [.olean] file of a module without
+    the files [.deps], [.lcnf] and [.cmi] of its unit. It also fails if no
+    manifest lists the [.cmx] file of that unit, whose extension is [obj_ext],
+    and OxCaml finds one in a directory. OxCaml would otherwise read files of
+    the module that the manifests do not name. *)

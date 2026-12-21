@@ -203,6 +203,12 @@ let check_module_name ~file ~unit components =
               { file; name; root = String.capitalize_ascii root }))
   | _ :: _ | [] -> ()
 
+(* The extensions of the extra files that Lean writes beside the [.olean]
+   file of a module, for a file under [module] (Lean's module system). Each
+   extension follows the path of the module. Lean reads these files when
+   another module imports the module. *)
+let module_extensions = [ ".olean.server"; ".olean.private"; ".ir"; ".ir.sig" ]
+
 let unit_file ~dir unit extension =
   let upper = unit ^ extension in
   let lower = String.uncapitalize_ascii upper in
@@ -306,9 +312,10 @@ let report_error_doc ppf = function
         dir upper lower
   | Manifest what ->
       Format_doc.fprintf ppf
-        "%s: -I-manifest and -H-manifest cannot be used with Lean code: the \
-         driver checks that Lean and OxCaml take a module from the same \
-         directory, which it cannot do for the entries of a manifest."
+        "%s: -I-manifest and -H-manifest cannot be given when a Lean library \
+         is made: an entry of a manifest could replace a file of a unit of the \
+         library. The library is made from the modules of Lean's own \
+         toolchain, and needs no search path."
         what
 
 let () =

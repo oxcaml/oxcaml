@@ -1411,6 +1411,118 @@ END
   runs lowmain.exe 0 'lower case\n'
 }
 
+# A Lean compilation and a link accept a search path given by manifests
+# (-I-manifest, -H-manifest). The modules that a module imports are then
+# found through the entries of the manifests only. The files of the module
+# Models.Shape are listed under the names Models.Shape.olean and
+# models__Shape.EXTENSION, and are kept under other names in a directory
+# that no option names. The module is found by a module that imports it,
+# through a visible entry, and by a module that needs it without importing
+# it, through a hidden entry. The link finds the unit, its object file and
+# its record through the manifest, and the program prints what Lean prints.
+# A manifest that lists the .olean file of a module without the other files
+# of its unit is rejected, as is a .cmx file that OxCaml would take from a
+# directory.
+check_manifests() {
+  local lflags=(-nocwd -O3 -lean "$lean" -lean-library ../checks_lean_library)
+  local file number=0 output expected
+  make_test_library
+  rm -rf manifests
+  mkdir -p manifests/src/Models manifests/src/use manifests/obj \
+    manifests/store manifests/bin manifests/ref/Models
+  cat > manifests/src/Models/Shape.lean <<END
+prelude
+import Init.Data.Repr
+def area (w h : Nat) : Nat := w * h + 1
+END
+  cat > manifests/src/Models/Report.lean <<END
+prelude
+import Models.Shape
+import Init.Data.Repr
+def report : String :=
+  Std.Format.pretty (repr [area 3 4, area 50000000000 6])
+END
+  cat > manifests/src/use/Summary.lean <<END
+prelude
+import Models.Report
+import Init.Data.Repr
+def summary : String := Std.Format.pretty (repr [report, report])
+END
+  cat > manifests/main.ml <<END
+let () =
+  Lean_program.start ();
+  print_endline Summary.summary
+END
+  cat > manifests/Run.lean <<END
+import Summary
+def main : IO Unit := IO.println summary
+END
+  # What Lean prints, from modules that Lean alone compiles.
+  run_in manifests env LEAN_PATH=ref "$lean" --root=src \
+    -o ref/Models/Shape.olean src/Models/Shape.lean
+  run_in manifests env LEAN_PATH=ref "$lean" --root=src \
+    -o ref/Models/Report.olean src/Models/Report.lean
+  run_in manifests env LEAN_PATH=ref "$lean" --root=src/use \
+    -o ref/Summary.olean src/use/Summary.lean
+  expected=$(cd manifests && LEAN_PATH=ref "$lean" --run Run.lean)
+  export MANIFEST_FILES_ROOT=.
+  : > manifests/none.manifest
+  compile_in manifests "${lflags[@]}" -I-manifest none.manifest \
+    -lean-root src -o obj/models__Shape.cmx -c src/Models/Shape.lean
+  for file in models__Shape.cmi models__Shape.cmx models__Shape.deps \
+      models__Shape.lcnf models__Shape.o models__Shape.user \
+      Models/Shape.olean; do
+    number=$((number + 1))
+    mv "manifests/obj/$file" "manifests/store/$number"
+    echo "f ${file//\//.} store/$number" >> manifests/shape.manifest
+  done
+  compile_in manifests "${lflags[@]}" -I-manifest shape.manifest \
+    -lean-root src -o obj/models__Report.cmx -c src/Models/Report.lean
+  for file in models__Report.cmi models__Report.cmx models__Report.deps \
+      models__Report.lcnf Models/Report.olean; do
+    echo "f ${file//\//.} obj/$file" >> manifests/report.manifest
+  done
+  compile_in manifests "${lflags[@]}" -I-manifest report.manifest \
+    -H-manifest shape.manifest -lean-root src/use -o obj/summary.cmx \
+    -c src/use/Summary.lean
+  printf '%s\n' 'm shape shape.manifest' 'm report report.manifest' \
+    'f summary.cmi obj/summary.cmi' 'f summary.cmx obj/summary.cmx' \
+    > manifests/all.manifest
+  compile_in manifests "${lflags[@]}" -I-manifest all.manifest \
+    -o obj/main.cmx -c main.ml
+  compile_in manifests "${lflags[@]}" -I-manifest all.manifest \
+    ${libs[@]+"${libs[@]}"} models__Shape.cmx ./obj/models__Report.cmx \
+    ./obj/summary.cmx ./obj/main.cmx -o bin/manifests.exe
+  output=$(manifests/bin/manifests.exe)
+  if [ "$output" != "$expected" ]; then
+    echo "  $check: manifests.exe prints something different from Lean"
+    return 1
+  fi
+  # A module that no manifest lists is not found, although its files are in
+  # the directory of the output.
+  fails_with "of module Models.Report does not exist" \
+    "${in_dir[@]}" manifests "${ocamlopt[@]}" "${lflags[@]}" \
+      -I-manifest shape.manifest -lean-root src/use -o obj/summary.cmx \
+      -c src/use/Summary.lean
+  grep -v 'Report\.deps' manifests/report.manifest > manifests/nodeps.manifest
+  fails_with "no manifest lists Models__Report.deps" \
+    "${in_dir[@]}" manifests "${ocamlopt[@]}" "${lflags[@]}" \
+      -I-manifest nodeps.manifest -H-manifest shape.manifest \
+      -lean-root src/use -o obj/summary.cmx -c src/use/Summary.lean
+  grep -v 'Report\.cmx' manifests/report.manifest > manifests/nocmx.manifest
+  fails_with "which OxCaml finds in a directory (obj/models__Report.cmx)" \
+    "${in_dir[@]}" manifests "${ocamlopt[@]}" "${lflags[@]}" -I obj \
+      -I-manifest nocmx.manifest -H-manifest shape.manifest \
+      -lean-root src/use -o obj/summary.cmx -c src/use/Summary.lean
+  # The record of a unit that a manifest names without its extension is
+  # looked up through the manifests, as its object file is.
+  grep -v 'Shape\.user' manifests/shape.manifest > manifests/nouser.manifest
+  fails_with "models__Shape.user is therefore looked up in the same way" \
+    "${in_dir[@]}" manifests "${ocamlopt[@]}" "${lflags[@]}" \
+      -I-manifest nouser.manifest ${libs[@]+"${libs[@]}"} \
+      models__Shape.cmx -o bin/nouser.exe
+}
+
 # -lean-deps prints the modules imported by each Lean file, as
 # ocamldep -modules does, and writes no file. This holds even when none of
 # the imported modules has been compiled and there is no Lean directory or
@@ -3277,11 +3389,12 @@ check_lookalike_units() {
       -I +lean_runtime "${lflags[@]}" -c Opq.lean
   compile_in lookalike "${lflags[@]}" -opaque -c Opq.lean
   rm lookalike/Opq.user
-  # A runtime archive without the interfaces of the runtime is rejected.
+  # A runtime archive without the interfaces of the runtime still identifies
+  # the unit: the archive records the digest of the interface of the marker.
   mkdir -p lookalike/bundle
   cp "$("${ocamlopt[0]}" -where)/lean_runtime/lean_runtime.cmxa" \
     lookalike/bundle
-  fails_with "has no readable lean_from_lcnf.cmi" \
+  fails_with "Opq.user, the record of how it was compiled, is missing" \
     "${in_dir[@]}" lookalike "${ocamlopt[0]}" -I bundle -I +unix \
       -I +lean_runtime "${lflags[@]}" ${libs[@]+"${libs[@]}"} Opq.cmx \
       -o reloc.exe
@@ -3368,11 +3481,12 @@ END
   fi
 }
 
-# Search paths that the driver cannot check are rejected for Lean code.
-# These are manifests, and directories whose names cannot appear in
-# LEAN_PATH. An object compiled by the command is linked directly instead of
-# being looked up in the search path, where another object of the same name
-# could come first.
+# A directory whose name cannot appear in LEAN_PATH is rejected for Lean
+# code. A manifest is accepted by a compilation (see check_manifests), and
+# rejected by the command that makes a library, before anything is written.
+# An object compiled by the command is linked directly instead of being
+# looked up in the search path, where another object of the same name could
+# come first.
 check_search_path_limits() {
   local lflags=(-O3 -lean "$lean" -lean-library ../checks_lean_library)
   make_test_library
@@ -3381,9 +3495,16 @@ check_search_path_limits() {
   printf 'prelude\nimport Init.Data.Repr\ndef x : Nat := 1\n' \
     > limits/Lim.lean
   : > limits/manifest
-  fails_with "-I-manifest and -H-manifest cannot be used with Lean code" \
+  run_in limits env MANIFEST_FILES_ROOT=. \
+    "${ocamlopt[@]}" "${lflags[@]}" -I-manifest manifest -c Lim.lean
+  fails_with "cannot be given when a Lean library is made" \
     "${in_dir[@]}" limits env MANIFEST_FILES_ROOT=. \
-      "${ocamlopt[@]}" "${lflags[@]}" -I-manifest manifest -c Lim.lean
+      "${ocamlopt[@]}" -lean "$lean" -H-manifest manifest \
+      -lean-make-library made -lean-modules Init.Prelude
+  if [ -e limits/made ]; then
+    echo "  $check: a rejected -lean-make-library created its directory"
+    return 1
+  fi
   fails_with "has a colon in its name" \
     "${in_dir[@]}" limits "${ocamlopt[@]}" "${lflags[@]}" -I col:on -c Lim.lean
   printf 'prelude\nimport Init.Data.Repr\ndef which : Nat := 1\n' \
@@ -3517,7 +3638,7 @@ checks=(
   scalar_type_names array_element_types entry_point computed_field_types
   unsafe_declarations lean_directory_owner entry_point_record
   string_scan_bound handwritten_interface library_make library_compile_link
-  library_errors library_parallel lower_case_units lean_deps
+  library_errors library_parallel lower_case_units manifests lean_deps
   closed_standard_streams
   malformed_lcnf too_many_parameters stubbed_extern missing_primitive
   unsupported_warning packed_imports descriptors_of_dropped_children

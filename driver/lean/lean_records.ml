@@ -53,7 +53,7 @@ type error =
     }
   | Not_generated of { mli : string; header : string }
   | Hand_written_interface of { file : string; mli : string; cmi : string }
-  | Unreadable_runtime_interface of string
+  | Unreadable_runtime_archive of string
   | Foreign_lean_from_lcnf of { file : string; found : string }
 
 exception Error of error
@@ -321,16 +321,18 @@ let runtime_marker_crc ~lib_ext objects =
   match found with
   | None -> None
   | Some archive -> (
-      match
-        Cmi_format.read_cmi_lazy (Filename.dirname archive / lean_from_lcnf_cmi)
-      with
-      | cmi ->
+      (* The archive records the digest of the interface of each of its units,
+         as every unit imports its own interface. The digest is therefore
+         known wherever the linker can read the archive, including where a
+         manifest names the archive and no interface is beside it. *)
+      match Compilenv.read_library_info archive with
+      | info ->
           Option.bind
-            (find_lean_from_lcnf (Array.to_list cmi.cmi_crcs))
+            (find_lean_from_lcnf
+               (Array.to_list info.Cmx_format.lib_imports_cmi))
             Import_info.crc
-      | exception (Cmi_format.Error _ | Sys_error _ | End_of_file | Failure _)
-        ->
-          raise (Error (Unreadable_runtime_interface archive)))
+      | exception (Compilenv.Error _ | Sys_error _) ->
+          raise (Error (Unreadable_runtime_archive archive)))
 
 let check_marker ~file ~output_prefix ~obj_ext ~lib_ext =
   let imported =
@@ -406,11 +408,11 @@ let report_error_doc ppf = function
          check a hand-written interface against it: it would ignore %s and \
          replace %s. Remove or rename %s."
         file mli mli cmi mli
-  | Unreadable_runtime_interface archive ->
+  | Unreadable_runtime_archive archive ->
       Format_doc.fprintf ppf
-        "The Lean runtime archive %s has no readable lean_from_lcnf.cmi beside \
-         it. That interface identifies the units compiled from Lean: install \
-         the runtime with its interfaces."
+        "The Lean runtime archive %s cannot be read. It records the digest of \
+         the interface Lean_from_lcnf, which identifies the units compiled \
+         from Lean: install the runtime again."
         archive
   | Foreign_lean_from_lcnf { file; found } ->
       Format_doc.fprintf ppf

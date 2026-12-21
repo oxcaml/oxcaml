@@ -45,6 +45,7 @@ type error =
     }
   | Malformed_record of string
   | Output_in_library of { output : string; library : string }
+  | Unlisted_companion of { file : string; found : string; name : string }
 
 exception Error of error
 
@@ -115,45 +116,62 @@ let check_unit_versions ~obj_ext objects =
         info.ui_imports_cmx)
     units
 
-(* Whether a [.cmx] file is that of a unit compiled from Lean. Such a unit
-   imports the interface of the runtime's Lean_from_lcnf with the runtime's
+(* The name of the unit of a [.cmx] file, if it is that of a unit compiled
+   from Lean. Such a unit imports the interface of the runtime's Lean_from_lcnf with the runtime's
    digest, as opposed to a project's module of the same name. Every unit
    compiled from Lean imports it, and no other unit needs to. A pack is
    excluded: it inherits the imports of its members, and is treated like
    other units. [marker] is the runtime's digest. It is only forced for a
    unit that imports an interface of that name, so that a link without such a
    unit does not depend on the Lean runtime. *)
-let imports_lean_from_lcnf ~marker file =
+let unit_compiled_from_lean ~marker file =
   match Compilenv.read_unit_info file with
   | info, _ -> (
       match info.Cmx_format.ui_defines with
-      | _ :: _ :: _ -> false
+      | _ :: _ :: _ -> None
       | [] | [ _ ] -> (
           match Lean_records.find_lean_from_lcnf info.ui_imports_cmi with
-          | None -> false
+          | None -> None
           | Some import -> (
               match (Import_info.crc import, Lazy.force marker) with
-              | Some crc, Some runtime -> String.equal crc runtime
-              | None, _ | _, None -> false)))
-  | exception (Compilenv.Error _ | Sys_error _) -> false
+              | Some crc, Some runtime when String.equal crc runtime ->
+                  Some (Compilation_unit.name_as_string info.ui_unit)
+              | Some _, Some _ | None, _ | _, None -> None)))
+  | exception (Compilenv.Error _ | Sys_error _) -> None
 
 (* For a [.cmx] file that this compiler produced from a Lean module, returns
    the [.cmx] file as the linker finds it, the unit, and how to run the
    module's [main]. The record of the unit must show that the [.cmx] file
-   and the object file beside it are the files that were produced. *)
-let lean_unit ~record_of ~marker ~obj_ext file =
-  match find_unit_file ~obj_ext file with
+   and its object file are the files that were produced.
+
+   The object file, and the record with -lean-library, are located as the
+   linker locates the object file of a [.cmx] file (see
+   [Optlink.find_companion_object_file]). They are beside the [.cmx] file,
+   unless a manifest names that file without its extension. In that case they
+   are looked up in the load path, under the name of [requested] with their
+   own extensions, so the manifest must list them. *)
+let lean_unit ~record_of ~marker ~obj_ext requested =
+  match
+    Option.bind (find_unit_file ~obj_ext requested) (fun file ->
+        Option.map
+          (fun unit -> (file, unit))
+          (unit_compiled_from_lean ~marker file))
+  with
   | None -> None
-  | Some file when not (imports_lean_from_lcnf ~marker file) -> None
-  | Some file when not (Filename.check_suffix file obj_ext) ->
-      (* Found through a manifest, which may give it a different name. *)
-      Lean_paths.check_no_manifest file;
-      None
-  | Some file -> (
-      let prefix = Filename.chop_suffix file obj_ext in
-      let unit = String.capitalize_ascii (Filename.basename prefix) in
-      let record = record_of ~prefix unit in
-      let object_file = prefix ^ Config.ext_obj in
+  | Some (file, unit) -> (
+      let beside extension =
+        if Filename.check_suffix file obj_ext then
+          Filename.chop_suffix file obj_ext ^ extension
+        else
+          let name = Filename.chop_suffix requested obj_ext ^ extension in
+          try Load_path.find name
+          with Not_found ->
+            raise
+              (Error
+                 (Unlisted_companion { file = requested; found = file; name }))
+      in
+      let record = record_of ~beside unit in
+      let object_file = beside Config.ext_obj in
       match
         List.map (String.split_on_char ' ') (Lean_paths.read_lines record)
       with
@@ -245,9 +263,9 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
     match !Oxcaml_flags.lean_library with
     | None ->
         let dir = Lean_directory.lean_dir () in
-        ((fun ~prefix:_ unit -> dir / (unit ^ Lean_records.ext_record)), dir)
+        ((fun ~beside:_ unit -> dir / (unit ^ Lean_records.ext_record)), dir)
     | Some library ->
-        ((fun ~prefix _ -> prefix ^ Lean_records.ext_record), library)
+        ((fun ~beside _ -> beside Lean_records.ext_record), library)
   in
   Compmisc.init_path ();
   let found =
@@ -266,7 +284,6 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
       | Set false | Default -> ());
       objects
   | _ :: _ ->
-      Lean_paths.check_no_manifest "Linking units made from Lean";
       (match !Oxcaml_flags.lean_library with
       | None -> Lean_directory.check_owned lean_lib
       | Some library ->
@@ -388,6 +405,12 @@ let report_error_doc ppf = function
         "The output %s would be in the Lean library %s, which is never changed \
          once complete: write it elsewhere."
         output library
+  | Unlisted_companion { file; found; name } ->
+      Format_doc.fprintf ppf
+        "Cannot link %s: it was made from a Lean module, and a manifest names \
+         it %s, without its extension. %s is therefore looked up in the same \
+         way, and no manifest lists it: add an entry for it."
+        file found name
 
 let () =
   Location.register_error_of_exn (function
