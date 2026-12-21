@@ -5179,6 +5179,28 @@ structure Dyn where
 END
   fails_with "makes a computation that Lean's code for idx does not make" \
     "${ocamlopt[@]}" "${flags[@]}" -c Indexcall.lean
+  cat > Indexrewritten.lean <<'END'
+inductive Mixed where | none | one (n : Nat) | some
+inductive Flag where | off | on
+inductive Tag where | mixed | flag
+def Tag.type : Tag → Type
+  | .mixed => Mixed
+  | .flag => Flag
+structure Dyn where
+  tag : Tag
+  val : tag.type
+structure Box where
+  tag : Tag
+  h : tag = .mixed
+  x : Mixed
+def idx (b : Box) : Nat :=
+  match (⟨b.tag, b.h ▸ b.x⟩ : Dyn) with
+  | ⟨.mixed, v⟩ => Mixed.ctorIdx v
+  | ⟨.flag, v⟩ => Flag.ctorIdx v
+END
+  fails_with "idx takes the constructor index of a value of type Mixed as \
+that of a value of type Flag" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Indexrewritten.lean
   cat > Indexvariant.lean <<'END'
 inductive Mixed where | none | one (n : Nat) | some
 inductive Flag where | off | on

@@ -1094,6 +1094,27 @@ def rerunGroup (group : Array (Decl .pure)) (tracked := true) :
 
 /-! ### The rerun of a module -/
 
+/-- Why the rerun gives no type to a call of `getObjTagNat` with the levels
+`us` in the declaration `name`, if it gives none (see `IndexType`). -/
+def untypedCause (name : Name) (us : List Level) : Option String :=
+  match indexType us with
+  | .known _ => none
+  | .cast typeName valueType =>
+    some s!"{name} takes the constructor index of a value of type \
+      {valueType} as that of a value of type {typeName}, which the \
+      constructors of {valueType} cannot give"
+  | .function =>
+    some s!"{name} uses getObjTagNat as a function, without the value \
+      whose constructor index it computes, so the index has no type"
+  | .wrapper typeName =>
+    some s!"{name} takes the constructor index of a value of type \
+      {typeName}, which Lean represents as the only field of the \
+      structure that exists at run time, so the index would be that of \
+      the field"
+  | .unknown =>
+    some s!"{name} takes a constructor index (getObjTagNat) at a type \
+      that is not an inductive type"
+
 /-- Compares the declaration `r` of a rerun with the stored declaration `s`,
 and the functions that the rerun lifted for `r`, given by `lifted`, with the
 stored functions that `s` calls at the same places. `stored` contains the
@@ -1115,23 +1136,7 @@ partial def reproduce (lifted stored : NameMap (Decl .pure))
           it lifted, and {b} is not a declaration of the module"
     found ← reproduce lifted stored table ra sb found
   for (_, us) in matching.types.toList do
-    match indexType us with
-    | .known _ => pure ()
-    | .cast typeName valueType =>
-      throw s!"{s.name} takes the constructor index of a value of type \
-        {valueType} as that of a value of type {typeName}, which the \
-        constructors of {valueType} cannot give"
-    | .function =>
-      throw s!"{s.name} uses getObjTagNat as a function, without the value \
-        whose constructor index it computes, so the index has no type"
-    | .wrapper typeName =>
-      throw s!"{s.name} takes the constructor index of a value of type \
-        {typeName}, which Lean represents as the only field of the \
-        structure that exists at run time, so the index would be that of \
-        the field"
-    | .unknown =>
-      throw s!"{s.name} takes a constructor index (getObjTagNat) at a type \
-        that is not an inductive type"
+    if let some cause := untypedCause s.name us then throw cause
   let tracked := withTypes matching.types s
   let earlier ←
     match found.find? s.name, table.find? s.name with
@@ -1487,6 +1492,21 @@ def rerunModule (i : Nat) : M Unit := do
           typed && match l.value with
             | .const ``getObjTagNat us .. => (indexType us matches .known _)
             | _ => true
+      if !failed.isEmpty && !typed then
+        -- The declarations are rejected for that index, whether or not the
+        -- rest of their code is the stored code. Lean may have merged the
+        -- call with another one, in which case the comparison fails first.
+        let cause := decls.findSome? fun d =>
+          foldDecl d none fun cause l =>
+            cause <|> match l.value with
+              | .const ``getObjTagNat us .. => untypedCause d.name us
+              | _ => none
+        if let some cause := cause then
+          modify fun s =>
+            let table := failed.foldl (init := s.table) fun table n =>
+              if isLifted env n then table
+              else table.insert n (.refused cause)
+            { s with table }
       if !failed.isEmpty && typed then
         if let .ok untracked ← rerun false then
           if merged? env storedMap failed untracked then

@@ -1480,7 +1480,10 @@ annotation.
     call with its value, as in `apply (fun x => getObjTagNat x) x`.
   - "takes the constructor index of a value of type P as that of a value
     of type Q": the program has cast the value from one inductive type to
-    another.
+    another. The same happens without a cast where a proof of equality
+    rewrites the type of a value (`h ▸ x`) in an alternative of a match
+    that cannot run: the compiler cannot tell that the alternative is
+    dead.
   - "does not give the code that Lean stored": the rerun did not
     reproduce Lean's compilation. The rerun uses Lean's default compiler
     options, since Lean does not record those under which it compiled a
