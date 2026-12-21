@@ -1,5 +1,5 @@
 (* TEST
- flags = "-extension runtime_metaprogramming -extension laws";
+ flags = "-extension runtime_metaprogramming";
  expect;
 *)
 
@@ -543,11 +543,6 @@ let both (type a b) (p : a expr * b expr) : <[$a * $b]> expr =
   let (x, y) = p in <[ $x, $y ]>
 [%%expect {|
 val both : 'a expr * 'b expr -> <[$('a) * $('b)]> expr @ once = <fun>
-|}]
-
-let quoted = <[ assume_safe_ 42 ]>
-[%%expect {|
-val quoted : <[int]> expr = <[assume_safe_ 42]>
 |}]
 
 (* Non-value-kinded expressions *)
