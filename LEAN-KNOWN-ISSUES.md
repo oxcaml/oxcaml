@@ -163,10 +163,12 @@ the inputs of the compiler. The last one stands alone.
   but what Lean code computes from it is not specified (see "Strings that
   are not valid UTF-8" in `LEAN-SEMANTIC-DIFFERENCES.md`).
   An OxCaml function that raises an exception inside `IO.Ref.modify`, when
-  the exception is caught outside any task: the tasks that use the
-  reference wait until the domain that caught the exception uses the
-  reference again (see "A reference taken by `ST.Ref.take`" in
-  `LEAN-SEMANTIC-DIFFERENCES.md`).
+  the exception is caught outside any task: every other use of the
+  reference, in a task, in another domain or in another thread of the same
+  domain, waits until the thread that caught the exception uses the
+  reference again. If that thread waits for one of them, the wait never
+  ends (see "A reference taken by `ST.Ref.take`" in
+  `LEAN-SEMANTIC-DIFFERENCES.md`, and "Exceptions" in the guide).
 - **The rule is conservative on purpose.** It withholds types and values
   that are safe, so that a form that nobody has examined is not exported.
   Three refinements would restore part of the interface, and each needs

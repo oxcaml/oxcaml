@@ -797,8 +797,13 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   does not catch the exception, so the `put` is never reached. The
   reference keeps the value that it had before the `modify`. When the
   exception is caught outside any task, by the OxCaml code that called the
-  Lean code, the tasks that use the reference wait until that code uses it
-  again, or its domain ends.
+  Lean code, the reference stays claimed by the thread that caught it,
+  until that thread uses the reference again or its domain ends. Until
+  then every other use of the reference waits: in a task, in another
+  domain and in another thread of the same domain. If the thread that
+  caught the exception waits for one of them, the wait never ends. `take`
+  and `put` are separate primitives that compiled Lean code calls, so the
+  runtime does not learn that the exception has left the Lean code.
 
   Code is also in the second case while its `modify` still runs: the
   OxCaml function passed to `modify` uses the reference, or performs an

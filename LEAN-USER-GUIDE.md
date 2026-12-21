@@ -568,11 +568,23 @@ are obligations of the OxCaml code.
   as inside `Std.Mutex.atomically`, and a standard stream that it had
   redirected stays redirected in that domain, as inside
   `IO.FS.withIsolatedStreams`. A function that Lean code calls in such a
-  place must therefore not raise. When the exception is caught outside any
-  task, the tasks that use a reference that was being modified wait until
-  the code that caught the exception uses that reference again. A program
-  must not continue after an asynchronous exception (`Stack_overflow`, or
-  `Sys.Break` raised by a signal handler) has passed through Lean code.
+  place must therefore not raise.
+
+  A reference that was being modified is free at once when the exception
+  ends a task. When OxCaml code that is not in a task catches the
+  exception, the reference stays claimed by the thread that caught it,
+  until that thread uses the reference again or its domain ends. Until
+  then every other use of the reference waits: in a task, in another
+  domain and in another thread of the same domain. If the thread that
+  caught the exception waits for one of them, the wait never ends. OxCaml
+  code that catches an exception that came through Lean code therefore
+  uses each reference that the Lean function modifies, by calling a Lean
+  function that reads it from the same thread, before it starts or waits
+  for anything else.
+
+  A program must not continue after an asynchronous exception
+  (`Stack_overflow`, or `Sys.Break` raised by a signal handler) has passed
+  through Lean code.
 - **Effects.** An action that OxCaml code passes to Lean code may perform
   an effect whose handler is outside the Lean code, provided that the
   handler resumes the continuation once, with `continue` or `discontinue`,
