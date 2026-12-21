@@ -292,8 +292,11 @@ def exportModule (modName : Name) (out : System.FilePath) :
   -- `main` (see `mainRunsOnce`). They are in the cache, since Lean makes a
   -- later declaration that contains the same computation refer to the
   -- closed term of `main`. Such a closed term is lowered when a declaration
-  -- that refers to it has been visited. The other closed terms of `main`
-  -- are not exported.
+  -- that refers to it has been visited, and is printed after that
+  -- declaration. The declaration therefore does not use its known value,
+  -- and the translator does not find it when it classifies a closed term
+  -- that refers to it, which it then computes at its first use. The other
+  -- closed terms of `main` are not exported.
   let inMain ← mainRunsOnce
   let mut closed := (← cacheClosedTerms all).filter fun n =>
     !(inMain && n.getPrefix == `main)
