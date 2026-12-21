@@ -32,6 +32,7 @@ type token =
   | QUOTED_STRING_EXPR of (string * Location.t * string * Location.t * string option)
   | QUOTE
   | QUESTION
+  | PROVEN_SAFE
   | PRIVATE
   | PREFIXOP of (string)
   | POLY
@@ -155,6 +156,7 @@ type token =
   | BACKQUOTE
   | ATAT
   | AT
+  | ASSUME_SAFE
   | ASSERT
   | AS
   | ANDOP of (string)
@@ -241,6 +243,7 @@ module MenhirInterpreter : sig
     | T_QUOTED_STRING_EXPR : (string * Location.t * string * Location.t * string option) terminal
     | T_QUOTE : unit terminal
     | T_QUESTION : unit terminal
+    | T_PROVEN_SAFE : unit terminal
     | T_PRIVATE : unit terminal
     | T_PREFIXOP : (string) terminal
     | T_POLY : unit terminal
@@ -364,6 +367,7 @@ module MenhirInterpreter : sig
     | T_BACKQUOTE : unit terminal
     | T_ATAT : unit terminal
     | T_AT : unit terminal
+    | T_ASSUME_SAFE : unit terminal
     | T_ASSERT : unit terminal
     | T_AS : unit terminal
     | T_ANDOP : (string) terminal

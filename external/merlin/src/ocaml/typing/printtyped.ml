@@ -939,16 +939,10 @@ and expression i ppf x =
       line i ppf "Texp_probe_is_enabled \"%s\"\n" name;
   | Texp_exclave (e) ->
       line i ppf "Texp_exclave";
-<<<<<<< Merlin:wsturgeon.safe-in-syntax
       expression i ppf e
-||||||| Compiler:last-imported
-      expression i ppf e;
-=======
-      expression i ppf e;
   | Texp_safe (why, e) ->
       line i ppf "Texp_safe %a\n" Printast.why_safe why;
-      expression i ppf e;
->>>>>>> Compiler:HEAD
+      expression i ppf e
   | Texp_src_pos ->
       line i ppf "Texp_src_pos"
   | Texp_typed_hole ->

@@ -573,7 +573,7 @@ let rec of_expression_desc loc = function
   | Texp_open (od, e) -> app (Module_expr od.open_expr) ** of_expression e
   | Texp_probe p -> of_expression p.handler
   | Texp_probe_is_enabled _ -> id_fold
-  | Texp_exclave e -> of_expression e
+  | Texp_exclave e | Texp_safe (_, e) -> of_expression e
   | Texp_idx (block_access, unboxed_access) ->
     of_block_access block_access ** list_fold of_unboxed_access unboxed_access
   | Texp_atomic_loc
