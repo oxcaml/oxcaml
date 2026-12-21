@@ -136,8 +136,9 @@ inductive Ty where
   supply one would pass `()`, so no type that OxCaml code can supply
   contains this one (see `toTy`). -/
   | proof
-  /-- The "world" token of `ST` and `IO`, which is passed as `()` and never
-  stored. -/
+  /-- The token of the state of `IO`, which is passed as `()` and never
+  stored. The value of a declaration also takes the token of any other
+  state of `ST` at this type (see `fixParams`). -/
   | void
   | obj
   deriving Inhabited
@@ -149,12 +150,13 @@ def Ty.spine : Ty → List Ty
   | .arrow a b => a :: b.spine
   | ty => [ty]
 
-/-- The parameters and the result of an action of `IO` or `ST`, or of a
-function that returns one once it has its parameters, as `α → IO β` does.
-The parameters are those that precede the token of the state. A function
-type that is not of this form is the type of a pure function. So is a
-function type that takes a type, such as `∀ σ, ST σ α`: `runST` runs such
-an action as a pure computation. -/
+/-- The parameters and the result of an action of `IO`, `BaseIO` or `EIO`,
+or of a function that returns one once it has its parameters, as `α → IO β`
+does. The parameters are those that precede the token of the state of `IO`.
+A function type that is not of this form is the type of a pure function. So
+is a function type that takes a type, such as `∀ σ, ST σ α`, and an action
+of `ST σ` for a state other than that of `IO`, whose token is not
+`Ty.void` (see `toTy`): pure Lean code can run such an action. -/
 def Ty.action? : Ty → Option (List Ty × Ty)
   | .arrow .erased _ => none
   | .arrow .void value => some ([], value)
@@ -736,8 +738,16 @@ partial def toTy (type : Expr) : TyM Ty := do
             lose type
             return .obj
         return .arrow dom cod
-  | .proj ``Subtype 0 (.app (.const ``ST.Internal.Void.nonemptyType _) _) =>
-    return .void
+  -- The token of the state of `ST` and `EST`. A function that takes it is
+  -- an action only where the state is that of `IO`. Pure Lean code can run
+  -- an action of `ST σ` for any other state `σ`, with a token that
+  -- `ST.Internal.Void.mk` creates from a value of `σ`, as `runST` does. A
+  -- function that takes such a token is therefore a pure function (see
+  -- `Ty.action?`).
+  | .proj ``Subtype 0 (.app (.const ``ST.Internal.Void.nonemptyType _) σ) =>
+    match ← whnfEta σ with
+    | .proj ``Subtype 0 (.const ``IO.RealWorld.nonemptyType _) => return .void
+    | _ => return .erased
   -- `IO.RealWorld`, which only occurs as the type of the state of `IO`. No
   -- value has this type at run time.
   | .proj ``Subtype 0 (.const ``IO.RealWorld.nonemptyType _) =>

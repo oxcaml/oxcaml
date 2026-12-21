@@ -387,14 +387,18 @@ conversion of `Lean_value`, which states that the property holds.
   program ends with an internal panic. A function that Lean code supplied
   also needs the conversion to be passed back.
 
-  An action is an OxCaml function in both directions, since it may have
-  effects: `IO α`, `BaseIO α` and `ST σ α` are `unit -> ...`, and
+  An action of `IO` is an OxCaml function in both directions, since it may
+  have effects: `IO α` and `BaseIO α` are `unit -> ...`, and
   `Nat → IO Unit` is `Lean_types.Nat.t -> unit -> ...`. An action that
   Lean code supplied does not pass for a pure function: `BaseIO String`
   and `Unit → String` are both `unit -> string` where Lean code supplies
   them, and only the second may be passed where Lean code expects a
   `Unit → String`. An action of `ST` for every state, `∀ σ, ST σ α`, is a
-  pure function, since `runST` runs it as a pure computation.
+  pure function, since `runST` runs it as a pure computation. So is an
+  action of `ST σ` or `EST ε σ` for a state `σ` other than that of `IO`:
+  pure Lean code can run it with a token that `ST.Internal.Void.mk`
+  creates. Only the actions of `IO`, `BaseIO` and `EIO` are OxCaml
+  functions where OxCaml code supplies them.
 
 To pass a list of such values, OxCaml code converts each of them:
 `List.map Lean_value.unchecked l`. It converts the elements of an array

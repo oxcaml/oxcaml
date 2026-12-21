@@ -1463,9 +1463,11 @@ END
 # neither does an OxCaml function with a counter, which made the Lean code
 # read outside an array. An action that OxCaml code supplies and a function
 # that Lean code supplies are OxCaml functions. An action of [ST] for every
-# state is a pure function, since [runST] runs it as one. A type with a
-# field that is a pure function is private, and a declared type applied to
-# the type of a pure function is [Lean_value.t].
+# state is a pure function, since [runST] runs it as one. So is an action
+# of [ST] for a state other than that of [IO], which pure Lean code can run
+# with a token of its own. A type with a field that is a pure function is
+# private, and a declared type applied to the type of a pure function is
+# [Lean_value.t].
 check_pure_functions() {
   local kind use line
   cat > Purefns.lean <<'END'
@@ -1536,6 +1538,13 @@ def Named.apply (n : Named (Nat → Nat)) (x : Nat) : Nat := n.item x
 def fnRef : IO (IO.Ref (Nat → Nat)) := IO.mkRef (adder 1)
 
 def setRef {α : Type} (r : IO.Ref α) (x : α) : IO Unit := r.set x
+
+def runFrom {α : Type} (start : Nat) (act : ST Nat α) : α :=
+  (act (ST.Internal.Void.mk start)).val
+
+def gatherST (act : Nat → ST Nat Nat) (xs : Array String) (n : Nat) :
+    List String :=
+  gather (fun i => runFrom 0 (act i)) xs n
 END
   cat > purefns_values.ml <<'END'
 module P = Purefns
@@ -1551,6 +1560,8 @@ let calls = ref 0
 let counter _ =
   incr calls;
   nat (if !calls <= 3 then 0 else 1_000_000)
+
+let st_counter i () = counter i
 END
   cat purefns_values.ml - > purefns_client.ml <<'END'
 
@@ -1593,12 +1604,15 @@ let () =
   ok (P.hook_fire { P.act = add; name = "hook" } (nat 9) ());
   Printf.printf "%d\n" !seen;
   Printf.printf "%d\n"
-    (int (P.named_apply (Lean_value.unchecked P.named_fn) (nat 1)))
+    (int (P.named_apply (Lean_value.unchecked P.named_fn) (nat 1)));
+  print_endline
+    (String.concat ","
+       (P.gather_st (pure (fun i () -> nat (int i mod 4))) P.names (nat 2)))
 END
   compile -c Purefns.lean
   link Purefns.cmx purefns_client.ml -o purefns.exe
   runs purefns.exe 0 \
-    'a,b,c,d,a,b\n1\n2\n3\n11\n6\nb\n42\n3\n11,12\nfive 6\n7\n15\n2\n'
+    'a,b,c,d,a,b\n1\n2\n3\n11\n6\nb\n42\n3\n11,12\nfive 6\n7\n15\n2\na,b\n'
   while IFS='|' read -r kind use; do
     { cat purefns_values.ml; echo "let _ = $use"; } > purefns_ill_typed.ml
     fails_with "$(error_text "$kind")" \
@@ -1616,6 +1630,7 @@ private|P.handler_apply { P.run = counter; name = "counter" } (nat 1)
 type|P.named_apply { P.name = "counter"; item = counter } (nat 1)
 type|P.named_apply P.named_fn (nat 1)
 type|P.set_ref () (ok (P.fn_ref ())) counter
+type|P.gather_st st_counter P.names (nat 3)
 END
   while IFS= read -r line; do
     if ! grep -q -x -F -e "$line" ../_lean/Purefns.mli; then

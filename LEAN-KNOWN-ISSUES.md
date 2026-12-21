@@ -64,8 +64,10 @@ the inputs of the compiler. The last one stands alone.
     states that the function is pure. Compiled Lean code uses a proof about
     the result of one call for the result of another. An action of `IO`
     that Lean code supplies, or an OxCaml function with a counter, no
-    longer passes for a pure function. Actions are OxCaml functions in
-    both directions.
+    longer passes for a pure function. Actions of `IO` are OxCaml
+    functions in both directions. An action of `ST σ` for another state is
+    a pure function where OxCaml code supplies it, since pure Lean code
+    can run it.
   - A declared type applied to a type of one of these two kinds is
     `Lean_value.t` as a whole, since the position of the argument does not
     show who supplies its values: a client reads and writes an
