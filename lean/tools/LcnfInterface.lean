@@ -111,6 +111,10 @@ inductive Ty where
   /-- Types, proofs and other terms that are erased at run time. OxCaml
   callers pass `()` for them. -/
   | erased
+  /-- Proofs, which are erased at run time as well. OxCaml code that had to
+  supply one would pass `()`, so no type that OxCaml code can supply
+  contains this one (see `toTy`). -/
+  | proof
   /-- The "world" token of `ST` and `IO`, which is passed as `()` and never
   stored. -/
   | void
@@ -131,24 +135,24 @@ partial def Ty.print (prec : Nat) : Ty → String
   | .result ok error => s!"({ok.print 0}, {error.print 0}) result"
   | .arrow a b => paren (prec > 0) s!"{a.print 1} -> {b.print 0}"
   | .tuple ts => paren (prec > 1) (" * ".intercalate (ts.map (·.print 2)))
-  | .erased | .void => "unit"
+  | .erased | .proof | .void => "unit"
   | .obj => "Lean_value.t"
 
 partial def Ty.hasObj : Ty → Bool
   | .obj => true
   | .con _ as | .tuple as => as.any hasObj
   | .arrow a b | .result a b => a.hasObj || b.hasObj
-  | .var _ | .int | .unboxedFloat | .erased | .void => false
+  | .var _ | .int | .unboxedFloat | .erased | .proof | .void => false
 
 def Ty.isErased : Ty → Bool
-  | .erased | .void => true
+  | .erased | .proof | .void => true
   | _ => false
 
 partial def Ty.hasVar (v : String) : Ty → Bool
   | .var w => v == w
   | .con _ as | .tuple as => as.any (hasVar v)
   | .arrow a b | .result a b => a.hasVar v || b.hasVar v
-  | .int | .unboxedFloat | .erased | .void | .obj => false
+  | .int | .unboxedFloat | .erased | .proof | .void | .obj => false
 
 /-- A type with `Lean_value.t` in place of the given type variables. -/
 partial def Ty.without (vars : Std.HashSet String) : Ty → Ty
@@ -545,7 +549,7 @@ mutual
 
 /-- The OxCaml type of the values of a Lean type. -/
 partial def toTy (type : Expr) : TyM Ty := do
-  if ← Meta.isProp type then return .erased
+  if ← Meta.isProp type then return .proof
   let type ← whnfEta type
   match type with
   | .sort _ => return .erased
@@ -561,10 +565,13 @@ partial def toTy (type : Expr) : TyM Ty := do
       match ← withReader (fun c => { c with vars })
           (toTy (b.instantiate1 x)) with
       | .erased => return .erased
+      | .proof => return .proof
       | cod =>
         -- A function that takes a proof relies on it, and OxCaml code would
-        -- pass `()`. Such a function has no OxCaml type.
-        if ← Meta.isProp d then
+        -- pass `()`. Such a function has no OxCaml type. The domain is a
+        -- proposition, or a structure that contains nothing else at these
+        -- arguments, such as `PLift p`.
+        if dom matches .proof then
           if ctx.bind then modify fun s => { s with takesProof := true }
           else
             lose type
@@ -592,8 +599,12 @@ partial def toTy (type : Expr) : TyM Ty := do
 
 partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
     TyM Ty := do
-  let arg (i : Nat) : TyM Ty :=
-    withReader (fun c => { c with bind := false }) (toTy args[i]!)
+  -- An argument that is a proposition stands for proofs, which OxCaml code
+  -- cannot supply.
+  let arg (i : Nat) : TyM Ty := do
+    match ← withReader (fun c => { c with bind := false }) (toTy args[i]!) with
+    | .proof => return .obj
+    | ty => return ty
   let lost : TyM Ty := do
     args.forM lose
     return .obj
@@ -654,6 +665,10 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
     if !typed then
       return ← if ← isConstructible info then trivialTy trivial us args
         else lost
+    -- A structure whose field is a proof for these arguments, such as
+    -- `PLift p`, is erased at run time as a proof is.
+    if ← args.anyM (Meta.isProp ·) then
+      if (← trivialTy trivial us args) matches .proof then return .proof
     let kept ← keepsParams c info trivial
     if kept && (!inModule || ctx.expand) then trivialTy trivial us args
     else if inModule then
@@ -886,8 +901,11 @@ def fixParams (ty : Ty) (ps : List (Param .impure)) : Option Ty :=
   match ps, ty with
   | [], ty => some ty
   | p :: ps, .arrow dom cod =>
+    -- A parameter that LCNF erases is `unit` only where the translation of
+    -- its type has also found it to be a type or a family. Otherwise it
+    -- could stand for a proof, and it keeps the type of the translation.
     let dom :=
-      if p.type.isErased then .erased
+      if p.type.isErased && dom.isErased then .erased
       else if p.type.isVoid then .void
       else if dom.isErased then .obj
       else dom

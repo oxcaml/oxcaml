@@ -924,7 +924,9 @@ END
 # value in the interface, also where the proof is an instance or relates two
 # type variables. OxCaml code calls a Lean function that checks the
 # condition instead. A function that takes a proof has the type
-# [Lean_value.t] where it is an argument.
+# [Lean_value.t] where it is an argument. A structure that contains nothing
+# but a proof for the arguments given is a proof, and a type argument that
+# is a proposition is [Lean_value.t], not [unit].
 check_proof_parameters() {
   local kind use
   cat > Proofparams.lean <<'END'
@@ -944,6 +946,15 @@ def atOne (f : (i : Nat) → i < 3 → String) : String := f 1 (by decide)
 def keep {α : Type} (x : α) : α := x
 
 def names : Array String := #["a", "b"]
+
+structure Box (α : Sort u) where
+  item : α
+
+def impossible {β : Type} (b : Box False) : β := b.item.elim
+
+def unbox (b : Box Nat) : Nat := b.item
+
+def both (p : PProd Nat (1 = 2)) : Nat := p.fst
 END
   cat > proofparams_values.ml <<'END'
 module P = Proofparams
@@ -958,11 +969,12 @@ let () =
   Lean_program.start ();
   print_endline (Option.value (P.nth_opt P.names (nat 1)) ~default:"none");
   print_endline (Option.value (P.nth_opt P.names (nat 7)) ~default:"none");
-  print_endline (P.keep () "kept")
+  print_endline (P.keep () "kept");
+  print_endline (Lean_types.Nat.to_string (P.unbox (nat 3)))
 END
   compile -c Proofparams.lean
   link Proofparams.cmx proofparams_client.ml -o proofparams.exe
-  runs proofparams.exe 0 'b\nnone\nkept\n'
+  runs proofparams.exe 0 'b\nnone\nkept\n3\n'
   while IFS='|' read -r kind use; do
     { cat proofparams_values.ml; echo "let _ = $use"; } \
       > proofparams_ill_typed.ml
@@ -974,6 +986,8 @@ value|P.nth P.names (nat 7) ()
 value|P.first [] ()
 value|P.same () String.equal () "a" "b"
 type|P.at_one one
+value|(P.impossible () () : string)
+type|P.both { Init__Prelude.fst = nat 1; snd = () }
 END
 }
 
