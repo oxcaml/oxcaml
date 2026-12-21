@@ -48,8 +48,10 @@ val get : t -> Lean_value.t
     thread can reach the reference. *)
 val take : t -> Lean_value.t
 
-(** Sets the value of the reference and releases it, without waiting. This is
-    how a reference is given back after a [take]. *)
+(** Sets the value of the reference and releases it, without waiting:
+    [ST.Prim.Ref.put]. This is how a reference is given back after a [take].
+    Raises [Failure], and stores nothing, if the calling code does not hold the
+    reference: it did not call [take], or its [take] was cancelled. *)
 val put : t -> Lean_value.t -> unit @@ portable
 
 (** Replaces the value of the reference and returns the old one:

@@ -1693,7 +1693,9 @@ END
 # waited indefinitely. The reference now keeps the value that it had: when the
 # caller catches the exception and uses the reference again, and when the
 # exception ends a task. Several domains of the client can modify a reference
-# at once.
+# at once. A function that uses the reference that it modifies cancels its own
+# modification: what another domain stores in the meantime stays, and the
+# modification ends with an exception.
 check_exception_in_modify() {
   cat > Raisingmodify.lean <<'END'
 def newRef (x : Nat) : IO (IO.Ref Nat) := IO.mkRef x
@@ -1756,12 +1758,25 @@ let () =
     done
   in
   List.iter Domain.join (List.init 4 (fun _ -> spawn work));
+  print_endline (show r);
+  (* The function reads the reference that it modifies, and another domain
+     then adds 100. *)
+  let r = ok (R.new_ref (nat 0) ()) in
+  let add_100 () = ok (R.update r (Lean_value.unchecked_pure (add 100)) ()) in
+  let reading n =
+    ignore (show r : string);
+    Domain.join (spawn add_100);
+    add 1 n
+  in
+  attempt "reading" (R.update r (Lean_value.unchecked_pure reading));
   print_endline (show r)
 END
   compile -c Raisingmodify.lean
   link Raisingmodify.cmx raisingmodify_client.ml -o raisingmodify.exe
-  runs raisingmodify.exe 0 \
-    'modify: raised\n1\nmodifyGet: raised\n2\nin a task: raised\n3\n72003\n'
+  runs raisingmodify.exe 0 "$(printf '%s\\n' 'modify: raised' 1 \
+    'modifyGet: raised' 2 'in a task: raised' 3 72003 \
+    'reading: ST.Ref.put: the calling code has not taken the reference, or'\
+' has used it since it took it' 100)"
 }
 
 # A string that an OxCaml client passes need not be valid UTF-8. Lean's string

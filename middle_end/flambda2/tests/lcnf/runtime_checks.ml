@@ -2631,7 +2631,16 @@ let check_resumed_worker () =
    7. As 1, after which the main domain resolves a dropped promise during a
       wait. It does so only while it holds no reference.
    8. The exception leaves a thunk that was being forced. The thunk is then
-      forced again, and its closure runs again. *)
+      forced again, and its closure runs again.
+
+   The runtime cancels a [take] when the code that called it uses the reference
+   again. That code is not always past an exception: it may be the function
+   passed to [modify]. The [put] of that [modify] then stores nothing and
+   raises [Failure].
+
+   9. The function passed to [modify] reads the reference, and another domain
+      then modifies it. The value that the other domain stored stays.
+   10. A [put] of a reference that is not taken stores nothing. *)
 exception Raised_in_modify
 
 let modify_ref reference (f : int -> int) =
@@ -2714,6 +2723,23 @@ let raise_in_modify () =
   | (_ : int) -> exit 8
   | exception Raised_in_modify -> ());
   if not (Lean_thunk.force thunk = 2 && contains 7) then exit 8;
+  let spawn = (Domain.spawn [@alert "-use_multicore-unsafe_multidomain"]) in
+  (match
+     modify_ref reference (fun value ->
+         ignore (Lean_ref.get reference : Lean_value.t);
+         Domain.join
+           (spawn (fun () -> modify_ref reference (fun value -> value + 100)));
+         value + 1)
+   with
+  | () -> exit 9
+  | exception Failure _ -> ());
+  if not (contains 107) then exit 9;
+  modify_ref reference succ;
+  if not (contains 108) then exit 9;
+  (match Lean_ref.put reference (to_value 0) with
+  | () -> exit 10
+  | exception Failure _ -> ());
+  if not (contains 108) then exit 10;
   exit 0
 
 let check_raising_modify () =

@@ -778,20 +778,33 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   `take` on that reference wait. Lean does the same for a reference that
   another thread can reach, or that an `initialize` declaration created.
   For any other reference, Lean ends the program with the internal panic
-  `null reference read`. Here a `take` is cancelled in two cases, and the
-  reference then has the value that it had before the `take`:
+  `null reference read`. Here a `take` is cancelled in two cases. The
+  reference is then free, with the value that it had before the `take`:
   - when the task that called `take` ends without a `put`;
-  - when the code that called `take` uses the reference again before the
-    `put`. That code is one task, or what one thread of a domain runs
-    outside any task.
+  - when the code that called `take` uses the reference in another way
+    before the `put`. That code is one task, or what one thread of a
+    domain runs outside any task.
 
-  Lean code is in one of these cases after an OxCaml exception has escaped
-  from an OxCaml function that it passed to `modify`. Lean code does not
-  catch the exception, so the `put` is never reached. The reference keeps
-  the value that it had before the `modify`. When the exception is caught
-  outside any task, by the OxCaml code that called the Lean code, the
-  tasks that use the reference wait until that code uses it again, or its
-  domain ends.
+  A `put` by code that does not hold the reference stores nothing and
+  raises the OxCaml exception `Failure`. That is a `put` after the `take`
+  was cancelled, a `put` without a `take`, and a `put` by a task or a
+  thread other than the one that called `take`. Lean stores the value in
+  each case. Lean's libraries call `take` and `put` only in `modify` and
+  `modifyGet`.
+
+  Lean code is in one of the two cases after an OxCaml exception has
+  escaped from an OxCaml function that it passed to `modify`. Lean code
+  does not catch the exception, so the `put` is never reached. The
+  reference keeps the value that it had before the `modify`. When the
+  exception is caught outside any task, by the OxCaml code that called the
+  Lean code, the tasks that use the reference wait until that code uses it
+  again, or its domain ends.
+
+  Code is also in the second case while its `modify` still runs: the
+  OxCaml function passed to `modify` uses the reference, or performs an
+  effect whose handler uses it. The runtime cannot tell this from the case
+  of an exception. The `modify` is cancelled, other code can use the
+  reference, and the `put` of the `modify` raises `Failure` as above.
 - **`LEAN_NUM_THREADS=0`** runs each task at the point where it is
   started. Waiting for something unresolved is then an error. The same
   holds when OxCaml allows a single domain (`d=1` in `OCAMLRUNPARAM`, or a

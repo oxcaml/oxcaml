@@ -555,34 +555,42 @@ does while the modules are initialised: `IO.initializing` is true, and a
 task runs in the domain that creates it, where it is created. Three things
 are obligations of the OxCaml code.
 
-- **Exceptions.** A function passed to Lean code may raise an exception.
-  The exception passes through the Lean code to the OxCaml code that
-  called it. If the Lean code was running in a task, the task ends with
-  the exception, which is reported on standard error and raised again by
-  every wait for the task. Lean code does not see the exception, so no
-  `finally` of Lean code runs. The runtime restores its own state: a
-  reference that was being modified keeps the value that it had before
-  the `modify`, and a thunk that was being forced runs again when it is
-  next forced. Nothing restores what the Lean code had set up itself. A
-  lock of `Std.Sync` that it had locked stays locked, as inside
-  `Std.Mutex.atomically`, and a standard stream that it had redirected
-  stays redirected in that domain, as inside
+- **Exceptions.** A function or an action that OxCaml code passes to Lean
+  code may raise an exception. The exception passes through the Lean code
+  to the OxCaml code that called it. If the Lean code was running in a
+  task, the task ends with the exception, which is reported on standard
+  error and raised again by every wait for the task. Lean code does not
+  see the exception, so no `finally` of Lean code runs. The runtime
+  restores its own state: a reference that was being modified keeps the
+  value that it had before the `modify`, and a thunk that was being forced
+  runs again when it is next forced. Nothing restores what the Lean code
+  had set up itself. A lock of `Std.Sync` that it had locked stays locked,
+  as inside `Std.Mutex.atomically`, and a standard stream that it had
+  redirected stays redirected in that domain, as inside
   `IO.FS.withIsolatedStreams`. A function that Lean code calls in such a
   place must therefore not raise. When the exception is caught outside any
   task, the tasks that use a reference that was being modified wait until
   the code that caught the exception uses that reference again. A program
   must not continue after an asynchronous exception (`Stack_overflow`, or
   `Sys.Break` raised by a signal handler) has passed through Lean code.
-- **Effects.** A function passed to Lean code may perform an effect whose
-  handler is outside the Lean code, provided that the handler resumes the
-  continuation once, with `continue` or `discontinue`, in the same domain.
-  Until it does, the Lean code is suspended and keeps what it holds: a
-  thunk that it was forcing cannot be forced, and other domains wait for
-  a reference that it was modifying. A continuation that is never resumed
-  leaves them in that state. A function that Lean code runs in a task
-  (`Task.spawn`, `Task.map`, `IO.asTask`) must not perform an effect that
-  it does not handle itself: the handlers of the caller are not on the
-  stack of a task, which then ends with `Effect.Unhandled`.
+- **Effects.** An action that OxCaml code passes to Lean code may perform
+  an effect whose handler is outside the Lean code, provided that the
+  handler resumes the continuation once, with `continue` or `discontinue`,
+  in the same thread. Until it does, the Lean code is suspended and keeps
+  what it holds: a lock that it had locked stays locked, a thunk that it
+  was forcing cannot be forced, and other threads wait for a reference
+  that it was modifying. A continuation that is never resumed leaves them
+  in that state. A function passed with `Lean_value.unchecked_pure` is
+  pure, so an effect that it performs, and what the handler does before it
+  resumes, must not be observable by the program. The function that
+  `modify` applies to the value of a reference is such a function. Neither
+  it nor a handler that it reaches may use that reference. Such a use
+  cancels the `modify`: the reference keeps the value that it had, other
+  code can use it, and when the function returns, the Lean code raises
+  `Failure` and stores nothing. A function or an action that Lean code
+  runs in a task (`Task.spawn`, `Task.map`, `IO.asTask`) must not perform
+  an effect that it does not handle itself: the handlers of the caller are
+  not on the stack of a task, which then ends with `Effect.Unhandled`.
 - **Threads.** The runtime keeps the redirected standard streams, and the
   record of what the running Lean code holds, for each domain. Two threads
   of one domain (`Thread`) share them. Lean code that redirects a standard

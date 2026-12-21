@@ -46,6 +46,7 @@ runtime/lean_prim.ml
 runtime/lean_prim.mli
 runtime/lean_process.ml
 runtime/lean_process.mli
+runtime/lean_ref.ml
 runtime/lean_ref.mli
 runtime/lean_runtime.ml
 runtime/lean_runtime.mli

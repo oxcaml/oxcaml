@@ -55,11 +55,23 @@
     the [take] is cancelled ([reclaim]): the reference is released, and contains
     the value that it had before the [take]. An operation by any other code
     waits. That includes another thread of the same domain, which shares the
-    extent of the domain. *)
+    extent of the domain.
+
+    The code that finds a reference claimed by itself is not always past an
+    exception. It may still be inside the [modify]: the function passed to
+    [modify] has used the reference, or has performed an effect whose handler
+    uses it. The runtime cannot tell the two apart, and cancels the [take] in
+    both. A [put] by code that does not hold the reference therefore stores
+    nothing and raises [Failure], so that a [modify] that was cancelled cannot
+    replace what other code has stored since. The same holds for a [put] without
+    a [take], and for a [put] by code other than the code that called [take],
+    where Lean stores the value. *)
 
 (* Identifies the system thread that runs the calling code (see
    [lean_platform.c]). *)
-external current_thread : unit -> int = "lean_current_thread" [@@noalloc]
+external current_thread : unit -> int @@ portable
+  = "lean_current_thread"
+[@@noalloc]
 
 type t =
   { mark : Lean_mark.t; [@warning "-unused-field"]
@@ -162,11 +174,24 @@ let[@inline] take t =
   t.thread <- current_thread ();
   t.value
 
+(* The calling code does not hold the reference that it gives back. *)
+let[@inline never] not_taken () =
+  failwith
+    "ST.Ref.put: the calling code has not taken the reference, or has used it \
+     since it took it"
+
+(* Only the code that holds the reference writes to it. If [reclaim] has
+   cancelled the [take] of the calling code, other code may have used the
+   reference since, and may hold it now. The value is then not stored, since it
+   would replace what that code has stored, or release what it holds. *)
 let[@inline] put t value =
-  t.value <- value;
-  t.thread <- no_thread;
-  Atomic.Loc.set [%atomic.loc t.claimed] free;
-  Lean_task.release ()
+  if own t (Atomic.Loc.get [%atomic.loc t.claimed])
+  then (
+    t.value <- value;
+    t.thread <- no_thread;
+    Atomic.Loc.set [%atomic.loc t.claimed] free;
+    Lean_task.release ())
+  else not_taken ()
 
 let[@inline] swap t value =
   claim t swapping;
