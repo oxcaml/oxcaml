@@ -151,13 +151,10 @@ let check_versions ~dir ~export ~record =
    [UNIT.lcnf], are looked up in a list of directories. Without
    -lean-library, this is the Lean directory. With -lean-library, it is the
    directory of the output, the directories of the load path (see
-   [include_directories]), then the library. *)
+   [include_directories]), then the library. In each directory, the name of
+   the file can have either spelling (see [Lean_paths.unit_file]). *)
 let find ~search unit extension =
-  List.find_map
-    (fun dir ->
-      let file = dir / (unit ^ extension) in
-      if Sys.file_exists file then Some file else None)
-    search
+  List.find_map (fun dir -> Lean_paths.unit_file ~dir unit extension) search
 
 let read_unit_file ~search unit extension =
   match find ~search unit extension with

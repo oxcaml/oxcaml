@@ -39,6 +39,7 @@ type error =
   | Ambiguous_module_name of { file : string; name : string; unit : string }
   | Reserved_module_root of { file : string; name : string; root : string }
   | Colon_in_name of { what : string; dir : string }
+  | Two_spellings of { dir : string; upper : string; lower : string }
   | Manifest of string
 
 exception Error of error
@@ -128,6 +129,15 @@ val check_module_name : file:string -> unit:string -> string list -> unit
     ([Init__Prelude]). The unit joins the components, so only the first
     component must start with a letter: the module [Year.2022] has the unit
     [Year__2022]. *)
+
+val unit_file : dir:string -> string -> string -> string option
+(** [unit_file ~dir unit extension] is the file of [unit] with the extension
+    [extension] in the directory [dir], if there is one. The name of a file of a
+    unit is the name of the unit followed by the extension, or that name with a
+    lower-case first letter, as for an OxCaml unit (see
+    [Load_path.find_normalized]). The driver writes a file under the first name,
+    unless the output of the compilation is named with the second. Fails if
+    [dir] contains the file under both names. *)
 
 (** {2 Search paths} *)
 

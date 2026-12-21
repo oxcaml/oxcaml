@@ -39,6 +39,7 @@ type error =
   | Ambiguous_module_name of { file : string; name : string; unit : string }
   | Reserved_module_root of { file : string; name : string; root : string }
   | Colon_in_name of { what : string; dir : string }
+  | Two_spellings of { dir : string; upper : string; lower : string }
   | Manifest of string
 
 exception Error of error
@@ -202,6 +203,23 @@ let check_module_name ~file ~unit components =
               { file; name; root = String.capitalize_ascii root }))
   | _ :: _ | [] -> ()
 
+let unit_file ~dir unit extension =
+  let upper = unit ^ extension in
+  let lower = String.uncapitalize_ascii upper in
+  match (Sys.file_exists (dir / upper), Sys.file_exists (dir / lower)) with
+  | false, false -> None
+  | true, false -> Some (dir / upper)
+  | false, true -> Some (dir / lower)
+  | true, true ->
+      (* On a file system that does not distinguish case, the two names denote
+         one file. *)
+      let entries = try Sys.readdir dir with Sys_error _ -> [||] in
+      if
+        (not (String.equal upper lower))
+        && Array.mem upper entries && Array.mem lower entries
+      then raise (Error (Two_spellings { dir; upper; lower }))
+      else Some (dir / upper)
+
 let check_no_colon ~what dir =
   if String.contains dir ':' then raise (Error (Colon_in_name { what; dir }))
 
@@ -280,6 +298,12 @@ let report_error_doc ppf = function
         "%s %s has a colon in its name, which LEAN_PATH cannot contain: Lean \
          would search other directories. Rename it, or name it through a link."
         what dir
+  | Two_spellings { dir; upper; lower } ->
+      Format_doc.fprintf ppf
+        "%s contains both %s and %s, which are the two names that a file of \
+         one unit can have: Lean and OxCaml could each use a different one. \
+         Remove the one that is out of date."
+        dir upper lower
   | Manifest what ->
       Format_doc.fprintf ppf
         "%s: -I-manifest and -H-manifest cannot be used with Lean code: the \

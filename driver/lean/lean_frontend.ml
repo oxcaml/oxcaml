@@ -458,8 +458,18 @@ let compile_lean ~realpath ~readlink compilers file =
   let unit = Lean_paths.unit_of_components components in
   Lean_paths.check_module_name ~file ~unit components;
   let export = Lean_command.export_directory () in
+  (* The output is named after the unit unless -o names it. OxCaml takes the
+     unit of a file from the name of the file with its first letter in upper
+     case, so the output can also be named with a lower-case first letter, as
+     a build system that names object files as dune does names it. Every file
+     of the unit that is written at the output prefix then has that name. *)
   let output_prefix = Compenv.output_prefix (root / (unit ^ ".lean")) in
-  if not (String.equal (Filename.basename output_prefix) unit) then
+  if
+    not
+      (String.equal
+         (String.capitalize_ascii (Filename.basename output_prefix))
+         unit)
+  then
     raise
       (Error
          (Output_not_named_after_unit
@@ -729,10 +739,12 @@ let report_error_doc ppf = function
   | Output_not_named_after_unit { file; name; unit; output } ->
       Format_doc.fprintf ppf
         "%s: the output of the Lean module %s must be named after its unit %s \
-         (with -o %s.cmx, or no -o), not %s: the unit of a file is named after \
-         its output, and the files that the exporter makes for the module are \
-         named after the unit."
-        file name unit unit output
+         (with -o %s.cmx or -o %s.cmx, or no -o), not %s: the unit of a file \
+         is named after its output, and the files that the exporter makes for \
+         the module are named after the unit."
+        file name unit unit
+        (String.uncapitalize_ascii unit)
+        output
   | System_error { file; message } ->
       Format_doc.fprintf ppf "%s: %s" file message
   | Library_without_modules dir ->

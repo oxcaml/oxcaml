@@ -258,6 +258,28 @@ it writes in `D` (the units of Lean's library modules, `ORDER`, `LIBRARY`,
 the archive and the record of versions) depend on the existing contents of
 `D`.
 
+**The names of the files of a unit.** The name of a file of a unit is the
+name of the unit followed by an extension: `Models__Foo.cmx` for the module
+`Models.Foo`. As for an OxCaml unit, the name can also start with a
+lower-case letter: `models__Foo.cmx`. A build system that names object
+files as dune does uses that name. The driver uses the first name, unless
+`-o` names the output with the second. With `-o models__Foo.cmx`, every
+file that the command writes at the output prefix has the second name
+(`models__Foo.cmi` and `models__Foo.o`, and with `-lean-library` also
+`models__Foo.lcnf`, `models__Foo.mli`, `models__Foo.deps` and
+`models__Foo.user`). No other name is accepted for the output. The files
+in the Lean directory always have the first name. The `.olean` file is
+named after the module, not after the unit. Lean looks for the module
+`Models.Foo` in the file `Models/Foo.olean` of a directory that it
+searches, so the name of that file does not depend on the name of the
+output.
+
+A unit is found under either name by a module that imports its module, by
+OxCaml code and by the link. A compilation fails if it needs the file
+`U.deps` or `U.lcnf` of a unit and a directory has that file under both
+names. OxCaml uses the first `.cmi` or `.cmx` file that it finds, as for
+any unit.
+
 Lean values are ordinary OxCaml heap values, managed by the OxCaml garbage
 collector. A Lean list is an OxCaml list. OxCaml code can build Lean data
 with constructors and pattern-match on it, and OxCaml closures can be
@@ -419,7 +441,9 @@ On every successful run, this command writes these eight files:
 `O/A/B.olean`, `P.lcnf`, `P.mli`, `P.deps`, `P.user`, `P.cmi`, `P.cmx` and
 `P.o`. It also writes the files that other options request (`P.cmti` with
 `-bin-annot`, `P.s` with `-S`; see below). Any other file is written to
-a temporary directory, which is removed. The base name of `P` must be `U`.
+a temporary directory, which is removed. The base name of `P` must be `U`,
+or `U` with a lower-case first letter, in which case the seven files at `P`
+have that name (see "The names of the files of a unit").
 
 For a file that starts with `module` (Lean's module system), Lean writes
 four more files, which a module that imports it needs:
@@ -430,10 +454,10 @@ outputs.
 
 The command reads `Foo.lean`, the library, and the outputs of each user
 module that `Foo` imports at run time, directly or indirectly. It looks for
-these outputs in `O` and in the directories that OxCaml searches, as given
-by its load path: the current directory unless `-nocwd` is given, the
-directories of `OCAMLPARAM` and `-I`, the standard library, and the
-directories of `-H`.
+these outputs, under either name, in `O` and in the directories that OxCaml
+searches, as given by its load path: the current directory unless `-nocwd`
+is given, the directories of `OCAMLPARAM` and `-I`, the standard library,
+and the directories of `-H`.
 
 The command fails in these cases:
 

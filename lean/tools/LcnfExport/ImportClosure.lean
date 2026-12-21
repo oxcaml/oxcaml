@@ -177,8 +177,11 @@ def exportOnly (out library : System.FilePath) (known : List System.FilePath)
     if let some d' := units[unit.toLower]? then
       if d' != d then sameUnitError d' d
     units := units.insert unit.toLower d
+    -- The name of a file of a unit is the name of the unit, or that name with
+    -- a lower-case first letter, as for an OxCaml unit.
     let found ← dirs.toList.filterM fun dir =>
       (dir / s!"{unit}.deps").pathExists
+        <||> (dir / s!"{unit.decapitalize}.deps").pathExists
     match found with
     | [_] => continue
     | first :: second :: _ =>

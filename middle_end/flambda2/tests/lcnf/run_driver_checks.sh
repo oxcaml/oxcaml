@@ -1311,6 +1311,106 @@ Two.olean" ]; then
   fi
 }
 
+# The files of a unit can be named with a lower-case first letter, as a
+# build system that names object files as dune does names them. A module
+# compiled with -o models__Shape.cmx has every file of its unit under that
+# name. The unit is then found by a module that imports its module, by
+# OxCaml code and by the link, and the program prints what Lean prints. The
+# .olean file is named after the module, whatever the name of the output.
+# A directory that has a file of a unit under both names is rejected.
+check_lower_case_units() {
+  local lflags=(-O3 -lean "$lean" -lean-library ../checks_lean_library)
+  local output expected
+  make_test_library
+  rm -rf lower
+  mkdir -p lower/src/Models lower/obj lower/use lower/bin
+  cat > lower/src/Models/Shape.lean <<END
+prelude
+import Init.Data.Repr
+def area (w h : Nat) : Nat := w * h + 1
+END
+  cat > lower/src/Models/Report.lean <<END
+prelude
+import Models.Shape
+import Init.Data.Repr
+def report : String :=
+  Std.Format.pretty (repr [area 3 4, area 50000000000 6])
+END
+  cat > lower/use/Summary.lean <<END
+prelude
+import Models.Report
+import Init.Data.Repr
+def summary : String := Std.Format.pretty (repr [report, report])
+END
+  cat > lower/main.ml <<END
+let () =
+  Lean_program.start ();
+  print_endline Summary.summary
+END
+  cat > lower/Run.lean <<END
+import Summary
+def main : IO Unit := IO.println summary
+END
+  compile_in lower "${lflags[@]}" -lean-root src -o obj/models__Shape.cmx \
+    -c src/Models/Shape.lean
+  compile_in lower "${lflags[@]}" -lean-root src -o obj/models__Report.cmx \
+    -c src/Models/Report.lean
+  compile_in lower "${lflags[@]}" -I obj -o use/summary.cmx \
+    -c use/Summary.lean
+  compile_in lower "${lflags[@]}" -I use -c main.ml
+  compile_in lower "${lflags[@]}" ${libs[@]+"${libs[@]}"} \
+    obj/models__Shape.cmx obj/models__Report.cmx use/summary.cmx main.cmx \
+    -o bin/lower.exe
+  expected=$(module_files models__Shape Models/Shape
+    module_files models__Report Models/Report)
+  if [ "$(files_below lower/obj)" \
+        != "$(echo "$expected" | grep -v '\.lean$' | sort)" ] \
+      || [ "$(files_below lower/use)" \
+        != "$(module_files summary Summary | sort)" ]; then
+    echo "  $check: the files of the units do not have the names of the" \
+      "outputs: see $PWD/lower"
+    return 1
+  fi
+  output=$(lower/bin/lower.exe)
+  expected=$(cd lower && LEAN_PATH=obj:use "$lean" --run Run.lean)
+  if [ "$output" != "$expected" ]; then
+    echo "  $check: lower.exe prints something different from Lean"
+    return 1
+  fi
+  # Only the case of the first letter can differ from the name of the unit.
+  fails_with "or -o models__Shape.cmx, or no -o), not Models__shape" \
+    "${in_dir[@]}" lower "${ocamlopt[@]}" "${lflags[@]}" -lean-root src \
+      -o obj/Models__shape.cmx -c src/Models/Shape.lean
+  if [ -e lower/obj/MODELS__SHAPE.DEPS ]; then
+    skip "the file system does not distinguish case, so a directory cannot" \
+      "have a file of a unit under both names"
+  else
+    cp lower/obj/models__Shape.deps lower/obj/Models__Shape.deps
+    fails_with "obj contains both Models__Shape.deps and models__Shape.deps" \
+      "${in_dir[@]}" lower "${ocamlopt[@]}" "${lflags[@]}" -I obj \
+        -o use/summary.cmx -c use/Summary.lean
+  fi
+  # Without -lean-library, the outputs of the unit have the name of -o too.
+  # A module that imports the module finds them, and the entry point runs
+  # main.
+  rm -rf lowercache ../_lean/Lowbase.* ../_lean/Lowmain.*
+  mkdir lowercache
+  echo 'def word : String := "lower case"' > lowercache/Lowbase.lean
+  printf 'import Lowbase\ndef main : IO Unit := IO.println word\n' \
+    > lowercache/Lowmain.lean
+  compile -c -o lowercache/lowbase.cmx lowercache/Lowbase.lean
+  compile -I lowercache -c -o lowercache/lowmain.cmx lowercache/Lowmain.lean
+  expected="Lowbase.lean Lowmain.lean lowbase.cmi lowbase.cmx lowbase.o"
+  expected="$expected lowmain.cmi lowmain.cmx lowmain.o "
+  if [ "$(cd lowercache && LC_ALL=C ls | tr '\n' ' ')" != "$expected" ]; then
+    echo "  $check: the outputs in $PWD/lowercache do not have the names" \
+      "given with -o"
+    return 1
+  fi
+  link lowercache/lowbase.cmx lowercache/lowmain.cmx -o lowmain.exe
+  runs lowmain.exe 0 'lower case\n'
+}
+
 # -lean-deps prints the modules imported by each Lean file, as
 # ocamldep -modules does, and writes no file. This holds even when none of
 # the imported modules has been compiled and there is no Lean directory or
@@ -3417,7 +3517,8 @@ checks=(
   scalar_type_names array_element_types entry_point computed_field_types
   unsafe_declarations lean_directory_owner entry_point_record
   string_scan_bound handwritten_interface library_make library_compile_link
-  library_errors library_parallel lean_deps closed_standard_streams
+  library_errors library_parallel lower_case_units lean_deps
+  closed_standard_streams
   malformed_lcnf too_many_parameters stubbed_extern missing_primitive
   unsupported_warning packed_imports descriptors_of_dropped_children
   descriptors_across_domains spawn_after_failed_flush polling_cost
