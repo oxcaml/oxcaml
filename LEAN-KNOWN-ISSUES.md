@@ -89,6 +89,16 @@ the inputs of the compiler.
   are no longer exported. A client that passes a function, or a value of a
   type such as `Fin n`, to Lean code now names a conversion: the demo and
   the clients of four driver checks changed.
+- **Structures with one field and a parameter that is not a type.** The
+  earlier rule gave such a structure the type of its field for the
+  parameters given. `Lean.TSyntax ks` was then `Lean.Syntax` for every
+  `ks`, `Std.Time.Internal.UnitVal α` was `Lean_types.Int.t` for every
+  unit of time, and a `Lean.PersistentHashMap α β` was the type of its
+  root whatever its two instances. Each is now `Lean_value.t`, as
+  `Std.HashMap α β` is. The functions of `Std.Time`, and those of Lean's
+  elaborator that take syntax, lose their typed signatures in this way.
+  Making the structures with one field records of their own costs nothing
+  more in the three libraries.
 - **What remains.** The obligations of the two conversions are not
   checked: a client that names `Lean_value.unchecked` or
   `Lean_value.unchecked_pure` answers for the Lean type of the value, or
@@ -97,6 +107,16 @@ the inputs of the compiler.
   that waits for the thunk or the task that runs it, the unchecked
   features of OxCaml (`Obj`, `external`, `Marshal`), and the other modules
   of the runtime.
+- **Lean types that are still one OxCaml type.** A client can pass a
+  value of an abstract type applied to one of them where Lean code expects
+  it applied to the other, as it could for two structures with one field.
+  No program is known to depend on any of these. Types that differ only in
+  universe levels (`PUnit.{1}` and `PUnit.{2}`, `ULift.{1} Nat` and
+  `ULift.{2} Nat`). `IO.RealWorld` and `Unit`, which are both `unit` as
+  type arguments: `IO.Ref α` is `(unit, 'a) st_ref`. `ST.Out σ α` and `α`,
+  and `EST.Out ε σ α` for every `σ`, where they are type arguments and not
+  the result of an action. A definition and the type that it abbreviates,
+  where Lean hides the body of the definition from other modules.
 - **Other ways in which a typed client makes a program go wrong.** A
   value with mutable parts that Lean code
   shares (D2: bytes, arrays and hash tables are merged as references are).
