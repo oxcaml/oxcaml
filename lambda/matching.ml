@@ -2666,7 +2666,7 @@ let get_expr_args_tuple ~is_unboxed ~scopes shape head
       Typeopt.layout_of_sort (Scoped_location.to_location loc) sort
     ) shape
   in
-  let layouts = Iarray.of_list (List.map (fun (_, layout) -> layout) shape) in
+  let layouts = Misc.Stdlib.Iarray.of_list_map snd shape in
   let mut = compose_mut mut Immutable in
   if is_unboxed then
     List.mapi (fun pos (sort, layout) ->
@@ -5189,7 +5189,9 @@ let do_for_multiple_match ~scopes ~return_layout loc idl mode
   let param_lambda = List.map (fun (id, _, _) -> Lvar id) idl in
   let arg =
     let sloc = Scoped_location.of_location ~scopes loc in
-    let shape = Iarray.of_list (List.map (fun (_, _, layout) -> layout) idl) in
+    let shape =
+      Misc.Stdlib.Iarray.of_list_map (fun (_, _, layout) -> layout) idl
+    in
     (* Shapes containing splices are checked after static evaluation *)
     if not (Lambda.mixed_block_shape_has_splices shape) then
       Typeopt.assert_mixed_product_support_for_lambda_shape loc Tuple shape;

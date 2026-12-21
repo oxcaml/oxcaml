@@ -1217,10 +1217,9 @@ let rec unboxed_product_leaves ~loc (sort : S.t) arg =
   match sort with
   | Product sorts ->
     let layouts =
-      Iarray.of_list
-        (List.map
-           (fun sort -> L.layout_of_extern_repr (Same_as_ocaml_repr sort))
-           sorts)
+      Misc.Stdlib.Iarray.of_list_map
+        (fun sort -> L.layout_of_extern_repr (Same_as_ocaml_repr sort))
+        sorts
     in
     List.mapi
       (fun i sort ->

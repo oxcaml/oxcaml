@@ -350,6 +350,8 @@ module Stdlib : sig
         [f e == e] then [map_sharing f a == a] *)
 
     val all_somes : 'a option iarray -> 'a iarray option
+
+    val of_list_map : ('a -> 'b) -> 'a list -> 'b iarray
   end
 
 (** {2 Extensions to the String module} *)

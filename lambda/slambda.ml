@@ -1686,7 +1686,7 @@ and eval_template ?name ctx env template =
       ~sort_vars:(Lambda.free_sort_vars template_lam)
   in
   let clo_runtime_env = Env.idents_and_layouts clo_env in
-  let new_shape = Iarray.of_list (List.map snd clo_runtime_env) in
+  let new_shape = Misc.Stdlib.Iarray.of_list_map snd clo_runtime_env in
   Typeopt.assert_mixed_product_support_for_lambda_shape
     (Debuginfo.Scoped_location.to_location func.loc)
     Block new_shape;
@@ -1929,7 +1929,7 @@ and eval_instantiate ctx env
     where [fv1 ... fvk] are the variables captured by the closure, in the order
     of [clo_runtime_env]. *)
 and eval_apply ctx { clo_id = _; clo_template; clo_runtime_env; clo_env } args =
-  let shape = Iarray.of_list (List.map snd clo_runtime_env) in
+  let shape = Misc.Stdlib.Iarray.of_list_map snd clo_runtime_env in
   let build_function
       { kind; params; return; body; attr; loc; mode; ret_mode; yielding } =
     let closure_id = Ident.create_local "closure" in

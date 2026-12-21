@@ -162,7 +162,7 @@ let array_set_kind ppf k =
   | Punspecializedarray_set mode -> fprintf ppf "unspecialized%a" pp_mode mode
 
 let pp_print_iarray ~pp_sep pp ppf a =
-  pp_print_list ~pp_sep pp ppf (Iarray.to_list a)
+  pp_print_iter ~pp_sep (fun f x -> Iarray.iter f x) pp ppf a
 
 let locality_mode_if_local = function
   | Alloc_heap -> ""
@@ -178,7 +178,7 @@ let rec constructor_shape ppf shape =
   | Constructor_shape_uniform fields ->
      Format.pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",@ ")
        value_kind ppf fields
-  | Constructor_shape_mixed shape->
+  | Constructor_shape_mixed shape ->
     fprintf ppf "@[<hov 1>%a@]"
       (pp_print_iarray ~pp_sep:(fun ppf () -> fprintf ppf ",@,") layout)
       shape

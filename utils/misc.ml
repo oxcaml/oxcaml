@@ -517,6 +517,12 @@ module Stdlib = struct
         Some (Iarray.map (function None -> raise_notrace Exit | Some x -> x) a)
       with
       | Exit -> None
+
+    (* "%opaque" rather than "%array_to_iarray", which the boot compiler does
+       not know. *)
+    external unsafe_of_array : 'a array -> 'a iarray = "%opaque"
+
+    let of_list_map f l = unsafe_of_array (Array.of_list_map f l)
   end
 
   module String = struct

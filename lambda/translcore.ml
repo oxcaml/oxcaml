@@ -844,7 +844,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
             (l, e, Jkind.Sort.default_for_transl_and_get s)) el
       in
       let shape =
-        Iarray.of_list (List.map (fun (_, e, s) -> layout_exp s e) el)
+        Misc.Stdlib.Iarray.of_list_map (fun (_, e, s) -> layout_exp s e) el
       in
       let ll = List.map (fun (_, e, s) ->
         let layout = layout_exp s e in

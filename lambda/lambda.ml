@@ -905,7 +905,7 @@ and join_value_kind x y =
 let block_shape_of_value_kinds (vks : value_kind list option) : block_shape =
   match vks with
   | None -> All_value
-  | Some vks -> Shape (Iarray.of_list (List.map (fun vk -> Pvalue vk) vks))
+  | Some vks -> Shape (Misc.Stdlib.Iarray.of_list_map (fun vk -> Pvalue vk) vks)
 
 (* CR rtjoa: This function is redundant with [Mixed_product_bytes], but it's
    duplicated for now. We should fix the module dependency structure *)
@@ -2302,7 +2302,7 @@ let rec transl_layout (layout : Jkind_types.Layout.Const.t) : layout =
   match layout with
   | Genvar (var, _axes) -> Psplicevar (Layout_ident.of_sort_var var)
   | Product layouts ->
-    Punboxed_product (Iarray.of_list (List.map transl_layout layouts))
+    Punboxed_product (Misc.Stdlib.Iarray.of_list_map transl_layout layouts)
   | Addressable layout -> transl_layout layout
   | Base (base, axes) ->
       Types.mixed_block_element_of_base base axes
@@ -3400,7 +3400,7 @@ let rec layout_of_const_sort (c : Jkind.Sort.Const.t) : layout =
   | Base Void -> layout_void
   | Product sorts ->
     layout_unboxed_product
-      (Iarray.of_list (List.map layout_of_const_sort sorts))
+      (Misc.Stdlib.Iarray.of_list_map layout_of_const_sort sorts)
   | Addressable sort ->
     (* Addressability does not affect the non-boxed representation *)
     layout_of_const_sort sort
@@ -3444,7 +3444,8 @@ let extern_repr_involves_unboxed_products_or_void extern_repr =
       "extern_repr_involves_unboxed_products_or_void: unexpected genvar"
 
 let rec layout_of_scannable_kinds kinds =
-  Punboxed_product (Iarray.of_list (List.map layout_of_scannable_kind kinds))
+  Punboxed_product
+    (Misc.Stdlib.Iarray.of_list_map layout_of_scannable_kind kinds)
 
 and layout_of_scannable_kind = function
   | Pint_scannable -> layout_int_or_null
@@ -3452,7 +3453,8 @@ and layout_of_scannable_kind = function
   | Pproduct_scannable kinds -> layout_of_scannable_kinds kinds
 
 let rec layout_of_ignorable_kinds kinds =
-  Punboxed_product (Iarray.of_list (List.map layout_of_ignorable_kind kinds))
+  Punboxed_product
+    (Misc.Stdlib.Iarray.of_list_map layout_of_ignorable_kind kinds)
 
 and layout_of_ignorable_kind = function
   | Pint_ignorable -> layout_int_or_null
