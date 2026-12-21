@@ -30,8 +30,8 @@ import Registry
 import Plugintwo
 import Pluginone
 
-/-! Modules that no code refers to are still initialised. run.sh links the
-modules that a test imports in the order of its imports, and they are
+/-! Modules that no code refers to are still initialised. The modules that a
+test imports are linked in the order of its imports, and they are
 initialised in the order in which they are linked. -/
 
 def main : IO Unit := do

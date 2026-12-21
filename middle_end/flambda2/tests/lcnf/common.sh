@@ -34,11 +34,18 @@
 # shellcheck disable=SC2034
 
 # read_settings
-# Sets the variables of the settings that run.sh describes, from the
-# environment: [ocamlopt] (an array, from OCAMLOPT), [lean] (from LEAN),
-# [libs] (an array, from LEAN_TEST_LIBS) and [timeout] (from
-# LEAN_TEST_TIMEOUT). Fails with an error message if the time-out is not a
-# positive integer.
+# Sets the variables of the settings of the scripts, from the environment:
+#   [ocamlopt]  an array, from OCAMLOPT: the compiler, with any options that
+#               it needs to find the unix and lean_runtime libraries and the
+#               exporter (default: ocamlopt -I +unix -I +lean_runtime, for
+#               an installed compiler)
+#   [lean]      from LEAN: the Lean executable (default: lean)
+#   [libs]      an array, from LEAN_TEST_LIBS: libraries to link, placed
+#               before the object files of a program (default: none; the
+#               driver adds the libraries that Lean code needs)
+#   [timeout]   from LEAN_TEST_TIMEOUT: the time limit in seconds for each
+#               run of a program (default: 300)
+# Fails with an error message if the time limit is not a positive integer.
 read_settings() {
   # With -d '', read takes every line, and fails at the end of its input.
   read -r -d '' -a ocamlopt \
@@ -59,21 +66,6 @@ logged() {
   if [ "$status" != 0 ]; then
     echo "  $what exited $status, expected 0; see $log"
     return 1
-  fi
-}
-
-# test_inputs TEST
-# Sets [input] to the file that the program of the test module TEST reads
-# as its standard input, and [args] to its arguments, as run.sh describes.
-# The caller declares both variables.
-test_inputs() {
-  local here arg
-  here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-  input=/dev/null
-  args=()
-  if [ -f "$here/$1.stdin" ]; then input=$here/$1.stdin; fi
-  if [ -f "$here/$1.args" ]; then
-    while IFS= read -r arg; do args+=("$arg"); done < "$here/$1.args"
   fi
 }
 
@@ -153,65 +145,4 @@ positive_integer() {
       echo "$1 must be a positive integer; it is '$2'" >&2
       return 1 ;;
   esac
-}
-
-# test_modules PATTERN...
-# Prints the test modules of this directory: those that define [results] or
-# [main] (which may be unsafe). If PATTERNs are given, only the modules
-# whose source matches one of these extended regular expressions are
-# printed. Fails if there is no such module.
-test_modules() {
-  local here modules
-  here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-  modules=$(cd "$here" && grep -l -e '^def results ' -e '^def main ' \
-    -e '^unsafe def main ' -- *.lean)
-  if [ $# -gt 0 ]; then
-    modules=$(cd "$here" && grep -l -E "${@/#/-e}" -- $modules) || modules=
-  fi
-  if [ -z "$modules" ]; then
-    echo "no test module in $here${1+ matches $*}" >&2
-    return 1
-  fi
-  echo "$modules" | sed 's/\.lean$//'
-}
-
-# expected_file TEST STREAM
-# Prints the name of the file of this directory that contains the expected
-# output of TEST on STREAM (stdout or stderr), if there is one: the one for
-# this system if it exists, and otherwise the one for every system.
-expected_file() {
-  local here name
-  here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-  for name in "$1.$2.expected-$(uname -s)" "$1.$2.expected"; do
-    if [ -f "$here/$name" ]; then
-      echo "$name"
-      return 0
-    fi
-  done
-}
-
-# normalise_stderr TEST FILE
-# Prints FILE, the standard error of the program of test TEST, in the form
-# used for comparison. The frames of a backtrace differ between the Lean
-# and OxCaml runtimes, so each run of consecutive frames of either is
-# replaced by the single line "(frames)". Whether a backtrace is printed
-# is therefore still compared. The rule for TEST in stderr.normalise, if
-# there is one, is then applied to the other lines.
-normalise_stderr() {
-  local here rule
-  here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || return 1
-  rule=$(awk -v name="$1" \
-    '$1 == name { $1 = ""; sub(/^ */, ""); print; exit }' \
-    "$here/stderr.normalise") || return 1
-  perl -n -e '
-    if (/^(?:Called from|Raised at|Re-raised at) /
-        || /^Raised by primitive operation at /
-        || /\(.*\) \[0x[0-9a-f]+\]$/
-        || /^\d+ +.*\S +0x[0-9a-f]{16} .* \+ \d+$/) {
-      print "(frames)\n" unless $frames++;
-      next;
-    }
-    $frames = 0;
-    '"$rule"';
-    print;' "$2"
 }

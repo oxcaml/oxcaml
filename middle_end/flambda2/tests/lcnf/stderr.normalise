@@ -1,9 +1,0 @@
-# The tests of run.sh whose standard error differs from Lean's in ways that
-# do not matter. Each line gives a test and a Perl statement, which is
-# applied to each line ($_) of the standard error of both the OxCaml and the
-# Lean program before they are compared. A line that the statement empties
-# is dropped.
-Misc s/^timing \(on stderr\) \S+ms$/timing (on stderr) ...ms/
-# dbgTraceIfShared never prints (see "Exclusivity" in
-# lean/doc/LEAN-SEMANTIC-DIFFERENCES.md).
-Runtimemisc $_ = "" if /^shared RC /
