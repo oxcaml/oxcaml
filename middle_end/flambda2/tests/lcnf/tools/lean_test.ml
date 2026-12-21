@@ -184,10 +184,17 @@ let read_rules file name =
           with Scanf.Scan_failure _ | End_of_file ->
             fail "%s: cannot read the rule %S" file line))
 
+(* A frame of a backtrace: one that the OxCaml runtime prints, or one that Lean
+   prints, which is a line of backtrace_symbols. With glibc such a line ends
+   with the address in brackets. On macOS it is the number of the frame, the
+   image, the address in 16 digits, then the symbol and the offset. *)
 let frame =
+  let digit = "[0-9a-f]" in
+  let address = String.concat "" (List.init 16 (fun _ -> digit)) in
   Str.regexp
-    "^\\(Called from\\|Raised at\\|Re-raised at\\|Raised by primitive \
-     operation at\\) \\|(.*) \\[0x[0-9a-f]+\\]$"
+    ("^\\(Called from\\|Raised at\\|Re-raised at\\|Raised by primitive \
+      operation at\\) \\|(.*) \\[0x[0-9a-f]+\\]$\\|^[0-9]+ +.*[^ \t] +0x"
+   ^ address ^ " .* \\+ [0-9]+$")
 
 let matches regexp line =
   match Str.search_forward regexp line 0 with

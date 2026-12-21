@@ -55,7 +55,8 @@
   (glob_files *.lean)
   (glob_files *.args)
   (glob_files *.stdin)
-  (glob_files *.expected))
+  (glob_files *.expected)
+  (glob_files *.expected-*))
  (action
   (with-stdout-to
    dune.inc.gen

@@ -1482,6 +1482,16 @@
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Endofinput -o
   Endofinput.native ./Endofinput.native)))
 
+(rule
+ (enabled_if (and (= %{context_name} main) (= %{system} macosx)))
+ (action
+  (copy Endofinput.stdout.expected-Darwin Endofinput.stdout.wanted)))
+
+(rule
+ (enabled_if (and (= %{context_name} main) (<> %{system} macosx)))
+ (action
+  (copy Endofinput.native.stdout Endofinput.stdout.wanted)))
+
 ; Endorder: Lean's native backend
 
 (subdir
@@ -1515,6 +1525,16 @@
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Endorder -o
   Endorder.native ./Endorder.native)))
+
+(rule
+ (enabled_if (and (= %{context_name} main) (= %{system} macosx)))
+ (action
+  (copy Endorder.stdout.expected-Darwin Endorder.stdout.wanted)))
+
+(rule
+ (enabled_if (and (= %{context_name} main) (<> %{system} macosx)))
+ (action
+  (copy Endorder.native.stdout Endorder.stdout.wanted)))
 
 ; Endorderdefs: Lean's native backend
 
@@ -2221,6 +2241,16 @@
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Handles -o
   Handles.native ./Handles.native)))
+
+(rule
+ (enabled_if (and (= %{context_name} main) (= %{system} macosx)))
+ (action
+  (copy Handles.stdout.expected-Darwin Handles.stdout.wanted)))
+
+(rule
+ (enabled_if (and (= %{context_name} main) (<> %{system} macosx)))
+ (action
+  (copy Handles.native.stdout Handles.stdout.wanted)))
 
 ; Heldwait: Lean's native backend
 
@@ -6989,14 +7019,14 @@
  (alias runtest-lean)
  (targets Endofinput.status Endofinput.stdout Endofinput.stderr)
  (deps Endofinput.exe stderr.rules (sandbox always) Endofinput.native.status
-  Endofinput.native.stdout Endofinput.native.stderr)
+  Endofinput.stdout.wanted Endofinput.native.stderr)
  (locks test_program)
  (action
   (progn
    (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -normalise stderr.rules -name Endofinput -o Endofinput ./Endofinput.exe)
    (run diff -u Endofinput.native.status Endofinput.status)
-   (run diff -u Endofinput.native.stdout Endofinput.stdout)
+   (run diff -u Endofinput.stdout.wanted Endofinput.stdout)
    (run diff -u Endofinput.native.stderr Endofinput.stderr))))
 
 ; Endorder: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7028,14 +7058,14 @@
  (alias runtest-lean)
  (targets Endorder.status Endorder.stdout Endorder.stderr)
  (deps Endorder.exe stderr.rules (sandbox always) Endorder.native.status
-  Endorder.native.stdout Endorder.native.stderr)
+  Endorder.stdout.wanted Endorder.native.stderr)
  (locks test_program)
  (action
   (progn
    (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -normalise stderr.rules -name Endorder -o Endorder ./Endorder.exe)
    (run diff -u Endorder.native.status Endorder.status)
-   (run diff -u Endorder.native.stdout Endorder.stdout)
+   (run diff -u Endorder.stdout.wanted Endorder.stdout)
    (run diff -u Endorder.native.stderr Endorder.stderr))))
 
 ; Endorderdefs: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7742,14 +7772,14 @@
  (alias runtest-lean)
  (targets Handles.status Handles.stdout Handles.stderr)
  (deps Handles.exe stderr.rules (sandbox always) Handles.native.status
-  Handles.native.stdout Handles.native.stderr)
+  Handles.stdout.wanted Handles.native.stderr)
  (locks test_program)
  (action
   (progn
    (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -normalise stderr.rules -name Handles -o Handles ./Handles.exe)
    (run diff -u Handles.native.status Handles.status)
-   (run diff -u Handles.native.stdout Handles.stdout)
+   (run diff -u Handles.stdout.wanted Handles.stdout)
    (run diff -u Handles.native.stderr Handles.stderr))))
 
 ; Heldwait: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks

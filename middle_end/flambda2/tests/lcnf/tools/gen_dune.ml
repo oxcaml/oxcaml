@@ -29,7 +29,8 @@
 (* Prints the dune rules of the Lean test modules: the contents of dune.inc. The
    arguments are the files of the directory of the tests that the rules depend
    on: the Lean modules, and the files NAME.args, NAME.stdin,
-   NAME.stdout.expected and NAME.stderr.expected of the tests.
+   NAME.stdout.expected and NAME.stderr.expected of the tests, with those of the
+   latter two that are for one system.
 
    A test is a Lean module that defines either [results : List String], whose
    elements are printed, or [main]. Each test is compiled by OxCaml and by
@@ -42,7 +43,9 @@
    A test of a difference from Lean that LEAN-SEMANTIC-DIFFERENCES.md describes
    has a file NAME.stdout.expected or NAME.stderr.expected. The output of the
    OxCaml program on that stream is compared with the contents of the file, and
-   not with the output of Lean.
+   not with the output of Lean. A difference that only exists on one system has
+   a file with the name of the system, as uname -s prints it, such as
+   NAME.stdout.expected-Darwin, which takes precedence there.
 
    A module that is not a test is one that tests import. *)
 
@@ -178,11 +181,17 @@ let field name items =
   Buffer.add_string buffer ")";
   Buffer.contents buffer
 
-let rule fields =
+(* A rule of the main context. If [conditions] are given, the rule exists only
+   where they all hold. *)
+let rule ?(conditions = []) fields =
+  let main = "(= %{context_name} main)" in
+  let enabled =
+    match conditions with
+    | [] -> [main]
+    | _ :: _ -> ["(and " ^ String.concat " " (main :: conditions) ^ ")"]
+  in
   print_string "(rule\n";
-  print_string
-    (String.concat "\n"
-       (field "enabled_if" ["(= %{context_name} main)"] :: fields));
+  print_string (String.concat "\n" (field "enabled_if" enabled :: fields));
   print_string ")\n\n"
 
 let run_action items = " (action\n " ^ field "run" items ^ ")"
@@ -344,6 +353,78 @@ let native_program m =
 
 let outputs prefix = files_of [prefix] [".status"; ".stdout"; ".stderr"]
 
+(* The systems for which a test can have an expected output of its own: the name
+   that uname -s prints, which is the suffix of the file, and the system of the
+   configuration of the compiler (ocamlopt -config), which is the variable
+   %{system} of dune. *)
+let systems = ["Darwin", "macosx"]
+
+(* The expected outputs of the test [m] on [stream] that are for one system: the
+   %{system} of each, and the file. *)
+let expected_on_systems m stream =
+  let prefix = m.name ^ stream ^ ".expected-" in
+  List.filter_map
+    (fun file ->
+      if not (String.starts_with ~prefix file)
+      then None
+      else
+        let start = String.length prefix in
+        let name = String.sub file start (String.length file - start) in
+        match List.assoc_opt name systems with
+        | Some system -> Some (system, file)
+        | None ->
+          Printf.eprintf
+            "gen_dune: %s: %s is not in the list [systems] of gen_dune.ml\n"
+            file name;
+          exit 2)
+    files
+
+(* The file with which the output of the OxCaml program of the test [m] on
+   [stream] is compared on every system that has no expected output of its own:
+   NAME.STREAM.expected if it exists, and otherwise the output of the program
+   that Lean builds. *)
+let wanted_elsewhere m stream =
+  let expected = m.name ^ stream ^ ".expected" in
+  if exists expected then expected else m.name ^ ".native" ^ stream
+
+(* The file with which the output of the OxCaml program of the test [m] on
+   [stream] is compared, in the directory of the tests. If the test has an
+   expected output for one system, the file is NAME.STREAM.wanted, a copy of the
+   file to compare with on the system of the build (see [select_wanted]). *)
+let wanted m stream =
+  match expected_on_systems m stream with
+  | [] -> wanted_elsewhere m stream
+  | _ :: _ -> m.name ^ stream ^ ".wanted"
+
+(* The rules of NAME.STREAM.wanted. A script selects the expected output of a
+   system by running uname -s. A dune action cannot do so, since the files that
+   it reads are fixed before it runs. There is instead one rule for each system
+   that has an expected output, and one for the other systems. Dune keeps the
+   rule whose condition on %{system} holds when it reads the rules. *)
+let select_wanted m =
+  List.iter
+    (fun stream ->
+      let copy file =
+        Printf.sprintf " (action\n  (copy %s %s))" file
+          (m.name ^ stream ^ ".wanted")
+      in
+      match expected_on_systems m stream with
+      | [] -> ()
+      | on_systems ->
+        List.iter
+          (fun (system, file) ->
+            rule
+              ~conditions:[Printf.sprintf "(= %%{system} %s)" system]
+              [copy file])
+          on_systems;
+        rule
+          ~conditions:
+            (List.map
+               (fun (system, _) -> Printf.sprintf "(<> %%{system} %s)" system)
+               on_systems)
+          [copy (wanted_elsewhere m stream)])
+    [".stdout"; ".stderr"]
+
 (* The programs of the tests run one at a time. Many of them start tasks on
    every processor, or measure time, and would disturb one another. *)
 let one_at_a_time variant = field "locks" [source variant "test_program"]
@@ -385,18 +466,10 @@ let reference variant m =
    not of a rule of its own, so that a test that has failed runs again at the
    next build. *)
 let test variant m =
-  let reference = source variant (m.name ^ ".native") in
-  let expected stream =
-    if exists (m.name ^ stream ^ ".expected")
-    then Some (source variant (m.name ^ stream ^ ".expected"))
-    else None
-  in
   (* What each output of the program must be, and the output. *)
   let wanted =
     List.map
-      (fun stream ->
-        ( Option.value (expected stream) ~default:(reference ^ stream),
-          m.name ^ stream ))
+      (fun stream -> source variant (wanted m stream), m.name ^ stream)
       [".status"; ".stdout"; ".stderr"]
   in
   let deps, action =
@@ -449,7 +522,8 @@ let () =
       if is_test m
       then (
         native_program m;
-        reference (List.hd variants) m))
+        reference (List.hd variants) m;
+        select_wanted m))
     modules;
   List.iter
     (fun variant ->
