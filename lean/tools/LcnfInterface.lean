@@ -593,6 +593,16 @@ def translating [Monad m] [MonadEnv m] [MonadRuntimeException m]
       | none => m!""
     throwError "{place}declaration {n}: {e.toMessageData}"
 
+/-- The inductive types that have a type of OxCaml or of the runtime (see the
+table of `constTy`). The interface of their module does not declare them: a
+declaration would be a second OxCaml type for their values, which no value
+of an interface has. -/
+def tableTypes : List Name :=
+  [``Nat, ``Int, ``Char, ``ByteArray, ``FloatArray, ``String, ``UInt8,
+   ``UInt16, ``UInt32, ``Int8, ``Int16, ``Int32, ``UInt64, ``USize, ``Float,
+   ``Float32, ``Bool, ``Decidable, ``PUnit, ``Array, ``Thunk, ``Task, ``List,
+   ``Option, ``Prod, ``EST.Out, ``ST.Out]
+
 /-- The inductive types of a module that its interface can declare, sorted by
 name. A structure with one relevant field comes with the description of that
 field. Its interface declares it either with that field, as a type that has
@@ -600,7 +610,7 @@ the representation of the field, or as an abstract type (see
 `trivialFields`). The other types are those whose interface declares them
 as variants, records or abstract types.
 A type that has a parameter that is not a type is not among them (see
-`hasOnlyTypeParams`). -/
+`hasOnlyTypeParams`), nor is a type of `tableTypes`. -/
 def declaredTypes (modIdx : ModuleIdx) :
     CoreM (Array (Name × InductiveVal × Option TrivialStructureInfo)) := do
   let env ← getEnv
@@ -610,6 +620,7 @@ def declaredTypes (modIdx : ModuleIdx) :
     if env.getModuleIdxFor? n != some modIdx then continue
     if isRuntimeBuiltinType n || info.numIndices != 0 || info.isUnsafe then
       continue
+    if tableTypes.contains n then continue
     unless ← translating modIdx n (hasOnlyTypeParams info).run' do
       continue
     let some trivial ← trivialStructure? n | continue
@@ -771,6 +782,7 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
   let lost : TyM Ty := do
     args.forM lose
     return .obj
+  -- The types of this table are listed in `tableTypes`.
   match c, args.size with
   | ``Nat, 0 => return .con "Lean_types.Nat.t" []
   | ``Int, 0 => return .con "Lean_types.Int.t" []

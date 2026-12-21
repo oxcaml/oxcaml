@@ -1273,7 +1273,8 @@ END
 # code calls. A field contains the stored number. The unsigned integers of
 # 64 bits and the characters have OxCaml types with the same values. A
 # signed integer of 64 bits is a structure with one field, as it is in Lean
-# (see check_structures_with_one_field).
+# (see check_structures_with_one_field). The interfaces of Lean's library
+# do not declare these integers, which would be a second type for them.
 check_small_integers() {
   local use
   cat > Smallints.lean <<'END'
@@ -1446,6 +1447,12 @@ S.sum_bytes (L.Array.of_list [1; 2])
 S.i8_apply (Lean_value.unchecked_pure (fun x -> x + 1))
 S.mk_signed (-1) (-1) (-1)
 END
+  if grep -q -E "^(type|and) u?int(8|16|32)_?( |\$)" \
+      ../_lean/Init__Prelude.mli ../_lean/Init__Data__SInt__Basic.mli; then
+    echo "  $check: an interface of the library declares a type for an" \
+      "integer that has a type of Lean_types"
+    return 1
+  fi
 }
 
 # Compiled Lean code relies on a function being pure: it uses a proof about
