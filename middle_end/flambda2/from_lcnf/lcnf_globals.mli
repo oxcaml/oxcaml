@@ -30,11 +30,23 @@
     and those that it refers to. None of it changes during the translation. *)
 
 (** The identifiers of a function that the unit defines. *)
-type function_identifiers =
-  { code_id : Code_id.t;
-    function_slot : Function_slot.t;
-    closure_symbol : Symbol.t
-  }
+type function_identifiers
+
+(** The identifiers of a function, from their parts. *)
+val create_function_identifiers :
+  code_id:Code_id.t ->
+  function_slot:Function_slot.t ->
+  closure_symbol:Symbol.t ->
+  function_identifiers
+
+(** The code ID of the function. *)
+val code_id : function_identifiers -> Code_id.t
+
+(** The function slot of the function's closure. *)
+val function_slot : function_identifiers -> Function_slot.t
+
+(** The symbol of the function's closure. *)
+val closure_symbol : function_identifiers -> Symbol.t
 
 type global = private
   | Function of

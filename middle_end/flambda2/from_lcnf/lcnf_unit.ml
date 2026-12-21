@@ -165,13 +165,15 @@ let definition t component =
 (* Functions *)
 
 let static_code acc t ~recursive_group (f : function_definition) =
-  ( Bound_static.Pattern.code f.ids.code_id,
+  ( Bound_static.Pattern.code (G.code_id f.ids),
     Flambda.Static_const_or_code.create_code
       (Lcnf_expr.function_code acc t ~recursive_group f) )
 
 (** Each function has its own set of closures, with no environment. *)
-let static_closure
-    ({ code_id; function_slot; closure_symbol } : G.function_identifiers) ~dbg =
+let static_closure ids ~dbg =
+  let code_id = G.code_id ids in
+  let function_slot = G.function_slot ids in
+  let closure_symbol = G.closure_symbol ids in
   let function_decls =
     Function_declarations.create
       (Function_slot.Lmap.singleton function_slot
@@ -333,7 +335,8 @@ let defined_symbols t (decls : Lcnf.decl list) =
   List.filter_map
     (fun (decl : Lcnf.decl) ->
       match G.global_of_decl t decl, decl.body with
-      | Function { ids; decl = _ }, (Code _ | Init _) -> Some ids.closure_symbol
+      | Function { ids; decl = _ }, (Code _ | Init _) ->
+        Some (G.closure_symbol ids)
       | Constant { symbol; _ }, (Code _ | Init _) -> Some symbol
       | Lazy_constant _, Code _ ->
         Some (Lcnf_names.constant_symbol (G.compilation_unit t) decl.name)
@@ -352,7 +355,7 @@ let define_module_block t ~module_symbol (roots : Lcnf.decl list) ~hidden
     ~constant_values ~body =
   let closure name =
     match G.find_global t name with
-    | Function { ids; decl = _ } -> Some (Simple.symbol ids.closure_symbol)
+    | Function { ids; decl = _ } -> Some (Simple.symbol (G.closure_symbol ids))
     | Imported _ | Constant _ | Inlined_constant _ | Lazy_constant _
     | Recomputed_constant _ | Runtime _ | External _ | Missing_extern _
     | Missing_declaration | Unsupported_global _ ->
@@ -366,7 +369,7 @@ let define_module_block t ~module_symbol (roots : Lcnf.decl list) ~hidden
            a boxed version of every function that takes or returns anything
            else. *)
         Lcnf.is_boxed_only decl
-      then Simple.symbol ids.closure_symbol
+      then Simple.symbol (G.closure_symbol ids)
       else
         match Option.bind decl.boxed_version closure with
         | Some boxed -> boxed
@@ -414,7 +417,7 @@ let define_erased acc (t : G.t) ~body =
     let ids = Acc.erased_ids acc in
     let closure_pattern, closure = static_closure ids ~dbg:Debuginfo.none in
     B.create_static_let t
-      [Bound_static.Pattern.code ids.code_id; closure_pattern]
+      [Bound_static.Pattern.code (G.code_id ids); closure_pattern]
       [ Flambda.Static_const_or_code.create_code (Lcnf_expr.erased_code acc t);
         closure ]
       ~body

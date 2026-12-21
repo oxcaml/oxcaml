@@ -34,6 +34,15 @@ type function_identifiers =
     closure_symbol : Symbol.t
   }
 
+let create_function_identifiers ~code_id ~function_slot ~closure_symbol =
+  { code_id; function_slot; closure_symbol }
+
+let code_id ids = ids.code_id
+
+let function_slot ids = ids.function_slot
+
+let closure_symbol ids = ids.closure_symbol
+
 type global =
   | Function of
       { decl : Lcnf.decl;

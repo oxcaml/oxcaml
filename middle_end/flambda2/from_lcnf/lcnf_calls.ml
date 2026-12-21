@@ -111,8 +111,8 @@ let direct_call ~callee code_id (decl : Lcnf.decl) args =
     type [result]. The parameter of that function has type [Void], so no
     argument is passed. *)
 let closed_term_call (env : E.t) name (ids : G.function_identifiers) ~result =
-  { callee = Closure (closure_reference env name ids.closure_symbol);
-    call_kind = Call_kind.direct_function_call ids.code_id;
+  { callee = Closure (closure_reference env name (G.closure_symbol ids));
+    call_kind = Call_kind.direct_function_call (G.code_id ids);
     args = [];
     args_arity = Ty.closed_term_param_arity;
     result;
@@ -213,8 +213,8 @@ let full_application acc t env name args =
   | Some _ | None -> ());
   match global with
   | Function { decl; ids } ->
-    let callee = closure_reference env name ids.closure_symbol in
-    direct_call ~callee ids.code_id decl args
+    let callee = closure_reference env name (G.closure_symbol ids) in
+    direct_call ~callee (G.code_id ids) decl args
   | Constant { decl; symbol } -> Load_constant { symbol; ty = decl.result }
   | Inlined_constant { value; decl = _ } -> Inline_value value
   | Lazy_constant { decl; index; ids } ->
@@ -238,7 +238,7 @@ let partial_application acc t env name args =
   in
   match G.find_global t name with
   | Function { ids; decl = _ } ->
-    apply (Closure (closure_reference env name ids.closure_symbol))
+    apply (Closure (closure_reference env name (G.closure_symbol ids)))
   | Imported { decl; closure_symbol } when Lcnf.is_boxed_only decl ->
     apply (Closure (Simple.symbol closure_symbol))
   | Runtime { decl; field } when Ty.is_closure_compatible decl ->

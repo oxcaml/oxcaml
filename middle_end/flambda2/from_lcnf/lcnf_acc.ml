@@ -47,16 +47,16 @@ let create compilation_unit =
   let name = "lean_erased" in
   { compilation_unit;
     erased_ids =
-      { code_id =
-          Code_id.create ~name ~slot_stamp:None ~debug:Debuginfo.none
-            compilation_unit;
-        function_slot =
-          Function_slot.create compilation_unit ~name
-            ~size:
-              (Function_slot.size_from_arity ~num_complex_params:1
-                 ~is_tupled:false);
-        closure_symbol = Lcnf_names.erased_symbol compilation_unit
-      };
+      Lcnf_globals.create_function_identifiers
+        ~code_id:
+          (Code_id.create ~name ~slot_stamp:None ~debug:Debuginfo.none
+             compilation_unit)
+        ~function_slot:
+          (Function_slot.create compilation_unit ~name
+             ~size:
+               (Function_slot.size_from_arity ~num_complex_params:1
+                  ~is_tupled:false))
+        ~closure_symbol:(Lcnf_names.erased_symbol compilation_unit);
     erased_used = false;
     strings = String_map.empty;
     string_count = 0;
@@ -68,7 +68,7 @@ let create compilation_unit =
 
 let erased t =
   t.erased_used <- true;
-  Simple.symbol t.erased_ids.closure_symbol
+  Simple.symbol (Lcnf_globals.closure_symbol t.erased_ids)
 
 let erased_used t = t.erased_used
 
