@@ -239,6 +239,7 @@ let lean_make_library = ref None        (* -lean-make-library *)
 let lean_modules = ref []               (* -lean-modules *)
 let lean_export_library = ref None      (* -lean-export-library *)
 let lean_library_unit = ref false       (* -lean-library-unit *)
+let lean_from_export = ref None         (* -lean-from-export *)
 let lean_deps = ref false               (* -lean-deps *)
 let lean_module = ref false             (* -lean-module *)
 

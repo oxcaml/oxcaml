@@ -1909,6 +1909,128 @@ check_library_units() {
   fi
 }
 
+# -lean-make-library with -lean-from-export makes a library from an export
+# and the compiled files of its units. It makes the same library whether the
+# files are found in a directory or through a manifest, under either name of
+# a unit. The library has the files that the library made in one process
+# has, with the same units in its archive, in the same order. A program
+# compiled against either library prints what Lean prints. The command fails,
+# and writes nothing, if a unit is not compiled, if its files are not those
+# that its compilation wrote, or if it was compiled from another export.
+check_library_from_export() {
+  local from=(-lean "$lean" -lean-from-export checks_lean_export)
+  local unit lower extension library use output expected
+  make_test_units
+  make_test_library
+  rm -rf steps/lib steps/lowlib steps/use fromstale fromother fromexport
+  compile_in . -lean-make-library steps/lib "${from[@]}" -I steps/obj
+  while read -r _ unit lower; do
+    for extension in cmi cmx lean-unit o; do
+      echo "f $lower.$extension steps/low/$lower.$extension"
+    done
+  done < steps/levels > steps/manifests/all
+  export MANIFEST_FILES_ROOT=.
+  compile_in . -nocwd -lean-make-library steps/lowlib "${from[@]}" \
+    -I-manifest steps/manifests/all
+  if ! diff -r steps/lib steps/lowlib > steps/libraries.diff; then
+    echo "  $check: the library depends on how the units are found; see" \
+      "$PWD/steps/libraries.diff"
+    return 1
+  fi
+  if [ "$(files_below steps/lib)" != "$(files_below checks_lean_library)" ] \
+      || [ "$(ar t steps/lib/lean_lib.a)" \
+        != "$(ar t checks_lean_library/lean_lib.a)" ]; then
+    echo "  $check: $PWD/steps/lib does not have the files, or the archive" \
+      "does not have the units, of $PWD/checks_lean_library"
+    return 1
+  fi
+  mkdir -p steps/use
+  cat > steps/use/Squares.lean <<END
+prelude
+import Init.Data.Repr
+def squares : String :=
+  Std.Format.pretty (repr [3 * 3, 40000000000 * 40000000000])
+END
+  cat > steps/use/main.ml <<END
+let () =
+  Lean_program.start ();
+  print_endline Squares.squares
+END
+  cat > steps/use/Run.lean <<END
+import Squares
+def main : IO Unit := IO.println squares
+END
+  for library in steps/lib checks_lean_library; do
+    use=steps/use/$(basename "$library")
+    mkdir "$use"
+    compile_in . -lean "$lean" -lean-library "$library" \
+      -o "$use/Squares.cmx" -c steps/use/Squares.lean
+    compile_in . -I "$use" -o "$use/main.cmx" -c steps/use/main.ml
+    compile_in . -lean "$lean" -lean-library "$library" \
+      ${libs[@]+"${libs[@]}"} "$use/Squares.cmx" "$use/main.cmx" \
+      -o "$use/squares.exe"
+    output=$("$use/squares.exe")
+    expected=$(LEAN_PATH=$use "$lean" --run steps/use/Run.lean)
+    if [ "$output" != "$expected" ]; then
+      echo "  $check: a program compiled against $library prints" \
+        "something different from Lean"
+      return 1
+    fi
+  done
+  # A unit that is not compiled, and one whose compilation did not finish.
+  cp -R steps/obj fromstale
+  rm fromstale/Init__Core.cmx
+  fails_with "Init__Core.cmx is in none of the directories" \
+    "${ocamlopt[@]}" -lean-make-library fromexport "${from[@]}" -I fromstale
+  rm fromstale/Init__Core.lean-unit
+  fails_with "The unit Init__Core of the export checks_lean_export is not" \
+    "${ocamlopt[@]}" -lean-make-library fromexport "${from[@]}" -I fromstale
+  cp steps/obj/Init__Core.cmx fromstale
+  : > fromstale/Init__Core.lean-unit
+  fails_with "The last compilation of the unit Init__Core did not finish" \
+    "${ocamlopt[@]}" -lean-make-library fromexport "${from[@]}" -I fromstale
+  # Files that are not those of the compilation.
+  cp steps/obj/Init__Core.lean-unit fromstale
+  echo >> fromstale/Init__Core.o
+  fails_with "are not the files that its compilation wrote" \
+    "${ocamlopt[@]}" -lean-make-library fromexport "${from[@]}" -I fromstale
+  # A unit compiled from another export.
+  cp -R checks_lean_export fromother
+  echo >> fromother/Init__Core.lcnf
+  fails_with "The unit Init__Core was not compiled from the export fromother" \
+    "${ocamlopt[@]}" -lean-make-library fromexport -lean "$lean" \
+      -lean-from-export fromother -I steps/obj
+  # An export that lacks a file of a unit, that is not complete, or that was
+  # made by another compiler.
+  cp checks_lean_export/Init__Core.lcnf fromother
+  rm fromother/Init__Core.lean-main
+  fails_with "fromother/Init__Core.lean-main does not exist" \
+    "${ocamlopt[@]}" -lean-make-library fromexport -lean "$lean" \
+      -lean-from-export fromother -I steps/obj
+  cp checks_lean_export/Init__Core.lean-main fromother
+  rm fromother/UNITS
+  fails_with "fromother is not a complete export of a Lean library" \
+    "${ocamlopt[@]}" -lean-make-library fromexport -lean "$lean" \
+      -lean-from-export fromother -I steps/obj
+  cp checks_lean_export/UNITS fromother
+  echo 'lean another version' >> fromother/VERSION
+  fails_with "The export fromother was made with a version of Lean" \
+    "${ocamlopt[@]}" -lean-make-library fromexport -lean "$lean" \
+      -lean-from-export fromother -I steps/obj
+  fails_with "-lean-modules cannot be given with -lean-from-export" \
+    "${ocamlopt[@]}" -lean-make-library fromexport "${from[@]}" \
+      -lean-modules Init.Prelude -I steps/obj
+  fails_with "-lean-from-export only applies with -lean-make-library" \
+    "${ocamlopt[@]}" "${from[@]}" -c steps/use/Squares.lean
+  fails_with "cannot be compiled in classic mode" \
+    "${ocamlopt[@]}" -Oclassic -lean-make-library fromexport "${from[@]}" \
+      -I steps/obj
+  if [ -e fromexport ]; then
+    echo "  $check: a rejected -lean-make-library created its directory"
+    return 1
+  fi
+}
+
 # The files of a unit can be named with a lower-case first letter, as a
 # build system that names object files as dune does names them. A module
 # compiled with -o models__Shape.cmx has every file of its unit under that
@@ -4655,7 +4777,7 @@ checks=(
   unsafe_declarations lean_directory_owner entry_point_record
   string_scan_bound handwritten_interface library_make library_compile_link
   library_errors library_parallel lower_case_units manifests
-  library_export library_units
+  library_export library_units library_from_export
   lean_units_in_archives lean_deps lean_version
   closed_standard_streams
   malformed_lcnf too_many_parameters stubbed_extern missing_primitive

@@ -73,12 +73,22 @@ type error =
   | Not_an_lcnf_file of string
   | Unit_not_compiled of { file : string; unit : string; missing : string }
   | Library_unit_without_compile_only
+  | Missing_unit_file of { exported : string; unit : string; missing : string }
+  | Unfinished_unit of { unit : string; record : string }
+  | Unit_of_another_export of {
+      exported : string;
+      unit : string;
+      record : string;
+    }
+  | Stale_unit of { unit : string; record : string; files : string list }
+  | From_export_without_make_library
   | No_files_for_deps
   | Not_a_lean_file of string
   | Missing_file of string
   | Incompatible_options of { flag : string; other : string; why : string }
   | Files_with_make_library of { option : string; inputs : string list }
   | Modules_without_library
+  | Modules_with_from_export
   | Module_without_library
   | Task_fibers_without_link
 
@@ -187,7 +197,7 @@ val export_library : option:string -> string -> string list
     last. [dir] must either not exist or be empty. [option] is the option that
     names [dir], for error messages. With [-lean-export-library], the command
     does nothing else, and [dir] is an export, from which [-lean-library-unit]
-    compiles each unit. *)
+    compiles each unit and {!make_library_from_export} builds a library. *)
 
 val make_library : compilers -> string -> unit
 (** [make_library compilers dir] builds the Lean library [dir] for
@@ -197,6 +207,18 @@ val make_library : compilers -> string -> unit
     are exported as by {!export_library}, and the units are then compiled one
     after another. The file [COMPLETE] is written last, after which the library
     is never changed. *)
+
+val make_library_from_export : compilers -> exported:string -> string -> unit
+(** [make_library_from_export compilers ~exported dir] builds the Lean library
+    [dir] for [-lean-make-library] with [-lean-from-export]. The library
+    contains the files of the export [exported] and the compiled files of each
+    of its units, which [-lean-library-unit] wrote, together with an archive of
+    the units. The compiled files and the record of each unit are found in the
+    load path. The function fails, before it writes anything, unless the record
+    of every unit shows that the files found are those that were compiled from
+    this export. It also fails then if the export was made by another version of
+    the compiler, of the runtime, of the exporter or of Lean. [dir] must either
+    not exist or be empty. *)
 
 val print_dependencies : string list -> unit
 (** Prints the Lean modules imported by each of the given [.lean] files, for
@@ -219,9 +241,10 @@ val start :
     arguments are [inputs]. The function installs {!compile} as
     [Compenv.compile_lean_file] and calls {!check_flags}. With [-lean-deps],
     [-lean-export-library] or [-lean-make-library], it then calls
-    {!print_dependencies}, {!export_library} or {!make_library}, and raises
-    [Compenv.Exit_with_status 0], since such a command does nothing else.
-    [realpath], [readlink] and [symlink] are as for {!compile}. *)
+    {!print_dependencies}, {!export_library}, or {!make_library} or
+    {!make_library_from_export}, and raises [Compenv.Exit_with_status 0], since
+    such a command does nothing else. [realpath], [readlink] and [symlink] are
+    as for {!compile}. *)
 
 val link_inputs :
   realpath:(string -> string option) ->

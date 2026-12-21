@@ -62,6 +62,10 @@ val exporter_files : string list
 (** The source files of the exporter, which Lean runs: [LcnfExport.lean] and the
     files of the modules that it imports. *)
 
+val exporter_oleans : string list
+(** The [.olean] files of the modules that the exporter imports, relative to the
+    directory into which {!compile_exporter_modules} compiles them. *)
+
 val export_directory : ?files:string list -> unit -> string
 (** The directory containing the exporter, which is a Lean program. This is
     either one of the include directories or the directory in which the exporter

@@ -97,6 +97,11 @@ let module_file name =
 
 let exporter_files = "LcnfExport.lean" :: List.map module_file exporter_modules
 
+let exporter_oleans =
+  List.map
+    (fun name -> Filename.remove_extension (module_file name) ^ ".olean")
+    exporter_modules
+
 let export_directory ?(files = exporter_files) () =
   let installed = Config.standard_library / "lean_export" in
   let candidates =
@@ -138,10 +143,10 @@ let exporting ~file components =
     (String.concat "." components)
 
 let compile_exporter_modules ~dir ~export =
-  List.iter
-    (fun name ->
+  List.iter2
+    (fun name olean ->
       let file = module_file name in
-      let olean = dir / (Filename.remove_extension file ^ ".olean") in
+      let olean = dir / olean in
       if not (Sys.file_exists olean) then begin
         Lean_paths.make_directory (Filename.dirname olean);
         run_lean
@@ -149,7 +154,7 @@ let compile_exporter_modules ~dir ~export =
           ~path:[ dir ]
           [ "--root=" ^ export; "-o"; olean; export / file ]
       end)
-    exporter_modules
+    exporter_modules exporter_oleans
 
 let print_imports files =
   let export = export_directory ~files:[ "LcnfDeps.lean" ] () in

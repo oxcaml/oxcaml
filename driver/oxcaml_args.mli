@@ -103,6 +103,7 @@ module type Oxcaml_options = sig
   val lean_modules : string -> unit
   val lean_export_library : string -> unit
   val lean_library_unit : unit -> unit
+  val lean_from_export : string -> unit
   val lean_deps : unit -> unit
   val lean_module : unit -> unit
   val module_entry_functions_section : unit -> unit

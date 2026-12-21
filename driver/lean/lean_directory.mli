@@ -98,3 +98,11 @@ val read_units : string -> (string * string list) list
     directly, in the order of the file [UNITS]. Fails if the directory has no
     such file, or lacks a file of the exporter for one of the units. The error
     then names the unit and the file. *)
+
+val copy_export : exported:string -> dir:string -> string list -> unit
+(** [copy_export ~exported ~dir units] copies into the library [dir] the files
+    that [-lean-export-library] wrote to the export [exported], whose units are
+    [units]. These are the files of the exporter for each unit, the record of
+    the versions, the lists of units, and the compiled modules of the exporter.
+    The file that marks [dir] as created by the driver is not copied:
+    {!claim_directory} writes it. *)

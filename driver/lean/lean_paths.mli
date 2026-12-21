@@ -48,6 +48,10 @@ val report_error : Format.formatter -> error -> unit
 
 (** {2 Files} *)
 
+val copy_file : string -> string -> unit
+(** [copy_file source target] copies the contents of the file [source] to the
+    file [target], which is created or replaced. *)
+
 val read_lines : string -> string list
 (** The lines of a file, or no lines if the file does not exist. *)
 

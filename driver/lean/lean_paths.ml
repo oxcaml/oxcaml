@@ -57,6 +57,11 @@ let write_lines file lines =
           Out_channel.output_char out '\n')
         lines)
 
+let copy_file source target =
+  In_channel.with_open_bin source (fun source ->
+      Out_channel.with_open_bin target (fun target ->
+          Misc.copy_file source target))
+
 let rec make_directory dir =
   if not (Sys.file_exists dir) then (
     make_directory (Filename.dirname dir);

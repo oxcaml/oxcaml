@@ -63,12 +63,22 @@ type error =
   | Not_an_lcnf_file of string
   | Unit_not_compiled of { file : string; unit : string; missing : string }
   | Library_unit_without_compile_only
+  | Missing_unit_file of { exported : string; unit : string; missing : string }
+  | Unfinished_unit of { unit : string; record : string }
+  | Unit_of_another_export of {
+      exported : string;
+      unit : string;
+      record : string;
+    }
+  | Stale_unit of { unit : string; record : string; files : string list }
+  | From_export_without_make_library
   | No_files_for_deps
   | Not_a_lean_file of string
   | Missing_file of string
   | Incompatible_options of { flag : string; other : string; why : string }
   | Files_with_make_library of { option : string; inputs : string list }
   | Modules_without_library
+  | Modules_with_from_export
   | Module_without_library
   | Task_fibers_without_link
 
@@ -682,6 +692,67 @@ let make_library compilers dir =
   compile_library_units compilers ~dir units;
   Lean_directory.mark_complete dir
 
+(* The compiled files of the unit [unit] of the export [exported], each with
+   its extension. The files and the record of the unit are found in the load
+   path, under either name of the unit. The record must show that they are
+   the files that -lean-library-unit wrote for the unit of this export. *)
+let compiled_unit_files compilers ~exported unit =
+  let find extension =
+    let missing = unit ^ extension in
+    match Load_path.find_normalized missing with
+    | file -> file
+    | exception Not_found ->
+        raise (Error (Missing_unit_file { exported; unit; missing }))
+  in
+  let record = find Lean_records.ext_unit_record in
+  let cmi = find ".cmi" in
+  let cmx = find compilers.obj_ext in
+  let object_file = find Config.ext_obj in
+  let expected =
+    Lean_records.unit_record ~exported ~cmi ~cmx ~object_file unit
+  in
+  match (Lean_paths.read_lines record, expected) with
+  | [], _ -> raise (Error (Unfinished_unit { unit; record }))
+  | found, _ when List.equal String.equal found expected ->
+      [ (".cmi", cmi); (compilers.obj_ext, cmx); (Config.ext_obj, object_file) ]
+  | source :: _, expected_source :: _
+    when not (String.equal source expected_source) ->
+      raise (Error (Unit_of_another_export { exported; unit; record }))
+  | _ :: _, _ ->
+      raise
+        (Error (Stale_unit { unit; record; files = [ cmi; cmx; object_file ] }))
+
+let make_library_from_export compilers ~exported dir =
+  let option = "-lean-make-library" in
+  check_new_library ~option dir;
+  let units = List.map fst (Lean_directory.read_units exported) in
+  Lean_records.check_export_versions ~dir:exported
+    ~export:(Lean_command.export_directory ())
+    ~lean:true;
+  try
+    (* Every unit is checked before anything is written. *)
+    Compmisc.init_path ();
+    let compiled =
+      List.map
+        (fun unit -> (unit, compiled_unit_files compilers ~exported unit))
+        units
+    in
+    Lean_directory.claim_directory dir;
+    Lean_directory.copy_export ~exported ~dir units;
+    List.iter
+      (fun (unit, files) ->
+        List.iter
+          (fun (extension, file) ->
+            Lean_paths.copy_file file ((dir / unit) ^ extension))
+          files)
+      compiled;
+    (* Every unit has its compiled files, so this only records the units and
+       creates the archive. *)
+    compile_library_units compilers ~dir units;
+    Lean_directory.mark_complete dir
+  with Sys_error message ->
+    raise (Error (System_error { file = option ^ " " ^ dir; message }))
+
 let print_dependencies files =
   (match files with [] -> raise (Error No_files_for_deps) | _ :: _ -> ());
   List.iter
@@ -731,6 +802,14 @@ let check_flags ~inputs =
       match !Oxcaml_flags.lean_modules with
       | [] -> ()
       | _ :: _ -> raise (Error Modules_without_library)));
+  (match !Oxcaml_flags.lean_from_export with
+  | None -> ()
+  | Some _ -> (
+      if Option.is_none !Oxcaml_flags.lean_make_library then
+        raise (Error From_export_without_make_library);
+      match !Oxcaml_flags.lean_modules with
+      | [] -> ()
+      | _ :: _ -> raise (Error Modules_with_from_export)));
   if !Oxcaml_flags.lean_library_unit then (
     fail_with_others "-lean-library-unit"
       ~why:"it compiles a unit of an export, which needs neither" other_modes;
@@ -779,7 +858,9 @@ let start ~realpath ~readlink ~symlink compilers ~inputs =
   match !Oxcaml_flags.lean_make_library with
   | None -> ()
   | Some dir ->
-      make_library compilers dir;
+      (match !Oxcaml_flags.lean_from_export with
+      | None -> make_library compilers dir
+      | Some exported -> make_library_from_export compilers ~exported dir);
       raise (Compenv.Exit_with_status 0)
 
 let link_inputs ~realpath ~readlink compilers objects =
@@ -928,6 +1009,37 @@ let report_error_doc ppf = function
       Format_doc.fprintf ppf
         "-lean-library-unit compiles one unit of a Lean library, which is not \
          a program: give -c."
+  | Missing_unit_file { exported; unit; missing } ->
+      Format_doc.fprintf ppf
+        "The unit %s of the export %s is not compiled: %s is in none of the \
+         directories that OxCaml searches, nor listed by a manifest. Compile \
+         %s/%s.lcnf with -lean-library-unit, and name the directory of its \
+         output with -I."
+        unit exported missing exported unit
+  | Unfinished_unit { unit; record } ->
+      Format_doc.fprintf ppf
+        "The last compilation of the unit %s did not finish (%s is empty): \
+         compile the unit again."
+        unit record
+  | Unit_of_another_export { exported; unit; record } ->
+      Format_doc.fprintf ppf
+        "The unit %s was not compiled from the export %s: its record %s \
+         identifies other files, or another compiler. A library is made from \
+         the units of one export: compile %s/%s.lcnf with -lean-library-unit."
+        unit exported record exported unit
+  | Stale_unit { unit; record; files } ->
+      Format_doc.fprintf ppf
+        "The files %s of the unit %s are not the files that its compilation \
+         wrote, according to its record %s: compile the unit again."
+        (String.concat ", " files) unit record
+  | From_export_without_make_library ->
+      Format_doc.fprintf ppf
+        "-lean-from-export only applies with -lean-make-library, which then \
+         builds the library from the compiled units of that export."
+  | Modules_with_from_export ->
+      Format_doc.fprintf ppf
+        "-lean-modules cannot be given with -lean-from-export: the modules of \
+         the library are those of the export."
   | No_files_for_deps ->
       Format_doc.fprintf ppf
         "-lean-deps prints the imports of .lean files: give at least one."

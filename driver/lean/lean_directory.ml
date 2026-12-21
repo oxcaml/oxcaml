@@ -169,6 +169,17 @@ let read_units dir =
   check_unit_files ~dir (List.map fst units);
   units
 
+let copy_export ~exported ~dir units =
+  List.iter
+    (fun file ->
+      Lean_paths.make_directory (Filename.dirname (dir / file));
+      Lean_paths.copy_file (exported / file) (dir / file))
+    (List.concat_map
+       (fun unit -> List.map (( ^ ) unit) exporter_extensions)
+       units
+    @ [ Lean_records.version_file; "ORDER"; units_file ]
+    @ Lean_command.exporter_oleans)
+
 let mark_complete dir =
   Lean_paths.write_lines (dir / complete_marker)
     [ "This Lean library is complete, and is never changed." ]
