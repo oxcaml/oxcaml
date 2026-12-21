@@ -1,0 +1,81 @@
+; The Mandelbrot test: the Lean module Mandel, compiled by OxCaml and linked
+; with an OxCaml client that writes the pixels to PNG files. The client
+; renders both views at 120 by 80 pixels, then at a size small enough for
+; Lean's interpreter. The pixels of the small views must be those that Lean
+; computes (Check.lean), both as the client receives them and as lean_test png
+; decodes them from the files.
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets mandel.exe Mandel.cmi Mandel.cmx Mandel.o Mandel.olean Mandel.lcnf
+  Mandel.mli Mandel.lean-deps Mandel.lean-user main.cmi main.cmx main.o)
+ (deps
+  Mandel.lean
+  main.ml
+  ../lean_lib
+  ../lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -lean-library ../lean_lib -o mandel.exe Mandel.lean
+   main.ml)))
+
+; Lean writes the .olean file of Mandel in the subdirectory native, apart from
+; the one that the compilation by OxCaml writes.
+
+(subdir
+ native
+ (rule
+  (enabled_if
+   (= %{context_name} main))
+  (targets Mandel.olean)
+  (deps
+   ../Mandel.lean
+   (sandbox preserve_file_kind))
+  (action
+   (run %{env:LEAN=lean} --root=.. -o Mandel.olean ../Mandel.lean))))
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets mandel.reference)
+ (deps
+  Check.lean
+  native/Mandel.olean
+  (sandbox preserve_file_kind))
+ (action
+  (with-stdout-to
+   mandel.reference
+   (setenv
+    LEAN_PATH
+    native
+    (run %{env:LEAN=lean} --run Check.lean 48 32 1 4)))))
+
+; The arguments of the client are the directory of the files, the width, the
+; height, the samples and the bands. The small views use the arguments given to
+; Check.lean above.
+
+(rule
+ (alias runtest-lean)
+ (enabled_if
+  (= %{context_name} main))
+ (deps
+  mandel.exe
+  mandel.reference
+  (sandbox always))
+ (locks ../test_program)
+ (action
+  (progn
+   (run mkdir large)
+   (with-stdout-to
+    large.stdout
+    (run ./mandel.exe large 120 80))
+   (with-stdout-to
+    small.stdout
+    (run ./mandel.exe . 48 32 1 4))
+   (with-stdout-to
+    mandel.result
+    (progn
+     (run grep Adler-32 small.stdout)
+     (run %{exe:../tools/lean_test.exe} png mandel.png mandel_zoom.png)))
+   (run diff -u mandel.reference mandel.result))))

@@ -232,8 +232,6 @@ runtest-lean: _install
 	$(lean_tests_env) bash $(lean_tests)/run_stress.sh '$(lean_tests_work)'
 	$(lean_tests_env) bash $(lean_tests)/run_driver_checks.sh \
 	  '$(lean_tests_work)'
-	$(lean_tests_env) bash $(lean_tests)/mandelbrot/run.sh \
-	  '$(lean_tests_work)' 120 80
 
 # This Makefile supports old versions that don't have $(file), so we're using
 # environment var trickery to get a multiline string into a file.

@@ -400,4 +400,5 @@ let () =
   | _ :: "extern-coverage" :: arguments -> Extern_coverage.run arguments
   | _ :: "lcnf-coverage" :: arguments -> Lcnf_coverage.run arguments
   | _ :: "lean-repository" :: arguments -> Lean_repository.main arguments
+  | _ :: "png" :: files -> Png.main files
   | _ -> fail "%s" usage
