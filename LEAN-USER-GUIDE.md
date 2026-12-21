@@ -1029,7 +1029,20 @@ A compilation also **fails** in these cases:
   unit that the compilation needs. OxCaml uses the first `.cmi` or `.cmx`
   file that it finds, as for any unit.
 
-Commands for different modules can run at the same time. When one command
+Commands for different modules can run at the same time, under two
+conditions that the build system must guarantee, since the driver cannot.
+Each module is compiled by one command at a time, to one output prefix.
+The files of a module do not change while a command runs that needs the
+module, directly or indirectly. The driver rejects what it observes of a
+breach, with an error that names a file that "changed while the command
+ran". It compares the `.lean-deps` file of each module that the file
+needs, before Lean runs and afterwards, and the files that it checked, as
+they were when it checked them and before it writes its own records. It
+records, for the files that it writes, the digests that they had when it
+wrote them, and fails if another command has replaced one. A change that
+is undone, or that falls between two of these comparisons, is not seen.
+
+When one command
 compiles several Lean files, the output directory of one is not searched
 for the next. The directories that the driver adds to the search path
 for a Lean file (`O`, `L` and that of the runtime) are searched for the

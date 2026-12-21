@@ -430,6 +430,18 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
   let record = output_prefix ^ Lean_records.ext_record in
   Lean_records.clear_record record;
   Lean_paths.make_directory (Filename.dirname olean);
+  (* A directory of [known] can be the library, given with -I. With a
+     manifest, an error names the listed file and not the link to it. *)
+  let real dir = Option.value (realpath dir) ~default:dir in
+  let is_library dir = String.equal (real dir) (real library) in
+  let shown path =
+    if with_manifest then Option.value (readlink path) ~default:path else path
+  in
+  (* The files of the modules that the file imports must not change while
+     the command runs: Lean reads them now, and the exporter, the driver and
+     OxCaml read them later. The [.lean-deps] files are therefore digested
+     before Lean runs (see [Lean_records.check_imported_units]). *)
+  let stamps = Lean_records.dependency_stamps ~search ~is_library in
   Lean_command.elaborate ~file ~components ~path:search ~root olean;
   (* The outputs of the command must be determined by its command line. A
      file under [module] makes Lean write more files, so -lean-module states
@@ -441,6 +453,10 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
     raise (Error (Undeclared_module { file; files = module_files })))
   else if !Oxcaml_flags.lean_module && not is_module then
     raise (Error (Not_a_module { file; files = module_files }));
+  (* The record of the files of the unit has the digests of the files that
+     this command wrote. Another command that compiles the same module could
+     replace them, so each digest is taken when the file is written. *)
+  let written = Lean_records.module_digests ~components ~output_prefix in
   let exported = Lean_paths.temporary unit in
   let export_what = Lean_command.exporting ~file components in
   Lean_command.run_exporter ~what:export_what ~path:search ~export
@@ -457,25 +473,32 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
           Out_channel.with_open_bin (output_prefix ^ extension) (fun target ->
               Misc.copy_file source target)))
     [ Lean_records.ext_lcnf; ".mli"; Lean_records.ext_deps ];
-  (* A directory of [known] can be the library, given with -I. With a
-     manifest, an error names the listed file and not the link to it. *)
-  let real dir = Option.value (realpath dir) ~default:dir in
-  let is_library dir = String.equal (real dir) (real library) in
-  let shown path =
-    if with_manifest then Option.value (readlink path) ~default:path else path
+  let written =
+    written
+    @ [
+        ( Lean_records.ext_lcnf,
+          Lean_records.digest (exported ^ Lean_records.ext_lcnf) );
+      ]
   in
-  let needed =
+  let needed, inputs =
     Lean_records.check_imported_units ~file ~search ~is_library
-      ~obj_ext:compilers.obj_ext ~shown unit
+      ~obj_ext:compilers.obj_ext ~shown ~stamps unit
   in
   (* The record of the unit is written last. It identifies the compilation by
-     the [.lean-deps] file, which must therefore have its record of files. *)
+     the [.lean-deps] file, which must therefore have its record of files.
+     Before anything is recorded, the files of the imported modules are
+     compared with what the command read. *)
   finish_unit compilers ~file ~search ~source_prefix:output_prefix
     ~output_prefix ~record
     ~compilation:(fun () ->
-      Lean_records.record_files ~components ~output_prefix
-        ~obj_ext:compilers.obj_ext;
-      Lean_records.compilation_lines ~output_prefix needed)
+      Lean_records.check_unchanged ~file ~shown inputs;
+      let compilation =
+        Lean_records.record_files ~file ~components ~output_prefix
+          ~obj_ext:compilers.obj_ext
+          ~exported_deps:(exported ^ Lean_records.ext_deps)
+          ~written
+      in
+      Lean_records.compilation_lines ~compilation needed)
     unit main
 
 (* Requests that the driver cannot carry out for a Lean file are rejected

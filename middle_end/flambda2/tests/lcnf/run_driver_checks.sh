@@ -2323,6 +2323,60 @@ END
     opaque/models__Shape.cmx opaque/models__Report.cmx -o opaque/linked.exe
 }
 
+# The driver cannot prevent a command from writing the files of a module
+# while another command runs, and rejects what it observes. The script
+# interleave runs Lean for a command and then, after the call of Lean whose
+# arguments have the word BARRIER, runs a second compilation of the module
+# A. In the first case A is compiled again after Lean has read it for B and
+# before the exporter reads it. In the second case, two commands compile A
+# to one prefix, and the second runs between the export and the compilation
+# of the first.
+check_files_changed_during_command() {
+  local lflags=(-O3 -lean-library ../checks_lean_library) i
+  make_test_library
+  rm -rf race
+  mkdir -p race/src1 race/src2 race/out
+  for i in 1 2; do
+    cat > race/src$i/A.lean <<END
+prelude
+import Init.Data.Repr
+@[noinline] def f (n : Nat) : Nat := n + $i
+@[inline] def g (n : Nat) : Nat := n + $i
+END
+  done
+  cat > race/B.lean <<END
+prelude
+import A
+import Init.Data.Repr
+def report (n : Nat) : String := Std.Format.pretty (repr [f n, g n])
+END
+  {
+    echo '#!/usr/bin/env bash'
+    printf 'exec'
+    printf ' %q' "${ocamlopt[@]}" "${lflags[@]}" -lean "$lean" \
+      -o out/a.cmx -c src2/A.lean
+    echo
+  } > race/second
+  cat > race/interleave <<'END'
+#!/usr/bin/env bash
+"$REAL_LEAN" "$@" || exit
+case " $* " in
+  *" $BARRIER "*) bash ./second > second.log 2>&1 ;;
+esac
+END
+  chmod +x race/interleave
+  export REAL_LEAN=$lean
+  compile_in race "${lflags[@]}" -lean "$lean" -o out/a.cmx -c src1/A.lean
+  export BARRIER=B.lean
+  fails_with "out/a.lean-deps changed while the command ran" \
+    "${in_dir[@]}" race "${ocamlopt[@]}" "${lflags[@]}" -lean ./interleave \
+      -I out -c B.lean
+  export BARRIER=--only
+  fails_with "out/A.olean changed while the command ran" \
+    "${in_dir[@]}" race "${ocamlopt[@]}" "${lflags[@]}" -lean ./interleave \
+      -o out/a.cmx -c src1/A.lean
+}
+
 # Modules can be compiled against a library concurrently, even when each
 # creates the same directory for its .olean file.
 check_library_parallel() {
@@ -6818,7 +6872,7 @@ checks=(
   library_errors library_parallel lower_case_units manifests
   library_export library_units library_from_export
   lean_units_in_archives lean_deps lean_version
-  files_of_imports
+  files_of_imports files_changed_during_command
   closed_standard_streams
   malformed_lcnf too_many_parameters stubbed_extern missing_primitive
   unsupported_warning packed_imports descriptors_of_dropped_children

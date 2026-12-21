@@ -71,6 +71,7 @@ type error =
       found : string;
       deps : string;
     }
+  | Changed_during_command of { file : string; changed : string }
 
 exception Error of error
 
@@ -294,30 +295,55 @@ let module_extensions = ".olean" :: Lean_paths.module_extensions
    of that file, or [none] for a file that the compilation did not write. *)
 let digests_section = "digests"
 
-let record_files ~components ~output_prefix ~obj_ext =
+let module_digests ~components ~output_prefix =
   let module_path =
     List.fold_left ( / ) (Filename.dirname output_prefix) components
   in
-  let files =
-    List.map
-      (fun extension -> (extension, module_path ^ extension))
-      module_extensions
-    @ List.map
-        (fun extension -> (extension, output_prefix ^ extension))
-        [ ext_lcnf; ".cmi"; obj_ext ]
+  List.map
+    (fun extension -> (extension, digest_if_exists (module_path ^ extension)))
+    module_extensions
+
+let record_files ~file ~components ~output_prefix ~obj_ext ~exported_deps
+    ~written =
+  let module_path =
+    List.fold_left ( / ) (Filename.dirname output_prefix) components
   in
-  let deps = output_prefix ^ ext_deps in
-  let contents = In_channel.with_open_bin deps In_channel.input_all in
-  Misc.output_to_file_via_temporary deps (fun _ out ->
-      Out_channel.output_string out contents;
-      if not (String.ends_with ~suffix:"\n" contents) then
-        Out_channel.output_char out '\n';
-      Out_channel.output_string out ("(" ^ digests_section);
-      List.iter
-        (fun (extension, file) ->
-          Printf.fprintf out "\n (%s %s)" extension (digest_if_exists file))
-        files;
-      Out_channel.output_string out ")\n")
+  (* Another command that compiles the same module can have replaced a file
+     that this command wrote. The record would then describe files of two
+     compilations. *)
+  List.iter
+    (fun (extension, written) ->
+      let path =
+        if List.exists (String.equal extension) module_extensions then
+          module_path ^ extension
+        else output_prefix ^ extension
+      in
+      if not (String.equal written (digest_if_exists path)) then
+        raise (Error (Changed_during_command { file; changed = path })))
+    written;
+  let digests =
+    written
+    @ List.map
+        (fun extension -> (extension, digest (output_prefix ^ extension)))
+        [ ".cmi"; obj_ext ]
+  in
+  let contents = In_channel.with_open_bin exported_deps In_channel.input_all in
+  let section =
+    String.concat "\n"
+      (("(" ^ digests_section)
+      :: List.map
+           (fun (extension, digest) ->
+             Printf.sprintf " (%s %s)" extension digest)
+           digests)
+  in
+  let contents =
+    contents
+    ^ (if String.ends_with ~suffix:"\n" contents then "" else "\n")
+    ^ section ^ ")\n"
+  in
+  Misc.output_to_file_via_temporary (output_prefix ^ ext_deps) (fun _ out ->
+      Out_channel.output_string out contents);
+  Digest.to_hex (Digest.string contents)
 
 (* The section [digests] of a [.lean-deps] file, as pairs of an extension and
    a digest. The other sections are skipped. *)
@@ -373,10 +399,35 @@ let module_path ~search components =
     (fun dir -> List.fold_left ( / ) dir components)
     (List.find_opt has_root search)
 
-let check_imported_units ~file ~search ~is_library ~obj_ext ~shown unit =
+type stamps = (string, string) Hashtbl.t
+
+let dependency_stamps ~search ~is_library =
+  let stamps = Hashtbl.create 64 in
+  List.iter
+    (fun dir ->
+      if not (is_library dir) then
+        Array.iter
+          (fun name ->
+            let path = dir / name in
+            if Filename.check_suffix name ext_deps && Sys.file_exists path then
+              Hashtbl.replace stamps path (digest path))
+          (try Sys.readdir dir with Sys_error _ -> [||]))
+    search;
+  stamps
+
+let check_unchanged ~file ~shown inputs =
+  List.iter
+    (fun (path, read) ->
+      if not (String.equal read (digest_if_exists path)) then
+        raise (Error (Changed_during_command { file; changed = shown path })))
+    inputs
+
+let check_imported_units ~file ~search ~is_library ~obj_ext ~shown ~stamps unit
+    =
   Compmisc.init_path ();
   let seen = Hashtbl.create 16 in
   let checked = ref [] in
+  let inputs = ref [] in
   let rec visit name =
     let components = Lean_paths.components_of_module name in
     let unit = Lean_paths.unit_of_components components in
@@ -394,6 +445,18 @@ let check_imported_units ~file ~search ~is_library ~obj_ext ~shown unit =
       | None -> missing_unit_file ~search unit ext_deps
       | Some (dir, _) when is_library dir -> ()
       | Some (_, deps) ->
+          (* The [.lean-deps] file of a unit is removed when a compilation of
+             its module starts, and written again when it ends. A file that
+             is as it was before Lean ran shows that the module was not
+             compiled in the meantime. *)
+          let stamp =
+            match Hashtbl.find_opt stamps deps with
+            | Some stamp when String.equal stamp (digest deps) -> stamp
+            | Some _ | None ->
+                let changed = shown deps in
+                raise (Error (Changed_during_command { file; changed }))
+          in
+          inputs := (deps, stamp) :: !inputs;
           let no_record () =
             raise (Error (No_files_record { file; unit; deps = shown deps }))
           in
@@ -416,7 +479,8 @@ let check_imported_units ~file ~search ~is_library ~obj_ext ~shown unit =
                             extension;
                             found = shown found;
                             deps = shown deps;
-                          }))
+                          }));
+                inputs := (found, recorded) :: !inputs
           in
           (* Lean has read the [.olean] file of the module, so one of the
              directories has its root. Lean does not read a file beside the
@@ -442,16 +506,16 @@ let check_imported_units ~file ~search ~is_library ~obj_ext ~shown unit =
               | found -> check extension found
               | exception Not_found -> ())
             [ ".cmi"; obj_ext ];
-          checked := (unit, digest deps) :: !checked;
+          checked := (unit, stamp) :: !checked;
           List.iter visit (module_names (Lean_paths.read_lines deps)))
   in
   List.iter visit (module_names (read_unit_file ~search unit ext_deps));
-  List.rev !checked
+  (List.rev !checked, !inputs)
 
 let clear_record file = Lean_paths.write_lines file []
 
-let compilation_lines ~output_prefix needed =
-  ("compilation " ^ digest (output_prefix ^ ext_deps))
+let compilation_lines ~compilation needed =
+  ("compilation " ^ compilation)
   :: List.map
        (fun (unit, compilation) ->
          String.concat " " [ "needs"; unit; compilation ])
@@ -732,6 +796,13 @@ let report_error_doc ppf = function
          else if String.equal extension ext_lcnf then "the driver"
          else "OxCaml")
         found deps
+  | Changed_during_command { file; changed } ->
+      Format_doc.fprintf ppf
+        "%s: %s changed while the command ran. Another command wrote it: a \
+         module must be compiled by one command at a time, and its files must \
+         not change while a command that needs the module runs. Run the \
+         command again."
+        file changed
   | Missing_unit_file { unit; name; listed; search } ->
       Format_doc.fprintf ppf
         "The compilation needs the Lean unit %s, and %s. The exporter writes \

@@ -74,6 +74,7 @@ type error =
       found : string;
       deps : string;
     }
+  | Changed_during_command of { file : string; changed : string }
 
 exception Error of error
 
@@ -219,17 +220,59 @@ val read_main : string -> main option
     dependencies of that file are followed by sections, each an s-expression: a
     list whose first element is an atom that names the section. The section
     [digests] is the record. The file that lists the dependencies of a unit
-    therefore identifies the other files of the unit. *)
+    therefore identifies the other files of the unit.
+
+    The driver cannot prevent another command from writing the files of a module
+    while a command runs. It rejects what it can observe. The digest of a file
+    that the command wrote is taken when the command wrote it, and a file of
+    another unit is compared, before the command records its result, with the
+    digest that it had when the command first read it. *)
+
+val module_digests :
+  components:string list -> output_prefix:string -> (string * string) list
+(** The digests of the [.olean] file of the module named [components], and of
+    the files that Lean writes beside it, below the directory of
+    [output_prefix]. Each is paired with the extension of its file, and is
+    [none] if the file does not exist. The function is called when Lean has
+    written the files. *)
 
 val record_files :
-  components:string list -> output_prefix:string -> obj_ext:string -> unit
-(** [record_files ~components ~output_prefix ~obj_ext] adds the section
-    [digests] at the end of the [.lean-deps] file at [output_prefix]. The
-    section has the digests of the files that the compilation of the module
-    named [components] wrote: the [.olean] file and the files that Lean writes
-    beside it, and the files [.lcnf], [.cmi] and [.cmx] of the unit. The
-    exporter writes the [.lean-deps] file without that section, so a unit whose
-    compilation did not finish has no record. *)
+  file:string ->
+  components:string list ->
+  output_prefix:string ->
+  obj_ext:string ->
+  exported_deps:string ->
+  written:(string * string) list ->
+  string
+(** [record_files ~file ~components ~output_prefix ~obj_ext ~exported_deps
+     ~written] writes the [.lean-deps] file at [output_prefix]: the contents of
+    [exported_deps], which the exporter wrote for this command alone, followed
+    by the section [digests]. The section has the digests of the files that the
+    compilation of the module named [components] wrote: the [.olean] file and
+    the files that Lean writes beside it, and the files [.lcnf], [.cmi] and
+    [.cmx] of the unit. A unit whose compilation did not finish has no record.
+
+    [written] has the digests of the files that the command wrote before it
+    compiled the unit, each taken when the file was written: the result of
+    {!module_digests}, and the digest of the [.lcnf] file. The function fails if
+    one of these files no longer has that digest, since another command has then
+    written it. It returns the digest of the [.lean-deps] file that it wrote. *)
+
+type stamps
+(** The digests of the [.lean-deps] files that a command can read, taken before
+    the command runs Lean. *)
+
+val dependency_stamps :
+  search:string list -> is_library:(string -> bool) -> stamps
+(** The digests of the [.lean-deps] files of the directories [search] for which
+    [is_library] does not hold. *)
+
+val check_unchanged :
+  file:string -> shown:(string -> string) -> (string * string) list -> unit
+(** Fails if one of the given files, each paired with the digest that it had
+    when the command read it, no longer has that digest. [file] is the Lean file
+    that the command compiles, and [shown] is applied to the path that the error
+    names. *)
 
 val check_imported_units :
   file:string ->
@@ -237,12 +280,13 @@ val check_imported_units :
   is_library:(string -> bool) ->
   obj_ext:string ->
   shown:(string -> string) ->
+  stamps:stamps ->
   string ->
-  (string * string) list
-(** [check_imported_units ~file ~search ~is_library ~obj_ext ~shown unit] checks
-    the units of the user's modules on which [unit], compiled from [file],
-    depends directly or through other units. For each of them, the files that
-    Lean, the driver and OxCaml read must be the files of the record in its
+  (string * string) list * (string * string) list
+(** [check_imported_units ~file ~search ~is_library ~obj_ext ~shown ~stamps
+     unit] checks the units of the user's modules on which [unit], compiled from
+    [file], depends directly or through other units. For each of them, the files
+    that Lean, the driver and OxCaml read must be the files of the record in its
     [.lean-deps] file (see {!record_files}). These are the files of the module
     in the directory of [search] where Lean finds the module, the [.lcnf] file
     found as for {!dependencies}, and the [.cmi] and [.cmx] files that the load
@@ -253,9 +297,15 @@ val check_imported_units :
     [is_library] holds is a unit of Lean's libraries, and is not checked.
     [shown] is applied to each path that an error names.
 
+    The [.lean-deps] file of each of these units must also be as [stamps]
+    describes it. A compilation removes that file when it starts and writes it
+    when it ends, so the module was then not compiled again while Lean read it.
+
     The function returns the units that it checked, each with the digest of its
     [.lean-deps] file. That digest identifies the compilation of the unit, since
-    the file has the digests of the other files of that compilation. *)
+    the file has the digests of the other files of that compilation. It also
+    returns the files that it compared, each with its digest, for
+    {!check_unchanged}. *)
 
 (** {2 Interfaces} *)
 
@@ -321,12 +371,12 @@ val clear_record : string -> unit
     those of this one. *)
 
 val compilation_lines :
-  output_prefix:string -> (string * string) list -> string list
-(** The lines of the record of the unit compiled at [output_prefix] that
-    identify compilations. The line [compilation DIGEST] has the digest of the
-    [.lean-deps] file of the unit, with its record of files. A line
-    [needs UNIT DIGEST] has that digest for a unit that the unit needs, as
-    returned by {!check_imported_units}. *)
+  compilation:string -> (string * string) list -> string list
+(** The lines of the record of a unit that identify compilations. The line
+    [compilation DIGEST] has [compilation], the digest of the [.lean-deps] file
+    of the unit, as returned by {!record_files}. A line [needs UNIT DIGEST] has
+    that digest for a unit that the unit needs, as returned by
+    {!check_imported_units}. *)
 
 val write_record :
   string ->
