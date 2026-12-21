@@ -376,7 +376,7 @@ exception Error of Location.t * error
 
 (* S-expressions *)
 
-type sexp = Lcnf_sexp.t =
+type sexp = Lcnf_sexp.t = private
   { start : int;
     stop : int;
     form : form

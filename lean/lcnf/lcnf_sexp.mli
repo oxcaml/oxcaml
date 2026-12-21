@@ -33,7 +33,7 @@
 
 (** An s-expression, with the offsets of its first character and of the
     character after it. *)
-type t =
+type t = private
   { start : int;
     stop : int;
     form : form
