@@ -1,5 +1,5 @@
 (* TEST
-   flags = "-extension proofs -dtlambda -dno-unique-ids";
+   flags = "-extension proofs -extension laws -dtlambda -dno-unique-ids";
    expect;
  *)
 
@@ -16,6 +16,23 @@ proven_safe_ 42
 [%%expect{|
 (proven_safe_ 42)
 - : int = 42
+|}]
+;;
+
+(* Laws survive through tlambda (but no later): *)
+law_ proven (x : int) : x = 0 implies_ x = x
+(* Implicitly followed by [()], which is the immediate [0] in lambda. *)
+[%%expect{|
+(law_ proven (x : int) : ((%eq x 0) =:= 1) implies_ ((%eq x x) =:= 1) 0)
+law_ proven (x : int) : x = (0) implies_ x = x
+|}]
+;;
+
+(* Tested (not proven) laws don't even survive through tlambda: *)
+law_? tested : 1 = 1
+[%%expect{|
+0
+law_? tested : (1) = (1)
 |}]
 ;;
 

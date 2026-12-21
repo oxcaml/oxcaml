@@ -1626,13 +1626,28 @@ let rec lam ppf = function
         apply_inlined_attribute ap.ap_inlined
         apply_specialised_attribute ap.ap_specialised
         apply_probe ap.ap_probe
-  | Lsafe (why, expr) ->
-      let why =
-        match why with
-        | Proven_safe _ -> "proven"
-        | Assumed_safe -> "assume"
-      in
-      fprintf ppf "@[<2>(%s_safe_@ %a)@]" why lam expr
+  | Lsafe (why_safe, expr) ->
+    match why_safe with
+    | Assumed_safe -> fprintf ppf "@[<2>(assume_safe_@ %a)@]" lam expr
+    | Proven_safe (_, proof_obligation) ->
+      match proof_obligation with
+      | Semantic_type _ -> fprintf ppf "@[<2>(proven_safe_@ %a)@]" lam expr
+      | Law law ->
+          let parameter ppf p =
+            fprintf ppf "(%a@ : %a)"
+              Ident.print p.param_id
+              Printtyp.type_expr p.param_type
+          in
+          let equality ppf { lhs; rhs; ty = _ } =
+            fprintf ppf "@[<2>(%a@ =:= %a)@]" lam lhs lam rhs
+          in
+          let precondition ppf eq = fprintf ppf "%a implies_@ " equality eq in
+          fprintf ppf "@[<2>(law_ %a %a :@ %a%a@ %a)@]"
+            Ident.print law.law_id
+            (pp_print_list ~pp_sep:pp_print_space parameter) law.parameters
+            (pp_print_list ~pp_sep:(fun _ () -> ()) precondition)
+            law.preconditions
+            equality law.conclusion lam expr
 
 and sequence ppf = function
   | Lsequence(l1, l2) ->
