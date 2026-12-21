@@ -919,6 +919,7 @@ let ocaml_ignored_flags =
     "-lean-deps";
     "-lean-module";
     "-lean-version";
+    "-lean-library-unit";
     "-jsir-inlined-frames"
   ]
 

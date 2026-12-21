@@ -1748,6 +1748,167 @@ check_library_export() {
       -c exportfull/One.lean
 }
 
+# Compiles each unit of the test export with -lean-library-unit, each by a
+# process of its own and four at a time, a unit after those on which it
+# depends. The units are compiled twice. The first time, the compiled files
+# are named after the unit, in steps/obj, where the files of the other units
+# are found. The second time, they are named with a lower-case first letter,
+# in steps/low. The files of the other units are then found through
+# manifests, which list the .cmi and .cmx files of the units on which the
+# unit depends directly as visible entries, and those of the units on which
+# these depend as hidden entries. This is done once in each run of the
+# script.
+make_test_units() {
+  local level unit lower current=-1 pids=() pid failed=0
+  if [ -f checks_lean_units.made ]; then return 0; fi
+  make_test_export
+  rm -rf steps
+  mkdir -p steps/obj steps/low steps/manifests
+  # Writes the level of each unit, which is greater than those of the units
+  # on which it depends, and the two manifests of each unit.
+  awk -v dir=steps/manifests '
+    function lower(unit) {
+      return tolower(substr(unit, 1, 1)) substr(unit, 2)
+    }
+    function entries(unit, file,    name) {
+      name = lower(unit)
+      print "f " name ".cmi steps/low/" name ".cmi" > file
+      print "f " name ".cmx steps/low/" name ".cmx" > file
+    }
+    {
+      unit = substr($1, 1, length($1) - 1)
+      level[unit] = 0
+      split("", direct)
+      split("", indirect)
+      visible = dir "/" unit ".visible"
+      hidden = dir "/" unit ".hidden"
+      printf "" > visible
+      printf "" > hidden
+      for (i = 2; i <= NF; i++) {
+        direct[$i] = 1
+        entries($i, visible)
+        if (level[$i] >= level[unit]) level[unit] = level[$i] + 1
+      }
+      needed[unit] = ""
+      for (i = 2; i <= NF; i++) {
+        count = split($i " " needed[$i], units, " ")
+        for (j = 1; j <= count; j++) {
+          if (units[j] in indirect) continue
+          indirect[units[j]] = 1
+          needed[unit] = needed[unit] " " units[j]
+          if (!(units[j] in direct)) entries(units[j], hidden)
+        }
+      }
+      close(visible)
+      close(hidden)
+      print level[unit], unit, lower(unit)
+    }' checks_lean_export/UNITS | sort -n -s -k 1,1 > steps/levels
+  export MANIFEST_FILES_ROOT=.
+  while read -r level unit lower; do
+    if [ "$level" != "$current" ] || [ "${#pids[@]}" -ge 4 ]; then
+      for pid in ${pids[@]+"${pids[@]}"}; do wait "$pid" || failed=1; done
+      pids=()
+      current=$level
+    fi
+    ("${ocamlopt[@]}" -c -lean-library-unit -I steps/obj \
+        -o "steps/obj/$unit.cmx" "checks_lean_export/$unit.lcnf" \
+      && "${ocamlopt[@]}" -c -nocwd -lean-library-unit \
+        -I-manifest "steps/manifests/$unit.visible" \
+        -H-manifest "steps/manifests/$unit.hidden" \
+        -o "steps/low/$lower.cmx" "checks_lean_export/$unit.lcnf"
+    ) > "steps/$unit.log" 2>&1 &
+    pids+=($!)
+  done < steps/levels
+  for pid in ${pids[@]+"${pids[@]}"}; do wait "$pid" || failed=1; done
+  if [ "$failed" != 0 ]; then
+    echo "  compiling the units of checks_lean_export failed; see" \
+      "$PWD/steps/*.log"
+    return 1
+  fi
+  : > checks_lean_units.made
+}
+
+# -lean-library-unit compiles one unit of an export, and writes its .cmi,
+# .cmx and object files and its record at the output prefix. The compiled
+# files depend only on the unit and on the units on which it depends: two
+# compilations give the same files, whatever the names of the outputs and
+# whether the other units are found in a directory or through manifests. A
+# unit is not compiled before a unit on which it depends. A file that is not
+# a unit of an export, an output that is not named after the unit, a command
+# that links, a mode that does not apply to Lean files and an export made by
+# another compiler are rejected.
+check_library_units() {
+  local unit lower extension expected
+  make_test_units
+  expected=$(
+    while read -r unit; do
+      printf '%s\n' "$unit.cmi" "$unit.cmx" "$unit.lean-unit" "$unit.o"
+    done < checks_lean_export/ORDER | sort
+  )
+  if [ "$(files_below steps/obj)" != "$expected" ]; then
+    echo "  $check: the files of $PWD/steps/obj are not the compiled files" \
+      "and the record of each unit"
+    return 1
+  fi
+  while read -r _ unit lower; do
+    for extension in cmi cmx lean-unit o; do
+      if ! cmp -s "steps/obj/$unit.$extension" "steps/low/$lower.$extension"
+      then
+        echo "  $check: two compilations of $unit give different files:" \
+          "$PWD/steps/obj/$unit.$extension and" \
+          "$PWD/steps/low/$lower.$extension"
+        return 1
+      fi
+    done
+  done < steps/levels
+  if [ -n "$(find checks_lean_export -newer checks_lean_export.made)" ]; then
+    echo "  $check: compiling the units wrote in $PWD/checks_lean_export"
+    return 1
+  fi
+  rm -rf unitalone unitexport
+  mkdir unitalone
+  fails_with "the unit depends on the unit Init__Prelude, and Init__Prelude" \
+    "${ocamlopt[@]}" -c -lean-library-unit -o unitalone/Init__Core.cmx \
+      checks_lean_export/Init__Core.lcnf
+  fails_with "the output of the unit Init__Prelude must be named after it" \
+    "${ocamlopt[@]}" -c -lean-library-unit -o unitalone/Prelude.cmx \
+      checks_lean_export/Init__Prelude.lcnf
+  fails_with "is not a program: give -c" \
+    "${ocamlopt[@]}" -lean-library-unit -o unitalone/Init__Prelude.cmx \
+      checks_lean_export/Init__Prelude.lcnf
+  fails_with "cannot be compiled in classic mode" \
+    "${ocamlopt[@]}" -Oclassic -c -lean-library-unit \
+      -o unitalone/Init__Prelude.cmx checks_lean_export/Init__Prelude.lcnf
+  printf 'prelude\ndef one : Nat := 1\n' > unitalone/One.lean
+  fails_with "-lean-library-unit compiles the .lcnf file of a unit" \
+    "${ocamlopt[@]}" -c -lean "$lean" -lean-library-unit unitalone/One.lean
+  rm unitalone/One.lean
+  cp checks_lean_export/Init__Prelude.lcnf unitalone/Init__Prelude.lcnf
+  fails_with "unitalone is not a complete export of a Lean library" \
+    "${ocamlopt[@]}" -c -lean-library-unit unitalone/Init__Prelude.lcnf
+  cp -R checks_lean_export unitexport
+  cp unitexport/Init__Prelude.lcnf unitexport/Other.lcnf
+  fails_with "Other is not a unit of the export unitexport" \
+    "${ocamlopt[@]}" -c -lean-library-unit -o unitalone/Other.cmx \
+      unitexport/Other.lcnf
+  # A file of a unit on which the unit depends is missing from the export.
+  rm unitexport/Init__Prelude.lean-deps
+  fails_with "unitexport/Init__Prelude.lean-deps does not exist" \
+    "${ocamlopt[@]}" -c -lean-library-unit -I steps/obj \
+      -o unitalone/Init__Core.cmx unitexport/Init__Core.lcnf
+  cp checks_lean_export/Init__Prelude.lean-deps unitexport
+  sed 's/^compiler .*/compiler another/' checks_lean_export/VERSION \
+    > unitexport/VERSION
+  fails_with "The export unitexport was made with a version of Lean" \
+    "${ocamlopt[@]}" -c -lean-library-unit -o unitalone/Init__Prelude.cmx \
+      unitexport/Init__Prelude.lcnf
+  if [ "$(ls unitalone)" != Init__Prelude.lcnf ]; then
+    echo "  $check: a rejected -lean-library-unit wrote a file in" \
+      "$PWD/unitalone"
+    return 1
+  fi
+}
+
 # The files of a unit can be named with a lower-case first letter, as a
 # build system that names object files as dune does names them. A module
 # compiled with -o models__Shape.cmx has every file of its unit under that
@@ -4494,7 +4655,7 @@ checks=(
   unsafe_declarations lean_directory_owner entry_point_record
   string_scan_bound handwritten_interface library_make library_compile_link
   library_errors library_parallel lower_case_units manifests
-  library_export
+  library_export library_units
   lean_units_in_archives lean_deps lean_version
   closed_standard_streams
   malformed_lcnf too_many_parameters stubbed_extern missing_primitive
@@ -4554,7 +4715,7 @@ if [ "$(declare -F | sed -n 's/^declare -f check_//p' | sort)" \
 fi
 
 rm -f checks_lean_library.made
-rm -f checks_lean_export.made
+rm -f checks_lean_export.made checks_lean_units.made
 failed=0
 for check in "${checks[@]}"; do
   run_check "$check"

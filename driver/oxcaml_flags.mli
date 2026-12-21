@@ -185,6 +185,7 @@ val lean_library : string option ref
 val lean_make_library : string option ref
 val lean_modules : string list ref
 val lean_export_library : string option ref
+val lean_library_unit : bool ref
 val lean_deps : bool ref
 val lean_module : bool ref
 

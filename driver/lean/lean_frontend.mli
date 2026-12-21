@@ -68,6 +68,11 @@ type error =
   | System_error of { file : string; message : string }
   | Library_without_modules of { option : string; dir : string }
   | Library_not_empty of { option : string; dir : string }
+  | Not_a_unit_of_export of { file : string; unit : string; exported : string }
+  | Unit_output_name of { file : string; unit : string; output : string }
+  | Not_an_lcnf_file of string
+  | Unit_not_compiled of { file : string; unit : string; missing : string }
+  | Library_unit_without_compile_only
   | No_files_for_deps
   | Not_a_lean_file of string
   | Missing_file of string
@@ -111,8 +116,18 @@ val compile :
     the system's description of the error if the call fails. They cannot be
     referenced from the compiler's library.
 
-    If [file] is an LCNF file, it is compiled as it is, to the unit of its
-    output prefix, whose compiled interface must exist. The rest of this
+    With [-lean-library-unit], [file] is the [.lcnf] file of a unit of an export
+    written by [-lean-export-library]. The unit is compiled from that file and
+    the interface beside it, as a unit of Lean's libraries. Its [.cmi], [.cmx]
+    and object files are written at the output prefix, with a record
+    ([.lean-unit]) of their digests and of the digest of the files from which
+    they were compiled. The compilation fails unless the load path has the
+    [.cmi] and [.cmx] files of every unit on which the unit depends, directly or
+    through other units. The export is not written to, unless the output prefix
+    is in it.
+
+    Otherwise, if [file] is an LCNF file, it is compiled as it is, to the unit
+    of its output prefix, whose compiled interface must exist. The rest of this
     description is about a Lean source file.
 
     Without [-lean-library], the function writes the [.cmi], [.cmx] and object
@@ -171,7 +186,8 @@ val export_library : option:string -> string -> string list
     those on which each depends (see {!Lean_directory.write_units}), is written
     last. [dir] must either not exist or be empty. [option] is the option that
     names [dir], for error messages. With [-lean-export-library], the command
-    does nothing else, and [dir] is an export. *)
+    does nothing else, and [dir] is an export, from which [-lean-library-unit]
+    compiles each unit. *)
 
 val make_library : compilers -> string -> unit
 (** [make_library compilers dir] builds the Lean library [dir] for

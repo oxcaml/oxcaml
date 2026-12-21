@@ -58,6 +58,11 @@ type error =
   | System_error of { file : string; message : string }
   | Library_without_modules of { option : string; dir : string }
   | Library_not_empty of { option : string; dir : string }
+  | Not_a_unit_of_export of { file : string; unit : string; exported : string }
+  | Unit_output_name of { file : string; unit : string; output : string }
+  | Not_an_lcnf_file of string
+  | Unit_not_compiled of { file : string; unit : string; missing : string }
+  | Library_unit_without_compile_only
   | No_files_for_deps
   | Not_a_lean_file of string
   | Missing_file of string
@@ -546,8 +551,90 @@ let compile_lean ~realpath ~readlink ~symlink compilers file =
       with Sys_error message -> raise (Error (System_error { file; message })));
   Lean_paths.explicit (output_prefix ^ compilers.obj_ext)
 
+(* The units of an export on which [unit] depends, directly or through other
+   units. [units] is the list that [Lean_directory.read_units] returns. *)
+let needed_units units unit =
+  let dependencies = Hashtbl.of_seq (List.to_seq units) in
+  let needed = Hashtbl.create 64 in
+  let rec visit unit =
+    List.iter
+      (fun dependency ->
+        if not (Hashtbl.mem needed dependency) then (
+          Hashtbl.replace needed dependency ();
+          visit dependency))
+      (Option.value (Hashtbl.find_opt dependencies unit) ~default:[])
+  in
+  visit unit;
+  List.filter (Hashtbl.mem needed) (List.map fst units)
+
+(* Compiles one unit of Lean's libraries from the files that
+   -lean-export-library wrote for it, for -lean-library-unit. [file] is the
+   [.lcnf] file of the unit in the export. The compiled files of the unit are
+   written at the output prefix, with a record that identifies them and the
+   files of the export from which they were compiled.
+
+   The compiled interface and the [.cmx] file of every unit on which the unit
+   depends, directly or through other units, must be in the load path. The
+   compilation does not need all of them. It would succeed without a [.cmx]
+   file, and inline less. The result would then depend on the files that are
+   present, so they are all required.
+
+   The unit is compiled as the command that makes a library in one process
+   compiles it: without -for-pack, and as a unit of Lean's libraries. *)
+let compile_library_unit compilers file =
+  check_supported file;
+  if not (Filename.check_suffix file Lean_records.ext_lcnf) then
+    raise (Error (Not_an_lcnf_file file));
+  let exported = Filename.dirname file in
+  let unit =
+    Filename.chop_suffix (Filename.basename file) Lean_records.ext_lcnf
+  in
+  let units = Lean_directory.read_units exported in
+  if not (List.mem_assoc unit units) then
+    raise (Error (Not_a_unit_of_export { file; unit; exported }));
+  let output_prefix = Compenv.output_prefix file in
+  let output = Filename.basename output_prefix in
+  if not (String.equal (String.capitalize_ascii output) unit) then
+    raise (Error (Unit_output_name { file; unit; output }));
+  Lean_records.check_export_versions ~dir:exported
+    ~export:(Lean_command.export_directory ())
+    ~lean:false;
+  try
+    List.iter Lean_paths.add_include_directory
+      ((if Lean_manifest.given () then []
+        else [ Filename.dirname output_prefix ])
+      @ Lean_paths.runtime_include_dirs);
+    Compmisc.init_path ();
+    List.iter
+      (fun needed ->
+        List.iter
+          (fun extension ->
+            let missing = needed ^ extension in
+            match Load_path.find_normalized missing with
+            | (_ : string) -> ()
+            | exception Not_found ->
+                raise
+                  (Error (Unit_not_compiled { file; unit = needed; missing })))
+          [ ".cmi"; compilers.obj_ext ])
+      (needed_units units unit);
+    let record = output_prefix ^ Lean_records.ext_unit_record in
+    Lean_records.clear_record record;
+    Misc.protect_refs
+      [ R (Clflags.for_package, None) ]
+      (fun () ->
+        compile_unit compilers ~search:[ exported ] ~library_unit:true
+          ~source_prefix:(exported / unit) ~output_prefix unit);
+    let cmx = output_prefix ^ compilers.obj_ext in
+    Lean_paths.write_lines record
+      (Lean_records.unit_record ~exported ~cmi:(output_prefix ^ ".cmi") ~cmx
+         ~object_file:(output_prefix ^ Config.ext_obj)
+         unit);
+    cmx
+  with Sys_error message -> raise (Error (System_error { file; message }))
+
 let compile ~realpath ~readlink ~symlink compilers file =
-  if Filename.check_suffix file Lean_records.ext_lcnf then (
+  if !Oxcaml_flags.lean_library_unit then compile_library_unit compilers file
+  else if Filename.check_suffix file Lean_records.ext_lcnf then (
     let output_prefix = Compenv.output_prefix file in
     compilers.lcnf_implementation ~required_units:[] ~library_unit:false
       ~source_file:file ~output_prefix;
@@ -620,7 +707,8 @@ let check_flags ~inputs =
     @ flag "-lean-deps" !Oxcaml_flags.lean_deps
   in
   let only_makes option ~why =
-    fail_with_others option ~why other_modes;
+    fail_with_others option ~why
+      (other_modes @ flag "-lean-library-unit" !Oxcaml_flags.lean_library_unit);
     match inputs with
     | [] -> ()
     | _ :: _ -> raise (Error (Files_with_make_library { option; inputs }))
@@ -643,6 +731,11 @@ let check_flags ~inputs =
       match !Oxcaml_flags.lean_modules with
       | [] -> ()
       | _ :: _ -> raise (Error Modules_without_library)));
+  if !Oxcaml_flags.lean_library_unit then (
+    fail_with_others "-lean-library-unit"
+      ~why:"it compiles a unit of an export, which needs neither" other_modes;
+    if not !Clflags.compile_only then
+      raise (Error Library_unit_without_compile_only));
   fail_with_others "-lean-library"
     ~why:
       "they are alternative ways of compiling Lean files, against a library \
@@ -806,6 +899,35 @@ let report_error_doc ppf = function
          once, into a directory that does not exist yet or is empty: remove it \
          first."
         option dir dir
+  | Not_an_lcnf_file file ->
+      Format_doc.fprintf ppf
+        "%s: -lean-library-unit compiles the .lcnf file of a unit of an \
+         export, as written by -lean-export-library: give that file, and \
+         compile other files in a separate command."
+        file
+  | Not_a_unit_of_export { file; unit; exported } ->
+      Format_doc.fprintf ppf
+        "%s: %s is not a unit of the export %s (see %s/UNITS). \
+         -lean-library-unit compiles the file UNIT.lcnf of a unit that \
+         -lean-export-library wrote."
+        file unit exported exported
+  | Unit_output_name { file; unit; output } ->
+      Format_doc.fprintf ppf
+        "%s: the output of the unit %s must be named after it (with -o %s.cmx \
+         or -o %s.cmx), not %s: the unit of a file is named after its output."
+        file unit unit
+        (String.uncapitalize_ascii unit)
+        output
+  | Unit_not_compiled { file; unit; missing } ->
+      Format_doc.fprintf ppf
+        "%s: the unit depends on the unit %s, and %s is in none of the \
+         directories that OxCaml searches, nor listed by a manifest. Compile \
+         %s.lcnf first, and name the directory of its output with -I."
+        file unit missing unit
+  | Library_unit_without_compile_only ->
+      Format_doc.fprintf ppf
+        "-lean-library-unit compiles one unit of a Lean library, which is not \
+         a program: give -c."
   | No_files_for_deps ->
       Format_doc.fprintf ppf
         "-lean-deps prints the imports of .lean files: give at least one."

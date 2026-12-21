@@ -38,6 +38,7 @@ type error =
       expected : string list;
     }
   | Library_version_mismatch of string
+  | Export_version_mismatch of string
   | Invalid_main_word of {
       file : string;
       word : string;
@@ -73,6 +74,16 @@ val check_versions : dir:string -> export:string -> record:bool -> unit
     versions are recorded in [dir] unless they have been already. The function
     fails if [dir] records other versions. [export] is the directory of the
     exporter. *)
+
+val version_file : string
+(** The name of the file of a Lean directory, a library or an export that
+    records these versions. *)
+
+val check_export_versions : dir:string -> export:string -> lean:bool -> unit
+(** Fails unless the export [dir], written by [-lean-export-library], records
+    the versions of this compiler, as described for {!check_versions}. The
+    version of Lean is compared only if [lean] is true, since Lean must then be
+    run. *)
 
 val find_lean_from_lcnf : Import_info.t list -> Import_info.t option
 (** Returns the import of the runtime's interface [Lean_from_lcnf] among the
@@ -191,6 +202,23 @@ val check_no_interface :
 
 val ext_record : string
 (** The extension of the record of a unit. *)
+
+val ext_unit_record : string
+(** The extension of the record of a unit of Lean's libraries that
+    [-lean-library-unit] compiled from an export. *)
+
+val unit_record :
+  exported:string ->
+  cmi:string ->
+  cmx:string ->
+  object_file:string ->
+  string ->
+  string list
+(** The lines of the record of a unit of the export [exported] whose compiled
+    files are [cmi], [cmx] and [object_file]. The first line identifies the
+    files of the export from which the unit was compiled, by a digest of its
+    [VERSION] file and of the [.lcnf] and [.mli] files of the unit. The others
+    are the digests of the compiled files. *)
 
 val digest : string -> string
 (** The digest of a file, as written in a record. *)

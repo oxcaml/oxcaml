@@ -38,6 +38,8 @@ type error =
   | Missing_library of string
   | Incomplete_library of string
   | Not_a_directory of string
+  | Not_an_export of string
+  | Malformed_units of string
   | Missing_export_file of { dir : string; unit : string; file : string }
 
 exception Error of error
@@ -90,3 +92,9 @@ val write_units : dir:string -> string list -> unit
     directly, each preceded by a space. The file is written last, and marks the
     export as complete. The function fails if the exporter did not write one of
     its files for one of the units. *)
+
+val read_units : string -> (string * string list) list
+(** The units of the given export, each with the units on which it depends
+    directly, in the order of the file [UNITS]. Fails if the directory has no
+    such file, or lacks a file of the exporter for one of the units. The error
+    then names the unit and the file. *)

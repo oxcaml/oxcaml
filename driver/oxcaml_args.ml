@@ -408,6 +408,11 @@ let mk_lean_export_library f =
     "<dir>  Export the units of a Lean library to <dir>, to be compiled one \
      by one, and do nothing else" )
 
+let mk_lean_library_unit f =
+  ( "-lean-library-unit",
+    Arg.Unit f,
+    " Compile the .lcnf file as a unit of the export that contains it" )
+
 let mk_lean_deps f =
   ( "-lean-deps",
     Arg.Unit f,
@@ -1686,6 +1691,7 @@ module type Oxcaml_options = sig
   val lean_make_library : string -> unit
   val lean_modules : string -> unit
   val lean_export_library : string -> unit
+  val lean_library_unit : unit -> unit
   val lean_deps : unit -> unit
   val lean_module : unit -> unit
   val module_entry_functions_section : unit -> unit
@@ -1929,6 +1935,7 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_lean_make_library F.lean_make_library;
       mk_lean_modules F.lean_modules;
       mk_lean_export_library F.lean_export_library;
+      mk_lean_library_unit F.lean_library_unit;
       mk_lean_deps F.lean_deps;
       mk_lean_module F.lean_module;
       mk_module_entry_functions_section F.module_entry_functions_section;
@@ -2353,6 +2360,7 @@ module Oxcaml_options_impl = struct
           (List.map String.trim (String.split_on_char ',' modules))
 
   let lean_export_library dir = Oxcaml_flags.lean_export_library := Some dir
+  let lean_library_unit () = Oxcaml_flags.lean_library_unit := true
   let lean_deps () = Oxcaml_flags.lean_deps := true
   let lean_module () = Oxcaml_flags.lean_module := true
 

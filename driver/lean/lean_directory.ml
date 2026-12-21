@@ -34,6 +34,8 @@ type error =
   | Missing_library of string
   | Incomplete_library of string
   | Not_a_directory of string
+  | Not_an_export of string
+  | Malformed_units of string
   | Missing_export_file of { dir : string; unit : string; file : string }
 
 exception Error of error
@@ -152,6 +154,21 @@ let write_units ~dir units =
            ((unit ^ ":") :: Lean_records.dependencies ~search unit))
        (archive_order ~search units))
 
+let read_units dir =
+  let file = dir / units_file in
+  if not (Sys.file_exists file) then raise (Error (Not_an_export dir));
+  let units =
+    List.map
+      (fun line ->
+        match String.split_on_char ' ' line with
+        | unit :: dependencies when String.ends_with ~suffix:":" unit ->
+            (String.sub unit 0 (String.length unit - 1), dependencies)
+        | _ :: _ | [] -> raise (Error (Malformed_units file)))
+      (Lean_paths.read_lines file)
+  in
+  check_unit_files ~dir (List.map fst units);
+  units
+
 let mark_complete dir =
   Lean_paths.write_lines (dir / complete_marker)
     [ "This Lean library is complete, and is never changed." ]
@@ -188,11 +205,22 @@ let report_error_doc ppf = function
   | Not_a_directory dir ->
       Format_doc.fprintf ppf
         "The Lean directory %s (named by -lean-dir) is not a directory" dir
+  | Not_an_export dir ->
+      Format_doc.fprintf ppf
+        "%s is not a complete export of a Lean library: it has no file %s, \
+         which -lean-export-library writes last. Make it with \
+         -lean-export-library %s -lean-modules M1,M2,..."
+        dir units_file dir
   | Missing_export_file { dir; unit; file } ->
       Format_doc.fprintf ppf
         "%s does not exist. It is a file of the unit %s that \
          -lean-export-library writes to the export %s: make the export again."
         file unit dir
+  | Malformed_units file ->
+      Format_doc.fprintf ppf
+        "%s: expected each line to be a unit, a colon, and the units on which \
+         the unit depends, as written by -lean-export-library"
+        file
 
 let () =
   Location.register_error_of_exn (function
