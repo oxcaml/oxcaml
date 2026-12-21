@@ -105,8 +105,43 @@ def closedTermOf? (decl : LetDecl .pure) :
   eraseCode closed
   return name?.map (·, closed)
 
+/-- The closed terms that Lean's `extractClosed` pass created for the
+declaration `n`, and stored. The pass numbers the closed terms of a
+declaration from 0, and names each after the declaration. -/
+def ownClosedTerms (n : Name) : CoreM (Array Name) := do
+  let mut names := #[]
+  repeat
+    let name := n ++ Name.mkSimple s!"{closedTermPrefix}{names.size}"
+    if (← getMonoDecl? name).isNone then break
+    names := names.push name
+  return names
+
+/-- The closed terms `names`, and those to which their stored code refers,
+directly or indirectly. Lean can store two closed terms that have the same
+code (it compiles some declarations, such as the auxiliary declarations of
+a `match`, apart from the others). The cache of closed terms then has one
+of them (see `closedTermOf?`), which is added for the other. -/
+def withClosedTermsUsed (names : Array Name) : CoreM NameSet := do
+  let env ← getEnv
+  let mut found : NameSet := {}
+  let mut stack := names
+  while !stack.isEmpty do
+    let name := stack.back!
+    stack := stack.pop
+    if found.contains name then continue
+    found := found.insert name
+    if let some { value := .code c, .. } ← getMonoDecl? name then
+      stack := stack ++ closedTerms env c
+      if let some cached := getClosedTermName? env c.toExpr then
+        stack := stack.push cached
+  return found
+
 /-- The state of `useClosedTerms`. -/
 structure ClosedTermUses where
+  /-- The closed terms that Lean created for the declaration, and those to
+  which their stored code refers (see `withClosedTermsUsed`). Lean replaced
+  computations of the declaration by these. -/
+  certain : NameSet := {}
   /-- The bindings that `ExtractClosed.visitCode` would move out, but for
   which no closed term is stored. -/
   kept : FVarIdSet := {}
@@ -125,7 +160,18 @@ case throughout a declaration compiled under
 that Lean compiled together with the declaration.
 
 Lean left in place every computation that uses one that it left in place, so
-such a computation is not looked up. -/
+such a computation is not looked up.
+
+`ExtractClosed.shouldExtractLetValue` answers here for the environment that
+the exporter loaded, and Lean asked it in the environment in which it
+compiled the declaration. The two differ in the attributes added after the
+declaration (`[never_extract]`), and in what the module sees of the modules
+that it imports. The closed terms that Lean created for the declaration
+itself (those named after it) are therefore decisive, with the closed terms
+to which their code refers: every computation of the declaration that has
+the code of one of them is replaced by it, whatever the function answers.
+Lean replaces all the computations of a declaration that have the same code
+by one closed term. -/
 partial def useClosedTerms (code : Code .pure) :
     StateRefT ClosedTermUses ExtractClosed.M (Code .pure) := do
   match code with
@@ -153,10 +199,12 @@ partial def useClosedTerms (code : Code .pure) :
       match empty? with
       | some empty => pure empty
       | none => ExtractClosed.shouldExtractLetValue true decl.value
-    if wanted then
-      if !decl.value.dependsOn (← get).kept then
-        if let some closed ← closedTermOf? decl then
+    let wanted := wanted && !decl.value.dependsOn (← get).kept
+    if wanted || !(← get).certain.isEmpty then
+      if let some closed ← closedTermOf? decl then
+        if wanted || (← get).certain.contains closed.1 then
           return ← replace decl k closed
+    if wanted then
       modify fun s => { s with kept := s.kept.insert decl.fvarId }
     return code.updateLet! decl (← useClosedTerms k)
   | .fun decl k _ | .jp decl k =>

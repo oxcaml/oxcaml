@@ -102,6 +102,7 @@ def useStoredClosedTerms (d : Decl .pure) :
     -- The declaration was loaded with the variable identifiers with which it
     -- was compiled, and those created by the passes below could clash with
     -- them.
+    let given := d
     let d ← d.internalize
     if isClosedTerm env d.name then return (d, #[])
     -- `main` runs once, so a closed term of `main` is computed once wherever
@@ -113,8 +114,29 @@ def useStoredClosedTerms (d : Decl .pure) :
     -- together, which `ExtractClosed.shouldExtractLetValue` takes into
     -- account. The closed terms stored for the module determine the rest.
     let context := { baseName := d.name, sccDecls := #[d] }
-    let (value, uses) ← (d.value.mapCodeM useClosedTerms).run {}
+    let own ← ownClosedTerms d.name
+    let certain ← withClosedTermsUsed own
+    let (value, uses) ← (d.value.mapCodeM useClosedTerms).run { certain }
       |>.run context |>.run' {}
+    -- Lean computes each closed term that it created for the declaration
+    -- once. A computation that is not found in the stored code would be left
+    -- in the declaration, and computed at each use. A declaration that is
+    -- exported from the rerun (see Rerun.lean) does not have the stored
+    -- code, and the closed terms of the stored code need not occur in it.
+    let found ← withClosedTermsUsed (uses.replaced.map (·.1))
+    let cached (name : Name) : CoreM Name := do
+      let some { value := .code c, .. } ← getMonoDecl? name | return name
+      return (getClosedTermName? env c.toExpr).getD name
+    if let some name ← own.findM? fun name =>
+        return !found.contains name && !found.contains (← cached name) then
+      let isStored ← match ← getMonoDecl? d.name, given.value with
+        | some { value := .code stored, .. }, .code c =>
+          pure ((withoutLevels c).toExpr == (withoutLevels stored).toExpr)
+        | _, _ => pure false
+      if isStored then
+        throwError "Lean moved a computation out of {d.name} into the \
+          closed term {name}, which a program computes once, but the code \
+          that Lean stored for {d.name} does not have that computation"
     -- As `Decl.extractClosed` does.
     if uses.replaced.isEmpty then return (d, #[])
     return (← Decl.elimDeadVars { d with value }, uses.replaced)
