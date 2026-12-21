@@ -145,6 +145,19 @@ val bind_no_simplification :
   body:t ->
   t
 
+(** Binds the pattern to the result of the defining expression, as [create_let]
+    does. The free names and the cost metrics of the defining expression are
+    computed from it. The code of the functions of a set of closures is counted
+    as having size zero. This function is for building terms outside the
+    simplifier. *)
+val create_let_of_named :
+  Are_rebuilding_terms.t ->
+  machine_width:Target_system.Machine_width.t ->
+  Bound_pattern.t ->
+  Named.t ->
+  body:t ->
+  t
+
 module Unique_continuation_handlers : sig
   (* Uses the parameters and handler expression to avoid re-opening the name
      abstraction *)
