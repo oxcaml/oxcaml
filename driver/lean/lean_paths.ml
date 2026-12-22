@@ -162,12 +162,19 @@ let module_components file =
 let unit_of_components components =
   String.capitalize_ascii (String.concat "__" components)
 
+let ext_olean = ".olean"
+
 (* The roots of the modules that the exporter imports, as units. Lean looks
    for all the modules of a root in the first directory of its search path
    that contains a file or a directory named after the root. The files of a
    user's module with one of these roots would therefore hide Lean's own
    modules from the exporter, in this compilation and in every later one. *)
 let reserved_roots = [ "Init"; "Std"; "Lean"; "LcnfInterface"; "LcnfExport" ]
+
+let has_root ~dir root =
+  let path = dir / root in
+  (Sys.file_exists path && Sys.is_directory path)
+  || Sys.file_exists (path ^ ext_olean)
 
 let has_reserved_root unit =
   List.exists
@@ -209,8 +216,6 @@ let check_module_name ~file ~unit components =
            (Reserved_module_root
               { file; name; root = String.capitalize_ascii root }))
   | _ :: _ | [] -> ()
-
-let ext_olean = ".olean"
 
 (* The extensions of the extra files that Lean writes beside the [.olean]
    file of a module, for a file under [module] (Lean's module system). Each

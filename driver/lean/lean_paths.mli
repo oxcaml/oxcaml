@@ -158,6 +158,13 @@ val check_module_name : file:string -> unit:string -> string list -> unit
     component must start with a letter: the module [Year.2022] has the unit
     [Year__2022]. *)
 
+val has_root : dir:string -> string -> bool
+(** [has_root ~dir root] is whether Lean takes the modules of the root [root]
+    from the directory [dir], if no directory comes before [dir] in its search
+    path. Lean takes all the modules of a root from the first directory of its
+    search path that contains a directory named after the root, or the [.olean]
+    file of the root (see [findOLean] in Lean's Util/Path.lean). *)
+
 val has_reserved_root : string -> bool
 (** Whether a unit is that of a module whose name starts with a component
     reserved for Lean's own libraries and for the exporter (see

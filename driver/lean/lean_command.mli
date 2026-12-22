@@ -46,6 +46,9 @@ type error =
   | Missing_output of { file : string; what : string }
       (** [file] does not exist after the command described by [what], which
           must create it. *)
+  | Exporter_link_failed of { link : string; reason : string }
+      (** The symbolic link [link] of {!exporter_modules_directory} cannot be
+          created. [reason] is the system's description of the error. *)
 
 exception Error of error
 (** Raised by the functions of this module when a command that runs Lean fails,
@@ -92,6 +95,28 @@ val export_directory : ?files:string list -> unit -> string
 val compile_exporter_modules : dir:string -> export:string -> unit
 (** Compiles into [dir] each module that the exporter imports, unless it has
     been compiled already. *)
+
+val has_exporter_root : string -> bool
+(** Whether Lean could take the modules that the exporter imports from the given
+    directory: the directory contains a directory or an [.olean] file named
+    after one of their roots, [LcnfExport] and [LcnfInterface] (see
+    {!Lean_paths.has_root}). The directory of the sources of the exporter is
+    such a directory, and so is a Lean library, which has the compiled modules.
+    No module of the user has one of these roots (see
+    {!Lean_paths.check_module_name}). *)
+
+val exporter_modules_directory :
+  symlink:(target:string -> link:string -> (unit, string) result) ->
+  library:string ->
+  string
+(** A temporary directory in which Lean finds the compiled modules of the
+    exporter that are in the Lean library [library], and nothing else. It
+    contains a symbolic link to each entry of the library by which Lean finds a
+    root of these modules. When this directory is the first of the search path
+    of Lean, the modules that the exporter imports are those of the library,
+    whatever the directories that follow contain. The directory is created on
+    the first call, and is removed when the command exits. [symlink] is
+    [Unix.symlink] (see {!Lean_frontend.compile}). *)
 
 val run_exporter :
   what:string -> path:string list -> export:string -> string list -> unit

@@ -493,14 +493,7 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
         Lean_manifest.directory ~symlink ~file ~components ~output_prefix
           ~obj_ext:compilers.obj_ext;
       ]
-    else
-      (* A directory of -I that contains the exporter is not searched for
-         Lean modules. It contains the sources of the exporter's own modules,
-         and Lean would look there, and not in the library, for their
-         compiled files. *)
-      List.filter
-        (fun dir -> not (String.equal dir export))
-        (output_dir :: Lean_paths.include_directories ())
+    else output_dir :: Lean_paths.include_directories ()
   in
   List.iter
     (fun dir ->
@@ -508,6 +501,29 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
         raise (Error (Colon_in_search_path { file; dir })))
     known;
   let search = known @ [ library ] in
+  (* A directory of [known] can be the library, given with -I. With a
+     manifest, an error names the listed file and not the link to it. *)
+  let real dir = Option.value (realpath dir) ~default:dir in
+  let is_library dir = String.equal (real dir) (real library) in
+  (* The search path of Lean, for the elaboration and for the exporter. The
+     modules that the exporter imports are compiled in the library. A
+     directory of [known] can contain a directory or a file named after one
+     of their roots: the directory of the sources of the exporter does, when
+     it is given with -I or is the directory of the output. Lean would look
+     in that directory, and not in the library, for the compiled modules of
+     the exporter. The search path of Lean then starts with a directory that
+     only contains those modules of the library. No directory of [known] is
+     left out: Lean, the driver and OxCaml must find the modules of the user
+     in the same directories. No module that the driver compiles has one of
+     these roots (see [Lean_paths.check_module_name]). *)
+  let lean_path =
+    if
+      List.exists
+        (fun dir -> Lean_command.has_exporter_root dir && not (is_library dir))
+        known
+    then Lean_command.exporter_modules_directory ~symlink ~library :: search
+    else search
+  in
   List.iter Lean_paths.add_include_directory
     (library :: (if with_manifest then [] else [ output_dir ]));
   Lean_paths.add_runtime_directories ();
@@ -535,10 +551,6 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
   let record = output_prefix ^ Lean_records.ext_record in
   Lean_records.clear_record record;
   Compmisc.make_directory (Filename.dirname olean);
-  (* A directory of [known] can be the library, given with -I. With a
-     manifest, an error names the listed file and not the link to it. *)
-  let real dir = Option.value (realpath dir) ~default:dir in
-  let is_library dir = String.equal (real dir) (real library) in
   let shown path =
     if with_manifest then Option.value (readlink path) ~default:path else path
   in
@@ -547,7 +559,7 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
      OxCaml read them later. The [.lean-deps] files are therefore digested
      before Lean runs (see [Lean_records.check_imported_units]). *)
   let stamps = Lean_records.dependency_stamps ~search ~is_library in
-  Lean_command.elaborate ~file ~components ~path:search ~root olean;
+  Lean_command.elaborate ~file ~components ~path:lean_path ~root olean;
   (* The outputs of the command must be determined by its command line. A
      file under [module] makes Lean write more files, so -lean-module states
      whether the file is under [module], and this is checked here. *)
@@ -566,7 +578,7 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
   let export_what = Lean_command.exporting ~file components in
   (* The exporter imports the module by name. It checks that the file that
      Lean finds under that name is [olean], which Lean has just written. *)
-  Lean_command.run_exporter ~what:export_what ~path:search ~export
+  Lean_command.run_exporter ~what:export_what ~path:lean_path ~export
     ([
        "--only";
        exported ^ Lean_records.ext_lcnf;

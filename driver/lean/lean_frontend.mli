@@ -278,6 +278,15 @@ val compile :
     path, as a directory of [-I] comes before a hidden entry (see
     {!Lean_manifest}).
 
+    With [-lean-library] and no manifest, they find these modules in the
+    directory of the output, then in the directories of the load path, then in
+    the library. The exporter fails unless Lean loads the module of the file
+    from the [.olean] file that the command has just written. One of these
+    directories can have a directory or an [.olean] file named after a module of
+    the exporter, as the directory of the sources of the exporter has. The
+    search path of Lean then starts with
+    {!Lean_command.exporter_modules_directory}, and no directory is left out.
+
     The generated interface is compiled without the options that change how
     OxCaml source is read ([-open], [-nopervasives], [-pp], [-ppx],
     [-keywords]), without [-unboxed-types] and with warnings disabled. The

@@ -411,17 +411,12 @@ let section_pairs name sections =
     sections
 
 (* The path at which Lean looks for the files of a module, without their
-   extensions. Lean takes all the modules of a root from the first directory
-   of its search path that contains a directory named after the root, or the
-   [.olean] file of the root (see [findOLean] in Lean's Util/Path.lean). *)
+   extensions (see [Lean_paths.has_root]). *)
 let module_path ~search components =
   let has_root dir =
     match components with
     | [] -> false
-    | root :: _ ->
-        let root = dir / root in
-        (Sys.file_exists root && Sys.is_directory root)
-        || Sys.file_exists (root ^ Lean_paths.ext_olean)
+    | root :: _ -> Lean_paths.has_root ~dir root
   in
   Option.map
     (fun dir -> List.fold_left ( / ) dir components)

@@ -36,6 +36,7 @@ type error =
   | Lean_failed of { what : string; status : int; command : string }
   | Exporter_not_found of { files : string list; candidates : string list }
   | Missing_output of { file : string; what : string }
+  | Exporter_link_failed of { link : string; reason : string }
 
 exception Error of error
 
@@ -126,6 +127,49 @@ let export_directory ?(files = exporter_files) () =
   | Some dir -> dir
   | None -> raise (Error (Exporter_not_found { files; candidates }))
 
+(* The roots of the modules that the exporter imports, other than those of
+   Lean's libraries. *)
+let exporter_roots = [ "LcnfExport"; "LcnfInterface" ]
+
+let has_exporter_root dir =
+  List.exists (fun root -> Lean_paths.has_root ~dir root) exporter_roots
+
+(* The library for which the directory of links was made, and the
+   directory. A command has one library. *)
+let exporter_links = ref None
+
+let exporter_modules_directory ~symlink ~library =
+  match !exporter_links with
+  | Some (linked, dir) when String.equal linked library -> dir
+  | Some _ | None ->
+      let dir = Filename.temp_dir "ocamlopt-lean-exporter" "" in
+      (* [Sys.remove] removes a link, including a link to a directory. *)
+      at_exit (fun () ->
+          try
+            Array.iter (fun name -> Sys.remove (dir / name)) (Sys.readdir dir);
+            Sys.rmdir dir
+          with Sys_error _ -> ());
+      Lean_paths.check_no_colon ~what:"The temporary directory" dir;
+      let absolute =
+        if Filename.is_relative library then Sys.getcwd () / library
+        else library
+      in
+      (* The entries of the library by which Lean finds each root. *)
+      List.iter
+        (fun root ->
+          List.iter
+            (fun name ->
+              let target = absolute / name and link = dir / name in
+              if Sys.file_exists target then
+                Result.iter_error
+                  (fun reason ->
+                    raise (Error (Exporter_link_failed { link; reason })))
+                  (symlink ~target ~link))
+            [ root; root ^ Lean_paths.ext_olean ])
+        exporter_roots;
+      exporter_links := Some (library, dir);
+      dir
+
 let read_made ~what file =
   if not (Sys.file_exists file) then
     raise (Error (Missing_output { file; what }));
@@ -199,6 +243,14 @@ let report_error_doc ppf = function
   | Missing_output { file; what } ->
       Format_doc.fprintf ppf
         "%s is missing after %s, which should have created it." file what
+  | Exporter_link_failed { link; reason } ->
+      Format_doc.fprintf ppf
+        "The symbolic link %s cannot be created (%s). A directory that is \
+         searched for Lean modules contains a directory or an .olean file \
+         named LcnfExport or LcnfInterface, as the modules of ocamlopt's \
+         exporter are. The driver then creates links to the compiled modules \
+         of the exporter in the Lean library, so that Lean finds these first."
+        link reason
 
 let () =
   Location.register_error_of_exn (function
