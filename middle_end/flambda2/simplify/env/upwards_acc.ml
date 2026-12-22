@@ -70,6 +70,38 @@ let find_code_metadata dacc code_id =
      Misc.fatal_errorf "Could not find code for %a" Code_id.print code_id)
   |> Code_or_metadata.code_metadata
 
+(* A lifted constant that is not live must be dropped before the constants are
+   sorted into strongly connected components. Otherwise it can end up in the
+   same component as live constants, via the free names of code that is going to
+   be deleted or via a symbol projection. The whole component would then be
+   placed, including the definition of the dead constant, which may be a set of
+   closures whose code is not live and so gets deleted. *)
+let remove_dead_lifted_constants (flow_result : Flow_types.Flow_result.t) lcs =
+  match flow_result.data_flow_result.reachable_code_ids with
+  | Unknown ->
+    (* This only happens during speculative inlining at toplevel. The flow
+       analysis does not say which code ids are live in that case, so nothing is
+       dropped here: see [Simplify_common.is_lifted_constant_used]. *)
+    lcs
+  | Known { live_code_ids = _; ancestors_of_live_code_ids } ->
+    let required_names = flow_result.data_flow_result.required_names in
+    LCS.filter lcs ~f:(fun lc ->
+        let bound = Lifted_constant.bound_static lc in
+        let symbols_live =
+          not
+            (Name.Set.disjoint
+               (Name.set_of_symbol_set
+                  (Bound_static.symbols_being_defined bound))
+               required_names)
+        in
+        (* Code that is not live but is an ancestor of live code is kept, so
+           that it gets an explicit binding as deleted code. *)
+        symbols_live
+        || not
+             (Code_id.Set.disjoint
+                (Bound_static.code_being_defined bound)
+                ancestors_of_live_code_ids))
+
 let create ~initial_lifted_constants ~flow_result ~compute_slot_offsets uenv
     dacc =
   (* CR bclement: Passing the [initial_lifted_constants] is unfortunate; we do
@@ -87,7 +119,8 @@ let create ~initial_lifted_constants ~flow_result ~compute_slot_offsets uenv
       let used_value_slots = DA.used_value_slots dacc in
       let find_code_metadata = find_code_metadata dacc in
       let lifted_constants =
-        LCS.sort ~find_code_metadata ~used_value_slots lcs
+        remove_dead_lifted_constants flow_result lcs
+        |> LCS.sort ~find_code_metadata ~used_value_slots
       in
       At_toplevel lifted_constants
     | Closure _ -> In_a_closure lcs

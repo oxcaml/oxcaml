@@ -79,6 +79,16 @@ let fold t ~init ~f =
   in
   loop init t.n t.constants
 
+let filter t ~f =
+  let rec loop acc n = function
+    | [] -> acc
+    | const :: r ->
+      if n <= 0
+      then acc
+      else loop (if f const then const :: acc else acc) (n - 1) r
+  in
+  of_list (List.rev (loop [] t.n t.constants))
+
 let all_defined_symbols t =
   fold t ~init:Symbol.Set.empty ~f:(fun symbols const ->
       LC.all_defined_symbols const |> Symbol.Set.union symbols)

@@ -32,6 +32,9 @@ val of_list : LC.t list -> t
 
 val fold : t -> init:'a -> f:('a -> LC.t -> 'a) -> 'a
 
+(** Keep only the constants satisfying [f], preserving their order. *)
+val filter : t -> f:(LC.t -> bool) -> t
+
 (** Difference between two states that are related (one should be the ancestor
     of another).
 
