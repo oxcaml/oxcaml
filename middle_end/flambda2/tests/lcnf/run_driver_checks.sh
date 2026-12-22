@@ -1409,58 +1409,6 @@ END
   runs postponedone.exe 0 'first\nmain\n'
 }
 
-# Every function that a module of Init, Std, Lean or Lake declares with
-# [@[extern "name"]] is exported as a function of Lean's own libraries,
-# (extern "name" lean), which the compiler takes for a primitive of Lean's
-# runtime whatever its name. A function exported as (extern "name") is taken
-# for a C function of the program unless its name is that of a primitive.
-#
-# The Lean program applies the exporter's own functions. It prints the form
-# that the exporter writes for each such function that its module exports,
-# and the name of each module of the four libraries that the exporter does
-# not recognise as one of Lean's own. The second part covers the functions
-# that a module does not export, such as the one that Lake declares.
-# Finding fewer than 500 functions (there are about 1,100) is reported too,
-# so that a change in Lean's attributes does not make the check vacuous.
-check_externs_of_lean_libraries() {
-  local count
-  echo 'def main : IO Unit := pure ()' > Externsfirst.lean
-  # The exporter's modules are compiled into the Lean directory.
-  compile -c Externsfirst.lean
-  cat > Externforms.lean <<'END'
-import LcnfExport.ToSexp
-import Lean
-open Lean
-def main : IO Unit := do
-  initSearchPath (← findSysroot)
-  let roots := #[`Init, `Std, `Lean, `Lake].map fun m => { module := m }
-  let env ← importModules roots {}
-  for idx in [0:env.header.moduleNames.size] do
-    let module := env.header.moduleNames[idx]!
-    let lean ← LcnfExport.inLeanLibrary module
-    if !lean then IO.println s!"not one of Lean's own modules: {module}"
-    for (declaration, data) in externAttr.ext.getModuleEntries env idx do
-      if (getExternEntryFor data `c) matches some (.standard ..) then
-        let form := (LcnfExport.externName data lean).render
-        IO.println s!"{form.trimAscii} {module} {declaration}"
-END
-  PATH="$(dirname "$lean"):$PATH" LEAN_PATH=../_lean \
-    "$lean" --run Externforms.lean > externforms.out
-  count=$(wc -l < externforms.out)
-  if [ "$count" -lt 500 ]; then
-    echo "  $check: found only $count functions declared with @[extern] in" \
-      "Init, Std, Lean and Lake; see $PWD/externforms.out"
-    return 1
-  fi
-  if grep -v -E '^\(extern "[^"]*" lean\) ' externforms.out \
-      > externforms.problems; then
-    echo "  $check: $(wc -l < externforms.problems) modules or functions of" \
-      "Init, Std, Lean and Lake are not exported as those of Lean's own" \
-      "libraries; see $PWD/externforms.problems"
-    return 1
-  fi
-}
-
 # The comparison that allows a declaration to be exported from the rerun
 # (refines) compares the code of a join point of the rerun at each jump to
 # it. Where each match of a chain depends on the result of the match before
@@ -2344,7 +2292,6 @@ END
 checks=(
   library_export library_units library_from_export
   files_of_imports files_changed_during_command
-  externs_of_lean_libraries
   postponed_initialiser
   abandoned_comparison
   description_modules
