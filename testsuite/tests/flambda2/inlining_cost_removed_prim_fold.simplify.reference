@@ -1,0 +1,19 @@
+let code f_0 deleted in
+let code call_f_1 deleted in
+let code loopify(never) size(3) newer_version_of(f_0)
+      f_0_1 (x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let int_add = %int_barith.add (x, 1) in
+  goto ret (int_add)
+in
+let $f_1 = closure f_0_1 @f &toplevel in
+let code loopify(never) size(4) newer_version_of(call_f_1)
+      call_f_1_1 (param : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  apply direct(f_0_1 &my_alloc_region) ($f_1 : _ -> imm tagged) (0) -> ret
+in
+let $call_f_2 = closure call_f_1_1 @call_f &toplevel in
+let $. = Block 0 ($f_1, $call_f_2) in
+goto ret ($.)
