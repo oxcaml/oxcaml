@@ -1418,6 +1418,13 @@ val mixed_block_element_of_base :
 val mixed_block_element_of_const_sort :
   Jkind_types.Sort.Const.t -> mixed_block_element
 
+(* Returns [None] if the layout is not representable. *)
+val mixed_block_element_of_const_layout :
+  Jkind_types.Layout.Const.t -> mixed_block_element option
+
+(* Whether the element is a single scannable word (possibly made addressable) *)
+val is_scannable_element : mixed_block_element -> bool
+
 (** Extracts the list of "value" identifiers bound by a signature.
     "Value" identifiers are identifiers for signature components that
     correspond to a run-time value: values, extensions, modules, classes.
