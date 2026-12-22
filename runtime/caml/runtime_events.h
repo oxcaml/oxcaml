@@ -126,6 +126,7 @@ typedef enum {
     EV_EMPTY_MINOR,
     EV_MINOR_EPHE_CLEAN,
     EV_MINOR_DEPENDENT,
+    EV_MAJOR_MARK_GLOBAL_ROOTS_SLICE,
 } ev_runtime_phase;
 
 typedef enum {
