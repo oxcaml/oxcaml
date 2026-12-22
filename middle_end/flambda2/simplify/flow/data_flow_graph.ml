@@ -22,6 +22,7 @@ type t =
     code_id_to_code_id : Code_id.Set.t Code_id.Map.t;
     unconditionally_used : Name.Set.t;
     code_id_unconditionally_used : Code_id.Set.t;
+    phantom_alias_roots : Name.Set.t;
     is_toplevel : bool
   }
 
@@ -169,7 +170,8 @@ let empty code_age_relation is_toplevel ~code_ids_to_never_delete =
     code_id_to_name = Code_id.Map.empty;
     code_id_to_code_id = Code_id.Map.empty;
     unconditionally_used = Name.Set.empty;
-    code_id_unconditionally_used = code_ids_to_never_delete
+    code_id_unconditionally_used = code_ids_to_never_delete;
+    phantom_alias_roots = Name.Set.empty
   }
 
 let print ppf
@@ -180,14 +182,16 @@ let print ppf
       code_id_to_code_id;
       code_age_relation;
       unconditionally_used;
-      code_id_unconditionally_used
+      code_id_unconditionally_used;
+      phantom_alias_roots
     } =
   Format.fprintf ppf
     "@[<hov 1>(@[<hov 1>(is_toplevel %b)@]@ @[<hov 1>(code_age_relation@ \
      %a)@]@ @[<hov 1>(name_to_name@ %a)@]@ @[<hov 1>(name_to_code_id@ %a)@]@ \
      @[<hov 1>(code_id_to_name@ %a)@]@ @[<hov 1>(code_id_to_code_id@ %a)@]@ \
      @[<hov 1>(unconditionally_used@ %a)@]@ @[<hov \
-     1>(code_id_unconditionally_used@ %a)@])@]"
+     1>(code_id_unconditionally_used@ %a)@]@ @[<hov 1>(phantom_alias_roots@ \
+     %a)@])@]"
     is_toplevel Code_age_relation.print code_age_relation
     (Name.Map.print Name.Set.print)
     name_to_name
@@ -197,7 +201,7 @@ let print ppf
     code_id_to_name
     (Code_id.Map.print Code_id.Set.print)
     code_id_to_code_id Name.Set.print unconditionally_used Code_id.Set.print
-    code_id_unconditionally_used
+    code_id_unconditionally_used Name.Set.print phantom_alias_roots
 
 (* *)
 let fold_name_occurrences name_occurrences ~init ~names ~code_ids =
@@ -271,6 +275,7 @@ let add_continuation_info map ~return_continuation ~exn_continuation
            They are currently marked as always used, so it is correct, but not
            optimal *)
         used_in_handler;
+        phantom_aliases;
         bindings;
         direct_aliases;
         mutable_let_prims_rev;
@@ -285,6 +290,13 @@ let add_continuation_info map ~return_continuation ~exn_continuation
       } t =
   (* Add the vars used in the handler *)
   let t = add_name_occurrences used_in_handler t in
+  let t =
+    { t with
+      phantom_alias_roots =
+        Name.Set.union t.phantom_alias_roots
+          (Name.set_of_var_set phantom_aliases)
+    }
+  in
   (* Add the dependencies created by closures vars in envs *)
   let is_value_slot_used =
     match (used_value_slots : _ Or_unknown.t) with
@@ -463,16 +475,45 @@ let create ~return_continuation ~exn_continuation ~code_age_relation
   in
   t
 
-let required_names
-    ({ code_age_relation = _;
-       name_to_name = _;
-       name_to_code_id = _;
-       code_id_to_name = _;
-       code_id_to_code_id = _;
-       unconditionally_used;
-       code_id_unconditionally_used;
-       is_toplevel = _
-     } as t) =
+(* The symbols and code IDs that phantom lets binding aliases can refer to,
+   directly or via other variables. *)
+let reachable_from_phantom_aliases
+    { name_to_name; name_to_code_id; phantom_alias_roots; _ } =
+  let rec visit name ((seen, symbols, code_ids) as acc) =
+    if Name.Set.mem name seen
+    then acc
+    else
+      let seen = Name.Set.add name seen in
+      if Name.is_symbol name
+      then seen, Name.Set.add name symbols, code_ids
+      else
+        let code_ids =
+          match Name.Map.find_opt name name_to_code_id with
+          | None -> code_ids
+          | Some new_code_ids -> Code_id.Set.union new_code_ids code_ids
+        in
+        let acc = seen, symbols, code_ids in
+        match Name.Map.find_opt name name_to_name with
+        | None -> acc
+        | Some names -> Name.Set.fold visit names acc
+  in
+  let _seen, symbols, code_ids =
+    Name.Set.fold visit phantom_alias_roots
+      (Name.Set.empty, Name.Set.empty, Code_id.Set.empty)
+  in
+  symbols, code_ids
+
+let required_names t =
+  (* A phantom let needs the symbols and code IDs that it refers to to be
+     defined. The variables that it refers to do not have to be live. Keeping
+     them live would change the generated code. *)
+  let phantom_symbols, phantom_code_ids = reachable_from_phantom_aliases t in
+  let unconditionally_used =
+    Name.Set.union t.unconditionally_used phantom_symbols
+  in
+  let code_id_unconditionally_used =
+    Code_id.Set.union t.code_id_unconditionally_used phantom_code_ids
+  in
   let name_queue = Queue.create () in
   Name.Set.iter (fun v -> Queue.push v name_queue) unconditionally_used;
   let code_id_queue = Queue.create () in
