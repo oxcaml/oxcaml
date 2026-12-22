@@ -408,8 +408,8 @@ val check_imported_units :
     {!record_version}.
 
     A unit whose [.lean-deps] file is found in a directory for which
-    [is_library] holds is a unit of Lean's libraries, and is not checked.
-    [shown] is applied to each path that an error names.
+    [is_library] holds is a unit of Lean's libraries, and is not checked by this
+    function. [shown] is applied to each path that an error names.
 
     The [.lean-deps] file of each of these units must also be as [stamps]
     describes it. A compilation removes that file when it starts and writes it

@@ -65,6 +65,16 @@ type error =
           that [record] records for the last compilation of the Lean module of
           [unit], which the module of [file] needs. [name] is the name of the
           [.cmx] file or of the [.cmi] file of the unit. *)
+  | Foreign_library_unit of {
+      file : string;
+      unit : string;
+      found : string;
+      expected : string;
+    }
+      (** The module of [file] needs the unit [unit] of Lean's libraries, and
+          [found], the [.cmi] file that the load path has for it, is neither
+          [expected], the file of the unit in the Lean directory or library, nor
+          a copy of it. *)
   | Parent_in_output of { file : string; output : string }
       (** With [-lean-library], the output prefix [output] has a component [..].
       *)
@@ -324,7 +334,11 @@ val compile :
     command that disables one of the two is rejected before anything is run,
     whatever the module contains.
 
-    The units of Lean's libraries are compiled without [-for-pack].
+    The units of Lean's libraries are compiled without [-for-pack]. With or
+    without [-lean-library], the compilation fails if the [.cmi] file that
+    OxCaml finds for a unit of Lean's libraries that the file needs, directly or
+    through other units, is neither the file of the Lean directory or library
+    nor a copy of it.
 
     If one of the compiled files of a unit of Lean's libraries is missing from
     the Lean directory, for example because it was deleted, that unit is

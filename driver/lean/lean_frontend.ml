@@ -41,6 +41,12 @@ type error =
       record : string;
       name : string;
     }
+  | Foreign_library_unit of {
+      file : string;
+      unit : string;
+      found : string;
+      expected : string;
+    }
   | Parent_in_output of { file : string; output : string }
   | Output_in_library of { file : string; output : string; library : string }
   | Colon_in_search_path of { file : string; dir : string }
@@ -355,6 +361,55 @@ let check_loaded_unit ~file ~dir unit =
   | _ :: _ -> ());
   (unit, Lean_records.check_directory_unit ~file ~dir unit)
 
+(* Checks the [.cmi] file that OxCaml finds for each of [units]: the units
+   of Lean's libraries that the module of [file] needs, directly or through
+   other units. [dir] is the Lean directory or the Lean library, which has
+   the compiled files of these units. OxCaml takes the types of a unit from
+   the [.cmi] file that its search path gives. A directory that comes before
+   [dir] can have a file of that name that describes other types. The
+   archive of [dir] records the interfaces of its units, so a link that
+   includes it rejects a unit compiled against such a file. A link of
+   archives of the user alone need not include it. The file must therefore
+   be the one in [dir], or a copy of it. A file found for a unit that [dir]
+   does not have yet is in another directory, and is rejected. *)
+let check_library_units ~file ~dir units =
+  Compmisc.init_path ();
+  List.iter
+    (fun unit ->
+      let name = unit ^ ".cmi" in
+      let expected = dir / name in
+      match Load_path.find_normalized name with
+      | exception Not_found -> ()
+      | found ->
+          let is_copy () =
+            Sys.file_exists expected && Sys.file_exists found
+            && String.equal
+                 (Lean_records.digest found)
+                 (Lean_records.digest expected)
+          in
+          if not (String.equal found expected || is_copy ()) then
+            raise (Error (Foreign_library_unit { file; unit; found; expected })))
+    units
+
+(* The units of the Lean library that the unit [unit] needs, directly or
+   through other units, with -lean-library. A unit of the library is one
+   whose [.lean-deps] file is found in a directory of [search] for which
+   [is_library] holds (see [Lean_records.check_imported_units]). *)
+let needed_library_units ~search ~is_library unit =
+  let seen = Hashtbl.create 64 in
+  let rec visit found unit =
+    if Hashtbl.mem seen unit then found
+    else (
+      Hashtbl.add seen unit ();
+      let found =
+        List.fold_left visit found (Lean_records.dependencies ~search unit)
+      in
+      match Lean_records.description_file ~search unit with
+      | Some deps when is_library (Filename.dirname deps) -> unit :: found
+      | Some _ | None -> found)
+  in
+  visit [] unit
+
 (* Compiles the user's unit [unit] from the files that the exporter wrote at
    [source_prefix], checks that it imports the runtime's [Lean_from_lcnf], and
    writes its record [record], which describes how to run [main].
@@ -462,6 +517,11 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
       (fun unit -> Sys.file_exists (dir / (unit ^ Lean_records.ext_record)))
       (Lean_command.read_made ~what:export_what (dir / "ORDER"))
   in
+  (* The check is made before the units of Lean's libraries are compiled, so
+     that none is compiled against a file of another directory. It is made
+     again afterwards: a unit that is compiled again has a new [.cmi] file,
+     and a copy of the earlier one is then another file. *)
+  check_library_units ~file ~dir libraries;
   (* The exporter has exported the module, and the modules of Lean's
      libraries that it needs and that no earlier command exported. A unit of
      Lean's libraries that an earlier command exported has its interface,
@@ -477,6 +537,7 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
     libraries;
   write_interface ~search:[ dir ] ~unit ~source_prefix:(dir / unit);
   compile_library_units compilers ~dir libraries;
+  check_library_units ~file ~dir libraries;
   let users =
     List.filter (fun needed -> not (String.equal needed unit)) users
   in
@@ -723,6 +784,8 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
     Lean_records.check_imported_units ~file ~search ~is_library
       ~obj_ext:compilers.obj_ext ~shown ~stamps ~loaded unit
   in
+  check_library_units ~file ~dir:library
+    (needed_library_units ~search ~is_library unit);
   (* The record of the unit is written last. It identifies the compilation by
      the [.lean-deps] file, which must therefore have its record of files.
      Before anything is recorded, the files of the imported modules are
@@ -1318,6 +1381,14 @@ let report_error_doc ppf = function
          current directory is searched before the directories of -I, unless \
          -nocwd is given."
         file unit found record found name
+  | Foreign_library_unit { file; unit; found; expected } ->
+      Format_doc.fprintf ppf
+        "%s: the module needs the unit %s of Lean's libraries, and %s, which \
+         OxCaml finds in its search path, is neither %s nor a copy of it. \
+         OxCaml would take the types of the unit from that file. Remove %s, or \
+         do not search its directory. The current directory is searched unless \
+         -nocwd is given."
+        file unit found expected found
   | Parent_in_output { file; output } ->
       Format_doc.fprintf ppf
         "%s: the output %s has a .. component, which is not allowed with \

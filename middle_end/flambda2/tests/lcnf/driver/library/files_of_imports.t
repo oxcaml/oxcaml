@@ -5,8 +5,9 @@ and OxCaml read for the module are those files. The check covers a .cmx
 file that OxCaml takes from a directory of -I, which it searches before the
 directory of the output; an .olean file that a later compilation replaced;
 a .lean-deps file without the record; and a record of an earlier version of
-the compiler. The units of the library are not checked, also when the
-library is given with -I. The link compares the
+the compiler. The units of the library have no such record, also when the
+library is given with -I (see interface_of_library_unit.t for the check of
+their .cmi files). The link compares the
 compilation that a unit needs of another with the record of the unit that
 it is given. The check also covers a module that Lean loaded and that no
 .lean-deps file names, because Lean inlined all of its code that is used.
