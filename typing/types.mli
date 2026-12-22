@@ -910,8 +910,8 @@ type type_declaration =
     type_unboxed_version : type_declaration option;
     (* stores the unboxed version of that this type introduces: this is [Some]
        for predefined types with unboxed versions (e.g. [float]) and boxed
-       records (besides records with atomic fields), but [None] for aliases of
-       these types
+       records (besides records that flattens floats or have with atomic
+       fields), but [None] for aliases of these types
 
        invariant:
        the Uid of the unboxed version is [Uid.unboxed_version <uid of boxed>]
