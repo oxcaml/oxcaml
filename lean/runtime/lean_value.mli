@@ -102,27 +102,30 @@ val erased : erased
     Lean code relies on the function being pure, which nothing checks. *)
 type 'f unchecked_pure
 
-(** A function, to be passed to Lean code as a pure function. The caller must
-    have established that the function returns the same result whenever it is
-    applied to the same arguments, and that it has no effect that the program
-    observes. An action of [IO] is not such a function, and neither is a
-    function that reads a mutable value that changes. Lean code can call the
-    function fewer or more times than its source does. It can also use a proof
-    about the result of one call for the result of another. With a function that
-    is not pure, it can then read outside an array, crash or return a wrong
-    result.
+(** A function, to be passed to Lean code as a pure function. A pure function in
+    Lean's sense has no effect and returns a value for every argument. The
+    caller must have established that the function returns the same result
+    whenever it is applied to the same arguments, that it has no effect that the
+    program observes, and that it does not raise an exception. An action of
+    [IO] is not such a function, and neither is a function that reads a mutable
+    value that changes. Lean code can call the function fewer or more times than
+    its source does. It can also use a proof about the result of one call for
+    the result of another. With a function that is not pure, it can then read
+    outside an array, crash or return a wrong result.
 
-    The result is a function that behaves as the argument does, except that the
-    program ends if the argument raises an exception, as for an action (see
-    {!val-action0}). The same holds for each function that an application of the
-    argument returns, so the whole of a function written as
-    [fun a -> fun b -> ...] is covered.
+    The conversion returns its argument, and installs no exception handler. If
+    the function raises, the exception passes through the Lean code that called
+    it, which has no handlers, to the OxCaml code that called the Lean code. No
+    [finally] of the Lean code runs, and a reference that it was modifying stays
+    taken: the next use of the reference waits indefinitely, and the program
+    can hang. The conversion for code that may raise is that of an action
+    ({!val-action0}), where the Lean type is an action.
 
     A function of the token that follows other parameters and is not an action
     has a conversion of its own inside ['f]: the Lean type [Unit → Tok → Nat],
     which must be pure as a whole, has the ['f]
     [unit -> (token -> Lean_types.Nat.t) unchecked_pure]. *)
-val unchecked_pure : 'f -> 'f unchecked_pure
+external unchecked_pure : 'f -> 'f unchecked_pure = "%identity"
 
 (** A function that OxCaml code passes to Lean code as an action of [IO],
     [BaseIO] or [EIO] with no parameter before the token, where ['f] is the type

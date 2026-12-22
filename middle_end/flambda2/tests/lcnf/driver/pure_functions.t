@@ -333,3 +333,44 @@ pure.
     Lean_types.Real_world.t writer ->
     Lean_value.token ->
     Lean_types.Nat.t
+
+The conversion of a pure function returns the function itself. It once
+returned a wrapper that ended the program if the function raised, and that
+wrapped in the same way each function that an application returned. The
+wrapper could not tell a later stage of a function of the client from a
+value of a type variable. lift below applies the identity of the client to
+a value x of the type α, and the client passes an OxCaml function as x.
+That function came back wrapped. A function of an unboxed pair then ended
+the program with a segmentation fault, and an exception that the client
+meant to catch ended the program. Both functions come back as they were.
+
+  $ cat > Lifted.lean <<'END'
+  > def lift {α : Type} (x : α) (f : α → α) : α := f x
+  > END
+  $ cat > lifted_pairs.ml <<'END'
+  > let choose #(x, y) = if y = 100 then x else 0
+  > let () =
+  >   let id = Lean_value.unchecked_pure Fun.id in
+  >   let copied = Lifted.lift Lean_value.erased choose id in
+  >   Printf.printf "before: %d; after: %d\n" (choose #(3, 100))
+  >     (copied #(3, 100))
+  > END
+  $ cat > lifted_parse.ml <<'END'
+  > let () =
+  >   let id = Lean_value.unchecked_pure Fun.id in
+  >   let parse = Lifted.lift Lean_value.erased int_of_string id in
+  >   print_endline "Lean returned";
+  >   try print_int (parse "invalid")
+  >   with Failure _ -> print_endline "bad input"
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Lifted.lean
+  $ for client in lifted_pairs lifted_parse; do
+  >   ocamlopt_lean -O3 -I _lean Lifted.cmx $client.ml -o $client.exe
+  >   ./$client.exe
+  >   echo "$client: status $?"
+  > done
+  before: 3; after: 3
+  lifted_pairs: status 0
+  Lean returned
+  bad input
+  lifted_parse: status 0

@@ -1,10 +1,16 @@
 Several domains of an OxCaml client can modify a Lean reference at once.
+
 Lean code compiles IO.Ref.modify to a take and a put, and has no exception
-handler. An exception of the function that OxCaml code passes to modify
-would leave the reference taken, and every later use of it would wait. The
-conversion that the client names to pass the function,
-Lean_value.unchecked_pure, therefore ends the program when the function
-raises. The handler of the client does not run.
+handler. The function that modify applies is a pure function for Lean, and
+a pure function does not raise. An OxCaml client asserts this, with the
+rest of the meaning of pure, when it names Lean_value.unchecked_pure to
+pass the function. The conversion returns the function itself and installs
+no handler. The last call of the client breaks the obligation: the
+exception passes through the Lean code to the handler of the client. The
+reference then stays taken, and a later use of it would wait indefinitely,
+so the client does not use it again. Code that may raise is passed as an
+action where the Lean type is one: Lean_value.actionN ends the program when
+the action raises (see exceptions_of_actions.t).
 
   $ cat > Raisingmodify.lean <<'END'
   > def newRef (x : Nat) : IO (IO.Ref Nat) := IO.mkRef x
@@ -45,20 +51,15 @@ raises. The handler of the client does not run.
   >   Printf.printf "a reader has finished: %b\n%!" (ok (R.read_soon r token));
   >   (match R.update r (raising ()) token with
   >   | (_ : (_, _) result) -> print_endline "modify: no exception"
-  >   | exception Failure message -> Printf.printf "modify: %s\n%!" message);
-  >   print_endline "the program goes on"
+  >   | exception Failure message -> Printf.printf "modify: %s\n%!" message)
   > END
   $ ocamlopt_lean -O3 -I _lean -c Raisingmodify.lean
 
-The compiler reports the alerts of Domain.spawn for the client. The program
-ends in the function that raises, with status 2 and one line on standard
-error.
+The compiler reports the alerts of Domain.spawn for the client.
 
   $ ocamlopt_lean -O3 -I _lean Raisingmodify.cmx raisingmodify_client.ml \
   >   -o raisingmodify.exe > link.log 2>&1
-  $ ./raisingmodify.exe 2> raisingmodify.err
+  $ ./raisingmodify.exe
   20001
   a reader has finished: true
-  [2]
-  $ cat raisingmodify.err
-  Lean runtime: an OxCaml function called by Lean code raised Failure("raised")
+  modify: raised

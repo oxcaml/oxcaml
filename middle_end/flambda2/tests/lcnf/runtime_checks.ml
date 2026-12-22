@@ -3937,10 +3937,11 @@ let check_blocked_stdout () =
       text
 
 (* The conversions of [Lean_value] for the functions that OxCaml code passes to
-   Lean code. The checks apply a converted function as compiled Lean code can:
-   to all its arguments, or to some of them first. A converted function that
-   does not raise returns what the function returns. A converted action runs no
-   code of the function before it receives the token. *)
+   Lean code. The conversion of a pure function returns the function itself: it
+   does not wrap the function, and so installs no exception handler. The checks
+   apply a converted action as compiled Lean code can: to all its arguments, or
+   to some of them first. A converted action that does not raise returns what
+   the action returns, and runs no code of it before it receives the token. *)
 let as_pure (f : 'f Lean_value.unchecked_pure) : 'f =
   Sys.opaque_identity (Obj.magic f)
 
@@ -3959,36 +3960,14 @@ let as_action15 (f : 'f Lean_value.action15) : 'f =
 let check_conversion_results () =
   let pure = Lean_value.unchecked_pure in
   let token = Lean_value.token in
-  check (as_pure (pure (fun a -> a + 1)) 1 = 2) "a function of one parameter";
+  let offset = Sys.opaque_identity 1 in
+  let add a b = a + b + offset in
+  check (as_pure (pure add) == add) "a pure function is passed unchanged";
   check
-    (as_pure (pure (fun a b -> a - b)) 5 3 = 2)
-    "a function of two parameters";
-  let six = as_pure (pure (fun a b c d e f -> a + b + c + d + e + f)) in
-  check (six 1 2 3 4 5 6 = 21) "a function of six parameters";
-  let three = Sys.opaque_identity (six 1 2 3) in
-  check (three 4 5 6 = 21) "a function of six parameters, in two applications";
-  let stages = ref 0 in
-  let staged =
-    as_pure
-      (pure (fun a ->
-           incr stages;
-           fun b -> a + b))
-  in
-  let second = Sys.opaque_identity (staged 10) in
-  check
-    (second 1 + second 2 = 23 && !stages = 1)
-    "a function that returns a function";
-  check
-    (as_pure (pure (fun (a, b) -> a - b)) (5, 3) = 2)
-    "a function of a pair";
-  (* Two functions in one block: the second is not at the start of it. *)
-  let base = Sys.opaque_identity 1 in
-  let rec even n = if n = 0 then base else odd (n - 1)
-  and odd n = if n = 0 then 0 else even (n - 1) in
-  check
-    (as_pure (pure even) 3 = 0 && as_pure (pure odd) 3 = 1)
-    "two functions of one block";
-  check (as_pure (pure 7) = 7) "a value that is not a function";
+    (match as_pure (pure (fun () -> failwith "a pure function")) () with
+    | () -> false
+    | exception Failure _ -> true)
+    "the exception of a pure function reaches the caller";
   let before = ref 0 and runs = ref 0 in
   let action =
     as_action1
@@ -4025,37 +4004,15 @@ let check_conversion_results () =
     (fifteen 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 token = 120)
     "an action with fifteen parameters"
 
-(* A converted function that raises ends the program. Each case raises in a new
+(* A converted action that raises ends the program. Each case raises in a new
    run of this program, with the arguments [raising], the name of the case and
    the place. The exception is a [Failure] that carries the name of the case, or
    [Out_of_memory]. The place [unstarted pool] is a task created before the pool
    has started, which runs in the domain that creates it. *)
 let raising_conversions : (string * (unit -> unit)) list =
-  let pure = Lean_value.unchecked_pure in
   let token = Lean_value.token in
   let ignored (_ : int) = () in
-  [ ( "a pure function",
-      fun () -> ignored (as_pure (pure (fun _ -> failwith "a pure function")) 0)
-    );
-    ( "six parameters",
-      fun () ->
-        ignored
-          (as_pure
-             (pure (fun _ _ _ _ _ _ -> failwith "six parameters"))
-             0 0 0 0 0 0) );
-    ( "the second function",
-      fun () ->
-        let second =
-          as_pure (pure (fun a b -> if b = 2 then failwith a else 0))
-        in
-        ignored (Sys.opaque_identity (second "the second function") 2) );
-    ( "a function of a pair",
-      fun () ->
-        ignored
-          (as_pure
-             (pure (fun (_, _) -> failwith "a function of a pair"))
-             (0, 0)) );
-    ( "an action",
+  [ ( "an action",
       fun () ->
         ignored
           (as_action0
@@ -4068,7 +4025,11 @@ let raising_conversions : (string * (unit -> unit)) list =
              (Lean_value.action2 (fun _ -> failwith "before the token"))
              0 0 token) );
     ( "Out_of_memory",
-      fun () -> ignored (as_pure (pure (fun _ -> raise Out_of_memory)) 0) );
+      fun () ->
+        ignored
+          (as_action0
+             (Lean_value.action0 (fun _ -> raise Out_of_memory))
+             token) );
     ( "the value of an action",
       fun () ->
         let inner (_ : Lean_value.token) : int =
@@ -4113,9 +4074,6 @@ let check_raising_conversions () =
     (fun (case, _) ->
       if not (String.equal case "Out_of_memory") then check_case case "main")
     raising_conversions;
-  List.iter
-    (check_case "a pure function")
-    ["task"; "dedicated"; "unstarted pool"];
   List.iter (check_case "an action") ["task"; "dedicated"; "unstarted pool"];
   (* Memory that runs out is an internal panic, as in Lean. *)
   match run_again_for_a_while ["raising"; "Out_of_memory"; "main"] with
@@ -4123,10 +4081,10 @@ let check_raising_conversions () =
     check
       (status = WEXITED 1
       && String.equal text "INTERNAL PANIC: out of memory\n")
-      "A converted function that raises Out_of_memory %s and prints %S"
+      "A converted action that raises Out_of_memory %s and prints %S"
       (describe_status status) text
   | None, text ->
-    fail "A converted function that raises Out_of_memory does not end (%S)" text
+    fail "A converted action that raises Out_of_memory does not end (%S)" text
 
 (* A task whose function raises ends the program. The function of the child,
    run with the arguments [raising], [a task] and the place, has not been
@@ -4150,8 +4108,8 @@ let check_raising_tasks () =
           text)
     ["task", 0; "dedicated", 9; "unstarted pool", 0]
 
-(* The end of the program for a converted function that raises runs no code of
-   a host program: the Lean code that called the function is abandoned part of
+(* The end of the program for a converted action that raises runs no code of a
+   host program: the Lean code that called the function is abandoned part of
    the way through, and code of the host could wait indefinitely for a
    reference or a lock of that code. The child, run with the arguments
    [raising-in-host], the name of the exception and the place, registers a

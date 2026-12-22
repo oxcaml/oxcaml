@@ -81,11 +81,12 @@ function that it calls would abandon it, with a reference still taken or a
 `finally` not run. An action that OxCaml code supplies, or a function that
 returns an action, such as `α → IO β`, therefore has a type
 `Lean_value.actionN`, where `N` is the number of the parameters before the
-token (see `Ty.describe`). The conversion to that type, like the conversion
-of a pure function, returns a function that ends the program if the
-function of OxCaml code raises. Every function that OxCaml code supplies
-has then been through a conversion. A type that has a field whose type
-contains a function type is private.
+token (see `Ty.describe`). The conversion to that type returns a function
+that ends the program if the function of OxCaml code raises. The conversion
+of a pure function returns its argument: a pure function does not raise,
+which the conversion asserts with the rest. Every function that OxCaml code
+supplies has then been through a conversion. A type that has a field whose
+type contains a function type is private.
 
 The choices made here also determine the shape of the unit. The declarations
 that have values in the interface are the roots of the unit. The units whose
@@ -277,11 +278,13 @@ type is a `Lean_value.t` where Lean code supplies it, and a
 `Lean_value.unchecked` where OxCaml code does.
 
 A function that Lean code supplies is an OxCaml function. Every function
-that OxCaml code supplies has a conversion, which returns a function that
-ends the program if the function of OxCaml code raises: compiled Lean code
-has no exception handlers.
+that OxCaml code supplies has a conversion. Compiled Lean code has no
+exception handlers, so the conversion of an action returns a function that
+ends the program if the function of OxCaml code raises.
 
-- A pure function is a `Lean_value.unchecked_pure` (see `Ty.action?`).
+- A pure function is a `Lean_value.unchecked_pure` (see `Ty.action?`). Its
+  conversion returns the function itself, and asserts that it is pure and
+  does not raise.
 - An action, or a function that returns an action once it has its
   parameters, is a `Lean_value.actionN`, where `N` is the number of the
   parameters before the token (see `Ty.suppliedParts`). The function that
