@@ -88,9 +88,9 @@ to read a value of the type. -/
 inductive Rep where
   /-- The type of types or of proofs. Lean's compiler erases the value. -/
   | erased
-  /-- A type whose values Lean code cannot inspect (see `opaque?`): the
-  name of the opaque type, and its arguments that are not proofs, each as
-  a `term`. -/
+  /-- A type of which Lean code can neither build nor inspect a value
+  without a cast (see `opaque?`): the name of the opaque type, and its
+  arguments that are not proofs, each as a `term`. -/
   | opaque (head : Name) (args : Array Rep)
   /-- A type of functions. -/
   | fn (dom cod : Rep)
@@ -138,11 +138,12 @@ def Verdict.and : Verdict → Verdict → Verdict
   | .same, .same => .same
 
 /-- Compares two representations. An opaque type has the representation of
-every other type, because its values are not inspected. Two applications of
-one opaque type, of one variable or of one function that computes a type
-are the same if their arguments are identical, and cannot be compared
-otherwise: such a type can depend on an argument by more than the
-representation of the argument, and can be the same for two arguments. -/
+every other type, because Lean code neither builds nor inspects its values
+without a cast. Two applications of one opaque type, of one variable or of
+one function that computes a type are the same if their arguments are
+identical, and cannot be compared otherwise: such a type can depend on an
+argument by more than the representation of the argument, and can be the
+same for two arguments. -/
 partial def Rep.compare : Rep → Rep → Verdict
   | .opaque f as, .opaque g bs =>
     if f != g || identical as bs then .same else .unknown
@@ -173,26 +174,50 @@ partial def whnfEta (type : Expr) : MetaM Expr := do
   let type' := type.eta
   if type' != type then whnfEta type' else return type
 
+/-- Whether Lean's compiler keeps no part of a value of the type: the type
+is a proposition, a type of types, a type of functions to such a type, or a
+structure of which every field has such a type (as `NonemptyType`). -/
+partial def isErasedType (type : Expr) : MetaM Bool := do
+  if ← isProp type then return true
+  match ← whnfEta type with
+  | .sort _ => return true
+  | .forallE n d b bi =>
+    withLocalDecl n bi d fun x => isErasedType (b.instantiate1 x)
+  | type =>
+    let .const n us := type.getAppFn | return false
+    let some (.inductInfo ind) := (← getEnv).find? n | return false
+    let [ctorName] := ind.ctors | return false
+    if ind.isRec || ind.numIndices > 0 then return false
+    let ctor ← getConstInfoCtor ctorName
+    let fields ← instantiateForall (ctor.instantiateTypeLevelParams us)
+      type.getAppArgs
+    forallTelescope fields fun xs _ =>
+      xs.allM fun x => do isErasedType (← inferType x)
+
 /-- The name and the arguments of the opaque type that a type in weak head
-normal form is, if Lean code cannot inspect the values of the type. The
-type is declared with `opaque` or `axiom`, or is a component of such a
-constant (as `Dynamic`, which is a component of `DynamicPointed`), or is one
-of the two types that Lean declares as placeholders for any boxed value.
-The name of a component is the name of the constant followed by the
+normal form is, if no Lean code can build or inspect a value of the type
+without a cast. The type is declared with `opaque` or `axiom`, or is a
+component of such a constant (as `Dynamic`, which is a component of
+`DynamicPointed`), or is one of the two types that Lean declares as
+placeholders for any boxed value. The constant must have no part that is
+compiled (see `isErasedType`): the body of an opaque constant that is a
+record of a type and of a value of that type builds the value without a
+cast. The name of a component is the name of the constant followed by the
 structure and the index of each projection. The arguments are those of the
 constant, then those of each projection. -/
-partial def opaque? (env : Environment) (type : Expr) :
-    Option (Name × Array Expr) :=
+partial def opaque? (type : Expr) : MetaM (Option (Name × Array Expr)) := do
   match type.getAppFn with
-  | .proj record index value => do
-    let (name, args) ← opaque? env value
-    return ((name ++ record).num index, args ++ type.getAppArgs)
+  | .proj record index value =>
+    let some (name, args) ← opaque? value | return none
+    return some ((name ++ record).num index, args ++ type.getAppArgs)
   | .const n _ =>
-    if n == ``NonScalar || n == ``PNonScalar then some (n, #[])
-    else if env.find? n matches some (.opaqueInfo _) | some (.axiomInfo _)
-    then some (n, type.getAppArgs)
-    else none
-  | _ => none
+    if n == ``NonScalar || n == ``PNonScalar then return some (n, #[])
+    match (← getEnv).find? n with
+    | some info@(.opaqueInfo _) | some info@(.axiomInfo _) =>
+      if ← isErasedType info.type then return some (n, type.getAppArgs)
+      else return none
+    | _ => return none
+  | _ => return none
 
 /-- The type `T`, if `n` is the type `T._impl` by which Lean implements a
 type `T` that has computed fields (see CastExceptions.lean). -/
@@ -320,7 +345,7 @@ partial def useIn (cache : Parametric) (x type : Expr) : MetaM Use := do
     return dom.join cod
   let .const n _ := type.getAppFn | return .computed
   if n == ``Quot && args.size == 2 then return ← useIn cache x args[0]!
-  if (opaque? (← getEnv) type).isSome then return .computed
+  if (← opaque? type).isSome then return .computed
   let some (.inductInfo ind) := (← getEnv).find? n | return .computed
   if ind.numIndices > 0 then return .computed
   let mut use := Use.unused
@@ -353,7 +378,7 @@ partial def repOf (cache : Parametric) (type : Expr)
   if ← isProp type then return .erased
   let type ← whnfEta type
   let env ← getEnv
-  if let some (n, args) := opaque? env type then
+  if let some (n, args) ← opaque? type then
     return .opaque n (← terms args)
   match type with
   | .sort _ => return .erased

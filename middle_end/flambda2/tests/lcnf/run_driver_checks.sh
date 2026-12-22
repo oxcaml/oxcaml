@@ -7424,6 +7424,10 @@ axiom transport.{u} {α β : Sort u} (h : α = β) (x : α) : β
 @[csimp] axiom transport_eq : @transport = @cast
 def coerceTo {α β : Type} (h : α = β) : α → β := cast h
 def recast := @cast
+def linkedImpl : Store := { Cell := id, put := id, get := id }
+instance : Nonempty Store := ⟨linkedImpl⟩
+@[implemented_by linkedImpl] opaque linked : Store
+opaque packed : (T : Type) × T := ⟨Shape, .square⟩
 END
   cat castprelude - > Castvalue.lean <<'END'
 unsafe def paintImpl (s : Shape) : Paint := unsafeCast s
@@ -7504,6 +7508,9 @@ unsafe def g (x : Pair true Paint) : Pair false Paint := unsafeCast x
 unsafe def g (x : Packet (Fin 2)) : Packet (Fin 3) := unsafeCast x
 unsafe def g (f : Type → Type) (x : f (Fin 0)) : f (Fin 1) := unsafeCast x
 unsafe def g (x : Grid (Fin 5)) : Grid Nat := unsafeCast x
+unsafe def g (x : store.Cell Shape) : Paint := unsafeCast x
+unsafe def g (x : linked.Cell Shape) : Paint := unsafeCast x
+unsafe def g (x : packed.1) : Paint := unsafeCast x
 END
   cat castprelude - > Castlet.lean <<'END'
 structure Wrap (f : Type → Type) where

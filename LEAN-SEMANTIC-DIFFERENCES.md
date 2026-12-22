@@ -357,10 +357,18 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   the same representation in these cases only:
   - both are types of types or of proofs, whose values Lean erases;
   - one of them is opaque: it is declared with `opaque` or `axiom`, or is
-    built from such a declaration (`Dynamic`), or is `NonScalar` or
-    `PNonScalar`. Lean code cannot inspect a value of an opaque type. Two
-    applications of one opaque type are the same only if their arguments
-    are identical, since the functions of that type can depend on them;
+    a component of such a declaration (`Dynamic`), or is `NonScalar` or
+    `PNonScalar`. Lean code can neither build nor inspect a value of an
+    opaque type without a cast. For that, the declaration must have no
+    part that is compiled: its type is a type of types, or a structure
+    whose fields are types and proofs, as `NonemptyType` is. The body of
+    `opaque packed : (T : Type) × T := ⟨Shape, .square⟩` builds a value
+    of `packed.1` without a cast, so `packed.1` is not opaque, and is not
+    comparable with another type. The same holds for an opaque record of
+    a function to types and of functions on its results, whatever
+    implements it. Two applications of one opaque type are the same only
+    if their arguments are identical, since the functions of that type
+    can depend on them;
   - both are function types, their argument types have the same
     representation, and so have their result types. For two dependent
     function types, the result types are compared with one variable for
