@@ -1141,6 +1141,10 @@ module Place = struct
 end
 
 module Statement = struct
+  type loop_kind =
+    | For of direction_flag
+    | While of { stride : int }
+
   type t =
     | Assign of Place.t * Expr.t
     | Seq of t list
@@ -1150,7 +1154,7 @@ module Statement = struct
         { var : Name.t;
           init : Expr.t;
           bound : Expr.t;
-          stride : int;
+          kind : loop_kind;
           body : t
         }
     | Raise of Expr.raise
@@ -1177,7 +1181,11 @@ module Statement = struct
 
   let rec to_code : t -> Parsetree.expression = function
     | Assign (place, expr) -> Expr.assignment_to_code place expr
-    | Bounded_loop { var; init; bound; stride; body } ->
+    | Bounded_loop { var; init; bound; kind = For direction; body } ->
+      Ast_helper.Exp.for_
+        (Ast_helper.Pat.var (loc (Name.to_string var)))
+        (Expr.to_code init) (Expr.to_code bound) direction (to_code body)
+    | Bounded_loop { var; init; bound; kind = While { stride }; body } ->
       if stride = 0 then Misc.fatal_errorf "Bounded_loop: zero stride";
       let name = Name.to_string var in
       let bound_name = name ^ "_bound" in
@@ -1192,7 +1200,6 @@ module Statement = struct
            [ Ast_helper.Vb.mk
                (Ast_helper.Pat.var (loc bound_name))
                (Expr.to_code bound) ]
-           (* CR-someday xclerc: Sometimes emit as a for loop instead. *)
            (Ast_helper.Exp.while_
               (op comparison [ident name; ident bound_name])
               (Ast_helper.Exp.sequence (to_code body)

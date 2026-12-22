@@ -148,6 +148,10 @@ let conditional_expression_probability = 500
 
 let gc_call_probability = 100
 
+let for_loop_probability = 5_000
+
+let extreme_loop_bound_probability = 1_000
+
 type assertion_mode =
   | Disabled
   | Unreachable_only
@@ -189,7 +193,8 @@ module Swarm = struct
       effects : bool;
       stack_functions : bool;
       gc_calls : bool;
-      deep_recursion : bool
+      deep_recursion : bool;
+      for_loops : bool
     }
 
   let create random_state =
@@ -231,7 +236,8 @@ module Swarm = struct
       effects = Random.State.bool random_state;
       stack_functions = Random.State.bool random_state;
       gc_calls = Random.State.bool random_state;
-      deep_recursion = Random.State.bool random_state
+      deep_recursion = Random.State.bool random_state;
+      for_loops = Random.State.bool random_state
     }
 
   let to_string t =
@@ -268,7 +274,8 @@ module Swarm = struct
       "effects", t.effects;
       "stack_functions", t.stack_functions;
       "gc_calls", t.gc_calls;
-      "deep_recursion", t.deep_recursion ]
+      "deep_recursion", t.deep_recursion;
+      "for_loops", t.for_loops ]
     |> List.map (fun (name, enabled) -> Format.sprintf "  %s = %b" name enabled)
     |> List.cons
          (Format.sprintf "  assertions = %s"
