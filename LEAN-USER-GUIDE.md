@@ -475,6 +475,15 @@ out the following, and compiled Lean code does not check for it.
   conversions of `Lean_types` raise, such as `Lean_types.Uint8.of_int` for
   256. A function checks the number, or catches the exception, before it
   returns to Lean code.
+- **A call of Lean code from code that OxCaml runs asynchronously.** A
+  signal handler, a finaliser, a function given to `Gc.create_alarm` and
+  a memprof callback run in the middle of other code, on the thread of
+  that code. They must not call Lean code. If the interrupted code is
+  Lean code that is modifying a reference, a Lean function that reads or
+  modifies the same reference waits for the end of the `modify`, which
+  cannot continue until the handler returns, so the program waits
+  indefinitely. The same holds for a function registered with `at_exit`
+  when such code calls `exit`.
 - **The unchecked features of OxCaml.** `Obj`, an `external` declaration
   and `Marshal` can produce a value of an abstract type of `Lean_types` or
   `Lean_value` that their conversions would not return. Such a value has
@@ -568,7 +577,7 @@ redirected, and the references and thunks that it holds. Lean functions may
 also be called before `Lean_program.start`, without it, and from a function
 registered with `at_exit`. Until `Lean_program.start`, Lean code runs as it
 does while the modules are initialised: `IO.initializing` is true, and a
-task runs in the domain that creates it, where it is created. Two things
+task runs in the domain that creates it, where it is created. Three things
 are obligations of the OxCaml code.
 
 - **Exceptions.** A function or an action that OxCaml code passes to Lean
@@ -617,6 +626,11 @@ are obligations of the OxCaml code.
   runs in a task (`Task.spawn`, `Task.map`, `IO.asTask`) must not perform
   an effect that it does not handle itself: the handlers of the caller are
   not on the stack of a task, which then ends with `Effect.Unhandled`.
+- **Asynchronous code.** Lean code must not be called from a signal
+  handler, a finaliser, a function given to `Gc.create_alarm` or a
+  memprof callback (see "What OxCaml code must not do"). A function
+  registered with `at_exit` may call Lean code, unless such code calls
+  `exit`.
 
 When a program consists of several Lean modules, list them on the command
 line with imported modules first, as for OxCaml files.

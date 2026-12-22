@@ -138,9 +138,11 @@ the inputs of the compiler. The last one stands alone.
   for the purity of the function. The guide lists what the types do not
   rule out ("What OxCaml code must not do"): a cyclic value, a function
   that waits for the thunk or the task that runs it, an exception that
-  escapes from a function passed to Lean code, the unchecked features of
-  OxCaml (`Obj`, `external`, `Marshal`), and the other modules of the
-  runtime. The exception is the one that a client is most likely to meet.
+  escapes from a function passed to Lean code, a call of Lean code from a
+  signal handler, a finaliser, a function of `Gc.create_alarm` or a
+  memprof callback, the unchecked features of OxCaml (`Obj`, `external`,
+  `Marshal`), and the other modules of the runtime. The exception is the
+  one that a client is most likely to meet.
   Lean code has no exceptions, so the Lean code that called the function
   is abandoned at the call: its `finally` and `catch` do not run, a lock
   that it holds stays held, and the client that catches the exception

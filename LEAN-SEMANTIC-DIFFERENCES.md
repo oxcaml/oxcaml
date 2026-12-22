@@ -862,7 +862,12 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   effect of `-no-lean-task-fibers` is that the link does not set this size,
   which then has the value set by other means.
 - **Redirected standard streams** belong to the task and move with it. A
-  new task starts with none. In Lean, they belong to the thread.
+  task of the pool and a dedicated task start with none. As in Lean, a
+  synchronous task uses the streams of the code that runs it, and so does
+  a task that runs where it is created because there is no pool
+  (`LEAN_NUM_THREADS=0`, or before the task manager has started). Outside
+  any task, the streams belong to the thread. In Lean, they always belong
+  to the thread.
 - **Locks and condition variables.** `Std.BaseMutex`,
   `Std.BaseRecursiveMutex`, `Std.BaseSharedMutex` and `Std.Condvar` are
   not the locks of the operating system, which block a thread and belong
