@@ -158,7 +158,7 @@ let catch_exit =
 [%%expect_asm X86_64{|
 catch_exit.exit:
   subq  $8, %rsp
-  movq  camlStdlib__Exit1460_42@GOTPCREL(%rip), %rax
+  movq  camlStdlib__Exit1462_42@GOTPCREL(%rip), %rax
   call  caml_reraise_exn@PLT
 .L0:
 
@@ -188,7 +188,7 @@ let nontail_exit =
 [%%expect_asm X86_64{|
 nontail_exit.exit:
   subq  $8, %rsp
-  movq  camlStdlib__Exit1460_42@GOTPCREL(%rip), %rax
+  movq  camlStdlib__Exit1462_42@GOTPCREL(%rip), %rax
   call  caml_reraise_exn@PLT
 .L0:
 

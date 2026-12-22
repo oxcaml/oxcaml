@@ -43,7 +43,7 @@ let code inline(never) loopify(never) size(51) newer_version_of(run_0)
                   jb_into_k_field_tag : imm) =
            let prim = jb_into_k_field_tag in
            switch prim
-             | 0 -> exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1460_42)
+             | 0 -> exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1462_42)
              | 1 ->
                k (jb_into_k_field_0_field_0_field_0, jb_into_k_field_tag))
     where k1 =
@@ -56,7 +56,7 @@ let code inline(never) loopify(never) size(51) newer_version_of(run_0)
                   jb_into_k_field_tag : imm) =
            let prim = jb_into_k_field_tag in
            switch prim
-             | 0 -> exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1460_42)
+             | 0 -> exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1462_42)
              | 1 ->
                k (jb_into_k_field_0_field_0_field_0, jb_into_k_field_tag))
     where k (jb_into_i_field_0_field_0_field_0, jb_into_i_field_tag : imm) =
