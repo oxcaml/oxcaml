@@ -37,7 +37,8 @@ type error =
       unit : string;
       type_name : string;
     }
-  | Other_module of { file : string; module_name : string; unit : string }
+  | Other_unit of { file : string; module_name : string; unit : string }
+  | Other_module of { file : string; found : string; expected : string }
 
 exception Error of error
 
@@ -532,7 +533,7 @@ let render ~find ~unit file =
   (* The description of another module would give the interface of that
      module to this unit. *)
   if not (String.equal (unit_of_module described) unit) then
-    raise (Error (Other_module { file; module_name; unit }));
+    raise (Error (Other_unit { file; module_name; unit }));
   let types = Lcnf_interface.types description in
   let values = Lcnf_interface.values description in
   let own = type_idents types in
@@ -569,7 +570,11 @@ let render ~find ~unit file =
                     raise
                       (Error
                          (Other_module
-                            { file; module_name = display found; unit }));
+                            {
+                              file;
+                              found = display found;
+                              expected = display type_module;
+                            }));
                   type_idents (Lcnf_interface.types other)
               | None ->
                   raise
@@ -623,12 +628,20 @@ let report_error_doc ppf = function
          but %s.lean-deps does not describe that type: compile the module of \
          that unit again."
         module_name type_name unit unit
-  | Other_module { file; module_name; unit } ->
+  | Other_unit { file; module_name; unit } ->
       Format_doc.fprintf ppf
         "%s describes the interface of the Lean module %s, and not that of the \
          unit %s, whose description it should be: compile the module of the \
          unit %s again."
         file module_name unit unit
+  | Other_module { file; found; expected } ->
+      Format_doc.fprintf ppf
+        "%s describes the interface of the Lean module %s, and not that of the \
+         Lean module %s, one of whose types the interface being written names. \
+         The two modules have the same unit, and the file is that of the unit: \
+         compile the module %s into the directory of the file, and keep only \
+         one of the two modules there."
+        file found expected expected
 
 let () =
   Location.register_error_of_exn (function

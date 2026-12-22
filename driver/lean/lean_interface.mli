@@ -61,7 +61,8 @@ type error =
       unit : string;
       type_name : string;
     }
-  | Other_module of { file : string; module_name : string; unit : string }
+  | Other_unit of { file : string; module_name : string; unit : string }
+  | Other_module of { file : string; found : string; expected : string }
 
 exception Error of error
 
@@ -75,6 +76,8 @@ val render : find:(string -> string option) -> unit:string -> string -> string
 
     Raises {!Error} if [file] describes a module whose unit is not [unit], if
     the interface names a type that the description of its unit does not have,
-    or if the file found for a unit describes another module. Raises
+    or if the file found for a unit describes another module than the one whose
+    type is named. That error has both Lean names, since two modules whose names
+    differ only in the case of the first letter have one unit. Raises
     {!Lcnf_interface.Error} if a file has no description, more than one, or one
     that the exporter of this compiler did not write. *)

@@ -2424,7 +2424,7 @@ Lean module Mine, and not that of the unit Theirs" \
     > descriptions/moved
   mv descriptions/moved descriptions/Other__Place.lean-deps
   fails_with "descriptions/Other__Place.lean-deps describes the interface \
-of the Lean module Else.Where, and not that of the unit Other__Place" \
+of the Lean module Else.Where, and not that of the Lean module Other.Place" \
     ./render_description.exe descriptions/Mine.lean-deps Mine
   cat >> descriptions/Mine.lean-deps <<'END'
 (interface "Mine"
@@ -2494,6 +2494,15 @@ END
     fails_with "has the name of an earlier item of the same kind" \
       ./render_description.exe descriptions/Spelt.lean-deps Spelt
   done
+  # The modules [lower] and [Lower] have the same unit. The error for the
+  # description of one where the other is named has both Lean names.
+  printf '\n%s\n' '(interface "Lower" (type "T" () abstract))' \
+    > descriptions/Lower.lean-deps
+  printf '\n%s\n' '(interface "Upper" (value "x" () (declared "lower" "T")))' \
+    > descriptions/Upper.lean-deps
+  fails_with "descriptions/Lower.lean-deps describes the interface of the \
+Lean module Lower, and not that of the Lean module lower" \
+    ./render_description.exe descriptions/Upper.lean-deps Upper
 }
 
 # A program built from a Lean module runs the declaration that Lean calls
