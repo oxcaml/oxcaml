@@ -247,6 +247,11 @@ module Flambda2 : sig
   val function_result_types : function_result_types or_default ref
 
   val classic_mode : bool or_default ref
+
+  (** Whether classic mode is in use, given [classic_mode] and the optimization
+      level. *)
+  val classic_mode_is_enabled : unit -> bool
+
   val join_points : bool or_default ref
   val unbox_along_intra_function_control_flow : bool or_default ref
   val backend_cse_at_toplevel : bool or_default ref

@@ -344,6 +344,12 @@ module Flambda2 = struct
     flags_by_opt_level ~opt_level ~default ~oclassic ~o2 ~o3 ~o4
 
   let classic_mode = ref Default
+
+  let classic_mode_is_enabled () =
+    match !classic_mode with
+    | Set classic_mode -> classic_mode
+    | Default -> (default_for_opt_level !opt_level).classic_mode
+
   let join_points = ref Default
   let unbox_along_intra_function_control_flow = ref Default
   let backend_cse_at_toplevel = ref Default

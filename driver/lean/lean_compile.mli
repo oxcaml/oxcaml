@@ -34,7 +34,9 @@
 (** The reasons for which {!implementation} does not compile an LCNF file. *)
 type error =
   | Not_native  (** The target of the compiler is not native code. *)
-  | Classic_mode  (** Flambda 2 is in classic mode (see {!classic_mode}). *)
+  | Classic_mode
+      (** Flambda 2 is in classic mode (see
+          {!Oxcaml_flags.Flambda2.classic_mode_is_enabled}). *)
   | Stop_after of string
       (** [-stop-after] is given, with the pass of this name. *)
   | Print_types  (** [-i] is given. *)
@@ -82,10 +84,6 @@ val backend_flags : argv:string array -> Misc.ref_and_value list
     which is the one that the command line gave it if the function is called
     once the command line has been read. A setting of [OCAMLPARAM] that is
     applied later, when a file is compiled, therefore does not replace it. *)
-
-val classic_mode : unit -> bool
-(** Whether Flambda 2 is in classic mode, in which Lean code cannot be compiled.
-*)
 
 val implementation :
   (module Compiler_owee.Unix_intf.S) ->

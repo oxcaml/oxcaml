@@ -615,7 +615,8 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
 (* Requests that the driver cannot carry out for a Lean file are rejected
    before anything is run or written. *)
 let check_supported file =
-  if Lean_compile.classic_mode () then raise (Error (Classic_mode file));
+  if Oxcaml_flags.Flambda2.classic_mode_is_enabled () then
+    raise (Error (Classic_mode file));
   (match Clflags.jsir_target () with
   | Some target ->
       raise

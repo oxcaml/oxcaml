@@ -100,13 +100,6 @@ let backend_flags ~argv =
          Misc.R (flag, if given name then !flag else default))
        backend_defaults
 
-let classic_mode () =
-  match !Oxcaml_flags.Flambda2.classic_mode with
-  | Set classic -> classic
-  | Default ->
-      (Oxcaml_flags.Flambda2.default_for_opt_level !Oxcaml_flags.opt_level)
-        .classic_mode
-
 (* Compiles the LCNF file to an object file, and returns the format of the
    module block of its unit. *)
 let compile unix ~lcnf_to_cmm ~required_units ~library_unit ~source_file
@@ -158,7 +151,8 @@ let implementation unix ~lcnf_to_cmm ~backend_flags ~required_units
   if not (Clflags.target_is_native ()) then error ~source_file Not_native;
   (* The translator produces Flambda terms for Simplify, which classic mode
      does not run. *)
-  if classic_mode () then error ~source_file Classic_mode;
+  if Oxcaml_flags.Flambda2.classic_mode_is_enabled () then
+    error ~source_file Classic_mode;
   (match !Clflags.stop_after with
   | Some pass ->
       error ~source_file (Stop_after (Clflags.Compiler_pass.to_string pass))
