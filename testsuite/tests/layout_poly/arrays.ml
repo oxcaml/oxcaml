@@ -268,7 +268,22 @@ let pass_mixed (r : #(int * int32_u) with_array) =
   pass r
 
 [%%expect{|
-File "_none_", line 1:
+val pass_mixed : #(int * int32_u) with_array -> #(int * int32_u) array =
+  <fun>
+|}]
+
+(* Reading the array, unlike passing it through, needs its representation. *)
+let read_mixed (r : #(int * int32_u) with_array) =
+  let poly_ read r =
+    let _elt = r.elt () in
+    get r.arr 0
+  in
+  read r
+
+[%%expect{|
+Line 4, characters 4-15:
+4 |     get r.arr 0
+        ^^^^^^^^^^^
 Error: An unboxed product array element must be formed from all
        external types (which are ignored by the gc) or all gc-scannable types.
        But this array operation is instantiated at element layout #(?,int32),

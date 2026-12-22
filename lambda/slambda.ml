@@ -779,30 +779,26 @@ let expect_not_missing ~loc ~reason (a : 'a Or_missing.t) : 'a =
     errf "Expected value at %a@.to not be missing because %s"
       Location.print_loc_in_lowercase loc reason
 
-let array_of_template_layout ~loc elt_layout =
-  (match check_array_element_layout elt_layout with
-  | Ok () -> ()
-  | Error Void_in_array -> raise_error ~loc Unsupported_void_in_array
-  | Error Vector_in_product_array ->
-    raise_error ~loc Unsupported_vector_in_product_array
-  | Error (Mixed_product sort) ->
-    let non_scannable = layout_of_const_sort (Jkind.Sort.Const.base sort) in
-    raise_error ~loc (Mixed_product_array { elt_layout; non_scannable }));
-  match elt_layout with
-  | Pvalue _ ->
-    (* The layout arguments lambda uses to instantiate kind templates come from
-       sorts, which don't carry precise value kinds. So we don't expect to see
-       anything other than [Pgenval] here.
+let array_of_template_layout elt_layout :
+    (array_representation, array_element_error) result =
+  match check_array_element_layout elt_layout with
+  | Error _ as error -> error
+  | Ok () -> (
+    match elt_layout with
+    | Pvalue _ ->
+      (* The layout arguments lambda uses to instantiate kind templates come from
+         sorts, which don't carry precise value kinds. So we don't expect to see
+         anything other than [Pgenval] here.
 
-       Using [generic_array] recovers a more precise representation under
-       [-no-flat-float-array].
-     *)
-    generic_array
-  | Punboxed_float _ | Punboxed_or_untagged_integer _ | Punboxed_vector _
-  | Punboxed_mask | Punboxed_product _ ->
-    Array_elt_layout elt_layout
-  | Pvoid | Ptop | Pbottom | Psplicevar _ ->
-    Misc.fatal_error "Invalid array layout"
+         Using [generic_array] recovers a more precise representation under
+         [-no-flat-float-array].
+       *)
+      Ok generic_array
+    | Punboxed_float _ | Punboxed_or_untagged_integer _ | Punboxed_vector _
+    | Punboxed_mask | Punboxed_product _ ->
+      Ok (Array_elt_layout elt_layout)
+    | Pvoid | Ptop | Pbottom | Psplicevar _ ->
+      Misc.fatal_error "Invalid array layout")
 
 let rec eval_structured_const env old_const =
   match old_const with
@@ -913,25 +909,31 @@ and eval_raw_value_kind env old_value_kind =
     if new_non_consts == old_non_consts
     then old_value_kind
     else Pvariant { consts; non_consts = new_non_consts }
-  | Parrayval old_kind ->
-    let loc = Debuginfo.Scoped_location.Loc_unknown in
-    let new_kind = eval_array_representation env ~loc old_kind in
-    if new_kind == old_kind then old_value_kind else Parrayval new_kind
+  | Parrayval old_kind -> (
+    (* Only array primitives need a precise representation. For a value kind,
+       we can forget the array information if the layout is unsupported. *)
+    match eval_array_representation_or_error env old_kind with
+    | Ok new_kind ->
+      if new_kind == old_kind then old_value_kind else Parrayval new_kind
+    | Error _ -> Pgenval)
   | Pgenval | Pintval | Pboxedfloatval _ | Pboxedintval _ | Pboxedvectorval _
   | Pboxedmaskval ->
     old_value_kind
 
-and eval_array_representation env ~loc old_kind =
+and eval_array_representation_or_error env old_kind :
+    (array_representation, layout * array_element_error) result =
   match old_kind with
   | Array_elt_layout layout ->
     let elt_layout = eval_layout env layout in
     if elt_layout == layout
-    then old_kind
+    then Ok old_kind
     else
       (* The element layout changed. Check that the new layout is valid for an
          array element, and possibly refine its representation. *)
-      array_of_template_layout ~loc elt_layout
-  | Array_addr | Array_gc_ignorable | Array_unspecialized -> old_kind
+      Result.map_error
+        (fun err -> elt_layout, err)
+        (array_of_template_layout elt_layout)
+  | Array_addr | Array_gc_ignorable | Array_unspecialized -> Ok old_kind
 
 and eval_constructor_shape env old_constructor_shape =
   match old_constructor_shape with
@@ -983,6 +985,16 @@ let project_field (value : value Or_missing.t) pos : value Or_missing.t =
   match value with
   | Missing -> Missing
   | Present value -> (expect Trecord value).values.(pos)
+
+let eval_array_representation env ~loc old_kind =
+  match eval_array_representation_or_error env old_kind with
+  | Ok kind -> kind
+  | Error (_, Void_in_array) -> raise_error ~loc Unsupported_void_in_array
+  | Error (_, Vector_in_product_array) ->
+    raise_error ~loc Unsupported_vector_in_product_array
+  | Error (elt_layout, Mixed_product sort) ->
+    let non_scannable = layout_of_const_sort (Jkind.Sort.Const.base sort) in
+    raise_error ~loc (Mixed_product_array { elt_layout; non_scannable })
 
 let eval_array_access env ~loc ((repr, mode) as access) =
   let new_repr = eval_array_representation env ~loc repr in
