@@ -120,14 +120,15 @@ the inputs of the compiler. The last one stands alone.
   to compute and compare as Lean does. That is not a small change.
 - **What the last rules cost.** The rules on structures with one field, on
   unboxed fields and on type arguments that are sorts change 1,032
-  interfaces. The types that a client can build go from 1,470 to 1,323:
-  1,101 records and variants, and 222 structures with one field. 479
+  interfaces. The types that a client can build go from 1,470 to 1,319:
+  1,100 records and variants, and 219 structures with one field. 475
   types are private (403 before), of which 97 are structures with one
-  field that is a function, and 952 are abstract (814 before). The
+  field that is a function, and 949 are abstract (814 before). The
   exported values go from 26,913 to 26,459. Those whose type mentions
-  `Lean_value.t` or `Lean_value.unchecked` go from 6,582 to 7,631, and
-  those that take a `Lean_value.unchecked` from 6,049 to 6,859. Nearly all
-  of this comes from the structures with a parameter that is not a type.
+  `Lean_value.t` or `Lean_value.unchecked` go from 6,582 to 7,631, those
+  that take a `Lean_value.unchecked` from 6,049 to 6,859, and those that
+  take a `Lean_value.unchecked_pure` from 3,506 to 3,234. Nearly all of
+  this comes from the structures with a parameter that is not a type.
   A user's module changes where it has a structure with one field, which
   the client now builds as a record, and where it uses `Int64` or `ISize`,
   which are such structures.
