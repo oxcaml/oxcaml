@@ -58,6 +58,7 @@ type error =
   | Classic_mode of string
   | Jsir_target of { file : string; program : string }
   | Print_types of string
+  | Disabled_extension of { file : string; extension : string }
   | Parameters of string
   | Stop_after of { file : string; pass : string }
   | Output_not_named_after_unit of {
@@ -182,7 +183,10 @@ val compile :
 
     The generated interface is compiled without the options that change how
     OxCaml source is read ([-open], [-nopervasives], [-pp], [-ppx],
-    [-keywords]), without [-unboxed-types] and with warnings disabled.
+    [-keywords]), without [-unboxed-types] and with warnings disabled. The
+    options that select the language extensions apply to it as to every file of
+    the command: a command that disables [layouts] or [small_numbers], which a
+    generated interface needs, is rejected before anything is run.
 
     The units of Lean's libraries are compiled without [-for-pack].
 

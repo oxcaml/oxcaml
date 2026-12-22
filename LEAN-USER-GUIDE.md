@@ -748,6 +748,24 @@ entry point generated for its `main`, are compiled without `-open`,
 `-open-cmi`, `-open-global`, `-bind`, `-nopervasives`, `-pp`, `-ppx`,
 `-keywords` and `-unboxed-types`, and with warnings disabled.
 
+The options that select the language extensions (`-extension`,
+`-no-extension`, `-extension-universe`) apply to every file of a command,
+generated or not. A generated interface needs the extensions `layouts`
+(for `int#` and `float#`) and `small_numbers` (for `float32`, `float32_u`,
+`int64_u` and `nativeint_u`), which are enabled by default. A command that
+compiles a Lean file is therefore rejected, before Lean runs, with any of
+these options:
+
+- `-no-extension layouts` or `-no-extension small_numbers`;
+- `-extension-universe no_extensions` or
+  `-extension-universe upstream_compatible`.
+
+The error names the extension. The compiler cannot enable an extension for
+the generated files alone: the types of an extension are available to
+every file of a command or to none. Compile the Lean file with a command
+that leaves both extensions enabled. No other extension, and no other
+universe, affects a generated file.
+
 ## Compiling under a build system
 
 The Lean directory is a cache: the files that a command writes there

@@ -5230,12 +5230,38 @@ check_unsupported_modes() {
 # are not reported. -unboxed-types does not apply either: a type that the
 # interface declares with one constructor that has one field is a block. Nor
 # does -keywords: a name of the interface is not a keyword there.
+#
+# The language extensions of a command are those of all its files. A
+# generated interface needs layouts and small_numbers, so a command that
+# disables one of them is rejected before Lean runs, with an error that
+# names the extension. The interface would otherwise fail to compile.
 check_options_of_generated_files() {
+  local option
   echo 'def main : IO Unit := IO.println "generated"' > Genmain.lean
   compile -w +a -warn-error +a Genmain.lean -o genmain.exe
   runs genmain.exe 0 'generated\n'
   compile -nopervasives -c Genmain.lean
   compile -keywords 5.3+main -c Genmain.lean
+  printf '%s\n' 'inductive Genswitch where | off | on (lit : Bool)' \
+    'def genTwice (x : Float32) : Float32 := x + x' > Genext.lean
+  compile -c Genext.lean
+  rm Genext.cmi Genext.cmx Genext.o
+  fails_with "needs the language extension layouts" \
+    "${ocamlopt[@]}" "${flags[@]}" -no-extension layouts -c Genext.lean
+  fails_with "needs the language extension small_numbers" \
+    "${ocamlopt[@]}" "${flags[@]}" -no-extension small_numbers -c Genext.lean
+  for option in no_extensions upstream_compatible; do
+    fails_with "needs the language extension" \
+      "${ocamlopt[@]}" "${flags[@]}" -extension-universe "$option" \
+      -c Genext.lean
+  done
+  if [ -e Genext.cmi ] || [ -e Genext.cmx ]; then
+    echo "  $check: a rejected command compiled Genext.lean"
+    return 1
+  fi
+  for option in stable beta alpha; do
+    compile -extension-universe "$option" -c Genext.lean
+  done
   echo 'def genGreet (s : String) : String := s!"hi {s}"' > Genlib.lean
   echo 'type string = int' > genshadow.ml
   cat > genclient.ml <<END

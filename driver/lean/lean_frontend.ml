@@ -47,6 +47,7 @@ type error =
   | Classic_mode of string
   | Jsir_target of { file : string; program : string }
   | Print_types of string
+  | Disabled_extension of { file : string; extension : string }
   | Parameters of string
   | Stop_after of { file : string; pass : string }
   | Output_not_named_after_unit of {
@@ -129,7 +130,12 @@ let compilers unix (module Compiler : Optcompile.S) ~lcnf_to_cmm ~argv =
    does -unboxed-types, with which a type that has one constructor with one
    field, or is a record with one field, is represented by that field. The
    values of a type that a generated interface declares in this way are
-   blocks. *)
+   blocks.
+
+   The options that select the language extensions are not among these:
+   they apply to every file of the command, and a command that disables an
+   extension that a generated interface needs is rejected (see
+   [check_supported]). *)
 let with_options_of_generated_files f =
   Misc.protect_refs
     [
@@ -559,6 +565,22 @@ let check_supported file =
               { file; program = Clflags.Jsir_target.program_name target }))
   | None -> ());
   if !Clflags.print_types then raise (Error (Print_types file));
+  (* A generated interface names [int#] and [float#], which need the language
+     extension [layouts], and [float32], [float32_u], [int64_u] and
+     [nativeint_u], which need [small_numbers]. The types of an extension are
+     in the initial environment of OxCaml only if the extension is enabled
+     when that environment is first used, which is once for the command (see
+     [Env.initial]). An extension therefore cannot be enabled for the
+     generated files alone, and the command is rejected. *)
+  List.iter
+    (fun (enabled, extension) ->
+      let error = Disabled_extension { file; extension } in
+      if not enabled then raise (Error error))
+    Language_extension.
+      [
+        (is_at_least Layouts Stable, to_string Layouts);
+        (is_at_least Small_numbers Stable, to_string Small_numbers);
+      ];
   let has_parameters =
     match !Clflags.parameters with [] -> false | _ :: _ -> true
   in
@@ -1121,6 +1143,14 @@ let report_error_doc ppf = function
         "%s: %s cannot compile Lean files: use ocamlopt for native code, in \
          the normal Flambda 2 mode."
         file program
+  | Disabled_extension { file; extension } ->
+      Format_doc.fprintf ppf
+        "%s: the interface that ocamlopt generates for a Lean module needs the \
+         language extension %s, which the options of the command disable \
+         (-no-extension or -extension-universe). These options apply to every \
+         file of a command: compile the Lean file with a command that leaves \
+         %s enabled."
+        file extension extension
   | Print_types file ->
       Format_doc.fprintf ppf
         "%s: -i is not supported for Lean files: the interface of a Lean \
