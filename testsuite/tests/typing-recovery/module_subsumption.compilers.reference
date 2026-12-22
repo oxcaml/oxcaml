@@ -1,0 +1,187 @@
+File "module_subsumption.ml", line 1:
+Error: Multiple errors were encountered
+File "module_subsumption.ml", line 20, characters 38-61:
+20 | module A : sig type t val x : t end = struct type t = int end
+                                           ^^^^^^^^^^^^^^^^^^^^^^^
+  Signature mismatch:
+  Modules do not match:
+    sig type t = int end
+  is not included in
+    sig type t val x : t end
+  The value x is required but not provided
+  File "module_subsumption.ml", line 20, characters 22-31:
+    Expected declaration
+File "module_subsumption.ml", line 22, characters 15-16:
+22 | module B : T = W
+                    ^
+  Signature mismatch:
+  Modules do not match: sig type w = W.w end is not included in T
+  The type t is required but not provided
+  File "module_subsumption.ml", line 10, characters 20-26:
+    Expected declaration
+File "module_subsumption.ml", line 24, characters 11-33:
+24 | module G = FC (struct type w end)
+                ^^^^^^^^^^^^^^^^^^^^^^
+  Modules do not match: sig type w end is not included in T
+The type t is required but not provided
+File "module_subsumption.ml", line 10, characters 20-26: Expected declaration
+File "module_subsumption.ml", line 26, characters 11-17:
+26 | module H = FT (W)
+                ^^^^^^
+  Modules do not match: sig type w = W.w end is not included in T
+The type t is required but not provided
+File "module_subsumption.ml", line 10, characters 20-26: Expected declaration
+File "module_subsumption.ml", line 28, characters 11-21:
+28 | module K = F2 (E) (W)
+                ^^^^^^^^^^
+  This application of the functor F2 is ill-typed.
+  These arguments:
+    E W
+  do not match these parameters:
+    (X : T) (Y : T) -> ...
+       1. Module E matches the expected module type T
+       2. Modules do not match:
+            W : sig type w = W.w end
+          is not included in
+            T
+          The type t is required but not provided
+          File "module_subsumption.ml", line 10, characters 20-26:
+            Expected declaration
+File "module_subsumption.ml", line 30, characters 12-55:
+30 | module K' = F2C (struct type t end) (struct type w end)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  This application of the functor F2C is ill-typed.
+  These arguments:
+    $S1 $S2
+  do not match these parameters:
+    (X : T) (Y : T) -> ...
+       1. Module $S1 matches the expected module type T
+       2. Modules do not match:
+            $S2 : sig type w end
+          is not included in
+            T
+          The type t is required but not provided
+          File "module_subsumption.ml", line 10, characters 20-26:
+            Expected declaration
+File "module_subsumption.ml", line 32, characters 11-26:
+32 | module U = FC (struct end)
+                ^^^^^^^^^^^^^^^
+  Modules do not match: sig end is not included in T
+The type t is required but not provided
+File "module_subsumption.ml", line 10, characters 20-26: Expected declaration
+File "module_subsumption.ml", line 34, characters 12-32:
+34 | module U' = F2C (struct end) (E)
+                 ^^^^^^^^^^^^^^^^^^^^
+  This application of the functor F2C is ill-typed.
+  These arguments:
+    (struct end) E
+  do not match these parameters:
+    (X : T) (Y : T) -> ...
+       1. Modules do not match:
+            (struct end)
+          is not included in
+            T
+          The type t is required but not provided
+          File "module_subsumption.ml", line 10, characters 20-26:
+            Expected declaration
+       2. Module E matches the expected module type T
+File "module_subsumption.ml", line 36, characters 13-23:
+36 | module U'' = F2C () (E)
+                  ^^^^^^^^^^
+  This application of the functor F2C is ill-typed.
+  These arguments:
+    () E
+  do not match these parameters:
+    (X : T) (Y : T) -> ...
+       1. The functor was expected to be applicative at this position
+       2. Module E matches the expected module type T
+File "module_subsumption.ml", line 38, characters 9-14:
+38 | type a = FT(W).u
+              ^^^^^
+  Modules do not match: sig type w = W.w end is not included in T
+The type t is required but not provided
+File "module_subsumption.ml", line 10, characters 20-26: Expected declaration
+File "module_subsumption.ml", line 40, characters 10-14:
+40 | type a' = F(W).u
+               ^^^^
+  Modules do not match: sig type w = W.w end is not included in
+  sig type t end
+The type t is required but not provided
+File "module_subsumption.ml", line 12, characters 18-24: Expected declaration
+File "module_subsumption.ml", lines 42-44, characters 57-3:
+42 | .........................................................struct
+43 |   module I = struct type t = int end
+44 | end
+  Signature mismatch:
+  Modules do not match:
+    sig module I : sig type t = int end end
+  is not included in
+    sig module I : sig type t val v : t end end
+  In module I:
+  Modules do not match:
+    sig type t = int end
+  is not included in
+    sig type t val v : t end
+  In module I:
+  The value v is required but not provided
+  File "module_subsumption.ml", line 42, characters 37-46:
+    Expected declaration
+File "module_subsumption.ml", lines 46-48, characters 65-3:
+46 | .................................................................struct
+47 |   module Q (X : sig type t end) = struct end
+48 | end
+  Signature mismatch:
+  Modules do not match:
+    sig module Q : functor (X : sig type t end) -> sig end end
+  is not included in
+    sig module Q : functor (X : sig end) -> sig end end
+  In module Q:
+  Modules do not match:
+    (X : $S1) -> ...
+  is not included in
+    (X : sig end) -> ...
+       Module types do not match:
+         $S1 = sig type t end
+       does not include
+         sig end
+       The type t is required but not provided
+       File "module_subsumption.ml", line 47, characters 20-26:
+         Expected declaration
+File "module_subsumption.ml", lines 50-52, characters 56-3:
+50 | ........................................................struct
+51 |   module type S = sig type t end
+52 | end
+  Signature mismatch:
+  Modules do not match:
+    sig module type S = sig type t end end
+  is not included in
+    sig module type S = sig type 'a t end end
+  Module type declarations do not match:
+    module type S = sig type t end
+  does not match
+    module type S = sig type 'a t end
+  At position module type S = <here>
+  Module types do not match: sig type t end is not equal to sig type 'a t end
+  At position module type S = <here>
+  Type declarations do not match: type t is not included in type 'a t
+  They have different arities.
+  File "module_subsumption.ml", line 50, characters 36-45:
+    Expected declaration
+  File "module_subsumption.ml", line 51, characters 22-28: Actual declaration
+File "module_subsumption.ml", line 57, characters 17-23:
+57 |   let module _ = FE (M) in
+                      ^^^^^^
+  Modules do not match: sig end @ local is not included in Empty @ global
+Got local but expected global.
+File "module_subsumption.ml", line 60, characters 16-17:
+60 | let p = (module W : T)
+                     ^
+  Signature mismatch:
+  Modules do not match: sig type w = W.w end is not included in T
+  The type t is required but not provided
+  File "module_subsumption.ml", line 10, characters 20-26:
+    Expected declaration
+File "module_subsumption.ml", line 73, characters 14-26:
+73 | let x : int = "not an int"
+                   ^^^^^^^^^^^^
+  This constant has type string but an expression was expected of type int
