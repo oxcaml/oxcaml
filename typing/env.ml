@@ -1760,8 +1760,29 @@ let find_ident_constructor id env =
 let find_ident_label record_form id env =
   TycompTbl.find_same id (env_labels record_form env)
 
+(* -pure-app-funct-generative: types made fresh by generative applications
+   carry an attribute naming the functor's uid; record those that are looked
+   up, to attribute type errors to them. *)
+let generative_type_attr_prefix = "pure_app_funct.generative:"
+let generative_types_seen : (string, string) Hashtbl.t = Hashtbl.create 16
+
+let note_generative_type p decl =
+  match decl.type_attributes with
+  | [] -> ()
+  | attrs ->
+      List.iter (fun (a : Parsetree.attribute) ->
+          let n = a.attr_name.txt in
+          let k = String.length generative_type_attr_prefix in
+          if String.length n > k && String.sub n 0 k = generative_type_attr_prefix
+          then
+            Hashtbl.replace generative_types_seen
+              (String.sub n k (String.length n - k)) (Path.name p))
+        attrs
+
 let find_type p env =
-  (find_type_data p env Path.Set.empty).tda_declaration
+  let decl = (find_type_data p env Path.Set.empty).tda_declaration in
+  note_generative_type p decl;
+  decl
 let find_type_descrs p env =
   (find_type_data p env Path.Set.empty).tda_descriptions
 

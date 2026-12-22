@@ -838,6 +838,11 @@ val check_well_formed_module:
 val add_delayed_check_forward: ((unit -> unit) -> unit) ref
 (* For -pure-app-funct-generative, set by Typemod. *)
 val generative_functor_uid: (Path.t -> t -> string option) ref
+(* Types made fresh by -pure-app-funct-generative are tagged with an attribute
+   whose name is this prefix followed by the functor's uid. *)
+val generative_type_attr_prefix: string
+(* Such types that have been looked up: uid -> path. *)
+val generative_types_seen: (string, string) Hashtbl.t
 (* Forward declaration to break mutual recursion with Mtype. *)
 val scrape_alias:
     (t -> Subst.Lazy.module_type -> Subst.Lazy.module_type) ref

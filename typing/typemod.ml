@@ -461,6 +461,29 @@ let () =
       prerr_endline
         ("GENERATIVE-USES " ^ String.concat " " (List.rev !generative_uses)))
 
+(* Mark the types that generative application made fresh, so that type
+   errors in other units can be attributed to the functor. *)
+let rec tag_generative_types env uid mty =
+  match Mtype.scrape env mty with
+  | Mty_signature sg ->
+      let attr =
+        { Parsetree.attr_name =
+            Location.mknoloc (Env.generative_type_attr_prefix ^ uid);
+          attr_payload = Parsetree.PStr [];
+          attr_loc = Location.none }
+      in
+      Mty_signature (List.map (function
+        | Sig_type (id, decl, rs, vis) when decl.type_manifest = None ->
+            Sig_type (id,
+              { decl with type_attributes = attr :: decl.type_attributes },
+              rs, vis)
+        | Sig_module (id, pres, md, rs, vis, ment) ->
+            Sig_module (id, pres,
+              { md with md_type = tag_generative_types env uid md.md_type },
+              rs, vis, ment)
+        | item -> item) sg)
+  | mty -> mty
+
 let rerun_compiler ~quiet ~stop_after_typing excluded record =
   let spec = String.concat "," excluded ^ "|" ^ record in
   let args = List.tl (Array.to_list Sys.argv) in
@@ -490,8 +513,7 @@ let with_generative_retry ~source f =
   | result -> typing_succeeded := true; result
   | exception exn
     when retry_spec = None
-         && Option.is_some !Clflags.pure_applicative_functors_generative
-         && (!generative_uses <> [] || !generative_type_paths <> []) ->
+         && Option.is_some !Clflags.pure_applicative_functors_generative ->
       let paths = List.rev !generative_type_paths in
       let uses =
         List.filter (fun u -> not (List.mem u paths)) (List.rev !generative_uses)
@@ -499,30 +521,59 @@ let with_generative_retry ~source f =
       let ok excluded =
         rerun_compiler ~quiet:true ~stop_after_typing:true excluded "" = 0
       in
-      let needed, minimized =
-        if paths <> [] && ok paths then [], true
-        else if List.length uses > 12 then uses, false
-        else if not (ok (paths @ uses)) then uses, false
+      let local_fix =
+        if paths = [] && uses = [] then None
+        else if paths <> [] && ok paths then Some ([], true)
+        else if not (ok (paths @ uses)) then None
+        else if List.length uses > 12 then Some (uses, false)
         else
-          List.fold_left (fun needed u ->
+          Some (List.fold_left (fun needed u ->
               let without = List.filter (fun v -> v <> u) needed in
               if ok (paths @ without) then without else needed)
-            uses uses, true
+            uses uses, true)
       in
-      let record =
-        String.concat "\t"
-          [ "type-path:" ^ String.concat " " paths;
-            "needed-uses:" ^ String.concat " " needed;
-            "all-uses:" ^ String.concat " " uses;
-            "minimized:" ^ Bool.to_string minimized;
-            source ]
-      in
-      let code =
-        rerun_compiler ~quiet:false ~stop_after_typing:false (paths @ needed) record
-      in
-      if code = 127 then raise exn;
-      typing_succeeded := true;
-      exit code
+      begin match local_fix with
+      | Some (needed, minimized) ->
+          let record =
+            String.concat "\t"
+              [ "type-path:" ^ String.concat " " paths;
+                "needed-uses:" ^ String.concat " " needed;
+                "all-uses:" ^ String.concat " " uses;
+                "minimized:" ^ Bool.to_string minimized;
+                source ]
+          in
+          let code =
+            rerun_compiler ~quiet:false ~stop_after_typing:false (paths @ needed)
+              record
+          in
+          if code = 127 then raise exn;
+          typing_succeeded := true;
+          exit code
+      | None ->
+          (* Blame the generatively-typed types (possibly from other units)
+             that appear in the error, or failing that, that were looked up. *)
+          let seen = Hashtbl.copy Env.generative_types_seen in
+          Hashtbl.reset Env.generative_types_seen;
+          begin match Location.error_of_exn exn with
+          | Some (`Ok report) ->
+              (try ignore (Format.asprintf "%a" Location.print_report report)
+               with _ -> ())
+          | _ -> ()
+          end;
+          let blamed, how =
+            if Hashtbl.length Env.generative_types_seen > 0
+            then Env.generative_types_seen, "in-error"
+            else seen, "looked-up"
+          in
+          if Hashtbl.length blamed > 0 then
+            prerr_endline
+              ("GENERATIVE-BLAME " ^ how ^ " "
+               ^ String.concat " "
+                   (Hashtbl.fold (fun uid p acc -> (uid ^ "=" ^ p) :: acc)
+                      blamed []));
+          raise exn
+      end
+
 
 let impure_functor_body ?(detail = "") loc reason =
   match !Clflags.pure_applicative_functors_log with
@@ -4072,12 +4123,12 @@ and type_application loc ~strengthen ~funct_body env smod =
             match generative_functor_uid path env with
             | Some uid ->
                 add_uid generative_uses uid;
-                true
-            | None -> false
+                Some uid
+            | None -> None
           end
-        | exception _ -> false
+        | exception _ -> None
       end
-    | _ -> false
+    | _ -> None
   in
   let funct, funct_shape =
     let has_path { arg } = match arg with
@@ -4085,13 +4136,19 @@ and type_application loc ~strengthen ~funct_body env smod =
       | Some { path = Some _ } -> true
     in
     let strengthen =
-      strengthen && List.for_all has_path args && not generative
+      strengthen && List.for_all has_path args && Option.is_none generative
     in
     type_module ~strengthen ~funct_body None env sfunct
   in
-  List.fold_left
-    (type_one_application ~ctx:(loc, sfunct, funct, args) funct_body env)
-    (funct, funct_shape) args
+  let md, shape =
+    List.fold_left
+      (type_one_application ~ctx:(loc, sfunct, funct, args) funct_body env)
+      (funct, funct_shape) args
+  in
+  match generative with
+  | None -> md, shape
+  | Some uid ->
+      { md with mod_type = tag_generative_types env uid md.mod_type }, shape
 
 and type_one_application ~ctx:(apply_loc,sfunct,md_f,args)
     funct_body env (funct, funct_shape) app_view =
