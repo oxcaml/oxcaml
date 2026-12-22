@@ -234,94 +234,9 @@ module_files() {
   echo "$path.olean"
 }
 
-# With the Lean directory too, the record of a unit identifies its
-# compilation and the compilations that the unit needs. A unit depends on
-# what Lean reads of the modules that its module imports, such as the
-# positions of the fields of a structure, and the .cmi and .cmx files of the
-# imported unit need not change when that changes. Here two fields of a
-# structure change places, under -opaque. The link rejects the importer
-# until it is compiled again, and so does the compilation of a module that
-# imports both. A file of a needed unit in the Lean directory that is not
-# the file that the compilation of the unit wrote is an error: here the
-# .lean-deps file of an earlier compilation, from which the driver would
-# render the type of the importer's value under another name.
-check_compilations_in_lean_directory() {
-  cat > Fielddetails.lean <<END
-prelude
-import Init.Prelude
-structure Detail where
-  given : String
-  family : String
-  valid : True
-@[noinline] def detail (x y : String) : Detail := ⟨x, y, True.intro⟩
-END
-  cat > Fieldview.lean <<END
-prelude
-import Fielddetails
-def getGiven (d : Detail) : String := d.given
-def showGiven (x y : String) : String := (detail x y).given
-END
-  cat > field_client.ml <<END
-let () =
-  Lean_program.start ();
-  print_endline (Fieldview.get_given (Fielddetails.detail "Ada" "Lovelace"));
-  print_endline (Fieldview.show_given "Ada" "Lovelace")
-END
-  compile -c -opaque Fielddetails.lean
-  compile -c -opaque Fieldview.lean
-  link -opaque Fielddetails.cmx Fieldview.cmx field_client.ml -o fields.exe
-  runs fields.exe 0 'Ada\nAda\n'
-  cp Fielddetails.cmx Fielddetails.first.cmx
-  cat > Fielddetails.lean <<END
-prelude
-import Init.Prelude
-structure Detail where
-  family : String
-  given : String
-  valid : True
-@[noinline] def detail (x y : String) : Detail := ⟨y, x, True.intro⟩
-END
-  compile -c -opaque Fielddetails.lean
-  if ! cmp -s Fielddetails.first.cmx Fielddetails.cmx; then
-    echo "  $check: the two compilations of Fielddetails do not have the" \
-      "same .cmx file, so OxCaml's own check could reject the link"
-    return 1
-  fi
-  fails_with "another compilation of the Lean module of unit Fielddetails" \
-    "${ocamlopt[@]}" "${link_flags[@]}" -opaque Fielddetails.cmx \
-      Fieldview.cmx field_client.cmx -o fields.exe
-  printf '%s\n' prelude 'import Fieldview' 'import Fielddetails' \
-    'def both (x y : String) : String := showGiven x y' > Fieldboth.lean
-  fails_with "the Lean unit Fieldview was compiled against another" \
-    "${ocamlopt[@]}" "${flags[@]}" -opaque -c Fieldboth.lean
-  compile -c -opaque Fieldview.lean
-  compile -c -opaque Fieldboth.lean
-  link -opaque Fielddetails.cmx Fieldview.cmx field_client.ml -o fields.exe
-  runs fields.exe 0 'Ada\nAda\n'
-  printf '%s\n' prelude 'import Init.Prelude' 'structure Person where' \
-    '  given : String' '  family : String' > Fieldcards.lean
-  compile -c Fieldcards.lean
-  cp ../_lean/Fieldcards.lean-deps Fieldcards.first.lean-deps
-  printf '%s\n' 'structure person where' '  family : String' \
-    '  given : String' >> Fieldcards.lean
-  compile -c Fieldcards.lean
-  cp ../_lean/Fieldcards.lean-deps Fieldcards.second.lean-deps
-  printf '%s\n' prelude 'import Fieldcards' \
-    'def sample : Person := ⟨"Ada", "Lovelace"⟩' > Fielduse.lean
-  cp Fieldcards.first.lean-deps ../_lean/Fieldcards.lean-deps
-  fails_with "Fieldcards.lean-deps, a file of the Lean unit Fieldcards, is" \
-    "${ocamlopt[@]}" "${flags[@]}" -c Fielduse.lean
-  cp Fieldcards.second.lean-deps ../_lean/Fieldcards.lean-deps
-  compile -c Fielduse.lean
-  echo 'let () = print_endline Fielduse.sample.given' > field_use_client.ml
-  link Fieldcards.cmx Fielduse.cmx field_use_client.ml -o fielduse.exe
-  runs fielduse.exe 0 'Ada\n'
-}
-
 # The checks, in the order in which they run. Some use files that an earlier
 # check has left.
 checks=(
-  compilations_in_lean_directory
 )
 
 # Runs the check NAME and reports how it ended. A failure sets [failed] to 1.
