@@ -1209,8 +1209,15 @@ stacks (see `-no-lean-task-fibers` in "Options").
   a runtime that the command gives. A given runtime is an archive of that
   name, or one that contains the units `Lean_from_lcnf`, `Lean_runtime`
   and `Lean_program`. A unit of an archive is recognised in this second
-  way only. An archive of a project with units named
-  `Lean_runtime` or `Lean_from_lcnf` does not make its clients Lean units.
+  way only. A project can have its own module `Lean_from_lcnf`. An
+  archive of the project with that unit does not make its clients Lean
+  units, unless it is taken for a Lean runtime as above: it is named
+  `lean_runtime.cmxa`, it has the three units, or an archive of the
+  project named `lean_runtime.cmxa` is in the load path of the link. A
+  link in which no file imports a module named `Lean_from_lcnf` reads
+  neither a record nor a Lean runtime. A link of such a project reads the
+  installed runtime, and looks for the records of the units that import
+  the module.
   A file that imports `Lean_from_lcnf` and is recognised in neither way
   is a unit of such a project, and the link is then given the project's
   `Lean_from_lcnf`, with the interface that the file imports. If no file

@@ -274,16 +274,24 @@ val link_inputs :
     and before all the other files if there are none.
 
     A unit is located in the same way as the linker locates it. The unit is
-    treated as compiled from Lean if its [.cmx] file imports [Lean_from_lcnf].
-    In that case its record ([.lean-user]) must exist and must match that [.cmx]
-    file and the object file beside it, otherwise the link fails.
+    treated as compiled from Lean if its record ([.lean-user]) names its [.cmx]
+    file, or if that file imports the interface [Lean_from_lcnf] of a Lean
+    runtime. The runtimes examined are the installed one, the archive
+    [lean_runtime] of the load path, and those that the command gives. In both
+    cases the record must exist and must match that [.cmx] file and the object
+    file beside it, otherwise the link fails.
 
-    A unit of an archive is treated as compiled from Lean by the same test. No
-    record is read for it, so the link does not check its files, and does not
+    A unit of an archive is treated as compiled from Lean by the import alone.
+    No record is read for it, so the link does not check its files, and does not
     run its [main].
 
-    If none of the files is such a unit or an archive that contains one, the
-    files are returned unchanged, and nothing of the Lean runtime is read.
+    If no file imports an interface named [Lean_from_lcnf], the files are
+    returned unchanged, and neither a record nor a Lean runtime is read. A
+    project can have its own module of that name. The runtimes above are then
+    read, to tell the project's module from the runtime's, and the records of
+    the units that import the module are looked for. An archive of the project
+    that is named as the archive of the runtime, or an archive of that name in
+    the load path, is taken for a Lean runtime.
 
     If the last file is such a unit and its Lean module defines [main], a
     generated unit that runs [main] as the program is compiled in a temporary
