@@ -88,24 +88,101 @@ def oneNameOnly : String :=
   "The exporter refers to a declaration by its name, and cannot refer to \
     one of two declarations with the same name"
 
+/-- The names that more than one of the loaded modules can have for a
+compiled declaration. Lean keeps, for each module, the names of its compiled
+declarations that `getModuleIdxFor?` finds in addition to the constants: for
+a file without `module`, the declarations that the compiler created, and for
+a file under `module`, every compiled declaration, its constants included.
+It merges these names into one tree, in which the part below a prefix that
+occurs in a single module is that module's own (`ImportedTree.mod`), and
+each other node (`merged` or `lazy`) holds an entry if at least one module
+has its name (see `mergeLazy` in Lean's `ConstTrie.lean`). A name that two
+modules have is therefore the name of such a node with an entry. The
+converse does not hold: the node of a name that one module has, and that is
+a prefix of a name of another module, also has an entry. -/
+partial def namesOfSharedNodes (tree : ImportedTree Unit)
+    (names : NameSet := {}) : NameSet :=
+  let add (name : Name) (entry? : Option (Unit × Nat)) :=
+    if entry?.isSome then names.insert name else names
+  match tree with
+  | .mod .. => names
+  | .merged name entry? children =>
+    children.foldl (fun names child => namesOfSharedNodes child names)
+      (add name entry?)
+  | .lazy name entry? children =>
+    children.get.foldl (fun names child => namesOfSharedNodes child names)
+      (add name entry?)
+
+/-- See `namesOfSharedNodes`. -/
+def inSeveralModules : ExportM NameSet := do
+  if let some names := (← get).inSeveral then return names
+  let tree := (← getEnv).toKernelEnv.importedExtraConsts.tree
+  let names := namesOfSharedNodes tree
+  modify fun s => { s with inSeveral := some names }
+  return names
+
+/-- The loaded modules that have a compiled declaration named `n`: those in
+which Lean stored code or a signature under that name. The stored
+declarations of a module are sorted by name. -/
+def compiledIn (env : Environment) (n : Name) : Array Nat := Id.run do
+  let decl : Decl .pure := { (default : Decl .pure) with name := n }
+  let sig : Signature .impure :=
+    { (default : Signature .impure) with name := n }
+  let declLt (a b : Decl .pure) := Name.quickLt a.name b.name
+  let sigLt (a b : Signature .impure) := Name.quickLt a.name b.name
+  let mut found := #[]
+  for idx in [0:env.header.moduleNames.size] do
+    if ((monoExt.getModuleIREntries env idx).binSearch decl declLt).isSome
+        || ((monoExt.getModuleEntries env idx).binSearch decl declLt).isSome
+        || ((impureSigExt.getModuleIREntries env idx).binSearch sig
+          sigLt).isSome
+        || ((impureSigExt.getModuleEntries env idx).binSearch sig
+          sigLt).isSome then
+      found := found.push idx
+  return found
+
 /-- Fails if two of the loaded modules each have a declaration named `n`: a
 constant in one, and a declaration that Lean's compiler created in the other
 (a boxed version, a lifted function, a closed term). The exporter refers to
 a declaration by its name, and finds the declaration of a name through the
 one module that Lean returns for it (`getModuleIdxFor?`), as Lean's compiler
 does. For such a name the other declaration cannot be reached. `modName` is
-the module that is exported. -/
-def checkOneDeclaration (modName n : Name) : CoreM Unit := do
+the module that is exported.
+
+Lean has two tables: the constants, and the names of the compiled
+declarations of each module that are not constants of a file without
+`module`. The name is rejected if the two tables give different modules for
+it. They give the same module where the module of the constant is under
+`module` and comes first: the second table then has the constant too (see
+`namesOfSharedNodes`). A name that several modules can have in the second
+table is therefore searched for in the stored declarations of every loaded
+module, and rejected if two modules have it. -/
+def checkOneDeclaration (modName n : Name) : ExportM Unit := do
   let env ← getEnv
   let kernel := env.toKernelEnv
-  let some const := kernel.constants.map₁.findConstModIdxCached? n | return
-  let some created := kernel.importedExtraConsts.findExtraModIdxCached? n
-    | return
-  if const != created then
-    let names := env.header.moduleNames
+  let names := env.header.moduleNames
+  let const? := kernel.constants.map₁.findConstModIdxCached? n
+  let twoDeclarations (const created : Nat) : ExportM Unit :=
     throwError "module {modName}: the name {n} has two declarations: a \
       constant of the module {names[const]!}, and a declaration that Lean's \
       compiler created in the module {names[created]!}. {oneNameOnly}"
+  if let some const := const? then
+    if let some created := kernel.importedExtraConsts.findExtraModIdxCached? n
+    then
+      if const != created then twoDeclarations const created
+  if !(← inSeveralModules).contains n then return
+  if (← get).inOneOnly.contains n then return
+  let found := compiledIn env n
+  if found.size > 1 then
+    match const? with
+    | some const =>
+      if let some created := found.find? (· != const) then
+        twoDeclarations const created
+    | none => pure ()
+    throwError "module {modName}: the name {n} has two declarations: one in \
+      the module {names[found[0]!]!} and one in the module \
+      {names[found[1]!]!}. {oneNameOnly}"
+  modify fun s => { s with inOneOnly := s.inOneOnly.insert n }
 
 /-- The Lean declaration to call in place of a declaration marked
 `@[extern "name"]`, when `name` is not a function of the runtime but the name

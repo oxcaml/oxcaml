@@ -20,6 +20,12 @@ a boxed version for that reason alone: a closure of a function of more than
 16 parameters calls the boxed version, which takes the arguments in an
 array.
 
+The seventh program is the fifth in files under module, with the module of
+the constant imported first. Lean then lists the constant among the compiled
+declarations of its module too, and gives that module for the name wherever
+it is asked. The export finds the second declaration in the code that Lean
+stored for the other module.
+
   $ cat > Createdconst.lean <<'END'
   > @[noinline] def get (p : Nat × UInt32) : Nat := p.1 + p.2.toNat
   > @[noinline] def foo (n : Nat) : Nat := get (n, 777)
@@ -137,3 +143,30 @@ array.
   >   'the name of a declaration and of the boxed version of wide' \
   >   createdo.log
   the name of a declaration and of the boxed version of wide
+  $ cat > Createdp.lean <<'END'
+  > module
+  > @[noinline, export created_reduced_under]
+  > public def hold._redArg (n : Nat) : Nat := 1000 + n
+  > END
+  $ cat > Createdq.lean <<'END'
+  > module
+  > @[noinline] public def hold (_α : Type) (n : Nat) : Nat := n + 1
+  > END
+  $ cat > Createdr.lean <<'END'
+  > module
+  > import Createdp
+  > import Createdq
+  > public def main (args : List String) : IO Unit :=
+  >   IO.println (hold Nat args.length)
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Createdp.lean Createdq.lean
+  $ ocamlopt_lean -O3 -I _lean -c Createdr.lean > createdr.log 2>&1
+  [2]
+  $ grep -o -F \
+  >   'the name hold._redArg has two declarations: a constant of the module' \
+  >   createdr.log
+  the name hold._redArg has two declarations: a constant of the module
+  $ grep -o -F 'constant of the module Createdp' createdr.log
+  constant of the module Createdp
+  $ grep -o -F 'compiler created in the module Createdq' createdr.log
+  compiler created in the module Createdq

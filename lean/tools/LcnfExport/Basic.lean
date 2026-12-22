@@ -93,6 +93,14 @@ structure Shared where
   under which more than one declaration is exported. Computed when first
   needed. -/
   exported : Option (Std.HashMap String (Option (Name × ModuleIdx))) := none
+  /-- The names that more than one of the loaded modules can have for a
+  compiled declaration (see `inSeveralModules`). Computed when first
+  needed. -/
+  inSeveral : Option NameSet := none
+  /-- The names among them that were searched for in every loaded module,
+  and that one module only has for a compiled declaration (see
+  `checkOneDeclaration`). -/
+  inOneOnly : NameSet := {}
   /-- The stored declarations of the loaded modules that need the types of
   constructor indices, each with the outcome of the rerun of Lean's mono
   passes (see Rerun.lean). Computed when first needed. -/
