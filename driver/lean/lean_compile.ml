@@ -168,10 +168,6 @@ let implementation unix ~lcnf_to_cmm ~backend_flags ~required_units
   if !Oxcaml_flags.internal_assembler then
     Emitaux.binary_backend_available := true;
   Compilenv.reset info.target;
-  (* The unit declares no C primitives. Those of an OxCaml file compiled
-     earlier by the same command would otherwise be referenced by this unit
-     (see [Asmgen.end_gen_implementation]). *)
-  Translmod.primitive_declarations := [];
   (* As for an implementation with an interface, the unit records the digest
      of its interface, against which the linker checks clients. *)
   let cmi = Unit_info.cmi info.target in
@@ -185,7 +181,12 @@ let implementation unix ~lcnf_to_cmm ~backend_flags ~required_units
   Misc.try_finally ?always:None
     ~exceptionally:Misc.remove_successful_output_files (fun () ->
       let main_module_block_format =
-        Misc.protect_refs backend_flags (fun () ->
+        (* The unit declares no C primitives. Those of an OxCaml file compiled
+           earlier by the same command would otherwise be referenced by this
+           unit (see [Asmgen.end_gen_implementation]). *)
+        Misc.protect_refs
+          (Misc.R (Translmod.primitive_declarations, []) :: backend_flags)
+          (fun () ->
             compile unix ~lcnf_to_cmm ~required_units ~library_unit ~source_file
               info)
       in
