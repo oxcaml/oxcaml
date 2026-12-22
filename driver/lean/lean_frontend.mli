@@ -261,12 +261,15 @@ val compile :
     [.olean] file. With [-lean-library], these files are outputs only if
     [-lean-module] is given, and the compilation fails if that option is given
     for a file that does not start with [module] or is missing for one that
-    does. With or without [-lean-library], the [.olean] file and these four
-    files are removed before Lean runs, so that none is left from an earlier
-    compilation, and the compilation fails if Lean writes only some of the four
-    files. The files that Lean wrote for the module are then removed. The record
-    of the unit ([.lean-user]) is in the Lean directory without [-lean-library],
-    and beside the [.cmx] file with it.
+    does. With the Lean directory, and with [-lean-library] and [-lean-module],
+    the [.olean] file and these four files are removed before Lean runs, so that
+    none is left from an earlier compilation. With [-lean-library] and without
+    [-lean-module], the [.olean] file is removed, and the compilation fails if
+    one of the four files exists, also as a symbolic link whose target does not
+    exist. In every case the compilation fails if Lean writes only some of the
+    four files. The files that Lean wrote for the module are then removed, as
+    they are if Lean fails. The record of the unit ([.lean-user]) is in the Lean
+    directory without [-lean-library], and beside the [.cmx] file with it.
 
     Without [-lean-library], Lean finds the user's modules that the file imports
     in the Lean directory. The compilation fails unless OxCaml finds, in its
