@@ -1574,9 +1574,17 @@ annotation.
     declaration is rejected where the rerun cannot replace Lean's code:
     - the separate code uses a parameter that the merged code does not,
       and Lean has removed that parameter;
-    - the value matched on is the result of a call, which Lean has
-      removed with the match, so that the separate code would make a
-      call that Lean's code does not make;
+    - the compiler cannot show that the separate code makes the same
+      computations as Lean's code (the message says so). It compares the
+      two as they stand. They differ where the value matched on is the
+      result of a call, which Lean has removed with the match: the
+      separate code would make that call. They also differ, without any
+      computation added, in these forms: Lean takes the fields of a
+      second value before the first index and the separate code after it
+      (the sum of two such indices); the index is used after an `if`
+      that follows the match; the match has three alternatives of which
+      Lean merged two; an alternative that cannot run does not have
+      Lean's code;
     - the merged index does not depend on the parameters, and Lean has
       moved it into a constant that is computed once (the message is
       then "Lean shares the closed term ... between two computations

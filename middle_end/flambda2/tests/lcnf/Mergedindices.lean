@@ -153,12 +153,22 @@ computations of these closed terms, which take constructor indices too. -/
   (tryRun (fun j => v.ctorIdx + j + 7)).ctorIdx
     + 100 * (tryRun (fun j => w.ctorIdx + j + 7)).ctorIdx + n
 
+/-- The match is in a local function that Lean compiles to a join point.
+The rerun has one more join point, for the code that follows the match. -/
+@[noinline] def joinedIndex (b : Bool) (x y : Dyn) (n : Nat) : Nat :=
+  let go (z : Dyn) :=
+    (match z with
+     | ⟨.p, v⟩ => P.ctorIdx v
+     | ⟨.q, v⟩ => Q.ctorIdx v) + n
+  if b then go x else go y
+
 /-- A declaration that calls the declarations above. -/
 def allIndices (p : P) (q : Q) : List Nat :=
   [liftP (0, p), liftQ (0, q), liftBoth (0, p) (0, q), liftedP (1, p),
    liftedQ (1, q), dynIndex ⟨.p, p⟩, dynIndex ⟨.q, q⟩, evenIndex ⟨.p, p⟩ 4,
    evenIndex ⟨.q, q⟩ 2, evenIndex ⟨.q, q⟩ 3, plusIndex ⟨.p, p⟩ 3,
-   plusIndex ⟨.q, q⟩ 4, deepIndex ⟨⟨.p, 0⟩, p⟩, deepIndex ⟨⟨.q, 0⟩, q⟩]
+   plusIndex ⟨.q, q⟩ 4, deepIndex ⟨⟨.p, 0⟩, p⟩, deepIndex ⟨⟨.q, 0⟩, q⟩,
+   joinedIndex true ⟨.p, p⟩ ⟨.q, q⟩ 3, joinedIndex false ⟨.p, p⟩ ⟨.q, q⟩ 3]
 
 def main : IO Unit := do
   for p in ps, q in qs do

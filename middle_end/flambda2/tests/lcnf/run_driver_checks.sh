@@ -5751,9 +5751,10 @@ check_failed_elaboration() {
 # option that changes its code, an index of a value that the program cast
 # from another inductive type, and code that Lean compiled once for the
 # indices of two types where the rerun cannot replace it: the rerun makes a
-# call that Lean's code has removed, Lean moved the merged index into a
-# closed term, or the rerun keeps a parameter that Lean's code has removed.
-# Mergedindices.lean has the merged code that the exporter does compile.
+# call that Lean's code has removed, so that it cannot be shown to make the
+# same computations, Lean moved the merged index into a closed term, or the
+# rerun keeps a parameter that Lean's code has removed. Mergedindices.lean
+# has the merged code that the exporter does compile.
 # The check of casts rejects the cast of Indexcast.lean first. With the
 # option that accepts the cast, the constructor index is still rejected.
 check_untyped_ctoridx() {
@@ -5836,7 +5837,8 @@ structure Dyn where
   Tag.casesOn (motive := fun t => t.type → Nat) (look d.tag)
     (fun a => Mixed.ctorIdx a) (fun a => Flag.ctorIdx a) d.val
 END
-  fails_with "makes a computation that Lean's code for idx does not make" \
+  fails_with "cannot be shown to make the same computations as Lean's \
+code for idx" \
     "${ocamlopt[@]}" "${flags[@]}" -c Indexcall.lean
   cat > Indexrewritten.lean <<'END'
 inductive Mixed where | none | one (n : Nat) | some

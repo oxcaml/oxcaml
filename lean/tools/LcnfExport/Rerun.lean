@@ -137,7 +137,9 @@ stored code (see `merged?` and `exportedFromRerun`), under these conditions.
   matched on. The rerun keeps that code. A match on a parameter, or on a
   field of a value that the stored code has, costs nothing. A call would be
   made where Lean's code does not make it, so a rerun that needs one is
-  rejected.
+  rejected. The comparison is of the two codes as they stand, so it also
+  rejects a rerun that makes the same computations in another order, and
+  one in which an alternative that cannot run lacks the stored code.
 - The rerun gives the declaration the name, the parameters, the type and
   the attributes of the stored one. Stored code that calls the declaration
   is then right for the new one. A declaration that the rerun does not
@@ -540,28 +542,36 @@ partial def matchCode (a b : Code .pure) : MatchM Bool := do
     if !(← matchCode d.value d'.value) then return false
     bindVar d.fvarId d'.fvarId
     matchCode k k'
-  | .jp d k, .jp d' k' =>
-    let (ps, qs) := (d.params, d'.params)
-    if ps.size != qs.size then return false
-    -- The type of a join point lists the types of its parameters in their
-    -- order. The types of the parameters are compared once these are
-    -- matched.
-    if joinResult d.type ps.size != joinResult d'.type qs.size then
-      return false
-    modify fun s =>
-      { s with
-        joins := s.joins.insert d.fvarId (ps, qs)
-        free := ps.foldl (fun m p => m.insert p.fvarId d.fvarId) s.free
-        freeStored :=
-          qs.foldl (fun m q => m.insert q.fvarId d.fvarId) s.freeStored }
-    if !(← matchCode d.value d'.value) then return false
-    let s ← get
-    for p in ps do
-      if let some y := s.vars[p.fvarId]? then
-        let some q := qs.find? (·.fvarId == y) | return false
-        if p.type != q.type || p.borrow != q.borrow then return false
-    bindVar d.fvarId d'.fvarId
-    matchCode k k'
+  | .jp d k, b@(.jp d' k') =>
+    let state ← get
+    let paired : MatchM Bool := do
+      let (ps, qs) := (d.params, d'.params)
+      if ps.size != qs.size then return false
+      -- The type of a join point lists the types of its parameters in their
+      -- order. The types of the parameters are compared once these are
+      -- matched.
+      if joinResult d.type ps.size != joinResult d'.type qs.size then
+        return false
+      modify fun s =>
+        { s with
+          joins := s.joins.insert d.fvarId (ps, qs)
+          free := ps.foldl (fun m p => m.insert p.fvarId d.fvarId) s.free
+          freeStored :=
+            qs.foldl (fun m q => m.insert q.fvarId d.fvarId) s.freeStored }
+      if !(← matchCode d.value d'.value) then return false
+      let s ← get
+      for p in ps do
+        if let some y := s.vars[p.fvarId]? then
+          let some q := qs.find? (·.fvarId == y) | return false
+          if p.type != q.type || p.borrow != q.borrow then return false
+      bindVar d.fvarId d'.fvarId
+      matchCode k k'
+    if ← paired then return true
+    -- The join point of the rerun may also be one that the stored code
+    -- does not have, before the join point of the stored code.
+    if !state.refine then return false
+    set { state with inlined := state.inlined.insert d.fvarId d }
+    matchCode k b
   | .jmp j as, b =>
     if let some d := (← get).inlined[j]? then
       -- The stored code has the code of the join point in place of the
@@ -618,12 +628,17 @@ partial def matchCode (a b : Code .pure) : MatchM Bool := do
     return true
   | .cases cs, b =>
     let state ← get
-    let same :=
+    -- With `refine`, the two match on the same variable, or the match is
+    -- one that the stored code does not have. A parameter of a join point
+    -- that is not matched yet is matched here if it can be.
+    let same ←
       match b with
       | .cases cs' =>
-        !state.refine || (cs.typeName == cs'.typeName
-          && state.vars[cs.discr]? == some cs'.discr)
-      | _ => false
+        if !state.refine then pure true
+        else if cs.typeName == cs'.typeName then
+          matchVar cs.discr cs'.discr
+        else pure false
+      | _ => pure false
     if !same then
       if !state.refine then return false
       -- The stored code does not match on this variable. Each alternative
@@ -1283,8 +1298,8 @@ def exportedFromRerun (env : Environment) (stored : NameMap (Decl .pure))
         && r.inlineAttr? == s.inlineAttr?) then
       throw (some s!"gives {n} other parameters or another type")
     if (refines lifted stored r s #[]).isNone then
-      throw (some s!"makes a computation that Lean's code for {n} does \
-        not make")
+      throw (some s!"cannot be shown to make the same computations as \
+        Lean's code for {n}")
     new := liftedFor lifted r new
     reruns := reruns.push r
   for d in reruns ++ new do
