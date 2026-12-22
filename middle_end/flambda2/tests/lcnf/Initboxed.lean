@@ -28,10 +28,10 @@
 
 /-! A constant scalar that an initialiser boxes is computed when it is first
 used. Lean computes it when the module is initialised, as described under
-"Closed terms" in LEAN-SEMANTIC-DIFFERENCES.md. The condition below is false,
-so the constant is never used. The program that Lean builds therefore prints
-`tick 7` before `main` starts, and the program that OxCaml builds does not.
-Initboxed.stdout.expected contains the output of the latter. -/
+"Closed terms" in lean/doc/LEAN-SEMANTIC-DIFFERENCES.md. The condition below is
+false, so the constant is never used. The program that Lean builds therefore
+prints `tick 7` before `main` starts, and the program that OxCaml builds does
+not. Initboxed.stdout.expected contains the output of the latter. -/
 
 unsafe def tickImpl (n : Nat) : Nat :=
   unsafeBaseIO do

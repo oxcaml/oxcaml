@@ -257,7 +257,7 @@ let rec code acc t (env : E.t) (c : Lcnf.code) : RE.t =
        is not reached, and Simplify may use that fact to remove the branches
        leading to it. Only unsafe code can reach it. Lean panics in that case,
        whereas here the behaviour is undefined (see
-       LEAN-SEMANTIC-DIFFERENCES.md). *)
+       lean/doc/LEAN-SEMANTIC-DIFFERENCES.md). *)
     RE.create_invalid (Message "LCNF unreach")
   | Uset _ | Sset _ ->
     unsupported acc t env

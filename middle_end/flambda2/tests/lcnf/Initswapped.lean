@@ -27,9 +27,9 @@
 -/
 
 /-! A known issue ("The order of two `[init]` actions" in
-LEAN-KNOWN-ISSUES.md). The macro makes Lean compile `second` before `first`,
-and the command `attribute` then gives `second` its attribute after `first`
-has its own. Lean runs the initialisers in the order of compilation: the
+lean/doc/LEAN-KNOWN-ISSUES.md). The macro makes Lean compile `second` before
+`first`, and the command `attribute` then gives `second` its attribute after
+`first` has its own. Lean runs the initialisers in the order of compilation: the
 program that it builds prints `second`, `first`, `main`. The order of the
 attributes and the positions of the declarations, which are all that Lean
 stores, both put `first` before `second`, and the program that OxCaml builds

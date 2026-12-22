@@ -32,7 +32,7 @@ import Lean.Util.ShareCommon
 and numbers become a single object, also when they belong to values that are
 shared by different calls with the same state. With OxCaml the value and the
 state are returned unchanged, so nothing is shared (see "Object identity" in
-`LEAN-SEMANTIC-DIFFERENCES.md`), and the expected output is in
+`lean/doc/LEAN-SEMANTIC-DIFFERENCES.md`), and the expected output is in
 `Sharedstate.stdout.expected`. Tasks, references and handles are kept
 unchanged, and their contents are not examined. -/
 

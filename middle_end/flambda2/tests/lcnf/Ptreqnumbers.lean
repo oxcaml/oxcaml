@@ -29,10 +29,10 @@
 /-! [ptrEq] does not read the address of either value. The address of an
 object is eight times a number that the runtime assigns to the object when
 its address is first read, as described under "Object identity" in
-LEAN-SEMANTIC-DIFFERENCES.md. Consecutive numbers are assigned. The addresses
-of two objects that are read one after the other therefore differ by eight,
-whatever is compared with [ptrEq] in between. With Lean, the addresses are
-those of the objects in memory. Ptreqnumbers.stdout.expected contains the
+lean/doc/LEAN-SEMANTIC-DIFFERENCES.md. Consecutive numbers are assigned. The
+addresses of two objects that are read one after the other therefore differ by
+eight, whatever is compared with [ptrEq] in between. With Lean, the addresses
+are those of the objects in memory. Ptreqnumbers.stdout.expected contains the
 output of the program that OxCaml builds. -/
 
 /-! The objects are created and their addresses are read by actions, so that

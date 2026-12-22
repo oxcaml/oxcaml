@@ -664,7 +664,7 @@ let compile_lean ~realpath ~readlink ~symlink compilers file =
      file are compiled with the directories of -I and all the added
      directories (the runtime, the Lean directory or library, and the
      directories of the Lean units compiled earlier), as described in
-     LEAN-USER-GUIDE.md. *)
+     lean/doc/LEAN-USER-GUIDE.md. *)
   let given =
     match !given_include_dirs with
     | Some given -> given

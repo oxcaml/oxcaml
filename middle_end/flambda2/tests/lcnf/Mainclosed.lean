@@ -27,10 +27,10 @@
 -/
 
 /-! The constant subterms of [main] are computed where they stand, as
-described under "Closed terms" in LEAN-SEMANTIC-DIFFERENCES.md. Lean computes
-each of them when it is first used, and never computes [unused]. The function
-[later] contains a constant subterm that [main] also contains. Lean computes
-it once for both, and here it is computed once for each.
+described under "Closed terms" in lean/doc/LEAN-SEMANTIC-DIFFERENCES.md. Lean
+computes each of them when it is first used, and never computes [unused]. The
+function [later] contains a constant subterm that [main] also contains. Lean
+computes it once for both, and here it is computed once for each.
 Mainclosed.stdout.expected contains the output of the program that OxCaml
 builds. -/
 

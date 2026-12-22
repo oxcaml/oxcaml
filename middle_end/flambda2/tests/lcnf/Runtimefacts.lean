@@ -37,8 +37,8 @@ again here because importing that module would compile the whole of Lean.
 
 The limits of Lean's objects and the defaults of Lean's command line are
 those of Lean. The other facts differ from Lean's (see "Facts about the
-runtime" in LEAN-SEMANTIC-DIFFERENCES.md), so only a property of each is
-printed. runtime_checks.ml checks their values. -/
+runtime" in lean/doc/LEAN-SEMANTIC-DIFFERENCES.md), so only a property of each
+is printed. runtime_checks.ml checks their values. -/
 
 @[extern "lean_internal_is_multi_thread"]
 opaque isMultiThread (_ : Unit) : Bool

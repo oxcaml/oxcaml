@@ -40,7 +40,7 @@
 # The standard error of a test must match that of Lean. Both are normalised
 # by normalise_stderr, in common.sh, before the comparison.
 #
-# A test of a difference from Lean that LEAN-SEMANTIC-DIFFERENCES.md
+# A test of a difference from Lean that lean/doc/LEAN-SEMANTIC-DIFFERENCES.md
 # describes has a file NAME.stdout.expected or NAME.stderr.expected. The
 # output of the OxCaml program on that stream is compared with the contents
 # of the file, and not with the output of Lean. A difference that only exists
@@ -260,8 +260,8 @@ END
 # Prints the reason why a test cannot run with the Lean in use, or does not
 # run with the settings in use, if that is the case. The runtime reports the
 # version of the release of Lean named in lean/VERSION (see "Version" in
-# LEAN-SEMANTIC-DIFFERENCES.md). A Lean built from source reports another
-# version, so Versions passes only with that release.
+# lean/doc/LEAN-SEMANTIC-DIFFERENCES.md). A Lean built from source reports
+# another version, so Versions passes only with that release.
 unrunnable() {
   local release
   case $1 in

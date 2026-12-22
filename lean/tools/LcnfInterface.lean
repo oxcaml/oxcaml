@@ -452,8 +452,8 @@ where every value that the client can build is a value of the Lean type.
 Anything else is abstract, private or `Lean_value.t`, and a declaration that
 takes a proof is not exported. A client names a conversion to pass a value
 that has no OxCaml type, or a pure function. What the typed interface may
-export is the decision D1 of LEAN-KNOWN-ISSUES.md, which has the counts of
-the types and values of `Init`, `Std` and `Lean` that this changes. -/
+export is the decision D1 of lean/doc/LEAN-KNOWN-ISSUES.md, which has the counts
+of the types and values of `Init`, `Std` and `Lean` that this changes. -/
 
 /-- Whether every parameter of an inductive type is a type. An OxCaml type
 has a parameter for each of these, and for no other parameter. A parameter

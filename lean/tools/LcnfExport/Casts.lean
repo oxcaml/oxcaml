@@ -78,8 +78,8 @@ cast behind each of these replacements as follows.
 - `@[extern]`, also where the exporter replaces it by the declaration
   that `@[export]` gives the same C name: not examined.
 
-LEAN-SEMANTIC-DIFFERENCES.md defines "the same representation", and lists
-the casts that the check accepts and those that it cannot detect.
+lean/doc/LEAN-SEMANTIC-DIFFERENCES.md defines "the same representation", and
+lists the casts that the check accepts and those that it cannot detect.
 -/
 
 open Lean Meta

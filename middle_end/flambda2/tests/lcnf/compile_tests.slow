@@ -31,5 +31,6 @@
 
 # The program builds a string of a million characters by appending one
 # character at a time. Each append copies the string (see "Array updates"
-# in LEAN-SEMANTIC-DIFFERENCES.md), which takes about six minutes in all.
+# in lean/doc/LEAN-SEMANTIC-DIFFERENCES.md), which takes about six minutes in
+# all.
 string_fromUTF8Lossy 6 builds a long string one character at a time

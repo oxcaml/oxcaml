@@ -5,5 +5,5 @@
 # is dropped.
 Misc s/^timing \(on stderr\) \S+ms$/timing (on stderr) ...ms/
 # dbgTraceIfShared never prints (see "Exclusivity" in
-# LEAN-SEMANTIC-DIFFERENCES.md).
+# lean/doc/LEAN-SEMANTIC-DIFFERENCES.md).
 Runtimemisc $_ = "" if /^shared RC /
