@@ -185,6 +185,86 @@ def checkOneDeclaration (modName n : Name) : ExportM Unit := do
       {names[found[1]!]!}. {oneNameOnly}"
   modify fun s => { s with inOneOnly := s.inOneOnly.insert n }
 
+/-- Fails if a declaration of the module `modIdx` has the name of a
+declaration that Lean's compiler made from another declaration of the
+module. `stored` contains the names of the mono declarations of the module.
+
+Lean's compiler makes declarations that are not constants, under names that
+it derives from the name of a declaration `f`:
+
+- `f._redArg`, without the parameters that `f` does not use (`ReduceArity`);
+- the lifted functions `f._lam_N` and `f._elam_N` (`LambdaLifting`);
+- the specialisations `g._at_.f.spec_N` of `g` (`Specialize`);
+- the closed terms `f._closed_N` (`ExtractClosed`);
+- the boxed version `f._boxed` and the boxed constants `f._boxed_const_N`
+  (`ExplicitBoxing`).
+
+Of these passes, only `LambdaLifting` looks for a name that has no code. A
+program can declare a constant under such a name, before or after `f`.
+Lean keeps one mono declaration and one signature for a name, so one of the
+two declarations then has the code of the other, and a theorem about the
+definition can be false of the code that runs.
+
+The test does not depend on the forms of these names. It relies on what
+Lean stores:
+
+- The stored IR has one declaration for each declaration that Lean
+  compiled, in the order of their names. A name under which Lean compiled
+  two declarations is there twice. Two declarations with the same code are
+  accepted: a metaprogram can make Lean compile a declaration again
+  (`Lean.Compiler.compile`).
+- Lean compiles definitions and opaque constants only, and stores base code
+  for each constant that it compiles. A constant of another kind that has
+  mono code, and a constant that has mono code and no base code, were not
+  compiled. A theorem and a `noncomputable` definition are not. The mono
+  code is then that of a declaration that the compiler made. Compiled code
+  that refers to a constructor of that name would call that declaration,
+  and the exporter would take the declaration for the constant (see
+  `isClosedTerm`).
+
+One case is not detected: a definition that Lean did not compile, under the
+name of a specialisation or of a function `f._elam_N`, which Lean creates in
+the base phase. Compiled code cannot refer to such a definition. A boxed
+version and a boxed constant have no mono code. `exportModule` rejects the
+name of one that another declaration has. -/
+def checkDerivedNames (modName : Name) (modIdx : ModuleIdx)
+    (stored : Array Name) : CoreM Unit := do
+  let env ← getEnv
+  let derived := "and one that Lean's compiler made from another \
+    declaration. The compiler derives names of this form from the name of \
+    a declaration f (f._redArg, f._lam_0, f._closed_0, f._boxed and \
+    others)."
+  let mut twice := #[]
+  for decls in #[IR.declMapExt.getModuleIREntries env modIdx,
+      IR.declMapExt.getModuleEntries env modIdx] do
+    for i in [1:decls.size] do
+      if decls[i]!.name == decls[i - 1]!.name
+          && toString decls[i]! != toString decls[i - 1]! then
+        twice := twice.push decls[i]!.name
+  -- The message names a constant, which the program can rename, in
+  -- preference to a declaration derived from it.
+  if let some n := twice.find? env.contains <|> twice[0]? then
+    if !env.contains n then
+      throwError "module {modName}: Lean compiled two declarations with \
+        different code under the name {n}, and keeps the code of one of \
+        them. {oneNameOnly}"
+    inDecl modName n <| throwError "the name {n} has two declarations in \
+      this module: this one, {derived} Lean compiled both, and keeps one \
+      code for a name. One of the two therefore runs in place of the \
+      other, and a theorem about the definition can be false of the \
+      program. Rename {n}."
+  for n in stored do
+    let some info := env.find? n | continue
+    let some d ← getMonoDecl? n | continue
+    let compilable := info matches .defnInfo _ | .opaqueInfo _
+    -- A constant of another kind can have the attribute `[extern]`.
+    if (d.value matches .code _ && !compilable)
+        || (← getBaseDecl? n).isNone then
+      inDecl modName n <| throwError "the name {n} has two declarations in \
+        this module: this one, which Lean did not compile, {derived} The \
+        code that Lean stored under the name is that of the second. \
+        {oneNameOnly}. Rename {n}."
+
 /-- The Lean declaration to call in place of a declaration marked
 `@[extern "name"]`, when `name` is not a function of the runtime but the name
 under which a Lean declaration is exported with `@[export name]`. This is
@@ -451,6 +531,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
       throwError "module {modName}: the name {n} has two declarations: one \
         in this module and one in the module \
         {env.header.moduleNames[idx]!}. {oneNameOnly}"
+  checkDerivedNames modName modIdx all
   let own := all.filter (!isClosedTerm env ·)
   -- The closed terms that Lean moved out of the declarations of the module
   -- when it compiled them. Lean's cache of closed terms, which is indexed by

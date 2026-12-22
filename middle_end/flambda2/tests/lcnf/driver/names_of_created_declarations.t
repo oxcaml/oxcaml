@@ -1,7 +1,7 @@
 The lowering creates declarations under names that Lean derives from the
 name of a declaration: its boxed version and its boxed constants. The
 export fails where another declaration has such a name, since the code
-refers to these declarations by name. The first program declares a constant
+refers to these declarations by name. The first program declares a theorem
 under the name of a boxed constant of another declaration. In the second, a
 module declares g._boxed, another declares g, which has a boxed version,
 and a third imports both and applies g partially.
@@ -26,10 +26,27 @@ declarations of its module too, and gives that module for the name wherever
 it is asked. The export finds the second declaration in the code that Lean
 stored for the other module.
 
+A program can also declare a constant under a derived name in the module of
+the other declaration. Lean compiles both under the one name and keeps one
+code, so one of the two runs in place of the other. In the eighth program
+the theorem states that keep returns 3, and the code of keep calls the
+declared keep._redArg, which returns 5. The module is rejected, whichever
+of the two declarations comes first (the ninth program), and for a lifted
+function too (the tenth).
+
+A constant that Lean does not compile, such as a theorem or a constructor,
+leaves the code of the derived declaration under its name. The exporter
+would take the closed term x._closed_0 for the theorem of the eleventh
+program, and compute it at each use. In the twelfth, Lean's compiler
+compiles the constructor g._at_.f.spec_0 as a call of the specialisation of
+that name, so get (mk n) is not n. Both modules are rejected. A name of
+such a form that no derived declaration has is accepted (Closednames.lean
+in the tests of the parent directory).
+
   $ cat > Createdconst.lean <<'END'
   > @[noinline] def get (p : Nat × UInt32) : Nat := p.1 + p.2.toNat
   > @[noinline] def foo (n : Nat) : Nat := get (n, 777)
-  > def foo._boxed_const_1 : Nat := 99
+  > theorem foo._boxed_const_1 : True := trivial
   > END
   $ ocamlopt_lean -O3 -I _lean -c Createdconst.lean > createdconst.log 2>&1
   [2]
@@ -170,3 +187,91 @@ stored for the other module.
   constant of the module Createdp
   $ grep -o -F 'compiler created in the module Createdq' createdr.log
   compiler created in the module Createdq
+  $ reject () {
+  >   ocamlopt_lean -O3 -I _lean -c "$1.lean" > "$1.log" 2>&1
+  >   echo "exit $?"
+  >   grep -o -F -e "$2" "$1.log"
+  > }
+  $ cat > Createds.lean <<'END'
+  > @[noinline] def keep {α : Type} (_a : α) (n : Nat) : Nat := 3 + n * 0
+  > @[noinline] def keep._redArg (n : Nat) : Nat := 5 + n * 0
+  > theorem keep3 (n : Nat) : keep () n = 3 := by simp [keep]
+  > def main (args : List String) : IO Unit :=
+  >   IO.println (keep () args.length)
+  > END
+  $ reject Createds \
+  >   'the name keep._redArg has two declarations in this module: this one, and'
+  exit 2
+  the name keep._redArg has two declarations in this module: this one, and
+  $ grep -o -F 'Createds.lean:2:0: module Createds, declaration keep._redArg' \
+  >   Createds.log
+  Createds.lean:2:0: module Createds, declaration keep._redArg
+  $ grep -o -F 'one that Lean'"'"'s compiler made from another declaration' \
+  >   Createds.log
+  one that Lean's compiler made from another declaration
+  $ grep -o -F 'Rename keep._redArg.' Createds.log
+  Rename keep._redArg.
+  $ cat > Createdt.lean <<'END'
+  > @[noinline] def keep._redArg (n : Nat) : Nat := 3 + n
+  > @[noinline] def keep {α : Type} (_a : α) (n : Nat) : Nat := 5 + n
+  > theorem keep3 (n : Nat) : keep._redArg n = 3 + n := rfl
+  > def main (args : List String) : IO Unit :=
+  >   IO.println (keep._redArg args.length)
+  > END
+  $ reject Createdt \
+  >   'the name keep._redArg has two declarations in this module: this one, and'
+  exit 2
+  the name keep._redArg has two declarations in this module: this one, and
+  $ cat > Createdu.lean <<'END'
+  > @[noinline] def apply (f : Nat → Nat) (n : Nat) : Nat := f n
+  > @[noinline] def pick (k n : Nat) : Nat :=
+  >   apply (fun x => if x == k then 3 + n else 4 + n) n
+  > @[noinline] def pick._lam_0 (k n x : Nat) : Nat :=
+  >   if x == k then 50 + n else 60 + n
+  > theorem pick3 (n : Nat) : pick n n = 3 + n := by simp [pick, apply]
+  > def main (args : List String) : IO Unit :=
+  >   IO.println (pick args.length args.length)
+  > END
+  $ reject Createdu \
+  >   'the name pick._lam_0 has two declarations in this module: this one, and'
+  exit 2
+  the name pick._lam_0 has two declarations in this module: this one, and
+  $ cat > Createdv.lean <<'END'
+  > @[noinline] def weigh (i : Nat) : Nat :=
+  >   dbg_trace "weighing {i}"
+  >   i + 1
+  > @[noinline] def x (n : Nat) : Nat := weigh 7 + n
+  > theorem x._closed_0 : True := trivial
+  > def main (args : List String) : IO Unit := do
+  >   IO.println (x args.length)
+  >   IO.println (x (args.length + 1))
+  > END
+  $ reject Createdv 'declaration x._closed_0: the name x._closed_0 has two'
+  exit 2
+  declaration x._closed_0: the name x._closed_0 has two
+  $ grep -o -F 'this one, which Lean did not compile, and one that' \
+  >   Createdv.log
+  this one, which Lean did not compile, and one that
+  $ cat > Createdw.lean <<'END'
+  > @[specialize, noinline]
+  > def g (f : Nat → Nat) (n : Nat) : Nat := f (f n) + n
+  > inductive g._at_.f where
+  >   | spec_0 (n : Nat)
+  >   | other
+  > @[noinline] def f (n : Nat) : Nat := g (fun x => x + n) n
+  > @[noinline] def mk (n : Nat) : g._at_.f := .spec_0 n
+  > @[noinline] def get : g._at_.f → Nat
+  >   | .spec_0 n => n
+  >   | .other => 0
+  > theorem get_mk (n : Nat) : get (mk n) = n := rfl
+  > def main (args : List String) : IO Unit := do
+  >   IO.println (f args.length)
+  >   IO.println (get (mk (args.length + 7)))
+  > END
+  $ reject Createdw \
+  >   'declaration g._at_.f.spec_0: the name g._at_.f.spec_0 has two'
+  exit 2
+  declaration g._at_.f.spec_0: the name g._at_.f.spec_0 has two
+  $ grep -o -F 'this one, which Lean did not compile, and one that' \
+  >   Createdw.log
+  this one, which Lean did not compile, and one that
