@@ -560,3 +560,46 @@ module Weak_mode_at_application :
     val force : string @ [> local] -> int @ [> dynamic]
   end
 |}]
+
+module Tight_modes : sig
+  val f : get:(int -> 'a) @ local -> compare:('a -> int) @ local -> int list
+end = struct
+  let f ~(get @ local) ~(compare @ local) = compare (get 0)
+end
+[%%expect{|
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f ~(get @ local) ~(compare @ local) = compare (get 0)
+5 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig
+           val f :
+             get:(int @ 'm -> 'a @ [< 'n & global]) @ [> local] ->
+             compare:('a @ [> 'n | dynamic] -> 'b @ [< 'o & global]) @ [> local] ->
+             'b @ [> 'o | dynamic]
+         end
+       is not included in
+         sig
+           val f :
+             get:(int -> 'a) @ local ->
+             compare:('a -> int) @ local -> int list
+         end
+       Values do not match:
+         val f :
+           get:(int @ 'm -> 'a @ [< 'n & global]) @ [> local] ->
+           compare:('a @ [> 'n | dynamic] -> 'b @ [< 'o & global]) @ [> local] ->
+           'b @ [> 'o | dynamic]
+       is not included in
+         val f :
+           get:(int -> 'a) @ local -> compare:('a -> int) @ local -> int list
+       The type
+         "get:(int @ 'm ->
+              'a @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic]) @ [> local] ->
+         compare:('a @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] ->
+                  int @ [< 'n & global > dynamic]) @ [> local] ->
+         int @ [> 'n | dynamic]"
+       is not compatible with the type
+         "get:(int -> 'a) @ local -> compare:('a -> int) @ local -> int list"
+       Type "int" is not compatible with type "int list"
+|}]
