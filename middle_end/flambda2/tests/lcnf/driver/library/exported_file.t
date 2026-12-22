@@ -49,3 +49,33 @@ finds. The two paths are compared with symbolic links resolved.
   Answer.lean-deps
   Answer.lean-loaded
   Answer.lean-main
+
+For a file under module, Lean reads four more files beside the .olean
+file, and takes their paths from the path at which it finds that file,
+before links are resolved. Two compilations of a module can have the same
+.olean file and differ in the others. Here the directory that comes first
+has a link to the .olean file of the command, beside the other files of
+the earlier compilation. The exporter fails for the first of these that
+is not the file of the command.
+
+  $ rm -r old new
+  $ mkdir old new
+  $ for version in old new; do
+  >   printf '%s\n' module prelude 'public import Init.Data.Repr' \
+  >     "@[noinline] public def answer (_ : Unit) : String := \"$version\"" \
+  >     > Answer.lean
+  >   ocamlopt -O3 -lean-library ../small_library -lean-module \
+  >     -o $version/Answer.cmx -c Answer.lean
+  > done
+  $ cmp old/Answer.olean new/Answer.olean
+  $ cmp -s old/Answer.ir new/Answer.ir
+  [1]
+  $ rm old/Answer.olean
+  $ ln -s ../new/Answer.olean old/Answer.olean
+  $ export_answer new/Answer.olean > exported.log 2>&1
+  [1]
+  $ grep -o 'which is the same file, and reads [^ ]* beside it' exported.log
+  which is the same file, and reads old/Answer.olean.server beside it
+  $ grep -o 'which is not [^ ]*\. The export would have code' exported.log
+  which is not new/Answer.olean.server. The export would have code
+  $ ls out

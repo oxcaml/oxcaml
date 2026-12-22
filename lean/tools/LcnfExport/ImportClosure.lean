@@ -144,7 +144,13 @@ def withImports (modNames : List Name) : CoreM (List Name) := do
 /-- Fails unless the module `m`, which the exporter has imported by name, was
 loaded from the file `olean`. Lean loads a module from the file that
 `findOLean` returns for its name, which depends on the search path. The two
-paths are compared with symbolic links resolved. -/
+paths are compared with symbolic links resolved. For a file under `module`,
+Lean reads four more files, whose paths it derives from the path that
+`findOLean` returns, before links are resolved (see
+`readModuleDataPartsOfMod` and `readIRPartsOfMod` in Lean's
+Environment.lean). Each of these that exists beside either file must
+therefore be the same file beside the other. The path found can be a link to
+`olean` in a directory that has the other files of another compilation. -/
 def checkLoadedFrom (m : Name) (olean : System.FilePath) : CoreM Unit := do
   let found ← findOLean m
   let real (path : System.FilePath) : IO System.FilePath :=
@@ -154,6 +160,17 @@ def checkLoadedFrom (m : Name) (olean : System.FilePath) : CoreM Unit := do
       module of that name at {found}, which comes first in its search path. \
       The export would be that of another compilation of the module. Remove \
       {found}, or remove its directory from the directories of -I."
+  let beside (base : System.FilePath) : List System.FilePath :=
+    [base.addExtension "server", base.addExtension "private",
+     base.withExtension "ir.sig", base.withExtension "ir"]
+  for (read, compiled) in (beside found).zip (beside olean) do
+    if (← read.pathExists) || (← compiled.pathExists) then
+      if (← real read) != (← real compiled) then
+        throwError "module {m} was compiled into {olean}. Lean finds the \
+          module of that name at {found}, which is the same file, and reads \
+          {read} beside it, which is not {compiled}. The export would have \
+          code of another compilation of the module. Remove {found}, or \
+          remove its directory from the directories of -I."
 
 /-- The units that have a record of the driver in `dir`, each with a
 lower-case first letter. The record of a unit is `UNIT.lean-user`, or that
