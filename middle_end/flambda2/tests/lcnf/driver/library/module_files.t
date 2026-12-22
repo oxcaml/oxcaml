@@ -94,3 +94,35 @@ are removed.
   0
   Postponed.lean
   Postponed.lean-user
+
+Lean can fail after it has written files of the module. Here it cannot
+write the file that an option of -leanopt names, and it has written three
+of the five files. The command removes them, with the Lean directory and
+with -lean-library. Without -lean-module, a later command would otherwise
+reject the two files beside the .olean file as files of the user.
+
+  $ profile='-Dtrace.profiler.output=absent/profile.json'
+  $ ocamlopt_lean -O3 -lean-library ../small_library -leanopt $profile \
+  >   -c Postponed.lean > ../failed.log 2>&1
+  [2]
+  $ grep -c "Lean's elaboration of the module Postponed failed" ../failed.log
+  1
+  $ ls | grep '^Postponed\.'
+  Postponed.lean
+  Postponed.lean-user
+  $ sed -e '/^module/d' -e 's/^public //' -e '/set_option/d' Postponed.lean \
+  >   > Plain.lean
+  $ mv Plain.lean Postponed.lean
+  $ ocamlopt_lean -O3 -lean-library ../small_library -c Postponed.lean
+  $ cd ..
+  $ printf '%s\n' module prelude 'public import Init.Data.Repr' \
+  >   'public def postponed (n : Nat) : Nat := n' \
+  >   'set_option compiler.postponeCompile true' > Postponed.lean
+  $ ocamlopt_lean -O3 -I _lean -leanopt $profile -c Postponed.lean \
+  >   > failed.log 2>&1
+  [2]
+  $ grep -c "Lean's elaboration of the module Postponed failed" failed.log
+  1
+  $ ls _lean | grep -c -e '^Postponed\.olean' -e '^Postponed\.ir'
+  0
+  [1]

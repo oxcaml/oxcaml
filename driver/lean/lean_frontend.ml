@@ -346,6 +346,21 @@ let finish_unit compilers ~file ~search ~source_prefix ~output_prefix ~record
   Lean_records.write_record record ~output_prefix ~obj_ext:compilers.obj_ext
     ~compilation main
 
+(* Runs Lean on [file], to write [olean] and, for a file under [module]
+   (Lean's module system), [module_files] beside it. None of these files
+   exists when the function is called. Lean can fail after it has written
+   some of them, as it does when it cannot write a file that an option of
+   -leanopt names. The files that it wrote are then removed. Such a file is
+   not a complete output of a compilation, and where it is not a declared
+   output, the next command would reject it as a file of the user. *)
+let elaborate ~file ~components ~path ~root ~olean module_files =
+  Misc.try_finally
+    ~exceptionally:(fun () ->
+      List.iter
+        (fun file -> if Sys.file_exists file then Sys.remove file)
+        (olean :: module_files))
+    (fun () -> Lean_command.elaborate ~file ~components ~path ~root olean)
+
 (* Whether Lean wrote, beside [olean], the files that it writes for a file
    under [module] (Lean's module system), which are [module_files]. None of
    these files existed before Lean ran, so Lean wrote those that exist. Lean
@@ -398,7 +413,7 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
   List.iter
     (fun file -> if Sys.file_exists file then Sys.remove file)
     (olean :: module_files);
-  Lean_command.elaborate ~file ~components ~path:[ dir ] ~root olean;
+  elaborate ~file ~components ~path:[ dir ] ~root ~olean module_files;
   ignore (wrote_module_files ~file ~olean module_files : bool);
   (* The exporter skips a module whose [.lean-deps] file already exists. *)
   let deps = dir / (unit ^ Lean_records.ext_deps) in
@@ -596,7 +611,7 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
      OxCaml read them later. The [.lean-deps] files are therefore digested
      before Lean runs (see [Lean_records.check_imported_units]). *)
   let stamps = Lean_records.dependency_stamps ~search ~is_library in
-  Lean_command.elaborate ~file ~components ~path:lean_path ~root olean;
+  elaborate ~file ~components ~path:lean_path ~root ~olean module_files;
   (* The outputs of the command must be determined by its command line. A
      file under [module] makes Lean write more files, so -lean-module states
      whether the file is under [module], and this is checked here. A
