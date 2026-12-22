@@ -245,12 +245,17 @@ Lean_value.erased is a closure that Lean code can apply.
   >   return (← act) + (← act)
   > @[noinline] def each (f : Nat → Tok → Nat) : BaseIO Nat :=
   >   fun w => ⟨f 1 w + f 2 w, w⟩
+  > @[noinline] def withType (f : (α : Type) → α → Nat) : Nat := f Nat 3
+  > @[noinline] def withFamily (f : (Nat → Type) → Nat) : Nat :=
+  >   f (fun _ => Nat)
   > def main : IO Unit := do
   >   IO.println (← relayIO tokOf seven)
   >   IO.println (← relayOwn (fun _ => 8))
   >   IO.println (← relayTask tokOf (fun _ => 9))
   >   IO.println (← twice (fun w => ⟨seven w, w⟩))
   >   IO.println (← each (fun n _ => n))
+  >   IO.println (withType (fun _ _ => maker.make (fun _ => Nat) 0))
+  >   IO.println (withFamily (fun family => maker.make family 0))
   > END
   $ ocamlopt_lean -O3 -I _lean -c Relay.lean
   $ ocamlopt_lean -O3 -I _lean Relay.cmx -o relay.exe
@@ -260,12 +265,16 @@ Lean_value.erased is a closure that Lean code can apply.
   9
   14
   3
+  5
+  5
   $ LEAN_PATH=_lean "${LEAN:-lean}" --run Relay.lean
   7
   8
   9
   14
   3
+  5
+  5
 
 A function of the token that is not an action and an action are one OxCaml
 type where Lean code supplies them. The client runs seven, which is such a
@@ -274,6 +283,9 @@ its value. Where Lean code expects a function of the token that is not an
 action, the client names the conversion. The function has a conversion of
 its own where it follows other parameters, as in each. An action that the
 client supplies returns the token that it received, or Lean_value.token.
+The erased value that Lean code passes to a function of the client for a
+type or a family is a closure too: the client passes it for the family of
+the field, and Lean code applies it.
 
   $ cat > relay_values.ml <<'END'
   > module R = Relay
@@ -292,7 +304,9 @@ client supplies returns the token that it received, or Lean_value.token.
   >   show (R.relay_own (pure (fun _ -> nat 8)) token);
   >   show (R.relay_task (fun t -> t) (pure (fun _ -> nat 9)) token);
   >   show (R.twice R.seven token);
-  >   show (R.each (pure (fun n -> pure (fun _ -> n))) token)
+  >   show (R.each (pure (fun n -> pure (fun _ -> n))) token);
+  >   show (R.with_type (pure (fun ty _ -> make ty)));
+  >   show (R.with_family (pure make))
   > END
   $ ocamlopt_lean -O3 -I _lean Relay.cmx relay_client.ml -o relay_client.exe
   $ ./relay_client.exe
@@ -302,6 +316,8 @@ client supplies returns the token that it received, or Lean_value.token.
   9
   14
   3
+  5
+  5
 
 The type checker rejects a function that takes its token for a family, the
 token itself for a family, and a function of Lean code without the
