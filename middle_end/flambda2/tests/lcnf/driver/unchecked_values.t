@@ -59,7 +59,9 @@ polymorphic Lean function.
   > module U = Unchecked
   > let nat = Lean_types.Nat.of_int
   > let ok = function Ok x -> x | Error _ -> failwith "error"
-  > let cell = ok (U.small_ref ())
+  > let token = Lean_value.token
+  > let erased = Lean_value.erased
+  > let cell = ok (U.small_ref token)
   > let pure = Lean_value.unchecked_pure
   > END
   $ cat unchecked_values.ml - > unchecked_client.ml <<'END'
@@ -79,13 +81,13 @@ polymorphic Lean function.
   >        (Lean_types.Array.of_list
   >           (List.map pass (Lean_types.Array.to_list U.small_array))));
   >   print_endline
-  >     (ok (U.pick_io (fun () -> Result.map pass (U.small_io ())) ()));
+  >     (ok (U.pick_io (fun w -> Result.map pass (U.small_io w)) token));
   >   print_endline
-  >     (U.pick_thunk (U.map_thunk () () (pure pass) U.small_thunk));
+  >     (U.pick_thunk (U.map_thunk erased erased (pure pass) U.small_thunk));
   >   print_endline (U.named_pick (pass U.named_small));
-  >   print_endline (U.named_get () { U.name = "own"; item = "item" });
-  >   print_endline (ok (U.pick_ref (pass cell) ()));
-  >   print_endline (U.handler_apply () (U.upper "up") "up");
+  >   print_endline (U.named_get erased { U.name = "own"; item = "item" });
+  >   print_endline (ok (U.pick_ref (pass cell) token));
+  >   print_endline (U.handler_apply erased (U.upper "up") "up");
   >   print_endline (U.wrapper_pick (List.map pass U.wrapper))
   > END
   $ ocamlopt_lean -O3 -I _lean -c Unchecked.lean
@@ -129,10 +131,10 @@ polymorphic Lean function.
   > U.pick_io U.small_io
   > U.pick_thunk U.small_thunk
   > U.named_pick U.named_small
-  > U.named_get () U.named_small
+  > U.named_get erased U.named_small
   > U.pick_ref cell
-  > U.set_ref () cell U.big
-  > U.handler_apply () U.handler U.big
+  > U.set_ref erased cell U.big
+  > U.handler_apply erased U.handler U.big
   > U.wrapper_pick U.wrapper
   > U.tied_get U.tied
   > END
@@ -162,13 +164,13 @@ polymorphic Lean function.
   but an expression was expected of type
   U.named_pick U.named_small: exit 2
   but an expression was expected of type
-  U.named_get () U.named_small: exit 2
+  U.named_get erased U.named_small: exit 2
   but an expression was expected of type
   U.pick_ref cell: exit 2
   but an expression was expected of type
-  U.set_ref () cell U.big: exit 2
+  U.set_ref erased cell U.big: exit 2
   but an expression was expected of type
-  U.handler_apply () U.handler U.big: exit 2
+  U.handler_apply erased U.handler U.big: exit 2
   but an expression was expected of type
   U.wrapper_pick U.wrapper: exit 2
   but an expression was expected of type

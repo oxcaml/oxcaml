@@ -1,11 +1,11 @@
-Compiled Lean code relies on the proofs that it takes, and OxCaml code
-would pass () for them. A declaration that takes a proof therefore has no
-value in the interface, also where the proof is an instance or relates two
-type variables. OxCaml code calls a Lean function that checks the
+Compiled Lean code relies on the proofs that it takes, and OxCaml code has
+no value to pass for them. A declaration that takes a proof therefore has
+no value in the interface, also where the proof is an instance or relates
+two type variables. OxCaml code calls a Lean function that checks the
 condition instead. A function that takes a proof has the type
 Lean_value.t where it is an argument. A structure that contains nothing
 but a proof for the arguments given is a proof, and a type argument that
-is a proposition is Lean_value.t, not unit.
+is a proposition is Lean_value.t, not Lean_value.erased.
 
   $ cat > Proofparams.lean <<'END'
   > def convert {α β : Type} (eq : α = β) (x : α) : β := eq ▸ x
@@ -39,7 +39,9 @@ is a proposition is Lean_value.t, not unit.
   > 
   > let nat = Lean_types.Nat.of_int
   > 
-  > let one _ () = "one"
+  > let erased = Lean_value.erased
+  > 
+  > let one _ _ = "one"
   > END
   $ cat proofparams_values.ml - > proofparams_client.ml <<'END'
   > 
@@ -47,7 +49,7 @@ is a proposition is Lean_value.t, not unit.
   >   Lean_program.start ();
   >   print_endline (Option.value (P.nth_opt P.names (nat 1)) ~default:"none");
   >   print_endline (Option.value (P.nth_opt P.names (nat 7)) ~default:"none");
-  >   print_endline (P.keep () "kept");
+  >   print_endline (P.keep erased "kept");
   >   print_endline (Lean_types.Nat.to_string (P.unbox { P.item = nat 3 }))
   > END
   $ ocamlopt_lean -O3 -I _lean -c Proofparams.lean
@@ -67,25 +69,25 @@ is a proposition is Lean_value.t, not unit.
   >   grep -o -e 'but an expression was expected of type' -e 'Unbound value' \
   >     ill_typed.log
   > done <<'END'
-  > (P.convert () () () 5 : string)
-  > P.nth P.names (nat 7) ()
-  > P.first [] ()
-  > P.same () String.equal () "a" "b"
+  > (P.convert erased erased erased 5 : string)
+  > P.nth P.names (nat 7) erased
+  > P.first [] erased
+  > P.same erased String.equal erased "a" "b"
   > P.at_one one
-  > (P.impossible () () : string)
-  > P.both { Init__Prelude.fst = nat 1; snd = () }
+  > (P.impossible erased erased : string)
+  > P.both { Init__Prelude.fst = nat 1; snd = erased }
   > END
-  (P.convert () () () 5 : string): exit 2
+  (P.convert erased erased erased 5 : string): exit 2
   Unbound value
-  P.nth P.names (nat 7) (): exit 2
+  P.nth P.names (nat 7) erased: exit 2
   Unbound value
-  P.first [] (): exit 2
+  P.first [] erased: exit 2
   Unbound value
-  P.same () String.equal () "a" "b": exit 2
+  P.same erased String.equal erased "a" "b": exit 2
   Unbound value
   P.at_one one: exit 2
   but an expression was expected of type
-  (P.impossible () () : string): exit 2
+  (P.impossible erased erased : string): exit 2
   Unbound value
-  P.both { Init__Prelude.fst = nat 1; snd = () }: exit 2
+  P.both { Init__Prelude.fst = nat 1; snd = erased }: exit 2
   but an expression was expected of type

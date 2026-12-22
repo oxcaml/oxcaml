@@ -1,11 +1,11 @@
-OxCaml code runs an action of IO, BaseIO or EIO with () for the token of
-the state of IO. It has no token of another state of ST: pure Lean code
-runs an action for such a state with a token of its own, and relies on
-nothing else running it. The interface gave the token of every state the
-type unit in a function that Lean code supplies. OxCaml code then wrote a
-reference of the state Unit from an action of IO, between two reads of it
-by pure Lean code, which read outside an array. The token of a state other
-than that of IO is now a Lean_value.t, also where the state is a type
+OxCaml code runs an action of IO, BaseIO or EIO with Lean_value.token for
+the token of the state of IO. It has no token of another state of ST: pure
+Lean code runs an action for such a state with a token of its own, and
+relies on nothing else running it. The interface gave the token of every
+state one type in a function that Lean code supplies. OxCaml code then
+wrote a reference of the state Unit from an action of IO, between two reads
+of it by pure Lean code, which read outside an array. The token of a state
+other than that of IO is now a Lean_value.t, also where the state is a type
 variable. OxCaml code uses a reference of IO through Lean functions that
 are written for the state of IO. A structure whose field takes such a token
 is abstract, and is one OxCaml type for a function that is written for the
@@ -46,19 +46,21 @@ state of IO and for one that is polymorphic in the state.
   > module T = Statetable
   > let nat = Lean_types.Nat.of_int
   > let cell = T.fresh (nat 1)
+  > let token = Lean_value.token
+  > let erased = Lean_value.erased
   > END
   $ cat statetable_values.ml - > statetable_client.ml <<'END'
   > let show n = print_endline (Lean_types.Nat.to_string n)
   > let () =
   >   Lean_program.start ();
-  >   print_endline (T.lookup cell T.names (fun () -> ()) ());
-  >   let r = T.new_ref () in
-  >   T.io_bump r ();
-  >   show (T.io_get r ());
-  >   show (T.use_writer T.writer ());
-  >   show (T.use_writer (T.poly_writer ()) ());
-  >   T.io_write (T.poly_writer ()) r ();
-  >   show (T.io_get r ())
+  >   print_endline (T.lookup cell T.names (fun _ -> ()) token);
+  >   let r = T.new_ref token in
+  >   T.io_bump r token;
+  >   show (T.io_get r token);
+  >   show (T.use_writer T.writer token);
+  >   show (T.use_writer (T.poly_writer erased) token);
+  >   T.io_write (T.poly_writer erased) r token;
+  >   show (T.io_get r token)
   > END
   $ ocamlopt_lean -O3 -I _lean -c Statetable.lean
   $ ocamlopt_lean -O3 -I _lean Statetable.cmx statetable_client.ml \
@@ -78,21 +80,21 @@ state of IO and for one that is polymorphic in the state.
   >   grep -o -e 'but an expression was expected of type' \
   >     -e 'Unbound record field' ill_typed.log
   > done <<'END'
-  > Init__System__ST.st_prim_ref_set () () cell (nat 9) ()
-  > T.bump () cell ()
-  > T.bump () (T.new_ref ()) ()
-  > T.three ()
-  > T.use_writer { T.write = (fun _ _ () -> ()) } ()
+  > Init__System__ST.st_prim_ref_set erased erased cell (nat 9) token
+  > T.bump erased cell token
+  > T.bump erased (T.new_ref token) token
+  > T.three token
+  > T.use_writer { T.write = (fun _ _ _ -> ()) } token
   > END
-  Init__System__ST.st_prim_ref_set () () cell (nat 9) (): exit 2
+  Init__System__ST.st_prim_ref_set erased erased cell (nat 9) token: exit 2
   but an expression was expected of type
-  T.bump () cell (): exit 2
+  T.bump erased cell token: exit 2
   but an expression was expected of type
-  T.bump () (T.new_ref ()) (): exit 2
+  T.bump erased (T.new_ref token) token: exit 2
   but an expression was expected of type
-  T.three (): exit 2
+  T.three token: exit 2
   but an expression was expected of type
-  T.use_writer { T.write = (fun _ _ () -> ()) } (): exit 2
+  T.use_writer { T.write = (fun _ _ _ -> ()) } token: exit 2
   Unbound record field
   $ while IFS= read -r line; do
   >   grep -x -F -e "$line" _lean/Statetable.mli
@@ -100,11 +102,14 @@ state of IO and for one that is polymorphic in the state.
   > type 's writer
   > val three : Lean_value.unchecked -> Lean_types.Nat.t
   > val writer : Lean_types.Real_world.t writer
-  > val poly_writer : unit -> 's writer
-  > val use_writer : Lean_types.Real_world.t writer -> unit -> Lean_types.Nat.t
+  > val poly_writer : Lean_value.erased -> 's writer
   > END
   type 's writer
   val three : Lean_value.unchecked -> Lean_types.Nat.t
   val writer : Lean_types.Real_world.t writer
-  val poly_writer : unit -> 's writer
-  val use_writer : Lean_types.Real_world.t writer -> unit -> Lean_types.Nat.t
+  val poly_writer : Lean_value.erased -> 's writer
+  $ grep -A 3 -x "val use_writer :" _lean/Statetable.mli
+  val use_writer :
+    Lean_types.Real_world.t writer ->
+    Lean_value.token ->
+    Lean_types.Nat.t

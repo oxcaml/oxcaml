@@ -120,7 +120,10 @@ depth.
   > let boxed_nat = { O.item = { O.item = nat 2 } }
   > let show = Lean_types.Nat.to_string
   > let succ n = nat (Lean_types.Nat.to_int n + 1)
-  > let succ_io n () = succ n
+  > let token = Lean_value.token
+  > let erased = Lean_value.erased
+  > let succ_io n (_ : Lean_value.token) = succ n
+  > let made = O.mk_callback (Lean_value.unchecked_pure succ_io)
   > external tag : int# -> int = "%tag_int"
   > END
   $ cat onefield_values.ml - > onefield_client.ml <<'END'
@@ -134,21 +137,23 @@ depth.
   >   Printf.printf "%g\n" (O.meters_double length).O.val_;
   >   Printf.printf "%g\n" (O.run_next { O.dist = length }).O.dist.O.val_;
   >   Printf.printf "%Ld\n" (O.stamp_next { O.time = 7L }).O.time;
-  >   print_endline (O.box_get () { O.item = "boxed" });
-  >   Printf.printf "%g\n" (O.box_get () O.boxed);
+  >   print_endline (O.box_get erased { O.item = "boxed" });
+  >   Printf.printf "%g\n" (O.box_get erased O.boxed);
   >   Printf.printf "%g\n" (O.box_sum { O.item = 0.5 } boxed_nat);
   >   (match O.wrap with O.Mk s -> print_endline s);
   >   print_endline (Lean_types.Nat.to_string (O.wrap_length (O.Mk "four")));
   >   print_endline
-  >     (O.describe_all () (Lean_value.unchecked_pure string_of_int) [1; 2]);
+  >     (O.describe_all erased
+  >        (Lean_value.unchecked_pure string_of_int)
+  >        [1; 2]);
   >   print_endline (O.describe_nat (nat 7));
   >   print_endline
   >     (show
   >        (O.callback_call
   >           (Lean_value.unchecked_pure
   >              (O.mk_callback
-  >                 (Lean_value.unchecked_pure (fun n () -> succ n))))
-  >           ()));
+  >                 (Lean_value.unchecked_pure (fun n _ -> succ n))))
+  >           token));
   >   print_endline
   >     (show (O.apply_box (Lean_value.unchecked_pure succ) (nat 5)));
   >   print_endline (show (O.box_fin (Lean_value.unchecked O.boxed_fin)));
@@ -225,16 +230,16 @@ Lean prints a warning about a definition of Onefield.lean.
   > O.meters_double 1.5
   > O.run_next length
   > O.stamp_next 7L
-  > O.box_get () "boxed"
+  > O.box_get erased "boxed"
   > O.wrap_length "four"
-  > O.describe_all () string_of_int [1; 2]
+  > O.describe_all erased string_of_int [1; 2]
   > { O.describe = string_of_int }
-  > O.callback_call { O.run = (fun n () -> succ n) } ()
-  > O.mk_callback (fun n () -> succ n)
-  > O.callback_call (O.mk_callback (Lean_value.unchecked_pure succ_io)) ()
+  > O.callback_call { O.run = succ_io } token
+  > O.mk_callback (fun n _ -> succ n)
+  > O.callback_call made token
   > (O.describe_key : (Lean_types.Nat.t -> string) O.key)
   > O.apply_box succ (nat 5)
-  > O.apply_box (O.box_get () { O.item = { O.item = succ } }) (nat 5)
+  > O.apply_box (O.box_get erased { O.item = { O.item = succ } }) (nat 5)
   > O.box_fin O.boxed_fin
   > O.level_up { O.n = 3 }
   > O.temp_colder { O.deg = Lean_types.Uint8.of_int 3 }
@@ -265,25 +270,25 @@ Lean prints a warning about a definition of Onefield.lean.
   but an expression was expected of type
   O.stamp_next 7L: exit 2
   but an expression was expected of type
-  O.box_get () "boxed": exit 2
+  O.box_get erased "boxed": exit 2
   but an expression was expected of type
   O.wrap_length "four": exit 2
   but an expression was expected of type
-  O.describe_all () string_of_int [1; 2]: exit 2
+  O.describe_all erased string_of_int [1; 2]: exit 2
   but an expression was expected of type
   { O.describe = string_of_int }: exit 2
   Cannot create values of the private type
-  O.callback_call { O.run = (fun n () -> succ n) } (): exit 2
+  O.callback_call { O.run = succ_io } token: exit 2
   Cannot create values of the private type
-  O.mk_callback (fun n () -> succ n): exit 2
+  O.mk_callback (fun n _ -> succ n): exit 2
   This expression should not be a function
-  O.callback_call (O.mk_callback (Lean_value.unchecked_pure succ_io)) (): exit 2
+  O.callback_call made token: exit 2
   but an expression was expected of type
   (O.describe_key : (Lean_types.Nat.t -> string) O.key): exit 2
   but an expression was expected of type
   O.apply_box succ (nat 5): exit 2
   but an expression was expected of type
-  O.apply_box (O.box_get () { O.item = { O.item = succ } }) (nat 5): exit 2
+  O.apply_box (O.box_get erased { O.item = { O.item = succ } }) (nat 5): exit 2
   but an expression was expected of type
   O.box_fin O.boxed_fin: exit 2
   but an expression was expected of type

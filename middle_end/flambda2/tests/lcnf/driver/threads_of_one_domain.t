@@ -36,21 +36,22 @@ the archive of the library.
   > let nat = Lean_types.Nat.of_int
   > let int = Lean_types.Nat.to_int
   > let ok = function Ok x -> x | Error _ -> failwith "an IO error"
-  > let read r = int (ok (R.read r ()))
+  > let token = Lean_value.token
+  > let read r = int (ok (R.read r token))
   > let pure = Lean_value.unchecked_pure
   > let wait_for flag =
   >   while not (Atomic.get flag) do
   >     Thread.yield ()
   >   done
   > let attempt what f =
-  >   match f () with
+  >   match f token with
   >   | (_ : (_, _) result) -> ()
   >   | exception Failure message -> Printf.printf "%s: %s\n%!" what message
   > (* The main thread takes the reference. The second thread then enters a
   >    task, and stays in it until the main thread has put the reference
   >    back. *)
   > let put_beside_a_task () =
-  >   let r = ok (R.new_ref (nat 0) ()) in
+  >   let r = ok (R.new_ref (nat 0) token) in
   >   let taken = Atomic.make false in
   >   let in_task = Atomic.make false in
   >   let put = Atomic.make false in
@@ -64,7 +65,8 @@ the archive of the library.
   >           n
   >         in
   >         ignore
-  >           (ok (R.in_task_here (pure stay) (nat 0) ()) : Lean_types.Nat.t))
+  >           (ok (R.in_task_here (pure stay) (nat 0) token)
+  >             : Lean_types.Nat.t))
   >       ()
   >   in
   >   let incr n =
@@ -79,7 +81,7 @@ the archive of the library.
   > (* The second thread enters a task. The main thread then takes the
   >    reference, and the second thread reads it inside the task. *)
   > let read_inside_a_task () =
-  >   let r = ok (R.new_ref (nat 0) ()) in
+  >   let r = ok (R.new_ref (nat 0) token) in
   >   let taken = Atomic.make false in
   >   let in_task = Atomic.make false in
   >   let seen = ref (-1) in
@@ -93,7 +95,7 @@ the archive of the library.
   >           n
   >         in
   >         ignore
-  >           (ok (R.in_task_here (pure read_taken) (nat 0) ())
+  >           (ok (R.in_task_here (pure read_taken) (nat 0) token)
   >             : Lean_types.Nat.t))
   >       ()
   >   in
@@ -111,7 +113,7 @@ the archive of the library.
   >    or outside any task. *)
   > let count = 2_000
   > let modify_at_once what in_some_task =
-  >   let r = ok (R.new_ref (nat 0) ()) in
+  >   let r = ok (R.new_ref (nat 0) token) in
   >   let incr n =
   >     Thread.yield ();
   >     nat (int n + 1)
@@ -129,7 +131,7 @@ the archive of the library.
   >               n
   >             in
   >             ignore
-  >               (ok (in_some_task (pure update) (nat 0) ())
+  >               (ok (in_some_task (pure update) (nat 0) token)
   >                 : Lean_types.Nat.t)
   >         done)
   >       ()
@@ -148,7 +150,7 @@ the archive of the library.
   >     Thread.create
   >       (fun () ->
   >         wait_for redirected;
-  >         ok (R.say "the second thread prints" ());
+  >         ok (R.say "the second thread prints" token);
   >         Atomic.set printed true)
   >       ()
   >   in
@@ -157,7 +159,7 @@ the archive of the library.
   >     wait_for printed;
   >     n
   >   in
-  >   let text = ok (R.captured (pure wait) ()) in
+  >   let text = ok (R.captured (pure wait) token) in
   >   Thread.join second;
   >   Printf.printf "captured: %s%!" text
   > let () =

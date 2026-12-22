@@ -33,7 +33,7 @@
 let () =
   Sys.Safe.set_signal Sys.sigpipe Sys.Signal_default;
   Lean_program.start_in_host ();
-  (match Hostchild.start_child () with
+  (match Hostchild.start_child Lean_value.token with
   | Ok _ -> ()
   | Error _ -> print_endline "the child failed");
   print_endline

@@ -26,27 +26,28 @@ the archive of the library.
   > END
   $ cat > threadtask_client.ml <<'END'
   > module T = Threadtask
+  > let token = Lean_value.token
   > let () =
   >   Lean_program.start ();
-  >   let gate = T.new_gate () in
+  >   let gate = T.new_gate token in
   >   let ready = Atomic.make false in
   >   let returned = Atomic.make false in
   >   let child () =
   >     Atomic.set ready true;
   >     if String.equal Sys.argv.(2) "wait"
-  >     then T.wait_gate gate ()
+  >     then T.wait_gate gate token
   >     else Thread.delay 0.1
   >   in
-  >   let action () =
+  >   let action (_ : Lean_value.token) =
   >     let thread = Thread.create child () in
   >     while not (Atomic.get returned) do
   >       Thread.delay 0.001
   >     done;
-  >     T.signal_gate gate ();
+  >     T.signal_gate gate token;
   >     Thread.join thread;
   >     print_endline "the action has finished"
   >   in
-  >   T.launch (String.equal Sys.argv.(1) "dedicated") action ();
+  >   T.launch (String.equal Sys.argv.(1) "dedicated") action token;
   >   while not (Atomic.get ready) do
   >     Thread.delay 0.001
   >   done;

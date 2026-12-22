@@ -95,7 +95,7 @@ store in the field is a value that it can build.
   >    | U.Likely (what, p) -> Printf.printf "%s %g\n" what (box_float p)
   >    | U.Signed _ | U.None -> ());
   >   print_endline (U.event_show U.event);
-  >   Printf.printf "%Ld\n" (U.stamped_time () U.stamped);
+  >   Printf.printf "%Ld\n" (U.stamped_time Lean_value.erased U.stamped);
   >   let entry amount memo : U.entry = { memo; amount } in
   >   print_endline
   >     (Lean_types.Int.to_string

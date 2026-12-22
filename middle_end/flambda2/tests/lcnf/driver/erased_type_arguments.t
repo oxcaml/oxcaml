@@ -1,11 +1,11 @@
 A type argument that is a sort or a family of types has no OxCaml type:
-unit in its place would be the argument for every sort and family, and for
-Unit. An application that has such an argument is therefore Lean_value.t.
+Lean_value.erased in its place would be the argument for every sort and
+family. An application that has such an argument is therefore Lean_value.t.
 OxCaml code that passes a value of an abstract type applied to Unit where
 Lean code expects it applied to Prop is then ill typed, as is a list of ()
-where Lean code expects a list of propositions. Where OxCaml code supplies
-a value of such an application, the type is Lean_value.unchecked, as for
-any value that has no OxCaml type.
+or of erased values where Lean code expects a list of propositions. Where
+OxCaml code supplies a value of such an application, the type is
+Lean_value.unchecked, as for any value that has no OxCaml type.
 
   $ cat > Erasedargs.lean <<'END'
   > structure Cover (α : Type) where
@@ -32,7 +32,7 @@ any value that has no OxCaml type.
   > let () =
   >   Lean_program.start ();
   >   Printf.printf "%b\n" (E.enough (Lean_value.unchecked E.both));
-  >   print_endline (show (E.cover_size () E.singleton));
+  >   print_endline (show (E.cover_size Lean_value.erased E.singleton));
   >   print_endline (show (E.count_kinds (Lean_value.unchecked E.kinds)));
   >   print_endline (show (E.count_units (() :: E.units)))
   > END
@@ -56,9 +56,10 @@ any value that has no OxCaml type.
   > E.enough E.both
   > E.count_kinds E.units
   > E.count_kinds [(); ()]
+  > E.count_kinds [Lean_value.erased]
   > E.count_units E.kinds
-  > (E.families : unit Lean_types.Array.t)
-  > (E.tagged (Lean_types.Nat.of_int 1) : unit * string)
+  > (E.families : Lean_value.erased Lean_types.Array.t)
+  > (E.tagged (Lean_types.Nat.of_int 1) : Lean_value.erased * string)
   > END
   E.enough E.singleton: exit 2
   but an expression was expected of type
@@ -68,11 +69,13 @@ any value that has no OxCaml type.
   but an expression was expected of type
   E.count_kinds [(); ()]: exit 2
   but an expression was expected of type
+  E.count_kinds [Lean_value.erased]: exit 2
+  but an expression was expected of type
   E.count_units E.kinds: exit 2
   but an expression was expected of type
-  (E.families : unit Lean_types.Array.t): exit 2
+  (E.families : Lean_value.erased Lean_types.Array.t): exit 2
   but an expression was expected of type
-  (E.tagged (Lean_types.Nat.of_int 1) : unit * string): exit 2
+  (E.tagged (Lean_types.Nat.of_int 1) : Lean_value.erased * string): exit 2
   but an expression was expected of type
   $ for use in both kinds families; do
   >   grep -x "val $use : Lean_value.t" _lean/Erasedargs.mli

@@ -61,20 +61,21 @@ conversion to pass it on.
   > END
   $ cat > outbox_values.ml <<'END'
   > module B = Outbox
+  > let token = Lean_value.token
   > END
   $ cat outbox_values.ml - > outbox_client.ml <<'END'
   > let unchecked = Lean_value.unchecked
   > let show n = print_endline (Lean_types.Nat.to_string n)
   > let () =
   >   Lean_program.start ();
-  >   print_endline (B.lookup B.constant B.names ());
-  >   print_endline (B.elookup (unchecked B.econstant) B.names ());
-  >   let c = unchecked (B.counter ()) in
-  >   show (B.step c ());
-  >   show (B.step c ());
-  >   let c = unchecked (B.ecounter ()) in
-  >   (match B.estep c () with Ok n -> show n | Error e -> print_endline e);
-  >   show (B.estep_or c ())
+  >   print_endline (B.lookup B.constant B.names token);
+  >   print_endline (B.elookup (unchecked B.econstant) B.names token);
+  >   let c = unchecked (B.counter token) in
+  >   show (B.step c token);
+  >   show (B.step c token);
+  >   let c = unchecked (B.ecounter token) in
+  >   (match B.estep c token with Ok n -> show n | Error e -> print_endline e);
+  >   show (B.estep_or c token)
   > END
   $ ocamlopt_lean -O3 -I _lean -c Outbox.lean
   $ ocamlopt_lean -O3 -I _lean Outbox.cmx -o outbox.exe
@@ -99,45 +100,52 @@ conversion to pass it on.
   >   echo "$use: exit $?"
   >   grep -o -e 'but an expression was expected of type' ill_typed.log
   > done <<'END'
-  > B.lookup (B.counter ()) B.names ()
-  > B.elookup (B.ecounter ()) B.names ()
-  > B.lookup B.econstant B.names ()
-  > B.elookup B.constant B.names ()
-  > B.step (B.counter ()) ()
-  > B.estep (B.ecounter ()) ()
+  > B.lookup (B.counter token) B.names token
+  > B.elookup (B.ecounter token) B.names token
+  > B.lookup B.econstant B.names token
+  > B.elookup B.constant B.names token
+  > B.step (B.counter token) token
+  > B.estep (B.ecounter token) token
   > END
-  B.lookup (B.counter ()) B.names (): exit 2
+  B.lookup (B.counter token) B.names token: exit 2
   but an expression was expected of type
-  B.elookup (B.ecounter ()) B.names (): exit 2
+  B.elookup (B.ecounter token) B.names token: exit 2
   but an expression was expected of type
-  B.lookup B.econstant B.names (): exit 2
+  B.lookup B.econstant B.names token: exit 2
   but an expression was expected of type
-  B.elookup B.constant B.names (): exit 2
+  B.elookup B.constant B.names token: exit 2
   but an expression was expected of type
-  B.step (B.counter ()) (): exit 2
+  B.step (B.counter token) token: exit 2
   but an expression was expected of type
-  B.estep (B.ecounter ()) (): exit 2
+  B.estep (B.ecounter token) token: exit 2
   but an expression was expected of type
   $ grep -v -e '^$' -e '^(\*' _lean/Outbox.mli
   type 'a w = private {
-    f : unit -> 'a;
+    f : Lean_value.erased -> 'a;
     tag : Lean_types.Nat.t;
   }
   val constant : Lean_types.Nat.t w
-  val counter : unit -> Lean_value.t
+  val counter : Lean_value.token -> Lean_value.t
   val econstant : Lean_value.t
-  val ecounter : unit -> Lean_value.t
+  val ecounter : Lean_value.token -> Lean_value.t
   val elookup :
     Lean_value.unchecked ->
     string Lean_types.Array.t ->
-    unit ->
+    Lean_value.token ->
     string
   val value : Lean_value.unchecked -> Lean_types.Nat.t
-  val estep : Lean_value.unchecked -> unit -> (Lean_types.Nat.t, string) result
-  val estep_or : Lean_value.unchecked -> unit -> Lean_types.Nat.t
-  val lookup : Lean_types.Nat.t w -> string Lean_types.Array.t -> unit -> string
-  val main : unit -> (unit, Init__System__IOError.io_error) result
-  val step : Lean_value.unchecked -> unit -> Lean_types.Nat.t
+  val estep :
+    Lean_value.unchecked ->
+    Lean_value.token ->
+    (Lean_types.Nat.t, string) result
+  val estep_or : Lean_value.unchecked -> Lean_value.token -> Lean_types.Nat.t
+  val lookup :
+    Lean_types.Nat.t w ->
+    string Lean_types.Array.t ->
+    Lean_value.token ->
+    string
+  val main : Lean_value.token -> (unit, Init__System__IOError.io_error) result
+  val step : Lean_value.unchecked -> Lean_value.token -> Lean_types.Nat.t
   val names : string Lean_types.Array.t
 
 The result of an action is a Lean_value.t as the argument of a type that
@@ -190,7 +198,8 @@ of ST for another state, return the type of their value.
   > END
   $ ocamlopt_lean -O3 -I _lean -c Outuse.lean
   $ cat > outuse_ill_typed.ml <<'END'
-  > let _ = Outuse.vlookup (Outuse.vcounter ()) Outbox.names ()
+  > let token = Lean_value.token
+  > let _ = Outuse.vlookup (Outuse.vcounter token) Outbox.names token
   > END
   $ ocamlopt_lean -O3 -I _lean -c outuse_ill_typed.ml > ill_typed.log 2>&1
   [2]
@@ -200,40 +209,46 @@ of ST for another state, return the type of their value.
   type held
   and 'a only
   and 'a v = private {
-    f : unit -> 'a;
+    f : Lean_value.erased -> 'a;
   } [@@unboxed]
-  val action : unit -> Lean_types.Nat.t
+  val action : Lean_value.token -> Lean_types.Nat.t
   val action_of_any_est :
-    unit ->
+    Lean_value.erased ->
     Lean_types.Nat.t ->
     Lean_value.unchecked ->
     (Lean_types.Nat.t, string) result
   val action_of_any_state :
-    unit ->
+    Lean_value.erased ->
     Lean_types.Nat.t ->
     Lean_value.unchecked ->
     Lean_types.Nat.t
-  val action_of_eio : unit -> (Lean_types.Nat.t, string) result
-  val action_of_except : unit -> (string, Lean_types.Nat.t) Init__Prelude.except
+  val action_of_eio : Lean_value.token -> (Lean_types.Nat.t, string) result
+  val action_of_except :
+    Lean_value.token ->
+    (string, Lean_types.Nat.t) Init__Prelude.except
   val action_of_st : Lean_value.unchecked -> Lean_types.Nat.t
-  val after_token : unit -> Lean_types.Nat.t -> Lean_value.t
+  val after_token : Lean_value.erased -> Lean_types.Nat.t -> Lean_value.t
   val alone : Lean_value.unchecked -> Lean_types.Nat.t
-  val counter_elsewhere : unit -> Lean_value.t
+  val counter_elsewhere : Lean_value.token -> Lean_value.t
   val held : held -> Lean_types.Nat.t
   val in_array : Lean_value.t Lean_types.Array.t
   val in_except : Lean_value.unchecked -> Lean_types.Nat.t
   val in_option : Lean_value.unchecked option -> Lean_types.Nat.t
   val in_pair : Lean_value.unchecked * Lean_types.Nat.t -> Lean_types.Nat.t
-  val nested : unit -> Lean_value.t
+  val nested : Lean_value.token -> Lean_value.t
   val no_token : Lean_types.Nat.t -> Lean_value.t
   val only : Lean_types.Nat.t only -> Lean_types.Nat.t
   val other_state : Lean_value.unchecked -> Lean_types.Nat.t
-  val other_token : unit -> Lean_value.t
-  val polymorphic : unit -> Lean_value.unchecked -> unit -> Lean_value.t
+  val other_token : Lean_value.erased -> Lean_value.t
+  val polymorphic :
+    Lean_value.erased ->
+    Lean_value.unchecked ->
+    Lean_value.token ->
+    Lean_value.t
   val through_abbrev : Lean_value.unchecked -> Lean_types.Nat.t
-  val vcounter : unit -> unit -> Lean_value.t
+  val vcounter : Lean_value.token -> Lean_value.erased -> Lean_value.t
   val vlookup :
-    (unit -> Lean_types.Nat.t) Lean_value.unchecked_pure ->
+    (Lean_value.erased -> Lean_types.Nat.t) Lean_value.unchecked_pure ->
     string Lean_types.Array.t ->
-    unit ->
+    Lean_value.token ->
     string

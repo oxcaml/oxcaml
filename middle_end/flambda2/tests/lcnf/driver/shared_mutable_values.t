@@ -23,23 +23,26 @@ contains a type (Boxed).
   > END
   $ cat > sharedvalues_client.ml <<'END'
   > module S = Sharedvalues
+  > let erased = Lean_value.erased
   > let show (_, b) = Printf.sprintf "the second is %b" !b
   > let second (a, b) =
   >   a := 5;
   >   show (a, b)
   > let () =
   >   Lean_program.start ();
-  >   print_endline (second (S.share () (ref 0, ref false)));
-  >   print_endline (second (S.poly_apply () S.poly (ref 0, ref false)));
+  >   print_endline (second (S.share erased (ref 0, ref false)));
+  >   print_endline (second (S.poly_apply erased S.poly (ref 0, ref false)));
   >   let a = ref 0 in
-  >   let boxed = S.box () (a, ref false) (Lean_value.unchecked_pure show) in
+  >   let show = Lean_value.unchecked_pure show in
+  >   let boxed = S.box erased (a, ref false) show in
   >   let boxed = S.boxed_share boxed in
   >   a := 5;
   >   print_endline (S.boxed_show boxed);
-  >   let a, b = S.share () (Bytes.of_string "aaaa", Bytes.of_string "aaaa") in
+  >   let bytes () = Bytes.of_string "aaaa" in
+  >   let a, b = S.share erased (bytes (), bytes ()) in
   >   Bytes.set a 0 'z';
   >   Printf.printf "%s %s\n" (Bytes.to_string a) (Bytes.to_string b);
-  >   let a, b = S.share () ([| 1; 2 |], [| 1; 2 |]) in
+  >   let a, b = S.share erased ([| 1; 2 |], [| 1; 2 |]) in
   >   a.(0) <- 9;
   >   Printf.printf "%d %d\n" a.(0) b.(0)
   > END

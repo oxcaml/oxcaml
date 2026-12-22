@@ -133,6 +133,8 @@ the type of that field for the parameters given.
   > 
   > let show = Lean_types.Nat.to_string
   > 
+  > let erased = Lean_value.erased
+  > 
   > let one = V.single (nat 1)
   > END
   $ cat valueparams_values.ml - > valueparams_client.ml <<'END'
@@ -156,10 +158,10 @@ the type of that field for the parameters given.
   >   grep -o -e 'but an expression was expected of type' \
   >     -e 'Unbound record field' -e 'Unbound constructor' ill_typed.log
   > done <<'END'
-  > V.right_choice () () (nat 1)
+  > V.right_choice erased erased (nat 1)
   > show one
   > V.single_text "text"
-  > (V.wrapped_get () (V.wrapped (nat 1)) : string)
+  > (V.wrapped_get erased (V.wrapped (nat 1)) : string)
   > V.bounded.name
   > V.pool.tag
   > V.Node (nat 1, [])
@@ -167,13 +169,13 @@ the type of that field for the parameters given.
   > V.shelf.tag
   > { V.name = "first"; rank = nat 1 }
   > END
-  V.right_choice () () (nat 1): exit 2
+  V.right_choice erased erased (nat 1): exit 2
   but an expression was expected of type
   show one: exit 2
   but an expression was expected of type
   V.single_text "text": exit 2
   but an expression was expected of type
-  (V.wrapped_get () (V.wrapped (nat 1)) : string): exit 2
+  (V.wrapped_get erased (V.wrapped (nat 1)) : string): exit 2
   but an expression was expected of type
   V.bounded.name: exit 2
   Unbound record field

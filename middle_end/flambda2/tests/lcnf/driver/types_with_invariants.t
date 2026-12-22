@@ -97,6 +97,8 @@ constructors, also where a field has an abstract type.
   > 
   > let show = Lean_types.Nat.to_string
   > 
+  > let erased = Lean_value.erased
+  > 
   > let strings = Lean_types.Array.of_list ["a"]
   > END
   $ cat invariants_values.ml - > invariants_client.ml <<'END'
@@ -146,7 +148,7 @@ constructors, also where a field has an abstract type.
   > I.sealed_name (nat 7)
   > I.chain_weights (I.Link (I.Start, nat 7))
   > I.choose (nat 7) true
-  > I.counted_size () (Lean_value.unchecked_pure String.equal) ["a"; "b"]
+  > I.counted_size erased (Lean_value.unchecked_pure String.equal) ["a"; "b"]
   > I.named_pred { I.name = "zero"; item = nat 0 }
   > END
   I.positive_pred (nat 0): exit 2
@@ -165,7 +167,7 @@ constructors, also where a field has an abstract type.
   Unbound constructor
   I.choose (nat 7) true: exit 2
   but an expression was expected of type
-  I.counted_size () (Lean_value.unchecked_pure String.equal) ["a"; "b"]: exit 2
+  I.counted_size erased (Lean_value.unchecked_pure String.equal) ["a"; "b"]: exit 2
   but an expression was expected of type
   I.named_pred { I.name = "zero"; item = nat 0 }: exit 2
   but an expression was expected of type

@@ -4,10 +4,12 @@ code supplies, and that is not an action of IO, therefore has the type
 Lean_value.unchecked_pure, and OxCaml code names the conversion to pass
 one. Without it, an action of IO does not pass for a function, and neither
 does an OxCaml function with a counter, which made the Lean code read
-outside an array. An action that OxCaml code supplies and a function that
-Lean code supplies are OxCaml functions. A function that returns an action,
-such as Nat → IO Unit, is a pure function of the parameters before the
-token (see functions_that_return_actions.t). An action of ST for every
+outside an array. An action does not pass for a function of a Unit with
+the conversion either, since its token is not a unit. An action that
+OxCaml code supplies and a function that Lean code supplies are OxCaml
+functions. A function that returns an action, such as Nat → IO Unit, is a
+pure function of the parameters before the token (see
+functions_that_return_actions.t). An action of ST for every
 state is a pure function, since runST runs it as one. So is an action of ST
 for a state other than that of IO, which pure Lean code can run with a
 token of its own. It takes that token as a Lean_value.t (see
@@ -130,6 +132,8 @@ pure.
   >   nat (if !calls <= 3 then 0 else 1_000_000)
   > let st_counter i _ = counter i
   > let pure = Lean_value.unchecked_pure
+  > let token = Lean_value.token
+  > let erased = Lean_value.erased
   > END
   $ cat purefns_values.ml - > purefns_client.ml <<'END'
   > let () =
@@ -139,26 +143,26 @@ pure.
   >        (P.gather (pure (fun i -> nat (int i mod 4))) P.names (nat 6)));
   >   (match P.check (pure (fun () -> "1")) with
   >    | Some stable ->
-  >      P.upgrade ();
+  >      P.upgrade token;
   >      print_endline (P.version stable)
   >    | None -> print_endline "none");
-  >   print_endline (P.read_version ());
+  >   print_endline (P.read_version token);
   >   Printf.printf "%d\n" (int (P.adder (nat 1) (nat 2)));
   >   let double x = nat (2 * int x) in
   >   Printf.printf "%d\n"
   >     (int (P.compose (pure (P.adder (nat 1))) (pure double) (nat 5)));
   >   let seen = ref 0 in
-  >   let add n () =
+  >   let add n _ =
   >     seen := !seen + int n;
   >     Ok ()
   >   in
-  >   ok (P.each (pure add) (nat 4) ());
+  >   ok (P.each (pure add) (nat 4) token);
   >   Printf.printf "%d\n" !seen;
-  >   print_endline (P.run_twice (pure (fun () _ -> nat 1)) P.names);
+  >   print_endline (P.run_twice (pure (fun _ _ -> nat 1)) P.names);
   >   Printf.printf "%d\n"
   >     (int (P.with_adder (pure (fun add -> add (nat 41)))));
   >   Printf.printf "%d\n"
-  >     (int (ok (P.from_io (fun () -> Ok (pure (P.adder (nat 2)))) ())));
+  >     (int (ok (P.from_io (fun _ -> Ok (pure (P.adder (nat 2)))) token)));
   >   print_endline
   >     (String.concat ","
   >        (List.map
@@ -167,23 +171,23 @@ pure.
   >   Printf.printf "%s %d\n" P.handler.name (int (P.handler.run (nat 1)));
   >   Printf.printf "%d\n"
   >     (int (P.handler_apply (P.mk_handler (pure (fun x -> x)) "id") (nat 7)));
-  >   ok (P.hook_fire { P.act = add (nat 9); name = "hook" } ());
+  >   ok (P.hook_fire { P.act = add (nat 9); name = "hook" } token);
   >   Printf.printf "%d\n" !seen;
   >   Printf.printf "%d\n"
   >     (int (P.named_apply (Lean_value.unchecked P.named_fn) (nat 1)));
   >   print_endline
   >     (String.concat ","
   >        (P.gather_st (pure (fun i _ -> nat (int i mod 4))) P.names (nat 2)));
-  >   let slot = ok (P.mk_slot ()) in
+  >   let slot = ok (P.mk_slot token) in
   >   Printf.printf "%s %d\n" slot.name
-  >     (int (ok (P.slot_apply slot (nat 1) ())));
-  >   ignore (P.set_at () P.table.cells (nat 0) counter);
+  >     (int (ok (P.slot_apply slot (nat 1) token)));
+  >   ignore (P.set_at erased P.table.cells (nat 0) counter);
   >   Printf.printf "%d\n" (int (P.table_apply P.table (nat 1)));
   >   Printf.printf "%d\n"
-  >     (int (P.supply_first (P.io_supply (pure (fun i () -> i))) ()));
+  >     (int (P.supply_first (P.io_supply (pure (fun i _ -> i))) token));
   >   Printf.printf "%d\n"
-  >     (int (P.source_first (P.io_source (pure (fun i () -> i))) ()));
-  >   Printf.printf "%d\n" (int (P.use_writer P.writer ()))
+  >     (int (P.source_first (P.io_source (pure (fun i _ -> i))) token));
+  >   Printf.printf "%d\n" (int (P.use_writer P.writer token))
   > END
   $ ocamlopt_lean -O3 -I _lean -c Purefns.lean
   $ ocamlopt_lean -O3 -I _lean Purefns.cmx purefns_client.ml -o purefns.exe
@@ -220,36 +224,39 @@ pure.
   >     -e 'Unbound record field' ill_typed.log
   > done <<'END'
   > P.check P.read_version
+  > P.check (pure P.read_version)
   > P.gather counter P.names (nat 3)
   > P.compose (P.adder (nat 1)) (P.adder (nat 2))
-  > P.run_twice (fun () -> counter) P.names
+  > P.run_twice (fun _ -> counter) P.names
   > P.with_adder (fun add -> add (nat 1))
-  > P.from_io (fun () -> Ok (P.adder (nat 2)))
+  > P.from_io (fun _ -> Ok (P.adder (nat 2)))
   > P.apply_all P.fns (nat 1)
   > P.mk_handler counter "counter"
   > P.handler_apply { P.run = counter; name = "counter" } (nat 1)
   > P.named_apply { P.name = "counter"; item = counter } (nat 1)
   > P.named_apply P.named_fn (nat 1)
-  > P.set_ref () (ok (P.fn_ref ())) counter
+  > P.set_ref erased (ok (P.fn_ref token)) counter
   > P.gather_st st_counter P.names (nat 3)
   > P.gather_supply (P.io_supply (pure st_counter)) P.names (nat 3)
   > P.gather_source (P.io_source (pure st_counter)) P.names (nat 3)
-  > P.use_writer { P.write = (fun _ _ () -> ()) } ()
-  > P.set_ref () (ok (P.mk_slot ())).P.cell counter
-  > P.resolve () (P.mk_pending ()).P.promise counter ()
-  > { P.table with cells = P.set_at () P.table.cells (nat 0) counter }
+  > P.use_writer { P.write = (fun _ _ _ -> ()) } token
+  > P.set_ref erased (ok (P.mk_slot token)).P.cell counter
+  > P.resolve erased (P.mk_pending token).P.promise counter token
+  > { P.table with cells = P.set_at erased P.table.cells (nat 0) counter }
   > END
   P.check P.read_version: exit 2
+  but an expression was expected of type
+  P.check (pure P.read_version): exit 2
   but an expression was expected of type
   P.gather counter P.names (nat 3): exit 2
   but an expression was expected of type
   P.compose (P.adder (nat 1)) (P.adder (nat 2)): exit 2
   but an expression was expected of type
-  P.run_twice (fun () -> counter) P.names: exit 2
+  P.run_twice (fun _ -> counter) P.names: exit 2
   This expression should not be a function
   P.with_adder (fun add -> add (nat 1)): exit 2
   This expression should not be a function
-  P.from_io (fun () -> Ok (P.adder (nat 2))): exit 2
+  P.from_io (fun _ -> Ok (P.adder (nat 2))): exit 2
   but an expression was expected of type
   P.apply_all P.fns (nat 1): exit 2
   but an expression was expected of type
@@ -261,7 +268,7 @@ pure.
   but an expression was expected of type
   P.named_apply P.named_fn (nat 1): exit 2
   but an expression was expected of type
-  P.set_ref () (ok (P.fn_ref ())) counter: exit 2
+  P.set_ref erased (ok (P.fn_ref token)) counter: exit 2
   but an expression was expected of type
   P.gather_st st_counter P.names (nat 3): exit 2
   but an expression was expected of type
@@ -269,39 +276,48 @@ pure.
   but an expression was expected of type
   P.gather_source (P.io_source (pure st_counter)) P.names (nat 3): exit 2
   but an expression was expected of type
-  P.use_writer { P.write = (fun _ _ () -> ()) } (): exit 2
+  P.use_writer { P.write = (fun _ _ _ -> ()) } token: exit 2
   Unbound record field
-  P.set_ref () (ok (P.mk_slot ())).P.cell counter: exit 2
+  P.set_ref erased (ok (P.mk_slot token)).P.cell counter: exit 2
   but an expression was expected of type
-  P.resolve () (P.mk_pending ()).P.promise counter (): exit 2
+  P.resolve erased (P.mk_pending token).P.promise counter token: exit 2
   but an expression was expected of type
-  { P.table with cells = P.set_at () P.table.cells (nat 0) counter }: exit 2
+  { P.table with cells = P.set_at erased P.table.cells (nat 0) counter }: exit 2
   Cannot create values of the private type
   $ while IFS= read -r line; do
   >   grep -x -F -e "$line" _lean/Purefns.mli
   > done <<'END'
   > val check : (unit -> string) Lean_value.unchecked_pure -> stable option
-  > val read_version : unit -> string
+  > val read_version : Lean_value.token -> string
   > val adder : Lean_types.Nat.t -> Lean_types.Nat.t -> Lean_types.Nat.t
   > type handler = private {
   > val named_fn : Lean_value.t
-  > val supply_first : Lean_types.Real_world.t supply -> unit -> Lean_types.Nat.t
-  > val source_first : Lean_types.Real_world.t source -> unit -> Lean_types.Nat.t
   > val writer : Lean_types.Real_world.t writer
-  > val use_writer : Lean_types.Real_world.t writer -> unit -> Lean_types.Nat.t
   >   cell : Lean_value.t;
   >   promise : Lean_value.t;
   >   cells : (Lean_types.Nat.t -> Lean_types.Nat.t) Lean_types.Array.t;
   > END
   val check : (unit -> string) Lean_value.unchecked_pure -> stable option
-  val read_version : unit -> string
+  val read_version : Lean_value.token -> string
   val adder : Lean_types.Nat.t -> Lean_types.Nat.t -> Lean_types.Nat.t
   type handler = private {
   val named_fn : Lean_value.t
-  val supply_first : Lean_types.Real_world.t supply -> unit -> Lean_types.Nat.t
-  val source_first : Lean_types.Real_world.t source -> unit -> Lean_types.Nat.t
   val writer : Lean_types.Real_world.t writer
-  val use_writer : Lean_types.Real_world.t writer -> unit -> Lean_types.Nat.t
     cell : Lean_value.t;
     promise : Lean_value.t;
     cells : (Lean_types.Nat.t -> Lean_types.Nat.t) Lean_types.Array.t;
+  $ for use in supply_first source_first use_writer; do
+  >   grep -A 3 -x "val $use :" _lean/Purefns.mli
+  > done
+  val supply_first :
+    Lean_types.Real_world.t supply ->
+    Lean_value.token ->
+    Lean_types.Nat.t
+  val source_first :
+    Lean_types.Real_world.t source ->
+    Lean_value.token ->
+    Lean_types.Nat.t
+  val use_writer :
+    Lean_types.Real_world.t writer ->
+    Lean_value.token ->
+    Lean_types.Nat.t

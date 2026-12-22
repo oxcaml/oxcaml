@@ -16,8 +16,8 @@ even if it has a declaration that would be named main in OxCaml.
   $ cat > entry_client.ml <<END
   > let () =
   >   Lean_program.start ();
-  >   let first = Entry.main_Lean_Main () in
-  >   let second = Entry.main () in
+  >   let first = Entry.main_Lean_Main Lean_value.token in
+  >   let second = Entry.main Lean_value.token in
   >   match first, second with
   >   | Ok (), Ok () -> ()
   >   | (Ok () | Error _), (Ok () | Error _) -> exit 1

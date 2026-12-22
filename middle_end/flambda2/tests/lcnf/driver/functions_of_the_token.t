@@ -8,7 +8,9 @@ array. The function is now a pure function: a structure with such a field
 is private, and OxCaml code names the conversion to supply one, also to
 pass back the one that Lean code supplied. The function other returns the
 result of an action for another state, which is a Lean_value.t (see
-results_of_actions.t), so OxCaml code converts that result as well.
+results_of_actions.t), so OxCaml code converts that result as well. The
+token of such a function has the type Lean_value.erased. Only the token of
+an action has the type Lean_value.token.
 
   $ cat > Rawclock.lean <<'END'
   > structure Clock where
@@ -32,8 +34,9 @@ results_of_actions.t), so OxCaml code converts that result as well.
   $ cat > rawclock_values.ml <<'END'
   > module R = Rawclock
   > let nat = Lean_types.Nat.of_int
+  > let token = Lean_value.token
   > let calls = ref 0
-  > let now () =
+  > let now (_ : Lean_value.erased) =
   >   incr calls;
   >   nat (if !calls <= 1 then 0 else 1_000_000)
   > END
@@ -43,11 +46,11 @@ results_of_actions.t), so OxCaml code converts that result as well.
   > let show n = print_endline (Lean_types.Nat.to_string n)
   > let () =
   >   Lean_program.start ();
-  >   print_endline (R.lookup (pure R.zero) R.names ());
-  >   print_endline (R.lookup_with (pure (fun () -> nat 2)) R.names ());
-  >   show (R.zero ());
-  >   show (R.run_other (pure (fun () -> unchecked (R.other ()))) ());
-  >   show (R.next (nat 1) ())
+  >   print_endline (R.lookup (pure R.zero) R.names token);
+  >   print_endline (R.lookup_with (pure (fun _ -> nat 2)) R.names token);
+  >   show (R.zero Lean_value.erased);
+  >   show (R.run_other (pure (fun w -> unchecked (R.other w))) token);
+  >   show (R.next (nat 1) token)
   > END
   $ ocamlopt_lean -O3 -I _lean -c Rawclock.lean
   $ ocamlopt_lean -O3 -I _lean Rawclock.cmx rawclock_client.ml -o rawclock.exe
@@ -67,26 +70,28 @@ results_of_actions.t), so OxCaml code converts that result as well.
   >     -e 'but an expression was expected of type' ill_typed.log
   > done <<'END'
   > ignore ({ R.now } : R.clock)
-  > R.lookup now R.names ()
-  > R.lookup R.zero R.names ()
-  > R.lookup_with now R.names ()
-  > R.run_other now ()
+  > R.lookup now R.names token
+  > R.lookup R.zero R.names token
+  > R.lookup_with now R.names token
+  > R.run_other now token
   > END
   ignore ({ R.now } : R.clock): exit 2
   Cannot create values of the private type
-  R.lookup now R.names (): exit 2
+  R.lookup now R.names token: exit 2
   but an expression was expected of type
-  R.lookup R.zero R.names (): exit 2
+  R.lookup R.zero R.names token: exit 2
   but an expression was expected of type
-  R.lookup_with now R.names (): exit 2
+  R.lookup_with now R.names token: exit 2
   but an expression was expected of type
-  R.run_other now (): exit 2
+  R.run_other now token: exit 2
   but an expression was expected of type
   $ while IFS= read -r line; do
   >   grep -x -F -e "$line" _lean/Rawclock.mli
   > done <<'END'
   > type clock = private {
-  > val next : Lean_types.Nat.t -> unit -> Lean_types.Nat.t
+  >   now : Lean_value.erased -> Lean_types.Nat.t;
+  > val next : Lean_types.Nat.t -> Lean_value.token -> Lean_types.Nat.t
   > END
   type clock = private {
-  val next : Lean_types.Nat.t -> unit -> Lean_types.Nat.t
+    now : Lean_value.erased -> Lean_types.Nat.t;
+  val next : Lean_types.Nat.t -> Lean_value.token -> Lean_types.Nat.t

@@ -63,12 +63,12 @@ abstract where the application mentions one of its type parameters.
   >   grep -o -e 'but an expression was expected of type' \
   >     -e 'Cannot create values of the private type' ill_typed.log
   > done <<'END'
-  > F.slot_put () F.table.slot other
+  > F.slot_put Lean_value.erased F.table.slot other
   > F.evaluate F.table.slot
   > { F.table with title = "other" }
   > F.Full (F.table.slot, "other")
   > END
-  F.slot_put () F.table.slot other: exit 2
+  F.slot_put Lean_value.erased F.table.slot other: exit 2
   but an expression was expected of type
   F.evaluate F.table.slot: exit 2
   but an expression was expected of type

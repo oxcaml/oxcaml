@@ -63,14 +63,18 @@ declarations remain usable.
   > 
   > let nat = Lean_types.Nat.of_int
   > 
+  > let token = Lean_value.token
+  > 
+  > let erased = Lean_value.erased
+  > 
   > let found = T.find "b"
   > 
   > let cell =
-  >   match T.new_ref (nat 5) () with Ok r -> r | Error _ -> assert false
+  >   match T.new_ref (nat 5) token with Ok r -> r | Error _ -> assert false
   > 
-  > let read = T.read_ref () cell ()
+  > let read = T.read_ref erased cell token
   > 
-  > let first : string T.tagged = T.tagged () (nat 1)
+  > let first : string T.tagged = T.tagged erased (nat 1)
   > END
   $ cat typevars_values.ml - > typevars_client.ml <<'END'
   > 
@@ -86,8 +90,11 @@ declarations remain usable.
   >    | Error _ -> print_endline "error");
   >   print_endline
   >     (String.concat " "
-  >        (T.map_list () () (Lean_value.unchecked_pure show) [nat 6; nat 7]));
-  >   Printf.printf "%b\n" (T.tagged_same () first (T.tagged () (nat 1)))
+  >        (T.map_list erased erased
+  >           (Lean_value.unchecked_pure show)
+  >           [nat 6; nat 7]));
+  >   Printf.printf "%b\n"
+  >     (T.tagged_same erased first (T.tagged erased (nat 1)))
   > END
   $ ocamlopt_lean -O3 -I _lean -c Typevars.lean
   $ ocamlopt_lean -O3 -I _lean Typevars.cmx typevars_client.ml -o typevars.exe
@@ -104,22 +111,22 @@ declarations remain usable.
   > done <<'END'
   > (found : string option)
   > (read : (string, Init__System__IOError.io_error) result)
-  > (T.term_eval () T.term : string)
-  > (T.held_get () T.held : string option)
-  > T.tagged_same () first (T.tagged () (nat 1) : int T.tagged)
-  > T.lookup () () T.string_eq T.string_hash T.table "b"
+  > (T.term_eval erased T.term : string)
+  > (T.held_get erased T.held : string option)
+  > T.tagged_same erased first (T.tagged erased (nat 1) : int T.tagged)
+  > T.lookup erased erased T.string_eq T.string_hash T.table "b"
   > END
   (found : string option): exit 2
   but an expression was expected of type
   (read : (string, Init__System__IOError.io_error) result): exit 2
   but an expression was expected of type
-  (T.term_eval () T.term : string): exit 2
+  (T.term_eval erased T.term : string): exit 2
   but an expression was expected of type
-  (T.held_get () T.held : string option): exit 2
+  (T.held_get erased T.held : string option): exit 2
   but an expression was expected of type
-  T.tagged_same () first (T.tagged () (nat 1) : int T.tagged): exit 2
+  T.tagged_same erased first (T.tagged erased (nat 1) : int T.tagged): exit 2
   but an expression was expected of type
-  T.lookup () () T.string_eq T.string_hash T.table "b": exit 2
+  T.lookup erased erased T.string_eq T.string_hash T.table "b": exit 2
   but an expression was expected of type
   $ echo 'let _ = { Typevars.val_ = Typevars.held; count = 1 }' \
   >   > typevars_ill_typed.ml
