@@ -445,9 +445,9 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   a position, and is checked as any other. The rule and the reason are in
   `lean/tools/LcnfExport/CastExceptions.lean`.
 - **Casts that are accepted and correct.** A value that is cast to an
-  opaque type and cast back to its own type is unchanged. This is how the
-  state of an environment extension, a `Dynamic` and the method tables of
-  Lean's elaborator are stored. A cast between two types with the same
+  opaque type and cast back to its own type is unchanged. This is how a
+  `Dynamic`, the entries of an environment extension and the method tables
+  of Lean's elaborator are stored. A cast between two types with the same
   representation is the identity here as in Lean. `Array.map` and
   `Array.mapM` cast the elements of an array to `NonScalar`, so that Lean
   can store the results in the array of the arguments. Here an array is a
@@ -455,7 +455,7 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   updated in place (see `lean/runtime/lean_array.mli`), so these casts
   change nothing.
 - **The casts of Lean's libraries.** The libraries are checked when they
-  are compiled, and seven of their declarations contain a cast that the
+  are compiled, and 22 of their declarations contain a cast that the
   check rejects. They are listed, with the reason for each, in
   `lean/tools/LcnfExport/CastExceptions.lean`. A rejected cast in any other
   declaration of the libraries is an error when the library is made.
@@ -479,6 +479,21 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   - `Lake.Job.collectVector` casts a unit to the type of the results, and
     fills the vector of results with it. Every index is assigned before
     the vector is returned.
+  - Fifteen declarations store and read the state of an extension at one
+    of four types: `Lean.EnvExtensionState`,
+    `Lean.Elab.Command.LinterState`, `Lean.Meta.Sym.SymExtensionState` and
+    `Lean.Meta.Grind.SolverExtensionState`. Each type is a component of an
+    opaque constant that also has a default value, the unit, so the type
+    is not opaque for the check. The libraries take that default value
+    only where they have failed, after `panic!` or an access outside an
+    array, and Lean's own runtime reads the unit at the same type there.
+    Every other value of these types is stored by one of these
+    declarations, and read by another at the type of the state of the
+    extension that has the same index. A program that declares the type
+    of its states in this way, with
+    `opaque Spec : (α : Type) × Inhabited α`, is rejected where it casts
+    to or from the type `Spec.1`. It can declare
+    `opaque Spec : NonemptyType` instead: the type `Spec.type` is opaque.
   - `Lean.Runtime.rt`, in `Init.Data.Nat.BigRuntime`, casts between a
     `Nat` or an `Int` and the byte array of its digits. The module
     implements big numbers for Lean's own runtime, and would read a big

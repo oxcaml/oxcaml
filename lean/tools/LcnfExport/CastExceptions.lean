@@ -95,7 +95,77 @@ def harmlessCasts : List (Name × Name) :=
    -- `collectVector` returns a job whose vector contains the result of a
    -- job at every index. The vectors that still contain a unit belong to
    -- jobs that `collectVector` does not return.
-   (`Lake.Build.Job.Monad, `Lake.Job.collectVector)]
+   (`Lake.Build.Job.Monad, `Lake.Job.collectVector),
+   -- The entries that follow cast to or from one of four types that hold
+   -- the state of an extension of any type: `EnvExtensionState`,
+   -- `Command.LinterState`, `Sym.SymExtensionState` and
+   -- `Grind.SolverExtensionState`. Each is a component of an opaque
+   -- constant, as an opaque type is, but the constant also has a default
+   -- value of the type, the unit, which is compiled. Lean code can
+   -- therefore build a value of the type without a cast, and the check
+   -- does not treat the type as opaque (see `opaque?` in Casts.lean).
+   -- The libraries take that default value only where they have failed:
+   -- as the result of `panic!`, or of an access outside an array
+   -- (`a[i]!`). Lean's own runtime reads the unit at the same type there.
+   -- Every other value of these types is the state of an extension. It
+   -- is stored by one of these casts, and read by another at the type of
+   -- the state of the extension that has the same index.
+   --
+   -- From the state `σ` of an extension to `EnvExtensionState`. The
+   -- state is stored at the index of the extension.
+   (`Lean.Environment, `Lean.EnvExtension.setStateImpl),
+   -- From `EnvExtensionState` to `σ`. The state is read at the index of
+   -- the extension.
+   (`Lean.Environment, `Lean.EnvExtension.getStateImpl),
+   -- Both casts, around the function that modifies the state at the
+   -- index of the extension.
+   (`Lean.Environment, `Lean.EnvExtension.modifyStateImpl),
+   -- From `EnvExtension σ` to `EnvExtension EnvExtensionState`. The
+   -- extension is stored in the table of the extensions. Its fields make
+   -- and replay states of type `σ`, which are stored at its index.
+   (`Lean.Environment, `Lean.registerEnvExtension),
+   -- From `PersistentEnvExtension α β σ` to the same type at the opaque
+   -- type of entries and at `EnvExtensionState`. The extension is stored
+   -- in the table of the persistent extensions. Its functions are
+   -- applied to the entries and to the state of the extension itself.
+   (`Lean.Environment, `Lean.registerPersistentEnvExtensionUnsafe),
+   -- The same cast for a `ScopedEnvExtension α β σ`, which is stored in
+   -- the table of the scoped extensions.
+   (`Lean.ScopedEnvExtension, `Lean.registerScopedEnvExtensionUnsafe),
+   -- From the state `σ` of a linter and from its result `τ` for the
+   -- start of a command to `LinterState`, and back. The functions of the
+   -- linter are stored in the table of the linters, and applied to the
+   -- states at the index of the linter.
+   (`Lean.Elab.Command, `Lean.Elab.Command.registerStatefulLinterImpl),
+   -- From `LinterState` to `σ`. The state is read at the index of the
+   -- linter.
+   (`Lean.Elab.Command, `Lean.Elab.Command.StatefulLinter.prevStateImpl),
+   -- From `LinterState` to `τ`. The result for the start of the command
+   -- is read at the index of the linter.
+   (`Lean.Elab.Command, `Lean.Elab.Command.StatefulLinter.preStateImpl),
+   -- From `SymExtension σ` to `SymExtension SymExtensionState`. The
+   -- extension is stored in the table of the extensions. Its field
+   -- makes a state of type `σ`, which is stored at its index.
+   (`Lean.Meta.Sym.SymM, `Lean.Meta.Sym.registerSymExtension),
+   -- From `SymExtensionState` to `σ`. The state is read at the index of
+   -- the extension.
+   (`Lean.Meta.Sym.SymM, `Lean.Meta.Sym.SymExtension.getStateCoreImpl),
+   -- Both casts, around the function that modifies the state at the
+   -- index of the extension.
+   (`Lean.Meta.Sym.SymM, `Lean.Meta.Sym.SymExtension.modifyStateImpl),
+   -- From `SolverExtension σ` to
+   -- `SolverExtension SolverExtensionState`. The extension is stored in
+   -- the table of the extensions. Its fields make and use states of type
+   -- `σ`, which are stored at its index.
+   (`Lean.Meta.Tactic.Grind.Types, `Lean.Meta.Grind.registerSolverExtension),
+   -- From `SolverExtensionState` to `σ`. The state is read at the index
+   -- of the extension.
+   (`Lean.Meta.Tactic.Grind.Types,
+    `Lean.Meta.Grind.SolverExtension.getStateCoreImpl),
+   -- Both casts, around the function that modifies the state at the
+   -- index of the extension.
+   (`Lean.Meta.Tactic.Grind.Types,
+    `Lean.Meta.Grind.SolverExtension.modifyStateImpl)]
 
 /-- The declarations whose cast is wrong in this backend. The module of an
 entry is not compiled: its unit contains no code, and a declaration of
