@@ -670,8 +670,11 @@ def isOutOfIO (type : Expr) : MetaM Bool := do
   | _ => return false
 
 /-- The state of a token of `ST` or `EST`, if `type` is the type of such a
-token. -/
+token. A proposition is not the type of a token, and is not reduced: `toTy`
+does not reduce the statement of a proof either, which can need a long
+computation. -/
 def stateOfToken? (type : Expr) : MetaM (Option Expr) := do
+  if ← Meta.isProp type then return none
   match ← whnfEta type with
   | .proj ``Subtype 0 (.app (.const ``ST.Internal.Void.nonemptyType _) σ) =>
     return some σ
