@@ -1189,9 +1189,17 @@ stacks (see `-no-lean-task-fibers` in "Options").
   it, whatever runtime the link finds. Without the record, it is recognised
   by the interface `Lean_from_lcnf` of a Lean runtime that it imports: the
   installed runtime, the archive `lean_runtime.cmxa` of the load path, or
-  one given under that name. A unit of an archive is recognised in this
-  second way only. An archive of a project with units named
+  a runtime that the command gives. A given runtime is an archive of that
+  name, or one that contains the units `Lean_from_lcnf`, `Lean_runtime`
+  and `Lean_program`. A unit of an archive is recognised in this second
+  way only. An archive of a project with units named
   `Lean_runtime` or `Lean_from_lcnf` does not make its clients Lean units.
+  A file that imports `Lean_from_lcnf` and is recognised in neither way
+  is a unit of such a project, and the link is then given the project's
+  `Lean_from_lcnf`, with the interface that the file imports. If no file
+  of the link defines that unit with that interface, the link fails: the
+  file was compiled from Lean, and its record and its runtime are both
+  missing.
 - Each unit compiled from Lean must have been compiled with the runtime of
   the link. This is the runtime that the command gives or, if it gives
   none, the archive `lean_runtime.cmxa` that the load path has. The link

@@ -50,6 +50,7 @@ type error =
   | Two_compilations of { file : string; other_file : string; unit : string }
   | No_compilation of { file : string; record : string; unit : string }
   | No_runtime of string
+  | Unknown_lean_unit of string
   | Other_runtime of { file : string; runtime : string }
 
 exception Error of error

@@ -6460,8 +6460,9 @@ check_lookalike_units() {
 # runtime's. Without the given runtime, the driver would add that archive,
 # and the link fails: the archive is not a Lean runtime, or is an archive of
 # a project that has a module named Lean_from_lcnf. The link also fails if
-# the compiler's installation has no Lean runtime. A unit compiled from Lean
-# is never linked as an OxCaml unit, without its main.
+# the compiler's installation has no Lean runtime, also for a unit whose
+# record is missing as well. A unit compiled from Lean is never linked as an
+# OxCaml unit, without its main.
 check_runtime_of_link() {
   local where search entry
   where=$("${ocamlopt[0]}" -where)
@@ -6495,6 +6496,19 @@ check_runtime_of_link() {
   fails_with "the link has no Lean runtime" \
     env OCAMLLIB="$PWD/rtlink/lib" "${ocamlopt[@]}" "${flags[@]}" \
       Rtlink.cmx -o rtlink.exe
+  # The files of the unit without its record, which is in the Lean
+  # directory, linked where there is no Lean runtime either.
+  mkdir -p rtlink/moved
+  cp Rtlink.cmx Rtlink.cmi Rtlink.o rtlink/moved
+  fails_with "finds neither the record of the unit nor the Lean runtime" \
+    "${in_dir[@]}" rtlink/moved env OCAMLLIB="$PWD/rtlink/lib" \
+      "${ocamlopt[@]}" -lean "$lean" Rtlink.cmx -o moved.exe
+  # The same with the runtime given under another name: the unit is
+  # recognised, and its record is required.
+  fails_with "Rtlink.lean-user, the record of how it was compiled, is" \
+    "${in_dir[@]}" rtlink/moved env OCAMLLIB="$PWD/rtlink/lib" \
+      "${ocamlopt[@]}" -lean "$lean" unix.cmxa ../renamed.cmxa Rtlink.cmx \
+      -o moved.exe
 }
 
 # A link without any unit compiled from Lean does not depend on the Lean
