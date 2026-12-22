@@ -664,7 +664,8 @@ def checkIndexTypes (verbose : Bool) : ExportM Bool := do
         if outcome matches some (.rerun ..) then
           reruns := reruns + 1
           IO.println s!"{modName}: {d.name}: exported from the rerun, \
-            since Lean's code takes the index of two types at one call"
+            since Lean's code, or a lifted function that it shares with \
+            another declaration, takes the index of two types at one call"
         if verbose then IO.println s!"{modName}: {d.name}: {types}"
       | some .unused => pure ()
       | some (.refused cause) =>

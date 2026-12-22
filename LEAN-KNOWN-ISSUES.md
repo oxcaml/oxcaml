@@ -549,6 +549,17 @@ Design:
     Lean's: the functions lifted out of it have other names, and a
     computation that refers to one of them is not moved into a closed
     term.
+    This can spread to a declaration in which nothing is merged. Lean
+    uses the function that it lifted out of the first declaration for a
+    later declaration that has a lambda with the same compiled code. The
+    exporter gives that function the types of the first of the lambdas
+    that Lean merged. A later declaration whose lambda takes the index of
+    the type of another one is exported from the rerun too, and a
+    constant computation of it that refers to its lambda runs at each
+    call. The first declaration that is exported from Lean's code and
+    calls the function could give it its types instead. That was not
+    done: Lean inlines a small lifted function, so a rerun must then be
+    shown never to have read the types that are replaced.
     Such a declaration is rejected in the cases that the user guide
     lists: Lean removed a parameter that only the separate code uses, the
     separate code would make a call that Lean removed, or Lean moved the

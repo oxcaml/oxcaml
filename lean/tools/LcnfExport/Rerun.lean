@@ -186,10 +186,14 @@ declarations that it compiles later. Whether the function is exported is
 therefore decided when every group of the module has been rerun (see
 `rerunModule`). A declaration of a later group that calls it is reproduced
 if its rerun gives the function the types that the function has, and the
-function is then exported. A closed term that Lean moved out of a
-declaration that is exported from the rerun, or out of such a function, is
-exported only if the code that is exported has its computation
-(`unusedClosedTerms` in ExportModule.lean).
+function is then exported. The function has the types of the function of
+the rerun that has its name, which is the first of those that Lean merged.
+A later declaration that needs the types of another one is not reproduced.
+It is exported from the rerun in its turn, although nothing is merged in
+it. A closed term that Lean moved out of a declaration that is exported
+from the rerun, or out of such a function, is exported only if the code
+that is exported has its computation (`unusedClosedTerms` in
+ExportModule.lean).
 
 A later rerun sees a declaration that is exported from the rerun without its
 code, as it sees a rejected one (`viewOf`). A stored declaration into which
