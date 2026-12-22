@@ -485,6 +485,12 @@ module Expr : sig
         }
         (** A new array, made of the first [split] elements of [array] and of
             the others. [length] is that of [array]. *)
+    | Stack of t
+        (** Allocates on the stack a record, a constructor with arguments or an
+            array literal. The value is local. *)
+    | Nontail of t
+        (** A function call that is not a tail call, as it must be if an
+            argument is local. *)
 
   and atomic_op =
     | Atomic_get
@@ -619,8 +625,11 @@ module Function : sig
       body : Statement.t;
       return_ty : Ty.t;
       result : Expr.t;
-      raises : Exn.t list
+      raises : Exn.t list;
           (** Exceptions that may escape a call. Callers must catch them. *)
+      local_params : Name.t list;
+      returns_local : bool
+          (** Whether [result] is allocated on the stack of the caller. *)
     }
 
   val to_code : t -> Parsetree.structure_item

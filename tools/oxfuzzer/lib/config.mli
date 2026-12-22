@@ -88,6 +88,8 @@ val max_polymorphic_comparison_count : int
 
 val max_array_copy_count : int
 
+val max_stack_data_count : int
+
 val max_probability : int
 
 (* Probabilities out of [max_probability]. *)
@@ -171,6 +173,12 @@ val small_atomic_operand_probability : int
 
 val product_array_probability : int
 
+val local_param_probability : int
+
+val local_argument_probability : int
+
+val local_field_probability : int
+
 type assertion_mode =
   | Disabled
   | Unreachable_only
@@ -220,7 +228,8 @@ module Swarm : sig
       atomics : bool;
       polymorphic_comparisons : bool;
       array_operations : bool;
-      unboxed_product_arrays : bool
+      unboxed_product_arrays : bool;
+      stack_data : bool
     }
 
   val create : Random.State.t -> t
