@@ -47,6 +47,12 @@ val type_toplevel_phrase:
   Env.t -> Types.signature -> Parsetree.structure ->
   Typedtree.structure * Types.signature * Signature_names.t * Shape.t *
   Env.t
+
+(** [laws_of_toplevel_phrase env sg str] checks that the laws of the toplevel
+    phrase [str] with the signature [sg], typed in the environment [env], can
+    be tested, and returns them. *)
+val laws_of_toplevel_phrase:
+  Env.t -> Types.signature -> Typedtree.structure -> Laws_data.t
 val type_implementation:
   Unit_info.t -> Compilation_unit.t -> Env.t ->
   Parsetree.structure -> Typedtree.implementation

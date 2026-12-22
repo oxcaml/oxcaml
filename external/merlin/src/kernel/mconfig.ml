@@ -526,6 +526,7 @@ let ocaml_ignored_flags =
     "-dflambda-verbose";
     "-dinstr";
     "-dlambda";
+    "-dlaws";
     "-dblambda";
     "-dlinear";
     "-dmatchcomp";

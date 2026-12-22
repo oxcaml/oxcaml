@@ -467,6 +467,8 @@ let attrs s x =
       else x
   | No_action -> x
 
+let value_path s path = Values.path ~modules:s.modules s.values path
+
 let module_path s path = module_path s.modules path
 
 let modtype_path s path =
