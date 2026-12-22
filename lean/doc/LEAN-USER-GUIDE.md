@@ -478,6 +478,13 @@ otherwise run in fibers, a waiting worker still runs a queued task in a
 fiber once the pool cannot grow (see "Tasks" in
 `LEAN-SEMANTIC-DIFFERENCES.md`).
 
+OxCaml's modes do not check this obligation. A `portable` function may
+lock a `Mutex`, call `Thread.self` and read thread-local state, and every
+function of a generated interface is `unyielding` for the type checker
+although a call of it can suspend the caller. The functions of a
+generated interface are not `portable`, and must not be declared so while
+tasks run in fibers.
+
 ## Options
 
 | Option | Meaning |
