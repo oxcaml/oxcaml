@@ -266,10 +266,13 @@ tell which type is meant. The declaration `main` is always `main`.
 
 A name that is a keyword of OxCaml is followed by an underscore: `open`
 is `open_`. So is the name of a type that would be the name of a
-predefined type of OxCaml: the type `Option` of a module of yours is
-`option_`, and `Expr` is `expr_`. The compiler takes the keywords from its
-own lexer and the predefined types from its own initial environment,
-whatever `-keywords` and the language extensions of the command are.
+predefined type of OxCaml: the type `Box` of a module of yours is `box_`,
+and `Expr` is `expr_`. A second underscore follows where the name with one
+underscore is itself a keyword: the type `Addr` is `addr__`, because `addr`
+is a predefined type and `addr_` is a keyword. The compiler takes the
+keywords from its own lexer and the predefined types from its own initial
+environment, whatever `-keywords` and the language extensions of the
+command are.
 
 **What OxCaml code may build.** Compiled Lean code relies on what Lean's
 type checker has established about the values that it receives: that an
