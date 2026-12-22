@@ -1,0 +1,5 @@
+File "sig_payload.ml", line 1, characters 8-29:
+1 | include [%intf: type t = int]
+            ^^^^^^^^^^^^^^^^^^^^^
+Error: [%intf: ...] takes a structure, not a signature:
+       its definitions replace the interface's. Write [%intf type t = ...].

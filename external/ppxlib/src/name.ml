@@ -153,6 +153,7 @@ module Allowlisted = struct
       ; "ocaml.call_pos"
       ; "ocaml.atomic.loc"
       ; "ocaml.eval"
+      ; "ocaml.intf"
       ]
 
   let is_allowlisted ~kind name =

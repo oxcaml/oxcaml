@@ -1,0 +1,6 @@
+File "value_hint.ml", line 2, characters 8-9:
+2 | let z = y
+            ^
+Error: Unbound value y
+Hint: y is declared in value_hint.mli, but [%intf] does not include values:
+define it in this file.

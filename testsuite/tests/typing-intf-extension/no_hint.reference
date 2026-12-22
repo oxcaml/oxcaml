@@ -1,0 +1,4 @@
+File "no_hint.ml", line 2, characters 8-9:
+2 | let z = y
+            ^
+Error: Unbound value y
