@@ -6074,6 +6074,74 @@ END
     "${ocamlopt[@]}" "${flags[@]}" -c Createdc.lean
 }
 
+# A declaration is exported from the rerun of Lean's mono passes only if the
+# code of the rerun is the stored code with more matches (refines in
+# lean/tools/LcnfExport/Rerun.lean). The check gives that comparison three
+# pairs of declarations, since no program is known for which Lean produces
+# the first two. In the first, the two alternatives of an added match use
+# the parameters of a join point in two different orders. In the second, a
+# join point of the rerun is entered with an argument that the stored code
+# does not have. Neither is a refinement. The third is the second with the
+# same argument at every jump, and is one.
+check_refinement_at_join_points() {
+  echo 'def refineProbe : Nat := 1' > Refineprobe.lean
+  # This compiles the modules of the exporter into the Lean directory.
+  compile -c Refineprobe.lean
+  cat > Refines.lean <<'END'
+import LcnfExport.Rerun
+open Lean Compiler LCNF LcnfExport.Rerun
+
+def v (n : Name) : FVarId := ⟨n⟩
+def boolean := mkConst ``Bool
+def nat := mkConst ``Nat
+def opt := mkApp (mkConst ``Option) nat
+def p (n : Name) (t : Expr := nat) : Param .pure := ⟨v n, n, t, false⟩
+def arr (a b : Expr) : Expr := .forallE .anonymous a b .default
+def ifTest (k l : Code .pure) : Code .pure :=
+  .cases ⟨``Bool, nat, v `test,
+    #[.alt ``Bool.false #[] k, .alt ``Bool.true #[] l]⟩
+def sub (z a c : Name) : Code .pure :=
+  .let ⟨v z, z, nat, .const ``Nat.sub [] #[.fvar (v a), .fvar (v c)]⟩
+    (.return (v z))
+def decl (name : Name) (type : Expr) (params : Array (Param .pure))
+    (c : Code .pure) : Decl .pure :=
+  { name, levelParams := [], type, params, inlineAttr? := none,
+    value := .code c }
+
+def swapped (rerun : Bool) : Decl .pure :=
+  let body : Code .pure :=
+    if rerun then ifTest (sub `a `left `right) (sub `b `right `left)
+    else sub `c `left `right
+  let jump : Code .pure :=
+    if rerun then .jmp (v `j) #[.fvar (v `x), .fvar (v `y)]
+    else .jmp (v `j) #[.fvar (v `y), .fvar (v `x)]
+  let j : FunDecl .pure :=
+    ⟨v `j, `j, #[p `left, p `right], arr nat (arr nat nat), body⟩
+  decl `swapped (arr boolean (arr nat (arr nat nat)))
+    #[p `test boolean, p `x, p `y] (.jp j jump)
+
+def entered (other : Name) (rerun : Bool) : Decl .pure :=
+  let jump (n : Name) : Code .pure := .jmp (v `j) #[.fvar (v n)]
+  let stored := ifTest (sub `a `x `k) (sub `b `x `k)
+  let j : FunDecl .pure := ⟨v `j, `j, #[p `n], arr nat nat, sub `c `n `k⟩
+  let added : Code .pure := .jp j <| .cases ⟨``Option, nat, v `o, #[
+    .alt ``Option.none #[] (ifTest (jump `x) (jump `x)),
+    .alt ``Option.some #[p `field] (ifTest (jump `x) (jump other))]⟩
+  decl `entered (arr boolean (arr nat (arr nat (arr opt nat))))
+    #[p `test boolean, p `x, p `k, p `o opt] (if rerun then added else stored)
+
+def main : IO UInt32 := do
+  let refined (f : Bool → Decl .pure) : Bool :=
+    (refines {} {} (f true) (f false) #[]).isSome
+  let results := [refined swapped, refined (entered `field),
+    refined (entered `x)]
+  IO.println s!"refinements: {results}"
+  return if results == [false, false, true] then 0 else 1
+END
+  succeeds_with "refinements: [false, false, true]" \
+    env LEAN_PATH=../_lean "$lean" --run Refines.lean
+}
+
 # The constructor index of a value of a type without constructors is exported
 # as a match without alternatives (see ctorIndex in
 # lean/tools/LcnfExport/ToSexp.lean). No value has the type, and the code
@@ -7511,6 +7579,7 @@ checks=(
   untyped_ctoridx_position index_types_of_libraries index_types_in_modules
   index_of_empty_type index_names_in_module index_types_of_main
   default_only_match names_of_created_declarations
+  refinement_at_join_points
   type_variables distinct_names
   reserved_names
   primitives_of_earlier_files main_not_last value_parameters

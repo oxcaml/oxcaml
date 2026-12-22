@@ -171,7 +171,8 @@ compared without their macro scopes. The choice of the name only avoids a
 clash. The export fails wherever a declaration that it creates has the name
 of a declaration that exists or that it created before, and wherever its
 code refers to a boxed version under a name that another declaration has
-(see `exportModule`). Only the declaration out of which it was lifted refers to it.
+(see `exportModule`). Only the declaration out of which it was lifted refers
+to it.
 
 A stored function that Lean lifted, and that no reproduced declaration
 calls, is not exported (`Tracked.unused`), even where the rerun lifted a
@@ -564,13 +565,27 @@ partial def matchCode (a b : Code .pure) : MatchM Bool := do
   | .jmp j as, b =>
     if let some d := (← get).inlined[j]? then
       -- The stored code has the code of the join point in place of the
-      -- jump. Each parameter stands for the argument of this jump.
+      -- jump. Each parameter stands for the argument of this jump, and for
+      -- nothing if the argument is not a variable of the stored code: a
+      -- use of the parameter then matches nothing. The parameters stand for
+      -- these arguments at this jump only.
       if as.size != d.params.size then return false
       for p in d.params, a in as do
-        if let .fvar x := a then
-          if let some y := (← get).vars[x]? then
-            modify fun s => { s with vars := s.vars.insert p.fvarId y }
-      return ← matchCode d.value b
+        let vars := (← get).vars
+        let counterpart :=
+          match a with
+          | .fvar x => vars[x]?
+          | _ => none
+        modify fun s =>
+          { s with
+            vars :=
+              match counterpart with
+              | some y => s.vars.insert p.fvarId y
+              | none => s.vars.erase p.fvarId }
+      let same ← matchCode d.value b
+      modify fun s =>
+        { s with vars := d.params.foldl (·.erase ·.fvarId) s.vars }
+      return same
     let .jmp j' as' := b | return false
     if !(← matchVar j j') then return false
     let some (ps, qs) := (← get).joins[j]? | return false
@@ -614,10 +629,25 @@ partial def matchCode (a b : Code .pure) : MatchM Bool := do
       -- The stored code does not match on this variable. Each alternative
       -- must be the stored code, compared from the same state. A variable
       -- that an alternative binds corresponds to no stored variable, so the
-      -- alternative can only match on it again.
+      -- alternative can only match on it again. The comparison of an
+      -- alternative may settle which parameter of an enclosing join point
+      -- of the stored code a parameter of the rerun is. The next
+      -- alternatives are compared with that choice, so that they cannot
+      -- make another one.
+      let mut current := state
       for alt in cs.alts do
-        set { state with lifted := (← get).lifted }
+        set { current with lifted := (← get).lifted }
         if !(← matchCode alt.getCode b) then return false
+        let after ← get
+        for (x, _) in state.free.toList do
+          if let some y := after.vars[x]? then
+            current :=
+              { current with
+                vars := current.vars.insert x y
+                taken := current.taken.insert y
+                free := current.free.erase x
+                freeStored := current.freeStored.erase y }
+      set { current with lifted := (← get).lifted }
       return true
     let .cases cs' := b | return false
     if cs.typeName != cs'.typeName || cs.resultType != cs'.resultType
@@ -1182,6 +1212,12 @@ the join point in place of each jump. The functions that the rerun lifted
 for `r`, given by `lifted`, are compared in the same way with the stored
 functions that `s` calls at the same places. Returns `seen` with the pairs
 of functions compared.
+
+The variables of `r` correspond to those of `s` throughout. A parameter of a
+join point that both have is the same parameter of the stored join point in
+every alternative of an added match. A parameter of a join point that only
+`r` has stands, at each jump, for the argument of that jump, and matches
+nothing if that argument is not a variable of `s`.
 
 Lean merges two alternatives whose code is the same, and then removes the
 code that computed the value matched on, if nothing else uses it. The rerun
