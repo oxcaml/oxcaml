@@ -157,6 +157,12 @@ val ext_deps : string
 (** The extension of the dependencies that the exporter writes for a unit (see
     {!dependencies}). *)
 
+val ext_loaded : string
+(** The extension of the file in which the exporter lists, for a module compiled
+    with [-lean-library], the user's modules that Lean loaded for it (see
+    [exportOnly] in LcnfExport/ImportClosure.lean). The file is written in the
+    temporary directory of the command. *)
+
 val ext_main : string
 (** The extension of the file in which the exporter describes how to run the
     [main] of a unit (see {!read_main}). *)
@@ -281,17 +287,22 @@ val check_imported_units :
   obj_ext:string ->
   shown:(string -> string) ->
   stamps:stamps ->
+  loaded:string list ->
   string ->
   (string * string) list * (string * string) list
 (** [check_imported_units ~file ~search ~is_library ~obj_ext ~shown ~stamps
-     unit] checks the units of the user's modules on which [unit], compiled from
-    [file], depends directly or through other units. For each of them, the files
-    that Lean, the driver and OxCaml read must be the files of the record in its
-    [.lean-deps] file (see {!record_files}). These are the files of the module
-    in the directory of [search] where Lean finds the module, the [.lcnf] file
-    found as for {!dependencies}, and the [.cmi] and [.cmx] files that the load
-    path gives, if any. The function fails if a file is not the recorded one, or
-    if the [.lean-deps] file has no record.
+     ~loaded unit] checks the units of the user's modules on which [unit],
+    compiled from [file], depends directly or through other units, and the units
+    of the modules named [loaded]. These are the user's modules that Lean loaded
+    for the module of [unit], as the exporter lists them. Lean can inline all
+    the code of such a module that the unit uses, in which case no [.lean-deps]
+    file names the module. For each of these units, the files that Lean, the
+    driver and OxCaml read must be the files of the record in its [.lean-deps]
+    file (see {!record_files}). These are the files of the module in the
+    directory of [search] where Lean finds the module, the [.lcnf] file found as
+    for {!dependencies}, and the [.cmi] and [.cmx] files that the load path
+    gives, if any. The function fails if a file is not the recorded one, or if
+    the [.lean-deps] file has no record.
 
     A unit whose [.lean-deps] file is found in a directory for which
     [is_library] holds is a unit of Lean's libraries, and is not checked.

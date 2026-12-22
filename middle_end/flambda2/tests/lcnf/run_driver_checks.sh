@@ -2245,7 +2245,9 @@ END
 # replaced; and a .lean-deps file without the record. The units of the
 # library are not checked, also when the library is given with -I. The link
 # compares the compilation that a unit needs of another with the record of
-# the unit that it is given.
+# the unit that it is given. The check also covers a module that Lean
+# loaded and that no .lean-deps file names, because Lean inlined all of its
+# code that is used.
 check_files_of_imports() {
   local lflags=(-O3 -lean "$lean" -lean-library ../checks_lean_library)
   local report=(-lean-root src -o obj/models__Report.cmx
@@ -2321,6 +2323,45 @@ END
       opaque/models__Report.cmx -o opaque/kept.exe
   compile_in imports "${lflags[@]}" ${libs[@]+"${libs[@]}"} \
     opaque/models__Shape.cmx opaque/models__Report.cmx -o opaque/linked.exe
+  # Lean inlines all the code of Fast that Inl uses, so no .lean-deps file
+  # names Fast. Inl imports Fast through All. The directory of the output
+  # has an earlier compilation of Fast, which Lean reads, and the directory
+  # lib the current one, which OxCaml reads.
+  mkdir -p imports/inl/src imports/inl/obj imports/inl/lib
+  cat > imports/inl/src/Fast.lean <<END
+prelude
+import Init.Data.Repr
+@[inline] def fast (n : Nat) : Nat := n + 1
+@[noinline] def slow (n : Nat) : Nat := n + 1
+END
+  printf 'prelude\nimport Fast\n' > imports/inl/src/All.lean
+  printf '%s\n' prelude 'import All' 'import Init.Data.Repr' \
+    'def viaInline (n : Nat) : Nat := fast n' > imports/inl/src/Inl.lean
+  compile_in imports/inl -nocwd "${lflags[@]/..\//../../}" -o obj/fast.cmx \
+    -c src/Fast.lean
+  sed -i.orig 's/n + 1/n + 2/' imports/inl/src/Fast.lean
+  compile_in imports/inl -nocwd "${lflags[@]/..\//../../}" -o lib/fast.cmx \
+    -c src/Fast.lean
+  compile_in imports/inl -nocwd "${lflags[@]/..\//../../}" -o lib/all.cmx \
+    -c src/All.lean
+  fails_with "for the Lean unit Fast, OxCaml reads lib/fast.cmi, which is" \
+    "${in_dir[@]}" imports/inl "${ocamlopt[@]}" -nocwd \
+      "${lflags[@]/..\//../../}" -I lib -o obj/inl.cmx -c src/Inl.lean
+  # The files of the unit of the earlier compilation are removed, and its
+  # .olean file is left.
+  rm imports/inl/obj/fast.*
+  fails_with "for the Lean unit Fast, Lean reads obj/Fast.olean, which is" \
+    "${in_dir[@]}" imports/inl "${ocamlopt[@]}" -nocwd \
+      "${lflags[@]/..\//../../}" -I lib -o obj/inl.cmx -c src/Inl.lean
+  rm imports/inl/obj/Fast.olean
+  compile_in imports/inl -nocwd "${lflags[@]/..\//../../}" -I lib \
+    -o lib/inl.cmx -c src/Inl.lean
+  if grep -q Fast imports/inl/lib/inl.lean-deps \
+      || ! grep -q '^needs Fast ' imports/inl/lib/inl.lean-user; then
+    echo "  $check: Inl names Fast in $PWD/imports/inl/lib/inl.lean-deps," \
+      "or its record does not name the compilation of Fast"
+    return 1
+  fi
 }
 
 # The driver cannot prevent a command from writing the files of a module

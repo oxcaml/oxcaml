@@ -938,8 +938,9 @@ and `O` come after the directories of `-I`.
   directory.
 - A module that the file imports directly, or whose code it uses, must be
   compiled in exactly one of these directories, since Lean and OxCaml
-  could otherwise each read a different one. A module that is only
-  imported through others is not checked.
+  could otherwise each read a different one. For a module that is only
+  imported through others, the files that are read are compared with the
+  record of its compilation (see "The files of one compilation").
 - The name of a searched directory must not contain a colon.
 - The driver sets `LEAN_PATH` to these directories. A Lean package that
   is installed elsewhere can therefore be neither imported nor put in a
@@ -1006,8 +1007,9 @@ OxCaml finds. The command fails if one of them differs, with an error
 that names the unit, that file and the `U.lean-deps` file. It also fails
 if `U.lean-deps` has no digests: the compilation of the module did not
 finish, or was made by another version of the compiler. The modules
-checked are those that the `.lean-deps` files name, from that of the file
-onwards. The units of `L` are not checked.
+checked are the user modules that Lean loaded for the file, which are
+those that it imports directly or indirectly, and those that their
+`.lean-deps` files name. The units of `L` are not checked.
 
 A compilation also **fails** in these cases:
 
@@ -1138,8 +1140,8 @@ file compiled from Lean is missing, or does not contain the digests of
 the `.cmx` file and of the object file given. It also fails if one `.cmx`
 file given was compiled against another version of the unit of another,
 or if `prog` would be in `L`. With `-lean-library`, the record of a unit
-names the compilation of each user unit that the unit needs, by the digest
-of its `U.lean-deps` file. The link fails if a `.cmx` file that it is
+names the compilation of each user module that Lean loaded for the unit,
+by the digest of its `U.lean-deps` file. The link fails if a `.cmx` file that it is
 given comes from another compilation of that unit, also under `-opaque`,
 where the `.cmi` and `.cmx` files of two compilations can be equal. A
 command without `-c` that is given Lean files compiles them as above, then
@@ -1147,21 +1149,14 @@ links.
 
 **What is not checked.**
 
-- That the files of an imported module come from one compilation, where
-  no `.lean-deps` file names the module. This is the case when Lean
-  inlined all the code of the module that the file uses. Lean alone then
-  reads the module.
 - That OxCaml finds the `U.cmx` file of a module that the file needs. If
   it does not, the unit is compiled without that file, as an OxCaml unit
   is, and records nothing about it.
 - That the units of an archive are the files that the compilations
   wrote. No record is read for them, and only OxCaml's own consistency
   checks apply. In particular, the link does not compare a unit of an
-  archive with the compilation that another unit needs.
-- That a unit is linked with the version of an import against which it
-  was compiled, where Lean inlined all the code of the import that the
-  unit uses. The unit then records nothing about the import. The rule for
-  a module must therefore run again when a file of any module that it
+  archive with the compilation that another unit needs. The rule for a
+  module must therefore run again when a file of any module that it
   imports, directly or indirectly, changes.
 
 **Rules for Dune.** A Dune project with one module `Foo.lean`, which

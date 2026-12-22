@@ -480,9 +480,11 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
           Lean_records.digest (exported ^ Lean_records.ext_lcnf) );
       ]
   in
+  let loaded_file = exported ^ Lean_records.ext_loaded in
+  let loaded = Lean_command.read_made ~what:export_what loaded_file in
   let needed, inputs =
     Lean_records.check_imported_units ~file ~search ~is_library
-      ~obj_ext:compilers.obj_ext ~shown ~stamps unit
+      ~obj_ext:compilers.obj_ext ~shown ~stamps ~loaded unit
   in
   (* The record of the unit is written last. It identifies the compilation by
      the [.lean-deps] file, which must therefore have its record of files.

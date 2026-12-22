@@ -88,6 +88,7 @@ let is_hand_written file ~header =
 let ext_lcnf = ".lcnf"
 let ext_deps = ".lean-deps"
 let ext_main = ".lean-main"
+let ext_loaded = ".lean-loaded"
 let ext_record = ".lean-user"
 let ext_unit_record = ".lean-unit"
 let lean_from_lcnf = Compilation_unit.Name.of_string "Lean_from_lcnf"
@@ -422,8 +423,8 @@ let check_unchanged ~file ~shown inputs =
         raise (Error (Changed_during_command { file; changed = shown path })))
     inputs
 
-let check_imported_units ~file ~search ~is_library ~obj_ext ~shown ~stamps unit
-    =
+let check_imported_units ~file ~search ~is_library ~obj_ext ~shown ~stamps
+    ~loaded unit =
   Compmisc.init_path ();
   let seen = Hashtbl.create 16 in
   let checked = ref [] in
@@ -510,6 +511,10 @@ let check_imported_units ~file ~search ~is_library ~obj_ext ~shown ~stamps unit
           List.iter visit (module_names (Lean_paths.read_lines deps)))
   in
   List.iter visit (module_names (read_unit_file ~search unit ext_deps));
+  (* Lean can inline all the code of a module that the unit uses. No
+     [.lean-deps] file then names the module, although the unit contains
+     code of the [.olean] file that Lean read. *)
+  List.iter visit (module_names loaded);
   (List.rev !checked, !inputs)
 
 let clear_record file = Lean_paths.write_lines file []
