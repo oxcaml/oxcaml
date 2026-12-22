@@ -167,14 +167,15 @@ The functions that the rerun lifted out of these declarations are new. Each
 keeps the name that the rerun gave it, with a number added if that name is
 a prefix of a name in use: of a constant, or of a declaration or signature
 that Lean's compiler stored. The lowering derives the names of the boxed
-version and of the boxed constants of a function from its name, with the
-suffix before the macro scopes of a hygienic name, so the names are also
-compared without their macro scopes. The choice of the name only avoids a
-clash. The export fails wherever a declaration that it creates has the name
-of a declaration that exists or that it created before, and wherever its
-code refers to a boxed version under a name that another declaration has
-(see `exportModule`). Only the declaration out of which it was lifted refers
-to it.
+version and of the boxed constants of a function from its name. The suffix
+of a boxed constant (`_boxed_const_1`) comes before the macro scopes of a
+hygienic name, and the suffix of the boxed version (`_boxed`) after them, so
+the names are compared both as they are and without their macro scopes. The
+choice of the name only avoids a clash. The export fails wherever a
+declaration that it creates has the name of a declaration that exists or
+that it created before, and wherever its code refers to a boxed version
+under a name that another declaration has (see `exportModule`). Only the
+declaration out of which it was lifted refers to it.
 
 A stored function that Lean lifted, and that no reproduced declaration
 calls, is not exported (`Tracked.unused`), even where the rerun lifted a
@@ -1581,11 +1582,12 @@ def rerunModule (i : Nat) : M Unit := do
             -- use: of no constant, and of no declaration or signature that
             -- Lean's compiler stored for a module. The names that the
             -- lowering derives from it (`f._boxed`, `f._boxed_const_N`) are
-            -- then free as well. Lean puts such a suffix before the macro
-            -- scopes of a hygienic name, so the names are compared without
-            -- their macro scopes too. This only avoids the names: the
-            -- export fails if a declaration that it creates has the name
-            -- of another one (see `exportModule`).
+            -- then free as well. Lean puts the suffix `_boxed_const_N`
+            -- before the macro scopes of a hygienic name and the suffix
+            -- `_boxed` after them, so the names are compared both as they
+            -- are and without their macro scopes. This only avoids the
+            -- names: the export fails if a declaration that it creates has
+            -- the name of another one (see `exportModule`).
             let mut inUse : Array Name :=
               env.constants.fold (fun names n _ => names.push n) #[]
             for v in (← get).whole ++ (← get).exported do
