@@ -122,10 +122,6 @@ Lines 3-5, characters 6-3:
 4 |   type t : k addressable
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig type t : k addressable end
-       is not included in
-         sig type t : any non_null addressable end
        Type declarations do not match:
          type t : k addressable
        is not included in
@@ -163,10 +159,6 @@ Lines 3-5, characters 6-3:
 4 |   type t : k
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig type t : k end
-       is not included in
-         sig type t : k addressable end
        Type declarations do not match:
          type t : k
        is not included in
@@ -188,10 +180,6 @@ Lines 3-5, characters 6-3:
 4 |   type t : k addressable
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig type t : k addressable end
-       is not included in
-         sig type t : k end
        Type declarations do not match:
          type t : k addressable
        is not included in
@@ -271,14 +259,6 @@ Lines 1-7, characters 38-3:
 6 |   let mk () = assert false
 7 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig kind_ k = bits8 type t = int8# val mk : unit -> 'a end
-       is not included in
-         sig
-           kind_ k = bits8
-           type t : bits8 addressable
-           val mk : unit -> t
-         end
        Type declarations do not match:
          type t = int8#
        is not included in
@@ -362,8 +342,7 @@ module Bad = F (M1)
 Line 1, characters 13-19:
 1 | module Bad = F (M1)
                  ^^^^^^
-Error: Modules do not match: sig type t = F(M0).t end is not included in
-       Sk
+Error: Modules do not match: M1 is not included in Sk
      Type declarations do not match:
        type t = F(M0).t
      is not included in
@@ -438,10 +417,6 @@ Lines 3-5, characters 6-3:
 4 |   type t = #{ a : tk }
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig type t = #{ a : tk; } end
-       is not included in
-         sig type t : k end
        Type declarations do not match:
          type t = #{ a : tk; }
        is not included in
@@ -525,7 +500,7 @@ Line 1, characters 20-25:
 Error: This type "'a pi" should be an instance of type "('b : k addressable)"
        The kind of 'a pi is any mod everything mod dynamic with 'a
          because of the definition of pi at line 1, characters 0-38.
-       But the kind of 'a pi must be a subkind of k addressable
+       But the kind of 'a0 pi must be a subkind of k addressable
          because of the definition of req_ka at line 3, characters 0-32.
 |}]
 (* CR layouts: The error above reports the approximate kind of the declaration

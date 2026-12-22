@@ -137,9 +137,9 @@ Line 1, characters 12-13:
 Error: This pattern matches values of type "('a : k)"
        but a pattern was expected which matches values of type
          "('b : '_representable_layout_2)"
-       The layout of 'a is '_representable_layout_2
+       The layout of 'b is '_representable_layout_2
          because it's the type of a variable bound by a `let`.
-       But the layout of 'a must overlap with the abstract kind k
+       But the layout of 'b must overlap with the abstract kind k
          because of the annotation on the type variable 'a.
 |}]
 
@@ -374,10 +374,6 @@ Lines 3-5, characters 6-3:
 4 |   kind_ k = immediate
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig kind_ k = immediate end
-       is not included in
-         sig kind_ k = value end
        Kind declarations do not match:
          kind_ k = immediate
        is not included in
@@ -396,10 +392,6 @@ Lines 3-5, characters 6-3:
 4 |   kind_ k = value
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig kind_ k = value end
-       is not included in
-         sig kind_ k = immediate end
        Kind declarations do not match:
          kind_ k = value
        is not included in
@@ -418,10 +410,6 @@ Lines 3-5, characters 6-3:
 4 |   kind_ k
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig kind_ k end
-       is not included in
-         sig kind_ k = value end
        Kind declarations do not match:
          kind_ k
        is not included in
@@ -440,10 +428,6 @@ Lines 3-5, characters 6-3:
 4 |   kind_ k
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig kind_ k end
-       is not included in
-         sig kind_ k = any end
        Kind declarations do not match:
          kind_ k
        is not included in
@@ -997,10 +981,6 @@ Line 1, characters 38-42:
 1 | module M : sig kind_ k = F_M2.k end = F_M1
                                           ^^^^
 Error: Signature mismatch:
-       Modules do not match:
-         sig kind_ k = F(M1).k end
-       is not included in
-         sig kind_ k = F_M2.k end
        Kind declarations do not match:
          kind_ k = F(M1).k
        is not included in
@@ -1027,10 +1007,6 @@ Line 8, characters 36-38:
 8 | module M : sig kind_ k = M1.k end = M2
                                         ^^
 Error: Signature mismatch:
-       Modules do not match:
-         sig kind_ k = M2.k end
-       is not included in
-         sig kind_ k = M1.k end
        Kind declarations do not match:
          kind_ k = M2.k
        is not included in
@@ -1445,7 +1421,7 @@ Line 1, characters 19-29:
 Error: This type "'a with_k1" should be an instance of type "('b : k1)"
        The kind of 'a with_k1 is k1 with 'a
          because of the definition of with_k1 at line 1, characters 0-36.
-       But the kind of 'a with_k1 must be a subkind of k1
+       But the kind of 'a0 with_k1 must be a subkind of k1
          because of the definition of require_k1 at line 5, characters 0-25.
 |}]
 
@@ -1459,7 +1435,7 @@ Line 1, characters 27-37:
 Error: This type "'a with_k1" should be an instance of type "('b : k1)"
        The kind of 'a with_k1 is k1 with 'a
          because of the definition of with_k1 at line 1, characters 0-36.
-       But the kind of 'a with_k1 must be a subkind of k1
+       But the kind of 'a0 with_k1 must be a subkind of k1
          because of the definition of require_k1 at line 5, characters 0-25.
 |}]
 
@@ -1967,9 +1943,9 @@ Line 3, characters 18-47:
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "'a id option"
        but an expression was expected of type "'b id option"
-       The kind of 'a is any
+       The kind of 'b is any
          because of the annotation on the wildcard _ at line 1, characters 18-27.
-       But the kind of 'a must be a subkind of X.ka
+       But the kind of 'b must be a subkind of X.ka
          because of the annotation on the wildcard _ at line 3, characters 26-36.
        The kind constructor X.ka would escape its scope.
 |}]
@@ -2280,18 +2256,15 @@ Line 11, characters 48-49:
 11 | module Bad_widen (X : Portable_id) : Value_id = X
                                                      ^
 Error: Signature mismatch:
-       Modules do not match:
-         sig val id : ('a : value mod portable). 'a -> 'a end
-       is not included in
-         Value_id
-       Values do not match:
-         val id : ('a : value mod portable). 'a -> 'a
-       is not included in
-         val id : 'a -> 'a
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
-       The kind of 'a is value
+       Modules do not match: X is not included in Value_id
+       The value "id" does not match its expected declaration
+       The type
+         "('a : value mod portable). 'a -> ..."
+       is not compatible with the type
+         "'b -> ..."
+       The kind of 'b is value
          because of the definition of id at line 8, characters 2-33.
-       But the kind of 'a must be a subkind of value mod portable
+       But the kind of 'b must be a subkind of value mod portable
          because of the definition of id at line 4, characters 2-42.
 |}]
 

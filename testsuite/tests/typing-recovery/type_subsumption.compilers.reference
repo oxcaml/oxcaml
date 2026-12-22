@@ -5,15 +5,8 @@ File "type_subsumption.ml", lines 12-14, characters 6-3:
 13 |   let x = (false, "")
 14 | end
   Signature mismatch:
-  Modules do not match:
-    sig val x : bool * string end
-  is not included in
-    sig val x : bool * int end
-  Values do not match:
-    val x : bool * string
-  is not included in
-    val x : bool * int
-  The type bool * string is not compatible with the type bool * int
+  The value x does not match its expected declaration
+  The type ... * string is not compatible with the type ... * int
   Type string is not compatible with type int
   File "type_subsumption.ml", line 11, characters 2-20: Expected declaration
   File "type_subsumption.ml", line 13, characters 6-7: Actual declaration
@@ -22,15 +15,8 @@ File "type_subsumption.ml", lines 20-22, characters 6-3:
 21 |   let f x = x
 22 | end
   Signature mismatch:
-  Modules do not match:
-    sig val f : 'a -> 'a end
-  is not included in
-    sig val f : int -> float end
-  Values do not match:
-    val f : 'a -> 'a
-  is not included in
-    val f : int -> float
-  The type int -> int is not compatible with the type int -> float
+  The value f does not match its expected declaration
+  The type ... -> int is not compatible with the type ... -> float
   Type int is not compatible with type float
   File "type_subsumption.ml", line 19, characters 2-22: Expected declaration
   File "type_subsumption.ml", line 21, characters 6-7: Actual declaration
@@ -41,21 +27,12 @@ File "type_subsumption.ml", lines 29-33, characters 52-5:
 32 |     let f (module X : s) A = B
 33 |   end
   Signature mismatch:
-  Modules do not match:
-    sig module type s type t = B val f : (module s) -> t/2 -> t/1 end
-  is not included in
-    sig val f : (module s) -> t -> t end
-  Values do not match:
-    val f : (module s/1) -> t/2 -> t/1
-  is not included in
-    val f : (module s/2) -> t/2 -> t/2
-  The type (module s/1) -> t/2 -> t/1 is not compatible with the type
-    (module s/2) -> t/2 -> t/2
+  The value f does not match its expected declaration
+  The type
+    (module s/1) -> ...
+  is not compatible with the type
+    (module s/2) -> ...
   Modules do not match: s/1 is not included in s/2
-  File "type_subsumption.ml", line 31, characters 4-14:
-    Definition of type t/1
-  File "type_subsumption.ml", line 28, characters 2-12:
-    Definition of type t/2
   File "type_subsumption.ml", line 30, characters 4-17:
     Definition of module type s/1
   File "type_subsumption.ml", line 27, characters 2-15:
@@ -68,16 +45,11 @@ File "type_subsumption.ml", lines 40-43, characters 52-5:
 42 |     let f A _ = B
 43 |   end
   Signature mismatch:
-  Modules do not match:
-    sig type a = B val f : a/2 -> 'a -> a/1 end
-  is not included in
-    sig val f : a -> (module a) -> a end
-  Values do not match:
-    val f : a/2 -> 'a -> a/1
-  is not included in
-    val f : a/2 -> (module a) -> a/2
-  The type a/2 -> (module a) -> a/1 is not compatible with the type
-    a/2 -> (module a) -> a/2
+  The value f does not match its expected declaration
+  The type
+    ... -> ... -> a/1
+  is not compatible with the type
+    ... -> ... -> a/2
   Type a/1 is not compatible with type a/2
   File "type_subsumption.ml", line 41, characters 4-14:
     Definition of type a/1
@@ -92,20 +64,15 @@ File "type_subsumption.ml", lines 51-55, characters 6-3:
 54 |     | _ -> `B (`BB [1; 2; 3])
 55 | end
   Signature mismatch:
-  Modules do not match:
-    sig val a : [> `A of int ] -> [> `B of [> `BA | `BB of int list ] ] end
-  is not included in
-    sig val a : t -> t end
-  Values do not match:
-    val a : [> `A of int ] -> [> `B of [> `BA | `BB of int list ] ]
-  is not included in
-    val a : t -> t
+  The value a does not match its expected declaration
   The type
-    [ `A of int | `B of [ `BA | `BB of unit list ] | `C of unit ] ->
+    ... -> [> `B of [> `BA | `BB of int list ] ]
+  is not compatible with the type
+    ... -> t
+  Type
     [> `B of [> `BA | `BB of int list ] ]
-  is not compatible with the type t -> t
-  Type [> `B of [> `BA | `BB of int list ] ] is not compatible with type
-    t = [ `A of int | `B of [ `BA | `BB of unit list ] | `C of unit ]
+  is not compatible with type
+    t = [ `A of ... | `B of [ `BA | `BB of unit list ] | `C of ... ]
   Types for tag `BB are incompatible
   File "type_subsumption.ml", line 50, characters 2-16: Expected declaration
   File "type_subsumption.ml", line 52, characters 6-7: Actual declaration
@@ -114,17 +81,12 @@ File "type_subsumption.ml", lines 63-65, characters 6-3:
 64 |   let f (x : #c) = x
 65 | end
   Signature mismatch:
-  Modules do not match:
-    sig val f : (#c as 'a) -> 'a end
-  is not included in
-    sig val f : #c -> #c end
-  Values do not match:
-    val f : (#c as 'a) -> 'a
-  is not included in
-    val f : #c -> #c
-  The type (#c as 'a) -> 'a is not compatible with the type #c -> #c
-  Type #c as 'a = < m : int; .. > is not compatible with type
-    #c as 'b = < m : int; .. >
+  The value f does not match its expected declaration
+  The type ... -> #c is not compatible with the type ... -> #c
+  Type
+    #c as 'a = < m : ...; .. >
+  is not compatible with type
+    #c as 'b = < m : ...; .. >
   Type 'a is not compatible with type 'b
   File "type_subsumption.ml", line 62, characters 2-18: Expected declaration
   File "type_subsumption.ml", line 64, characters 6-7: Actual declaration
@@ -133,17 +95,11 @@ File "type_subsumption.ml", lines 71-73, characters 6-3:
 72 |   let f (x : < m : 'a. 'a * ('a * 'foo) > as 'foo) = ()
 73 | end
   Signature mismatch:
-  Modules do not match:
-    sig val f : (< m : 'a. 'a * ('a * 'b) > as 'b) -> unit end
-  is not included in
-    sig val f : < m : 'b. 'b * ('b * < m : 'c. 'c * 'a > as 'a) > -> unit end
-  Values do not match:
-    val f : (< m : 'a. 'a * ('a * 'b) > as 'b) -> unit
-  is not included in
-    val f : < m : 'b. 'b * ('b * < m : 'c. 'c * 'a > as 'a) > -> unit
-  The type (< m : 'a. 'a * ('a * 'd) > as 'd) -> unit
+  The value f does not match its expected declaration
+  The type
+    (< m : 'a. 'a * ('a * 'd) > as 'd) -> ...
   is not compatible with the type
-    < m : 'b. 'b * ('b * < m : 'c. 'c * 'e > as 'e) > -> unit
+    < m : 'b. ... * (... * < m : 'c. 'c * 'e > as 'e) > -> ...
   The method m has type 'a. 'a * ('a * < m : 'a. 'f >) as 'f,
   but the expected method type was 'c. 'c * ('b * < m : 'c. 'g >) as 'g
   The universal variable 'b would escape its scope
@@ -154,19 +110,18 @@ File "type_subsumption.ml", lines 79-81, characters 6-3:
 80 |   let f a b = (a, b)
 81 | end
   Signature mismatch:
-  Modules do not match:
-    sig val f : 'a -> 'b @ write -> 'a * 'b @ immutable end
-  is not included in
-    sig val f : 'a @ read -> 'b @ write -> 'a * 'b @ read end
-  Values do not match:
-    val f : 'a -> 'b @ write -> 'a * 'b @ immutable
-  is not included in
-    val f : 'a @ read -> 'b @ write -> 'a * 'b @ read
-  The type 'a -> 'b @ write -> 'a * 'b @ immutable
-  is not compatible with the type 'a @ read -> 'b @ write -> 'a * 'b @ read
-  Type 'b @ write -> 'a * 'b @ immutable is not compatible with type
-    'b @ write -> 'a * 'b @ read
+  The value f does not match its expected declaration
+  The type
+    ... -> 'a @ write -> 'b * 'a @ immutable
+  is not compatible with the type
+    ... -> 'a @ write -> 'b * 'a @ read
+  Type
+    'a @ write -> 'b * 'a @ immutable
+  is not compatible with type
+    'a @ write -> 'b * 'a @ read
   The return mode was expected to be read or read_write but is write
+  because it is a tuple that contains the expression at file "type_subsumption.ml", line 80, characters 18-19
+  which is write
   File "type_subsumption.ml", line 78, characters 2-51: Expected declaration
   File "type_subsumption.ml", line 80, characters 6-7: Actual declaration
 File "type_subsumption.ml", lines 89-91, characters 6-3:
@@ -174,20 +129,15 @@ File "type_subsumption.ml", lines 89-91, characters 6-3:
 90 |   let write x = match x with `A _ | `B _ -> r := Some x
 91 | end
   Signature mismatch:
-  Modules do not match:
-    sig
-      val write : ([< `A of '_weak2 | `B of int > `B ] as '_weak1) -> unit
-    end
-  is not included in
-    sig val write : [< `A of string | `B of int ] -> unit end
-  Values do not match:
-    val write : ([< `A of '_weak2 | `B of int > `B ] as '_weak1) -> unit
-  is not included in
-    val write : [< `A of string | `B of int ] -> unit
-  The type ([< `A of '_weak2 | `B of int > `B ] as '_weak1) -> unit
-  is not compatible with the type [< `A of string | `B of int ] -> unit
-  Type [< `A of '_weak2 | `B of int > `B ] as '_weak1
-  is not compatible with type [< `A of string | `B of int ]
+  The value write does not match its expected declaration
+  The type
+    ([< `A of '_weak2 | `B of int > `B ] as '_weak1) -> ...
+  is not compatible with the type
+    [< `A of string | `B of int ] -> ...
+  Type
+    [< `A of '_weak2 | `B of int > `B ] as '_weak1
+  is not compatible with type
+    [< `A of string | `B of int ]
   File "type_subsumption.ml", line 88, characters 2-51: Expected declaration
   File "type_subsumption.ml", line 90, characters 6-11: Actual declaration
 File "type_subsumption.ml", lines 100-102, characters 6-3:
@@ -195,16 +145,11 @@ File "type_subsumption.ml", lines 100-102, characters 6-3:
 101 |   let f x = weak := x
 102 | end
   Signature mismatch:
-  Modules do not match:
-    sig val f : string list -> unit end
-  is not included in
-    sig val f : float# list -> unit end
-  Values do not match:
-    val f : string list -> unit
-  is not included in
-    val f : float# list -> unit
-  The type string list -> unit is not compatible with the type
-    float# list -> unit
+  The value f does not match its expected declaration
+  The type
+    string list -> ...
+  is not compatible with the type
+    float# list -> ...
   The layout of float# is float64
     because it is the unboxed version of the primitive type float.
   But the layout of float# must be a value layout
@@ -216,16 +161,11 @@ File "type_subsumption.ml", lines 110-112, characters 6-3:
 111 |   let f = pair
 112 | end
   Signature mismatch:
-  Modules do not match:
-    sig val f : int * < m : ([> `A ] as '_weak3) list > -> unit end
-  is not included in
-    sig val f : string * float -> unit end
-  Values do not match:
-    val f : int * < m : ([> `A ] as '_weak3) list > -> unit
-  is not included in
-    val f : string * float -> unit
-  The type int * < m : ([> `A ] as '_weak3) list > -> unit
-  is not compatible with the type string * float -> unit
+  The value f does not match its expected declaration
+  The type
+    int * ... -> ...
+  is not compatible with the type
+    string * ... -> ...
   Type int is not compatible with type string
   File "type_subsumption.ml", line 109, characters 2-32: Expected declaration
   File "type_subsumption.ml", line 111, characters 6-7: Actual declaration
@@ -234,18 +174,15 @@ File "type_subsumption.ml", lines 122-124, characters 6-3:
 123 |   let f l h = spine := l; hidden := Some h
 124 | end
   Signature mismatch:
-  Modules do not match:
-    sig val f : (< m : ('a list as 'b) option > as 'a) list -> 'b -> unit end
-  is not included in
-    sig val f : 'a option -> int -> unit end
-  Values do not match:
-    val f : (< m : ('a list as 'b) option > as 'a) list -> 'b -> unit
-  is not included in
-    val f : 'a option -> int -> unit
-  The type (< m : ('a list as 'b) option > as 'a) list -> 'b -> unit
-  is not compatible with the type 'c option -> int -> unit
-  Type (< m : 'a list option > as 'a) list is not compatible with type
-    'c option
+  The value f does not match its expected declaration
+  The type
+    (< m : 'a list option > as 'a) list -> ...
+  is not compatible with the type
+    'b option -> ...
+  Type
+    (< m : 'a list option > as 'a) list
+  is not compatible with type
+    'b option
   File "type_subsumption.ml", line 121, characters 2-34: Expected declaration
   File "type_subsumption.ml", line 123, characters 6-7: Actual declaration
 File "type_subsumption.ml", line 129, characters 14-26:

@@ -57,16 +57,12 @@ Lines 1-3, characters 23-3:
 2 |   let const x = x
 3 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig val const : 'a @ [< 'm] -> 'a @ [> 'm] end
-       is not included in
-         Const
-       Values do not match:
-         val const : 'a @ [< 'm] -> 'a @ [> 'm]
-       is not included in
-         val const : 'a @ 'm -> unit @ 'n
-       The type "'a @ [< 'm] -> 'a @ [> 'm]" is not compatible with the type
-         "'a @ 'n -> unit @ 'o"
+       Modules do not match: this module is not included in Const
+       The value "const" does not match its expected declaration
+       The type
+         "... -> 'a @ 'm"
+       is not compatible with the type
+         "... -> unit @ 'n"
        Type "'a" is not compatible with type "unit"
 |}]
 
@@ -109,14 +105,8 @@ Lines 1-3, characters 36-3:
 2 |   let f x = x
 3 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig val f : 'a @ [< 'm] -> 'a @ [> 'm] end
-       is not included in
-         No_variance
-       Values do not match:
-         val f : 'a @ [< 'm] -> 'a @ [> 'm]
-       is not included in
-         val f : 'a @ [> 'm] -> 'a @ [< 'm]
+       Modules do not match: this module is not included in No_variance
+       The value "f" does not match its expected declaration
        The type "'a @ [< 'm > past('n)] -> 'a @ [> 'm]"
        is not compatible with the type "'a @ [< past('n) > 'o] -> 'a @ [< 'o]"
        The return mode was expected to be "global" but is "local"
@@ -191,18 +181,8 @@ Lines 1-3, characters 40-3:
 2 |   let f x = use_uncontended x; x
 3 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           val f : 'a @ [< 'm & many uncontended] -> 'a @ [> 'm | aliased]
-         end
-       is not included in
-         Combined_consts
-       Values do not match:
-         val f : 'a @ [< 'm & many uncontended] -> 'a @ [> 'm | aliased]
-       is not included in
-         val f :
-           'a @ [< 'm & many portable > contended] ->
-           'a @ [> 'm | aliased contended]
+       Modules do not match: this module is not included in Combined_consts
+       The value "f" does not match its expected declaration
        The type "'a @ [< 'm & many uncontended] -> 'a @ [> 'm | aliased]"
        is not compatible with the type
          "'a @ [< 'n & many portable > contended] ->

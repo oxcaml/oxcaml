@@ -162,22 +162,6 @@ Lines 7-11, characters 6-3:
 10 |   end
 11 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           module type T =
-             sig
-               val pack :
-                 ('from_sig : value_maybe_null). 'from_sig -> 'from_sig array
-                 @@ stateless
-             end
-         end
-       is not included in
-         sig
-           module type T =
-             sig
-               val pack : ('from_sig : bits64). 'from_sig -> 'from_sig array
-             end
-         end
        Module type declarations do not match:
          module type T =
            sig
@@ -191,27 +175,14 @@ Error: Signature mismatch:
              val pack : ('from_sig : bits64). 'from_sig -> 'from_sig array
            end
        At position "module type T = <here>"
-       Module types do not match:
-         sig
-           val pack :
-             ('from_sig : value_maybe_null). 'from_sig -> 'from_sig array @@
-             stateless
-         end
-       is not equal to
-         sig
-           val pack : ('from_sig : bits64). 'from_sig -> 'from_sig array
-         end
-       At position "module type T = <here>"
-       Values do not match:
-         val pack :
-           ('from_sig : value_maybe_null). 'from_sig -> 'from_sig array @@
-           stateless
-       is not included in
-         val pack : ('from_sig : bits64). 'from_sig -> 'from_sig array
-       The type "'a -> 'a array" is not compatible with the type "'b -> 'b array"
-       The layout of 'a is bits64
+       The value "pack" does not match its expected declaration
+       The type
+         "('a : value_maybe_null). 'a -> ..."
+       is not compatible with the type
+         "('b : bits64). 'b -> ..."
+       The layout of 'b is bits64
          because of the definition of pack at line 5, characters 4-43.
-       But the layout of 'a must be a value layout
+       But the layout of 'b must be a value layout
          because of the definition of pack at line 9, characters 13-38.
 |}]
 

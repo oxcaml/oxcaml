@@ -32,10 +32,6 @@ Lines 4-7, characters 6-3:
 6 |   law_? x_pos : x >= 0
 7 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig val x : int law_? x_pos : x >= (0) end
-       is not included in
-         sig val x : int law_? x_pos : x > (0) end
        Laws do not match:
          law_? x_pos : x >= (0)
        is not included in
@@ -57,10 +53,6 @@ Lines 3-5, characters 6-3:
 4 |   law_? p (x : int) : x > 1 implies_ x = x
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig law_? p (x : int) : x > (1) implies_ x = x end
-       is not included in
-         sig law_? p (x : int) : x > (0) implies_ x = x end
        Laws do not match:
          law_? p (x : int) : x > (1) implies_ x = x
        is not included in
@@ -83,10 +75,6 @@ Lines 4-6, characters 6-3:
 5 |   let x = 1
 6 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig val x : int end
-       is not included in
-         sig val x : int law_? x_pos : x > (0) end
        The law "x_pos" is required but not provided
 |}]
 
@@ -103,10 +91,6 @@ Lines 3-5, characters 6-3:
 4 |   law_? p (x : int) (y : int) : x = y
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig law_? p (x : int) (y : int) : x = y end
-       is not included in
-         sig law_? p (x : int) : x = x end
        Laws do not match:
          law_? p (x : int) (y : int) : x = y
        is not included in
@@ -127,10 +111,6 @@ Lines 3-5, characters 6-3:
 4 |   law_? p (x : string) : x = x
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig law_? p (x : string) : x = x end
-       is not included in
-         sig law_? p (x : int) : x = x end
        Laws do not match:
          law_? p (x : string) : x = x
        is not included in
@@ -154,10 +134,6 @@ Lines 3-5, characters 6-3:
 4 |   law_? p (x : 'a) (f : 'a -> 'b) : f x = f x
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig law_? p (x : 'a) (f : 'a -> 'b) : (f x) = (f x) end
-       is not included in
-         sig law_? p (x : int) (f : int -> int) : (f x) = (f x) end
        Laws do not match:
          law_? p (x : 'a) (f : 'a -> 'b) : (f x) = (f x)
        is not included in
@@ -176,10 +152,6 @@ Lines 3-5, characters 6-3:
 4 |   law_? p (x : int) (f : int -> int) : f x = f x
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig law_? p (x : int) (f : int -> int) : (f x) = (f x) end
-       is not included in
-         sig law_? p (x : 'a) (f : 'a -> 'b) : (f x) = (f x) end
        Laws do not match:
          law_? p (x : int) (f : int -> int) : (f x) = (f x)
        is not included in
@@ -202,10 +174,6 @@ Lines 3-5, characters 6-3:
 4 |   law_? p (x : 'a) (y : 'a) : 1 = 1
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig law_? p (x : 'a) (y : 'a) : (1) = (1) end
-       is not included in
-         sig law_? p (x : int) (y : string) : (1) = (1) end
        Laws do not match:
          law_? p (x : 'a) (y : 'a) : (1) = (1)
        is not included in
@@ -226,10 +194,6 @@ Lines 4-6, characters 6-3:
 5 |   law_? p (x : 'a) (y : 'b) : first x y = x
 6 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig law_? p (x : 'a) (y : 'b) : (first x y) = x end
-       is not included in
-         sig law_? p (x : 'a) (y : 'a) : (first x y) = x end
        Laws do not match:
          law_? p (x : 'a) (y : 'b) : (first x y) = x
        is not included in
@@ -272,14 +236,7 @@ Lines 8-12, characters 32-3:
 11 |   law_? outer (x : 'a) (h : 'a @ local -> 'a) : g x = x
 12 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           val f : 'a -> 'a
-           law_? own (x : int) : (f x) = x
-           law_? outer (x : 'a) (h : 'a @ local -> 'a) : (g x) = x
-         end
-       is not included in
-         Modes_sig
+       Modules do not match: this module is not included in Modes_sig
        Laws do not match:
          law_? outer (x : 'a) (h : 'a @ local -> 'a) : (g x) = x
        is not included in
@@ -307,10 +264,6 @@ Lines 3-5, characters 6-3:
 4 |   law_? p (x : 'a) : 1 = 1
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig law_? p (x : 'a) : (1) = (1) end
-       is not included in
-         sig law_? p (x : ('a : immutable_data)) : (1) = (1) end
        Laws do not match:
          law_? p (x : 'a) : (1) = (1)
        is not included in
@@ -336,10 +289,6 @@ Lines 3-5, characters 6-3:
 4 |   law_? p (x : ('a : immutable_data)) : 1 = 1
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig law_? p (x : ('a : immutable_data)) : (1) = (1) end
-       is not included in
-         sig law_? p (x : 'a) : (1) = (1) end
        Laws do not match:
          law_? p (x : ('a : immutable_data)) : (1) = (1)
        is not included in
