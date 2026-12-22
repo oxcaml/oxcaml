@@ -3086,6 +3086,16 @@ END
     -o obj/first.cmx -c First.lean
   compile_in imports/two -nocwd "${lflags[@]/..\//../../}" \
     ${libs[@]+"${libs[@]}"} ./obj/first.cmx ./obj/second.cmx -o two.exe
+  # A record whose line of the compilation has the form of an earlier
+  # version of the compiler is rejected: its lines need not name every
+  # compilation that the unit needs.
+  sed -i.orig 's/^compilation [0-9]* /compilation /' \
+    imports/two/obj/first.lean-user
+  fails_with "It was written by another version of the compiler" \
+    "${in_dir[@]}" imports/two "${ocamlopt[@]}" -nocwd \
+      "${lflags[@]/..\//../../}" ${libs[@]+"${libs[@]}"} ./obj/first.cmx \
+      ./obj/second.cmx -o two.exe
+  mv imports/two/obj/first.lean-user.orig imports/two/obj/first.lean-user
   # Mid is compiled against a first compilation of Fast, whose code Lean
   # inlines into Mid. Fast is compiled again. A module that imports both
   # would contain the first code of Fast, inlined through Mid, and call the

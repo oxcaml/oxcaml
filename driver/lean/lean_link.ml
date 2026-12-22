@@ -386,9 +386,16 @@ let lean_unit ~record_of ~markers ~obj_ext requested
    A unit of the library is not concerned: a record names no unit of the
    library, which is checked as a whole. *)
 let check_compilations ~with_library units =
+  (* A record of another version has no such line. Its lines [needs] are
+     not those of this version: they can lack the units that the needed
+     units need in turn. *)
   let compilation lines =
     List.find_map
-      (function [ "compilation"; digest ] -> Some digest | _ -> None)
+      (function
+        | [ "compilation"; version; digest ]
+          when String.equal version Lean_records.record_version ->
+            Some digest
+        | _ -> None)
       lines
   in
   (* For each unit that is needed, the first file that needs it and the

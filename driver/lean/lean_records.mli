@@ -429,10 +429,17 @@ val clear_record : string -> unit
 val compilation_lines :
   compilation:string -> (string * string) list -> string list
 (** The lines of the record of a unit that identify compilations. The line
-    [compilation DIGEST] has [compilation], the digest of the [.lean-deps] file
-    of the unit, as returned by {!record_files}. A line [needs UNIT DIGEST] has
-    that digest for a unit that the unit needs, as returned by
-    {!check_imported_units}. *)
+    [compilation VERSION DIGEST] has {!record_version} and [compilation], the
+    digest of the [.lean-deps] file of the unit, as returned by {!record_files}.
+    A line [needs UNIT DIGEST] has that digest for a unit that the unit needs,
+    as returned by {!check_imported_units}. *)
+
+val record_version : string
+(** The version of the lines of {!compilation_lines}. It changes when the units
+    that the lines [needs] name change, as when they came to include the units
+    that the needed units need in turn. A link rejects a record of another
+    version, so that it does not take the lines of an earlier compiler for a
+    complete list. *)
 
 val write_record :
   string ->

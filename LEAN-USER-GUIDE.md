@@ -1297,7 +1297,9 @@ the `.cmx` file and of the object file given. It also fails if one `.cmx`
 file given was compiled against another version of the unit of another,
 or if `prog` would be in `L`. With `-lean-library`, the record of a unit
 names the compilation of each user module that Lean loaded for the unit,
-by the digest of its `U.lean-deps` file. The link fails if a `.cmx` file that it is
+by the digest of its `U.lean-deps` file. A record that another version of
+the compiler wrote in another form is rejected. The link fails if a `.cmx`
+file that it is
 given comes from another compilation of that unit, also under `-opaque`,
 where the `.cmi` and `.cmx` files of two compilations can be equal. It
 also fails if two `.cmx` files that it is given name two compilations of

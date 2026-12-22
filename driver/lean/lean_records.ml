@@ -578,9 +578,10 @@ let check_imported_units ~file ~search ~is_library ~obj_ext ~shown ~stamps
   (List.rev !checked, !inputs)
 
 let clear_record file = Lean_paths.write_lines file []
+let record_version = "2"
 
 let compilation_lines ~compilation needed =
-  ("compilation " ^ compilation)
+  String.concat " " [ "compilation"; record_version; compilation ]
   :: List.map
        (fun (unit, compilation) ->
          String.concat " " [ "needs"; unit; compilation ])
