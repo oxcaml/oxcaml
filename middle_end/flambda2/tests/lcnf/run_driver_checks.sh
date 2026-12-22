@@ -7379,7 +7379,7 @@ END
 # quotient and the type that it divides have, or if one of them is opaque.
 # The program then prints what the program that Lean builds prints.
 check_unsafe_casts() {
-  local form module=0 names expected
+  local form module=0 names expected link
   local different="does not represent these two types"
   local unknown="OxCaml cannot check that it represents these two types"
   cat > castprelude <<'END'
@@ -7514,6 +7514,17 @@ def g (x : Wrap ConstShape) : Wrap ConstPaint :=
 END
   fails_with "g: cast changes the type of a value from Wrap ConstShape to" \
     "${ocamlopt[@]}" "${flags[@]}" -c Castlet.lean
+  {
+    cat castprelude
+    echo 'def c0 {α β : Type} (h : α = β) (a : α) : β := cast h a'
+    for link in 1 2 3 4 5 6 7 8 9; do
+      echo "def c$link {α β : Type} (h : α = β) (a : α) : β :=" \
+        "c$((link - 1)) h a"
+    done
+    echo 'def g (s : Shape) : Paint := c9 sorry s'
+  } > Castchain.lean
+  fails_with "g: c9 changes the type of a value from Shape to Paint" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Castchain.lean
   cat castprelude - > Castforged.lean <<'END'
 inductive Shape._impl where
   | dot | circle (size r : Nat) | square | rect (size w h : Nat)

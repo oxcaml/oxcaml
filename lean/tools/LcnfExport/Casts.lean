@@ -451,25 +451,26 @@ parameters of the definition, as in
 A declaration that Lean's compiler replaces by such a constant
 (`@[implemented_by]`, `@[csimp]`) is a cast too, with the same description,
 since the two have the same type. An application of such a declaration is
-then checked as an application of the cast. `fuel` bounds the number of
-declarations that are followed. -/
-def castFnOf (env : Environment) (n : Name) (fuel : Nat := 8) :
-    Option CastFn :=
-  match castFns.lookup n, fuel with
-  | some fn, _ => some fn
-  | none, 0 => none
-  | none, fuel + 1 => do
+then checked as an application of the cast. `visited` has the declarations
+that are being examined. -/
+partial def castFnOf (env : Environment) (n : Name)
+    (visited : List Name := []) : Option CastFn :=
+  match castFns.lookup n with
+  | some fn => some fn
+  | none => do
+    if visited.contains n then failure
+    let visited := n :: visited
     let replaced := (Compiler.getImplementedBy? env n).bind
-        (castFnOf env · fuel)
+        (castFnOf env · visited)
       <|> ((Compiler.CSimp.ext.getState env).map.find? n).bind
-        (castFnOf env ·.toDeclName fuel)
+        (castFnOf env ·.toDeclName visited)
     if let some fn := replaced then return fn
     let info ← env.find? n
     -- The value of a theorem is a proof.
     if info matches .thmInfo _ then failure
     let (params, body) := body 0 (← info.value? (allowOpaque := true))
     let .const f _ := body.getAppFn | failure
-    let fn ← castFnOf env f fuel
+    let fn ← castFnOf env f visited
     let args := body.getAppArgs
     if args.size != fn.arity then failure
     let .bvar i := args[fn.value]! | failure
