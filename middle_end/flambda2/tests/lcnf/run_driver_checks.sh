@@ -5932,6 +5932,38 @@ END
     env LEAN_PATH=../_lean "$lean" --run Defaultonly.lean
 }
 
+# The lowering creates declarations under names that Lean derives from the
+# name of a declaration: its boxed version and its boxed constants. The
+# export fails where another declaration has such a name, since the code
+# refers to these declarations by name. The first program declares a
+# constant under the name of a boxed constant of another declaration. In
+# the second, a module declares g._boxed, another declares g, which has a
+# boxed version, and a third imports both and applies g partially.
+check_names_of_created_declarations() {
+  cat > Createdconst.lean <<'END'
+@[noinline] def get (p : Nat × UInt32) : Nat := p.1 + p.2.toNat
+@[noinline] def foo (n : Nat) : Nat := get (n, 777)
+def foo._boxed_const_1 : Nat := 99
+END
+  fails_with "creates a declaration named foo._boxed_const_1" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Createdconst.lean
+  cat > Createda.lean <<'END'
+@[noinline] def g._boxed (n m : Nat) : Nat := n + m + 1000
+END
+  cat > Createdb.lean <<'END'
+@[noinline] def g (x : UInt8) (n : Nat) : Nat := x.toNat + n
+END
+  cat > Createdc.lean <<'END'
+import Createda
+import Createdb
+@[noinline] def app (f : Nat → Nat) : Nat := f 1
+def both : Nat := app (g 2) + g._boxed 1 2
+END
+  compile -c Createda.lean Createdb.lean
+  fails_with "the name of a declaration and of the boxed version of g" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Createdc.lean
+}
+
 # The constructor index of a value of a type without constructors is exported
 # as a match without alternatives (see ctorIndex in
 # lean/tools/LcnfExport/ToSexp.lean). No value has the type, and the code
@@ -7368,7 +7400,7 @@ checks=(
   lean_deps_spaces wide_constructors module_names names_of_lean_modules
   untyped_ctoridx_position index_types_of_libraries index_types_in_modules
   index_of_empty_type index_names_in_module index_types_of_main
-  default_only_match
+  default_only_match names_of_created_declarations
   type_variables distinct_names
   primitives_of_earlier_files main_not_last value_parameters
   types_with_invariants proof_parameters small_unboxed_fields

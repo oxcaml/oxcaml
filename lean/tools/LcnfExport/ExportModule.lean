@@ -360,12 +360,11 @@ def exportModule (modName : Name) (out : System.FilePath) :
     let some (.rerun _ new) := table.find? d.name | continue
     for l in new do
       if lifted.contains l.name then continue
-      -- The rerun chose a name of which no name in use is an extension
-      -- (see `rerunModule`). A constant with the name of the boxed version
-      -- would be called in place of the version that the lowering creates.
-      if env.contains (.str l.name "_boxed") then
+      -- The rerun chose a name that no declaration has (see
+      -- `rerunModule`). The export fails if one has it all the same.
+      if env.contains l.name || (← getMonoDecl? l.name).isSome then
         throwError "the function {l.name}, which the exporter creates, has \
-          a boxed version whose name is that of a constant"
+          the name of a declaration that exists"
       lifted := lifted.insert l.name l
       let lower : CompilerM (Array (Decl .impure)) := do
         withPhase .mono (toImpure.run #[← l.internalize])
@@ -438,6 +437,41 @@ def exportModule (modName : Name) (out : System.FilePath) :
         | continue
       let ((ds, once), state) ← inDecl modName d.name <|
         (lower d).run { inductives, knownConsts, closedTerms := closedTypes }
+      -- The lowering creates declarations beside `d`: its boxed version
+      -- and its boxed constants, under names that Lean derives from the
+      -- name of `d`. The lowered code refers to them by name, and to the
+      -- boxed versions of other declarations. A declaration that has such
+      -- a name already would be taken for the one that is created, so the
+      -- export fails: where a created declaration has the name of a
+      -- constant, of a declaration that Lean's compiler stored, or of a
+      -- declaration that was created before, and where the code refers to
+      -- a name `f._boxed` that such a declaration has while `f` has a
+      -- boxed version. The name then stands for two declarations.
+      let isDeclared (m : Name) : CoreM Bool :=
+        return env.contains m || lifted.contains m
+          || (← getMonoDecl? m).isSome
+      -- The condition of Lean's `requiresBoxedVersion`, which is private
+      -- to `ExplicitBoxing`.
+      let hasBoxedVersion (f : Name) : CoreM Bool := do
+        let some sig ← getImpureSignature? f | return false
+        let isScalar := ImpureType.Lean.Expr.isScalar
+        return sig.params.size > 0
+          && (isScalar sig.type || isExtern env sig.name
+            || sig.params.any fun p =>
+              isScalar p.type || p.borrow || p.type.isVoid)
+      for d' in ds do
+        if d'.name != d.name then
+          if done.contains d'.name || (← isDeclared d'.name) then
+            discard <| inDecl modName d.name <| (throwError
+              "the exporter creates a declaration named {d'.name} for \
+              this one, and another declaration has that name" : CoreM Unit)
+        let .code c := d'.value | continue
+        for m in deps c #[] do
+          let .str f "_boxed" := m | continue
+          if (← isDeclared m) && (← hasBoxedVersion f) then
+            discard <| inDecl modName d.name <| (throwError
+              "the code refers to {m}, which is the name of a declaration \
+              and of the boxed version of {f}" : CoreM Unit)
       let mut state := state
       let mut text := ""
       let mut refs := #[]
