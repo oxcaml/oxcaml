@@ -2454,6 +2454,19 @@ END
   mv descriptions/moved descriptions/Other__Place.lean-deps
   fails_with "Type variable 0 is not bound" \
     ./render_description.exe descriptions/Mine.lean-deps Mine
+  # A section [interface] without a module is a description too: it is an
+  # error alone, and a second description beside another one.
+  printf '%s\n' '' '(interface)' > descriptions/Empty.lean-deps
+  fails_with "Expected (interface MODULE ...)" \
+    ./render_description.exe descriptions/Empty.lean-deps Empty
+  printf '%s\n' '' '(interface "Twice" (value "good" () bool))' \
+    '(interface)' > descriptions/Twice.lean-deps
+  fails_with "describes the interface of its unit a second time" \
+    ./render_description.exe descriptions/Twice.lean-deps Twice
+  printf '%s\n' '' '(interface)' \
+    '(interface "Twice" (value "good" () bool))' > descriptions/Twice.lean-deps
+  fails_with "describes the interface of its unit a second time" \
+    ./render_description.exe descriptions/Twice.lean-deps Twice
 }
 
 # A program built from a Lean module runs the declaration that Lean calls

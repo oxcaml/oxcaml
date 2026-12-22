@@ -374,21 +374,24 @@ let with_description file read =
     let start = offset + start and stop = offset + stop in
     raise (Error (location_in ~file contents ~start ~stop, error))
   in
+  (* Every section named [interface] counts, whatever follows the name. *)
   let description (sexp : sexp) =
     match sexp.form with
-    | List ({ form = Atom "interface"; _ } :: module_name :: items) ->
-      Some (sexp, module_name, items)
+    | List ({ form = Atom "interface"; _ } :: rest) -> Some (sexp, rest)
     | Atom _ | String _ | List _ -> None
   in
   match
     List.filter_map description
       (Lcnf_sexp.parse (String.sub contents offset (len - offset)))
   with
-  | [(_, module_name, items)] -> (
-    try read (name module_name) items
+  | [(section, rest)] -> (
+    try
+      match rest with
+      | module_name :: items -> read (name module_name) items
+      | [] -> expected section "(interface MODULE ...)"
     with Error_at (start, stop, error) -> fail start stop error)
   | [] -> raise (Error (Location.in_file file, No_description))
-  | _ :: ((second : sexp), _, _) :: _ ->
+  | _ :: ((second : sexp), _) :: _ ->
     fail second.start second.stop Second_description
   | exception Lcnf_sexp.Error (start, stop, _) -> fail start stop Not_an_sexp
 
