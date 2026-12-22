@@ -71,8 +71,8 @@ type builtin =
           of the function. *)
   | Unit  (** A value that is erased at run time. *)
   | Real_world
-      (** The state of [IO], as an argument of a type that has the state of
-          [ST] as a parameter. No value has this type. *)
+      (** The state of [IO], as an argument of a type that has the state of [ST]
+          as a parameter. No value has this type. *)
   | Nat
   | Int
   | Char
@@ -142,28 +142,41 @@ type kind = private
       (** The constructors, with the types of their fields. *)
   | Record of visibility * representation * (name * ty) list
 
-type type_decl = private
-  { type_name : name;
-    params : name list;  (** The Lean names of the parameters. *)
-    kind : kind
-  }
+(** The declaration of a type. *)
+type type_decl
 
-type value = private
-  { value_name : name;
-    binders : name list;
-        (** The Lean names of the binders that have type variables. They are
-            only listed if the type has a type variable. *)
-    ty : ty
-  }
+(** The Lean name of a type. *)
+val type_name : type_decl -> name
 
-(** The description of the interface of a unit. The types are in the order of
-    their declarations in the interface, where they form one recursive group.
-    The values are in the order of the interface. *)
-type t = private
-  { module_name : name;
-    types : type_decl list;
-    values : value list
-  }
+(** The Lean names of the parameters of a type. *)
+val params : type_decl -> name list
+
+val kind : type_decl -> kind
+
+(** A value of an interface. *)
+type value
+
+(** The Lean name of a value. *)
+val value_name : value -> name
+
+(** The Lean names of the binders of a value that have type variables. They are
+    only listed if the type of the value has a type variable. *)
+val binders : value -> name list
+
+val value_type : value -> ty
+
+(** The description of the interface of a unit. *)
+type t
+
+(** The Lean name of the module that a description describes. *)
+val module_name : t -> name
+
+(** The types of a description, in the order of their declarations in the
+    interface, where they form one recursive group. *)
+val types : t -> type_decl list
+
+(** The values of a description, in the order of the interface. *)
+val values : t -> value list
 
 type error =
   | Cannot_read of string

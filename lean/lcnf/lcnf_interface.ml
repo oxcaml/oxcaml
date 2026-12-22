@@ -401,6 +401,27 @@ let read_types file =
   with_description file (fun _ items ->
       List.map type_decl (List.filter is_type items))
 
+(* The accessors come after the functions that read a declaration, some of which
+   have their names. *)
+
+let type_name (decl : type_decl) = decl.type_name
+
+let params (decl : type_decl) = decl.params
+
+let kind (decl : type_decl) = decl.kind
+
+let value_name value = value.value_name
+
+let binders value = value.binders
+
+let value_type value = value.ty
+
+let module_name description = description.module_name
+
+let types description = description.types
+
+let values description = description.values
+
 let report_error ppf error =
   let open Format_doc in
   match error with
