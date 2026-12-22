@@ -43,9 +43,10 @@ The comparison has three results (see `Rep.compare`). A cast between two
 types whose representations are the same is accepted. A cast between two
 types whose representations differ is rejected. If the two types cannot be
 compared, an `unsafeCast` is rejected, and a cast by a proof of equality is
-rejected only if the proof depends on `sorry` or on an axiom other than
-Lean's three standard axioms: any other proof shows that the two types are
-equal.
+rejected only if the proof depends on `sorry`, on an axiom other than
+Lean's three standard axioms or on an unsafe declaration: any other proof
+that is written at the cast shows that the two types are equal. A
+hypothesis is trusted (see `rejectedCast?`).
 
 One rule governs the comparison. That two types have the same
 representation is concluded from the representations of their arguments
@@ -590,6 +591,9 @@ partial def forEachCast (e : Expr)
       if (← get).contains e then return
       modify (·.insert e)
       let f := e.getAppFn
+      -- A local function that is applied is replaced by its body, so that
+      -- a proof that it takes as an argument is seen where it is used.
+      if f.isLambda then return ← visit e.headBeta
       let args := e.getAppArgs
       match castFn? env f with
       | some (name, fn) =>
@@ -693,7 +697,8 @@ def referenceNotCompiled? (notCompiled : NameSet) (n : Name) :
     not represent in the same way."
 
 /-- The axioms on which a proof can depend and still show what it
-states. -/
+states. A proof by `native_decide` declares an axiom of its own, which
+cannot be told from an axiom of the program, and is not one of them. -/
 def standardAxioms : List Name :=
   [``propext, ``Quot.sound, ``Classical.choice]
 
@@ -711,12 +716,15 @@ def isTypeFormer : Expr → Bool
 
 mutual
 
-/-- Whether a term depends on `sorry` or on an axiom that is not one of
-`standardAxioms`, directly or through the constants to which it refers. A
-constant that is a type, a function to types or a predicate is not
-examined: it gives no proof, even if its declaration depends on an axiom.
-The noConfusion function that Lean generates for an inductive type
-rewrites along a proof that names the type. -/
+/-- Whether a term depends on `sorry`, on an axiom that is not one of
+`standardAxioms` or on an `unsafe` constant, directly or through the
+constants to which it refers. Lean's kernel does not check that an unsafe
+definition ends or that an unsafe inductive type is positive, so a proof
+that uses one shows nothing. A constant that is a type, a function to
+types or a predicate is otherwise not examined: it gives no proof, even if
+its declaration depends on an axiom. The noConfusion function that Lean
+generates for an inductive type rewrites along a proof that names the
+type. -/
 partial def usesOtherAxiom (cache : Axioms) (env : Environment) (e : Expr) :
     IO Bool :=
   e.getUsedConstants.anyM (constUsesOtherAxiom cache env)
@@ -729,7 +737,8 @@ partial def constUsesOtherAxiom (cache : Axioms) (env : Environment)
   let answer ← match env.find? n with
     | none => pure false
     | some info =>
-      if isTypeFormer info.type then pure false
+      if info.isUnsafe then pure true
+      else if isTypeFormer info.type then pure false
       else if info matches .axiomInfo _ then
         pure !(standardAxioms.contains n)
       else
@@ -741,6 +750,14 @@ partial def constUsesOtherAxiom (cache : Axioms) (env : Environment)
   return answer
 
 end
+
+/-- A term in which each variable of a `let` or of a `have` is replaced by
+its value, repeatedly. -/
+partial def withLetValues (e : Expr) : MetaM Expr := do
+  for fvarId in (collectFVars {} e).fvarIds do
+    if let some value := (← fvarId.getDecl).value? (allowNondep := true) then
+      return ← withLetValues (e.replaceFVar (.fvar fvarId) value)
+  return e
 
 /-- Whether Lean finds within a limit that two types are equal by
 definition. The two then are one type. -/
@@ -756,10 +773,10 @@ def sameType (src dst : Expr) : MetaM Bool :=
 is one. The declaration applies a cast to two types whose representations
 differ, or to two types that cannot be compared and that are not equal by
 definition. In the second case, a cast by a proof is only rejected if the
-proof depends on `sorry` or on an axiom that is not standard: a proof that
-does not, such as a hypothesis of a `match`, shows that the two types are
-equal. A hypothesis that is a parameter of the declaration is supplied by
-the caller, and is not examined here. -/
+proof depends on `sorry`, on an axiom that is not standard or on an unsafe
+declaration: a proof that does not shows that the two types are equal. A
+hypothesis is trusted: a variable of the proof that a function, a match or
+the declaration binds is supplied elsewhere, and is not examined here. -/
 def rejectedCast? (parametric : Parametric) (axioms : Axioms) (n : Name) :
     MetaM (Option MessageData) := do
   let env ← getEnv
@@ -797,7 +814,8 @@ def rejectedCast? (parametric : Parametric) (axioms : Axioms) (n : Name) :
         if primitive then
           if !(← isProp type) then return false
         else if ← isTypeFormerType type then return false
-        usesOtherAxiom axioms env arg.1)
+        -- A variable of a `let` stands for its value.
+        usesOtherAxiom axioms env (← withLetValues arg.1))
     if verdict == .unknown then
       if proved || (← isComputedFieldsCast n src dst) then return
     let reason :=
@@ -813,13 +831,14 @@ def rejectedCast? (parametric : Parametric) (axioms : Axioms) (n : Name) :
       if !fn.byProof then ""
       else if proved then
         " The proof that the two types are equal depends neither on \
-        `sorry` nor on an axiom other than Lean's standard axioms. Either \
-        this code cannot be reached, or the check of casts is wrong about \
-        these two types, which is a defect to report."
+        `sorry`, nor on an axiom other than Lean's standard axioms, nor on \
+        an unsafe declaration. Either this code cannot be reached, or the \
+        check of casts is wrong about these two types, which is a defect \
+        to report."
       else
-        " The proof that the two types are equal depends on `sorry` or on \
-        an axiom other than Lean's standard axioms, so it does not show \
-        that they are."
+        " The proof that the two types are equal depends on `sorry`, on \
+        an axiom other than Lean's standard axioms or on an unsafe \
+        declaration, so it does not show that they are."
     rejected.set <| some m!"{.ofConstName name} changes the type of a \
       value from {← printed src} to {← printed dst}. {reason}{proof} \
       Remove the cast, or pass {allowCastsOption} to ocamlopt, which \

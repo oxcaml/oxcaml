@@ -418,6 +418,36 @@ Small changes that were not made because each involves a choice:
   `Lean`, and every client that passes an action would name the
   conversion. A pure function needs nothing more: the conversion
   `Lean_value.unchecked_pure` already states that it has no effect.
+- **A hypothesis is trusted at a cast.** The check of casts accepts a cast
+  by a proof between two types that it cannot compare if the proof is a
+  hypothesis: a variable that a function, a `match` or a parameter binds
+  (see "Casts" in `LEAN-SEMANTIC-DIFFERENCES.md`). A proof by `sorry`, by
+  an axiom or by `unsafe` code that reaches the cast through a hypothesis
+  is not seen, and the program can then read a value at a type with
+  another representation. Rejecting every cast by a hypothesis is not
+  possible: 2,466 declarations of `Init`, `Std`, `Lean` and `Lake` have
+  one between two types that cannot be compared (568 functions that Lean
+  generates for a `match`, 1,108 `noConfusion` functions and 790 other
+  definitions), and the check cannot tell the hypotheses that Lean's own
+  matching makes from one that carries a forged proof. The rule that
+  closes the gap is for the whole program: a compiled declaration of a
+  module of the program is rejected if it depends, through the
+  definitions and theorems that it uses, on `sorry`, on an axiom other
+  than the three standard ones, or on a proof that `unsafe` code makes.
+  Every proof that compiled code can pass is then genuine. Its costs:
+  - Lean's libraries do not satisfy it and would be exempt: 338 of their
+    declarations, all `unsafe`, use `lcProof` for the bounds of unchecked
+    array accesses, and about 300 declarations of Lake depend on the
+    axioms that `family_def` declares;
+  - every program whose compiled code uses `sorry`, an axiom of its own
+    (also one that only declares an uninterpreted function), a proof by
+    `native_decide` or `lcProof` would be rejected without
+    `-lean-allow-unsafe-casts`. Five of Lean's 1,200 test files with
+    casts are of that kind for an axiom alone;
+  - an `unsafeCast` between two types with one representation can still
+    make a value whose type states a false fact, without any proof.
+
+  The rule was not measured on the test suite.
 - **The pinned Lean installer in CI.** `.github/workflows/build.yml` now
   pins elan 4.5.0, and checks a SHA-256 digest for each architecture
   (x86_64 and aarch64 Linux). Both digests were obtained from the GitHub

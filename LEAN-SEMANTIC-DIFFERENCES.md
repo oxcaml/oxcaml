@@ -312,30 +312,44 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   is therefore rejected, whatever its uses are.
 
   A cast by a proof between two types that are not comparable is an error
-  only if the proof depends on `sorry` or on an axiom other than Lean's
-  three standard axioms (`propext`, `Quot.sound` and `Classical.choice`).
-  Any other proof shows that the two types are equal, so that they are
-  one type: the hypothesis of a `match h : e with` or of an
-  `if h : c then`, a theorem such as `Nat.add_comm n m`, `rfl`, and a
-  proof by `simp`, by `omega` or by `decide`. With a vector indexed by its
-  length,
+  only if the proof depends on `sorry`, on an axiom other than Lean's
+  three standard axioms (`propext`, `Quot.sound` and `Classical.choice`)
+  or on an `unsafe` declaration. Any other proof that is written at the
+  cast shows that the two types are equal, so that they are one type: a
+  theorem such as `Nat.add_comm n m`, `rfl`, and a proof by `simp`, by
+  `omega` or by `decide`. With a vector indexed by its length,
   `def Vec.swap (v : Vec α (n + m)) : Vec α (m + n) := Nat.add_comm n m ▸ v`
   is accepted, and so is each of its applications. A proof by
-  `native_decide` depends on an axiom that is not standard. A proof
-  depends on `sorry` or on an axiom if a declaration that it uses does,
-  as for `#print axioms`, except through a declaration that is a type, a
-  function to types or a predicate: such a declaration gives no proof.
-  For `cast`, `Eq.mp` and the other functions that take the proof as an
-  argument, that argument is the proof. A definition that only casts can
-  make the proof from any of its arguments other than the value and the
-  types, and from what it uses itself. A proof that is a parameter of the
-  declaration comes from its callers (see "Casts that are not detected").
+  `native_decide` declares an axiom of its own, which the check cannot
+  tell from an axiom of the program, so it counts as one. Lean's kernel
+  does not check that an `unsafe` definition ends or that an `unsafe`
+  inductive type is positive, so a proof that uses one shows nothing:
+  `unsafe def forged : A = B := forged` is accepted by Lean for every `A`
+  and `B`.
+
+  A proof depends on `sorry`, on an axiom or on an `unsafe` declaration
+  if a declaration that it uses does, as for `#print axioms`, except
+  through a safe declaration that is a type, a function to types or a
+  predicate: such a declaration gives no proof. For `cast`, `Eq.mp` and
+  the other functions that take the proof as an argument, that argument
+  is the proof. A definition that only casts can make the proof from any
+  of its arguments other than the value and the types, and from what it
+  uses itself. The value of a variable of a `let` or of a `have` replaces
+  the variable in the proof, and a local function that is applied to its
+  arguments is replaced by its body before the proof is examined.
+
+  A hypothesis is trusted. The proof is not examined where it is, or
+  uses, a variable that a function, a `match` or the declaration binds:
+  the hypothesis of a `match h : e with` or of an `if h : c then`, a
+  field taken out of a structure, a parameter. The check supposes that
+  whatever supplies the hypothesis proved it (see "Casts that are not
+  detected").
 
   A cast by a proof between two types whose representations differ is
-  always an error. If the proof depends neither on `sorry` nor on such an
-  axiom, the message says so. Either the code cannot run, as an
-  alternative of a `match` that is impossible, or the check is wrong
-  about the two types.
+  always an error. If the proof depends neither on `sorry`, nor on such an
+  axiom, nor on an `unsafe` declaration, the message says so. Either the
+  code cannot run, as an alternative of a `match` that is impossible, or
+  the check is wrong about the two types.
 
   A definition is also an error if Lean cannot reduce a type of one of
   its casts within its limits, such as the limit on the depth of
@@ -510,16 +524,34 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   - A value that is cast to an opaque type and cast back to another type:
     `(unsafeCast (unsafeCast s : NonScalar) : Paint)`. The field of
     `NonScalar` can also be read as a `Nat`.
-  - A cast by a proof that is a parameter of its declaration, between two
-    types that are not comparable. The proof comes from a caller. The
-    check follows the cast to its callers only through a definition whose
-    body is the cast of a parameter. A function that does more, such as
-    `def first {α β : Type} (h : α = β) (p : α × Nat) : β := h ▸ p.1`, is
-    accepted, and `first sorry (Shape.dot, 0)` then has any type. The same
-    holds for a `match` on a proof of equality, for a method of an
-    instance that casts and is called through its class, and for the
-    eliminator of a proposition that the program declares with indices, as
-    `Eq` is.
+  - A cast by a hypothesis, between two types that are not comparable. A
+    hypothesis is trusted: the proof of a cast is not examined where it
+    is a variable that a function, a `match` or a parameter binds. A
+    forged proof, by `sorry`, by an axiom or by `unsafe` code, that
+    reaches the cast through a hypothesis is therefore not seen:
+    - a proof passed to a function that does more than cast its
+      parameter. `def first {α β : Type} (h : α = β) (p : α × Nat) : β :=
+      h ▸ p.1` is accepted, and `first sorry (Shape.dot, 0)` then has any
+      type. The check follows a cast to its callers only through a
+      definition whose body is the cast of a parameter;
+    - a field of a `Subtype` or of another structure that was built with
+      such a proof;
+    - the hypothesis of an `if h : A = B then`, where the instance of
+      `Decidable` holds an axiom (`.isTrue ax`);
+    - a `match` on a proof of equality, a method of an instance that
+      casts and is called through its class, and the eliminator of a
+      proposition that the program declares with indices, as `Eq` is.
+
+    The way to close this is a rule for the whole program: no compiled
+    declaration may depend on `sorry`, on an axiom of the program or on a
+    proof that `unsafe` code makes. It is not in place (see "Decisions
+    for the owner" in `LEAN-KNOWN-ISSUES.md`).
+  - An `unsafeCast` between two types with the same representation, where
+    the type of the result states a fact that the value does not satisfy:
+    an array cast to `Vector α 5`, or `()` cast to
+    `{ u : Unit // A = B }`. The cast itself changes no representation,
+    and is accepted. A later cast by the proof that the value carries is
+    a cast by a hypothesis.
   - A declaration whose implementation has another type. The attribute
     `@[implemented_by]` requires the two declarations to have the same
     type, so it cannot change a type itself, but a metaprogram can call

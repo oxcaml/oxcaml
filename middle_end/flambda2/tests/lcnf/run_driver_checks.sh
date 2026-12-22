@@ -7594,6 +7594,8 @@ def linkedImpl : Store := { Cell := id, put := id, get := id }
 instance : Nonempty Store := ⟨linkedImpl⟩
 @[implemented_by linkedImpl] opaque linked : Store
 opaque packed : (T : Type) × T := ⟨Shape, .square⟩
+abbrev SameLists : Prop := HList [Shape] = HList [Paint]
+unsafe def forged : SameLists := forged
 END
   cat castprelude - > Castvalue.lean <<'END'
 unsafe def paintImpl (s : Shape) : Paint := unsafeCast s
@@ -7677,6 +7679,10 @@ unsafe def g (x : Grid (Fin 5)) : Grid Nat := unsafeCast x
 unsafe def g (x : store.Cell Shape) : Paint := unsafeCast x
 unsafe def g (x : linked.Cell Shape) : Paint := unsafeCast x
 unsafe def g (x : packed.1) : Paint := unsafeCast x
+def g (x : HList [Shape]) : HList [Paint] := have h := sameLists; cast h x
+def g (x : HList [Shape]) : HList [Paint] := have h : SameLists := sorry; h ▸ x
+def g (x : HList [Shape]) : HList [Paint] := (fun h => cast h x) sameLists
+unsafe def g (x : HList [Shape]) : HList [Paint] := cast forged x
 END
   cat castprelude - > Castlet.lean <<'END'
 structure Wrap (f : Type → Type) where
@@ -7841,6 +7847,14 @@ unsafe def Length.inFeetImpl (x : Length Metres) : Length Feet := unsafeCast x
 @[implemented_by Length.inFeetImpl]
 def Length.inFeet (x : Length Metres) : Length Feet := ⟨x.size⟩
 
+/- A proof that a `have` names, and a hypothesis of a function that does
+more than cast. -/
+def Vec.renamed (v : Vec α (n + m)) : Vec α (m + n) :=
+  have h : n + m = m + n := Nat.add_comm n m
+  h ▸ v
+def HList.counted (h : αs = βs) (xs : HList αs) : HList βs × Nat :=
+  (h ▸ xs, 2)
+
 /- A map that stores its results in the array of its arguments, through
 `NonScalar`. -/
 @[specialize] unsafe def mapInPlaceAux {α β : Type} (f : α → β) (i : Nat)
@@ -7876,13 +7890,16 @@ def main (args : List String) : IO Unit := do
   IO.println settled
   IO.println (Length.toFloat ⟨2.5⟩)
   IO.println (Length.inFeet ⟨1.5⟩).size
+  IO.println (v.renamed : Vec Nat (3 + 2)).sum
+  IO.println (HList.counted rfl (HList.cons 5 .nil)).1.first
 END
   compile -c Castsafe.lean
   link Castsafe.cmx -o castsafe.exe
   names='#[dot, circle 3, square, rect 3 4]\n'
   expected="$names#[0, 1, 2, 3]\n$names(some (circle 3))\nfalse\n"
   expected="$expected$names#[3, 8, 6, 8]\nrect 3 4\n123\n3 6 1 0\n"
-  runs castsafe.exe 0 "${expected}35\n17\nblue\n2.500000\n1.500000\n"
+  expected="${expected}35\n17\nblue\n2.500000\n1.500000\n"
+  runs castsafe.exe 0 "${expected}35\n5\n"
 }
 
 # The module of Lean's libraries that implements big numbers for Lean's own
