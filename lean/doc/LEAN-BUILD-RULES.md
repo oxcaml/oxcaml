@@ -42,11 +42,13 @@ does not detect ("What is not checked").
 | `-lean-library L FILES -o prog` | `L`, Lean's toolchain, the compiler's installation, `FILES`, the object file of each (`P.o`, or `X.a` for `X.cmxa`), `P.lean-user` of each `.cmx` file compiled from Lean, `P.cmi` of the last file if the driver generates the entry point | `prog` |
 
 - A compilation also writes `P.cmti` with `-bin-annot` and `P.s` with
-  `-S`, and replaces an output that exists. No command writes anything
-  else, except in a temporary directory. A command that a signal ends
-  does not remove that directory, or the directory of links that it
-  creates for manifests: give each command its own `TMPDIR`, and remove
-  that.
+  `-S`, and replaces an output that exists. Lean also writes the file
+  that an option given with `-leanopt` names, as
+  `-Dtrace.profiler.output=FILE` does: that file is a further target of
+  the rule. No command writes anything else, except in a temporary
+  directory. A command that a signal ends does not remove that directory,
+  or the directory of links that it creates for manifests: give each
+  command its own `TMPDIR`, and remove that.
 - A library or an export is never changed once it is made, and is read
   from the directory itself, not through manifests. A rule that names
   `L` or `E` depends on the directory as a whole.

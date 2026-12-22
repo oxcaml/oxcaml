@@ -207,25 +207,28 @@ every value that it can build is a value of the Lean type.
   from Lean functions and passes them back. Lean's projections are not
   exported: to read a field, call a Lean function that returns it.
 - **Private**: a type with an unboxed field, of any Lean type (a
-  `Decidable p` that Lean stores as a `Bool` is an `int#`). The
-  exception is a type whose unboxed fields are each, in Lean, a `Float`,
-  a `Float32`, a `UInt64`, a `USize`, or a structure of one of them that
+  `Decidable p` that Lean stores as a `Bool` is an `int#`). The exception
+  is a type whose unboxed fields are each, in Lean, a `Float`, a
+  `Float32`, a `UInt64`, a `USize`, or a structure of one of them that
   OxCaml code may build from its field (`Int64`,
   `structure Meters where v : Float`). A type with a field whose type
-  contains the type of a pure function is private too. OxCaml code reads
-  the fields of a private type and matches on its constructors, and
-  obtains its values from Lean functions.
+  contains the type of a pure function is private too. A function that
+  returns an action is a pure function (see "Actions"): the field
+  `write : ByteArray → IO Unit` makes `IO.FS.Stream` private, and a field
+  `flush : IO Unit` alone would not. OxCaml code reads the fields of a
+  private type and matches on its constructors, and obtains its values
+  from Lean functions.
 - **Not exported**: a declaration that takes a proof, as a hypothesis
   (`h : i < xs.size`) or as an instance of a class of propositions
   (`[LawfulBEq α]`). Call a Lean function that checks the condition
   instead (`if h : i < xs.size then ... else ...`). A declaration marked
-  `unsafe` is not exported either, except `main`. A function type that
-  takes a proof is `Lean_value.t` as the type of an argument or of a
-  field.
+  `unsafe` is not exported either, except `main`, and neither is an
+  instance whose type contains `Lean_value.t` or `Lean_value.unchecked`.
+  A function type that takes a proof is `Lean_value.t` as the type of an
+  argument or of a field.
 - **Type variables.** In the type of a value, a type variable that also
   occurs in a part of the Lean type that OxCaml cannot express is
   `Lean_value.t` throughout (`Lean_value.unchecked` from OxCaml code).
-  An instance whose type loses a variable in this way is not exported.
 
 ### Values that OxCaml code supplies
 
@@ -255,14 +258,24 @@ crash.
 An action is a function that takes the token of the state of `IO` and
 returns `ST.Out` or `EST.Out` for that state, as `IO α`, `BaseIO α` and
 `EIO ε α` do: these are `unit -> ...`. It may have effects, and is an
-OxCaml function in both directions. A function that returns an action,
-such as `Nat → IO Unit` (`Lean_types.Nat.t -> unit -> ...`), is a pure
-function of the parameters before the token: where OxCaml code supplies
-it, the conversion asserts that applying it to those parameters has no
-effect and returns the same action each time. An action that Lean code
-supplied must not be passed as a pure function: `BaseIO String` and
+OxCaml function in both directions. An action that Lean code supplied
+must not be passed as a pure function: `BaseIO String` and
 `Unit → String` are both `unit -> string` from Lean code, and only the
 second may be passed where Lean code expects a `Unit → String`.
+
+A function `f` that returns an action, such as `Nat → IO Unit`, is a pure
+function of the parameters before the token, and the action is its
+result: compiled Lean code may compute `f n` once and run the action
+twice, or compute it twice. `ReaderT ρ IO α`, and so `CoreM α` and
+`MetaM α`, are such functions. Where OxCaml code supplies one, the
+conversion asserts that applying it to the parameters before the token
+has no effect, and returns an action that behaves in the same way each
+time. It asserts nothing about the action. `fun n () -> ...` meets the
+assertion, and `fun n -> incr calls; fun () -> ...` does not. The OxCaml
+type does not show which `unit` is the token: `Unit → BaseIO Nat` and
+`Unit → Unit → Nat` are both
+`(unit -> unit -> Lean_types.Nat.t) Lean_value.unchecked_pure`, and a
+function of the second type must be pure as a whole.
 
 `ST.Out σ α` and `EST.Out ε σ α` have the type of their value (for
 `EST.Out`, a `result` with the error `ε`) only as the result of a
@@ -431,8 +444,9 @@ outside the Lean code, under these conditions:
   thunks that it is forcing and the references that it is modifying, and
   other uses of them wait.
 - An effect of a function passed with `Lean_value.unchecked_pure`, and
-  the actions of the handler before it resumes, must not be observable
-  by the program.
+  the actions of the handler before it resumes, must not be observable by
+  the program. This does not apply to an action that such a function
+  returns.
 - The function that `modify` applies to the value of a reference, and a
   handler that it reaches, must not use that reference: the use would
   wait for the end of the `modify`.
@@ -460,7 +474,7 @@ fiber once the pool cannot grow (see "Tasks" in
 | Option | Meaning |
 |---|---|
 | `-lean <command>` | the Lean executable (default `lean`) |
-| `-leanopt <opt>` | pass `<opt>` to Lean. Any form but `-Dname=value`, which sets an option of Lean, is an error |
+| `-leanopt <opt>` | pass `<opt>` to each run of Lean that elaborates a `.lean` file of the command, and to no other. A command that is given a `.lean` file is rejected unless each `<opt>` has the form `-Dname=value`, which sets an option of Lean, with a name that is not empty. Any other command ignores `-leanopt` |
 | `-lean-allow-unsupported-options` | accept any argument of `-leanopt` (see "What is not checked") |
 | `-lean-dir <dir>` | the Lean directory (default `_lean`) |
 | `-lean-root <dir>` | the directory relative to which modules are named |
@@ -823,9 +837,10 @@ is given as `.cmx` files, and no others.
   from outside. It is read as complete.
 - **A record removed from the Lean directory** (see "The Lean directory
   is a cache for interactive use").
-- **An option of `-leanopt` that changes the files that Lean reads or
-  writes**, which only `-lean-allow-unsupported-options` admits. With
-  `--setup=FILE`, which names the `.olean` file of each import, or
-  `--deps`, which makes Lean write no `.olean` file, the record of a
-  unit does not identify the code that the unit contains. A program can
-  then contain code of two compilations of a module.
+- **An argument of `-leanopt` that changes the files that Lean reads or
+  writes**, with `-lean-allow-unsupported-options`. With `--setup=FILE`,
+  which names the `.olean` file of each import, or `--deps`, which makes
+  Lean write no `.olean` file, the record of a unit does not identify the
+  code that the unit contains. A program can then contain code of two
+  compilations of a module. Every argument of the form `-Dname=value` is
+  passed to Lean.

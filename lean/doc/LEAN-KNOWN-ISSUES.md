@@ -17,13 +17,19 @@ Its cost, over the 2,689 interfaces of `Init`, `Std` and `Lean`:
 
 | | Without the rule | With the rule |
 |---|---|---|
-| Types that a client can build | 2,902 | 1,319 |
-| Private types | none | 475 |
+| Types that a client can build | 2,902 | 1,282 |
+| Private types | none | 512 |
 | Abstract types | 62 | 949 |
-| Exported values | 29,237 | 26,388 |
-| Values that mention `Lean_value.t` or `Lean_value.unchecked` | 4,921 | 7,642 |
-| Values that take a `Lean_value.unchecked` | none | 6,868 |
-| Values that take a `Lean_value.unchecked_pure` | none | 3,232 |
+| Exported values | 29,237 | 26,381 |
+| Values that mention `Lean_value.t` or `Lean_value.unchecked` | 4,921 | 7,659 |
+| Values that take a `Lean_value.unchecked` | none | 6,870 |
+| Values that take a `Lean_value.unchecked_pure` | none | 4,071 |
+
+The rule that a function that returns an action is a pure function (see
+"Actions" in the guide) raises the number of values that take a
+`Lean_value.unchecked_pure` from 3,232 to 4,071, and the number of private
+types from 475 to 512, among them `IO.FS.Stream`. Most of these are in
+`Lean`, whose monads are such functions.
 
 The rule is most visible in `Std.Time`. A fixed-length offset such as
 `Day.Offset` is `Std.Time.Internal.UnitVal r` for a rational number `r`,
@@ -46,6 +52,12 @@ applied to the other:
 
 No program is known to go wrong by any of them. None has been shown to be
 harmless, and the list is not known to be complete.
+
+`Unit → BaseIO Nat` and `BaseIO (BaseIO Nat)` are one OxCaml type,
+`unit -> unit -> Lean_types.Nat.t`, where Lean code supplies them outside
+a declared type. A client can pass the first where Lean code expects the
+second, and not the reverse. That direction rests on one argument: a pure
+function that returns an action is an action that has no effect.
 
 **Refinements** that would restore part of the interface, each of which
 needs an argument for its soundness:
@@ -238,10 +250,10 @@ Each entry is a choice, except the entry on casts, which is an open fault.
   states this as an obligation of the client ("What OxCaml code must not
   do"). The alternative is a type for such an action, with a conversion
   that returns the exception as a Lean error. Only `IO` has an error that
-  can carry it: for `BaseIO`, `ST σ` and `EIO ε` the program would stop
-  with a message. The conversion depends on the number of parameters
-  before the token of the state, and a parameter of about 900 values of
-  `Init`, `Std` and `Lean` would change.
+  can carry it: for `BaseIO` and `EIO ε` the program would stop with a
+  message. About 900 values of `Init`, `Std` and `Lean` would change:
+  those to which OxCaml code supplies an action, as a parameter or as the
+  result of a function.
 - **A hypothesis is trusted at a cast.** The check of casts accepts a cast
   by a proof between two types that it cannot compare if the proof is a
   hypothesis: a variable that a function, a `match` or a parameter binds
