@@ -783,9 +783,9 @@ Error: Signature mismatch:
        is not included in
          val f : int * float * int -> int -> int
        The type
-         "int * int -> ..."
+         "int * int -> ... * ..."
        is not compatible with the type
-         "int * float * int -> ..."
+         "int * float * int -> ... -> ..."
        Type "int * int" is not compatible with type "int * float * int"
 |}];;
 

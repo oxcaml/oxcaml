@@ -23,6 +23,9 @@ Error: Signature mismatch:
          val f : ('a : '_representable_layout_1). unit -> 'a -> unit
        is not included in
          val f : int -> bool -> char
-       The type "unit -> ..." is not compatible with the type "int -> ..."
+       The type
+         "unit -> ... -> ..."
+       is not compatible with the type
+         "int -> ... -> ..."
        Type "unit" is not compatible with type "int"
 |}]

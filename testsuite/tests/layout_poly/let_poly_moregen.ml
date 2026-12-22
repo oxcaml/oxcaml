@@ -94,7 +94,10 @@ Error: Signature mismatch:
          val poly_ k : 'a. 'a -> 'b -> 'a
        is not included in
          val poly_ k : 'a -> 'b -> 'a
-       The type "'a -> ..." is not compatible with the type "'b -> ..."
+       The type
+         "'a -> ... -> ..."
+       is not compatible with the type
+         "'b -> ... -> ..."
        The type "'b" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;
@@ -143,7 +146,10 @@ Error: Signature mismatch:
          val k : 'a -> 'b -> 'a
        is not included in
          val poly_ k : 'a -> 'b -> 'a
-       The type "'a -> ..." is not compatible with the type "'b -> ..."
+       The type
+         "'a -> ... -> ..."
+       is not compatible with the type
+         "'b -> ... -> ..."
        The type "'b" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;
@@ -190,7 +196,10 @@ Error: Signature mismatch:
          val poly_ k : 'a. 'a -> 'b -> 'a
        is not included in
          val poly_ k : 'b. 'a -> 'b -> 'a
-       The type "'a -> ..." is not compatible with the type "'b -> ..."
+       The type
+         "'a -> ... -> ..."
+       is not compatible with the type
+         "'b -> ... -> ..."
        The type "'b" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;
@@ -220,7 +229,10 @@ Error: Signature mismatch:
          val k : 'a -> 'b -> 'a
        is not included in
          val poly_ k : 'b. 'a -> 'b -> 'a
-       The type "'a -> ..." is not compatible with the type "'b -> ..."
+       The type
+         "'a -> ... -> ..."
+       is not compatible with the type
+         "'b -> ... -> ..."
        The type "'b" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;
@@ -439,7 +451,10 @@ Error: Signature mismatch:
              'a -> 'a
        is not included in
          val poly_ id : #('a * int) -> #('a * int)
-       The type "'a -> ..." is not compatible with the type "#('b * int) -> ..."
+       The type
+         "'a -> ..."
+       is not compatible with the type
+         "#('b * int) -> #(... * ...)"
        The type "#('b * int)" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;

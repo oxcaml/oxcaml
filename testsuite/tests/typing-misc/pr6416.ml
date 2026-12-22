@@ -150,9 +150,9 @@ Error: Signature mismatch:
        is not included in
          val f : (module s/2) -> t/2 -> t/2
        The type
-         "(module s/1) -> ..."
+         "(module s/1) -> ... -> ..."
        is not compatible with the type
-         "(module s/2) -> ..."
+         "(module s/2) -> ... -> ..."
        Modules do not match: s/1 is not included in s/2
        Line 5, characters 9-22:
          Definition of module type "s/1"
@@ -372,7 +372,10 @@ Error: Signature mismatch:
          val f : t/2 -> t/3 -> t/4 -> t/1
        is not included in
          val f : t/1 -> t/1 -> t/1 -> t/1
-       The type "t/2 -> ..." is not compatible with the type "t/1 -> ..."
+       The type
+         "t/2 -> ... -> ... -> ..."
+       is not compatible with the type
+         "t/1 -> ... -> ... -> ..."
        Type "t/2" is not compatible with type "t/1"
        Line 4, characters 0-10:
          Definition of type "t/1"

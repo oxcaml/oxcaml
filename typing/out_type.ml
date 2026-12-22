@@ -939,10 +939,21 @@ let printer_iter_type_expr f fm ty =
 
 type spine = TypeSet.t TransientTypeMap.t
 
-type spine_pos = Full | Root of spine | Child of spine * TypeSet.t
+type spine_pos =
+  | Full
+  | Root of spine
+  | Child of spine * TypeSet.t
+  | Skeleton of TypeSet.t
 
 let find_spine spine ty =
   TransientTypeMap.find_opt (Transient_expr.repr ty) spine
+
+let enter_skeleton visited ty' =
+  match get_desc ty' with
+  | (Tarrow _ | Ttuple _ | Tunboxed_tuple _)
+    when not (TypeSet.mem ty' visited) ->
+      Some (Skeleton (TypeSet.add ty' visited))
+  | _ -> None
 
 let enter_spine pos ty ty' =
   let step spine =
@@ -961,17 +972,20 @@ let enter_spine pos ty ty' =
   | Child (spine, allowed) ->
       if TypeSet.mem ty allowed || TypeSet.mem ty' allowed then
         Some (step spine)
-      else None
+      else enter_skeleton TypeSet.empty ty'
+  | Skeleton visited -> enter_skeleton visited ty'
 
 let step_skipped pos ty =
   match pos with
   | Child (spine, _) when Option.is_some (find_spine spine ty) -> Root spine
-  | _ -> Full
+  | Skeleton _ -> pos
+  | Full | Root _ | Child _ -> Full
 
 let is_child_shown pos ty =
   match pos with
   | Full | Root _ -> true
   | Child (_, allowed) -> TypeSet.mem ty allowed
+  | Skeleton _ -> false
 
 let printer_iter_shown_type_expr spine f fm ty =
   match spine with
@@ -2868,8 +2882,10 @@ and tree_of_shown_modal_typexp pos mode modal ty =
   let tree_of_labeled_typlist = tree_of_labeled_typlist pos in
   let tree_of_typobject = tree_of_typobject pos in
   let tree_of_package = tree_of_package pos in
+  let is_skeleton = match pos with Skeleton _ -> true | _ -> false in
   let not_arrow tree =
     match modal with
+    | Arrow_return _ when is_skeleton -> Otyp_ret (Orm_any [], tree)
     | Arrow_return {mode; _} ->
         let acc = curry_mode_of_occurrence ~arg:false mode in
         Otyp_ret (Orm_any (tree_of_modes mode acc), tree)
@@ -2900,7 +2916,7 @@ and tree_of_shown_modal_typexp pos mode modal ty =
         let arg_acc = curry_mode_of_occurrence ~arg:true marg in
         let shown1 = is_child_shown pos ty1 in
         let t1 =
-          if not shown1 then Otyp_stuff "..."
+          if not shown1 then tree_of_acc_typexp mode arg_acc ty1
           else if is_optional l then
             match
               get_desc (Ctype.expand_head !printing_env (tpoly_get_mono ty1))
@@ -3080,6 +3096,13 @@ and tree_of_shown_modal_typexp pos mode modal ty =
     not_arrow tree end
   else
     match modal with
+    | Arrow_return {acc; _} when is_skeleton ->
+        let rm =
+          match get_desc ty with
+          | Tarrow _ -> Orm_no_parens
+          | _ -> Orm_any []
+        in
+        Otyp_ret (rm, pr_typ acc)
     | Arrow_return {acc; mode} ->
         let rm, acc_mode = tree_of_ret_typ_mutating acc mode ty in
         let ty = pr_typ acc_mode in

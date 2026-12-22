@@ -108,13 +108,13 @@ Error: Signature mismatch:
        is not included in
          val f : unit -> <[(string -> unit) * (int -> unit)]> expr @ once
        The type
-         "... -> <[... * (string -> ...)]> expr @ once"
+         "... -> <[(... -> ...) * (string -> ...)]> expr @ once"
        is not compatible with the type
-         "... -> <[... * (int -> ...)]> expr @ once"
+         "... -> <[(... -> ...) * (int -> ...)]> expr @ once"
        Type
-         "... * (string -> ...)"
+         "(... -> ...) * (string -> ...)"
        is not compatible with type
-         "... * (int -> ...)"
+         "(... -> ...) * (int -> ...)"
        Type "string" is not compatible with type "int"
 |}]
 
