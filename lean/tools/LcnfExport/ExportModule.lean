@@ -46,9 +46,9 @@ namespace LcnfExport
 name under which a declaration of Lean's libraries is exported
 (`@[export name]`). For these names, the runtime's function is used instead
 of the Lean declaration. If a name is missing here, the only consequence is
-that the Lean declaration is used. `check_runtime_exports` in
-tests/lcnf/run_driver_checks.sh checks that the list contains exactly these
-names. -/
+that the Lean declaration is used. The test
+tests/lcnf/driver/runtime_exports.t checks that the list contains exactly
+these names. -/
 def runtimeExports : List String :=
   ["lean_decode_decimal_lit", "lean_int_trailing_zeros",
    "lean_nat_big_to_decimal",

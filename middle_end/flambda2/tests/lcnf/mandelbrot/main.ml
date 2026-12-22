@@ -113,7 +113,7 @@ let render name file ~width ~height compute =
          (3 * width * height));
   write_png file ~width ~height rgb;
   Printf.printf "%s: computed in %.2fs, %s written\n%!" name seconds file;
-  (* For run.sh, which compares the checksum with the one computed by Lean. *)
+  (* For the test, which compares the checksum with the one computed by Lean. *)
   Printf.printf "%s: Adler-32 of the pixels %d\n%!" name (adler32 rgb)
 
 (* Usage: mandel.exe [DIRECTORY [WIDTH HEIGHT [SAMPLES [BANDS]]]] *)

@@ -3360,7 +3360,7 @@ let check_hardware_concurrency () =
     | Some (WEXITED _ | WSIGNALED _ | WSTOPPED _) | None -> ())
 
 (* The facts about the runtime and its build that differ from those of Lean's
-   own runtime, with which run.sh therefore cannot compare them. *)
+   own runtime, with which the test modules therefore cannot compare them. *)
 let check_build_facts () =
   let is_nat name actual expected =
     check
