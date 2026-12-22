@@ -133,16 +133,23 @@ a theorem has such a proof, and a function uses the theorem.
 
 A theorem with sorry that nothing uses is not examined, so its module is
 accepted. Neither is the definition of a proposition that Lean makes for a
-theorem by recursion. A function of another module that uses the theorem
-is rejected, and the message names the theorem. (A theorem that states
-that one constant is another is examined although nothing uses it: see the
-csimp theorems below.)
+theorem by recursion. Neither is a recursive instance of a class of
+propositions, nor the definition f._unsafe_rec that Lean makes for such an
+instance f: it is a proof, and has no code. A function of another module
+that uses the theorem or the instance is rejected, and the message names
+it. (A theorem that states that one constant is another is examined
+although nothing uses it: see the csimp theorems below.)
 
   $ cat proofprelude - > Proofsource.lean <<'END'
   > theorem same : Shapes = HList [Paint] := sorry
   > theorem unfinished : ∀ n : Nat, n = n
   >   | 0 => by sorry
   >   | n + 1 => congrArg Nat.succ (unfinished n)
+  > class Fits (n : Nat) : Prop where
+  >   fits : n ≤ n + 1
+  > instance fits : (n : Nat) → Fits n
+  >   | 0 => by sorry
+  >   | n + 1 => ⟨Nat.succ_le_succ (fits n).fits⟩
   > END
   $ ocamlopt_lean -O3 -I _lean -c Proofsource.lean > proofsource.log 2>&1
   $ cat > Proofuse.lean <<'END'
@@ -154,6 +161,17 @@ csimp theorems below.)
   $ grep -o -F 'declaration g: the declaration depends on same, which uses' \
   >   proofuse.log
   declaration g: the declaration depends on same, which uses
+  $ cat > Proofuselaw.lean <<'END'
+  > import Proofsource
+  > def bound (n : Nat) : { m : Nat // m ≤ m + 1 } := ⟨n, (fits n).fits⟩
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Proofuselaw.lean > proofuselaw.log 2>&1
+  [2]
+  $ grep -o -F 'declaration bound: the declaration depends on fits' \
+  >   proofuselaw.log
+  declaration bound: the declaration depends on fits
+  $ grep -o -F 'which uses `sorry`' proofuselaw.log
+  which uses `sorry`
 
 A proof that unsafe code makes is not examined. Lean's kernel unfolds an
 unsafe declaration and does not check that it ends, so unsafe code can

@@ -70,12 +70,12 @@ Lean accepts `unsafe def forged : A = B := forged` for every `A` and `B`,
 and a module that passes `forged` to a cast is accepted here.
 
 The search starts from every declaration of the module that has code or
-that code can name. A theorem, an axiom and a safe definition of a
-proposition have no code. Each is examined where a declaration refers to
-it, so a theorem that nothing uses can contain `sorry`. The search follows
-each reference, in a type or in a value, to a declaration of the program,
-of any module, and examines that declaration in the same way. The
-declarations of Lean's libraries are trusted: the search does not enter
+that code can name. A theorem, an axiom and a definition of a proposition
+that is not unsafe have no code. Each is examined where a declaration
+refers to it, so a theorem that nothing uses can contain `sorry`. The
+search follows each reference, in a type or in a value, to a declaration of
+the program, of any module, and examines that declaration in the same way.
+The declarations of Lean's libraries are trusted: the search does not enter
 them, and only a reference from the program to one of their axioms is
 rejected.
 
@@ -351,9 +351,12 @@ def unprovedIn? (library : Name → IO Bool) (root : Name) :
   return none
 
 /-- Whether the search starts from the declaration `info` of the module
-being checked. A theorem has no code. Neither has a safe definition of a
-proposition, such as the definition that Lean makes for a theorem proved by
-recursion. Each is examined where a declaration refers to it. A
+being checked. A theorem has no code. Neither has a definition of a
+proposition that is not unsafe, such as the definition that Lean makes for
+a theorem proved by recursion. The definition `f._unsafe_rec` that Lean
+makes for a recursive definition `f` of a proposition is one of these: its
+value is a proof, which Lean's compiler erases. Each is examined where a
+declaration refers to it, and `f._unsafe_rec` where one refers to `f`. A
 declaration whose statement has the form of a csimp theorem is a start
 (see `csimpSides?`). A declaration of any kind with a reserved name is a
 start too (see `reservedFor?`). -/
@@ -363,7 +366,7 @@ def isStart (info : ConstantInfo) : MetaM Bool := do
   match info with
   | .thmInfo _ | .axiomInfo _ => return false
   | .defnInfo _ | .opaqueInfo _ =>
-    if info.isUnsafe || info.isPartial then return true
+    if info.isUnsafe then return true
     -- If Lean fails here, the declaration is a start.
     try return !(← isProp info.type) catch _ => return true
   | _ => return true
