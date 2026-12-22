@@ -54,10 +54,10 @@ program that it uses, is one of these:
 - A declaration with a definition and the attribute `[init f]`. The program
   computes the constant with `f` when it starts, so a theorem about the
   definition can be false of the program.
-- An unsafe declaration with a proof that refers to an unsafe declaration.
-  Lean's kernel unfolds an unsafe declaration and does not check that it
-  ends either: `unsafe def forged : A = B := forged` is accepted for every
-  `A` and `B`.
+
+A proof in an unsafe declaration is not examined, apart from its axioms.
+Lean accepts `unsafe def forged : A = B := forged` for every `A` and `B`,
+and a module that passes `forged` to a cast is accepted here.
 
 The search starts from every declaration of the module that has code or
 that code can name. A theorem, an axiom and a safe definition of a
@@ -100,52 +100,6 @@ namespace LcnfExport
 recursive function (`f._unsafe_rec`): its safety is `partial`. -/
 def isPartialConst (env : Environment) (n : Name) : Bool :=
   (env.find? n).any (·.isPartial)
-
-/-- Whether a constant is unsafe. -/
-def isUnsafeConst (env : Environment) (n : Name) : Bool :=
-  (env.find? n).any (·.isUnsafe)
-
-/-- The unsafe constant to which a proof in the value of the unsafe
-declaration `info` refers, if there is one. A proof is a subterm whose type
-is a proposition.
-
-The value of a `let` replaces its variable. A local function is not
-replaced by its body where it is applied, so no subterm is copied: each
-subterm is visited at most once in each scope, and only if it refers to
-such a constant. -/
-partial def unsafeProof? (info : ConstantInfo) : MetaM (Option Name) := do
-  let env ← getEnv
-  if !info.isUnsafe then return none
-  let some value := info.value? (allowOpaque := true) | return none
-  let unsafe? (e : Expr) : Option Name :=
-    (e.find? fun c => c.isConst && isUnsafeConst env c.constName!).map
-      (·.constName!)
-  if (unsafe? value).isNone then return none
-  let found ← IO.mkRef none
-  let rec visit (e : Expr) : StateRefT (Std.HashSet Expr) MetaM Unit := do
-    if (← found.get).isSome || (← get).contains e then return
-    modify (·.insert e)
-    let some n := unsafe? e | return
-    if ← isProof e then
-      found.set (some n)
-      return
-    match e with
-    | .app .. =>
-      visit e.getAppFn
-      e.getAppArgs.forM visit
-    | .lam n type body bi | .forallE n type body bi =>
-      visit type
-      withLocalDecl n bi type fun x => visit (body.instantiate1 x)
-    | .letE _ type value body _ =>
-      visit type
-      visit value
-      -- The value replaces the variable, so that a proof that takes a
-      -- field of the variable is seen to use what computes the value.
-      visit (body.instantiate1 value)
-    | .mdata _ e | .proj _ _ e => visit e
-    | _ => return
-  (visit value).run' {}
-  found.get
 
 /-- The two constants of a statement of the form that the attribute
 `csimp` accepts: `@f = @g`, with the same universe parameters on both
@@ -266,9 +220,6 @@ inductive Unproved where
   /-- The declaration `user` refers to the definition `c`, which Lean made
   for the code of a recursive function of another group. -/
   | unfolds (user c : Name)
-  /-- The declaration `user` is unsafe, and a proof in it refers to the
-  unsafe declaration `c`. -/
-  | unsafeProof (user c : Name)
   /-- The declaration `user` has a definition, and the program computes it
   with the action `action`. -/
   | initialised (user action : Name)
@@ -307,14 +258,6 @@ def Unproved.inWords (root : Name) (subject : String) :
           it ends, so a term that refers to it can pass for a proof of a \
           false statement. Remove the reference."
     m!"{through} {.ofConstName c}, {made}"
-  | .unsafeProof user c =>
-    let inProof :=
-      if user == root then m!"a proof in the declaration uses"
-      else m!"{subject} depends on {.ofConstName user}, in which a proof \
-        uses"
-    m!"{inProof} {.ofConstName c}, which is unsafe. Lean does not check \
-      what such a declaration computes, so the proof shows nothing. \
-      Remove the proof."
   | .initialised user action =>
     let through :=
       if user == root then m!"{subject} has"
@@ -349,19 +292,6 @@ def examine (library : Name → IO Bool) (root n user : Name) :
   if let some action := initAction? env n then
     if !(info matches .opaqueInfo _) then
       return (some (.initialised n action), used)
-  if let some unsafeConst ← (unsafeProof? info).run' then
-    -- Lean moves a proof of an unsafe declaration into an auxiliary
-    -- unsafe declaration. The message names the constant that the proof
-    -- of that declaration uses.
-    let mut unsafeConst := unsafeConst
-    let mut auxiliaries := [n]
-    while !auxiliaries.contains unsafeConst do
-      auxiliaries := unsafeConst :: auxiliaries
-      let some auxiliary := env.find? unsafeConst | break
-      if ← ofLibrary library unsafeConst then break
-      let some inner ← (unsafeProof? auxiliary).run' | break
-      unsafeConst := inner
-    return (some (.unsafeProof n unsafeConst), used)
   return (none, used)
 
 /-- The reason for which the declaration `root` of the program is rejected,

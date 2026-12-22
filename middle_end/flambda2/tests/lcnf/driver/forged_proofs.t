@@ -155,48 +155,27 @@ csimp theorems below.)
   >   proofuse.log
   declaration g: the declaration depends on same, which uses
 
-Lean's kernel does not check that an unsafe declaration ends, so a proof
-that uses one shows nothing. Such a proof is rejected in an unsafe
-declaration: an unsafe definition of a proposition, a cast of a value to a
-proof, a function that does not end and returns a proof or a value with a
-proof, also where a let names that value, and lcProof.
+A proof that unsafe code makes is not examined. Lean's kernel unfolds an
+unsafe declaration and does not check that it ends, so unsafe code can
+prove any statement: by an unsafe definition of a proposition, by a cast
+of a value to a proof, or by a function that does not end. A module with
+such a proof is accepted, and the behaviour of the program is undefined
+where it reads a value after a cast by the proof. lcProof is an axiom of
+Lean's libraries, and is rejected as any other axiom is.
 
-  $ check 'a proof in the declaration uses forged, which is unsafe.' <<END
-  > unsafe def forged : Shapes = Paints := forged; \
-  > unsafe def g (x : Shapes) : Paints := first forged (x, 0)
-  > END
-  exit 2
-  a proof in the declaration uses forged, which is unsafe.
-  $ check 'declaration g: a proof in the declaration uses' <<END
-  > unsafe def g (x : Shapes) : Paints := first (unsafeCast ()) (x, 0)
-  > unsafe def anything {α : Sort u} : α := anything; \
-  > unsafe def g (x : Shapes) : Paints := first anything (x, 0)
-  > unsafe def loop (n : Nat) : { _u : Unit // Shapes = Paints } := \
-  > loop (n + 1); \
-  > unsafe def g (x : Shapes) : Paints := first (loop 0).property (x, 0)
-  > unsafe def loop (n : Nat) : { _u : Unit // Shapes = Paints } := \
-  > loop (n + 1); unsafe def g (x : Shapes) : Paints := \
-  > let r := loop 0; first r.property (x, 0)
+  $ check 'which uses the axiom lcProof.' <<END
   > unsafe def g (x : Shapes) : Paints := first lcProof (x, 0)
   > END
   exit 2
-  declaration g: a proof in the declaration uses
-  exit 2
-  declaration g: a proof in the declaration uses
-  exit 2
-  declaration g: a proof in the declaration uses
-  exit 2
-  declaration g: a proof in the declaration uses
-  exit 2
-  declaration g: a proof in the declaration uses
-  $ for m in 15 16 17 18 19; do
-  >   grep -o 'declaration uses [A-Za-z]*, which is unsafe' proofform$m.log
-  > done
-  declaration uses unsafeCast, which is unsafe
-  declaration uses anything, which is unsafe
-  declaration uses loop, which is unsafe
-  declaration uses loop, which is unsafe
-  declaration uses lcProof, which is unsafe
+  which uses the axiom lcProof.
+  $ cat proofprelude - > Proofunsafe.lean <<'END'
+  > unsafe def forged : Shapes = Paints := forged
+  > unsafe def g (x : Shapes) : Paints := first forged (x, 0)
+  > unsafe def loop (n : Nat) : { _u : Unit // Shapes = Paints } :=
+  >   loop (n + 1)
+  > unsafe def h (x : Shapes) : Paints := first (loop 0).property (x, 0)
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Proofunsafe.lean > proofunsafe.log 2>&1
 
 Lean compiles a recursive function f from an auxiliary definition
 f._unsafe_rec, which its kernel unfolds without a check that it ends, and
@@ -377,8 +356,8 @@ proofs mention the function itself, an unsafe function with a proof from
 its hypotheses, and a partial function that calls another one and casts
 by a theorem.
 It has a csimp theorem that is proved and has the attribute locally.
-It has an unsafe function that passes a number to a function that is not
-unsafe, where the proof about the number is.
+It has an unsafe function with a proof about a number that unsafe code
+computes.
 
   $ cat > Proofparts.lean <<'END'
   > partial def steps (n : Nat) : Nat := if n < 2 then 0 else steps (n - 2) + 1
@@ -439,10 +418,9 @@ unsafe, where the proof about the number is.
   >     + (ptrAddrUnsafe xs).toNat * 0
   > @[implemented_by addressImpl]
   > def address (xs : Array Nat) (i : Nat) (h : i < xs.size) : Nat := xs[i]
-  > def element (xs : Array Nat) (h : 0 < xs.size) (i : Nat) : Nat :=
-  >   xs[i % xs.size]'(Nat.mod_lt _ h)
+  > unsafe def addr (xs : Array Nat) : Nat := (ptrAddrUnsafe xs).toNat * 0
   > unsafe def firstImpl (xs : Array Nat) (h : 0 < xs.size) : Nat :=
-  >   element xs h ((ptrAddrUnsafe xs).toNat * 0)
+  >   xs[addr xs % xs.size]'(Nat.mod_lt _ h)
   > @[implemented_by firstImpl]
   > def firstOf (xs : Array Nat) (h : 0 < xs.size) : Nat := xs[0]
   > instance : Inhabited (Vec Nat n) := ⟨Vec.replicate n 0⟩
