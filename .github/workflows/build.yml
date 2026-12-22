@@ -494,6 +494,9 @@ jobs:
           "$RUNNER_TEMP/elan-init" -y --default-toolchain \
             "$(cat lean/VERSION)"
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          # elan-init only records the default toolchain, which elan installs
+          # when it first runs a program of the toolchain.
+          "$HOME/.elan/bin/lean" --version
 
       # The compile tests and benchmark programs of Lean's repository, at the
       # commit that the toolchain was built from.
