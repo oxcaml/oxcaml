@@ -1015,6 +1015,13 @@ with the compilation of each user module against which the unit was
 compiled, and with the digests of `O/A/B.olean`, of the files beside it,
 and of `P.lcnf`, `P.mli`, `P.cmi` and `P.cmx`. An output that exists is
 replaced.
+`P.cmi` records the path of `P.mli` as `-o` gives it, as any compiled
+interface records the path of its source, and `P.cmx` records the digest
+of `P.cmi`. The same source compiled at another output path is therefore
+another compilation: a unit compiled against one is not linked with the
+other. The same relative path in another working directory gives the same
+files. A build that keeps or moves compiled files, as a cache does, must
+use the same relative output paths.
 Any other file is written to a temporary directory, which is removed
 when the command exits. A command that a signal ends does not remove it,
 nor the directory of links that is created for manifests. A build system
@@ -1758,9 +1765,11 @@ annotation.
   underscore, or contain two consecutive underscores, since the unit could
   then also be that of another module (`A.B__C` and `A__B.C`). The
   following modules are also rejected:
-  - two modules whose names differ only in the case of letters, in one
-    program, since their files would have the same names on a file system
-    that does not distinguish case;
+  - two modules whose names differ only in the case of letters, among the
+    modules that one compilation loads, since their files would have the
+    same names on a file system that does not distinguish case. The link
+    does not make this check: two such units that no Lean module loads
+    together can be linked into one program;
   - a module whose unit has the name of a unit of OxCaml's libraries or of
     the Lean runtime (`Stdlib`, `Unix`, `Obj`, `Lean_...`);
   - a module whose first component is `Init`, `Std`, `Lean`,
