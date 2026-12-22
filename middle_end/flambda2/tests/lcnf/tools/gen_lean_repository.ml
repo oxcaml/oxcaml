@@ -322,7 +322,7 @@ let source program = program.unit_name ^ ".lean"
 let executable program = program.unit_name ^ ".exe"
 
 (* The files that the compilation of a Lean module against a library writes (see
-   "Compiling under a build system" in LEAN-USER-GUIDE.md). *)
+   "Compiling under a build system" in lean/doc/LEAN-USER-GUIDE.md). *)
 let compiled program =
   List.map
     (fun extension -> program.unit_name ^ extension)

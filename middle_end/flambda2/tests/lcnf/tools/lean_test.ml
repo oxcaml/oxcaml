@@ -294,8 +294,8 @@ let run arguments =
       exit 1)
 
 (* The runtime reports the version of the release of Lean named in lean/VERSION
-   (see "Version" in LEAN-SEMANTIC-DIFFERENCES.md). A Lean built from source
-   reports another version. *)
+   (see "Version" in lean/doc/LEAN-SEMANTIC-DIFFERENCES.md). A Lean built from
+   source reports another version. *)
 let if_release toolchain name command =
   let release =
     let line =

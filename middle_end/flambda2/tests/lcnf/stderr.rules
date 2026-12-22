@@ -8,5 +8,5 @@
 # are written as in OCaml.
 Misc replace "^timing (on stderr) [^ \t]+ms$" "timing (on stderr) ...ms"
 # dbgTraceIfShared never prints (see "Exclusivity" in
-# LEAN-SEMANTIC-DIFFERENCES.md).
+# lean/doc/LEAN-SEMANTIC-DIFFERENCES.md).
 Runtimemisc drop "^shared RC "

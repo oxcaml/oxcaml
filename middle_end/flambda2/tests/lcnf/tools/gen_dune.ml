@@ -40,11 +40,11 @@
    and the standard error of the OxCaml program must be those of the native
    program. The standard error of both is normalised first (see lean_test.ml).
 
-   A test of a difference from Lean that LEAN-SEMANTIC-DIFFERENCES.md describes
-   has a file NAME.stdout.expected or NAME.stderr.expected. The output of the
-   OxCaml program on that stream is compared with the contents of the file, and
-   not with the output of Lean. A difference that only exists on one system has
-   a file with the name of the system, as uname -s prints it, such as
+   A test of a difference from Lean that lean/doc/LEAN-SEMANTIC-DIFFERENCES.md
+   describes has a file NAME.stdout.expected or NAME.stderr.expected. The output
+   of the OxCaml program on that stream is compared with the contents of the
+   file, and not with the output of Lean. A difference that only exists on one
+   system has a file with the name of the system, as uname -s prints it, such as
    NAME.stdout.expected-Darwin, which takes precedence there.
 
    A module that is not a test is one that tests import.
@@ -98,8 +98,8 @@ let variants =
 
 (* The tests that are compared with Lean only if Lean is the release named in
    lean/VERSION. The runtime reports the version of that release (see "Version"
-   in LEAN-SEMANTIC-DIFFERENCES.md), and a Lean built from source reports
-   another. *)
+   in lean/doc/LEAN-SEMANTIC-DIFFERENCES.md), and a Lean built from source
+   reports another. *)
 let needs_release = ["Versions"]
 
 (* The tests that import all of Lean. Such a test is linked with every module of
