@@ -507,9 +507,10 @@ val compilation_lines :
 val record_version : string
 (** The version of the lines of {!compilation_lines}. It changes when the units
     that the lines [needs] name change, as when they came to include the units
-    that the needed units need in turn. A link rejects a record of another
-    version, so that it does not take the lines of an earlier compiler for a
-    complete list. *)
+    that the needed units need in turn, and then, with the Lean directory, the
+    unit of every user module that Lean loaded. A link rejects a record of
+    another version, so that it does not take the lines of an earlier compiler
+    for a complete list. *)
 
 val recorded_compilation : string list list -> string option
 (** The compilation that the lines of a record identify, each line given as its

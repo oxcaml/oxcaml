@@ -589,7 +589,7 @@ let check_imported_units ~file ~search ~is_library ~obj_ext ~shown ~stamps
   (List.rev !checked, !inputs)
 
 let clear_record file = Lean_paths.write_lines file []
-let record_version = "2"
+let record_version = "3"
 
 let compilation_lines ~compilation needed =
   String.concat " " [ "compilation"; record_version; compilation ]
