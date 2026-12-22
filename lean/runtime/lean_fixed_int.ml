@@ -665,7 +665,9 @@ let div_rem_wide hi lo d =
   for _ = 1 to 64 do
     let top = Int64.compare !hi 0L < 0 in
     hi
-      := Int64.logor (Int64.shift_left !hi 1) (Int64.shift_right_logical !lo 63);
+      := Int64.logor
+           (Int64.shift_left !hi 1)
+           (Int64.shift_right_logical !lo 63);
     lo := Int64.shift_left !lo 1;
     if top || Int64.unsigned_compare !hi d >= 0
     then begin

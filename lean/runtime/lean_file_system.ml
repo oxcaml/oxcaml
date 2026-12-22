@@ -127,7 +127,8 @@ let lean_io_app_path () =
     | Ok _ as path -> path
     | Error _ ->
       Error
-        (User_error "failed to resolve symbolic links when locating application")
+        (User_error
+           "failed to resolve symbolic links when locating application")
 
 (* A time is [Int] seconds and [UInt32] nanoseconds. *)
 type system_time =

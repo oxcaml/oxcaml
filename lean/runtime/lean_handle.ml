@@ -131,7 +131,8 @@ let release files =
     holds_lock files false;
     if files.writes_pipe then Atomic.decr written_pipes;
     Option.iter In_channel.close_noerr (input_of_channels files.open_channels);
-    Option.iter Out_channel.close_noerr (output_of_channels files.open_channels);
+    Option.iter Out_channel.close_noerr
+      (output_of_channels files.open_channels);
     Atomic.incr released)
 
 type registered =

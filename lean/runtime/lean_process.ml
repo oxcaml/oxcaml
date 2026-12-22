@@ -89,7 +89,8 @@ type child =
     process : process
   }
 
-let is_env_var_name name = not (String.equal name "" || String.contains name '=')
+let is_env_var_name name =
+  not (String.equal name "" || String.contains name '=')
 
 (* The environment of the child, starting from that of this process if
    [from_parent], with [changes] applied in order. As in Lean, an entry of this
@@ -480,7 +481,8 @@ let lean_io_process_child_try_wait (_ : stdio_config) child : int option io =
   let process = child.process in
   Lean_handle.using child (fun () ->
       protect (fun () ->
-          if Lean_handle.awaited () then Lean_handle.close_unreachable_if_due ();
+          if Lean_handle.awaited ()
+          then Lean_handle.close_unreachable_if_due ();
           reap_children ();
           Mutex.protect process.lock (fun () -> exit_code_now process)))
 
