@@ -153,9 +153,13 @@ val quiet_epoch : int Atomic.t
     it waits. *)
 val main_asleep : bool Atomic.t
 
-(** Reports an exception raised by a task. Lean code does not raise exceptions,
-    so the exception came from OxCaml code called by Lean code. [what] names the
-    operation that created the task. A failure to write the report is ignored
-    (standard error may be closed), because it must not prevent the task from
-    finishing. A task that runs out of memory ends the program, as in Lean. *)
+(** Ends the program because a task has raised [exn]
+    ([Lean_exit.uncaught_exception]), and does not return. Lean code does not
+    raise exceptions, and a function that OxCaml code passed to Lean code ends
+    the program itself when it raises (see [Lean_value.action0]). The exception
+    therefore came from the runtime, or from a function that was given to the
+    runtime directly. It would otherwise be raised again in the Lean code that
+    gets the result of the task, which has no exception handlers. [what] names
+    the operation that created the task. A task that runs out of memory ends
+    the program with an internal panic, as in Lean. *)
 val report_failure : exn -> what:string -> priority:priority -> unit

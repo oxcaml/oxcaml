@@ -148,21 +148,11 @@ let yield () =
   | () -> true
   | exception Effect.Unhandled Yield -> false
 
-let report_failure exn ~what ~priority =
-  match exn with
-  | Out_of_memory -> Lean_exit.internal_panic "out of memory"
-  | _ ->
-    let backtrace =
-      match Printexc.get_backtrace () with
-      | "" -> ""
-      | backtrace -> "\n" ^ backtrace
-    in
-    Lean_exit.best_effort (fun () ->
-        Lean_exit.prerr_line
-          (Printf.sprintf "Lean runtime: a task (%s, priority %d) raised %s%s"
-             what
-             (Cell.priority_number priority)
-             (Printexc.to_string exn) backtrace))
+let report_failure exn ~what ~priority : unit =
+  Lean_exit.uncaught_exception exn
+    ~where:
+      (Printf.sprintf "a task (%s, priority %d)" what
+         (Cell.priority_number priority))
 
 (* How many tasks are suspended in a wait, and so are not on any domain. *)
 let suspended_tasks = Atomic.make 0

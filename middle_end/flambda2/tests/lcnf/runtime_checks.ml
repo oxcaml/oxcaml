@@ -4082,7 +4082,11 @@ let raising_conversions : (string * (unit -> unit)) list =
         ignored (as_action0 (outer token) token) ) ]
 
 let raise_in_place case place =
-  let raise_now = List.assoc case raising_conversions in
+  let raise_now =
+    match case with
+    | "a task" -> fun () -> failwith "a task"
+    | case -> List.assoc case raising_conversions
+  in
   match place with
   | "unstarted pool" ->
     ignore (Lean_task.spawn raise_now ~priority:0 : unit Lean_task.t);
@@ -4123,6 +4127,28 @@ let check_raising_conversions () =
       (describe_status status) text
   | None, text ->
     fail "A converted function that raises Out_of_memory does not end (%S)" text
+
+(* A task whose function raises ends the program. The function of the child,
+   run with the arguments [raising], [a task] and the place, has not been
+   through a conversion. *)
+let check_raising_tasks () =
+  List.iter
+    (fun (place, priority) ->
+      let wanted =
+        Printf.sprintf
+          "Lean runtime: a task (Task.spawn, priority %d) raised %s\n" priority
+          (Printexc.to_string (Failure "a task"))
+      in
+      match run_again_for_a_while ["raising"; "a task"; place] with
+      | Some status, text ->
+        check
+          (status = WEXITED 2 && String.equal text wanted)
+          "A task that raises in %s %s and prints %S, not status 2 and %S"
+          place (describe_status status) text wanted
+      | None, text ->
+        fail "A task that raises in %s does not end the program (%S)" place
+          text)
+    ["task", 0; "dedicated", 9; "unstarted pool", 0]
 
 let checks =
   [ "exclusive", check_exclusive;
@@ -4186,7 +4212,8 @@ let checks =
     "blocked_stdout", check_blocked_stdout;
     "interrupted_collection", check_interrupted_collection;
     "conversion_results", check_conversion_results;
-    "raising_conversions", check_raising_conversions ]
+    "raising_conversions", check_raising_conversions;
+    "raising_tasks", check_raising_tasks ]
 
 let run_checks () =
   running_checks := true;
