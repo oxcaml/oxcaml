@@ -641,6 +641,10 @@ which modules are initialised.
 
 ### Performance
 
+Programs that build trees and do not update arrays were measured at
+about half to three quarters of the processor time of Lean's own
+executables.
+
 - **No reference counts.** Lean code that relies on a destructive update
   of anything other than an array, such as building a string in place,
   copies instead, and can take quadratic time.
@@ -655,8 +659,11 @@ which modules are initialised.
   `String.utf8ByteSize`, which takes constant time. OxCaml's own
   `String.length`, which returns the number of bytes, is not affected.
 - **Arrays** are immutable trees (see "No reference counts" in
-  `LEAN-SEMANTIC-DIFFERENCES.md`). A read or an update costs more than in
-  Lean, but no operation takes quadratic time.
+  `LEAN-SEMANTIC-DIFFERENCES.md`). No operation takes quadratic time. A
+  read was measured at about 3 times Lean's cost, an update of an
+  unshared array at about 40 times and a `swap` at about 100 times. An
+  update of a shared array costs less than in Lean, which copies the
+  array.
 - **`ShareCommon.shareCommon` returns its argument** (see "Object
   identity" in `LEAN-SEMANTIC-DIFFERENCES.md`).
 - **Deep recursion is slow**: OxCaml's collector scans the whole stack at
@@ -664,7 +671,9 @@ which modules are initialised.
   Lean). Non-tail recursion deeper than a few hundred thousand frames
   needs a larger stack (`ulimit -s`, and
   `OCAMLRUNPARAM=Xmain_stack_size=...`).
-- **Conversion of large numbers to decimal** is quadratic.
+- **Conversion of large numbers to decimal** is quadratic. It was
+  measured at about 60 times slower than Lean's for a number of about
+  850,000 digits, and is worse beyond.
 
 ### Importing all of `Lean`
 

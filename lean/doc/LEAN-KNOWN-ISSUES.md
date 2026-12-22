@@ -235,11 +235,15 @@ callback would not keep that order.
 Each entry is a choice, except the entry on unsafe code, which is a limit
 that is documented and not prevented.
 
-- **Arrays.** Copying full nodes without a C call would take about a
-  quarter off `set` and `swap`, and is small but ugly. Updating in place
-  where the translator proves an array unshared would give Lean's cost for
-  loops that fill an array, and needs an analysis and a second set of
-  runtime functions.
+- **Arrays.** An update of an unshared array was measured at about 40
+  times Lean's cost, a `swap` at about 100 times and a read at about 3
+  times. An update of a shared array costs less than Lean's, which
+  copies. About 60% of the time of an update is in the C primitives that
+  copy a leaf or a node. Copying full nodes without a C call would take
+  about a quarter off `set` and `swap`, and is small but ugly. Updating
+  in place where the translator proves an array unshared would give
+  Lean's cost for loops that fill an array, and needs an analysis and a
+  second set of runtime functions.
 - **Unboxed floats in `Array Float`.** A leaf whose elements are all
   floats could hold them unboxed, in 8 bytes for each element in place of
   24. Each read and write of any array would then test the kind of the
