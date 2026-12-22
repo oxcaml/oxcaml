@@ -947,6 +947,15 @@ let mode_polymorphism_printing_enabled () =
     is_at_least Mode_polymorphism Alpha
     && is_enabled Mode_polymorphism_printing)
 
+let const_of_mode ~arg m =
+  match With_locality.zap_to_legacy ~arg m with
+  | Some _ as c -> c
+  | None -> With_locality.Guts.check_const m
+
+let is_mode_variable m =
+  With_locality.check_generic m
+  && Option.is_none (With_locality.Guts.check_const m)
+
 module Internal_names : sig
 
   val reset : unit -> unit
@@ -1019,7 +1028,7 @@ let curry_acc :
     With_locality.lr ->
     Curry_mode.t =
   fun ?instance acc marg ->
-    match With_locality.zap_to_legacy ~arg:true marg with
+    match const_of_mode ~arg:true marg with
     | Some arg -> Curry_mode.add_const_arg acc arg
     | None ->
       if mode_polymorphism_printing_enabled ()
@@ -1039,7 +1048,7 @@ let curry_mode_of_occurrence :
     With_locality.lr ->
     Curry_mode.t =
   fun ?instance ~arg m ->
-    match With_locality.zap_to_legacy ~arg m with
+    match const_of_mode ~arg m with
     | Some c -> Curry_mode.const c
     | None ->
       if mode_polymorphism_printing_enabled ()
@@ -1060,7 +1069,7 @@ let equate_with_const_curry : With_locality.lr -> Curry_mode.t -> bool =
     | Variable _ -> false
 
 let is_generic_curry_mode m =
-  mode_polymorphism_printing_enabled () && With_locality.check_generic m
+  mode_polymorphism_printing_enabled () && is_mode_variable m
 
 (** Forward reference to [Aliases.aliases_of], defined after [Variable_names].
     [Variable_names.reserve] needs the type aliases before the printer marks
@@ -1405,7 +1414,7 @@ end = struct
     let seen = ref [] in
     let walked_type_aliases = ref [] in
     let register_visible_mode (mode : With_locality.lr) =
-      if With_locality.check_generic mode then begin
+      if is_mode_variable mode then begin
         let ({ monadic; comonadic } as pair) = pair_of_mode mode in
         add_visible With_locality.obj_monadic monadic;
         add_visible With_locality.obj_comonadic comonadic;
