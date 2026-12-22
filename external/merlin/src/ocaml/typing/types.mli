@@ -1507,9 +1507,6 @@ val toplevel_mode : Mode.With_regionality.lr
 (** check if a snapshot has been invalidated *)
 val is_valid: snapshot -> bool
 
-(** also register changes to arbitrary references *)
-val on_backtrack: (unit -> unit) -> unit
-
 (** Number of unification variables that have been linked so far.
    Used to estimate the "cost" of unification. *)
 val linked_variables: unit -> int
