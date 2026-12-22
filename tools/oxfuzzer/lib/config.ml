@@ -152,6 +152,12 @@ let for_loop_probability = 5_000
 
 let extreme_loop_bound_probability = 1_000
 
+let unboxed_unit_probability = 1_000
+
+let fuelless_recursive_function_probability = 5_000
+
+let recursive_function_result_probability = 2_500
+
 type assertion_mode =
   | Disabled
   | Unreachable_only
@@ -194,7 +200,9 @@ module Swarm = struct
       stack_functions : bool;
       gc_calls : bool;
       deep_recursion : bool;
-      for_loops : bool
+      for_loops : bool;
+      unboxed_unit : bool;
+      let_rec_shapes : bool
     }
 
   let create random_state =
@@ -237,7 +245,9 @@ module Swarm = struct
       stack_functions = Random.State.bool random_state;
       gc_calls = Random.State.bool random_state;
       deep_recursion = Random.State.bool random_state;
-      for_loops = Random.State.bool random_state
+      for_loops = Random.State.bool random_state;
+      unboxed_unit = Random.State.bool random_state;
+      let_rec_shapes = Random.State.bool random_state
     }
 
   let to_string t =
@@ -275,7 +285,9 @@ module Swarm = struct
       "stack_functions", t.stack_functions;
       "gc_calls", t.gc_calls;
       "deep_recursion", t.deep_recursion;
-      "for_loops", t.for_loops ]
+      "for_loops", t.for_loops;
+      "unboxed_unit", t.unboxed_unit;
+      "let_rec_shapes", t.let_rec_shapes ]
     |> List.map (fun (name, enabled) -> Format.sprintf "  %s = %b" name enabled)
     |> List.cons
          (Format.sprintf "  assertions = %s"
