@@ -535,7 +535,9 @@ successful invocation writes:
 - `D/U.mli`, the interface, which the compiler writes from the description
   of the interface that the exporter puts in `D/U.lean-deps`;
 - `D/U.lean-user`, which records the digests of `P.cmx` and `P.o`, and how to
-  run the module's `main`.
+  run the module's `main`. It also identifies the compilation of the unit,
+  by a digest of the files above except `P.o` and `D/U.lean-main`, and the
+  compilation of each user module that the module needs.
 
 The command never writes an `.mli` file anywhere else. The other files that
 it writes in `D` (the units of Lean's library modules, `ORDER`, `LIBRARY`,
@@ -1331,7 +1333,9 @@ the `.cmx` file and of the object file given. It also fails if one `.cmx`
 file given was compiled against another version of the unit of another,
 or if `prog` would be in `L`. With `-lean-library`, the record of a unit
 names the compilation of each user module that Lean loaded for the unit,
-by the digest of its `U.lean-deps` file. A record that another version of
+by the digest of its `U.lean-deps` file. Without it, the record names
+the compilation of each user module that the module needs, by a digest of
+the files that the compilation wrote. A record that another version of
 the compiler wrote in another form is rejected. The link fails if a `.cmx`
 file that it is
 given comes from another compilation of that unit, also under `-opaque`,
@@ -1851,10 +1855,15 @@ annotation.
   Neither the `.cmi` nor the `.cmx` file of an imported unit need change
   when these change. After a module is compiled again, the modules that
   import it, directly or indirectly, must therefore be compiled again.
-  Without `-lean-library`, nothing checks this: a link of a unit with a
-  newer compilation of a module that it imports is not rejected, and the
-  program can then read a field of a structure at the position of
-  another. Builds that must be exact should use `-lean-library`.
+  The record `D/U.lean-user` names the compilation of each user module
+  that the module of `U` needs. A compilation fails if a user module that
+  it needs was compiled against another compilation of a module than the
+  one that the directory has now, or if a file of that module in the
+  directory is not the file that its compilation wrote. A link fails if a
+  unit was compiled against another compilation of a unit than the one
+  that the link is given. Each error names the module to compile again.
+  The directory is not protected against commands that run at the same
+  time: builds that run commands in parallel should use `-lean-library`.
 - **Only programs are linked with what Lean code needs.** The driver adds
   the libraries needed by Lean code, and the entry point that runs a Lean
   `main`, when it links an executable, or an object file with

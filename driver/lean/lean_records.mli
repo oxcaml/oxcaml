@@ -81,6 +81,14 @@ type error =
       needed : string;
       deps : string;
     }
+  | Unit_file_changed of {
+      file : string;
+      unit : string;
+      changed : string;
+      missing : bool;
+      record : string;
+    }
+  | Record_of_other_version of { file : string; unit : string; record : string }
 
 exception Error of error
 
@@ -396,13 +404,21 @@ val check_no_interface :
     are checked against both digests, because under -opaque two modules with
     different [main]s can have the same [.cmx] file.
 
-    With -lean-library, the record also identifies the compilation of the unit,
-    and the compilation of each unit of the user's modules that the unit needs
-    (see {!compilation_lines}). Lean inlines the code of a module into the
-    modules that import it, whatever OxCaml records about the units. Under
-    -opaque, two compilations of a module with different code have the same
-    [.cmi] and [.cmx] files. The link therefore compares what a unit needs with
-    the records of the units that it is given. *)
+    The record also identifies the compilation of the unit, and the compilation
+    of each unit of the user's modules that the unit needs (see
+    {!compilation_lines}). A unit depends on everything that Lean reads of the
+    modules that its module imports: the code that Lean inlines, and facts such
+    as the positions of the fields of a structure. OxCaml records none of this.
+    The [.cmi] and [.cmx] files of a module need not change when these change,
+    and under -opaque two compilations of a module with different code have the
+    same [.cmi] and [.cmx] files. The link therefore compares what a unit needs
+    with the records of the units that it is given.
+
+    With -lean-library, the compilation of a unit is identified by the digest of
+    its [.lean-deps] file, which has the digests of the other files of the
+    compilation. Without it, the exporter writes and reads the [.lean-deps] file
+    in the Lean directory, and the record itself has the digests of the files of
+    the unit in that directory (see {!directory_lines}). *)
 
 val ext_record : string
 (** The extension of the record of a unit. *)
@@ -447,6 +463,39 @@ val record_version : string
     version, so that it does not take the lines of an earlier compiler for a
     complete list. *)
 
+val recorded_compilation : string list list -> string option
+(** The compilation that the lines of a record identify, each line given as its
+    words: the digest of the line [compilation] of {!record_version}, if the
+    record has one. *)
+
+val directory_lines :
+  dir:string ->
+  components:string list ->
+  output_prefix:string ->
+  obj_ext:string ->
+  string ->
+  (string * string) list ->
+  string list
+(** [directory_lines ~dir ~components ~output_prefix ~obj_ext unit needed] is
+    {!compilation_lines} for a unit compiled with the Lean directory [dir],
+    followed by a line [file NAME DIGEST] for each file that the compilation
+    wrote into [dir]: the [.olean] file of the module named [components] and the
+    files that Lean writes beside it, and the files [.lcnf], [.lean-deps] and
+    [.mli] of the unit. [NAME] is relative to [dir]. The digest that identifies
+    the compilation is that of these lines and of the digests of the [.cmi] and
+    [.cmx] files at [output_prefix]. It therefore changes when any file changes
+    that Lean, the exporter, the driver or OxCaml reads for a module that
+    imports the module. [needed] is the result of {!check_directory_unit} for
+    each unit that the unit needs. *)
+
+val check_directory_unit : file:string -> dir:string -> string -> string
+(** [check_directory_unit ~file ~dir unit] checks a unit of the user's modules
+    that the module of [file] needs, for a compilation with the Lean directory
+    [dir], and returns the digest that identifies its compilation. The files of
+    the unit in [dir] must be those that its record names, and each compilation
+    that its record needs must be the one that [dir] has now. The function fails
+    otherwise, and names the unit to compile again. *)
+
 val write_record :
   string ->
   output_prefix:string ->
@@ -457,4 +506,5 @@ val write_record :
 (** [write_record file ~output_prefix ~obj_ext ~compilation main] writes to
     [file] the record of the unit compiled at [output_prefix], whose module has
     the [main] described by [main]. [compilation] is the result of
-    {!compilation_lines}, or the empty list without -lean-library. *)
+    {!compilation_lines} with -lean-library, and of {!directory_lines} without.
+*)

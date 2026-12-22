@@ -78,6 +78,14 @@ type error =
       needed : string;
       deps : string;
     }
+  | Unit_file_changed of {
+      file : string;
+      unit : string;
+      changed : string;
+      missing : bool;
+      record : string;
+    }
+  | Record_of_other_version of { file : string; unit : string; record : string }
 
 exception Error of error
 
@@ -597,6 +605,79 @@ let compilation_lines ~compilation needed =
          String.concat " " [ "needs"; unit; compilation ])
        needed
 
+(* The lines of a record that follow its first three. *)
+let read_compilation_lines record =
+  match List.map (String.split_on_char ' ') (Lean_paths.read_lines record) with
+  | _ :: _ :: _ :: lines -> lines
+  | [] | [ _ ] | [ _; _ ] -> []
+
+let recorded_compilation lines =
+  List.find_map
+    (function
+      | [ "compilation"; version; digest ]
+        when String.equal version record_version ->
+          Some digest
+      | _ -> None)
+    lines
+
+(* The files that a compilation with a Lean directory writes into that
+   directory for a unit, as paths relative to the directory: the files that
+   Lean writes for the module, and those that the exporter and the driver
+   write for the unit. Lean, the exporter and the driver read them for a
+   module that imports the module. *)
+let directory_files ~components unit =
+  List.map
+    (fun extension -> String.concat Filename.dir_sep components ^ extension)
+    module_extensions
+  @ List.map (fun extension -> unit ^ extension) [ ext_lcnf; ext_deps; ".mli" ]
+
+let directory_lines ~dir ~components ~output_prefix ~obj_ext unit needed =
+  let files =
+    List.map
+      (fun name ->
+        String.concat " " [ "file"; name; digest_if_exists (dir / name) ])
+      (directory_files ~components unit)
+  in
+  let compilation =
+    Digest.to_hex
+      (Digest.string
+         (String.concat "\n"
+            (files
+            @ [
+                "cmi " ^ digest (output_prefix ^ ".cmi");
+                "cmx " ^ digest (output_prefix ^ obj_ext);
+              ])))
+  in
+  compilation_lines ~compilation needed @ files
+
+let check_directory_unit ~file ~dir unit =
+  let record = dir / (unit ^ ext_record) in
+  let lines = read_compilation_lines record in
+  let compilation =
+    match recorded_compilation lines with
+    | Some compilation -> compilation
+    | None -> raise (Error (Record_of_other_version { file; unit; record }))
+  in
+  List.iter
+    (function
+      | [ "file"; name; recorded ] ->
+          let changed = dir / name in
+          if not (String.equal recorded (digest_if_exists changed)) then
+            let missing = not (Sys.file_exists changed) in
+            raise
+              (Error
+                 (Unit_file_changed { file; unit; changed; missing; record }))
+      | [ "needs"; needed; expected ] ->
+          let found =
+            recorded_compilation
+              (read_compilation_lines (dir / (needed ^ ext_record)))
+          in
+          if not (Option.equal String.equal found (Some expected)) then
+            raise (Error (Stale_needed { file; unit; needed; deps = record }))
+      | _ -> ())
+    lines;
+  compilation
+
 let write_record file ~output_prefix ~obj_ext ~compilation main =
   Lean_paths.write_lines file
     ([
@@ -869,11 +950,26 @@ let report_error_doc ppf = function
       Format_doc.fprintf ppf
         "%s: the Lean unit %s was compiled against another compilation of the \
          Lean module of unit %s than the one that this compilation uses (see \
-         %s). Lean inlines code of a module into the modules that import it, \
-         so the modules that a compilation reads must all have been compiled \
-         against one compilation of each module. Compile the module of unit %s \
-         again."
+         %s). A module depends on the compilation of each module that Lean \
+         reads for it, by the code that Lean inlines and by the layout of its \
+         types, so the modules that a compilation reads must all have been \
+         compiled against one compilation of each module. Compile the module \
+         of unit %s again."
         file unit needed deps unit
+  | Unit_file_changed { file; unit; changed; missing; record } ->
+      Format_doc.fprintf ppf
+        "%s: %s, a file of the Lean unit %s, is %s (recorded in %s). Compile \
+         the module of the unit again."
+        file changed unit
+        (if missing then "missing: the last compilation of the unit wrote it"
+         else "not the file that the last compilation of the unit wrote")
+        record
+  | Record_of_other_version { file; unit; record } ->
+      Format_doc.fprintf ppf
+        "%s: %s, the record of the Lean unit %s, does not identify its \
+         compilation. It was written by another version of the compiler: \
+         compile the module of the unit again."
+        file record unit
   | Changed_during_command { file; changed } ->
       Format_doc.fprintf ppf
         "%s: %s changed while the command ran. Another command wrote it: a \

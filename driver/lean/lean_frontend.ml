@@ -276,10 +276,16 @@ let compile_library_units compilers ~dir units =
    file in [dir]. OxCaml must find that [.cmx] file in its search path, so
    that the unit being compiled records the version of each unit that it was
    compiled against, and a link with another version is rejected. Lean finds
-   the module itself in [dir], whatever the search path of OxCaml. *)
+   the module itself in [dir], whatever the search path of OxCaml.
+
+   The files of each of these units in [dir] must also be those of its last
+   compilation, and that compilation must have read the compilations of the
+   other units that [dir] has now (see [Lean_records.check_directory_unit]).
+   The function returns the units, each with the digest that identifies its
+   compilation. *)
 let check_needed_units ~file ~dir ~obj_ext units =
   Compmisc.init_path ();
-  List.iter
+  List.map
     (fun unit ->
       let record = dir / (unit ^ Lean_records.ext_record) in
       let cmx = unit ^ obj_ext in
@@ -294,7 +300,7 @@ let check_needed_units ~file ~dir ~obj_ext units =
       with
       | [ "cmx"; recorded ] :: _
         when String.equal recorded (Lean_records.digest found) ->
-          ()
+          (unit, Lean_records.check_directory_unit ~file ~dir unit)
       | [] -> raise (Error (Needed_unit_unfinished { file; unit; record }))
       | _ :: _ ->
           raise (Error (Needed_unit_stale { file; unit; found; record; cmx })))
@@ -369,11 +375,15 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
     libraries;
   write_interface ~search:[ dir ] ~unit ~source_prefix:(dir / unit);
   compile_library_units compilers ~dir libraries;
-  check_needed_units ~file ~dir ~obj_ext:compilers.obj_ext
-    (List.filter (fun needed -> not (String.equal needed unit)) users);
+  let needed =
+    check_needed_units ~file ~dir ~obj_ext:compilers.obj_ext
+      (List.filter (fun needed -> not (String.equal needed unit)) users)
+  in
   finish_unit compilers ~file ~search:[ dir ] ~source_prefix:(dir / unit)
     ~output_prefix ~record
-    ~compilation:(fun () -> [])
+    ~compilation:(fun () ->
+      Lean_records.directory_lines ~dir ~components ~output_prefix
+        ~obj_ext:compilers.obj_ext unit needed)
     unit main
 
 (* Compiles the module of [file] against a library. The files of the module

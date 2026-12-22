@@ -294,13 +294,16 @@ let lean_unit ~record_of ~obj_ext requested
         else raise (Error (Stale_record { file; record; unit; object_file }))
     | _ :: _ -> raise (Error (Malformed_record record))
 
-(* Lean inlines the code of a module into the modules that import it, so a
-   unit compiled from Lean must be linked with the compilation of each unit
-   that its own compilation read. With -lean-library, the record of a unit
-   identifies its compilation, and the compilation of each unit of the
-   user's modules that it needs (see [Lean_records.compilation_lines]).
-   OxCaml's own check of the units does not replace this: under -opaque, two
-   compilations of a module with different code have the same [.cmx] file.
+(* A unit compiled from Lean depends on everything that Lean read of the
+   modules that its module imports: the code that Lean inlined, and facts
+   such as the positions of the fields of a structure. It must therefore be
+   linked with the compilation of each unit that its own compilation read.
+   The record of a unit identifies its compilation, and the compilation of
+   each unit of the user's modules that it needs (see
+   [Lean_records.compilation_lines]). OxCaml's own check of the units does
+   not replace this: the [.cmx] file of a module need not change when what
+   Lean reads of the module changes, and under -opaque two compilations of a
+   module with different code have the same [.cmx] file.
 
    [units] are the units compiled from Lean that the link is given as files,
    each with the lines of its record. The link has one compilation of each
@@ -315,25 +318,17 @@ let lean_unit ~record_of ~obj_ext requested
 
    A unit of the library is not concerned: a record names no unit of the
    library, which is checked as a whole. *)
-let check_compilations ~with_library units =
+let check_compilations units =
   (* A record of another version has no such line. Its lines [needs] are
      not those of this version: they can lack the units that the needed
      units need in turn. *)
-  let compilation lines =
-    List.find_map
-      (function
-        | [ "compilation"; version; digest ]
-          when String.equal version Lean_records.record_version ->
-            Some digest
-        | _ -> None)
-      lines
-  in
+  let compilation = Lean_records.recorded_compilation in
   (* For each unit that is needed, the first file that needs it and the
      compilation that this file needs. *)
   let first_needs = Hashtbl.create 16 in
   List.iter
     (fun ((file, unit, _), (record, lines)) ->
-      if with_library && Option.is_none (compilation lines) then
+      if Option.is_none (compilation lines) then
         raise (Error (No_compilation { file; record; unit }));
       List.iter
         (function
@@ -455,9 +450,7 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
         Option.bind unit_file (lean_unit ~record_of ~obj_ext requested))
       objects unit_files
   in
-  check_compilations
-    ~with_library:(Option.is_some !Oxcaml_flags.lean_library)
-    (List.filter_map Fun.id recorded);
+  check_compilations (List.filter_map Fun.id recorded);
   let found =
     List.map2
       (fun requested recorded -> (requested, Option.map fst recorded))
@@ -750,17 +743,19 @@ let report_error_doc ppf = function
   | Other_compilation { file; other_file; unit } ->
       Format_doc.fprintf ppf
         "Cannot link %s with %s: %s was compiled against another compilation \
-         of the Lean module of unit %s than the one that produced %s. Lean \
-         inlined code of the module that it read, so the two do not form one \
-         program. Link the files of the compilation that %s was compiled \
-         against, or compile %s again."
+         of the Lean module of unit %s than the one that produced %s. A unit \
+         depends on the compilation of each module that Lean read for it, by \
+         the code that Lean inlined and by the layout of its types, so the two \
+         do not form one program. Link the files of the compilation that %s \
+         was compiled against, or compile %s again."
         file other_file file unit other_file file file
   | Two_compilations { file; other_file; unit } ->
       Format_doc.fprintf ppf
         "Cannot link %s with %s: they were compiled against two compilations \
-         of the Lean module of unit %s. Lean inlined code of the module into \
-         them, so the two do not form one program. Compile again the one that \
-         was compiled against the earlier compilation of the module."
+         of the Lean module of unit %s. Each depends on the compilation that \
+         Lean read for it, so the two do not form one program. Compile again \
+         the one that was compiled against the earlier compilation of the \
+         module."
         other_file file unit
   | No_compilation { file; record; unit } ->
       Format_doc.fprintf ppf
