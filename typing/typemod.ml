@@ -452,7 +452,24 @@ let generative_functor_uid path env =
      contains the application, "?" if that functor is not bound by a module
      binding, or "-" if there is none. <ctx> is "str" for applications in the
      structure of the body, "expr" for applications inside expressions of the
-     body (e.g. [let module], first-class modules), and "-". *)
+     body (e.g. [let module], first-class modules), and "-".
+
+   - Where to insert "()" to make functors generative, as
+     <kind> <uids> <file> <byte offset> <how> <count>, where <uids> are the
+     comma-separated uids of the functors with that location (several for
+     ppx_template copies), <kind> is prefixed with "GHOST-" for ghost
+     locations, and:
+     . DEF <impl uids> ... paren-at <nparams>: a functor definition; the
+       offset is that of the "(" of its last parameter, after whose matching
+       ")" " ()" is to be inserted.
+     . SIG <decl uids> ... paren-at <nparams>: likewise for a functor
+       declaration, or
+       SIG <decl uids> ... arrow <nparams>: a declaration whose last parameter
+       is anonymous ([S -> T]); " -> functor ()" is to be inserted at the
+       offset, the end of that parameter.
+     . APPLY <decl uids> ... exact <nargs>: an application of the functor to
+       <nargs> arguments; "()" is to be inserted at the offset, the end of
+       the application. *)
 
 let logging_functors () = Option.is_some !Clflags.pure_applicative_functors_log
 
@@ -482,6 +499,14 @@ type app_entry =
 
 let app_entries : app_entry list ref = ref []
 
+(* (kind, file, offset, how, count, uid), most recent first *)
+let edit_entries = ref []
+
+let add_edit kind ~ghost (pos : Lexing.position) ~how ~count uid =
+  let kind = if ghost then "GHOST-" ^ kind else kind in
+  edit_entries :=
+    (kind, pos.pos_fname, pos.pos_cnum, how, count, uid) :: !edit_entries
+
 let record_functor_impl_uid modl md_uid =
   if logging_functors () then begin
     let uid = uid_to_string md_uid in
@@ -489,8 +514,60 @@ let record_functor_impl_uid modl md_uid =
       (functor_chain_locs modl)
   end
 
-(* An application [F(X)...(Y)] of [funct] to non-unit arguments. *)
-let log_application ~funct_body env (smod : Parsetree.module_expr) funct =
+(* A functor definition [module F (X : S) ... = ...] or
+   [module F = functor (X : S) ... -> ...], possibly with constraints. *)
+let rec log_functor_decl (smty : Parsetree.module_type) uid =
+  let rec loop (smty : Parsetree.module_type) last n =
+    match smty.pmty_desc with
+    | Pmty_functor (Named (name, arg, modes), res, _) ->
+        let point =
+          if name.loc = Location.none then
+            (* [S -> T] *)
+            let end_ =
+              List.fold_left
+                (fun (e : Lexing.position) (m : _ Location.loc) ->
+                   if m.loc.loc_end.pos_cnum > e.pos_cnum then m.loc.loc_end
+                   else e)
+                arg.pmty_loc.loc_end modes
+            in
+            arg.pmty_loc.loc_ghost, end_, "arrow"
+          else smty.pmty_loc.loc_ghost, smty.pmty_loc.loc_start, "paren-at"
+        in
+        loop res (Some point) (n + 1)
+    | Pmty_functor (Unit, _, _) -> None
+    | _ -> Option.map (fun p -> p, n) last
+  in
+  match loop smty None 0 with
+  | Some ((ghost, pos, how), count) -> add_edit "SIG" ~ghost pos ~how ~count uid
+  | None -> ()
+
+and log_functor_def (smod : Parsetree.module_expr) uid =
+  let rec loop (smod : Parsetree.module_expr) last n =
+    match smod.pmod_desc with
+    | Pmod_functor (Named _, body) -> loop body (Some smod.pmod_loc) (n + 1)
+    | Pmod_functor (Unit, _) -> None
+    | Pmod_constraint (body, smty, _) when n = 0 ->
+        (* [module F : functor (X : S) -> T = ...] *)
+        Option.iter (fun smty -> log_functor_decl smty uid) smty;
+        loop body last n
+    | _ -> Option.map (fun l -> l, n) last
+  in
+  match loop smod None 0 with
+  | Some (loc, count) ->
+      add_edit "DEF" ~ghost:loc.Location.loc_ghost loc.loc_start ~how:"paren-at"
+        ~count uid
+  | None -> ()
+
+let log_functor_def smod md_uid =
+  if logging_functors () then log_functor_def smod (uid_to_string md_uid)
+
+let log_functor_decl smty md_uid =
+  if logging_functors () then log_functor_decl smty (uid_to_string md_uid)
+
+(* An application [F(X)...(Y)] of [funct] to [nargs] arguments, all
+   non-unit. *)
+let log_application ~funct_body env (smod : Parsetree.module_expr) funct
+    ~nargs =
   if logging_functors () then begin
     let rec strip m =
       match m.mod_desc with
@@ -507,7 +584,9 @@ let log_application ~funct_body env (smod : Parsetree.module_expr) funct =
     app_entries :=
       { app_enclosing = !app_enclosing; app_in_expr = not funct_body;
         app_decl = decl; app_loc = loc }
-      :: !app_entries
+      :: !app_entries;
+    add_edit "APPLY" ~ghost:loc.loc_ghost loc.loc_end ~how:"exact"
+      ~count:nargs decl
   end
 
 let flush_functor_log () =
@@ -530,7 +609,25 @@ let flush_functor_log () =
         census_line line
       end)
     (List.rev !app_entries);
-  app_entries := []
+  app_entries := [];
+  (* One line per location, with all the uids for that location. *)
+  let groups = Hashtbl.create 16 in
+  let order = ref [] in
+  List.iter (fun (kind, file, off, how, count, uid) ->
+      let key = kind, file, off, how, count in
+      match Hashtbl.find_opt groups key with
+      | None ->
+          Hashtbl.add groups key (ref [uid]);
+          order := key :: !order
+      | Some uids -> if not (List.mem uid !uids) then uids := uid :: !uids)
+    (List.rev !edit_entries);
+  edit_entries := [];
+  List.iter (fun ((kind, file, off, how, count) as key) ->
+      let uids = List.rev !(Hashtbl.find groups key) in
+      census_line
+        (Printf.sprintf "%s\t%s\t%s\t%d\t%s\t%d\n" kind
+           (String.concat "," uids) file off how count))
+    (List.rev !order)
 
 let () = Clflags.pure_applicative_functors_flush := flush_functor_log
 
@@ -3021,6 +3118,7 @@ and transl_signature ?(interface_toplevel = false) ~md_mode env
           md_uid = Uid.mk ~current_unit:(Env.get_current_unit ());
         }
         in
+        log_functor_decl pmd.pmd_type md.md_uid;
         let id, newenv =
           match pmd.pmd_name.txt with
           | None -> None, env
@@ -4253,7 +4351,7 @@ and type_application loc ~strengthen ~funct_body env smod =
   begin match smod.pmod_desc with
   | Pmod_apply _
     when List.for_all (fun { arg; _ } -> Option.is_some arg) args ->
-      log_application ~funct_body env smod funct
+      log_application ~funct_body env smod funct ~nargs:(List.length args)
   | _ -> ()
   end;
   let md, shape =
@@ -4851,6 +4949,7 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
         let md_shape = Shape.set_uid_if_none md_shape md_uid in
         record_impure_functor_uid modl md_uid name.txt pmb_loc;
         record_functor_impl_uid modl md_uid;
+        log_functor_def smodl md_uid;
         Typecore.lower_nongen loc env outer_scope md.md_type;
         let id, newenv, sg =
           match name.txt with
