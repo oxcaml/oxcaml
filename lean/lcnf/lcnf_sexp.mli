@@ -42,17 +42,24 @@ type t = private
     form : form
   }
 
+(** The form of an s-expression: an atom, a string or a list. *)
 and form =
   | Atom of string
   | String of string
+      (** The bytes that the string denotes: its text without the quotes, with
+          each escape replaced by its character. *)
   | List of t list
 
+(** The errors of the syntax of a text. *)
 type error =
-  | Unterminated_string
+  | Unterminated_string  (** A string has no closing quote. *)
   | Invalid_hex_escape
+      (** In a string, [\x] is not followed by two hexadecimal digits. *)
   | Unknown_escape
-  | Unclosed_list
-  | Unmatched_parenthesis
+      (** In a string, a backslash is not followed by a quote, a backslash or
+          [x]. *)
+  | Unclosed_list  (** A list has no closing parenthesis. *)
+  | Unmatched_parenthesis  (** A closing parenthesis closes no list. *)
 
 (** An error in the text between the two offsets. *)
 exception Error of int * int * error

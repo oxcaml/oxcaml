@@ -37,6 +37,7 @@
 
 (** The name of a declaration, of a constructor or of an inductive type. *)
 module Name : sig
+  (** A Lean name, kept as it is written in the file (see {!encoded}). *)
   type t
 
   (** Names are compared as they are written in the file, and printed as Lean
@@ -55,22 +56,32 @@ module Name : sig
   val display : t -> string
 end
 
+(** The type that Lean's compiler gives to a variable, to the result of a
+    declaration or to a scalar field. The types from [Uint8] on are the types of
+    scalars (see {!ty_is_scalar}). *)
 type ty =
-  | Object
-  | Tobject
+  | Object  (** Lean's [obj]: a pointer to an object. *)
+  | Tobject  (** Lean's [tobj]: a value of type [obj] or of type [tagged]. *)
   | Tagged
+      (** Lean's [tagged]: a value that Lean represents as a tagged pointer,
+          which points to no object. *)
   | Erased
+      (** Lean's [lcErased]: a value that Lean erased, such as a type or a
+          proof. *)
   | Void
+      (** Lean's [lcVoid]: the type of values that are not passed, such as the
+          state of [IO]. *)
   | Uint8
   | Uint16
   | Uint32
   | Uint64
-  | Usize
-  | Float
-  | Float32
+  | Usize  (** Lean's [USize]: an unsigned integer of the size of a word. *)
+  | Float  (** Lean's [Float]: a floating-point number of 64 bits. *)
+  | Float32  (** Lean's [Float32]: a floating-point number of 32 bits. *)
 
 (** A variable or a join point of the code of a declaration. *)
 module Var : sig
+  (** A variable or a join point, identified by its number in the file. *)
   type t
 
   include Identifiable.S with type t := t
@@ -79,10 +90,14 @@ module Var : sig
   val to_int : t -> int
 end
 
+(** An argument of an application, of a constructor or of a jump. *)
 type arg =
   | Var of Var.t
-  | Erased_arg
+  | Erased_arg  (** A value that Lean erased, such as a type or a proof. *)
 
+(** The binding of a variable or of a parameter, with its type. [hint] is the
+    name that Lean gives to the variable, for people to read. It does not
+    identify the variable. *)
 type binder = private
   { var : Var.t;
     hint : string;
@@ -114,29 +129,35 @@ type inductive = private
     ctors : ctor list
   }
 
+(** A literal. *)
 type lit = private
-  | Nat of string
+  | Nat of string  (** A natural number, by its decimal digits. *)
   | Str of string
   | Bytes of string  (** A byte array. *)
   | U8 of int
   | U16 of int
   | U32 of int
-  | U64 of int64
-  | Usize_lit of int64
+  | U64 of int64  (** A [UInt64], as the [int64] that has the same bits. *)
+  | Usize_lit of int64  (** A [USize], as the [int64] that has the same bits. *)
   | F64 of int64  (** A [Float], by its bits. *)
   | F32 of int32  (** A [Float32], by its bits. *)
 
+(** The value that a [Let] binds a variable to. *)
 type value = private
   | Lit of lit
-  | Erased_value
+  | Erased_value  (** A value that Lean erased, such as a type or a proof. *)
   | Ap of Var.t * arg list  (** Application of a closure. *)
   | Mk of ctor * arg list
+      (** A value of the constructor, built with its object fields. The scalar
+          fields are set by the [Uset] and [Sset] that follow. *)
   | Plain_object of int * arg list
       (** An object with the given tag that is not a constructor of an inductive
           type. Lean creates these to contain the fields that do not fit into a
           constructor object. *)
-  | Oproj of int * Var.t
+  | Oproj of int * Var.t  (** The object field at the given index of a block. *)
   | Uproj of int * Var.t
+      (** The word-sized scalar field at the given index of a block. The index
+          counts the object fields, which come first. *)
   | Sproj of int * int * Var.t
       (** [Sproj (base, offset, block)] is the scalar at byte [offset] of the
           scalar area of [block]. The constructor of [block] is known from a
@@ -146,28 +167,44 @@ type value = private
   | Fap of Name.t * arg list  (** Full application of a declaration. *)
   | Pap of Name.t * arg list  (** Partial application of a declaration. *)
   | Box of ty * Var.t
+      (** The boxed form of the value of a variable, which is a scalar of the
+          given type. *)
   | Unbox of Var.t
+      (** The scalar that the boxed value of a variable contains. Its type is
+          that of the variable being bound. *)
 
+(** The code of a declaration, of a join point or of an alternative of a match.
+*)
 type code = private
   | Let of binder * value * code
+      (** Binds a variable to a value in the code that follows. *)
   | Jp of Var.t * binder list * code * code
+      (** [Jp (j, params, body, k)] declares the join point [j], with the
+          parameters [params] and the code [body], in the code [k]. *)
   | Jmp of Var.t * arg list
+      (** A jump to a join point, with the arguments for its parameters. *)
   | Cases of Var.t * inductive option * alt list
       (** With the type being matched on, if known. *)
-  | Ret of Var.t
-  | Unreach
+  | Ret of Var.t  (** Returns the value of a variable. *)
+  | Unreach  (** Code that Lean's compiler found to be unreachable. *)
   | Uset of Var.t * int * Var.t * code
       (** Sets the word-sized scalar field at the given index of a new block. *)
   | Sset of Var.t * int * Var.t * code
       (** Sets the scalar at the given byte offset of the scalar area of a new
           block. *)
 
+(** An alternative of a match. *)
 and alt = private
-  | Alt of ctor * code
+  | Alt of ctor * code  (** The code for the values of a constructor. *)
   | Default of code
+      (** The code for the values of the constructors that have no alternative.
+      *)
 
+(** What defines a declaration. *)
 type body = private
   | Code of code
+      (** The code of a function, or of a constant if the declaration has no
+          parameters. *)
   | Once of code
       (** A constant whose computation has no effects, and which does not have
           to be computed unless it is used. This is a closed term that Lean
@@ -187,6 +224,9 @@ type body = private
       (** Defined by the named OxCaml compilation unit, which was compiled from
           another Lean module. *)
   | Extern_unsupported of string
+      (** An external function that is not declared with the name of a C
+          function. The string is the reason for which it is unsupported, worded
+          to follow the name of the declaration. *)
 
 (** Lean's inlining attributes. *)
 type inline_attribute =
@@ -197,11 +237,15 @@ type inline_attribute =
   | Inline_if_reduce
   | Always_inline
 
+(** A declaration: a function if it has parameters, and a constant otherwise. *)
 type decl = private
   { name : Name.t;
     is_root : bool;
+        (** Whether the interface of the unit has a value for the declaration.
+        *)
     params : binder list;
     result : ty;
+        (** The type of the result of the function, or of the constant. *)
     loc : Location.t option;
         (** The location of the declaration in the Lean source. For a
             declaration generated by the Lean compiler, this is the location of
@@ -214,17 +258,22 @@ type decl = private
     body : body
   }
 
+(** The contents of an LCNF file, which has the code of one Lean module. *)
 type t = private
   { file : string;  (** The file this was read from. *)
     module_name : string;  (** The Lean module, such as [A.B]. *)
-    decls : decl list;
+    decls : decl list;  (** The declarations, in the order of the file. *)
     inductives : inductive list;
     init_order : Name.t list;
         (** The declarations whose initialisation has effects, in the order they
             must be initialised. *)
     missing : Name.t list
+        (** The declarations that the code names and for which Lean provided no
+            code. *)
   }
 
+(** Whether the type is a type of scalars: an unsigned integer or a
+    floating-point number. A value of such a type is not boxed. *)
 val ty_is_scalar : ty -> bool
 
 (** Whether the type is [Void], the type of values that are not passed. *)
@@ -384,6 +433,10 @@ type error =
       (** With the first form of the file, if it has one. *)
   | In_declaration of Name.t * error
 
+(** Raised by {!read_file}, with the location of the offending form. The
+    location is that of the file if the file cannot be read. *)
 exception Error of Location.t * error
 
+(** Prints the message of an error, for the user of the compiler. The driver
+    prints it at the location of {!Error} when that exception is raised. *)
 val report_error : Format_doc.formatter -> error -> unit

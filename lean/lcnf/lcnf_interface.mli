@@ -112,11 +112,13 @@ type builtin =
 (** All the built-in types. *)
 val builtins : builtin list
 
+(** A type, in the declaration of a type or as the type of a value. *)
 type ty = private
   | Var of int
       (** The type variable of a parameter of the type being declared, or of a
           binder of the value, counted from zero. *)
   | Builtin of builtin * ty list
+      (** A built-in type, applied to its parameters. *)
   | Declared of
       { module_name : name;
         type_name : name;
@@ -124,26 +126,31 @@ type ty = private
       }
       (** A type that the interface of the unit of a module declares, applied to
           its parameters. *)
-  | Tuple of ty list
+  | Tuple of ty list  (** A tuple of at least two types. *)
   | Arrow of ty * ty
+      (** A function from values of the first type to values of the second. *)
 
+(** Whether OxCaml code can build the values of a variant or of a record. *)
 type visibility =
-  | Public
+  | Public  (** OxCaml code builds and reads the values of the type. *)
   | Private
       (** OxCaml code reads the values of the type, and only Lean code builds
           them. *)
 
+(** Whether a variant or a record has the attribute [[@@unboxed]]. *)
 type representation =
-  | Boxed
+  | Boxed  (** The type does not have the attribute. *)
   | Unboxed
       (** A structure that Lean represents by its only field. Its type has the
           attribute [[@@unboxed]]. *)
 
+(** How the interface declares a type. *)
 type kind = private
-  | Abstract
+  | Abstract  (** The type is abstract. *)
   | Variant of visibility * representation * (name * ty list) list
       (** The constructors, with the types of their fields. *)
   | Record of visibility * representation * (name * ty) list
+      (** The fields, with their types. *)
 
 (** The declaration of a type. *)
 type type_decl
@@ -154,6 +161,7 @@ val type_name : type_decl -> name
 (** The Lean names of the parameters of a type. *)
 val params : type_decl -> name list
 
+(** How a type is declared: as an abstract type, a variant or a record. *)
 val kind : type_decl -> kind
 
 (** A value of an interface. *)
@@ -166,6 +174,8 @@ val value_name : value -> name
     only listed if the type of the value has a type variable. *)
 val binders : value -> name list
 
+(** The type of a value. [Var i] in it is the type variable of the binder at
+    position [i] of {!binders}. *)
 val value_type : value -> ty
 
 (** The description of the interface of a unit. *)
@@ -181,23 +191,36 @@ val types : t -> type_decl list
 (** The values of a description, in the order of the interface. *)
 val values : t -> value list
 
+(** The errors of a [.lean-deps] file from which no description can be read. *)
 type error =
   | Cannot_read of string
-  | No_description
-  | Second_description
+      (** The file cannot be read. With the message of the system. *)
+  | No_description  (** The file has no section [interface]. *)
+  | Second_description  (** The file has more than one section [interface]. *)
   | Not_an_sexp
+      (** The sections of the file are not a sequence of s-expressions. *)
   | Repeated_name
+      (** Two types, two values, two constructors of a variant or two fields of
+          a record have the same name. *)
   | Expected of
       { expected : string;
         found : string
       }
+      (** A form that the grammar does not allow. [found] is the outline of the
+          form. *)
   | Unbound_variable of
       { index : int;
         bound : int
       }
+      (** The type variable [index] is used where [bound] type variables are in
+          scope. *)
 
+(** Raised by {!read}, with the location of the offending text. The location is
+    that of the file if the file cannot be read or has no description. *)
 exception Error of Location.t * error
 
+(** Prints the message of an error, for the user of the compiler. The driver
+    prints it at the location of {!Error} when that exception is raised. *)
 val report_error : Format_doc.formatter -> error -> unit
 
 (** The description in a [.lean-deps] file. Raises {!Error} if the file has no
