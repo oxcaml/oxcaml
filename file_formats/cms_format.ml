@@ -151,6 +151,7 @@ let save_cms target modname binary_annots initial_env shape
           }
         in
         output_cms oc cms;
+        !Clflags.pure_applicative_functors_flush ();
         let impure = !Clflags.pure_applicative_functors_impure_uids in
         if impure <> [] then begin
           let str uid = Format.asprintf "%a" Shape.Uid.print uid in

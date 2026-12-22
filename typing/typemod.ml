@@ -424,22 +424,115 @@ let generative_excluded =
   | None -> []
   | Some (excl, _) -> List.filter (fun s -> s <> "") (String.split_on_char ',' excl)
 
+(* The uid of the declaration of the functor at [path]. *)
+let functor_decl_uid path env =
+  match Env.find_module_lazy (Env.normalize_module_path None env path) env with
+  | md -> Some (uid_to_string md.Subst.Lazy.md_uid)
+  | exception Not_found -> None
+
 let generative_functor_uid path env =
   match !Clflags.pure_applicative_functors_generative with
   | None -> None
   | Some _ ->
-      match
-        Env.find_module_lazy (Env.normalize_module_path None env path) env
-      with
-      | md ->
-          let uid = uid_to_string md.Subst.Lazy.md_uid in
+      match functor_decl_uid path env with
+      | Some uid ->
           if Sys.getenv_opt "PURE_APP_FUNCT_DEBUG" <> None then
             prerr_endline ("PAF-DEBUG " ^ Path.name path ^ " -> " ^ uid);
           if Hashtbl.mem (Lazy.force generative_uids) uid
              && not (List.mem uid generative_excluded)
           then Some uid
           else None
-      | exception Not_found -> None
+      | None -> None
+
+(* -pure-app-funct-log also records, in the census:
+
+   - APP <enclosing> <decl> <file:line:col> <ctx>: an application of the
+     functor with declaration uid <decl>. <enclosing> is the impl uid (as in
+     the UID ... impl lines) of the innermost applicative functor whose body
+     contains the application, "?" if that functor is not bound by a module
+     binding, or "-" if there is none. <ctx> is "str" for applications in the
+     structure of the body, "expr" for applications inside expressions of the
+     body (e.g. [let module], first-class modules), and "-". *)
+
+let logging_functors () = Option.is_some !Clflags.pure_applicative_functors_log
+
+(* The impl uids of the functors bound by module bindings, indexed by the
+   location of each functor of their curried chain. *)
+let functor_impl_uids : (Location.t, string) Hashtbl.t = Hashtbl.create 16
+
+(* The applicative functor whose body is being typed, if any. Unlike
+   [current_functor], this is also unset in the bodies of generative
+   functors. *)
+let app_enclosing : Location.t option ref = ref None
+
+let with_app_enclosing ~funct_body loc f =
+  if not (logging_functors ()) then f ()
+  else begin
+    let saved = !app_enclosing in
+    app_enclosing :=
+      if funct_body && !Clflags.applicative_functors then Some loc else None;
+    Misc.try_finally f ~always:(fun () -> app_enclosing := saved)
+  end
+
+type app_entry =
+  { app_enclosing : Location.t option;
+    app_in_expr : bool;
+    app_decl : string;
+    app_loc : Location.t }
+
+let app_entries : app_entry list ref = ref []
+
+let record_functor_impl_uid modl md_uid =
+  if logging_functors () then begin
+    let uid = uid_to_string md_uid in
+    List.iter (fun loc -> Hashtbl.replace functor_impl_uids loc uid)
+      (functor_chain_locs modl)
+  end
+
+(* An application [F(X)...(Y)] of [funct] to non-unit arguments. *)
+let log_application ~funct_body env (smod : Parsetree.module_expr) funct =
+  if logging_functors () then begin
+    let rec strip m =
+      match m.mod_desc with
+      | Tmod_constraint (m, _, _, _) -> strip m
+      | _ -> m
+    in
+    let decl =
+      match (strip funct).mod_desc with
+      | Tmod_ident (p, _) ->
+          Option.value (functor_decl_uid p env) ~default:"?"
+      | _ -> "?"
+    in
+    let loc = smod.pmod_loc in
+    app_entries :=
+      { app_enclosing = !app_enclosing; app_in_expr = not funct_body;
+        app_decl = decl; app_loc = loc }
+      :: !app_entries
+  end
+
+let flush_functor_log () =
+  let seen = Hashtbl.create 16 in
+  List.iter (fun e ->
+      let enclosing, ctx =
+        match e.app_enclosing with
+        | None -> "-", "-"
+        | Some l ->
+            Option.value (Hashtbl.find_opt functor_impl_uids l) ~default:"?",
+            if e.app_in_expr then "expr" else "str"
+      in
+      let pos = e.app_loc.loc_start in
+      let line =
+        Printf.sprintf "APP\t%s\t%s\t%s:%d:%d\t%s\n" enclosing e.app_decl
+          pos.pos_fname pos.pos_lnum (pos.pos_cnum - pos.pos_bol) ctx
+      in
+      if not (Hashtbl.mem seen line) then begin
+        Hashtbl.add seen line ();
+        census_line line
+      end)
+    (List.rev !app_entries);
+  app_entries := []
+
+let () = Clflags.pure_applicative_functors_flush := flush_functor_log
 
 (* The generative functors used in type paths (which is an error) and the
    generative applications made while typing this unit. *)
@@ -3904,8 +3997,9 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
       in
 
       let body, body_shape =
-        log_functor ~funct_body smod.pmod_loc (fun () ->
-          type_module ~strengthen:true ~funct_body None newenv sbody)
+        with_app_enclosing ~funct_body smod.pmod_loc (fun () ->
+          log_functor ~funct_body smod.pmod_loc (fun () ->
+            type_module ~strengthen:true ~funct_body None newenv sbody))
       in
       let body_mode = mode_without_locks_exn body.mod_mode in
       let ret_mode = With_locality.newvar 0 in
@@ -4156,6 +4250,12 @@ and type_application loc ~strengthen ~funct_body env smod =
     in
     type_module ~strengthen ~funct_body None env sfunct
   in
+  begin match smod.pmod_desc with
+  | Pmod_apply _
+    when List.for_all (fun { arg; _ } -> Option.is_some arg) args ->
+      log_application ~funct_body env smod funct
+  | _ -> ()
+  end;
   let md, shape =
     List.fold_left
       (type_one_application ~ctx:(loc, sfunct, funct, args) funct_body env)
@@ -4750,6 +4850,7 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
         in
         let md_shape = Shape.set_uid_if_none md_shape md_uid in
         record_impure_functor_uid modl md_uid name.txt pmb_loc;
+        record_functor_impl_uid modl md_uid;
         Typecore.lower_nongen loc env outer_scope md.md_type;
         let id, newenv, sg =
           match name.txt with

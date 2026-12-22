@@ -186,6 +186,9 @@ val pure_applicative_functors_impure_uids : string list ref
 (* -pure-app-funct-generative: a file of uids of functors to treat as
    generative (not applicative). *)
 val pure_applicative_functors_generative : string option ref
+(* Called before the census is written, to add the lines that can only be
+   computed once the whole unit has been typed. *)
+val pure_applicative_functors_flush : (unit -> unit) ref
 val typing_recovery : bool ref
 val make_runtime : bool ref
 val c_compiler : string option ref

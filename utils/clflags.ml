@@ -200,6 +200,7 @@ and pure_applicative_functors_log = ref None (* -pure-app-funct-log *)
 and pure_applicative_functors_census = ref []
 and pure_applicative_functors_impure_uids = ref []
 and pure_applicative_functors_generative = ref None
+and pure_applicative_functors_flush = ref (fun () -> ())
 and typing_recovery = ref false         (* -typing-recovery *)
 and make_runtime = ref false            (* -make-runtime *)
 and c_compiler = ref (None: string option) (* -cc *)
