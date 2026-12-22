@@ -46,18 +46,25 @@ applied to the other:
 
 - types that differ only in universe levels (`PUnit.{1}` and `PUnit.{2}`);
 - a definition and the type that it abbreviates, where Lean hides the body
-  of the definition from other modules;
-- `Unit` and the type `Tok` of the token of the state of `IO`, which are
-  both `unit`: `BaseIO Unit` and `BaseIO Tok` are one OxCaml type.
+  of the definition from other modules.
 
-No program is known to go wrong by any of them. None has been shown to be
-harmless, and the list is not known to be complete.
+One program is known to go wrong by the first. An inductive type in
+`Sort u`, such as `SUnit`, is a proposition at universe 0, where Lean
+erases a field of that type. The interface describes a structure once,
+for every universe, with the field as ordinary data. A client that reads
+such a field of a structure at universe 0, or passes that structure to a
+function for universe 1, makes the program take a closure for a
+constructor: it gives a wrong answer, or stops with "Invalid code". No
+program is known to go wrong by the second. Neither has been shown to be
+harmless otherwise, and the list is not known to be complete.
 
-`Unit → BaseIO Nat` and `BaseIO (BaseIO Nat)` are one OxCaml type,
-`unit -> unit -> Lean_types.Nat.t`, where Lean code supplies them outside
-a declared type. A client can pass the first where Lean code expects the
-second, and not the reverse. That direction rests on one argument: a pure
-function that returns an action is an action that has no effect.
+The parameters that are types or families are also one type,
+`Lean_value.erased`, as are the functions that take them (`Type → Nat`
+and `(Type → Type) → Nat`). Compiled code only passes such a parameter on
+or applies it, and the value `Lean_value.erased` can be applied. A
+function of the token of `IO` that is not an action and an action are one
+type where Lean code supplies them: a client can pass the first for the
+second (see "Other states" in the guide).
 
 **Refinements** that would restore part of the interface, each of which
 needs an argument for its soundness:

@@ -51,7 +51,7 @@ ocamlopt -O3 Hi.lean main.ml -o hi
 - The `main` of an earlier Lean module is not run. If the last file is a
   Lean module, a warning names each such module. If the last file is
   OxCaml code, that code is the program, and it can call a Lean `main`
-  as `Foo.main args ()` (or `Foo.main ()`).
+  as `Foo.main args Lean_value.token` (or `Foo.main Lean_value.token`).
 - List a Lean file after the Lean files that it imports, or compile
   those first.
 - The link adds `unix`, `lean_runtime` and `_lean/lean_lib.cmxa`. Their
@@ -140,7 +140,7 @@ and passes closures where Lean code expects functions.
 | `Int64`, `ISize` | records with one field, of type `int64` and `nativeint` |
 | `UInt8`, `UInt16`, `UInt32`, `Int8`, `Int16`, `Int32` | `Lean_types.Uint8.t`, `Lean_types.Uint16.t`, `Lean_types.Uint32.t`, `Lean_types.Int8.t`, `Lean_types.Int16.t`, `Lean_types.Int32.t` |
 | `Char` | `Lean_types.Char.t`, which is `Uchar.t` |
-| `IO α` | `unit -> ('a, io_error) result` |
+| `IO α` | `Lean_value.token -> ('a, io_error) result` |
 | a function `α → β` | `'a -> 'b` from Lean code, `('a -> 'b) Lean_value.unchecked_pure` from OxCaml code |
 | `Fin n`, `Vector α n`, `{ x // p x }`, `Std.HashMap α β` | `Lean_value.t` from Lean code, `Lean_value.unchecked` from OxCaml code |
 | `IO.Ref α` | `(Lean_types.Real_world.t, 'a) Init__System__ST.st_ref` |
@@ -196,7 +196,8 @@ every value that it can build is a value of the Lean type.
   `{ x // p x }`), or a family of types (`m` in a class of monads).
   `Decidable p`, and a type applied to a sort or to a family of types
   (`List Prop`), are `Lean_value.t` too. A parameter of a function that
-  is a type or a family is `unit`.
+  is a type or a family is `Lean_value.erased`, and OxCaml code passes
+  the value `Lean_value.erased` for it.
 - **Abstract**: a type whose parameters are all types and that has a
   field that is a proof, a type or a proposition, a private constructor,
   or a field whose type contains `Lean_value.t`. A declared type keeps
@@ -257,11 +258,12 @@ crash.
 
 An action is a function that takes the token of the state of `IO` and
 returns `ST.Out` or `EST.Out` for that state, as `IO α`, `BaseIO α` and
-`EIO ε α` do: these are `unit -> ...`. It may have effects, and is an
-OxCaml function in both directions. An action that Lean code supplied
-must not be passed as a pure function: `BaseIO String` and
-`Unit → String` are both `unit -> string` from Lean code, and only the
-second may be passed where Lean code expects a `Unit → String`.
+`EIO ε α` do: these are `Lean_value.token -> ...`. OxCaml code runs an
+action by applying it to the value `Lean_value.token`, and writes one as
+`fun _ -> ...`. An action may have effects, and is an OxCaml function in
+both directions. The token is not a `unit`, which is Lean's `Unit` only,
+so an action (`BaseIO String`) is rejected where Lean code expects a
+function of a `Unit` (`Unit → String`).
 
 A function `f` that returns an action, such as `Nat → IO Unit`, is a pure
 function of the parameters before the token, and the action is its
@@ -270,12 +272,12 @@ twice, or compute it twice. `ReaderT ρ IO α`, and so `CoreM α` and
 `MetaM α`, are such functions. Where OxCaml code supplies one, the
 conversion asserts that applying it to the parameters before the token
 has no effect, and returns an action that behaves in the same way each
-time. It asserts nothing about the action. `fun n () -> ...` meets the
-assertion, and `fun n -> incr calls; fun () -> ...` does not. The OxCaml
-type does not show which `unit` is the token: `Unit → BaseIO Nat` and
-`Unit → Unit → Nat` are both
-`(unit -> unit -> Lean_types.Nat.t) Lean_value.unchecked_pure`, and a
-function of the second type must be pure as a whole.
+time. It asserts nothing about the action. `fun n _ -> ...` meets the
+assertion, and `fun n -> incr calls; fun _ -> ...` does not. The OxCaml
+type shows the token of an action: `Unit → BaseIO Nat` is
+`(unit -> Lean_value.token -> Lean_types.Nat.t) Lean_value.unchecked_pure`.
+`Unit → Unit → Nat`, which must be pure as a whole, is
+`(unit -> unit -> Lean_types.Nat.t) Lean_value.unchecked_pure`.
 
 `ST.Out σ α` and `EST.Out ε σ α` have the type of their value (for
 `EST.Out`, a `result` with the error `ε`) only as the result of a
@@ -288,12 +290,19 @@ expression, or both are the state of `IO`. Anywhere else they are
 An action of `ST` for every state (`∀ σ, ST σ α`), or of `ST σ` or
 `EST ε σ` for a state other than that of `IO`, is a pure function. A
 function that takes the token of the state of `IO` and does not return
-`ST.Out` or `EST.Out` for that state is one too. OxCaml code passes `()`
-for the token of the state of `IO`, and has the token of no other state:
-any other token is a `Lean_value.t`. It therefore uses a reference of
-`IO` through Lean functions written for `IO`: `IO.mkRef`, and those that
-the Lean module exports, such as
-`def get (r : IO.Ref Nat) : BaseIO Nat := r.get`.
+`ST.Out` or `EST.Out` for that state is one too. Its token is a
+`Lean_value.token`, as that of an action is. From Lean code such a
+function therefore has the type of an action, and OxCaml code can pass it
+where Lean code expects an action, which then has no effect. Where OxCaml
+code supplies one after other parameters, it has a second conversion
+inside that of the whole function: for `Unit → Tok → Nat`, where `Tok`
+is the type of the token, the conversion of the whole function contains
+`unit -> (Lean_value.token -> Lean_types.Nat.t) Lean_value.unchecked_pure`.
+
+OxCaml code has the token of no state other than that of `IO`: any other
+token is a `Lean_value.t`. It therefore uses a reference of `IO` through
+Lean functions written for `IO`: `IO.mkRef`, and those that the Lean
+module exports, such as `def get (r : IO.Ref Nat) : BaseIO Nat := r.get`.
 
 #### Containers
 
@@ -397,9 +406,9 @@ Lean code does not check for it.
     `Lean_array` and others), which are installed beside `Lean_types`,
     `Lean_program` and `Lean_value`. Their functions do not check their
     arguments.
-12. **A use of an erased value.** A value of type `unit` from Lean code
-    is not always `()` where the Lean type is a type, a proof or the
-    state of an `IO` action. It must not be compared, hashed or
+12. **A use of a token or of an erased value**, other than to pass it
+    on. A value of type `Lean_value.token` or `Lean_value.erased` from
+    Lean code can be a closure. It must not be compared, hashed or
     serialised (see "Compilation" in `LEAN-SEMANTIC-DIFFERENCES.md`).
 13. **A string that is not valid UTF-8**, also in a field or as the
     result of a function. Lean's string functions terminate on such a

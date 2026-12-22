@@ -234,9 +234,10 @@ The command does not read `U.mli`, `U.lean-user` or `U.o` of such a
 module. The files read for a module must be those that one compilation of
 the module wrote, and each of these modules must have been compiled
 against the compilations of the others that the command reads. The driver
-compares the files with the digests of `U.lean-deps`. It does not check
-the units of `L`. A link applies the same rule to the `.cmx` files that
-it is given (see "Linking").
+compares the files with the digests of `U.lean-deps`, and rejects a
+`U.lean-deps` file that an earlier version of the compiler wrote. It does
+not check the units of `L`. A link applies the same rule to the `.cmx`
+files that it is given (see "Linking").
 
 ### With directories
 

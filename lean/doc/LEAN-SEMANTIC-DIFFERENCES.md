@@ -342,16 +342,17 @@ hypothesis is trusted at a cast" under "Decisions for the owner" in
   function exported with `@[export]` whose Lean name another module has
   for another declaration. Lean builds such a program where the two
   declarations have different C names.
-- **Erased values.** An erased value has the type `unit` in a generated
-  interface. OxCaml code passes `()` for one. An erased value that Lean
-  code gives to OxCaml code is not `()`, however: it is a function that
-  returns itself when applied. OxCaml code receives one as the last
-  argument of a function that Lean code runs as an `IO` action, as an
-  argument that is a type or a proof, and as a component whose Lean type
-  is a type. It must ignore the value. Comparing it with `()`, hashing it
-  or serialising it gives a wrong result or raises an exception, and can
-  stop the program with "Invalid code" where the compiler has inlined the
-  Lean function.
+- **Erased values.** In a generated interface, the token of the state of
+  `IO` has the type `Lean_value.token`, as a parameter and as the result
+  of a function. A parameter that is a type or a family of types has the
+  type `Lean_value.erased`. OxCaml code passes the value of the same name
+  for each. Neither is a `unit`, which is Lean's `Unit` only. An erased
+  value is a function that returns itself when applied, as
+  `Lean_value.erased` is. A token that Lean code gives to OxCaml code is
+  such a function or `()`. OxCaml code receives these values as arguments
+  of the functions that it supplies, and a token also as the result of a
+  Lean function. It can only pass them on. Comparing one, hashing it or
+  serialising it gives a wrong result or raises an exception.
 - **Closed terms.** A constant subterm that Lean's compiler moves out of
   its function is computed when it is first used, and then kept, as in
   Lean. The differences are these:
