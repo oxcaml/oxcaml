@@ -54,5 +54,11 @@ val classify_lazy_argument : Typedtree.expression ->
    The shape must not contain any splice variables. *)
 val assert_mixed_product_support_for_lambda_shape :
   Location.t -> Typedecl.Mixed_product_kind.t
+<<<<<<< Merlin:jrickard/layout-iarray
   -> Lambda.layout list -> unit
 *)
+||||||| Compiler:last-imported
+  -> Lambda.layout list -> unit
+=======
+  -> Lambda.mixed_block_shape -> unit
+>>>>>>> Compiler:HEAD
