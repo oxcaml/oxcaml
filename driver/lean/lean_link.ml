@@ -73,7 +73,7 @@ let entry_point unit main =
     "let () =";
     "  Lean_program.start ();";
     "  Lean_program.run (fun () ->";
-    Printf.sprintf "    match %s.main %s() with" unit
+    Printf.sprintf "    match %s.main %sLean_value.token with" unit
       (if arguments then "(Lean_program.arguments ()) " else "");
     (if exit_code then "    | Ok code -> exit (Lean_types.Uint32.to_int code)"
      else "    | Ok () -> ()");

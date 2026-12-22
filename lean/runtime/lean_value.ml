@@ -39,6 +39,18 @@ type unchecked = t
 
 external unchecked : t -> unchecked @@ portable = "%identity"
 
+type token = t
+
+let token = Obj.magic_portable (Obj.repr ())
+
+type erased = t
+
+(* Compiled Lean code defines such a closure in each unit that creates an
+   erased value (see [Lcnf_acc.erased] in the translator). *)
+let rec erased_closure (_ : Obj.t) : Obj.t = Obj.repr erased_closure
+
+let erased = Obj.magic_portable (Obj.repr erased_closure)
+
 type 'f unchecked_pure = 'f
 
 external unchecked_pure : 'f -> 'f unchecked_pure @@ portable = "%identity"

@@ -121,6 +121,10 @@ parameters of a function, then its result.
 A value that has no OxCaml type is `object` where Lean code supplies it and
 `unchecked` where OxCaml code supplies it. `(unchecked-pure (arrow ...))` is
 a pure function that OxCaml code supplies (see `Ty.describe`).
+
+`unit` is Lean's `Unit`. `token` is the token of the state of `IO`, and
+`erased` is a value that is erased at run time and that is not a proof (see
+`Ty.describe`).
 -/
 
 open Lean Compiler LCNF
@@ -176,15 +180,17 @@ inductive Ty where
   | result (ok error : Ty)
   | arrow (dom cod : Ty)
   | tuple (tys : List Ty)
-  /-- Types, proofs and other terms that are erased at run time. OxCaml
-  callers pass `()` for them. -/
+  /-- A type or a family of types, which is erased at run time. OxCaml code
+  passes `Lean_value.erased` for it. -/
   | erased
-  /-- Proofs, which are erased at run time as well. OxCaml code that had to
-  supply one would pass `()`, so no type that OxCaml code can supply
-  contains this one (see `toTy`). -/
+  /-- A proof, which is erased at run time as well. Compiled code relies on
+  it, so OxCaml code must not supply one: no type that OxCaml code can
+  supply contains this one (see `toTy`), and no description has it (see
+  `Ty.describe`). -/
   | proof
-  /-- The token of the state of `IO` as the parameter of an action (see
-  `toTy`), which is passed as `()` and never stored. -/
+  /-- The token of the state of `IO`, as the parameter of an action or as
+  the result of a function (see `toTy`). OxCaml code passes
+  `Lean_value.token` for it. -/
   | void
   | obj
   deriving Inhabited
@@ -242,7 +248,31 @@ that action is an OxCaml function inside the `Lean_value.unchecked_pure`:
 the conversion states that the application to the parameters before the
 token is pure, and nothing about the action. The argument of a declared
 type never contains a `Lean_value.t` or the type of a pure function (see
-`Ty.settle`). -/
+`Ty.settle`).
+
+`unit` is Lean's `Unit` and nothing else. Compiled Lean code represents
+`Unit` by `()`, and an erased value that it creates by a closure that
+returns itself when applied. The token that it passes to an action through
+a closure is such a value. A value of one of these types must therefore not
+reach Lean code that expects a `Unit`, which would store or return it as
+one. The values that are erased at run time have types of their own:
+
+- The token of the state of `IO` is `Lean_value.token`, where it is the
+  parameter of an action or the result of a function.
+- A type or a family of types is `Lean_value.erased`. So is the token of
+  the state of `IO` as the parameter of a function that is not an action
+  (see `toTy`). The type of such a function then differs from that of an
+  action, and from that of a function that takes a `Unit`. Lean code can
+  apply a family that OxCaml code supplies, where a function that is
+  polymorphic in the type of the family receives it. The value
+  `Lean_value.erased` is therefore a closure of the same kind.
+- A proof has no type that OxCaml code can supply. `toTy` and `selectRoots`
+  keep proofs out of every description. A proof that remained would be
+  described as a value that has no OxCaml type.
+
+None of them is itself the argument of a type, an element or a field (see
+`toTy` and `ctorFields`): they occur as a parameter of a function, and the
+token also as its result. -/
 partial def Ty.describe (ty : Ty) (supplied : Bool := false) : Sexp :=
   let apply (tag : String) (args : List Ty) : Sexp :=
     if args.isEmpty then .atom tag
@@ -274,8 +304,9 @@ partial def Ty.describe (ty : Ty) (supplied : Bool := false) : Sexp :=
       Sexp.form "unchecked-pure" #[arrow params (cod.describe true)]
     else arrow #[a.describe !supplied] (b.describe supplied)
   | .tuple tys => apply "tuple" tys
-  | .erased | .proof | .void => .atom "unit"
-  | .obj => .atom (if supplied then "unchecked" else "object")
+  | .erased => .atom "erased"
+  | .void => .atom "token"
+  | .proof | .obj => .atom (if supplied then "unchecked" else "object")
 
 partial def Ty.hasObj : Ty → Bool
   | .obj => true
@@ -733,8 +764,8 @@ partial def toTy (type : Expr) (token : Option Expr := none) : TyM Ty := do
       | .erased => return .erased
       | .proof => return .proof
       | cod =>
-        -- A function that takes a proof relies on it, and OxCaml code would
-        -- pass `()`. Such a function has no OxCaml type. The domain is a
+        -- A function that takes a proof relies on it, and OxCaml code has
+        -- none to pass. Such a function has no OxCaml type. The domain is a
         -- proposition, or a structure that contains nothing else at these
         -- arguments, such as `PLift p`.
         if dom matches .proof then
@@ -758,10 +789,10 @@ partial def toTy (type : Expr) (token : Option Expr := none) : TyM Ty := do
   -- `ST.Internal.Void.mk` creates from a value of `σ`, as `runST` does. A
   -- function that takes such a token is therefore a pure function (see
   -- `Ty.action?`). Pure Lean code also relies on nothing else running the
-  -- action, so OxCaml code must not have a token of such a state. `unit`
-  -- for it would let OxCaml code run, from an action of `IO`, an action
-  -- that Lean code supplies for the state `Unit`, or for a type variable
-  -- that the client makes `unit`. The token is therefore a `Lean_value.t`.
+  -- action, so OxCaml code must not have a token of such a state. The type
+  -- of the token of `IO` for it would let OxCaml code run, from an action
+  -- of `IO`, an action that Lean code supplies for the state `Unit`, or
+  -- for a type variable. The token is therefore a `Lean_value.t`.
   -- It is erased at run time, so its state is not lost (see `lose`).
   | .proj ``Subtype 0 (.app (.const ``ST.Internal.Void.nonemptyType _) σ) =>
     return if ← isStateOfIO σ then .void else .obj
@@ -777,10 +808,11 @@ partial def toTy (type : Expr) (token : Option Expr := none) : TyM Ty := do
     match type.getAppFn with
     | .const c us =>
       -- A type argument that is a sort or a family of types stands for
-      -- values that are erased at run time. `unit` in its place would be the
-      -- argument for every sort and every family, and for `Unit` as well.
-      -- Two Lean types that differ in such an argument would then be one
-      -- OxCaml type. The application therefore has no OxCaml type.
+      -- values that are erased at run time. `Lean_value.erased` in its place
+      -- would be the argument for every sort and every family. Two Lean
+      -- types that differ in such an argument would then be one OxCaml type.
+      -- The application therefore has no OxCaml type. An argument that is
+      -- the type of the token is treated in the same way.
       let ty ← constTy c us type.getAppArgs token
       let args := match ty with
         | .con _ args | .declared _ _ args | .tuple args => args
@@ -1226,13 +1258,15 @@ def fixParams (ty : Ty) (ps : List (Param .impure)) : Option Ty :=
   match ps, ty with
   | [], ty => some ty
   | p :: ps, .arrow dom cod =>
-    -- A parameter that LCNF erases is `unit` only where the translation of
-    -- its type has also found it to be a type or a family. Otherwise it
-    -- could stand for a proof, and it keeps the type of the translation.
-    -- A token is passed as `()` only where it is that of the state of
-    -- `IO` (see `toTy`).
+    -- A parameter that LCNF erases is `Lean_value.erased` only where the
+    -- translation of its type has also found it to be erased, and not to be
+    -- a proof. Otherwise it could stand for a proof, and it keeps the type
+    -- of the translation. A token is `Lean_value.token` or
+    -- `Lean_value.erased` only where it is that of the state of `IO` (see
+    -- `toTy`).
     let dom :=
-      if p.type.isErased && dom.isErased then .erased
+      if dom matches .proof then dom
+      else if p.type.isErased && dom.isErased then .erased
       else if p.type.isVoid && dom.isErased then dom
       else if dom.isErased then .obj
       else dom
@@ -1319,7 +1353,7 @@ def entryPoint (ty : Ty) : String :=
 translations of their Lean types. These are the user's declarations that have
 values, except for instances whose types cannot be described, together with
 `main`. A declaration that takes a proof is not among them: its code relies
-on the proof, and OxCaml code would pass `()` (see `toTy`). Since a program
+on the proof, and OxCaml code has none to pass (see `toTy`). Since a program
 runs `main`, it is included even if it is `unsafe` or has no source range
 (for example because a metaprogram generated it). For a declaration marked
 `implemented_by`, the value is that of its implementation.
