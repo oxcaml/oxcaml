@@ -168,6 +168,13 @@ module Float_array : sig
   val of_floatarray : floatarray -> t
 end
 
+(** The state of [IO]. *)
+module Real_world : sig
+  (** The state of [IO], which is a type argument of the types that have the
+      state of [ST] as a parameter: [IO.RealWorld]. No value has this type. *)
+  type t
+end
+
 module Thunk : sig
   (** A Lean [Thunk] whose value is of type ['a]. *)
   type 'a t

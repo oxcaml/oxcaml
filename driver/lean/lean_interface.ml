@@ -317,6 +317,7 @@ let builtin_type : Lcnf_interface.builtin -> string = function
   | Unchecked -> "Lean_value.unchecked"
   | Unchecked_pure -> "Lean_value.unchecked_pure"
   | Unit -> "unit"
+  | Real_world -> "Lean_types.Real_world.t"
   | Nat -> "Lean_types.Nat.t"
   | Int -> "Lean_types.Int.t"
   | Char -> "Lean_types.Char.t"

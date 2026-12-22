@@ -223,6 +223,10 @@ module Float_array = struct
   let of_floatarray floats = F.of_buffer (Float.Array.copy floats)
 end
 
+module Real_world = struct
+  type t = |
+end
+
 module Thunk = struct
   type 'a t = Lean_value.t
 end

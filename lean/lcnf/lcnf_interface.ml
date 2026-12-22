@@ -37,6 +37,7 @@ type builtin =
   | Unchecked
   | Unchecked_pure
   | Unit
+  | Real_world
   | Nat
   | Int
   | Char
@@ -72,6 +73,7 @@ let builtin_tags =
     "unchecked", Unchecked, 0;
     "unchecked-pure", Unchecked_pure, 1;
     "unit", Unit, 0;
+    "real-world", Real_world, 0;
     "nat", Nat, 0;
     "int", Int, 0;
     "char", Char, 0;

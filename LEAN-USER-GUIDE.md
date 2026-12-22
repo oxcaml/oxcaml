@@ -143,7 +143,7 @@ Each Lean module has a generated interface, which is written to
 | `IO α` | `unit -> ('a, io_error) result` |
 | a function `α → β` | `'a -> 'b` where Lean code supplies it, `('a -> 'b) Lean_value.unchecked_pure` where OxCaml code supplies it (see "Values that OxCaml code supplies" below) |
 | `Fin n`, `Vector α n`, `{ x // p x }`, `Std.HashMap α β` | `Lean_value.t` where Lean code supplies the value, `Lean_value.unchecked` where OxCaml code supplies it (see "What OxCaml code may build" and "Values that OxCaml code supplies" below) |
-| `IO.Ref α` | `(unit, 'a) Init__System__ST.st_ref` |
+| `IO.Ref α` | `(Lean_types.Real_world.t, 'a) Init__System__ST.st_ref`: the first argument is the state of `IO`, a type that has no values |
 | a type OxCaml cannot express | an abstract type or `Lean_value.t` |
 
 **Fields.** A type that has a field that is a proof or a type is abstract

@@ -70,6 +70,9 @@ type builtin =
       (** A pure function that OxCaml code supplies. Its parameter is the type
           of the function. *)
   | Unit  (** A value that is erased at run time. *)
+  | Real_world
+      (** The state of [IO], as an argument of a type that has the state of
+          [ST] as a parameter. No value has this type. *)
   | Nat
   | Int
   | Char

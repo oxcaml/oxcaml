@@ -151,13 +151,17 @@ the inputs of the compiler. The last one stands alone.
 - **Lean types that are still one OxCaml type.** A client can pass a
   value of an abstract type applied to one of them where Lean code expects
   it applied to the other, as it could for two structures with one field.
-  No program is known to depend on any of these. Types that differ only in
-  universe levels (`PUnit.{1}` and `PUnit.{2}`, `ULift.{1} Nat` and
-  `ULift.{2} Nat`). `IO.RealWorld` and `Unit`, which are both `unit` as
-  type arguments: `IO.Ref α` is `(unit, 'a) st_ref`. `ST.Out σ α` and `α`,
-  and `EST.Out ε σ α` for every `σ`, where they are type arguments and not
-  the result of an action. A definition and the type that it abbreviates,
-  where Lean hides the body of the definition from other modules.
+  No program is known to depend on any of these, and no way is known in
+  which one of them makes compiled Lean code go wrong. Types that differ
+  only in universe levels (`PUnit.{1}` and `PUnit.{2}`, `ULift.{1} Nat`
+  and `ULift.{2} Nat`). `ST.Out σ α` and `α`, and `EST.Out ε σ α` for
+  every `σ`, where they are type arguments and not the result of an
+  action. A definition and the type that it abbreviates, where Lean hides
+  the body of the definition from other modules. The state of `IO` was on
+  this list, as `unit`, and did make Lean code go wrong: a structure that
+  contains an action of `IO` passed where pure Lean code runs an action of
+  `ST` for the state `Unit`. `IO.RealWorld` is now
+  `Lean_types.Real_world.t`, a type that has no values.
 - **Other ways in which a typed client makes a program go wrong.** A
   string that is not valid UTF-8 does not make a program hang or crash,
   but what Lean code computes from it is not specified (see "Strings that

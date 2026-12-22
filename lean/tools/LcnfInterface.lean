@@ -673,9 +673,13 @@ partial def toTy (type : Expr) : TyM Ty := do
     | .proj ``Subtype 0 (.const ``IO.RealWorld.nonemptyType _) => return .void
     | _ => return .erased
   -- `IO.RealWorld`, which only occurs as the type of the state of `IO`. No
-  -- value has this type at run time.
+  -- value has this type at run time. It is a type of its own, so that a
+  -- type that has the state of `ST` as a parameter is a different OxCaml
+  -- type at the state of `IO` and at any other state. OxCaml code could
+  -- otherwise pass a structure that contains an action of `IO` where pure
+  -- Lean code runs an action of `ST` for the state `Unit`.
   | .proj ``Subtype 0 (.const ``IO.RealWorld.nonemptyType _) =>
-    return .con "unit" []
+    return .con "real-world" []
   | _ =>
     match type.getAppFn with
     | .const c us =>

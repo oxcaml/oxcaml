@@ -1473,6 +1473,10 @@ END
 # to a function, or a promise of one, from a record cannot write a function
 # that is not pure to it through a polymorphic Lean function. An array of
 # functions is read as it is, since an update returns another array.
+# The state of [IO] is a type of its own as a type argument. A structure
+# that contains an action of [IO] therefore does not pass where pure Lean
+# code expects the same structure for the state [Unit], whose action it
+# runs with a token of its own.
 check_pure_functions() {
   local kind use line
   cat > Purefns.lean <<'END'
@@ -1550,6 +1554,22 @@ def runFrom {α : Type} (start : Nat) (act : ST Nat α) : α :=
 def gatherST (act : Nat → ST Nat Nat) (xs : Array String) (n : Nat) :
     List String :=
   gather (fun i => runFrom 0 (act i)) xs n
+
+def runUnit {α : Type} (act : ST Unit α) : α :=
+  (act (ST.Internal.Void.mk ())).val
+
+structure Supply (σ : Type) where
+  next : Nat → ST σ Nat
+  title : String
+
+def gatherSupply (s : Supply Unit) (xs : Array String) (n : Nat) :
+    List String :=
+  gather (fun i => runUnit (s.next i)) xs n
+
+def ioSupply (next : Nat → BaseIO Nat) : Supply IO.RealWorld :=
+  ⟨next, "supply"⟩
+
+def Supply.first (s : Supply IO.RealWorld) : BaseIO Nat := s.next 5
 
 structure Slot where
   cell : IO.Ref (Nat → Nat)
@@ -1642,13 +1662,14 @@ let () =
   let slot = ok (P.mk_slot ()) in
   Printf.printf "%s %d\n" slot.name (int (ok (P.slot_apply slot (nat 1) ())));
   ignore (P.set_at () P.table.cells (nat 0) counter);
-  Printf.printf "%d\n" (int (P.table_apply P.table (nat 1)))
+  Printf.printf "%d\n" (int (P.table_apply P.table (nat 1)));
+  Printf.printf "%d\n" (int (P.supply_first (P.io_supply (fun i () -> i)) ()))
 END
   compile -c Purefns.lean
   link Purefns.cmx purefns_client.ml -o purefns.exe
   runs purefns.exe 0 \
     "a,b,c,d,a,b\n1\n2\n3\n11\n6\nb\n42\n3\n11,12\nfive 6\n7\n15\n2\n\
-a,b\nslot 2\n2\n"
+a,b\nslot 2\n2\n5\n"
   while IFS='|' read -r kind use; do
     { cat purefns_values.ml; echo "let _ = $use"; } > purefns_ill_typed.ml
     fails_with "$(error_text "$kind")" \
@@ -1667,6 +1688,7 @@ type|P.named_apply { P.name = "counter"; item = counter } (nat 1)
 type|P.named_apply P.named_fn (nat 1)
 type|P.set_ref () (ok (P.fn_ref ())) counter
 type|P.gather_st st_counter P.names (nat 3)
+type|P.gather_supply (P.io_supply st_counter) P.names (nat 3)
 type|P.set_ref () (ok (P.mk_slot ())).P.cell counter
 type|P.resolve () (P.mk_pending ()).P.promise counter ()
 private|{ P.table with cells = P.set_at () P.table.cells (nat 0) counter }
@@ -1682,6 +1704,7 @@ val read_version : unit -> string
 val adder : Lean_types.Nat.t -> Lean_types.Nat.t -> Lean_types.Nat.t
 type handler = private {
 val named_fn : Lean_value.t
+val supply_first : Lean_types.Real_world.t supply -> unit -> Lean_types.Nat.t
   cell : Lean_value.t;
   promise : Lean_value.t;
   cells : (Lean_types.Nat.t -> Lean_types.Nat.t) Lean_types.Array.t;
