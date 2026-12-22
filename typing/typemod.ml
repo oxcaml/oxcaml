@@ -4126,8 +4126,15 @@ and type_application loc ~strengthen ~funct_body env smod =
      so that its abstract types are fresh at each application. *)
   let generative =
     match sfunct.pmod_desc with
-    | Pmod_ident lid -> begin
-        match Env.lookup_module_path ~load:true ~loc lid.txt env with
+    | Pmod_ident lid
+      when Option.is_some !Clflags.pure_applicative_functors_generative ->
+    begin
+        (* [~use:false]: this extra lookup must not mark uses or report
+           alerts, which [type_module] does within the right attribute
+           scope. *)
+        match
+          Env.lookup_module_path ~use:false ~load:true ~loc lid.txt env
+        with
         | path, _ -> begin
             match generative_functor_uid path env with
             | Some uid ->
