@@ -5748,7 +5748,9 @@ check_runtime_of_link() {
 # the automatic inclusion of its directory gives one alert, and a hidden
 # manifest that no file is looked up in is not read, also when an archive
 # has a unit of a project named Lean_from_lcnf. A client of such a unit is
-# an OxCaml unit, also when the archive has a unit named Lean_runtime.
+# an OxCaml unit, also when the archive has a unit named Lean_runtime. A
+# hidden manifest that the lookup of an archive reaches and that cannot be
+# read is an error, as it is for the linker.
 check_ordinary_link() {
   local where entry
   where=$("${ocamlopt[0]}" -where)
@@ -5784,6 +5786,16 @@ check_ordinary_link() {
   run_in ordinary "${ocamlopt[0]}" -H-manifest absent project.cmxa \
     first.cmx second.cmx -o hidden.exe
   (cd ordinary && runs hidden.exe 0 '42')
+  # A hidden manifest that cannot be read is reported when the lookup of an
+  # archive reaches it, whether or not another manifest lists the archive.
+  echo 'f inlib.cmxa first.cmxa' > ordinary/lib.manifest
+  run_in ordinary "${ocamlopt[0]}" -a first.cmx -o first.cmxa
+  fails_with "absent.manifest: No such file or directory" \
+    "${in_dir[@]}" ordinary "${ocamlopt[0]}" -H-manifest absent.manifest \
+      -H-manifest lib.manifest inlib.cmxa second.cmx -o listed.exe
+  fails_with "absent.manifest: No such file or directory" \
+    "${in_dir[@]}" ordinary "${ocamlopt[0]}" -H-manifest absent.manifest \
+      nothere.cmxa second.cmx -o nothere.exe
   # An archive of a project with units named as those of the Lean runtime.
   echo 'let unused = 0' > ordinary/lean_runtime.ml
   run_in ordinary "${ocamlopt[0]}" -c lean_runtime.ml

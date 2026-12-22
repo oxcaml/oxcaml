@@ -138,13 +138,19 @@ let is_marker ~markers import =
   | Some crc -> List.exists (String.equal crc) (Lazy.force markers)
 
 (* What an archive given to the link records about its units. A file that is
-   not an archive, or that cannot be read, has no units. *)
+   not an archive, or that cannot be read, has no units. An error of the
+   lookup itself, such as a manifest that cannot be read, is not caught: the
+   linker would not meet it again, since the load path reads each manifest
+   once. *)
 let read_archive ~lib_ext file =
   if not (Filename.check_suffix file lib_ext) then None
   else
-    match Compilenv.read_library_info (Load_path.find file) with
-    | info -> Some info
-    | exception (Not_found | Compilenv.Error _ | Sys_error _) -> None
+    match Load_path.find file with
+    | exception Not_found -> None
+    | path -> (
+        match Compilenv.read_library_info path with
+        | info -> Some info
+        | exception (Compilenv.Error _ | Sys_error _) -> None)
 
 let unit_names (info : Cmx_format.library_infos) =
   List.map
