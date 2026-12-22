@@ -6,7 +6,9 @@ interface gave such a function the type of an action. OxCaml code then
 supplied a counter for the field of Clock, and Lean code read outside an
 array. The function is now a pure function: a structure with such a field
 is private, and OxCaml code names the conversion to supply one, also to
-pass back the one that Lean code supplied.
+pass back the one that Lean code supplied. The function other returns the
+result of an action for another state, which is a Lean_value.t (see
+results_of_actions.t), so OxCaml code converts that result as well.
 
   $ cat > Rawclock.lean <<'END'
   > structure Clock where
@@ -37,13 +39,14 @@ pass back the one that Lean code supplied.
   > END
   $ cat rawclock_values.ml - > rawclock_client.ml <<'END'
   > let pure = Lean_value.unchecked_pure
+  > let unchecked = Lean_value.unchecked
   > let show n = print_endline (Lean_types.Nat.to_string n)
   > let () =
   >   Lean_program.start ();
   >   print_endline (R.lookup (pure R.zero) R.names ());
   >   print_endline (R.lookup_with (pure (fun () -> nat 2)) R.names ());
   >   show (R.zero ());
-  >   show (R.run_other (pure R.other) ());
+  >   show (R.run_other (pure (fun () -> unchecked (R.other ()))) ());
   >   show (R.next (nat 1) ())
   > END
   $ ocamlopt_lean -O3 -I _lean -c Rawclock.lean

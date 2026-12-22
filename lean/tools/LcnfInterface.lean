@@ -345,7 +345,11 @@ that field (see `keepsParams`). The type of the field has no token of a
 state of `ST` that mentions a type parameter: such a token is a
 `Lean_value.t` (see `toTy`). The type of the field for given arguments is
 therefore its type with the translations of the arguments in place of the
-parameters, also where an argument is the state of `IO`. -/
+parameters, also where an argument is the state of `IO`. An argument that
+is the result of an action is a `Lean_value.t` (see `constTy`). A field
+`f : ST.Internal.Void IO.RealWorld → α`, which is an action for such an
+argument, is then described as a pure function that returns a
+`Lean_value.t`. -/
 structure TrivialField where
   /-- The type of the field, in terms of the type variables of the
   parameters of the structure. -/
@@ -665,10 +669,20 @@ def isOutOfIO (type : Expr) : MetaM Bool := do
   | .app (.app (.app (.const ``EST.Out _) _) σ) _ => isStateOfIO σ
   | _ => return false
 
+/-- The state of a token of `ST` or `EST`, if `type` is the type of such a
+token. -/
+def stateOfToken? (type : Expr) : MetaM (Option Expr) := do
+  match ← whnfEta type with
+  | .proj ``Subtype 0 (.app (.const ``ST.Internal.Void.nonemptyType _) σ) =>
+    return some σ
+  | _ => return none
+
 mutual
 
-/-- The OxCaml type of the values of a Lean type. -/
-partial def toTy (type : Expr) : TyM Ty := do
+/-- The OxCaml type of the values of a Lean type. `token` is the state of
+the token that a function takes, where `type` is the type of the result of
+that function (see `constTy`). -/
+partial def toTy (type : Expr) (token : Option Expr := none) : TyM Ty := do
   if ← Meta.isProp type then return .proof
   let type ← whnfEta type
   match type with
@@ -684,9 +698,13 @@ partial def toTy (type : Expr) : TyM Ty := do
       if bindVar then modify fun s => { s with binders := s.binders.push n }
       let vars :=
         if bindVar then (x.fvarId!, ctx.vars.length) :: ctx.vars else ctx.vars
+      -- The result of an action has the type of its value only here, as
+      -- the result of a function that takes the token of its state (see
+      -- `constTy`).
+      let token ← stateOfToken? d
       -- As in `toMonoType`, functions returning something erased are erased.
       match ← withReader (fun c => { c with vars })
-          (toTy (b.instantiate1 x)) with
+          (toTy (b.instantiate1 x) token) with
       | .erased => return .erased
       | .proof => return .proof
       | cod =>
@@ -738,7 +756,7 @@ partial def toTy (type : Expr) : TyM Ty := do
       -- argument for every sort and every family, and for `Unit` as well.
       -- Two Lean types that differ in such an argument would then be one
       -- OxCaml type. The application therefore has no OxCaml type.
-      let ty ← constTy c us type.getAppArgs
+      let ty ← constTy c us type.getAppArgs token
       let args := match ty with
         | .con _ args | .declared _ _ args | .tuple args => args
         | .result ok error => [ok, error]
@@ -758,8 +776,8 @@ partial def toTy (type : Expr) : TyM Ty := do
       lose type
       return .obj
 
-partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
-    TyM Ty := do
+partial def constTy (c : Name) (us : List Level) (args : Array Expr)
+    (token : Option Expr := none) : TyM Ty := do
   -- An argument that is a proposition stands for proofs, which OxCaml code
   -- cannot supply.
   let arg (i : Nat) : TyM Ty := do
@@ -769,6 +787,13 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
   let lost : TyM Ty := do
     args.forM lose
     return .obj
+  -- Whether `σ` is the state of the token that the function takes of which
+  -- the type is the result. The two states are one expression, or both
+  -- reduce to the state of `IO`, as `isOutOfIO` requires of an action.
+  let ofToken (σ : Expr) : TyM Bool := do
+    let some τ := token | return false
+    if σ == τ then return true
+    isStateOfIO σ <&&> isStateOfIO τ
   -- The types of this table are listed in `tableTypes`.
   match c, args.size with
   | ``Nat, 0 => return .con "nat" []
@@ -805,9 +830,25 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
   | ``Prod, 2 => return .tuple [← arg 0, ← arg 1]
   -- The results of `EST` (and hence `IO`) actions, and of `ST` (and hence
   -- `BaseIO`) actions. The type of the state is that of a token that is
-  -- never stored.
-  | ``EST.Out, 3 => return .result (← arg 2) (← arg 0)
-  | ``ST.Out, 2 => arg 1
+  -- never stored, so Lean represents `ST.Out σ α` as it represents `α`.
+  -- The result has the OxCaml type of its value only as the result of a
+  -- function that takes the token of the same state, which is how an
+  -- action returns it. Anywhere else it is a `Lean_value.t`: as the
+  -- argument of a type, in a field, as a parameter, and as the result of
+  -- any other function. `W (ST.Out σ α)` and `W α` would otherwise be one
+  -- OxCaml type. With the field `f : ST.Internal.Void IO.RealWorld → β` in
+  -- `W β`, that field is an action of `BaseIO` in the first and a pure
+  -- function of the token in the second (see `toTy`). OxCaml code could
+  -- then pass a structure that holds a counter where Lean code calls the
+  -- field twice with one token. The same holds for `EST.Out ε σ α`, which
+  -- would be one OxCaml type for the state of `IO` and for any other
+  -- state.
+  | ``EST.Out, 3 =>
+    unless ← ofToken args[1]! do return ← lost
+    return .result (← arg 2) (← arg 0)
+  | ``ST.Out, 2 =>
+    unless ← ofToken args[0]! do return ← lost
+    arg 1
   | _, _ =>
   if isRuntimeBuiltinType c then return ← lost
   let some (.inductInfo info) := (← getEnv).find? c | return ← lost

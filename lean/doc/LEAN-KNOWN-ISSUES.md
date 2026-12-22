@@ -71,6 +71,32 @@ the inputs of the compiler. The last one stands alone.
     and does not return the result of an action for that state: it was an
     action for the interface, and a client's counter in its place made Lean
     code read outside an array.
+  - The result of an action, `ST.Out σ α` or `EST.Out ε σ α`, has the
+    OxCaml type of its value only as the result of a function that takes
+    the token of the same state, which is how an action returns it:
+    `BaseIO Nat` is `unit -> Lean_types.Nat.t`. Anywhere else it is a
+    `Lean_value.t`: as the argument of a type, in an option, an array or
+    a pair, in a field, as a parameter, and as the result of a function
+    that takes no token or the token of another state. Lean represents
+    `ST.Out σ α` as it represents `α`, and the interface gave both the
+    type of `α`. With
+
+    ```lean
+    structure W (α : Type) where
+      f : ST.Internal.Void IO.RealWorld → α
+      tag : Nat
+    ```
+
+    the field is an action of `BaseIO` in `W (ST.Out IO.RealWorld Nat)`
+    and a pure function of the token in `W Nat`, and both were
+    `Lean_types.Nat.t w`. A client passed a `W` that holds a counter,
+    which a Lean action returned, to a Lean function on `W Nat` that
+    calls the field twice with one token, and Lean code read outside an
+    array. `W (EST.Out String IO.RealWorld Nat)` and
+    `W (EST.Out String Unit Nat)` were one type in the same way. `W`
+    applied to the result of an action is now `Lean_value.t`, and a
+    client names `Lean_value.unchecked` to pass it to Lean code that
+    expects it.
   - A client passes `()` for the token of the state of `IO` only. The
     token of any other state of `ST`, also of a state that is a type
     variable, is a `Lean_value.t`, so a client cannot run an action that
@@ -161,6 +187,15 @@ the inputs of the compiler. The last one stands alone.
   user's module changes where it runs `ST` for a state of its own, or
   exports a function that is polymorphic in the state: its client calls a
   Lean function that is written for `IO` instead.
+- **What the rule on the results of actions costs.** Nothing in the three
+  libraries: none of the 2,689 interfaces of `Init`, `Std` and `Lean`
+  changes, and the counts above stand. No value that they export names
+  `ST.Out` or `EST.Out` outside the result of an action. A user's module
+  changes only where it names one of the two types itself: a structure
+  with such a field is abstract, and a value whose type has one as an
+  argument or as a parameter is `Lean_value.t` there. A module that uses
+  `IO`, `BaseIO`, `EIO`, `ST` and the monads built on them keeps its
+  interface.
 - **What remains.** The obligations of the two conversions are not
   checked: a client that names `Lean_value.unchecked` or
   `Lean_value.unchecked_pure` answers for the Lean type of the value, or
@@ -182,21 +217,24 @@ the inputs of the compiler. The last one stands alone.
 - **Lean types that are still one OxCaml type.** A client can pass a
   value of an abstract type applied to one of them where Lean code expects
   it applied to the other, as it could for two structures with one field.
-  No program is known to depend on any of these, and no way is known in
-  which one of them makes compiled Lean code go wrong. Types that differ
-  only in universe levels (`PUnit.{1}` and `PUnit.{2}`, `ULift.{1} Nat`
-  and `ULift.{2} Nat`). `ST.Out σ α` and `α`, and `EST.Out ε σ α` for
-  every `σ`, where they are type arguments and not the result of an
-  action. A definition and the type that it abbreviates, where Lean hides
-  the body of the definition from other modules. The state of `IO` was on
-  this list, as `unit`, and did make Lean code go wrong: a structure that
-  contains an action of `IO` passed where pure Lean code runs an action of
+  Two kinds remain: types that differ only in universe levels
+  (`PUnit.{1}` and `PUnit.{2}`, `ULift.{1} Nat` and `ULift.{2} Nat`), and
+  a definition and the type that it abbreviates, where Lean hides the
+  body of the definition from other modules. No program is known to
+  depend on either, and nobody has shown that either is harmless. Two
+  other members of this list did make Lean code go wrong, and are no
+  longer on it. The state of `IO` was `unit`: a client passed a structure
+  that contains an action of `IO` where pure Lean code runs an action of
   `ST` for the state `Unit`. `IO.RealWorld` is now
-  `Lean_types.Real_world.t`, a type that has no values. That did not close
-  the class: a client still supplied the token of every state as `()`, and
-  a function of the token of `IO` that is not an action was an action for
-  the interface. Both made Lean code go wrong and are closed by the rules
-  on tokens above.
+  `Lean_types.Real_world.t`, a type that has no values. `ST.Out σ α` was
+  the type of `α`, and `EST.Out ε σ α` one type for every `σ`, where they
+  were type arguments and not the result of an action: this is the case
+  of `W` in the rule above, and such a result is now `Lean_value.t`. Two
+  faults of the same kind were not on the list: a client supplied the
+  token of every state as `()`, and a function of the token of `IO` that
+  is not an action was an action for the interface. The rules on tokens
+  above close these two. A review found each of these four, so the list is
+  not known to be complete.
 - **Other ways in which a typed client makes a program go wrong.** A
   string that is not valid UTF-8 does not make a program hang or crash,
   but what Lean code computes from it is not specified (see "Strings that

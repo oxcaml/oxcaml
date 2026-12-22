@@ -415,6 +415,23 @@ conversion of `Lean_value`, which states that the property holds.
   for that state, such as `ST.Internal.Void IO.RealWorld → Nat`, is a pure
   function as well: Lean code may call it twice with one token.
 
+  The result of an action, `ST.Out σ α` or `EST.Out ε σ α`, has the type
+  of its value only as the result of a function that takes the token of
+  the same state, which is how an action returns it: `BaseIO Nat` is
+  `unit -> Lean_types.Nat.t`, and `EIO String Nat` is
+  `unit -> (Lean_types.Nat.t, string) result`. Anywhere else it is a
+  `Lean_value.t`: as the argument of a type, in an option, an array or a
+  pair, in a field, as a parameter, and as the result of a function that
+  takes no token or the token of another state. Lean represents
+  `ST.Out σ α` as it represents `α`, but the two are not one OxCaml type.
+  With
+  `structure W (α : Type) where f : ST.Internal.Void IO.RealWorld → α`
+  and a second field, the field `f` is an action of `BaseIO` in
+  `W (ST.Out IO.RealWorld Nat)`, which is a `Lean_value.t`, and a pure
+  function in `W Nat`, which is a `Lean_types.Nat.t w`. A Lean module that
+  uses `IO`, `BaseIO`, `EIO` and the monads built on them, and does not
+  name `ST.Out` or `EST.Out`, is not affected.
+
   OxCaml code passes `()` for the token of the state of `IO`, and has the
   token of no other state. The token of another state is a `Lean_value.t`,
   also where the state is a type variable: an `ST Unit Nat` that OxCaml
