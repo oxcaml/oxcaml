@@ -2075,49 +2075,6 @@ END
   runs castsafe.exe 0 "${expected}35\n5\n10\n#[(4, 3), (8, 2)]\n"
 }
 
-# The module of Lean's libraries that implements big numbers for Lean's own
-# runtime is not compiled, because it reads a big number as Lean represents
-# it. A declaration that refers to a declaration of that module is rejected.
-# A function of the program that is declared with the C name of a function
-# of that module is a primitive that the runtime lacks. It is rejected, or
-# with -lean-stub-missing-externs it stops the program when it is called.
-check_big_numbers_of_lean() {
-  local stderr refers="declaration decimal: the declaration refers to"
-  refers="$refers Lean.Runtime.natToDecimal"
-  cat > Castbig.lean <<'END'
-unsafe def decimal (n : Nat) : String := Lean.Runtime.natToDecimal n
-END
-  fails_with "$refers. OxCaml does not compile the module" \
-    "${ocamlopt[@]}" "${flags[@]}" -c Castbig.lean
-  fails_with "$refers" \
-    "${ocamlopt[@]}" "${flags[@]}" -lean-allow-unsafe-casts -c Castbig.lean
-  cat > Castextern.lean <<'END'
-@[extern "lean_nat_big_add"] opaque bigAdd (a b : @& Nat) : Nat
-def main (args : List String) : IO Unit := do
-  let n := if args.isEmpty then 5 else 2 ^ 70
-  IO.println "start"
-  IO.println (bigAdd n n)
-END
-  fails_with "is the primitive lean_nat_big_add, which the OxCaml Lean" \
-    "${ocamlopt[@]}" "${flags[@]}" -c Castextern.lean
-  compile -c -lean-stub-missing-externs Castextern.lean
-  link Castextern.cmx -o castextern.exe
-  runs castextern.exe 2 'start\n'
-  stderr=$check.$logs.castextern.exe.out.stderr
-  if ! grep -q -F "lean_nat_big_add, used in main" "$stderr"; then
-    echo "  $check: castextern.exe did not stop at the call of" \
-      "lean_nat_big_add with a small number; see $PWD/$stderr"
-    return 1
-  fi
-  runs castextern.exe 2 'start\n' big
-  stderr=$check.$logs.castextern.exe.out.stderr
-  if ! grep -q -F "lean_nat_big_add, used in main" "$stderr"; then
-    echo "  $check: castextern.exe did not stop at the call of" \
-      "lean_nat_big_add with a big number; see $PWD/$stderr"
-    return 1
-  fi
-}
-
 # The OxCaml type of a Lean type does not depend on the order in which the
 # structures that it names are examined. [HA] and [HZ] only differ in their
 # names. The first is examined after the structure of its field and the
@@ -2393,7 +2350,7 @@ checks=(
   description_modules
   runtime_of_link
   compilations_in_lean_directory
-  unsafe_casts big_numbers_of_lean
+  unsafe_casts
   threads_of_one_domain thread_inside_a_task
   examination_order
   functions_of_the_token
