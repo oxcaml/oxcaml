@@ -59,9 +59,12 @@ external unchecked : t -> unchecked = "%identity"
 
 (** A function that OxCaml code passes to Lean code as a pure function, where
     ['f] is the type of the function. The interface of a Lean module has this
-    type wherever OxCaml code supplies a function that is not an action of [IO]
-    or [ST]. Compiled Lean code relies on the function being pure, which nothing
-    checks. *)
+    type wherever OxCaml code supplies a function that is not an action of
+    [IO], [BaseIO] or [EIO]. An action is a function whose own parameter is the
+    token of the state of [IO], of type [unit]. A function that returns an
+    action, such as a Lean [Nat → IO Unit], is not an action: it is a pure
+    function of the parameters before the token. Compiled Lean code relies on
+    the function being pure, which nothing checks. *)
 type 'f unchecked_pure
 
 (** A function, to be passed to Lean code as a pure function. The caller must
@@ -72,5 +75,18 @@ type 'f unchecked_pure
     function fewer or more times than its source does. It can also use a proof
     about the result of one call for the result of another. With a function that
     is not pure, it can then read outside an array, crash or return a wrong
-    result. *)
+    result.
+
+    Where the Lean type of the function returns an action, as [Nat → IO Unit]
+    does, the result of the function is that action. The caller must then have
+    established that applying the function to the parameters before the token
+    has no effect, and returns an action that behaves in the same way each
+    time. Nothing is required of the action itself, which may have effects and
+    may return a different value each time it runs. A function written as
+    [fun n () -> ...] meets the requirement, since none of it is evaluated
+    before it receives [()]. A function written as
+    [fun n -> incr calls; fun () -> ...] does not. The type ['f] does not show
+    which [unit] is the token: the Lean types [Unit → BaseIO Nat] and
+    [Unit → Unit → Nat] have the same ['f], and a function of the second type
+    must be pure as a whole. *)
 external unchecked_pure : 'f -> 'f unchecked_pure = "%identity"
