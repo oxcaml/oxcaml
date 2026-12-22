@@ -87,14 +87,15 @@ skipped.
 The record of a unit that an earlier version of the compiler compiled has
 no version, or another one. The interface of such a unit can give other
 types to its values than this compiler would: unit was once the type of the
-token of an action and of a type parameter, for which a client passed ().
-A compilation that needs the unit is rejected, and the message asks for the
-module to be compiled again.
+token of an action and of a type parameter, for which a client passed (),
+and an action that a client supplies was once a function with no
+conversion. A compilation that needs the unit is rejected, and the message
+asks for the module to be compiled again.
 
   $ cp imports/obj/models__Shape.lean-deps imports/Shape.lean-deps.orig
   $ grep -c '^ (version [0-9]*)$' imports/obj/models__Shape.lean-deps
   1
-  $ for change in '/^ (version /d' 's/^ (version .*)$/ (version 3)/'; do
+  $ for change in '/^ (version /d' 's/^ (version .*)$/ (version 4)/'; do
   >   sed "$change" imports/Shape.lean-deps.orig > imports/Shape.lean-deps
   >   mv imports/Shape.lean-deps imports/obj/models__Shape.lean-deps
   >   (cd imports && ocamlopt_lean -O3 -lean-library ../small_library \

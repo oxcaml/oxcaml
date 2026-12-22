@@ -317,7 +317,7 @@ let module_extensions = Lean_paths.ext_olean :: Lean_paths.module_extensions
    elements is a list of the extension of a file and of the digest of that
    file, or [none] for a file that the compilation did not write. *)
 let digests_section = "digests"
-let record_version = "4"
+let record_version = "5"
 
 (* The key of the version in the section [digests]. It is not the extension
    of a file. *)
