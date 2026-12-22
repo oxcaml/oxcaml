@@ -107,8 +107,6 @@ let external_object () = raise (Cannot_copy "external objects cannot be copied")
 
 let unfinished_task () = raise (Cannot_copy "only finished Tasks can be copied")
 
-(* A task that failed has no value, and is rejected with the message for a task
-   that has not finished. *)
 let task_value (task : Lean_value.t Lean_task.t) =
   match Lean_task.value task with
   | Some value -> Lean_value.to_obj value

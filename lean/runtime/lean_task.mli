@@ -81,21 +81,18 @@ val bind_io : 'a t -> ('a -> unit -> 'b t) -> priority:int -> sync:bool -> 'b t
 
 (** Waits for the task to finish, running it in the calling domain if nothing
     has started it and it is neither synchronous nor dedicated. A domain outside
-    the pool also runs a dedicated task that is delayed. An exception raised by
-    the task is raised again. *)
+    the pool also runs a dedicated task that is delayed. *)
 val get : 'a t -> 'a
 
 (** Returns the value of the first task in the list that has finished, waiting
     for one to finish if none has. *)
 val wait_any : 'a t list -> 'a
 
-(** Whether the task has finished, with a value or an exception:
-    [IO.hasFinished]. *)
+(** Whether the task has finished: [IO.hasFinished]. *)
 val finished : 'a t -> bool @@ portable
 
-(** The value of a task that has finished with a value. The result is [None] for
-    a task that has not finished and for a task that raised an exception. For
-    [Lean_copy]. *)
+(** The value of a task that has finished. The result is [None] for a task that
+    has not finished. For [Lean_copy]. *)
 val value : Lean_value.t t -> Lean_value.t option @@ portable
 
 (** Marks the task as cancelled, unless it has finished: [IO.cancel].

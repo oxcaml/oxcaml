@@ -81,7 +81,6 @@ and stage =
 
 and state =
   | Done of value
-  | Failed of value
   | Pending of
       { stage : stage;
         dependents : dependent list
@@ -130,13 +129,12 @@ let create state ~priority =
 
 let finished cell =
   match Atomic.Loc.get [%atomic.loc cell.state] with
-  | Done _ | Failed _ -> true
+  | Done _ -> true
   | Pending _ -> false
 
 let result cell =
   match Atomic.Loc.get [%atomic.loc cell.state] with
   | Done value -> carried value
-  | Failed exn -> raise (of_value (carried exn) : exn)
   | Pending { stage; _ } ->
     Lean_exit.internal_panic
       (Printf.sprintf
@@ -182,18 +180,11 @@ let job_name = function
   | Bind { io = false; _ } | Forward _ -> "Task.bind"
   | Bind { io = true; _ } -> "IO.bindTask"
 
-let source_failure = function
-  | Run _ -> None
-  | Map { source; _ } | Bind { source; _ } | Forward source -> (
-    match Atomic.Loc.get [%atomic.loc source.state] with
-    | Failed exn -> Some exn
-    | Done _ | Pending _ -> None)
-
 (* The changes of state *)
 
 let rec claim (cell : cell) =
   match Atomic.Loc.get [%atomic.loc cell.state] with
-  | Done _ | Failed _ | Pending { stage = Running | Promised; _ } -> None
+  | Done _ | Pending { stage = Running | Promised; _ } -> None
   | Pending { stage = Waiting job; dependents } as old ->
     if not (ready job)
     then None
@@ -205,7 +196,7 @@ let rec claim (cell : cell) =
 
 let rec add_dependent (source : cell) dependent =
   match Atomic.Loc.get [%atomic.loc source.state] with
-  | Done _ | Failed _ -> Some dependent
+  | Done _ -> Some dependent
   | Pending { stage; dependents } as old ->
     if
       Atomic.Loc.compare_and_set [%atomic.loc source.state] old
@@ -215,7 +206,7 @@ let rec add_dependent (source : cell) dependent =
 
 let rec unlink (source : cell) waiter =
   match Atomic.Loc.get [%atomic.loc source.state] with
-  | Done _ | Failed _ -> ()
+  | Done _ -> ()
   | Pending { stage; dependents } as old ->
     let other = function Wake w -> w != waiter | Then _ | Forget _ -> true in
     if not (List.for_all other dependents)
@@ -228,7 +219,7 @@ let rec unlink (source : cell) waiter =
 
 let rec forward (cell : cell) next =
   match Atomic.Loc.get [%atomic.loc cell.state] with
-  | Done _ | Failed _ -> None
+  | Done _ -> None
   | Pending { dependents; _ } as old ->
     if
       Atomic.Loc.compare_and_set [%atomic.loc cell.state] old
@@ -238,7 +229,7 @@ let rec forward (cell : cell) next =
 
 let rec conclude (cell : cell) (final : state) =
   match Atomic.Loc.get [%atomic.loc cell.state] with
-  | Done _ | Failed _ -> None
+  | Done _ -> None
   | Pending { dependents; _ } as old ->
     (* The tasks that depend on [cell] are cancelled with it before any of them
        can be seen to be ready to run. *)
@@ -260,7 +251,7 @@ let rec conclude (cell : cell) (final : state) =
    that a concurrent [conclude] that read [canceled] too early tries again. *)
 let rec cancel (cell : cell) =
   match Atomic.Loc.get [%atomic.loc cell.state] with
-  | Done _ | Failed _ -> ()
+  | Done _ -> ()
   | Pending { stage; dependents } as old ->
     Atomic.Loc.set [%atomic.loc cell.canceled] true;
     (* [Sys.opaque_identity] prevents the compiler from using [old] as the new

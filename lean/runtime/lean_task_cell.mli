@@ -31,10 +31,10 @@
 @@ portable
 
 (** The tasks of [Lean_task] and their states. A task is a [cell]. Its [state]
-    is [Pending] until it becomes [Done] or [Failed], which happens once
-    ([conclude]). A pending task is waiting for its turn or for the task that it
-    depends on, is running, or is a promise not yet resolved. The state is read
-    and replaced atomically.
+    is [Pending] until it becomes [Done], which happens once ([conclude]). A
+    pending task is waiting for its turn or for the task that it depends on, is
+    running, or is a promise not yet resolved. The state is read and replaced
+    atomically.
 
     No function of this module starts or resumes a task. A function that changes
     a state returns the dependents that the change requires the scheduler to
@@ -142,12 +142,12 @@ and stage =
   | Running
   | Promised  (** Finished by resolving a promise. *)
 
-(** The state of a task. [Done] contains the value of the task. [Done] and
-    [Failed] are final: a task in one of them has finished, and its state does
-    not change again. *)
+(** The state of a task. [Done] contains the value of the task, and is final:
+    the task has finished, and its state does not change again. A task whose
+    function raises an exception ends the program
+    ([Lean_task_pool.report_failure]), so a task finishes only with a value. *)
 and state =
   | Done of value
-  | Failed of value  (** The exception that the task raised. *)
   | Pending of
       { stage : stage;
         dependents : dependent list
@@ -225,11 +225,10 @@ val priority_number : priority -> int
 (** Creates a task in the given state, with no dependents. *)
 val create : state -> priority:priority -> cell
 
-(** Whether the task has finished, with a value or an exception. *)
+(** Whether the task has finished. *)
 val finished : cell -> bool
 
-(** The value of a task that has finished. If the task failed, its exception is
-    raised. *)
+(** The value of a task that has finished. *)
 val result : cell -> Lean_value.t
 
 (** Whether a job can be run now. *)
@@ -247,10 +246,6 @@ val perform_job : job -> outcome
 
 (** The Lean function that created a task with this job, for messages. *)
 val job_name : job -> string
-
-(** The exception of the task whose value the job uses, if that task failed. The
-    job then fails with the same exception, which has already been reported. *)
-val source_failure : job -> value option
 
 (** Claims the task if it can run and nothing else has started it. Returns its
     job, which the caller must then run. *)

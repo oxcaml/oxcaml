@@ -64,7 +64,7 @@ val lean_task_get : 'a Lean_task.t -> 'a
 
 (** The value of a task: [Task.get]. Waits for the task to finish, running it in
     the calling domain if nothing has started it and it is neither synchronous
-    nor dedicated. An exception raised by the task is raised again. *)
+    nor dedicated. *)
 val lean_task_get_own : 'a Lean_task.t -> 'a
 
 (** Creates a task, with the given priority, that applies the function to the

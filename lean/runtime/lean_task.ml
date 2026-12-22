@@ -93,7 +93,7 @@ let finished = Cell.finished
 let value cell =
   match Atomic.Loc.get [%atomic.loc cell.state] with
   | Done value -> Some (carried value)
-  | Failed _ | Pending _ -> None
+  | Pending _ -> None
 
 let collect = Dropped.collect
 
@@ -315,7 +315,7 @@ let may_run_here (cell : cell) =
    started it. *)
 let rec wait cell =
   match Atomic.Loc.get [%atomic.loc cell.state] with
-  | Done _ | Failed _ -> ()
+  | Done _ -> ()
   | Pending { stage = Waiting job; _ } when Cell.ready job && may_run_here cell
     ->
     Pool.run cell;
@@ -325,7 +325,7 @@ let rec wait cell =
 let get (cell : 'a t) : 'a =
   match Atomic.Loc.get [%atomic.loc cell.state] with
   | Done value -> of_value (carried value)
-  | Failed _ | Pending _ ->
+  | Pending _ ->
     wait cell;
     of_value (result cell)
 
@@ -336,18 +336,12 @@ let spawn_job job ~priority : cell =
   Pool.start (Start cell);
   cell
 
-let failed_here exn : cell =
-  Cell.create (Failed (carry (to_value exn))) ~priority:(Queued 0)
-
 (* Runs [f ()] immediately in the calling domain and returns its task. As for a
-   task of the pool, an exception is reported and kept for any caller that gets
-   the value. *)
+   task of the pool, an exception ends the program. *)
 let run_now ~what ~priority (f : unit -> cell) : cell =
   match f () with
   | cell -> cell
-  | exception exn ->
-    Pool.report_failure exn ~what ~priority;
-    failed_here exn
+  | exception exn -> Pool.report_failure exn ~what ~priority
 
 (* Interprets a priority given by a client in the same way as [priority_of_nat].
    A priority that is too high gets a dedicated domain. A negative priority,
@@ -381,13 +375,11 @@ let bind_job f source ~io ~priority ~sync =
   after source (Bind { f = carry f; source; io }) ~priority ~sync
 
 (* Applies [f] immediately, in the calling domain, to the value of [source],
-   which has finished, and returns the resulting task. If [source] failed, its
-   exception has already been reported. *)
+   which has finished, and returns the resulting task. *)
 let now_after ~what ~priority ~sync (source : 'a t) (f : 'a -> cell) : cell =
   let priority = if sync then Synchronous else checked priority in
-  match get source with
-  | exception exn -> failed_here exn
-  | value -> run_now ~what ~priority (fun () -> f value)
+  let value = get source in
+  run_now ~what ~priority (fun () -> f value)
 
 let map (f : 'a -> 'b) (source : 'a t) ~priority ~sync : 'b t =
   if immediate source ~sync
@@ -439,7 +431,7 @@ let state (cell : 'a t) =
   match Atomic.Loc.get [%atomic.loc cell.state] with
   | Pending { stage = Waiting _; _ } -> 0
   | Pending { stage = Running | Promised; _ } -> 1
-  | Done _ | Failed _ -> 2
+  | Done _ -> 2
 
 (* Promises. Lean resolves a dropped promise to [none] when its reference count
    reaches zero. Here this happens later, after a collection has found the

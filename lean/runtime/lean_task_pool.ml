@@ -148,7 +148,7 @@ let yield () =
   | () -> true
   | exception Effect.Unhandled Yield -> false
 
-let report_failure exn ~what ~priority : unit =
+let report_failure exn ~what ~priority =
   Lean_exit.uncaught_exception exn
     ~where:
       (Printf.sprintf "a task (%s, priority %d)" what
@@ -538,24 +538,17 @@ and run (cell : cell) =
   | Some job -> starting cell (fun () -> run_claimed cell job)
 
 and run_claimed (cell : cell) job =
-  match Cell.source_failure job with
-  | Some exn -> finish cell (Failed exn)
-  | None -> perform_claimed cell job
-
-and perform_claimed (cell : cell) job =
   let outer = Context.exchange_current (Some cell) in
   let outcome =
     match Cell.perform_job job with
-    | outcome -> Ok outcome
+    | outcome -> outcome
     | exception exn ->
-      report_failure exn ~what:(Cell.job_name job) ~priority:cell.priority;
-      Error exn
+      report_failure exn ~what:(Cell.job_name job) ~priority:cell.priority
   in
   Context.set_current outer;
   match outcome with
-  | Ok (Value value) -> finish cell (Done (carry value))
-  | Error exn -> finish cell (Failed (carry (to_value exn)))
-  | Ok (Task next) -> forward cell next
+  | Value value -> finish cell (Done (carry value))
+  | Task next -> forward cell next
 
 (* Makes [cell] finish in the same way as [next]. *)
 and forward (cell : cell) next = Option.iter notify (Cell.forward cell next)
