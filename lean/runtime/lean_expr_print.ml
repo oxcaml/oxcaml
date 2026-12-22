@@ -41,9 +41,9 @@ let rec name_root name =
 let is_numerical_name name =
   match name_root name with Num _ -> true | Anonymous | Str _ -> false
 
-(** Whether [e] contains a constant whose name starts with [name], or the free
-    variable [name]. The search records the subterms that it has visited (see
-    [Cache]), so that a term with much sharing is not searched as a tree. *)
+(* Whether [e] contains a constant whose name starts with [name], or the free
+   variable [name]. The search records the subterms that it has visited (see
+   [Cache]), so that a term with much sharing is not searched as a tree. *)
 let uses_name e name =
   let visited = Cache.create ~unrecorded:unrecorded_by_search () in
   let rec go e =
@@ -73,12 +73,12 @@ let rec has_macro_scopes name =
   | Num { prefix; _ } -> has_macro_scopes prefix
   | Anonymous -> false
 
-(** Lean's [Name.modifyBase]. Applies [f] to the part of a name that precedes
-    its macro scopes, then puts the macro scopes back. The macro scopes start at
-    the last [_@] component. As in Lean, a name that has no [_@] component but
-    whose last string component is [_hyg] is treated as the anonymous name. Lean
-    also panics for such a name, so [panic] is called with the message of that
-    panic. A name ending with [_hyg] has no scopes to put back. *)
+(* Lean's [Name.modifyBase]. Applies [f] to the part of a name that precedes its
+   macro scopes, then puts the macro scopes back. The macro scopes start at the
+   last [_@] component. As in Lean, a name that has no [_@] component but whose
+   last string component is [_hyg] is treated as the anonymous name. Lean also
+   panics for such a name, so [panic] is called with the message of that panic.
+   A name ending with [_hyg] has no scopes to put back. *)
 let modify_base name f ~panic =
   let rec split name =
     match name with
@@ -117,7 +117,7 @@ let modify_base name f ~panic =
     | Some (base, _), (Anonymous | Str _) -> f base
     | Some (base, rebuild), Num _ -> rebuild (f base)
 
-(** Lean's [Name.appendIndexAfter]. *)
+(* Lean's [Name.appendIndexAfter]. *)
 let append_index name i ~panic =
   let suffix = "_" ^ Int.to_string i in
   modify_base name ~panic (fun name ->
@@ -125,9 +125,9 @@ let append_index name i ~panic =
       | Str { prefix; string; _ } -> mk_str prefix (string ^ suffix)
       | Anonymous | Num _ -> mk_str name suffix)
 
-(** The body of a binder named [name], with the bound variable replaced by a
-    free variable that does not occur in [body], together with the name of that
-    free variable. *)
+(* The body of a binder named [name], with the bound variable replaced by a free
+   variable that does not occur in [body], together with the name of that free
+   variable. *)
 let open_binder name body ~panic =
   let name = if is_numerical_name name then mk_str Anonymous "x" else name in
   let rec pick candidate i =
@@ -138,8 +138,8 @@ let open_binder name body ~panic =
   let name = pick name 1 in
   lean_expr_instantiate1 body (mk_fvar name), name
 
-(** A metavariable's name, with its first component replaced by [M] if that
-    component is a number. *)
+(* A metavariable's name, with its first component replaced by [M] if that
+   component is a number. *)
 let rec fix_name name =
   match name with
   | Anonymous | Str { prefix = Anonymous; _ } -> name
@@ -151,8 +151,8 @@ let rec fix_name name =
     let fixed = fix_name prefix in
     if fixed == prefix then name else mk_num fixed number
 
-(** Lean's [escaped], which prints a string as a C string, that is, up to its
-    first NUL character. *)
+(* Lean's [escaped], which prints a string as a C string, that is, up to its
+   first NUL character. *)
 let add_escaped buffer s =
   let s =
     match String.index_opt s '\000' with

@@ -68,7 +68,7 @@ let[@inline] char_width c =
 
 let default_char = Char.code 'A'
 
-(** The size of the UTF-8 encoding of the character [c]. *)
+(* The size of the UTF-8 encoding of the character [c]. *)
 let[@inline] utf8_size c =
   if c < 0x80 then 1 else if c < 0x800 then 2 else if c < 0x10000 then 3 else 4
 
@@ -128,7 +128,7 @@ let[@inline] get s i =
 (* Lean guarantees that a [Char] is a Unicode scalar value. *)
 let add_char buf c = Buffer.add_utf_8_uchar buf (Uchar.unsafe_of_int c)
 
-(** [a + b] for non-negative [a] and [b], saturating at [max_int]. *)
+(* [a + b] for non-negative [a] and [b], saturating at [max_int]. *)
 let[@inline] sat_add a b =
   let r = a + b in
   if r < 0 then max_int else r
@@ -195,12 +195,12 @@ let extract s b e =
     let e = if e < size && not (starts_char s e) then size else e in
     String.sub s b (e - b)
 
-(** Eight bytes of a string as a word, in the byte order of the machine. The
-    position is not checked. *)
+(* Eight bytes of a string as a word, in the byte order of the machine. The
+   position is not checked. *)
 external unsafe_get_int64 : string -> int -> int64 = "%caml_string_get64u"
 
-(** The number of the eight bytes of [word] that continue a character, that is,
-    whose two highest bits are 1 and 0. *)
+(* The number of the eight bytes of [word] that continue a character, that is,
+   whose two highest bits are 1 and 0. *)
 let[@inline] continuation_bytes word =
   let ones = 0x0101_0101_0101_0101L in
   let marks =
@@ -419,7 +419,7 @@ let lean_slice_hash sl =
 
 (* Functions implemented in Lean by [String.Internal] *)
 
-(** The end of the longest run of characters from [i] that satisfy [p]. *)
+(* The end of the longest run of characters from [i] that satisfy [p]. *)
 let rec take_while (s : string) stop p i =
   if i < stop && p (get s i) then take_while s stop p (next s i) else i
 
@@ -540,8 +540,8 @@ let lean_substring_prev ss i =
     let start = ss.start in
     lean_nat_sub (lean_string_utf8_prev ss.str (lean_nat_add start i)) start
 
-(** The position [n] characters after [i], stopping only at [stop] itself.
-    Beyond the end of the string, each position [j] is followed by [j + 1]. *)
+(* The position [n] characters after [i], stopping only at [stop] itself.
+   Beyond the end of the string, each position [j] is followed by [j + 1]. *)
 let rec substring_nextn s stop i n =
   if is_zero n || to_bool (lean_nat_dec_eq i stop)
   then i
@@ -567,9 +567,9 @@ let lean_substring_extract ss b e =
       stop = lean_string_pos_min stop (lean_nat_add e start)
     }
 
-(** The end of the longest run of characters from [i] that satisfy [p], up to
-    [stop]. Every position beyond the end of the string is treated as holding
-    the default character. *)
+(* The end of the longest run of characters from [i] that satisfy [p], up to
+   [stop]. Every position beyond the end of the string is treated as holding
+   the default character. *)
 let rec substring_take_while s stop p i =
   if not (nat_lt i stop)
   then i
@@ -604,13 +604,13 @@ let lean_substring_all ss p =
       (lean_panic_fn true
          "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none")
 
-(** [Substring.Raw.repair]: an invalid position becomes the end. *)
+(* [Substring.Raw.repair]: an invalid position becomes the end. *)
 let[@inline] repaired s (i : nat) =
   if valid_pos s i then small_nat_to_int i else String.length s
 
-(** [String.Pos.Raw.substrEq], for ranges that lie within the strings: whether
-    the characters of [s1] from [off1] to [stop1] are the same as those of [s2]
-    from [off2]. *)
+(* [String.Pos.Raw.substrEq], for ranges that lie within the strings: whether
+   the characters of [s1] from [off1] to [stop1] are the same as those of [s2]
+   from [off2]. *)
 let rec substr_eq s1 s2 off1 off2 stop1 =
   off1 >= stop1
   ||

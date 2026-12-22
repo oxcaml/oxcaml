@@ -195,7 +195,7 @@ let mk_max lhs rhs =
 let mk_imax lhs rhs =
   Imax { lhs; rhs; data = binary_level_data ~seed:2267L lhs rhs }
 
-(** The number of leading successors of a level: Lean's [Level.getOffset]. *)
+(* The number of leading successors of a level: Lean's [Level.getOffset]. *)
 let level_offset level =
   let rec go level offset =
     match level with
@@ -204,7 +204,7 @@ let level_offset level =
   in
   go level 0
 
-(** A level without its leading successors: Lean's [Level.getLevelOffset]. *)
+(* A level without its leading successors: Lean's [Level.getLevelOffset]. *)
 let rec level_base level =
   match level with
   | Succ { level; _ } -> level_base level
@@ -215,7 +215,7 @@ let level_is_zero level =
   | Zero -> true
   | Succ _ | Max _ | Imax _ | Param _ | Level_mvar _ -> false
 
-(** Lean's [Level.isNeverZero]. *)
+(* Lean's [Level.isNeverZero]. *)
 let rec level_is_never_zero level =
   match level with
   | Zero | Param _ | Level_mvar _ -> false
@@ -223,8 +223,8 @@ let rec level_is_never_zero level =
   | Max { lhs; rhs; _ } -> level_is_never_zero lhs || level_is_never_zero rhs
   | Imax { rhs; _ } -> level_is_never_zero rhs
 
-(** Lean's [mkLevelMaxCore]: a level equivalent to [max u v] that is one of [u]
-    and [v], if a cheap test finds one, and [otherwise ()] if not. *)
+(* Lean's [mkLevelMaxCore]: a level equivalent to [max u v] that is one of [u]
+   and [v], if a cheap test finds one, and [otherwise ()] if not. *)
 let simplify_max u v ~otherwise =
   let subsumes u v =
     (level_is_explicit v && level_offset u >= level_offset v)
@@ -247,8 +247,8 @@ let simplify_max u v ~otherwise =
   then if level_offset u >= level_offset v then u else v
   else otherwise ()
 
-(** Lean's [mkLevelIMaxCore]: a simpler level equivalent to [imax u v], if a
-    cheap test finds one, and [otherwise ()] if not. *)
+(* Lean's [mkLevelIMaxCore]: a simpler level equivalent to [imax u v], if a
+   cheap test finds one, and [otherwise ()] if not. *)
 let simplify_imax u v ~otherwise =
   if level_is_never_zero v
   then simplify_max u v ~otherwise:(fun () -> mk_max u v)

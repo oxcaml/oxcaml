@@ -314,8 +314,8 @@ let let_data ~nondep ty value body =
     ~depth:(max (max (data_depth ty) (data_depth value)) (data_depth body) + 1)
     ~flags:(data_flags ty lor data_flags value lor data_flags body)
 
-(** The data of a term whose only subterm is [e]. The range and flags are those
-    of [e], the depth is one more than that of [e], and the hash is [hash]. *)
+(* The data of a term whose only subterm is [e]. The range and flags are those
+   of [e], the depth is one more than that of [e], and the hash is [hash]. *)
 let wrapper_data ~hash e =
   let e = expr_data e in
   mk_data ~hash ~range:(data_range e)
@@ -428,11 +428,11 @@ end
 
 let unrecorded_by_search = 1024
 
-(** [e] with each subterm [m] under [offset] binders replaced by [f m offset],
-    wherever that is not [None]. Subterms for which [skip] holds are left
-    unchanged. With [~count_binders:false], [offset] is always 0, for an [f]
-    that does not depend on it. A shared subterm then has a single entry in the
-    cache, however many binders its occurrences are under. *)
+(* [e] with each subterm [m] under [offset] binders replaced by [f m offset],
+   wherever that is not [None]. Subterms for which [skip] holds are left
+   unchanged. With [~count_binders:false], [offset] is always 0, for an [f]
+   that does not depend on it. A shared subterm then has a single entry in the
+   cache, however many binders its occurrences are under. *)
 let replace ?(count_binders = true) e ~f ~skip =
   let cache = Cache.create () in
   let under_binder offset = if count_binders then offset + 1 else offset in
@@ -503,13 +503,13 @@ type find_step =
   | Visit
   | Done
 
-(** The first subterm of [e] for which [step] returns [Found], in the order of
-    Lean's [for_each_fn]: a term before its subterms, and those from left to
-    right. The subterms of a term for which [step] returns [Done] are not
-    searched. Unless [partial_apps] is set, [step] is not applied to the partial
-    applications of an application, such as [f a] in [f a b]. The search records
-    the subterms that it has visited (see [Cache]), so that a term with much
-    sharing is not searched as a tree. *)
+(* The first subterm of [e] for which [step] returns [Found], in the order of
+   Lean's [for_each_fn]: a term before its subterms, and those from left to
+   right. The subterms of a term for which [step] returns [Done] are not
+   searched. Unless [partial_apps] is set, [step] is not applied to the partial
+   applications of an application, such as [f a] in [f a b]. The search records
+   the subterms that it has visited (see [Cache]), so that a term with much
+   sharing is not searched as a tree. *)
 let find e ~partial_apps ~step =
   let visited = Cache.create ~unrecorded:unrecorded_by_search () in
   let found = ref None in
@@ -646,10 +646,10 @@ let lean_expr_lower_loose_bvars e (start : nat) (by : nat) =
       ~by:(small_nat_to_int by)
   else e
 
-(** [e] with its loose bound variables [0] to [count - 1] replaced by [subst 0]
-    to [subst (count - 1)], and the others lowered by [count]. As in Lean, [e]
-    itself is returned for an empty substitution only with [~rev:false]. With
-    [~rev:true], the loose bound variables of [e] are recreated. *)
+(* [e] with its loose bound variables [0] to [count - 1] replaced by [subst 0]
+   to [subst (count - 1)], and the others lowered by [count]. As in Lean, [e]
+   itself is returned for an empty substitution only with [~rev:false]. With
+   [~rev:true], the loose bound variables of [e] are recreated. *)
 let instantiate e ~rev ~count ~subst =
   if loose_bvar_range e = 0 || (count = 0 && not rev)
   then e
@@ -698,7 +698,7 @@ let lean_expr_instantiate_rev e (subst : Lean_array.t) =
   instantiate e ~rev:true ~count ~subst:(fun i ->
       array_get subst (count - i - 1))
 
-(** The range of [subst] from [start] to [stop], which must be valid. *)
+(* The range of [subst] from [start] to [stop], which must be valid. *)
 let range ~what (start : nat) (stop : nat) (subst : Lean_array.t) =
   if
     is_small start && is_small stop
@@ -717,9 +717,9 @@ let lean_expr_instantiate_rev_range e start stop (subst : Lean_array.t) =
   instantiate e ~rev:true ~count:(stop - start) ~subst:(fun i ->
       array_get subst (stop - i - 1))
 
-(** [e] with the free variables and metavariables among the first [count]
-    elements of [vars] replaced by bound variables. The last of these elements
-    becomes the innermost bound variable. *)
+(* [e] with the free variables and metavariables among the first [count]
+   elements of [vars] replaced by bound variables. The last of these elements
+   becomes the innermost bound variable. *)
 let abstract e ~count (vars : Lean_array.t) =
   let flags = has_fvar_flag lor has_expr_mvar_flag lor has_level_mvar_flag in
   let rec find name ~is_fvar i =

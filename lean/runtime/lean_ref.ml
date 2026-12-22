@@ -25,39 +25,39 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(** Lean's references ([ST.Ref], [IO.Ref]).
+(* Lean's references ([ST.Ref], [IO.Ref]).
 
-    Every reference follows the protocol that Lean's runtime uses for a
-    reference shared between threads. [take] empties the reference atomically,
-    and [get], [take] and [swap] wait while it is empty. A [take] followed by a
-    [put], which is how Lean implements [modify], is therefore atomic.
+   Every reference follows the protocol that Lean's runtime uses for a reference
+   shared between threads. [take] empties the reference atomically, and [get],
+   [take] and [swap] wait while it is empty. A [take] followed by a [put], which
+   is how Lean implements [modify], is therefore atomic.
 
-    Lean's runtime reads and writes a reference directly while only one thread
-    can reach it, which it knows from a mark in the header of the reference.
-    There is no such mark here (see [Lean_task_cell.value]). One difference
-    follows. Lean ends the program with the internal panic "null reference read"
-    when a reference that only one thread can reach is read, taken or swapped
-    while it is empty. Here the operation waits, as it does in Lean for a shared
-    reference. Only a task that empties a reference with the unsafe
-    [ST.Ref.take], and uses the reference again before the [put], can observe
-    the difference.
+   Lean's runtime reads and writes a reference directly while only one thread
+   can reach it, which it knows from a mark in the header of the reference.
+   There is no such mark here (see [Lean_task_cell.value]). One difference
+   follows. Lean ends the program with the internal panic "null reference read"
+   when a reference that only one thread can reach is read, taken or swapped
+   while it is empty. Here the operation waits, as it does in Lean for a shared
+   reference. Only a task that empties a reference with the unsafe
+   [ST.Ref.take], and uses the reference again before the [put], can observe the
+   difference.
 
-    Nothing records which code has emptied a reference, and only a [put] fills
-    it again. Other code than the code that called [take] may call that [put]:
-    Lean code that calls the unsafe [ST.Ref.take] may leave it to another task.
-    An OxCaml function that Lean code applies inside a [modify] can raise an
-    OxCaml exception, which Lean code does not catch. The [put] is then never
-    reached, and every later [get], [take] and [swap] of the reference waits.
-    While a reference is empty, the value that it contained is not reachable
-    from it, as in Lean. A promise that only that value kept alive can therefore
-    be found dropped during the [modify]. *)
+   Nothing records which code has emptied a reference, and only a [put] fills it
+   again. Other code than the code that called [take] may call that [put]: Lean
+   code that calls the unsafe [ST.Ref.take] may leave it to another task. An
+   OxCaml function that Lean code applies inside a [modify] can raise an OxCaml
+   exception, which Lean code does not catch. The [put] is then never reached,
+   and every later [get], [take] and [swap] of the reference waits. While a
+   reference is empty, the value that it contained is not reachable from it, as
+   in Lean. A promise that only that value kept alive can therefore be found
+   dropped during the [modify]. *)
 
 type t =
   { mark : Lean_mark.t; [@warning "-unused-field"]
-        (** The first field, where [Lean_block.classify] looks for the mark. *)
+        (* The first field, where [Lean_block.classify] looks for the mark. *)
     mutable value : Lean_value.t [@atomic]
-        (** [taken] while the reference is empty, between a [take] and its
-            [put]. *)
+        (* [taken] while the reference is empty, between a [take] and its
+           [put]. *)
   }
 
 (* A block that no Lean value is physically equal to. *)
@@ -65,7 +65,7 @@ let taken = Lean_value.unsafe_from_obj (Obj.repr (ref ()))
 
 let make value = { mark = Lean_mark.reference; value }
 
-(** Whether an empty reference is worth trying again. *)
+(* Whether an empty reference is worth trying again. *)
 let filled t () = Atomic.Loc.get [%atomic.loc t.value] != taken
 
 (* [get], [take] and [swap] make their first attempt inline. If it fails, the
@@ -103,8 +103,8 @@ let[@inline] put t value =
   Atomic.Loc.set [%atomic.loc t.value] value;
   Lean_task.release ()
 
-(** The write fails if another domain has written to the reference since it was
-    read. *)
+(* The write fails if another domain has written to the reference since it was
+   read. *)
 let[@inline] swap t value =
   let old = Atomic.Loc.get [%atomic.loc t.value] in
   if old != taken && Atomic.Loc.compare_and_set [%atomic.loc t.value] old value

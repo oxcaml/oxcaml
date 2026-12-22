@@ -55,8 +55,8 @@ let field_value t fields key ~(ty : Lcnf.ty) =
   | Some value -> ty, value
   | None -> ty, B.zero_of_ty t ty
 
-(** Allocates a block for [ctor], with the word-sized scalars given by [usets]
-    (by field) and the other scalars given by [ssets] (by byte offset). *)
+(* Allocates a block for [ctor], with the word-sized scalars given by [usets]
+   (by field) and the other scalars given by [ssets] (by byte offset). *)
 let make_block t env (ctor : Lcnf_ctor.t) obj_args ~usets ~ssets ~body =
   let usize_fields =
     List.init ctor.usize (fun i ->
@@ -82,17 +82,17 @@ let make_block t env (ctor : Lcnf_ctor.t) obj_args ~usets ~ssets ~body =
       (Variadic (Make_block (block_kind, Immutable, B.heap env), fields))
       ~body
 
-(** Binds [binder] to a new block for [ctor]. *)
+(* Binds [binder] to a new block for [ctor]. *)
 let bind_block acc t env (binder : Lcnf.binder) (ctor : Lcnf_ctor.t) args ~usets
     ~ssets ~(body : E.t -> RE.t) =
   make_block t env ctor (E.simples_of_args acc env args) ~usets ~ssets
     ~body:(fun block ->
       body (E.with_known_ctor (E.add_var env binder block) binder.var ctor))
 
-(** The scalar fields of a constructor are set by instructions following the
-    allocation, possibly with boxing operations in between. This function splits
-    the code after the allocation bound to [block] into those operations, the
-    fields set and the remaining code. *)
+(* The scalar fields of a constructor are set by instructions following the
+   allocation, possibly with boxing operations in between. This function splits
+   the code after the allocation bound to [block] into those operations, the
+   fields set and the remaining code. *)
 let split_scalar_initialisation ~block (k : Lcnf.code) =
   let rec split (k : Lcnf.code) hoisted usets ssets =
     let stop () = List.rev hoisted, usets, ssets, k in
@@ -135,7 +135,7 @@ let value_uses var (value : Lcnf.value) =
   | Unbox var' ->
     Lcnf.Var.equal var var'
 
-(** Whether the code uses the value of the variable. *)
+(* Whether the code uses the value of the variable. *)
 let rec uses var (c : Lcnf.code) =
   match c with
   | Let (_, value, k) -> value_uses var value || uses var k
@@ -152,8 +152,7 @@ let rec uses var (c : Lcnf.code) =
   | Uset (block, _, value, k) | Sset (block, _, value, k) ->
     Lcnf.Var.equal var block || Lcnf.Var.equal var value || uses var k
 
-(** Whether [name] is the declaration of the function [c_name] of the runtime.
-*)
+(* Whether [name] is the declaration of the function [c_name] of the runtime. *)
 let is_runtime_function t name c_name =
   match G.find_global t name with
   | Runtime { decl; field = _ } -> (
@@ -166,8 +165,8 @@ let is_runtime_function t name c_name =
   | Missing_declaration | Unsupported_global _ ->
     false
 
-(** The variable whose address the value is, if the value is a call of
-    [ptrAddrUnsafe]. *)
+(* The variable whose address the value is, if the value is a call of
+   [ptrAddrUnsafe]. *)
 let address_operand t (value : Lcnf.value) =
   match value with
   | Fap (name, [_; arg]) when is_runtime_function t name "lean_ptr_addr" -> (
@@ -176,8 +175,8 @@ let address_operand t (value : Lcnf.value) =
   | Oproj _ | Uproj _ | Sproj _ | Box _ | Unbox _ ->
     None
 
-(** Whether the value is the comparison for equality of the two variables, which
-    are of type [USize], in either order. *)
+(* Whether the value is the comparison for equality of the two variables, which
+   are of type [USize], in either order. *)
 let is_comparison_of t (value : Lcnf.value) var var' =
   match value with
   | Fap (name, [x; y]) when is_runtime_function t name "lean_usize_dec_eq" -> (
@@ -190,18 +189,18 @@ let is_comparison_of t (value : Lcnf.value) var var' =
   | Oproj _ | Uproj _ | Sproj _ | Box _ | Unbox _ ->
     false
 
-(** Lean inlines [ptrEq a b] to two calls of [ptrAddrUnsafe] followed by a
-    comparison of the two addresses. If [value], which is bound to [binder], and
-    the code [k] that follows have that form, and the addresses are not used
-    again, this function returns the variables [a] and [b], the binder of the
-    result of the comparison and the code that follows the comparison.
+(* Lean inlines [ptrEq a b] to two calls of [ptrAddrUnsafe] followed by a
+   comparison of the two addresses. If [value], which is bound to [binder], and
+   the code [k] that follows have that form, and the addresses are not used
+   again, this function returns the variables [a] and [b], the binder of the
+   result of the comparison and the code that follows the comparison.
 
-    Two values have the same address exactly when they are physically equal. The
-    address of an immediate is an odd number that determines the immediate. The
-    address of an object is an even number that no other object has (see
-    [lean_ptr_addr] in the runtime). The comparison is therefore translated to
-    physical equality. Unlike [ptrAddrUnsafe], physical equality does not record
-    a number for either object. *)
+   Two values have the same address exactly when they are physically equal. The
+   address of an immediate is an odd number that determines the immediate. The
+   address of an object is an even number that no other object has (see
+   [lean_ptr_addr] in the runtime). The comparison is therefore translated to
+   physical equality. Unlike [ptrAddrUnsafe], physical equality does not record
+   a number for either object. *)
 let address_comparison t (binder : Lcnf.binder) (value : Lcnf.value)
     (k : Lcnf.code) =
   match address_operand t value, k with
@@ -281,7 +280,7 @@ and let_ acc t (env : E.t) (binder : Lcnf.binder) (value : Lcnf.value)
     | None ->
       bind_value acc t env binder value ~tail:(is_return_of k binder.var) ~body)
 
-(** Binds [binder] to the result of an application. *)
+(* Binds [binder] to the result of an application. *)
 and bind_application acc t env (binder : Lcnf.binder)
     (application : Calls.application) ~(body : E.t -> RE.t) : RE.t =
   let define simple = body (E.add_var env binder simple) in
@@ -314,8 +313,8 @@ and let_block_with_scalars acc t env (binder : Lcnf.binder) ctor args k =
   in
   bind_hoisted env hoisted
 
-(** [tail] indicates that [body] returns the value, so that a call can be made a
-    tail call. *)
+(* [tail] indicates that [body] returns the value, so that a call can be made a
+   tail call. *)
 and bind_value ?(tail = false) acc t (env : E.t) (binder : Lcnf.binder)
     (value : Lcnf.value) ~(body : E.t -> RE.t) : RE.t =
   let define simple = body (E.add_var env binder simple) in
@@ -459,8 +458,8 @@ let decl f = f.decl
 
 let ids f = f.ids
 
-(** Lean's [@[inline]] is only honoured for non-recursive functions. Lean has
-    already acted on [@[macro_inline]] and [@[inline_if_reduce]]. *)
+(* Lean's [@[inline]] is only honoured for non-recursive functions. Lean has
+   already acted on [@[macro_inline]] and [@[inline_if_reduce]]. *)
 let inline_attribute (inline : Lcnf.inline_attribute) ~(recursive : Recursive.t)
     : Inline_attribute.t =
   match inline, recursive with
@@ -502,11 +501,11 @@ let create_code (t : G.t) code_id ~params_arity ~(result : Lcnf.ty) ~inline ~dbg
     ~relative_history:Inlining_history.Relative.empty
     ~loopify:Default_loopify_and_not_tailrec
 
-(** The code of a function. [body] receives the environment at the start of the
-    function and the variable of the function's closure. It returns the
-    parameters of the function and its translated body. References to the
-    functions of [recursive_group] are coerced to the next recursion depth,
-    which is how Flambda 2 identifies recursive uses. *)
+(* The code of a function. [body] receives the environment at the start of the
+   function and the variable of the function's closure. It returns the
+   parameters of the function and its translated body. References to the
+   functions of [recursive_group] are coerced to the next recursion depth, which
+   is how Flambda 2 identifies recursive uses. *)
 let create_function acc t code_id ~decl ~dbg ~params_arity ~(result : Lcnf.ty)
     ~inline ~recursive_group
     ~(body : E.t -> my_closure:Variable.t -> Bound_parameter.t list * RE.t) =
@@ -551,12 +550,12 @@ let create_function acc t code_id ~decl ~dbg ~params_arity ~(result : Lcnf.ty)
     ~my_depth
   |> create_code t code_id ~params_arity ~result ~inline ~dbg ~recursive
 
-(** The end of the function that computes a closed term. The value is boxed and
-    stored in the unit's array, unless another domain has already stored a value
-    there. The function returns the array element, so that every use of the term
-    yields the same object. Lean's initialisers call [lean_mark_persistent] on
-    each constant, because every thread can reach it. No such call is emitted,
-    as the runtime needs no mark (see [Lean_task_cell.value]). *)
+(* The end of the function that computes a closed term. The value is boxed and
+   stored in the unit's array, unless another domain has already stored a value
+   there. The function returns the array element, so that every use of the term
+   yields the same object. Lean's initialisers call [lean_mark_persistent] on
+   each constant, because every thread can reach it. No such call is emitted, as
+   the runtime needs no mark (see [Lean_task_cell.value]). *)
 let keep_closed_term (t : G.t) ~index ~ty (env : E.t) value =
   let unit = G.compilation_unit t in
   let unset = Simple.symbol (Lcnf_names.unset_symbol unit) in

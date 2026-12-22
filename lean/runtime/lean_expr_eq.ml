@@ -73,10 +73,10 @@ let strings_eq budget a b =
      && consume budget (String.length a)
      && String.equal a b
 
-(** The bounds of the part of its string that a raw substring denotes, as
-    interpreted by Lean's [Substring.Raw.beq]. A bound that is not a valid
-    position is treated as the end of the string, and an inverted substring is
-    empty. *)
+(* The bounds of the part of its string that a raw substring denotes, as
+   interpreted by Lean's [Substring.Raw.beq]. A bound that is not a valid
+   position is treated as the end of the string, and an inverted substring is
+   empty. *)
 let substring_bounds (s : substring) =
   let size = String.length s.str in
   let repair (n : nat) =
@@ -284,9 +284,9 @@ let literals_eq budget a b =
        && byte_arrays_compare a b = 0
   | (Nat_val _ | Str_val _ | Byte_array_val _), _ -> false
 
-(** Whether two expressions are equal, up to the names and kinds of binders
-    unless [binders] is set. A pair of subterms that has already been seen is
-    not compared again. *)
+(* Whether two expressions are equal, up to the names and kinds of binders
+   unless [binders] is set. A pair of subterms that has already been seen is not
+   compared again. *)
 let exprs_eq ?(budget = no_budget ()) ~binders a b =
   let seen = Cache.create () in
   let rec seen_before a b =

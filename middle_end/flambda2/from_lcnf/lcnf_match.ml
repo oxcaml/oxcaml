@@ -66,11 +66,11 @@ let arms_with_default ~(all_ctors : Lcnf_ctor.t list) ~explicit_arms
     in
     Some (explicit_arms @ default_arms)
 
-(** A case of a switch: a value of the scrutinee, and the continuation to jump
-    to with its arguments. *)
+(* A case of a switch: a value of the scrutinee, and the continuation to jump to
+   with its arguments. *)
 type case = int * Continuation.t * Simple.t list
 
-(** Switches on [scrutinee]. A single case is taken without a test. *)
+(* Switches on [scrutinee]. A single case is taken without a test. *)
 let switch acc t env ~scrutinee (cases : case list) =
   match cases with
   | [] -> Lcnf_calls.unsupported acc t env "match with no alternatives"
@@ -89,7 +89,7 @@ let switch acc t env ~scrutinee (cases : case list) =
     RE.create_switch B.are_rebuilding ~is_cold:false
       (Flambda.Switch.create ~condition_dbg:(E.dbg env) ~scrutinee ~arms)
 
-(** Switches on the result of [prim], unless there is only one case. *)
+(* Switches on the result of [prim], unless there is only one case. *)
 let switch_on_prim acc t env name prim (cases : case list) =
   match cases with
   | [(_, cont, args)] -> B.apply_cont env cont args

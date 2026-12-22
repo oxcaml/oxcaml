@@ -44,14 +44,15 @@ type function_definition = Lcnf_expr.function_definition
 
 type constant_body =
   | Compute of Lcnf.code
-  | Initialise of Name.t  (** The result of running an [IO] action. *)
+  (* The result of running an [IO] action. *)
+  | Initialise of Name.t
+  (* A constant that depends on itself through a function. It is computed when
+     first used, by one of the functions defined with it (see
+     [Lcnf_globals.Lazy_constant]). *)
   | Force of
       { index : int;
         ids : G.function_identifiers
       }
-      (** A constant that depends on itself through a function. It is computed
-          when first used, by one of the functions defined with it (see
-          {!Lcnf_globals.Lazy_constant}). *)
 
 type constant_definition =
   { decl : Lcnf.decl;
@@ -59,13 +60,13 @@ type constant_definition =
     body : constant_body
   }
 
-(** The definitions required for a component. *)
+(* The definitions required for a component. *)
 type definition =
   | Functions of
       { recursive_group : Name.Set.t option;
         functions : function_definition list;
         forced : constant_definition list
-            (** The constants that depend on themselves through [functions]. *)
+            (* The constants that depend on themselves through [functions]. *)
       }
   | Constant_definition of constant_definition
   | Cyclic_constants of
@@ -73,9 +74,9 @@ type definition =
         recursive_group : Name.Set.t option;
         functions : function_definition list
       }
-      (** Constants whose values depend on themselves in a way that is not
-          supported, and the functions through which the dependency passes. This
-          is the case if one of the constants is computed by an initialiser. *)
+    (* Constants whose values depend on themselves in a way that is not
+       supported, and the functions through which the dependency passes. This is
+       the case if one of the constants is computed by an initialiser. *)
   | No_definition
 
 let function_definition t (decl : Lcnf.decl) : function_definition option =
@@ -152,7 +153,7 @@ let static_code acc t ~recursive_group (f : function_definition) =
     Flambda.Static_const_or_code.create_code
       (Lcnf_expr.function_code acc t ~recursive_group f) )
 
-(** Each function has its own set of closures, with no environment. *)
+(* Each function has its own set of closures, with no environment. *)
 let static_closure ids ~dbg =
   let code_id = G.code_id ids in
   let function_slot = G.function_slot ids in
@@ -187,9 +188,9 @@ let define_functions acc t ~recursive_group functions ~body =
 
 (* Constants *)
 
-(** Runs the [IO] action declared as [name] when the module is initialised.
-    [body] receives its result. If the action returns an error, the program
-    terminates. *)
+(* Runs the [IO] action declared as [name] when the module is initialised.
+   [body] receives its result. If the action returns an error, the program
+   terminates. *)
 let run_io_action acc t env name ~(body : Simple.t -> RE.t) =
   match Calls.full_application acc t env name [Erased_arg] with
   | Call call ->
@@ -205,8 +206,8 @@ let run_io_action acc t env name ~(body : Simple.t -> RE.t) =
       "initialiser %a, which cannot be called as an IO action" Name.print name
       ~after:(body (G.tagged_int t 0))
 
-(** A constant is computed when the module is initialised and stored (boxed if
-    necessary) in a one-field block. [body] receives the stored value. *)
+(* A constant is computed when the module is initialised and stored (boxed if
+   necessary) in a one-field block. [body] receives the stored value. *)
 let define_constant acc t (env : E.t)
     ({ decl; symbol; body = constant_body } : constant_definition)
     ~(body : Simple.t -> RE.t) =
@@ -241,8 +242,8 @@ let define_constant acc t (env : E.t)
             B.bind_unboxed t env decl.result boxed ~body:(fun value ->
                 B.apply_cont env (E.return_continuation env) [value])))
 
-(** Placeholders for constants that cannot be computed, so that their symbols
-    are still defined. *)
+(* Placeholders for constants that cannot be computed, so that their symbols are
+   still defined. *)
 let define_placeholders t (constants : constant_definition list) ~body =
   let patterns, consts =
     List.map
@@ -256,8 +257,8 @@ let define_placeholders t (constants : constant_definition list) ~body =
   in
   B.create_static_let t patterns consts ~body
 
-(** Defines the given constants, in order. [body] receives the values of the
-    constants. *)
+(* Defines the given constants, in order. [body] receives the values of the
+   constants. *)
 let rec define_constants acc t env constants ~constant_values
     ~(body : constant_values:Simple.t Name.Map.t -> RE.t) =
   match constants with
@@ -269,8 +270,8 @@ let rec define_constants acc t env constants ~constant_values
         in
         define_constants acc t env constants ~constant_values ~body)
 
-(** Defines everything in the given components, in order. [body] receives the
-    values of the constants. *)
+(* Defines everything in the given components, in order. [body] receives the
+   values of the constants. *)
 let rec define_components acc t env components ~constant_values
     ~(body : constant_values:Simple.t Name.Map.t -> RE.t) =
   match components with
@@ -313,8 +314,8 @@ let rec define_components acc t env components ~constant_values
 
 (* The module block and the string literals *)
 
-(** The symbols defined by this unit that remain available to units compiled
-    from other Lean modules, by being fields of the module block. *)
+(* The symbols defined by this unit that remain available to units compiled from
+   other Lean modules, by being fields of the module block. *)
 let defined_symbols t (decls : Lcnf.decl list) =
   List.filter_map
     (fun (decl : Lcnf.decl) ->
@@ -333,8 +334,8 @@ let defined_symbols t (decls : Lcnf.decl list) =
         None)
     decls
 
-(** The module block. Its layout is described on {!Lcnf_unit.module_block_size}.
-    [hidden] are the exported symbols. *)
+(* The module block. Its layout is described on [Lcnf_unit.module_block_size].
+   [hidden] are the exported symbols. *)
 let define_module_block t ~module_symbol (roots : Lcnf.decl list) ~hidden
     ~constant_values ~body =
   let closure name =
@@ -376,7 +377,7 @@ let define_module_block t ~module_symbol (roots : Lcnf.decl list) ~hidden
         (List.map field roots @ List.map Simple.symbol hidden) ]
     ~body
 
-(** String literals are static data defined ahead of everything else. *)
+(* String literals are static data defined ahead of everything else. *)
 let define_strings acc t ~body =
   match Acc.strings acc with
   | [] -> body
@@ -392,8 +393,8 @@ let define_strings acc t ~body =
     in
     B.create_static_let t patterns consts ~body
 
-(** The closure that represents erased values is defined ahead of everything
-    else, if it is used. *)
+(* The closure that represents erased values is defined ahead of everything
+   else, if it is used. *)
 let define_erased acc (t : G.t) ~body =
   if not (Acc.erased_used acc)
   then body
@@ -406,11 +407,10 @@ let define_erased acc (t : G.t) ~body =
         closure ]
       ~body
 
-(** The closed terms that are computed when first used are stored in an array,
-    which is created when the unit is initialised. Initially every element is
-    the same marker block, which serves no other purpose. The array is mutable,
-    so it cannot itself be static data. Instead, it is the field of a static
-    block. *)
+(* The closed terms that are computed when first used are stored in an array,
+   which is created when the unit is initialised. Initially every element is the
+   same marker block, which serves no other purpose. The array is mutable, so it
+   cannot itself be static data. Instead, it is the field of a static block. *)
 let define_closed_terms acc (t : G.t) env ~body =
   if G.lazy_count t = 0
   then body

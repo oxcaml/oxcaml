@@ -26,18 +26,18 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** Marks for the objects of the runtime and for arrays.
+(* Marks for the objects of the runtime and for arrays.
 
-    Lean records the kind of an object in its header. There is no such header
-    here. Instead, every reference, thunk, task and array has a mark as its
-    first field, which records the kind of the object. [Lean_block.classify]
-    distinguishes these objects from all the other values built by Lean code by
-    comparing the first field of a block with the marks. No other value contains
-    a mark.
+   Lean records the kind of an object in its header. There is no such header
+   here. Instead, every reference, thunk, task and array has a mark as its first
+   field, which records the kind of the object. [Lean_block.classify]
+   distinguishes these objects from all the other values built by Lean code by
+   comparing the first field of a block with the marks. No other value contains
+   a mark.
 
-    A mark is never replaced. In particular it does not record whether several
-    domains can reach the object, as the header of a Lean object does (see
-    [Lean_task_cell.value]). *)
+   A mark is never replaced. In particular it does not record whether several
+   domains can reach the object, as the header of a Lean object does (see
+   [Lean_task_cell.value]). *)
 
 type kind =
   | Array

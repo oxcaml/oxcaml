@@ -45,9 +45,9 @@ type call =
     args_arity : [`Complex] Flambda_arity.t;
     result : Lcnf.ty;
     narrow_result : bool
-        (** Whether only the low bits of the result, as many as its type has,
-            are meaningful. This is the case for a C function returning a small
-            integer. *)
+        (* Whether only the low bits of the result, as many as its type has, are
+           meaningful. This is the case for a C function returning a small
+           integer. *)
   }
 
 type application =
@@ -85,8 +85,8 @@ let closure_call' ~callee args =
 
 let closure_call ~callee args = Call (closure_call' ~callee args)
 
-(** A call to a function of another unit. Simplify turns it into a direct call
-    when that unit's .cmx file is available. *)
+(* A call to a function of another unit. Simplify turns it into a direct call
+   when that unit's .cmx file is available. *)
 let imported_call closure_symbol (decl : Lcnf.decl) args =
   Call
     { callee = Closure (Simple.symbol closure_symbol);
@@ -107,9 +107,9 @@ let direct_call ~callee code_id (decl : Lcnf.decl) args =
       narrow_result = false
     }
 
-(** A call of the function that computes a closed term and returns a value of
-    type [result]. The parameter of that function has type [Void], so no
-    argument is passed. *)
+(* A call of the function that computes a closed term and returns a value of
+   type [result]. The parameter of that function has type [Void], so no argument
+   is passed. *)
 let closed_term_call (env : E.t) name (ids : G.function_identifiers) ~result =
   { callee = Closure (closure_reference env name (G.closure_symbol ids));
     call_kind = Call_kind.direct_function_call (G.code_id ids);
@@ -121,13 +121,13 @@ let closed_term_call (env : E.t) name (ids : G.function_identifiers) ~result =
 
 let force_call env name ids = closed_term_call env name ids ~result:Tobject
 
-(** The call kind for C functions: through [caml_c_call], with arbitrary
-    effects. *)
+(* The call kind for C functions: through [caml_c_call], with arbitrary
+   effects. *)
 let c_call_kind =
   Call_kind.c_call ~needs_caml_c_call:true ~is_c_builtin:false
     ~effects:Arbitrary_effects ~coeffects:Has_coeffects ~fat_ptr_arg_starts:[]
 
-(** A call to a C function. *)
+(* A call to a C function. *)
 let c_call symbol (decl : Lcnf.decl) args =
   let params, args = Ty.extern_params_and_args decl.params args in
   Call
@@ -139,9 +139,9 @@ let c_call symbol (decl : Lcnf.decl) args =
       narrow_result = true
     }
 
-(** A call to a function of the Lean runtime that is implemented in OxCaml.
-    Unboxed scalars are passed unboxed. A function none of whose parameters are
-    passed takes a unit value instead. *)
+(* A call to a function of the Lean runtime that is implemented in OxCaml.
+   Unboxed scalars are passed unboxed. A function none of whose parameters are
+   passed takes a unit value instead. *)
 let runtime_call t field (decl : Lcnf.decl) args =
   let args, args_arity =
     match Ty.extern_params_and_args decl.params args with
@@ -171,7 +171,7 @@ let runtime_helper_call t name args =
   let field = Lcnf_runtime.required_field (G.runtime t) name in
   closure_call' ~callee:(Runtime_field field) args
 
-(** A closure that fails with [message] when it is called. *)
+(* A closure that fails with [message] when it is called. *)
 let failing_closure acc t message =
   Call
     (runtime_helper_call t "oxcaml_missing_extern_closure"
@@ -345,13 +345,13 @@ let bind_literal acc t env name (lit : Lcnf.lit) ~body =
       "Lcnf_calls: Lcnf_build.literal gives a constant for every literal of \
        this type"
 
-(** Binds the boxed value of a closed term that is computed when first used. The
-    value is read from the term's element of the unit's array. If that element
-    is still the block that marks an uncomputed term, [force] computes the
-    value. Several domains may find the element unset and compute the value.
-    Only the first to finish stores its result, and [force] returns that stored
-    value to all of them. The element is written once, atomically, so a read
-    returns either the marker block or the value. *)
+(* Binds the boxed value of a closed term that is computed when first used. The
+   value is read from the term's element of the unit's array. If that element is
+   still the block that marks an uncomputed term, [force] computes the value.
+   Several domains may find the element unset and compute the value. Only the
+   first to finish stores its result, and [force] returns that stored value to
+   all of them. The element is written once, atomically, so a read returns
+   either the marker block or the value. *)
 let bind_forced acc t env name ~index (force : call) ~(body : Simple.t -> RE.t)
     =
   let unit = G.compilation_unit t in

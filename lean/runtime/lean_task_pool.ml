@@ -54,22 +54,22 @@ let scheduler : item Scheduler.t Atomic.t = Atomic.make (Scheduler.create ())
 
 let state () = Atomic.get scheduler
 
-(** Replaces the state [s] of the scheduler by [fst (f s)], atomically, and
-    returns [snd (f s)]. *)
+(* Replaces the state [s] of the scheduler by [fst (f s)], atomically, and
+   returns [snd (f s)]. *)
 let rec update f =
   let old = Atomic.get scheduler in
   let next, result = f old in
   if Atomic.compare_and_set scheduler old next then result else update f
 
-(** As [update], for a change of state with no result. *)
+(* As [update], for a change of state with no result. *)
 let change f = update (fun s -> f s, ())
 
-(** Whether the program has asked for tasks to run in parallel. Lean programs
-    call [lean_init_task_manager] once their modules have been initialised.
-    Until then, in Lean as here, a task runs where it is created. *)
+(* Whether the program has asked for tasks to run in parallel. Lean programs
+   call [lean_init_task_manager] once their modules have been initialised.
+   Until then, in Lean as here, a task runs where it is created. *)
 let started = Atomic.make false
 
-(** Whether the tasks of the pool run in fibers. *)
+(* Whether the tasks of the pool run in fibers. *)
 let fibers = Atomic.make false
 
 (* The size of the stack of a fiber is fixed when the program starts, by the
@@ -105,12 +105,12 @@ let take_delayed (cell : cell) =
    it. *)
 
 type _ Effect.t +=
+  (* Performed by a task to wait until one of the tasks has finished. *)
   | Suspend : cell list -> unit Effect.t
-        (** Performed by a task to wait until one of the tasks has finished. *)
+  (* Performed by a task that is waiting for another task to finish an
+     operation, and cannot be notified when it has. The other task may be
+     waiting for its turn in the pool. *)
   | Yield : unit Effect.t
-        (** Performed by a task that is waiting for another task to finish an
-            operation, and cannot be notified when it has. The other task may be
-            waiting for its turn in the pool. *)
 
 (* [Effect.Deep.match_with] runs the function in a new fiber on the stack of the
    calling domain, and touches no other state. *)
@@ -158,7 +158,7 @@ let report_failure exn ~what ~priority =
              (Cell.priority_number priority)
              (Printexc.to_string exn) backtrace))
 
-(** How many tasks are suspended in a wait, and so are not on any domain. *)
+(* How many tasks are suspended in a wait, and so are not on any domain. *)
 let suspended_tasks = Atomic.make 0
 
 let outside_waiting = Atomic.make 0
@@ -174,36 +174,36 @@ let settled () =
   if Scheduler.shutting_down s || (Scheduler.quiet s && outside)
   then Sleep.wake_waiters ()
 
-(** As [Context.without_streams], for starting [cell] on the stack of this
-    domain. As in Lean, a synchronous task runs with the streams of the code
-    that finishes the task that it depends on. Without a pool, a task runs with
-    the streams of the code that starts it. *)
+(* As [Context.without_streams], for starting [cell] on the stack of this
+   domain. As in Lean, a synchronous task runs with the streams of the code
+   that finishes the task that it depends on. Without a pool, a task runs with
+   the streams of the code that starts it. *)
 let starting (cell : cell) f =
   match cell.priority with
   | Synchronous -> f ()
   | Queued _ | Dedicated ->
     if serial () then f () else Context.without_streams f
 
-(** The priority of the queue in which a task waits. A dedicated task is only
-    queued when it can have no domain of its own, and then goes before the
-    others. A synchronous task is never queued. *)
+(* The priority of the queue in which a task waits. A dedicated task is only
+   queued when it can have no domain of its own, and then goes before the
+   others. A synchronous task is never queued. *)
 let queue_priority = function
   | Queued priority -> priority
   | Dedicated -> Scheduler.max_priority
   | Synchronous -> Lean_exit.internal_panic "a synchronous task was queued"
 
-(** Whether [exn], raised by [Domain.spawn], means that every domain that the
-    program may have is in use ([caml_domain_spawn]). *)
+(* Whether [exn], raised by [Domain.spawn], means that every domain that the
+   program may have is in use ([caml_domain_spawn]). *)
 let no_free_domain = function
   | Failure message -> String.equal message "failed to allocate domain"
   | _ -> false
 
-(** Called when [Domain.spawn] raises [exn]. If the system could not create a
-    thread, or memory ran out, the program ends, as in Lean. Otherwise the
-    caller continues without the domain. Nothing is printed if the exception
-    means that no more domains can be created ([caml_domain_spawn]). Any other
-    exception is reported on standard error, once. A hook installed by the host
-    with [Domain.before_first_spawn] may have raised it. *)
+(* Called when [Domain.spawn] raises [exn]. If the system could not create a
+   thread, or memory ran out, the program ends, as in Lean. Otherwise the
+   caller continues without the domain. Nothing is printed if the exception
+   means that no more domains can be created ([caml_domain_spawn]). Any other
+   exception is reported on standard error, once. A hook installed by the host
+   with [Domain.before_first_spawn] may have raised it. *)
 let spawn_failed =
   let reported = Atomic.make false in
   fun exn ->
@@ -229,30 +229,30 @@ let spawn_failed =
       if (not capacity) && not (Atomic.exchange reported true)
       then report "could not create a domain for tasks"
 
-(** When the pool last failed to create a domain, on the clock of [Backoff.now].
+(* When the pool last failed to create a domain, on the clock of [Backoff.now].
 *)
 let last_failed_spawn = Atomic.make 0
 
-(** Restores the limit on the number of workers, which a failure to create a
-    domain lowers, once a hundredth of a second has passed since the failure.
-    The pool then tries again to create a domain when it needs one. A domain
-    becomes available when a dedicated task finishes, for example. *)
+(* Restores the limit on the number of workers, which a failure to create a
+   domain lowers, once a hundredth of a second has passed since the failure.
+   The pool then tries again to create a domain when it needs one. A domain
+   becomes available when a dedicated task finishes, for example. *)
 let allow_spawns () =
   if
     Scheduler.worker_limit (Atomic.get scheduler) < Scheduler.hard_worker_limit
     && Backoff.now () - Atomic.get last_failed_spawn >= Backoff.first_wait
   then change Scheduler.allow_spawns
 
-(** When a dedicated domain last finished a task, on the clock of [Backoff.now].
+(* When a dedicated domain last finished a task, on the clock of [Backoff.now].
 *)
 let last_dedicated_finish = Atomic.make (-Backoff.longest_wait)
 
-(** Creates a domain that runs [body], for dedicated tasks. A dedicated domain
-    that has finished its tasks is no longer counted by the scheduler, but is
-    one of the domains of the program until it has ended. If every domain is in
-    use although the scheduler has room for this one ([Scheduler.has_room]), and
-    a dedicated domain finished a task during the last second, the creation is
-    therefore tried again. *)
+(* Creates a domain that runs [body], for dedicated tasks. A dedicated domain
+   that has finished its tasks is no longer counted by the scheduler, but is
+   one of the domains of the program until it has ended. If every domain is in
+   use although the scheduler has room for this one ([Scheduler.has_room]), and
+   a dedicated domain finished a task during the last second, the creation is
+   therefore tried again. *)
 let rec spawn_dedicated (body : unit -> unit) =
   match
     (Domain.Safe.spawn [@alert "-use_multicore"]) (fun () ->
@@ -283,7 +283,7 @@ let rec start item =
     | Queued _ -> enqueue item ~first:false)
   | Resume _ -> enqueue item ~first:true
 
-(** Resumes the task of [waiter] if it is still waiting. *)
+(* Resumes the task of [waiter] if it is still waiting. *)
 and wake waiter =
   match Atomic.Loc.exchange [%atomic.loc waiter.waiting] None with
   | None -> ()
@@ -319,7 +319,7 @@ and enqueue item ~first =
   | Ask_for_help -> Sleep.wake_waiters ()
   | No_action -> ()
 
-(** Carries out a decision of [Scheduler.call_worker]. *)
+(* Carries out a decision of [Scheduler.call_worker]. *)
 and call_worker (action : Scheduler.enqueue_action) =
   match action with
   | Wake_worker -> Sleep.wake_worker ()
@@ -346,10 +346,10 @@ and spawn_worker () =
     let workers = update Scheduler.worker_not_spawned in
     if workers = 0 then run_queued () else Sleep.wake_waiters ()
 
-(** Creates a domain for [cell], unless as many dedicated tasks as are allowed
-    already have one. In that case [cell] is delayed: the first of those domains
-    to finish its task runs [cell] next. A dedicated task therefore never
-    occupies a worker, unless there is no dedicated domain at all. *)
+(* Creates a domain for [cell], unless as many dedicated tasks as are allowed
+   already have one. In that case [cell] is delayed: the first of those domains
+   to finish its task runs [cell] next. A dedicated task therefore never
+   occupies a worker, unless there is no dedicated domain at all. *)
 and start_dedicated (cell : cell) =
   let action = update (fun s -> Scheduler.start_dedicated s (Start cell)) in
   match action with
@@ -375,8 +375,8 @@ and start_dedicated (cell : cell) =
       settled ();
       List.iter (fun item -> enqueue item ~first:false) orphans)
 
-(** A domain created for dedicated tasks runs [item], then the delayed tasks
-    until none is left. *)
+(* A domain created for dedicated tasks runs [item], then the delayed tasks
+   until none is left. *)
 and run_dedicated item =
   run_item item ~fiber:false;
   Atomic.set last_dedicated_finish (Backoff.now ());
@@ -389,11 +389,11 @@ and worker () =
   Context.enter_pool ();
   work ~wait:Backoff.first_wait
 
-(** A worker with nothing to run sleeps until there is something to run. While
-    tasks are suspended, any of which may be waiting for a promise that only a
-    collection can find to be dropped, the worker sleeps for at most [wait]. It
-    then collects, unless another domain has just done so, and sleeps for twice
-    as long the next time. *)
+(* A worker with nothing to run sleeps until there is something to run. While
+   tasks are suspended, any of which may be waiting for a promise that only a
+   collection can find to be dropped, the worker sleeps for at most [wait]. It
+   then collects, unless another domain has just done so, and sleeps for twice
+   as long the next time. *)
 and work ~wait =
   let seen = Sleep.collections () in
   Sys.poll_actions ();
@@ -502,7 +502,7 @@ and run_in_fiber (cell : cell) job =
        domain, which then sleeps when the task waits. *)
     starting cell (fun () -> run_claimed cell job)
 
-(** What the worker does when its running task waits. *)
+(* What the worker does when its running task waits. *)
 and handler ~priority : (unit, unit) Effect.Deep.handler =
   { retc = (fun () -> ());
     exnc = (fun exn -> raise exn);
@@ -561,7 +561,7 @@ and perform_claimed (cell : cell) job =
   | Error exn -> finish cell (Failed (carry (to_value exn)))
   | Ok (Task next) -> forward cell next
 
-(** Makes [cell] finish in the same way as [next]. *)
+(* Makes [cell] finish in the same way as [next]. *)
 and forward (cell : cell) next = Option.iter notify (Cell.forward cell next)
 
 and add_dependent (source : cell) dependent =

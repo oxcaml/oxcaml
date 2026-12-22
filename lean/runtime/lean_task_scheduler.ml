@@ -25,24 +25,24 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(** A queue of items. *)
+(* A queue of items. *)
 type 'a queue =
-  { front : 'a list;  (** The items that leave first, in that order. *)
-    back : 'a list  (** The other items, the most recently added first. *)
+  { front : 'a list; (* The items that leave first, in that order. *)
+    back : 'a list (* The other items, the most recently added first. *)
   }
 
 type 'a t =
-  { queues : 'a queue list;  (** By priority, the highest first. *)
+  { queues : 'a queue list; (* By priority, the highest first. *)
     queued : int;
-    workers : int;  (** The domains of the pool. *)
-    idle : int;  (** Those not running a task. *)
+    workers : int; (* The domains of the pool. *)
+    idle : int; (* Those not running a task. *)
     blocked : int;
-        (** Workers asleep inside a task that could not be suspended. *)
-    dedicated_domains : int;  (** The domains created for dedicated tasks. *)
-    dedicated_running : int;  (** Those whose task is not asleep in a wait. *)
+        (* Workers asleep inside a task that could not be suspended. *)
+    dedicated_domains : int; (* The domains created for dedicated tasks. *)
+    dedicated_running : int; (* Those whose task is not asleep in a wait. *)
     delayed : 'a queue;
-        (** Dedicated tasks that the first of those domains to finish its task
-            will run. *)
+        (* Dedicated tasks that the first of those domains to finish its task
+           will run. *)
     worker_limit : int;
     shutting_down : bool
   }

@@ -25,41 +25,44 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(** Lean's [Runtime.deepCopy], modelled on [lean_runtime_deep_copy] in Lean's
-    [runtime/io.cpp]. Returns a copy of everything reachable from a value. The
-    copy preserves the internal sharing of the original and has no block in
-    common with it, except in the case described for [pending].
+(* Lean's [Runtime.deepCopy], modelled on [lean_runtime_deep_copy] in Lean's
+   [runtime/io.cpp]. Returns a copy of everything reachable from a value. The
+   copy preserves the internal sharing of the original and has no block in
+   common with it, except in the case described for [pending].
 
-    As in Lean, constructors, arrays, strings, numbers and closures are copied,
-    but the code of a closure is not. A thunk or a task can be copied once it
-    has a value, and its copy is a new thunk or task created from the copy of
-    that value. References and the values that represent external objects, such
-    as channels and locks, are rejected.
+   As in Lean, constructors, arrays, strings, numbers and closures are copied,
+   but the code of a closure is not. A thunk or a task can be copied once it has
+   a value, and its copy is a new thunk or task created from the copy of that
+   value. References and the values that represent external objects, such as
+   channels and locks, are rejected.
 
-    Lean objects record their kind in their header. Here a promise is a record
-    containing its task, which cannot be distinguished from a constructor with
-    one field. A promise is therefore copied as a constructor, which is correct,
-    but see [Lean_block.Promise]. *)
+   Lean objects record their kind in their header. Here a promise is a record
+   containing its task, which cannot be distinguished from a constructor with
+   one field. A promise is therefore copied as a constructor, which is correct,
+   but see [Lean_block.Promise]. *)
 
 exception Cannot_copy of string
 
-(** The fields that are to receive the copy of a thunk or task whose value is
-    being copied. The copy can only be created once the value has been copied.
-    These fields are the edges back to the thunk or task from its value.
+(* The fields that are to receive the copy of a thunk or task whose value is
+   being copied. The copy can only be created once the value has been copied.
+   These fields are the edges back to the thunk or task from its value.
 
-    One kind of edge is not replaced by the copy. If the value of a second thunk
-    or task is the first one itself, the field is the temporary block that
-    contains the value of the second one (see [wrapped]). The copy of the second
-    one is created from that block before the copy of the first one exists, and
-    therefore contains the original of the first. *)
+   One kind of edge is not replaced by the copy. If the value of a second thunk
+   or task is the first one itself, the field is the temporary block that
+   contains the value of the second one (see [wrapped]). The copy of the second
+   one is created from that block before the copy of the first one exists, and
+   therefore contains the original of the first. *)
 type pending = { mutable back_edges : (Obj.t * int) list }
 
 type item =
+  (* Put the copy of [source] in a field that now contains [source]. *)
   | Copy of
       { source : Obj.t;
         into : Obj.t;
         index : int
-      }  (** Put the copy of [source] in a field that now contains [source]. *)
+      }
+  (* As [Copy], for a thunk or task. The copy is [wrap] applied to the only
+     field of [value], once that field has been copied. *)
   | Wrap of
       { source : Obj.t;
         value : Obj.t;
@@ -68,8 +71,6 @@ type item =
         index : int;
         pending : pending
       }
-      (** As [Copy], for a thunk or task. The copy is [wrap] applied to the only
-          field of [value], once that field has been copied. *)
 
 type state =
   { copies : Obj.t Lean_identity.Map.t;
@@ -81,18 +82,18 @@ let later state source ~into ~index =
   if Obj.is_block source
   then state.todo <- Copy { source; into; index } :: state.todo
 
-(** As in Lean, the last field is copied first. If two fields contain something
-    that cannot be copied, the error therefore concerns the last of them. This
-    does not hold for the values captured by a closure. Lean copies the value
-    captured last first. Here the fields are those of the environment of the
-    closure, and their order is chosen by OxCaml. *)
+(* As in Lean, the last field is copied first. If two fields contain something
+   that cannot be copied, the error therefore concerns the last of them. This
+   does not hold for the values captured by a closure. Lean copies the value
+   captured last first. Here the fields are those of the environment of the
+   closure, and their order is chosen by OxCaml. *)
 let fields state source ~into ~first ~last =
   for index = first to last do
     later state (Obj.field source index) ~into ~index
   done
 
-(** A copy of [source] with the same header, whose fields from [first] onwards
-    are to receive the copies of those of [source]. *)
+(* A copy of [source] with the same header, whose fields from [first] onwards
+   are to receive the copies of those of [source]. *)
 let duplicate state source ~first ~last =
   let copy = Obj.dup source in
   Lean_identity.Map.add state.copies source copy;
@@ -121,9 +122,9 @@ let wrapped state source value wrap ~into ~index =
       <- Wrap { source; value; wrap; into; index; pending } :: state.todo;
     later state (Obj.field value 0) ~into:value ~index:0
 
-(** As in Lean, the copy of a closure shares its code with the original. The
-    fields before the environment, which are not values, are kept unchanged.
-    Only the environment is copied. *)
+(* As in Lean, the copy of a closure shares its code with the original. The
+   fields before the environment, which are not values, are kept unchanged. Only
+   the environment is copied. *)
 let closure state source =
   match Lean_identity.Map.find state.copies source with
   | Some copy -> copy

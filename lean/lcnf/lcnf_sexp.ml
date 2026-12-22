@@ -55,8 +55,8 @@ let hex_value c =
   | 'A' .. 'F' -> Some (Char.code c - Char.code 'A' + 10)
   | _ -> None
 
-(** The top-level s-expressions of [s]. The stack used does not grow with the
-    nesting depth of the input. *)
+(* The top-level s-expressions of [s]. The stack used does not grow with the
+   nesting depth of the input. *)
 let parse (s : string) : t list =
   let len = String.length s in
   let rec skip i =
@@ -134,13 +134,13 @@ let parse (s : string) : t list =
   in
   go 0 ~enclosing:[] ~items:[]
 
-(** The number of elements of a list that an outline shows. *)
+(* The number of elements of a list that an outline shows. *)
 let outline_length = 8
 
-(** The depth of nested lists that an outline shows. *)
+(* The depth of nested lists that an outline shows. *)
 let outline_depth = 2
 
-(** Prints the outline of an s-expression. *)
+(* Prints the outline of an s-expression. *)
 let rec print_sexp_to_depth depth ppf sexp =
   match sexp.form with
   | Atom s -> Format.pp_print_string ppf s

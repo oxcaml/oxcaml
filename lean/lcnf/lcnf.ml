@@ -385,9 +385,8 @@ and form = Lcnf_sexp.form =
   | String of string
   | List of sexp list
 
-(** An error in the file being read, in the text between the two offsets.
-    {!read_file} raises {!Error} in its place, with the location of that text.
-*)
+(* An error in the file being read, in the text between the two offsets.
+   [read_file] raises [Error] in its place, with the location of that text. *)
 exception Error_at of int * int * error
 
 let fail_between start stop error = raise (Error_at (start, stop, error))
@@ -468,9 +467,9 @@ let ty sexp =
   | Some ty -> ty
   | None -> fail_at sexp (Unknown_type_name name)
 
-(** Whether a literal of type [literal] may be bound to a variable of type
-    [variable]. A scalar literal has the type of its variable. Any other literal
-    is an object, which a variable of any type of boxed values can contain. *)
+(* Whether a literal of type [literal] may be bound to a variable of type
+   [variable]. A scalar literal has the type of its variable. Any other literal
+   is an object, which a variable of any type of boxed values can contain. *)
 let literal_fits ~literal ~variable =
   match literal, variable with
   | ( (Object | Tobject | Tagged | Erased | Void),
@@ -509,8 +508,8 @@ let scalar_width ty =
   | Uint64 | Float -> Some 8
   | Object | Tobject | Tagged | Erased | Void | Usize -> None
 
-(** The scalars, in increasing order of offset, if they fit in [ssize] bytes
-    without overlapping. *)
+(* The scalars, in increasing order of offset, if they fit in [ssize] bytes
+   without overlapping. *)
 let sorted_scalars sexp ~ssize scalars =
   let sorted =
     List.sort
@@ -568,9 +567,9 @@ let ctor ~position sexp =
   | Atom _ | String _ | List _ ->
     expected sexp "(ctor \"name\" index size usize ssize (scalars ...))"
 
-(** The greatest number of values that an OxCaml block can have before its
-    scalars. The header of such a block stores that number plus one in eight
-    bits. *)
+(* The greatest number of values that an OxCaml block can have before its
+   scalars. The header of such a block stores that number plus one in eight
+   bits. *)
 let max_values_before_scalars = 254
 
 let inductive sexp name ctors =
@@ -602,31 +601,31 @@ let inductive sexp name ctors =
 
 (* Declarations *)
 
-(** The tables of the entities that the code of a declaration may refer to. *)
+(* The tables of the entities that the code of a declaration may refer to. *)
 type tables =
   { signatures : binder list Name.Map.t;
-        (** The parameters of the declarations of the file. *)
+        (* The parameters of the declarations of the file. *)
     boxed_only : Name.Set.t;
-        (** The declarations that take and return only boxed values. *)
+        (* The declarations that take and return only boxed values. *)
     missing_names : Name.Set.t;
     ctors : ctor Name.Map.t;
-    ctor_types : Name.t Name.Map.t;  (** The type of each constructor. *)
+    ctor_types : Name.t Name.Map.t; (* The type of each constructor. *)
     inductives : inductive Name.Map.t
   }
 
-(** A field of a variable, by index or byte offset. *)
+(* A field of a variable, by index or byte offset. *)
 module Field = Identifiable.Make (Identifiable.Pair (Var.T) (Numbers.Int))
 
-(** The state used while reading the code of a declaration. *)
+(* The state used while reading the code of a declaration. *)
 type decl_state =
   { tables : tables;
-    bound : unit Var.Tbl.t;  (** The variables and join points bound so far. *)
+    bound : unit Var.Tbl.t; (* The variables and join points bound so far. *)
     allocated : ctor Var.Tbl.t;
-        (** The variables bound to a new constructor object. *)
+        (* The variables bound to a new constructor object. *)
     usets : unit Field.Tbl.t;
     ssets : unit Field.Tbl.t
-        (** The scalar fields set so far, by variable and field or byte offset.
-        *)
+        (* The scalar fields set so far, by variable and field or byte
+           offset. *)
   }
 
 let var sexp = Var.of_int (int ~what:"variable" sexp)
@@ -663,8 +662,8 @@ let find_inductive st sexp name =
   | Some inductive -> inductive
   | None -> fail_at sexp (Unknown_type name)
 
-(** The parameters of a declaration that the code applies, or [None] if Lean
-    provided no code for it. *)
+(* The parameters of a declaration that the code applies, or [None] if Lean
+   provided no code for it. *)
 let callee st sexp name =
   match Name.Map.find_opt name st.tables.signatures with
   | Some params -> Some params
@@ -990,13 +989,13 @@ let inline_attribute sexp =
       "default, inline, noinline, macro_inline, inline_if_reduce or \
        always_inline"
 
-(** Runs [f], adding the name of the declaration to its errors. *)
+(* Runs [f], adding the name of the declaration to its errors. *)
 let in_declaration_at name f =
   try f ()
   with Error_at (start, stop, error) ->
     raise (Error_at (start, stop, In_declaration (name, error)))
 
-(** A declaration whose body has not been read yet. *)
+(* A declaration whose body has not been read yet. *)
 type header =
   { name : Name.t;
     is_root : bool;
@@ -1078,8 +1077,8 @@ let boxed_only ~params ~result =
 let is_boxed_only (decl : decl) =
   boxed_only ~params:decl.params ~result:decl.result
 
-(** Adds [name] to [seen]. Fails if [name] is already present, reporting the
-    line of the earlier occurrence. *)
+(* Adds [name] to [seen]. Fails if [name] is already present, reporting the line
+   of the earlier occurrence. *)
 let add_new ~line_of ~what sexp name seen =
   match Name.Map.find_opt name seen with
   | Some (earlier : sexp) ->
@@ -1087,16 +1086,16 @@ let add_new ~line_of ~what sexp name seen =
       (Given_twice { what; name; first_line = line_of earlier.start })
   | None -> Name.Map.add name sexp seen
 
-(** The forms of a file after its first, by kind, in the order of the file. *)
+(* The forms of a file after its first, by kind, in the order of the file. *)
 type items =
   { headers : header list;
     inductives : (sexp * inductive) list;
-    init_order : sexp list option;  (** The names listed by [init-order]. *)
-    missing : sexp list  (** The names of the missing declarations. *)
+    init_order : sexp list option; (* The names listed by [init-order]. *)
+    missing : sexp list (* The names of the missing declarations. *)
   }
 
-(** Sorts the forms by kind, and reads the headers of the declarations and the
-    inductive types. *)
+(* Sorts the forms by kind, and reads the headers of the declarations and the
+   inductive types. *)
 let sort_items items =
   let items =
     List.fold_left
@@ -1138,15 +1137,15 @@ let sort_items items =
     missing = List.rev items.missing
   }
 
-(** The names of the declarations, which must be distinct, with their forms. *)
+(* The names of the declarations, which must be distinct, with their forms. *)
 let declared_names ~line_of headers =
   List.fold_left
     (fun seen header ->
       add_new ~line_of ~what:"Declaration" header.decl_sexp header.name seen)
     Name.Map.empty headers
 
-(** The names of the missing declarations, which must be distinct and must not
-    be declared. *)
+(* The names of the missing declarations, which must be distinct and must not be
+   declared. *)
 let missing_names ~line_of ~declared missing =
   let missing =
     List.map
@@ -1165,7 +1164,7 @@ let missing_names ~line_of ~declared missing =
   in
   List.map snd missing
 
-(** Fails if two types or two constructors have the same name. *)
+(* Fails if two types or two constructors have the same name. *)
 let check_type_names ~line_of inductives =
   let (_ : sexp Name.Map.t), (_ : sexp Name.Map.t) =
     List.fold_left
@@ -1215,8 +1214,8 @@ let tables headers ~missing inductives =
         Name.Map.empty inductives
   }
 
-(** Reads the body of the declaration with the given header, and returns the
-    declaration. *)
+(* Reads the body of the declaration with the given header, and returns the
+   declaration. *)
 let decl tables ~declared header : decl =
   let st =
     { tables;
@@ -1244,8 +1243,8 @@ let decl tables ~declared header : decl =
         body = body st ~params:header.params header.body_sexp
       })
 
-(** The declarations listed by [init-order], which must be distinct and
-    declared. *)
+(* The declarations listed by [init-order], which must be distinct and
+   declared. *)
 let init_order ~line_of ~declared names =
   match names with
   | None -> []
@@ -1274,12 +1273,12 @@ let read_items ~file ~module_name ~line_of items =
 
 let format_version = "9"
 
-(** The first form of a file. *)
+(* The first form of a file. *)
 let header = Printf.sprintf "(lcnf %s \"module\")" format_version
 
 let reexport = "re-export it with the exporter of this compiler"
 
-(** The source location of the text of [contents] between two offsets. *)
+(* The source location of the text of [contents] between two offsets. *)
 let location_in ~file contents ~start ~stop =
   let position offset =
     let lnum = ref 1 and bol = ref 0 in
@@ -1300,7 +1299,7 @@ let location_in ~file contents ~start ~stop =
     loc_ghost = false
   }
 
-(** The s-expressions of the contents of a file. *)
+(* The s-expressions of the contents of a file. *)
 let parse contents =
   try Lcnf_sexp.parse contents
   with Lcnf_sexp.Error (start, stop, error) ->

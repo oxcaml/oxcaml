@@ -39,8 +39,8 @@ let unit =
 let symbol () =
   Flambda2_import.Symbol.for_compilation_unit unit |> Symbol.create_wrapped
 
-(** The functions of the C mathematical library that Lean's [Float] and
-    [Float32] operations are declared with. *)
+(* The functions of the C mathematical library that Lean's [Float] and [Float32]
+   operations are declared with. *)
 let c_math_functions =
   let double =
     [ "acos";
@@ -78,10 +78,10 @@ let is_runtime_name name =
   String.starts_with ~prefix:"lean_" name
   || String_set.mem name c_math_functions
 
-(** The functions of the runtime that a closed term may apply and still be
-    recomputed at each use. These functions have no effects, cannot fail and are
-    small enough to be inlined, so that when applied to literals they simplify
-    to a constant. *)
+(* The functions of the runtime that a closed term may apply and still be
+   recomputed at each use. These functions have no effects, cannot fail and are
+   small enough to be inlined, so that when applied to literals they simplify to
+   a constant. *)
 let recomputable_externs =
   let widths = ["8"; "16"; "32"; "64"] in
   let sized prefix names =

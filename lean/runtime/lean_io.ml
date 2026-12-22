@@ -149,7 +149,7 @@ let lean_io_initializing () = untag (Bool.to_int (Atomic.get initializing))
 type heartbeats =
   { mutable count : int64; [@atomic]
     mutable words : float [@atomic]
-        (** [Gc.minor_words ()] when [count] was set. *)
+        (* [Gc.minor_words ()] when [count] was set. *)
   }
 
 let heartbeats_key =

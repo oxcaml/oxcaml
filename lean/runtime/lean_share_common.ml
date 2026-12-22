@@ -48,14 +48,14 @@
 
 type shape =
   | Kept
-  | Leaf  (** A string or a boxed number. *)
+  | Leaf (* A string or a boxed number. *)
   | Bytes
   | Floats
-  | Elements  (** A Lean array. *)
-  | Fields  (** A constructor. *)
+  | Elements (* A Lean array. *)
+  | Fields (* A constructor. *)
 
-(** The representative of a block, and a number that identifies the
-    representative in hashes, since the collector moves blocks. *)
+(* The representative of a block, and a number that identifies the
+   representative in hashes, since the collector moves blocks. *)
 type shared =
   { result : Obj.t;
     id : int;
@@ -65,18 +65,18 @@ type shared =
 type sharing =
   { known : shared Lean_identity.Map.t;
     found : (int, shared) Hashtbl.t;
-        (** The representatives found so far, by the hash of their contents. *)
+        (* The representatives found so far, by the hash of their contents. *)
     mutable next_id : int;
     mutable pending : Obj.t list;
     mutable subterms : Obj.t array
-        (** The representatives of the fields of the block being examined. *)
+        (* The representatives of the fields of the block being examined. *)
   }
 
-(** Element [i] of an array, as a subterm. *)
+(* Element [i] of an array, as a subterm. *)
 let array_element (array : Lean_array.t) i =
   Lean_value.to_obj (Lean_array.get array i)
 
-(** An array of the first [size] subterms. *)
+(* An array of the first [size] subterms. *)
 let make_array size (subterms : Obj.t array) =
   Obj.repr
     (Lean_array.init size (fun i -> Lean_value.unsafe_from_obj subterms.(i)))
@@ -180,8 +180,8 @@ let fresh_id sharing =
   sharing.next_id <- id + 1;
   id
 
-(** Records the representative of [source]. This is the result of [candidate]
-    unless a block with the same contents has already been found. *)
+(* Records the representative of [source]. This is the result of [candidate]
+   unless a block with the same contents has already been found. *)
 let stand_for sharing source shape ~hash ~same candidate =
   let hash = mix hash (Hashtbl.hash shape) land max_int in
   let shared =
@@ -199,9 +199,9 @@ let stand_for sharing source shape ~hash ~same candidate =
   Lean_identity.Map.add sharing.known source shared;
   shared
 
-(** The representative of [block], which is recorded if necessary. The result is
-    [None] if [block] is a constructor or an array whose representative is not
-    yet known, because that representative depends on the subterms. *)
+(* The representative of [block], which is recorded if necessary. The result is
+   [None] if [block] is a constructor or an array whose representative is not
+   yet known, because that representative depends on the subterms. *)
 let without_subterms sharing block =
   match Lean_identity.Map.find sharing.known block with
   | Some _ as known -> known
@@ -230,12 +230,12 @@ let without_subterms sharing block =
            ~same:(fun other -> same_floats floats (Obj.obj other))
            itself))
 
-(** Stores the representative of each of the [count] subterms of a block in
-    [sharing.subterms]. An immediate is its own representative. A subterm whose
-    representative is not yet known is added to [sharing.pending]. Returns
-    whether all the representatives were known, [hash] combined with the known
-    representatives, and whether any of them is not physically equal to its
-    subterm. *)
+(* Stores the representative of each of the [count] subterms of a block in
+   [sharing.subterms]. An immediate is its own representative. A subterm whose
+   representative is not yet known is added to [sharing.pending]. Returns
+   whether all the representatives were known, [hash] combined with the known
+   representatives, and whether any of them is not physically equal to its
+   subterm. *)
 let subterms sharing ~count subterm ~hash =
   if count > Array.length sharing.subterms
   then sharing.subterms <- Array.make (2 * count) (Obj.repr 0);
@@ -260,8 +260,8 @@ let subterms sharing ~count subterm ~hash =
   done;
   !ready, !hash, !changed
 
-(** Finds the representative of [source], an array or a constructor, if the
-    representatives of all its subterms are known. *)
+(* Finds the representative of [source], an array or a constructor, if the
+   representatives of all its subterms are known. *)
 let share_block sharing source =
   let same_subterms count subterm =
     same_elements count (fun i -> subterm i == sharing.subterms.(i)) 0
@@ -354,9 +354,9 @@ let share_common (value : Lean_value.t) : Lean_value.t =
    As in [share_common], a block whose subterms are unchanged becomes its own
    representative unless the set contains an equal block. *)
 
-(** The number that [hash] uses for a subterm. An immediate is represented by
-    its value. A block is represented by its identity, which does not change
-    when the collector moves the block. *)
+(* The number that [hash] uses for a subterm. An immediate is represented by its
+   value. A block is represented by its identity, which does not change when the
+   collector moves the block. *)
 let identity subterm =
   if Obj.is_int subterm
   then 2 * (Obj.obj subterm : int)
@@ -418,8 +418,8 @@ let equal (a : Lean_value.t) (b : Lean_value.t) : bool =
        && same_elements scannable (fun i -> Obj.field a i == Obj.field b i) 0
        && same_words a b ~first:scannable ~last:(size - 1)
 
-(** Lean's [ShareCommon.Internal.StateFactoryImpl]. Its two fields that are
-    types are erased. Only Lean code creates a state. *)
+(* Lean's [ShareCommon.Internal.StateFactoryImpl]. Its two fields that are types
+   are erased. Only Lean code creates a state. *)
 type factory =
   { make_state : unit -> Obj.t * Obj.t; [@warning "-unused-field"]
     map_find : Obj.t -> Obj.t -> Obj.t option;

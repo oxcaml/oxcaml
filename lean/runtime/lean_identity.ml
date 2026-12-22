@@ -26,49 +26,48 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** Numbers that identify objects.
+(* Numbers that identify objects.
 
-    Lean code takes the address of an object and expects it never to change, for
-    instance when it uses addresses as keys of hash tables. Here the collector
-    moves objects. A minor collection moves the surviving blocks out of the
-    minor heap. A compaction of the major heap moves the blocks in it, and the
-    runtime may decide to compact at the end of a major collection as well as on
-    request. The first time the identity of an object is requested, the object
-    is therefore given a number that is not an address. A table records this
-    number for as long as the object is alive.
+   Lean code takes the address of an object and expects it never to change, for
+   instance when it uses addresses as keys of hash tables. Here the collector
+   moves objects. A minor collection moves the surviving blocks out of the minor
+   heap. A compaction of the major heap moves the blocks in it, and the runtime
+   may decide to compact at the end of a major collection as well as on request.
+   The first time the identity of an object is requested, the object is
+   therefore given a number that is not an address. A table records this number
+   for as long as the object is alive.
 
-    The entries of the table are numbered, and an index finds an entry from the
-    address of its object. An address remains valid only for a limited time: an
-    address in the major heap until the next compaction, and an address in the
-    minor heap until the next minor collection. A compaction begins by emptying
-    the minor heaps. A block that is still in the minor heap therefore shows
-    that nothing has moved since the block was allocated. The index is brought
-    up to date ([settle]) once such a block is found to have left the minor
-    heap.
+   The entries of the table are numbered, and an index finds an entry from the
+   address of its object. An address remains valid only for a limited time: an
+   address in the major heap until the next compaction, and an address in the
+   minor heap until the next minor collection. A compaction begins by emptying
+   the minor heaps. A block that is still in the minor heap therefore shows that
+   nothing has moved since the block was allocated. The index is brought up to
+   date ([settle]) once such a block is found to have left the minor heap.
 
-    A collection can happen at any allocation and, when another domain requests
-    one, at any point in a loop. The results of the index are therefore trusted
-    only as follows. An entry found through the index is compared with the
-    object itself, and an object is taken to have no entry only if nothing has
-    moved since the index was last correct. Bringing the index up to date
-    allocates nothing, so that it cannot itself trigger the next compaction,
-    however often the collector compacts. If other domains cause compactions
-    faster than the index can keep up, the entries are instead searched one by
-    one, which requires no address.
+   A collection can happen at any allocation and, when another domain requests
+   one, at any point in a loop. The results of the index are therefore trusted
+   only as follows. An entry found through the index is compared with the object
+   itself, and an object is taken to have no entry only if nothing has moved
+   since the index was last correct. Bringing the index up to date allocates
+   nothing, so that it cannot itself trigger the next compaction, however often
+   the collector compacts. If other domains cause compactions faster than the
+   index can keep up, the entries are instead searched one by one, which
+   requires no address.
 
-    Costs: an entry takes four words. The first request for an object appends an
-    entry, under a lock. Each domain also records the identities that it has
-    obtained recently (see [cache]), and obtains them again without the lock.
-    Any other request looks up the address in the index, under the lock. After a
-    minor collection, the next such request indexes the entries added since the
-    index was last brought up to date. After a compaction, it indexes every
-    entry again. Entries of dead objects are removed as the table grows. *)
+   Costs: an entry takes four words. The first request for an object appends an
+   entry, under a lock. Each domain also records the identities that it has
+   obtained recently (see [cache]), and obtains them again without the lock. Any
+   other request looks up the address in the index, under the lock. After a
+   minor collection, the next such request indexes the entries added since the
+   index was last brought up to date. After a compaction, it indexes every entry
+   again. Entries of dead objects are removed as the table grows. *)
 
 external pointer_as_int : Obj.t -> int = "%identity"
 
-(** A number derived from the address of [x]. The result of [pointer_as_int] is
-    still the pointer, which is not a valid [int]. Setting its lowest bit makes
-    it one. *)
+(* A number derived from the address of [x]. The result of [pointer_as_int] is
+   still the pointer, which is not a valid [int]. Setting its lowest bit makes
+   it one. *)
 let address_bits x = Sys.opaque_identity (pointer_as_int x) lor 1
 
 external is_old : Obj.t -> bool = "caml_obj_is_shared" [@@noalloc]
@@ -85,8 +84,8 @@ let first_key = 2
 
 let weak_key (keys : Obj.t Weak.t) i = Obj.field (Obj.repr keys) (first_key + i)
 
-(** The blocks for which a table has entries, by entry number. [alive] and
-    [address] are used to bring the index up to date, and must not allocate. *)
+(* The blocks for which a table has entries, by entry number. [alive] and
+   [address] are used to bring the index up to date, and must not allocate. *)
 module type Keys = sig
   type t
 
@@ -94,30 +93,30 @@ module type Keys = sig
 
   val set : t -> int -> Obj.t -> unit
 
-  (** Whether the block of an entry is alive. An entry stays alive for at least
-      as long as something else can reach its block, possibly indefinitely. *)
+  (* Whether the block of an entry is alive. An entry stays alive for at least
+     as long as something else can reach its block, possibly indefinitely. *)
   val alive : t -> int -> bool
 
-  (** [address_bits] of the block of an entry. [alive] must have just found the
-      entry alive, with nothing allocated since. *)
+  (* [address_bits] of the block of an entry. [alive] must have just found the
+     entry alive, with nothing allocated since. *)
   val address : t -> int -> int
 
-  (** Whether an entry is that of the given block. *)
+  (* Whether an entry is that of the given block. *)
   val is : t -> int -> Obj.t -> bool
 
-  (** [transfer src e dst d] copies entry [e] of [src] to entry [d] of [dst],
-      which must be empty. *)
+  (* [transfer src e dst d] copies entry [e] of [src] to entry [d] of [dst],
+     which must be empty. *)
   val transfer : t -> int -> t -> int -> unit
 
-  (** [copy src dst n] copies the first [n] entries of [src] to the same entries
-      of [dst], which must be empty. *)
+  (* [copy src dst n] copies the first [n] entries of [src] to the same entries
+     of [dst], which must be empty. *)
   val copy : t -> t -> int -> unit
 
-  (** Whether entries can die. *)
+  (* Whether entries can die. *)
   val die : bool
 end
 
-(** Keys that the table does not keep alive. *)
+(* Keys that the table does not keep alive. *)
 module Weak_keys : Keys = struct
   (* The keys are in weak arrays of [chunk] keys each. While the collector
      sweeps ephemerons, [Weak.blit] examines every key of both of its arrays,
@@ -190,7 +189,7 @@ module Weak_keys : Keys = struct
            (if empty then "empty" else "not empty"))
 end
 
-(** Keys that the table keeps alive. *)
+(* Keys that the table keeps alive. *)
 module Strong_keys : Keys = struct
   type t = Obj.t array
 
@@ -211,32 +210,32 @@ module Strong_keys : Keys = struct
   let die = false
 end
 
-(** Tables from blocks to values, for one domain at a time. *)
+(* Tables from blocks to values, for one domain at a time. *)
 module Table (Keys : Keys) = struct
   type 'a t =
     { mutable keys : Keys.t;
       mutable values : 'a array;
       no_value : 'a;
-          (** The contents of the entries of [values] that are not in use. *)
+          (* The contents of the entries of [values] that are not in use. *)
       mutable count : int;
       mutable indexed : int;
-          (** The entries below [indexed] are in [index], under the addresses
-              that their blocks had when [compactions_seen] was last read, or
-              later. The other entries are those added since [canary] was
-              allocated, and their blocks may be in a minor heap. *)
+          (* The entries below [indexed] are in [index], under the addresses
+             that their blocks had when [compactions_seen] was last read, or
+             later. The other entries are those added since [canary] was
+             allocated, and their blocks may be in a minor heap. *)
       mutable index : int array;
-          (** An open-addressing hash table, at most half full. Each slot
-              contains an entry number plus one, or zero if the slot is empty.
-              An entry whose block has died may share its address with a later
-              block. *)
+          (* An open-addressing hash table, at most half full. Each slot
+             contains an entry number plus one, or zero if the slot is empty. An
+             entry whose block has died may share its address with a later
+             block. *)
       mutable shift : int;
       recent : (int, int) Hashtbl.t;
-          (** The entries that are not in [index], by the address that their
-              blocks had when [canary] was last seen in the minor heap. *)
+          (* The entries that are not in [index], by the address that their
+             blocks had when [canary] was last seen in the minor heap. *)
       mutable canary : Obj.t;
-          (** A block that was in the minor heap when the addresses in [index]
-              and [recent] were last known to be correct. It stays there until
-              something moves. *)
+          (* A block that was in the minor heap when the addresses in [index]
+             and [recent] were last known to be correct. It stays there until
+             something moves. *)
       mutable compactions_seen : int;
       mutable sweep_at : int
     }
@@ -260,14 +259,14 @@ module Table (Keys : Keys) = struct
 
   let value t e = t.values.(e)
 
-  (** Whether a block may have moved since the addresses were last correct. *)
+  (* Whether a block may have moved since the addresses were last correct. *)
   let moved t = is_old t.canary
 
   let slot t address = ((address lsr 3) * 0x9E3779B97F4A7C1) lsr t.shift
 
   let next_slot t i = (i + 1) land (Array.length t.index - 1)
 
-  (** Files an entry in [index] under the current address of its block. *)
+  (* Files an entry in [index] under the current address of its block. *)
   let file t e =
     if Keys.alive t.keys e
     then (
@@ -281,7 +280,7 @@ module Table (Keys : Keys) = struct
     Array.fill t.index 0 (Array.length t.index) 0;
     t.indexed <- 0
 
-  (** Makes room for one more entry. *)
+  (* Makes room for one more entry. *)
   let reserve t =
     let capacity = Array.length t.values in
     if t.count = capacity
@@ -299,8 +298,8 @@ module Table (Keys : Keys) = struct
         file t e
       done)
 
-  (** Removes the entries of dead blocks, leaving the index empty. Must only be
-      called when [recent] is empty. *)
+  (* Removes the entries of dead blocks, leaving the index empty. Must only be
+     called when [recent] is empty. *)
   let sweep t =
     (* The surviving keys are moved to a new weak array rather than to other
        entries of this one. During a major collection, another domain may be
@@ -321,11 +320,11 @@ module Table (Keys : Keys) = struct
     t.count <- !kept;
     clear_index t
 
-  (** Brings the index up to date after a collection. The blocks of the entries
-      that are not in the index have left the minor heaps, and the blocks of the
-      other entries have moved if there was a compaction. Nothing is allocated
-      once the number of compactions is known, so only a collection requested by
-      another domain can make [moved] true again. *)
+  (* Brings the index up to date after a collection. The blocks of the entries
+     that are not in the index have left the minor heaps, and the blocks of the
+     other entries have moved if there was a compaction. Nothing is allocated
+     once the number of compactions is known, so only a collection requested by
+     another domain can make [moved] true again. *)
   let settle t =
     Hashtbl.reset t.recent;
     if Keys.die && t.count > t.sweep_at
@@ -343,7 +342,7 @@ module Table (Keys : Keys) = struct
       t.indexed <- t.indexed + 1
     done
 
-  (** The entry of [x] according to the index, or a negative number. *)
+  (* The entry of [x] according to the index, or a negative number. *)
   let probe t x =
     let address = address_bits x in
     let i = ref (slot t address) in
@@ -359,8 +358,8 @@ module Table (Keys : Keys) = struct
       | e -> if Keys.is t.keys e x then e else -1
       | exception Not_found -> -1
 
-  (** The entry of [x], or a negative number. The result is correct even if
-      blocks move during the search. *)
+  (* The entry of [x], or a negative number. The result is correct even if
+     blocks move during the search. *)
   let scan t x =
     let found = ref (-1) in
     let e = ref 0 in
@@ -373,10 +372,10 @@ module Table (Keys : Keys) = struct
 
   let absent_unsettled = -2
 
-  (** The entry of [x] if it has one. Otherwise, [absent] if nothing has moved
-      since the index was last correct, and [absent_unsettled] if something has.
-      The index is abandoned after [patience] attempts that were disturbed by a
-      collection. *)
+  (* The entry of [x] if it has one. Otherwise, [absent] if nothing has moved
+     since the index was last correct, and [absent_unsettled] if something has.
+     The index is abandoned after [patience] attempts that were disturbed by a
+     collection. *)
   let rec locate t x patience =
     if moved t
     then
@@ -391,10 +390,10 @@ module Table (Keys : Keys) = struct
       let e = probe t x in
       if e >= 0 || not (moved t) then e else locate t x (patience - 1)
 
-  (** Adds an entry for [x], which must not have one. Must be called after
-      [reserve], with [where] the result of [locate t x]. Even if blocks move in
-      the meantime, the entry is indexed by the next [settle], by which time its
-      block must have left the minor heap. *)
+  (* Adds an entry for [x], which must not have one. Must be called after
+     [reserve], with [where] the result of [locate t x]. Even if blocks move in
+     the meantime, the entry is indexed by the next [settle], by which time its
+     block must have left the minor heap. *)
   let add t x value where =
     let e = t.count in
     Keys.set t.keys e x;
@@ -415,8 +414,8 @@ let table = Weak_table.create 0
 
 let next_id = ref 1
 
-(** The number of times that a request brings the index up to date before it
-    searches the entries one by one instead. *)
+(* The number of times that a request brings the index up to date before it
+   searches the entries one by one instead. *)
 let patience = ref 3
 
 let locked_id x =
@@ -442,20 +441,19 @@ module For_testing = struct
     Fun.protect f ~finally:(fun () -> ignore (exchange saved : int))
 end
 
-(** The identities that a domain has obtained recently. Each domain has a table
-    of its own, which it consults before the shared table and without the lock.
+(* The identities that a domain has obtained recently. Each domain has a table
+   of its own, which it consults before the shared table and without the lock.
 
-    The table is an open-addressing hash table from the address of an object to
-    its identity. A slot whose identity is zero has not been used since the
-    table was created, and a slot in use is never written again. The table is
-    replaced by an empty one when half of its slots are in use.
+   The table is an open-addressing hash table from the address of an object to
+   its identity. A slot whose identity is zero has not been used since the table
+   was created, and a slot in use is never written again. The table is replaced
+   by an empty one when half of its slots are in use.
 
-    The keys are weak. The collector updates a key when its object moves and
-    clears the key when its object dies. A key that is physically equal to an
-    object is therefore that object, whatever has moved since the key was
-    stored. An object that has moved is not found under its new address. Its
-    identity is then read from the shared table, and the object is entered
-    again. *)
+   The keys are weak. The collector updates a key when its object moves and
+   clears the key when its object dies. A key that is physically equal to an
+   object is therefore that object, whatever has moved since the key was stored.
+   An object that has moved is not found under its new address. Its identity is
+   then read from the shared table, and the object is entered again. *)
 type cache =
   { mutable keys : Obj.t Weak.t;
     mutable ids : int array;
@@ -477,18 +475,18 @@ let cache_slot x =
 
 let next_cache_slot i = (i + 1) land ((1 lsl cache_bits) - 1)
 
-(** The identity of [x] if a search from slot [i] finds it, and zero otherwise.
-*)
+(* The identity of [x] if a search from slot [i] finds it, and zero
+   otherwise. *)
 let rec cached keys ids x i =
   let id = Array.unsafe_get ids i in
   if id = 0 || weak_key keys i == x
   then id
   else cached keys ids x (next_cache_slot i)
 
-(** Enters [x], which has the identity [id]. The key is stored before the
-    identity, so that a slot never contains the identity of another key. If [x]
-    moves after its slot has been computed, the entry is never found, which is
-    harmless. *)
+(* Enters [x], which has the identity [id]. The key is stored before the
+   identity, so that a slot never contains the identity of another key. If [x]
+   moves after its slot has been computed, the entry is never found, which is
+   harmless. *)
 let remember cache x id =
   if 2 * cache.used >= Array.length cache.ids
   then (
@@ -527,7 +525,7 @@ module Map = struct
 
   type 'a t =
     { table : 'a option Strong_table.t;
-      patience : int  (** The value of [patience] when the table was created. *)
+      patience : int (* The value of [patience] when the table was created. *)
     }
 
   let create () =

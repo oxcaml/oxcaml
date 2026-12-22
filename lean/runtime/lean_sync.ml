@@ -26,38 +26,37 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** Lean's locks and condition variables: [Std.BaseMutex],
-    [Std.BaseRecursiveMutex], [Std.BaseSharedMutex] and [Std.Condvar].
+(* Lean's locks and condition variables: [Std.BaseMutex],
+   [Std.BaseRecursiveMutex], [Std.BaseSharedMutex] and [Std.Condvar].
 
-    Lean's runtime uses the locks of the C++ library, which block the calling
-    thread and belong to it. Neither property suits the tasks of [Lean_task]. A
-    task of the pool may run in a fiber, and may then continue in another domain
-    after each wait. A worker blocked in the operating system could not run the
-    task that holds the lock, if that task is waiting for its turn in the pool.
+   Lean's runtime uses the locks of the C++ library, which block the calling
+   thread and belong to it. Neither property suits the tasks of [Lean_task]. A
+   task of the pool may run in a fiber, and may then continue in another domain
+   after each wait. A worker blocked in the operating system could not run the
+   task that holds the lock, if that task is waiting for its turn in the pool.
 
-    A lock is therefore an atomic field that contains its holders and the queue
-    of the requests that wait for it. A request that cannot be granted waits for
-    a promise of its own ([Lean_task.get]), so the pool treats it like any other
-    waiting task. [unlock] grants the lock to the requests at the head of the
-    queue and resolves their promises. The lock is never free while a request is
-    queued, and a request never overtakes an earlier one.
+   A lock is therefore an atomic field that contains its holders and the queue
+   of the requests that wait for it. A request that cannot be granted waits for
+   a promise of its own ([Lean_task.get]), so the pool treats it like any other
+   waiting task. [unlock] grants the lock to the requests at the head of the
+   queue and resolves their promises. The lock is never free while a request is
+   queued, and a request never overtakes an earlier one.
 
-    The state of a lock is immutable and is replaced as a whole, so a state that
-    has been read is still current if and only if the field still contains it.
-    Many tasks may wait for one lock, since a waiting task does not occupy a
-    worker. The cost of an operation on a lock, and of sharing a value that
-    refers to the lock, must therefore not depend on their number (see [queue]
-    and [cell]). *)
+   The state of a lock is immutable and is replaced as a whole, so a state that
+   has been read is still current if and only if the field still contains it.
+   Many tasks may wait for one lock, since a waiting task does not occupy a
+   worker. The cost of an operation on a lock, and of sharing a value that
+   refers to the lock, must therefore not depend on their number (see [queue]
+   and [cell]). *)
 
-(** Identifies the stack on which the calling code runs: the stack of its fiber,
-    or of its thread if it does not run in a fiber. A recursive lock belongs to
-    a stack, as it belongs to a thread in Lean. A task keeps its stack when it
-    continues in another domain. The synchronous tasks that it starts run on its
-    stack, as they run on its thread in Lean. A task that [Lean_task] runs on
-    the stack of the code that waits for it is not distinguished from that code,
-    whereas Lean runs such a task on another thread. *)
-external current_stack : unit -> int = "lean_current_stack"
-[@@noalloc]
+(* Identifies the stack on which the calling code runs: the stack of its fiber,
+   or of its thread if it does not run in a fiber. A recursive lock belongs to a
+   stack, as it belongs to a thread in Lean. A task keeps its stack when it
+   continues in another domain. The synchronous tasks that it starts run on its
+   stack, as they run on its thread in Lean. A task that [Lean_task] runs on the
+   stack of the code that waits for it is not distinguished from that code,
+   whereas Lean runs such a task on another thread. *)
+external current_stack : unit -> int = "lean_current_stack" [@@noalloc]
 
 type mode =
   | Exclusive
@@ -66,11 +65,11 @@ type mode =
 
 type request =
   | Read
+  (* With the stack of the requester, or [no_stack] if the lock is not to be
+     granted again to its holder. *)
   | Write of int
-      (** With the stack of the requester, or [no_stack] if the lock is not to
-          be granted again to its holder. *)
 
-(** Differs from every result of [current_stack]. *)
+(* Differs from every result of [current_stack]. *)
 let no_stack = -1
 
 let request = function
@@ -83,23 +82,23 @@ type holders =
   | Readers of int
   | Writer of
       { stack : int;
-        depth : int  (** How many times the holder has locked the lock. *)
+        depth : int (* How many times the holder has locked the lock. *)
       }
 
 type waiter =
   { request : request;
     granted : unit Lean_task.promise
-        (** Resolved once the lock is held on behalf of [request]. *)
+        (* Resolved once the lock is held on behalf of [request]. *)
   }
 
-(** An immutable queue. Adding an element allocates the same amount of memory
-    however long the queue is, and each element is moved from [back] to [front]
-    once. *)
+(* An immutable queue. Adding an element allocates the same amount of memory
+   however long the queue is, and each element is moved from [back] to [front]
+   once. *)
 type 'a queue =
   { front : 'a list;
-        (** The oldest elements, the oldest first. Empty only if the queue is
-            empty. *)
-    back : 'a list  (** The other elements, the newest first. *)
+        (* The oldest elements, the oldest first. Empty only if the queue is
+           empty. *)
+    back : 'a list (* The other elements, the newest first. *)
   }
 
 let empty = { front = []; back = [] }
@@ -109,7 +108,7 @@ let add queue element =
   | [] -> { front = [element]; back = [] }
   | _ :: _ -> { queue with back = element :: queue.back }
 
-(** The queue without its oldest element. *)
+(* The queue without its oldest element. *)
 let rest queue =
   match queue.front with
   | [] | [_] -> { front = List.rev queue.back; back = [] }
@@ -118,14 +117,14 @@ let rest queue =
 type state =
   { holders : holders;
     waiting : waiter queue
-        (** If [holders] is [Free], the queue is empty. If it is [Readers], the
-            queue is empty or its oldest request is a [Write]. *)
+        (* If [holders] is [Free], the queue is empty. If it is [Readers], the
+           queue is empty or its oldest request is a [Write]. *)
   }
 
-(** The field of a lock or of a condition variable, in a block of its own. The
-    field is read and updated atomically. The block is only reachable from the
-    lock or the condition variable, which neither [Lean_copy] nor
-    [Lean_share_common] enters (see [Lean_mark.external_object]). *)
+(* The field of a lock or of a condition variable, in a block of its own. The
+   field is read and updated atomically. The block is only reachable from the
+   lock or the condition variable, which neither [Lean_copy] nor
+   [Lean_share_common] enters (see [Lean_mark.external_object]). *)
 type 'a cell = { mutable contents : 'a [@atomic] }
 
 let cell contents = { contents }
@@ -134,7 +133,7 @@ type t = { state : state cell }
 
 type condition =
   { sleeping : unit Lean_task.promise queue cell
-        (** The promises of the waiting tasks. *)
+        (* The promises of the waiting tasks. *)
   }
 
 let create () =
@@ -142,15 +141,15 @@ let create () =
 
 let condition () = Lean_mark.external_object { sleeping = cell empty }
 
-(** Waits until the promise is resolved. The promise stays reachable from this
-    frame during the wait, so [Lean_task] never treats it as dropped. *)
+(* Waits until the promise is resolved. The promise stays reachable from this
+   frame during the wait, so [Lean_task] never treats it as dropped. *)
 let wait_for (promise : unit Lean_task.promise) =
   ignore (Lean_task.get (Lean_task.promise_result promise) : unit option);
   ignore (Sys.opaque_identity promise : unit Lean_task.promise)
 
 let wake (promise : unit Lean_task.promise) = Lean_task.resolve promise ()
 
-(** The holders once [request] is granted, if it can be granted immediately. *)
+(* The holders once [request] is granted, if it can be granted immediately. *)
 let granted state request =
   match state.holders, request, state.waiting.front with
   | Free, Read, [] -> Some (Readers 1)
@@ -160,8 +159,8 @@ let granted state request =
     Some (Writer { held with depth = held.depth + 1 })
   | (Free | Readers _ | Writer _), (Read | Write _), _ -> None
 
-(** Grants the lock to the requests at the head of [waiting] that can hold it
-    together with [holders]. Returns the new state and the waiters to wake. *)
+(* Grants the lock to the requests at the head of [waiting] that can hold it
+   together with [holders]. Returns the new state and the waiters to wake. *)
 let rec admit holders waiting woken =
   match holders, waiting.front with
   | Free, ({ request = Read; _ } as waiter) :: _ ->
@@ -217,8 +216,8 @@ let try_lock t mode =
   if acquired then Lean_task.hold ();
   acquired
 
-(** Unlocking a lock that is not held is undefined in Lean, and does nothing
-    here. *)
+(* Unlocking a lock that is not held is undefined in Lean, and does nothing
+   here. *)
 let rec unlock t =
   let state = Atomic.Loc.get [%atomic.loc t.state.contents] in
   let holders =
@@ -244,8 +243,8 @@ let rec sleep condition promise =
          sleeping (add sleeping promise))
   then sleep condition promise
 
-(** The promise is queued before the lock is released. A notification sent by
-    code that has locked the lock after this point therefore finds it. *)
+(* The promise is queued before the lock is released. A notification sent by
+   code that has locked the lock after this point therefore finds it. *)
 let wait condition t =
   let promise = Lean_task.new_promise () in
   sleep condition promise;

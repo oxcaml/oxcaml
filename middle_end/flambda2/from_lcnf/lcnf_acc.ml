@@ -34,12 +34,12 @@ type t =
     erased_ids : Lcnf_globals.function_identifiers;
     mutable erased_used : bool;
     mutable strings : Symbol.t String_map.t;
-        (** The symbols of the string literals, by contents. *)
+        (* The symbols of the string literals, by contents. *)
     mutable string_count : int;
     mutable code_ids : Code_id.Set.t;
     mutable runtime_used : bool;
     mutable unsupported : (Location.t option * string) list;
-        (** Most recent first, without duplicate reasons. *)
+        (* Most recent first, without duplicate reasons. *)
     mutable unsupported_set : String_set.t
   }
 

@@ -245,8 +245,8 @@ let lean_sarray_dec_eq a b =
 
 let[@inline] bytes_in_bounds b pos ~len = pos <= byte_size b - len
 
-(** The valid positions for [len] bytes in [b] are those below
-    [byte_size b - len + 1]. *)
+(* The valid positions for [len] bytes in [b] are those below
+   [byte_size b - len + 1]. *)
 let[@inline never] bytes_out_of_bounds b pos ~len =
   out_of_bounds pos ~size:(max 0 (byte_size b - len + 1))
 
@@ -265,8 +265,8 @@ let lean_byte_array_uget_uint64_le b i =
   if not (bytes_in_bounds b pos ~len:8) then bytes_out_of_bounds b pos ~len:8;
   unbox_int64 (Bytes.get_int64_le (Byte_array.sub b ~pos ~len:8) 0)
 
-(** [b] with the [len] bytes from [i] replaced by those that [write] stores in a
-    buffer. *)
+(* [b] with the [len] bytes from [i] replaced by those that [write] stores in a
+   buffer. *)
 let[@inline] bytes_overwrite b i ~len write =
   let pos = usize_to_int i in
   if not (bytes_in_bounds b pos ~len)
@@ -350,7 +350,7 @@ let lean_float_array_set a i x =
 
 let lean_float_array_push a x = Float_array.push a (box_float x)
 
-(** The size of a [ByteArray] or of a [FloatArray]. *)
+(* The size of a [ByteArray] or of a [FloatArray]. *)
 let lean_sarray_size (a : (_, _) Lean_sarray.t) =
   nativeint_u_of_int (Lean_sarray.size a)
 
@@ -367,10 +367,10 @@ type byte_slice =
     stop : nat
   }
 
-(** The positions in [bytes] of the first byte of a slice and of the byte after
-    its last byte. As in [ByteSlice.toByteArray], a position past the end of
-    [bytes] is taken to be the end, and a slice that stops before it starts is
-    empty. *)
+(* The positions in [bytes] of the first byte of a slice and of the byte after
+   its last byte. As in [ByteSlice.toByteArray], a position past the end of
+   [bytes] is taken to be the end, and a slice that stops before it starts is
+   empty. *)
 let byte_slice_bounds { bytes; start; stop } =
   let size = byte_size bytes in
   let start = min (index start) size in
@@ -396,9 +396,9 @@ external bytes_of_inet_addr : Unix.inet_addr -> string = "%identity"
 
 external inet_addr_of_bytes : string -> Unix.inet_addr = "%identity"
 
-(** The bytes of the address that [s] denotes, if there are [length] of them.
-    [Unix] accepts an address of either version and rejects a string that
-    contains a NUL, as Lean does. *)
+(* The bytes of the address that [s] denotes, if there are [length] of them.
+   [Unix] accepts an address of either version and rejects a string that
+   contains a NUL, as Lean does. *)
 let parse_address s ~length =
   match bytes_of_inet_addr (Unix.inet_addr_of_string s) with
   | bytes when String.length bytes = length -> Some bytes

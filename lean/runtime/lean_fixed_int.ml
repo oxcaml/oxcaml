@@ -655,8 +655,8 @@ let mul_hi a b =
        (Int64.shift_right_logical p10 32)
        (Int64.shift_right_logical mid 32))
 
-(** The quotient and remainder of [hi * 2^64 + lo] divided by [d], which must
-    not be zero. The quotient is wrapped to 64 bits. *)
+(* The quotient and remainder of [hi * 2^64 + lo] divided by [d], which must
+   not be zero. The quotient is wrapped to 64 bits. *)
 let div_rem_wide hi lo d =
   let hi = ref (Int64.unsigned_rem hi d) and lo = ref lo in
   for _ = 1 to 64 do

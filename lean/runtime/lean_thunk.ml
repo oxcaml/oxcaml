@@ -25,11 +25,11 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(** Lean's thunks.
+(* Lean's thunks.
 
-    The closure of a thunk is run by the first domain to claim the thunk, and is
-    not run again once it has returned a value. As in Lean's runtime, any other
-    domain that needs the value while the closure is running waits for it. *)
+   The closure of a thunk is run by the first domain to claim the thunk, and is
+   not run again once it has returned a value. As in Lean's runtime, any other
+   domain that needs the value while the closure is running waits for it. *)
 
 type 'a state =
   | Delayed of (unit -> 'a)
@@ -38,7 +38,7 @@ type 'a state =
 
 type 'a t =
   { mark : Lean_mark.t; [@warning "-unused-field"]
-        (** The first field, where [Lean_block.classify] looks for the mark. *)
+        (* The first field, where [Lean_block.classify] looks for the mark. *)
     mutable state : 'a state [@atomic]
   }
 
@@ -46,8 +46,8 @@ let make f = { mark = Lean_mark.thunk; state = Delayed f }
 
 let pure value = { mark = Lean_mark.thunk; state = Value value }
 
-(** Runs the closure [f] of [t], whose state was [delayed] and which the caller
-    has claimed. *)
+(* Runs the closure [f] of [t], whose state was [delayed] and which the caller
+   has claimed. *)
 let run t f delayed =
   Lean_task.hold ();
   match f () with

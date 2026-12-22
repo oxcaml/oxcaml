@@ -115,8 +115,8 @@ let decl_debuginfo_in compilation_unit (decl : Lcnf.decl) =
     in
     Debuginfo.from_location (S.of_location ~scopes loc)
 
-(** The identifiers of the function that the unit defines for a declaration. The
-    function that computes a closed term has one parameter. *)
+(* The identifiers of the function that the unit defines for a declaration. The
+   function that computes a closed term has one parameter. *)
 let function_identifiers compilation_unit (decl : Lcnf.decl) =
   let name = Lcnf_names.mangle decl.name in
   let num_complex_params = max 1 (List.length decl.params) in
@@ -131,8 +131,8 @@ let function_identifiers compilation_unit (decl : Lcnf.decl) =
     closure_symbol = Lcnf_names.closure_symbol compilation_unit decl.name
   }
 
-(** The values bound by code that only binds values and then returns one of
-    them, and the variable returned. *)
+(* The values bound by code that only binds values and then returns one of them,
+   and the variable returned. *)
 let rec straight_line (c : Lcnf.code) values =
   match c with
   | Let (binder, value, k) -> straight_line k ((binder.var, value) :: values)
@@ -151,9 +151,9 @@ type closed_term =
   | Recomputed
   | Computed
 
-(** How a closed term is compiled. [decls] contains the declarations of the
-    file, and [globals] the globals of the declarations that precede the closed
-    term. *)
+(* How a closed term is compiled. [decls] contains the declarations of the file,
+   and [globals] the globals of the declarations that precede the closed
+   term. *)
 let closed_term ~runtime ~decls ~globals (c : Lcnf.code) =
   let is_function name =
     match (Name.Map.find_opt name decls : Lcnf.decl option) with
@@ -303,7 +303,7 @@ let make_global compilation_unit ~runtime ~imported_unit ~stub_missing_externs
      ^ "; only external functions are supported")
   | _, Extern_unsupported reason -> Unsupported_global reason
 
-(** The globals, and the number of them that are [Lazy_constant]. *)
+(* The globals, and the number of them that are [Lazy_constant]. *)
 let make_globals compilation_unit ~runtime ~imported_unit ~stub_missing_externs
     ~library_unit ~components (program : Lcnf.t) =
   let missing =

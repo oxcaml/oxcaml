@@ -26,9 +26,9 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** Lean scalar arrays: [ByteArray] and [FloatArray]. They are persistent
-    vectors (see [lean_vector.ml]) whose leaves are, respectively, byte
-    sequences of up to 256 bytes and arrays of up to 32 unboxed floats. *)
+(* Lean scalar arrays: [ByteArray] and [FloatArray]. They are persistent
+   vectors (see [lean_vector.ml]) whose leaves are, respectively, byte
+   sequences of up to 256 bytes and arrays of up to 32 unboxed floats. *)
 
 type ('buffer, 'element) t = 'buffer Lean_vector.t
 

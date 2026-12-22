@@ -25,12 +25,12 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(** The kinds and the layout of the blocks that a Lean value can reach.
+(* The kinds and the layout of the blocks that a Lean value can reach.
 
-    Lean records the kind of an object in its header. Here the kind of a block
-    is determined from its tag and, for an object of the runtime or an array,
-    from its mark (see [Lean_mark]). The tags of constructors are below
-    [Obj.forcing_tag], the lowest of the tags that OxCaml reserves. *)
+   Lean records the kind of an object in its header. Here the kind of a block is
+   determined from its tag and, for an object of the runtime or an array, from
+   its mark (see [Lean_mark]). The tags of constructors are below
+   [Obj.forcing_tag], the lowest of the tags that OxCaml reserves. *)
 
 type kind =
   | Array
@@ -78,15 +78,15 @@ let number_bits number =
   then Nativeint.logand bits 0xFFFF_FFFFn
   else bits
 
-(** The mark of [block], whose tag is 0 and whose scannable prefix has
-    [scannable] fields. The result is [Lean_mark.nothing] if the block has no
-    mark. *)
+(* The mark of [block], whose tag is 0 and whose scannable prefix has
+   [scannable] fields. The result is [Lean_mark.nothing] if the block has no
+   mark. *)
 let mark block ~scannable =
   if scannable = 0 || scannable > Lean_mark.max_fields
   then Lean_mark.nothing
   else Lean_mark.find (Obj.field block 0)
 
-(** Whether a value is a task that has not finished. *)
+(* Whether a value is a task that has not finished. *)
 let is_unfinished_task value =
   Obj.is_block value
   && Obj.tag value = 0

@@ -38,7 +38,7 @@ let mix_hash h k =
   let k = Int64.logxor k m in
   Int64.mul (Int64.logxor h k) m
 
-(** Lean's [mixHash32], on numbers below [2^32]. *)
+(* Lean's [mixHash32], on numbers below [2^32]. *)
 let mix_hash32 h k =
   let k = k * 0xcc9e_2d51 land 0xffff_ffff in
   let k = k lxor (k lsr 15) in
@@ -48,9 +48,9 @@ let mix_hash32 h k =
   let h = rotated land 0xffff_ffff in
   ((h * 5) + 0xe654_6b64) land 0xffff_ffff
 
-(** MurmurHash64A, as in Lean's runtime. The seed and the hash are unboxed
-    because this function is not inlined, and would otherwise allocate a box for
-    the hash of every string. *)
+(* MurmurHash64A, as in Lean's runtime. The seed and the hash are unboxed
+   because this function is not inlined, and would otherwise allocate a box for
+   the hash of every string. *)
 let murmur_hash (s : string) ~pos ~len (seed : int64_u) : int64_u =
   if pos < 0 || len < 0 || pos > String.length s - len
   then

@@ -26,8 +26,8 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** Lean arrays: persistent vectors (see [lean_vector.ml]) whose leaves are
-    blocks of up to 32 values. *)
+(* Lean arrays: persistent vectors (see [lean_vector.ml]) whose leaves are
+   blocks of up to 32 values. *)
 
 (* The leaves are treated as arrays of a type that is declared not to be
    [float], so that reading or writing a field does not first check whether the

@@ -55,9 +55,9 @@ let unresolved = Atomic.make 0
 let promises : registration Lean_collect.registry =
   Lean_collect.registry ~min_sweep:1000
 
-(** Removes the resolved promises from [promises], and moves those that have
-    been found unreachable to [dropped]. Returns the number of unreachable
-    promises found. *)
+(* Removes the resolved promises from [promises], and moves those that have
+   been found unreachable to [dropped]. Returns the number of unreachable
+   promises found. *)
 let sweep_promises () =
   let found = ref 0 in
   Lean_collect.sweep promises (fun registration ~reachable ->
@@ -78,15 +78,15 @@ let register (promise : Obj.t) registration =
   if Lean_collect.register promises ~owner:promise registration
   then ignore (sweep_promises () : int)
 
-(** How long after the last collection the next collection for dropped promises
-    is due ([collect_for_promises]), for the whole program. *)
+(* How long after the last collection the next collection for dropped promises
+   is due ([collect_for_promises]), for the whole program. *)
 let promise_wait = Atomic.make Lean_backoff.first_wait
 
 let restart_waits () = Atomic.set promise_wait Lean_backoff.first_wait
 
-(** What the scheduler does after a collection. The promises that the collection
-    found unreachable are moved to [dropped]. The sleeping domains are woken, so
-    that they run the finalisers that the collection has left for them. *)
+(* What the scheduler does after a collection. The promises that the collection
+   found unreachable are moved to [dropped]. The sleeping domains are woken, so
+   that they run the finalisers that the collection has left for them. *)
 let collected () =
   if sweep_promises () > 0 then restart_waits ();
   Lean_task_sleep.collected ()
