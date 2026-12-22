@@ -863,8 +863,10 @@ OxCaml must find the `.cmx` file that the last compilation of that module
 wrote, and must not find a `.cmi` file of another compilation, in the
 current directory or in a directory that `-I` names first. The
 compilation fails otherwise. For a unit of Lean's libraries, such a
-`.cmi` file is rejected only at the link, by OxCaml's own check of
-interfaces.
+`.cmi` file is not checked at the compilation. A link that includes the
+archive of the library rejects it, by OxCaml's own check of interfaces. A
+link of archives of the user alone does not include it, and accepts the
+file.
 
 If a compiled file of a unit of Lean's libraries is missing from the
 directory, the driver compiles that unit again, with the units of the

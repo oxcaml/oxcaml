@@ -238,9 +238,9 @@ compilations of the others that the command reads. The driver compares
 the files with the digests of `U.lean-deps`, and rejects a `U.lean-deps`
 file that an earlier version of the compiler wrote. It does not check the
 units of `L`: if a directory of `-I` has a `.cmi` file with the name of
-one, OxCaml reads that file, and its own check of interfaces then rejects
-the link. A link applies the same rule to the `.cmx` files that it is
-given (see "Linking").
+one, OxCaml reads that file. Its own check of interfaces then rejects a
+link that includes the archive of `L`, and no other link. A link applies
+the same rule to the `.cmx` files that it is given (see "Linking").
 
 ### With directories
 
