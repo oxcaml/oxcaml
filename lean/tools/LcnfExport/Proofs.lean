@@ -61,9 +61,9 @@ program that it uses, is one of these:
   Lean's elaborator assigns that safety only where it elaborates a
   recursive function, to a definition with that name and the body of the
   function.
-- A declaration with a definition and the attribute `[init f]`. The program
-  computes the constant with `f` when it starts, so a theorem about the
-  definition can be false of the program.
+- A declaration with a definition and the attribute `[init f]` or
+  `[builtin_init f]`. The program computes the constant with `f` when it
+  starts, so a theorem about the definition can be false of the program.
 
 A proof in an unsafe declaration is not examined, apart from its axioms.
 Lean accepts `unsafe def forged : A = B := forged` for every `A` and `B`,
@@ -237,7 +237,8 @@ inductive Unproved where
   for the code of a recursive function of another group. -/
   | unfolds (user c : Name)
   /-- The declaration `user` has a definition, and the program computes it
-  with the action `action`. -/
+  with the action `action`, which `[init action]` or `[builtin_init action]`
+  names. -/
   | initialised (user action : Name)
   /-- The declaration `c` has the name that is reserved for the definition
   that Lean makes for the code of a recursive function `f`, and is not that
@@ -282,12 +283,12 @@ def Unproved.inWords (root : Name) (subject : String) :
     let through :=
       if user == root then m!"{subject} has"
       else m!"{subject} depends on {.ofConstName user}, which has"
-    m!"{through} a definition and the attribute [init \
-      {.ofConstName action}]. The program computes the constant with \
-      {.ofConstName action} when it starts, so the constant need not \
-      have the value of its definition, and a theorem about the \
-      definition can be false of the program. Declare the constant with \
-      `initialize`, or as an opaque constant."
+    m!"{through} a definition and the initialiser {.ofConstName action}. \
+      The program computes the constant with {.ofConstName action} when \
+      it starts, so the constant need not have the value of its \
+      definition, and a theorem about the definition can be false of the \
+      program. Declare the constant with `initialize`, or as an opaque \
+      constant."
   | .reserved c f =>
     let through :=
       if c == root then m!"{subject} has"

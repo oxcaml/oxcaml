@@ -335,21 +335,29 @@ constant repaint does not name.
   >   proofloopuse.log
   depends on repaint._unsafe_rec, which uses `sorry`
 
-The program computes a constant with the attribute [init f] by running f
-when it starts. If the constant also has a definition, a theorem about the
-definition can be false of the program, so the constant is rejected. Here the
-definition is 3, the program computes 5, and a branch that the theorem
-excludes runs. The initialize command declares an opaque constant, of which
-no theorem states the value: the module of the genuine proofs uses one.
+The program computes a constant with the attribute [init f] or
+[builtin_init f] by running f when it starts. If the constant also has a
+definition, a theorem about the definition can be false of the program, so
+the constant is rejected. Here the definition is 3, the program computes 5,
+and a branch that the theorem excludes runs. The message names the
+initialiser and not the attribute. The initialize command declares an
+opaque constant, of which no theorem states the value: the module of the
+genuine proofs uses one.
 
-  $ check 'depends on k, which has a definition and the attribute' <<END
+  $ check 'on k, which has a definition and the initialiser five.' <<END
   > def five : IO Nat := pure 5; @[init five] def k : Nat := 3; \
+  > theorem k3 : k = 3 := rfl; def g (x : Shapes) : Paints := \
+  > match Nat.decEq k 3 with | isTrue _ => .cons .red .nil \
+  > | isFalse h => first (absurd k3 h) (x, 0)
+  > def five : IO Nat := pure 5; @[builtin_init five] def k : Nat := 3; \
   > theorem k3 : k = 3 := rfl; def g (x : Shapes) : Paints := \
   > match Nat.decEq k 3 with | isTrue _ => .cons .red .nil \
   > | isFalse h => first (absurd k3 h) (x, 0)
   > END
   exit 2
-  depends on k, which has a definition and the attribute
+  on k, which has a definition and the initialiser five.
+  exit 2
+  on k, which has a definition and the initialiser five.
   $ initform=$module
   $ grep -o -F 'Declare the constant with `initialize`' \
   >   proofform$initform.log
