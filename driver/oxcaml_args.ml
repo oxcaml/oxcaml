@@ -3021,6 +3021,16 @@ module Extra_params = struct
     | "reorder-blocks-random" ->
         set_int_option' Oxcaml_flags.reorder_blocks_random
     | "align-loops" -> set' Oxcaml_flags.align_loops
+    (* The other options of Lean are not accepted here. They select what a
+       command does, or are checked against the rest of the command line before
+       the settings that follow the [_] of OCAMLPARAM are read. *)
+    | "lean" ->
+        Oxcaml_flags.Lean.executable := v;
+        true
+    | "lean-root" ->
+        Oxcaml_flags.Lean.root := Some v;
+        true
+    | "lean-allow-unsafe-casts" -> set' Oxcaml_flags.Lean.allow_unsafe_casts
     | "lean-stub-missing-externs" -> set' Oxcaml_flags.Lean.stub_missing_externs
     | "module-entry-functions-section" ->
         set' Oxcaml_flags.module_entry_functions_section

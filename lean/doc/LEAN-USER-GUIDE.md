@@ -738,6 +738,13 @@ line with imported modules first, as for OxCaml files.
 | `-lean-version` | print the name of the Lean toolchain that the compiler needs, and do nothing else |
 | `-lean-allow-unsafe-casts` | accept a cast between two types that OxCaml does not represent in the same way, or cannot compare |
 
+`OCAMLPARAM` accepts four of these options, without the initial dash:
+`lean=<command>`, `lean-root=<dir>`, `lean-allow-unsafe-casts=1` and
+`lean-stub-missing-externs=1`. A setting before the `_` can be overridden
+on the command line. A setting after it overrides the command line, but is
+read only when a file is compiled or a program is linked: `-lean-deps`,
+`-lean-make-library` and `-lean-export-library` do not see it.
+
 Given `-lean-root . Render/Vec3.lean`, the file is the module
 `Render.Vec3`. The default root is the directory of the file.
 
