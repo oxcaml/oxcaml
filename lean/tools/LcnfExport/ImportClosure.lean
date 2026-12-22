@@ -155,6 +155,43 @@ def checkLoadedFrom (m : Name) (olean : System.FilePath) : CoreM Unit := do
       The export would be that of another compilation of the module. Remove \
       {found}, or remove its directory from the directories of -I."
 
+/-- The units that have a record of the driver in `dir`, each with a
+lower-case first letter. The record of a unit is `UNIT.lean-user`, or that
+name with a lower-case first letter. The driver writes it when the
+compilation of the module of the unit starts, and completes it when the
+compilation ends. A directory that has the record of a unit is therefore one
+into which the driver has compiled the module, or has started to. -/
+def recordedUnits (dir : System.FilePath) : IO (Std.HashSet String) := do
+  let entries ← try dir.readDir catch _ => pure #[]
+  let mut units : Std.HashSet String := {}
+  for entry in entries do
+    let file := System.FilePath.mk entry.fileName
+    if file.extension == some "lean-user" then
+      if let some unit := file.fileStem then
+        units := units.insert unit.decapitalize
+  return units
+
+/-- Whether `path` is a symbolic link to a file that does not exist. -/
+def isDanglingLink (path : System.FilePath) : IO Bool := do
+  let isLink ←
+    try (·.type == .symlink) <$> path.symlinkMetadata catch _ => pure false
+  return isLink && !(← path.pathExists)
+
+/-- Fails because Lean did not find the module `d`, which `m` imports, in
+`dir`, although `evidence` shows that the driver has compiled a module of
+that name into `dir`, or has started to. `olean` is the file that Lean found.
+The module that Lean loaded is then another module than the last complete
+compilation of the user's module: a module of the same name in a directory
+that Lean searches later, such as a module of the toolchain. -/
+def loadedElsewhereError (m d : Name) (olean : Option System.FilePath)
+    (dir evidence : System.FilePath) : CoreM α :=
+  throwError "module {m} imports the module {d}, which Lean found at \
+    {olean.getD ""} and not in {dir}, although {evidence} shows that \
+    ocamlopt has compiled a module of that name there, or has started to. \
+    The last compilation of that module did not finish, or its files were \
+    removed. Compile it again. If the module is no longer compiled there, \
+    remove {evidence}."
+
 /-- Exports one module into `out`, with `UNIT.lean-deps` beside it,
 regardless of what is already on disk. `olean` is the file of the module that
 the caller compiled, from which Lean must have loaded the module (see
@@ -164,7 +201,9 @@ run time or needs must already have been exported, as shown by its
 one of these directories, otherwise Lean and OxCaml could each use a
 different copy. The imports are checked as named in the header, since a use
 that is optimised away leaves no trace in the set of modules that the module
-needs. -/
+needs. Fails also if Lean loaded a module from another place than the first
+of `known` in which the driver has compiled it, or has started to (see
+`loadedElsewhereError`). -/
 def exportOnly (out olean library : System.FilePath)
     (known : List System.FilePath) (m : Name) : ExportM Unit := do
   checkUnitName m
@@ -227,13 +266,41 @@ def exportOnly (out olean library : System.FilePath)
   -- such a module that the module uses, in which case `used` does not name
   -- it. The driver checks the files of these modules too. Two of them must
   -- not have the same unit, as for the modules checked above.
+  let records ← known.mapM fun dir => (recordedUnits dir : ExportM _)
   let mut loaded : Array Name := #[]
   for d in env.header.moduleNames do
     if d == m then continue
     let olean ← try some <$> findOLean d catch _ => pure none
-    let isUsers := olean.any fun olean =>
-      known.any fun dir => modToFilePath dir d "olean" == olean
-    if isUsers then
+    -- The position in `known` of the directory in which Lean found `d`.
+    let found := known.findIdx? fun dir =>
+      some (modToFilePath dir d "olean") == olean
+    -- Lean searched the directories of `known` in their order, and all of
+    -- them before any other place. A directory that it searched before it
+    -- found `d` must not show a compilation of `d` by the driver: the record
+    -- of the unit or, where the directory is one of links to the files that
+    -- manifests list, a link to an `.olean` file that does not exist. Lean
+    -- only skips such a link for a module whose name has one component. The
+    -- modules of the exporter are taken from the library, whatever these
+    -- directories contain.
+    unless d.getRoot == `LcnfInterface || d.getRoot == `LcnfExport do
+      let unit := unitName d
+      let before := (known.zip records).take (found.getD known.length)
+      for (dir, recorded) in before do
+        if recorded.contains unit.decapitalize then
+          let upper := dir / s!"{unit}.lean-user"
+          let record :=
+            if ← upper.pathExists then upper
+            else dir / s!"{unit.decapitalize}.lean-user"
+          loadedElsewhereError m d olean dir record
+        let link := modToFilePath dir d "olean"
+        if d.getPrefix.isAnonymous && (← isDanglingLink link) then
+          throwError "module {m} imports the module {d}, which Lean found at \
+            {olean.getD ""}, although {link} is a symbolic link to a file \
+            that does not exist, in a directory that Lean searched first. If \
+            the command has manifests, a manifest lists that file as the \
+            .olean file of the module: compile the module first, or remove \
+            the entry."
+    if found.isSome then
       let unit := unitName d
       if let some d' := units[unit.toLower]? then
         if d' != d then sameUnitError d' d
@@ -251,9 +318,13 @@ has a record of each of them. As for `exportOnly`, Lean can have inlined all
 the code of such a module that `m` uses, in which case the export names it
 nowhere else. Fails if `dir` has an `.olean` file for a module that Lean
 found elsewhere: the file that the driver would check would not be the one
-that Lean read. -/
+that Lean read. Fails also if `dir` has the record of the unit of such a
+module, without its `.olean` file (see `loadedElsewhereError`). The driver
+removes the `.olean` file of a module when a compilation of the module
+starts, so this is the state that a failed compilation leaves. -/
 def writeLoaded (dir : System.FilePath) (m : Name) : ExportM Unit := do
   let env ← getEnv
+  let records ← recordedUnits dir
   let mut loaded : Array Name := #[]
   for d in env.header.moduleNames do
     if d == m || d.getRoot == `LcnfInterface || d.getRoot == `LcnfExport then
@@ -264,6 +335,8 @@ def writeLoaded (dir : System.FilePath) (m : Name) : ExportM Unit := do
     else if ← inDir.pathExists then
       throwError "module {m} imports the module {d}, which Lean found at \
         {olean.getD ""} although {inDir} exists: remove one of the two."
+    else if records.contains (unitName d).decapitalize then
+      loadedElsewhereError m d olean dir (dir / s!"{unitName d}.lean-user")
   writeModules (dir / s!"{unitName m}.lean-loaded") loaded
 
 end LcnfExport

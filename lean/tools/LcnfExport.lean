@@ -77,12 +77,15 @@ modules needed include all those that the named modules import at run time
 (not with meta import), directly or indirectly. With one MODULE and without
 --imports, the second form also writes DIR/UNIT.lean-loaded for MODULE: the
 modules that Lean loaded for it and found in DIR, other than the exporter's
-own. The third form writes
+own. It fails if Lean found outside DIR a module whose unit has the record of
+the driver (UNIT.lean-user) in DIR. The third form writes
 OUTPUT.lean-main and OUTPUT.lean-deps for MODULE only. FILE is the `.olean`
 file of MODULE that the caller has compiled. The form fails if the file that
 Lean finds for MODULE in LEAN_PATH is another file. It also fails
 unless every module that MODULE needs has its UNIT.lean-deps in the library
-or in one of the known directories. The fourth form exports nothing. It
+or in one of the known directories, and if a known directory that Lean
+searched before it found a module has the record of the driver for the unit
+of that module. The fourth form exports nothing. It
 checks that every constructor index of the modules named, and of those that
 they import, has a type (see LcnfExport/Rerun.lean), and prints the
 declarations for which this fails.
