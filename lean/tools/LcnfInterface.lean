@@ -348,9 +348,10 @@ structure TrivialField where
   /-- The modules of the units that `ty` names. -/
   modules : Std.HashSet Nat
   /-- Whether `ty` has the token of a state of `ST` that mentions a type
-  parameter. Such a token is that of an action only where the state is that
-  of `IO` (see `toTy`), so `ty` with types in place of the parameters is
-  not the type of the field for these types. -/
+  parameter, or names a structure of which this holds. Such a token is that
+  of an action only where the state is that of `IO` (see `toTy`), so `ty`
+  with types in place of the parameters is not the type of the field for
+  these types. -/
   stateful : Bool
 
 /-- A type with the given types in place of its type variables, in the
@@ -411,8 +412,10 @@ structure MliState where
   translated is a proof (see `toTy`). -/
   takesProof : Bool := false
   /-- Whether the translation in progress encountered the token of a state
-  of `ST` that is not that of `IO` and that mentions a variable (see
-  `TrivialField.stateful`). -/
+  of `ST` that is not that of `IO` and that mentions a variable, or a
+  structure whose field it translated for its arguments (see
+  `TrivialField.stateful`). The examination of a structure does not change
+  this for the translation that names the structure (see `keepsParams`). -/
   stateToken : Bool := false
 
 structure MliContext where
@@ -844,9 +847,12 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
             if field.stateful then
               -- The type of the field depends on whether a parameter is
               -- the state of `IO`, so the field is translated for these
-              -- arguments.
+              -- arguments. The same holds for a structure whose field
+              -- names this one, whether or not this one was examined
+              -- before.
               let named := (← get).foreignModules
-              modify fun s => { s with foreignModules := {} }
+              modify fun s =>
+                { s with foreignModules := {}, stateToken := true }
               let body ← trivialTy trivial us args
               let modules := (← get).foreignModules
               modify fun s => { s with foreignModules := named }
@@ -926,7 +932,7 @@ partial def keepsParams (c : Name) (info : InductiveVal)
     { s with
       kept := s.kept.insert c field
       foreignModules := named
-      stateToken := outer || stateful }
+      stateToken := outer }
   return field
 
 /-- Whether OxCaml code may store any number of the type `storage` in an
