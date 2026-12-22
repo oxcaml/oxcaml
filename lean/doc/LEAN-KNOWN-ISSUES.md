@@ -712,7 +712,6 @@ Smaller:
   the numbers. The test `Versions` compares all of them with the toolchain,
   and is skipped when the Lean in use is not the release named in
   `lean/VERSION`.
-- Two runs of the tests with the same key share one work directory.
 - In a mixed block with a `Float32` field, the unused half of the field's
   word is not cleared. This is why `Lean_share_common`, which
   `shareCommon` no longer calls (D2), may leave equal records as distinct

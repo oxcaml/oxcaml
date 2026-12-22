@@ -183,56 +183,31 @@ runtest-sancov: compiler
 # LEAN_TEST_IMPORT_ALL is set in the environment, since their first build
 # takes about an hour and 18 GB of memory.
 #
-# The test modules, their stress runs, the checks of the runtime and some of
-# the checks of the driver are dune rules, under the alias runtest-lean. They
-# use the compiler, the runtime and the exporter of the build. LEAN_TEST_SEED
-# is the seed of the randomised checks of runtime_checks.ml. A failure of
-# these checks reports the seed. LEAN_TEST_TIMEOUT and LEAN_STRESS_TIMEOUT are
-# the time limits in seconds of a run of a test program (by default 300) and
-# of a stress run (by default 1200).
+# The tests are dune rules and cram tests, under the alias runtest-lean: the
+# test modules and their stress runs, the checks of the runtime, of the
+# driver and of the externs, the demos and the programs of Lean's repository
+# (see middle_end/flambda2/tests/lcnf/dune). They use the compiler, the
+# runtime and the exporter of the build. LEAN_TEST_SEED is the seed of the
+# randomised checks of runtime_checks.ml. A failure of these checks reports
+# the seed. LEAN_TEST_TIMEOUT and LEAN_STRESS_TIMEOUT are the time limits in
+# seconds of a run of a test program (by default 300) and of a stress run (by
+# default 1200).
 #
 # Nothing of these tests is attached to the alias runtest, so that make runtest
 # needs no Lean. The recipe checks this first: it builds the alias runtest of
 # the directory of the tests with a LEAN and a LEANC that do not exist.
-#
-# The other tests are scripts, which use the installed compiler. They run in
-# a subdirectory of LEAN_TESTS_DIR whose name is a checksum of the installed
-# compiler, runtime and exporter and of Lean's version. The units compiled
-# from Lean's libraries are therefore kept between runs, but are not reused
-# once any of these has changed. Older subdirectories are not removed
-# automatically.
 LEAN ?= lean
 LEANC ?= $(if $(findstring /,$(LEAN)),$(dir $(LEAN))leanc,leanc)
 LEAN_SOURCES ?=
-LEAN_TESTS_DIR ?= _lean_tests
 LEAN_TEST_SEED ?= 0
 lean_tests = middle_end/flambda2/tests/lcnf
-lean_tests_env = LEAN='$(LEAN)' \
-  OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime'
-# Computed once, when the recipe starts (after _install is up to date). The
-# key is empty if any of its inputs cannot be read. The input of the checksum
-# is written to a temporary file private to this run.
-lean_tests_key = $(shell input=$$(mktemp) && \
-  { { cat _install/bin/ocamlopt.opt _install/lib/ocaml/lean_runtime/* \
-        _install/lib/ocaml/lean_export/*.lean \
-        _install/lib/ocaml/lean_export/LcnfExport/*.lean \
-        && '$(LEAN)' --version; } \
-      > "$$input" && cksum < "$$input" | cut -d ' ' -f 1; \
-    rm -f "$$input"; })
-runtest-lean: _install
+runtest-lean: compiler
 	LEAN=/nonexistent/lean LEANC=/nonexistent/leanc \
 	  LEAN_SOURCES='$(abspath $(LEAN_SOURCES))' \
 	  $(dune) build @$(lean_tests)/runtest $(ws_main)
 	LEAN='$(LEAN)' LEANC='$(LEANC)' LEAN_TEST_SEED='$(LEAN_TEST_SEED)' \
 	  LEAN_SOURCES='$(abspath $(LEAN_SOURCES))' \
 	  $(dune) build @runtest-lean $(ws_main)
-	$(eval lean_tests_key := $(lean_tests_key))
-	$(if $(lean_tests_key),,$(error cannot read the installed compiler, \
-	  runtime and exporter, or run $(LEAN) --version))
-	$(eval lean_tests_work := $(LEAN_TESTS_DIR)/$(lean_tests_key))
-	mkdir -p '$(lean_tests_work)'
-	$(lean_tests_env) bash $(lean_tests)/run_driver_checks.sh \
-	  '$(lean_tests_work)'
 
 # This Makefile supports old versions that don't have $(file), so we're using
 # environment var trickery to get a multiline string into a file.
