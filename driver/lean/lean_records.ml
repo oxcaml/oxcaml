@@ -418,6 +418,12 @@ let module_path ~search components =
 
 type stamps = (string, string) Hashtbl.t
 
+(* The command does not know, before Lean runs, which of these files it will
+   rely on. A file that cannot be read has no digest. This is only an error
+   if the command then relies on the file: another command can be compiling
+   a module that this one does not need, and removes that file as it
+   starts. A directory that the search path lists twice, as the directory
+   of the output and that of an option [-I] often are, is read once. *)
 let dependency_stamps ~search ~is_library =
   let stamps = Hashtbl.create 64 in
   List.iter
@@ -426,10 +432,12 @@ let dependency_stamps ~search ~is_library =
         Array.iter
           (fun name ->
             let path = dir / name in
-            if Filename.check_suffix name ext_deps && Sys.file_exists path then
-              Hashtbl.replace stamps path (digest path))
+            if Filename.check_suffix name ext_deps then
+              match digest path with
+              | stamp -> Hashtbl.replace stamps path stamp
+              | exception Sys_error _ -> ())
           (try Sys.readdir dir with Sys_error _ -> [||]))
-    search;
+    (List.sort_uniq String.compare search);
   stamps
 
 let check_unchanged ~file ~shown inputs =
@@ -469,7 +477,8 @@ let check_imported_units ~file ~search ~is_library ~obj_ext ~shown ~stamps
              compiled in the meantime. *)
           let stamp =
             match Hashtbl.find_opt stamps deps with
-            | Some stamp when String.equal stamp (digest deps) -> stamp
+            | Some stamp when String.equal stamp (digest_if_exists deps) ->
+                stamp
             | Some _ | None ->
                 let changed = shown deps in
                 raise (Error (Changed_during_command { file; changed }))

@@ -1005,7 +1005,12 @@ imports directly or indirectly, these files:
 
 The rule for a module must depend on all of them (see "What is not
 checked"). A compilation does not read `U.mli`, `U.lean-user` or `U.o` of
-an imported module.
+an imported module. With directories, it also reads the `.lean-deps` file
+of every module in `O` and in the directories of the load path, whatever
+the file imports: it takes their digests before Lean runs, to notice a
+module that changes while the command runs. It does not read those of
+`L`. The content of such a file has no effect unless the file needs its
+module.
 
 *With directories.* When the command is given no manifest, Lean, the
 exporter and the driver look for the files that they read, under either
@@ -1133,11 +1138,23 @@ The files of a module do not change while a command runs that needs the
 module, directly or indirectly. The driver rejects what it observes of a
 breach, with an error that names a file that "changed while the command
 ran". It compares the `.lean-deps` file of each module that the file
-needs, before Lean runs and afterwards, and the files that it checked, as
-they were when it checked them and before it writes its own records. It
-records, for the files that it writes, the digests that they had when it
-wrote them, and fails if another command has replaced one. A change that
-is undone, or that falls between two of these comparisons, is not seen.
+needs, before Lean runs and afterwards, and the other files of these
+modules that it checked, when it checked them and before it writes its
+own records. Of its own outputs, it takes the digests of `O/A/B.olean`
+and of the files beside it when Lean returns, and those of `P.lcnf` and
+`P.mli` from its own copies, and fails if one of these files was replaced
+before it writes its records. The digests of `P.cmi` and `P.cmx` in
+`P.lean-deps`, and those of `P.cmx` and `P.o` in `P.lean-user`, are taken
+when these records are written. A change that is undone, or that falls
+between two of these comparisons, is not seen.
+
+Before Lean runs, the command reads every `.lean-deps` file of the
+directories that it searches for user modules, since it does not know yet
+which modules the file needs. A file of a module that the file does not
+need has no effect on the command, also when it cannot be read, and a
+rule need not depend on it. A build whose commands must read only the
+files that their rules declare lists the files in manifests, or gives each
+command directories that contain only its inputs.
 
 When one command
 compiles several Lean files, the output directory of one is not searched

@@ -2853,7 +2853,8 @@ END
 # A. In the first case A is compiled again after Lean has read it for B and
 # before the exporter reads it. In the second case, two commands compile A
 # to one prefix, and the second runs between the export and the compilation
-# of the first.
+# of the first. A file of a module that the command does not need is never
+# an error.
 check_files_changed_during_command() {
   local lflags=(-O3 -lean-library ../checks_lean_library) i
   make_test_library
@@ -2898,6 +2899,12 @@ END
   fails_with "out/A.olean changed while the command ran" \
     "${in_dir[@]}" race "${ocamlopt[@]}" "${lflags[@]}" -lean ./interleave \
       -o out/a.cmx -c src1/A.lean
+  # A file of a module that the command does not need, in a searched
+  # directory, is not an error, although it cannot be read. Here it is a
+  # directory.
+  mkdir -p race/other/B.lean-deps
+  compile_in race "${lflags[@]}" -lean "$lean" -I other -o out/a.cmx \
+    -c src1/A.lean
 }
 
 # Modules can be compiled against a library concurrently, even when each

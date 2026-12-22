@@ -306,7 +306,9 @@ type stamps
 val dependency_stamps :
   search:string list -> is_library:(string -> bool) -> stamps
 (** The digests of the [.lean-deps] files of the directories [search] for which
-    [is_library] does not hold. *)
+    [is_library] does not hold. A file that cannot be read has no digest, and is
+    only an error if the command relies on it later (see
+    {!check_imported_units}). *)
 
 val check_unchanged :
   file:string -> shown:(string -> string) -> (string * string) list -> unit
