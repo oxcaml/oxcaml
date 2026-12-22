@@ -589,17 +589,6 @@ files_below() {
   (cd "$1" && find . -type f | sed 's|^\./||' | sort)
 }
 
-# Runs a command in a directory. The command must succeed.
-run_in() {
-  local dir=$1 log
-  shift
-  new_log command.log
-  if ! (cd "$dir" && "$@") > "$log" 2>&1; then
-    echo "  $check: $* in $dir failed; see $PWD/$log"
-    return 1
-  fi
-}
-
 # Runs ocamlopt in a directory, as [compile] does in this one.
 compile_in() {
   local dir=$1 log
