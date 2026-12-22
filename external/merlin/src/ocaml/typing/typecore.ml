@@ -1174,12 +1174,20 @@ let dynamic_pat_mode pat_mode =
   in
   {pat_mode with mode}
 
-let allocations : Locality.r list ref = Local_store.s_ref []
+let ~get_allocations, ~set_allocations =
+  let allocations : Locality.r list ref = Local_store.s_ref [] in
+  let get_allocations () = !allocations in
+  let set_allocations modes =
+    let previous = !allocations in
+    Types.on_backtrack (fun () -> allocations := previous);
+    allocations := modes
+  in
+  ~get_allocations, ~set_allocations
 
-let reset_allocations () = allocations := []
+let reset_allocations () = set_allocations []
 
 let register_allocation_mode locality_mode =
-  allocations := locality_mode :: !allocations
+  set_allocations (locality_mode :: get_allocations ())
 
 let newvar_below_if_modepoly level m =
   if Language_extension.(is_at_least Mode_polymorphism Alpha)
@@ -1269,7 +1277,7 @@ let optimise_allocations () =
     (fun mode ->
       Locality.zap_to_ceil_exn mode
       |> ignore)
-    !allocations;
+    (get_allocations ());
   reset_allocations ()
 
 (** We keep this state which is passed as an optional argument throughout
