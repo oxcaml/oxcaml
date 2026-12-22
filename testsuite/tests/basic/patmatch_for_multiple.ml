@@ -172,16 +172,16 @@ let _ = fun a b -> match a, b with
     (x/3 =a[value<int>] a/3
      p/2 =a[value<(consts ()) (non_consts ([0: value<int>, ?]))>]
        (makeblock 0 (value<int>,?) a/3 b/3))
-    (makeblock 0 (value<int>,value<
-                              (consts ()) (non_consts ([0: value<int>, ?]))>)
-      x/3 p/2)))
+    (makeblock 0
+      (value<int>,value<(consts ()) (non_consts ([0: value<int>, ?]))>) x/3
+      p/2)))
 (function {nlocal = 0} a/3[value<int>] b/3?
   : (consts ())
      (non_consts ([0: value<int>,
                    value<(consts ()) (non_consts ([0: value<int>, ?]))>]))
-  (makeblock 0 (value<int>,value<
-                            (consts ()) (non_consts ([0: value<int>, ?]))>)
-    a/3 (makeblock 0 (value<int>,?) a/3 b/3)))
+  (makeblock 0
+    (value<int>,value<(consts ()) (non_consts ([0: value<int>, ?]))>) a/3
+    (makeblock 0 (value<int>,?) a/3 b/3)))
 - : bool -> 'a -> bool * (bool * 'a) = <fun>
 |}]
 
@@ -198,16 +198,16 @@ let _ = fun a b -> match a, b with
     (x/4 =a[value<int>] a/4
      p/3 =a[value<(consts ()) (non_consts ([0: value<int>, ?]))>]
        (makeblock 0 (value<int>,?) a/4 b/4))
-    (makeblock 0 (value<int>,value<
-                              (consts ()) (non_consts ([0: value<int>, ?]))>)
-      x/4 p/3)))
+    (makeblock 0
+      (value<int>,value<(consts ()) (non_consts ([0: value<int>, ?]))>) x/4
+      p/3)))
 (function {nlocal = 0} a/4[value<int>] b/4?
   : (consts ())
      (non_consts ([0: value<int>,
                    value<(consts ()) (non_consts ([0: value<int>, ?]))>]))
-  (makeblock 0 (value<int>,value<
-                            (consts ()) (non_consts ([0: value<int>, ?]))>)
-    a/4 (makeblock 0 (value<int>,?) a/4 b/4)))
+  (makeblock 0
+    (value<int>,value<(consts ()) (non_consts ([0: value<int>, ?]))>) a/4
+    (makeblock 0 (value<int>,?) a/4 b/4)))
 - : bool -> 'a -> bool * (bool * 'a) = <fun>
 |}]
 
@@ -226,17 +226,17 @@ let _ = fun a b -> match a, b with
       (x/5 =a[value<int>] a/5
        p/4 =a[value<(consts ()) (non_consts ([0: value<int>, value<int>]))>]
          (makeblock 0 (value<int>,value<int>) a/5 b/5))
-      (makeblock 0 (value<int>,value<
-                                (consts ())
-                                 (non_consts ([0: value<int>, value<int>]))>)
+      (makeblock 0
+        (value<int>,
+         value<(consts ()) (non_consts ([0: value<int>, value<int>]))>)
         x/5 p/4))
     (let
       (x/6 =a[value<int>] b/5
        p/5 =a[value<(consts ()) (non_consts ([0: value<int>, value<int>]))>]
          (makeblock 0 (value<int>,value<int>) a/5 b/5))
-      (makeblock 0 (value<int>,value<
-                                (consts ())
-                                 (non_consts ([0: value<int>, value<int>]))>)
+      (makeblock 0
+        (value<int>,
+         value<(consts ()) (non_consts ([0: value<int>, value<int>]))>)
         x/6 p/5))))
 (function {nlocal = 0} a/5[value<int>] b/5[value<int>]
   : (consts ())
@@ -244,13 +244,13 @@ let _ = fun a b -> match a, b with
                    value<
                     (consts ()) (non_consts ([0: value<int>, value<int>]))>]))
   (if a/5
-    (makeblock 0 (value<int>,value<
-                              (consts ())
-                               (non_consts ([0: value<int>, value<int>]))>)
+    (makeblock 0
+      (value<int>,
+       value<(consts ()) (non_consts ([0: value<int>, value<int>]))>)
       a/5 (makeblock 0 (value<int>,value<int>) a/5 b/5))
-    (makeblock 0 (value<int>,value<
-                              (consts ())
-                               (non_consts ([0: value<int>, value<int>]))>)
+    (makeblock 0
+      (value<int>,
+       value<(consts ()) (non_consts ([0: value<int>, value<int>]))>)
       b/5 (makeblock 0 (value<int>,value<int>) a/5 b/5))))
 - : bool -> bool -> bool * (bool * bool) = <fun>
 |}]
@@ -281,9 +281,9 @@ let _ = fun a b -> match a, b with
    with (31 x/9[value<int>] p/8[value<
                                  (consts ())
                                   (non_consts ([0: value<int>, value<int>]))>])
-    (makeblock 0 (value<int>,value<
-                              (consts ())
-                               (non_consts ([0: value<int>, value<int>]))>)
+    (makeblock 0
+      (value<int>,
+       value<(consts ()) (non_consts ([0: value<int>, value<int>]))>)
       x/9 p/8)))
 (function {nlocal = 0} a/6[value<int>] b/6[value<int>]
   : (consts ())
@@ -296,9 +296,9 @@ let _ = fun a b -> match a, b with
    with (31 x/9[value<int>] p/8[value<
                                  (consts ())
                                   (non_consts ([0: value<int>, value<int>]))>])
-    (makeblock 0 (value<int>,value<
-                              (consts ())
-                               (non_consts ([0: value<int>, value<int>]))>)
+    (makeblock 0
+      (value<int>,
+       value<(consts ()) (non_consts ([0: value<int>, value<int>]))>)
       x/9 p/8)))
 - : bool -> bool -> bool * (bool * bool) = <fun>
 |}]
@@ -322,17 +322,17 @@ let _ = fun a b -> match a, b with
       (x/10 =a[value<int>] a/7
        _p/0 =a[value<(consts ()) (non_consts ([0: value<int>, value<int>]))>]
          (makeblock 0 (value<int>,value<int>) a/7 b/7))
-      (makeblock 0 (value<int>,value<
-                                (consts ())
-                                 (non_consts ([0: value<int>, value<int>]))>)
+      (makeblock 0
+        (value<int>,
+         value<(consts ()) (non_consts ([0: value<int>, value<int>]))>)
         x/10 [0: 1 1]))
     (let
       (x/11 =a[value<int>] a/7
        p/9 =a[value<(consts ()) (non_consts ([0: value<int>, value<int>]))>]
          (makeblock 0 (value<int>,value<int>) a/7 b/7))
-      (makeblock 0 (value<int>,value<
-                                (consts ())
-                                 (non_consts ([0: value<int>, value<int>]))>)
+      (makeblock 0
+        (value<int>,
+         value<(consts ()) (non_consts ([0: value<int>, value<int>]))>)
         x/11 p/9))))
 (function {nlocal = 0} a/7[value<int>] b/7[value<int>]
   : (consts ())
@@ -340,13 +340,13 @@ let _ = fun a b -> match a, b with
                    value<
                     (consts ()) (non_consts ([0: value<int>, value<int>]))>]))
   (if a/7
-    (makeblock 0 (value<int>,value<
-                              (consts ())
-                               (non_consts ([0: value<int>, value<int>]))>)
+    (makeblock 0
+      (value<int>,
+       value<(consts ()) (non_consts ([0: value<int>, value<int>]))>)
       a/7 [0: 1 1])
-    (makeblock 0 (value<int>,value<
-                              (consts ())
-                               (non_consts ([0: value<int>, value<int>]))>)
+    (makeblock 0
+      (value<int>,
+       value<(consts ()) (non_consts ([0: value<int>, value<int>]))>)
       a/7 (makeblock 0 (value<int>,value<int>) a/7 b/7))))
 - : bool -> bool -> bool * (bool * bool) = <fun>
 |}]
@@ -364,16 +364,16 @@ let _ = fun a b -> match a, b with
     (x/12 =a[value<int>] a/8
      p/10 =a[value<(consts ()) (non_consts ([0: value<int>, ?]))>]
        (makeblock 0 (value<int>,?) a/8 b/8))
-    (makeblock 0 (value<int>,value<
-                              (consts ()) (non_consts ([0: value<int>, ?]))>)
-      x/12 p/10)))
+    (makeblock 0
+      (value<int>,value<(consts ()) (non_consts ([0: value<int>, ?]))>) x/12
+      p/10)))
 (function {nlocal = 0} a/8[value<int>] b/8?
   : (consts ())
      (non_consts ([0: value<int>,
                    value<(consts ()) (non_consts ([0: value<int>, ?]))>]))
-  (makeblock 0 (value<int>,value<
-                            (consts ()) (non_consts ([0: value<int>, ?]))>)
-    a/8 (makeblock 0 (value<int>,?) a/8 b/8)))
+  (makeblock 0
+    (value<int>,value<(consts ()) (non_consts ([0: value<int>, ?]))>) a/8
+    (makeblock 0 (value<int>,?) a/8 b/8)))
 - : bool -> 'a -> bool * (bool * 'a) = <fun>
 |}]
 
@@ -405,12 +405,11 @@ let _ =fun a b -> match a, b with
                 (consts ())
                  (non_consts ([0: value<int>,
                                value<(consts (0)) (non_consts ([0: *]))>]))>]
-         (makeblock 0 (value<int>,value<
-                                   (consts (0))
-                                    (non_consts ([0:
-                                                  value<
-                                                   (consts ())
-                                                    (non_consts ([0: *, *]))>]))>)
+         (makeblock 0
+           (value<int>,
+            value<
+             (consts (0))
+              (non_consts ([0: value<(consts ()) (non_consts ([0: *, *]))>]))>)
            a/9 b/9))
       p/12)))
 (function {nlocal = 0} a/9[value<int>]
@@ -420,12 +419,11 @@ let _ =fun a b -> match a, b with
   : (consts ())
      (non_consts ([0: value<int>, value<(consts (0)) (non_consts ([0: *]))>]))
   (catch (if a/9 (if b/9 (field_imm 0 b/9) (exit 42)) (exit 42)) with (42)
-    (makeblock 0 (value<int>,value<
-                              (consts (0))
-                               (non_consts ([0:
-                                             value<
-                                              (consts ())
-                                               (non_consts ([0: *, *]))>]))>)
+    (makeblock 0
+      (value<int>,
+       value<
+        (consts (0))
+         (non_consts ([0: value<(consts ()) (non_consts ([0: *, *]))>]))>)
       a/9 b/9)))
 - : bool -> bool tuplist -> bool * bool tuplist = <fun>
 |}]
@@ -453,12 +451,11 @@ let _ = fun a b -> match a, b with
                   (consts ())
                    (non_consts ([0: value<int>,
                                  value<(consts (0)) (non_consts ([0: *]))>]))>]
-           (makeblock 0 (value<int>,value<
-                                     (consts (0))
-                                      (non_consts ([0:
-                                                    value<
-                                                     (consts ())
-                                                      (non_consts ([0: *, *]))>]))>)
+           (makeblock 0
+             (value<int>,
+              value<
+               (consts (0))
+                (non_consts ([0: value<(consts ()) (non_consts ([0: *, *]))>]))>)
              a/10 b/10))
         (exit 46 p/14)))
    with (46 p/15[value<
@@ -477,12 +474,11 @@ let _ = fun a b -> match a, b with
       (if a/10 (if b/10 (exit 46 (field_imm 0 b/10)) (exit 47)) (exit 47))
      with (47)
       (exit 46
-        (makeblock 0 (value<int>,value<
-                                  (consts (0))
-                                   (non_consts ([0:
-                                                 value<
-                                                  (consts ())
-                                                   (non_consts ([0: *, *]))>]))>)
+        (makeblock 0
+          (value<int>,
+           value<
+            (consts (0))
+             (non_consts ([0: value<(consts ()) (non_consts ([0: *, *]))>]))>)
           a/10 b/10)))
    with (46 p/15[value<
                   (consts ())

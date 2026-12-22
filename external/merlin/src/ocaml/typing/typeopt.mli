@@ -40,9 +40,8 @@ val array_kind : Typedtree.expression -> Lambda.array_kind
 val array_pattern_kind : Typedtree.pattern -> Lambda.array_kind
 
 (*
-val refine_mixed_block_element :
-  Env.t -> Location.t -> Types.type_expr -> Lambda.mixed_block_element
-  -> Lambda.mixed_block_element
+val refine_layout :
+  Env.t -> Location.t -> Types.type_expr -> Lambda.layout -> Lambda.layout
 *)
 val classify_lazy_argument : Typedtree.expression ->
                              [ `Constant_or_function
@@ -55,5 +54,5 @@ val classify_lazy_argument : Typedtree.expression ->
    The shape must not contain any splice variables. *)
 val assert_mixed_product_support_for_lambda_shape :
   Location.t -> Typedecl.Mixed_product_kind.t
-  -> Lambda.mixed_block_element array -> unit
+  -> Lambda.layout list -> unit
 *)
