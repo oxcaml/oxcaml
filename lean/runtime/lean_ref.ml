@@ -54,8 +54,8 @@
     caught the exception, and has gone on to use the reference. In both cases
     the [take] is cancelled ([reclaim]): the reference is released, and contains
     the value that it had before the [take]. An operation by any other code
-    waits. That includes another thread of the same domain, which shares the
-    extent of the domain.
+    waits. That includes another thread of the same domain, which has an extent
+    of its own.
 
     The code that finds a reference claimed by itself is not always past an
     exception. It may still be inside the [modify]: the function passed to

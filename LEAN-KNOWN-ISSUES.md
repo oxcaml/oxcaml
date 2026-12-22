@@ -389,11 +389,11 @@ Small changes that were not made because each involves a choice:
   task runs the synchronous callbacks of dropped promises on its own stack.
   A wait made inside `IO.Ref.modify` could therefore run a callback that
   modifies the same reference, and wait indefinitely (third confirmation
-  review, blocker 7, `Refwait`). To prevent this, each domain counts the
+  review, blocker 7, `Refwait`). To prevent this, each thread counts the
   references taken and the thunks being forced, and a wait runs no such
   callback while the count is non-zero (`Lean_task.hold`). This mechanism is
   in place for now, and it is a performance problem. Every `modify` and
-  `modifyGet` of a reference, and every forced thunk, looks up domain-local
+  `modifyGet` of a reference, and every forced thunk, looks up thread-local
   state and updates the count. `take` and `put` of a reference in a loop
   take 8.9 ns instead of 4.4 ns. A cheaper way to keep the callbacks off a
   stack that holds a reference is needed. The locks of `Std.Sync` use the

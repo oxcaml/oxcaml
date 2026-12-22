@@ -106,7 +106,7 @@ type streams =
   }
 
 (** The time during which a piece of code runs: a task, from its start to its
-    end, or all the code that a domain runs outside any task. A reference
+    end, or all the code that a thread runs outside any task. A reference
     records the extent of the code that took it ([Lean_ref]). Once that extent
     has ended, the code can no longer release the reference. *)
 type extent : value mod portable contended
@@ -114,9 +114,9 @@ type extent : value mod portable contended
 (** An extent that has not ended. [task] tells whether it is that of a task. *)
 val new_extent : task:bool -> extent
 
-(** Whether the extent is that of a task. Only one thread at a time runs the
-    code of a task, whereas the threads of a domain share the extent of the
-    code that the domain runs outside any task. *)
+(** Whether the extent is that of a task. A task may continue on the thread of
+    another domain after it has waited, whereas the extent of the code that a
+    thread runs outside any task stays with that thread. *)
 val extent_of_task : extent -> bool
 
 (** Records that the extent has ended. *)

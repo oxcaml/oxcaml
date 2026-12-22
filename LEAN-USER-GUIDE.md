@@ -557,12 +557,15 @@ indefinitely. The same applies after the host catches an exception that
 escaped from `Lean_program.run`.
 
 **What OxCaml code may do around Lean code.** Lean functions may be called
-from several domains at once: references, thunks, tasks and locks are
-synchronised as they are between Lean's threads. Lean functions may also be
-called before `Lean_program.start`, without it, and from a function
+from several domains at once, and from several threads of one domain
+(`Thread`): references, thunks, tasks and locks are synchronised as they
+are between Lean's threads. The runtime keeps the state of the running Lean
+code for each thread: its task, the standard streams that it has
+redirected, and the references and thunks that it holds. Lean functions may
+also be called before `Lean_program.start`, without it, and from a function
 registered with `at_exit`. Until `Lean_program.start`, Lean code runs as it
 does while the modules are initialised: `IO.initializing` is true, and a
-task runs in the domain that creates it, where it is created. Three things
+task runs in the domain that creates it, where it is created. Two things
 are obligations of the OxCaml code.
 
 - **Exceptions.** A function or an action that OxCaml code passes to Lean
@@ -578,7 +581,7 @@ are obligations of the OxCaml code.
   runs again when it is next forced. Nothing restores what the Lean code
   had set up itself. A lock of `Std.Sync` that it had locked stays locked,
   as inside `Std.Mutex.atomically`, and a standard stream that it had
-  redirected stays redirected in that domain, as inside
+  redirected stays redirected in that thread, as inside
   `IO.FS.withIsolatedStreams`. A function that Lean code calls in such a
   place must therefore not raise.
 
@@ -615,11 +618,6 @@ are obligations of the OxCaml code.
   runs in a task (`Task.spawn`, `Task.map`, `IO.asTask`) must not perform
   an effect that it does not handle itself: the handlers of the caller are
   not on the stack of a task, which then ends with `Effect.Unhandled`.
-- **Threads.** The runtime keeps the redirected standard streams, and the
-  record of what the running Lean code holds, for each domain. Two threads
-  of one domain (`Thread`) share them. Lean code that redirects a standard
-  stream must therefore not run in one thread while Lean code runs in
-  another thread of the same domain.
 
 When a program consists of several Lean modules, list them on the command
 line with imported modules first, as for OxCaml files.

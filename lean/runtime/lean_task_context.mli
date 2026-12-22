@@ -27,12 +27,14 @@
 
 @@ portable
 
-(** What the code running in each domain is doing, for [Lean_task]. Part of this
-    state belongs to the domain. The rest belongs to the task that the domain is
-    running: the task itself, its redirected streams, its extent, and the number
-    of references and thunks that it holds. A task in a fiber may move from one
-    domain to another at each wait, and that part of the state moves with it
-    ([suspended], [slice]). *)
+(** What the running code is doing, for [Lean_task]. Part of this state belongs
+    to the domain: whether it is a worker of the pool, and whether it is counted
+    as asleep. The rest belongs to the code that a thread is running: its task,
+    its redirected streams, its extent, and the number of references and thunks
+    that it holds. That part is kept for each thread, since the threads of a
+    domain ([Thread]) run different code, and each may be inside a task of its
+    own. A task in a fiber may move from one domain to another at each wait, and
+    that part of the state moves with it ([suspended], [slice]). *)
 
 open Lean_task_cell
 
@@ -44,12 +46,12 @@ val set_current : cell option -> unit
 (** Sets the task being run and returns the previous one. *)
 val exchange_current : cell option -> cell option
 
-(** The streams redirected by the code running in this domain. *)
+(** The streams redirected by the code running in this thread. *)
 val streams : unit -> streams
 
 val set_streams : streams -> unit
 
-(** Whether the code running in the domain can be suspended when it waits. *)
+(** Whether the code running in the thread can be suspended when it waits. *)
 val in_fiber : unit -> bool
 
 (** Whether the domain is a worker of the pool. *)
@@ -71,12 +73,12 @@ val fall_asleep : unit -> bool
 (** Records that the domain is no longer counted as asleep. *)
 val wake_up : unit -> unit
 
-(** The number of references and thunks held by the code running in this domain:
+(** The number of references and thunks held by the code running in this thread:
     references taken and not yet put back, and thunks being forced. The count
     belongs to the running task, and moves with a task that is removed from the
     domain.
 
-    The count exists because a domain that waits for a task runs the synchronous
+    The count exists because a thread that waits for a task runs the synchronous
     callbacks of dropped promises on its own stack. A wait inside
     [IO.Ref.modify], or while a thunk is being forced, could therefore run a
     callback that needs the same reference or thunk. That callback would wait
@@ -95,8 +97,8 @@ val hold : unit -> extent
 (** Subtracts one from the count returned by [held], unless it is zero. *)
 val release : unit -> unit
 
-(** The extent of the code running in this domain: that of the running task, or
-    that of the domain if it is running no task. *)
+(** The extent of the code running in this thread: that of the running task, or
+    that of the thread if it is running no task. *)
 val extent : unit -> extent
 
 (** Starts a new extent, for a task that starts. Returns the extent that it
@@ -104,12 +106,12 @@ val extent : unit -> extent
     ends. *)
 val enter_extent : unit -> extent
 
-(** Ends the extent of the code running in this domain, and makes [outer] the
+(** Ends the extent of the code running in this thread, and makes [outer] the
     extent of that code. *)
 val leave_extent : extent -> unit
 
 (** Runs the function, which starts or resumes a fiber. If the first argument is
-    a suspended task, the state that belongs to it replaces that of this domain
+    a suspended task, the state that belongs to it replaces that of this thread
     while the function runs. For a new task, the function runs with no
     redirected streams. *)
 val slice : suspended option -> (unit -> unit) -> unit
@@ -120,7 +122,7 @@ val slice : suspended option -> (unit -> unit) -> unit
     which may be in another domain. *)
 val without_streams : (unit -> 'a) -> 'a
 
-(** The task that the fiber of this domain was running, which has just been
+(** The task that the fiber of this thread was running, which has just been
     suspended as the given continuation. [priority] is the priority of the queue
     in which the task waits when it is resumed. *)
 val suspended :

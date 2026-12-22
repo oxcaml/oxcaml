@@ -27,40 +27,66 @@
 
 open Lean_task_cell
 
-(* The fields are atomic because [Domain.Safe.DLS.get] returns the record as
-   contended, although only the domain that owns it reads and writes it. *)
+(* The state of a domain. The fields are atomic because [Domain.Safe.DLS.get]
+   returns the record as contended, although only the domain that owns it reads
+   and writes it. *)
+type domain =
+  { mutable in_pool : bool; [@atomic]
+    mutable dedicated : bool; [@atomic]
+    mutable asleep : bool [@atomic]
+  }
+
+(* The state of the code that a thread is running. The threads of a domain run
+   different code, and each may be inside a task of its own, so the state is
+   kept for each thread. The fields are atomic because [Domain.Safe.TLS.get]
+   returns the record as contended, although only the thread that owns it reads
+   and writes it. *)
 type t =
   { mutable current : cell option; [@atomic]
     mutable streams : streams; [@atomic]
     mutable in_fiber : bool; [@atomic]
-    mutable in_pool : bool; [@atomic]
-    mutable dedicated : bool; [@atomic]
-    mutable asleep : bool; [@atomic]
     mutable held : int; [@atomic]
     mutable extent : extent [@atomic]
   }
 
 let no_streams = { input = None; output = None; error = None }
 
-(* The extent of the code that a domain runs outside any task ends with the
-   domain. *)
-let key =
-  Domain.Safe.DLS.new_key (fun () ->
-      let extent = new_extent ~task:false in
-      Domain.Safe.at_exit (fun () -> end_extent extent);
+(* Creates the state of a thread. Outside any task, a thread runs its code in
+   an extent of its own. *)
+let state_key =
+  Domain.Safe.TLS.new_key (fun () ->
       { current = None;
         streams = no_streams;
         in_fiber = false;
-        in_pool = false;
-        dedicated = false;
-        asleep = false;
         held = 0;
-        extent
+        extent = new_extent ~task:false
       })
+
+(* The thread that runs the exit functions of its domain has left the code that
+   it was running, whose extent therefore ends. *)
+let leave_code_at_exit () =
+  let context = Domain.Safe.TLS.get state_key in
+  end_extent (Atomic.Loc.get [%atomic.loc context.extent])
+
+let domain_key =
+  Domain.Safe.DLS.new_key (fun () ->
+      Domain.Safe.at_exit leave_code_at_exit;
+      { in_pool = false; dedicated = false; asleep = false })
+
+(* The key through which the state of a thread is read. Its initialiser returns
+   the record of [state_key], once the state of the domain exists and
+   [leave_code_at_exit] is therefore registered. [leave_code_at_exit] cannot use
+   this key, whose initialiser registers it. *)
+let key =
+  Domain.Safe.TLS.new_key (fun () ->
+      ignore (Domain.Safe.DLS.get domain_key : domain);
+      (Domain.Safe.TLS.get state_key : t))
 
 (* The result must not be kept across anything that may wait, since the task may
    continue in another domain. *)
-let get () = Domain.Safe.DLS.get key
+let get () = Domain.Safe.TLS.get key
+
+let domain () = Domain.Safe.DLS.get domain_key
 
 let current () = Atomic.Loc.get [%atomic.loc (get ()).current]
 
@@ -75,25 +101,25 @@ let set_streams streams = Atomic.Loc.set [%atomic.loc (get ()).streams] streams
 
 let in_fiber () = Atomic.Loc.get [%atomic.loc (get ()).in_fiber]
 
-let in_pool () = Atomic.Loc.get [%atomic.loc (get ()).in_pool]
+let in_pool () = Atomic.Loc.get [%atomic.loc (domain ()).in_pool]
 
-let enter_pool () = Atomic.Loc.set [%atomic.loc (get ()).in_pool] true
+let enter_pool () = Atomic.Loc.set [%atomic.loc (domain ()).in_pool] true
 
-let dedicated () = Atomic.Loc.get [%atomic.loc (get ()).dedicated]
+let dedicated () = Atomic.Loc.get [%atomic.loc (domain ()).dedicated]
 
-let set_dedicated () = Atomic.Loc.set [%atomic.loc (get ()).dedicated] true
+let set_dedicated () = Atomic.Loc.set [%atomic.loc (domain ()).dedicated] true
 
-let fall_asleep () = Atomic.Loc.exchange [%atomic.loc (get ()).asleep] true
+let fall_asleep () = Atomic.Loc.exchange [%atomic.loc (domain ()).asleep] true
 
-let wake_up () = Atomic.Loc.set [%atomic.loc (get ()).asleep] false
+let wake_up () = Atomic.Loc.set [%atomic.loc (domain ()).asleep] false
 
 (* The count of held references and thunks has a cost, which should be removed.
-   Every [take] and [put] of a reference looks up the state of the domain and
+   Every [take] and [put] of a reference looks up the state of the thread and
    updates the count, as does every forcing of a thunk. This includes every
    [modify] and [modifyGet] of a reference. A [take] and [put] of a reference in
    a loop takes 8.9 ns instead of 4.4 ns. The count is also only as accurate as
    the pairing of [take] with [put]. Code that takes a reference and never puts
-   it back leaves the count raised, and waits on that domain then run no
+   it back leaves the count raised, and waits on that thread then run no
    callbacks. *)
 
 let held () = Atomic.Loc.get [%atomic.loc (get ()).held]

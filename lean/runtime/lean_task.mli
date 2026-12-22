@@ -142,11 +142,11 @@ val resolve : 'a promise -> 'a -> unit @@ portable
     before it is resolved. *)
 val promise_result : 'a promise -> 'a option t @@ portable
 
-(** The time during which a task runs, or during which a domain runs code
+(** The time during which a task runs, or during which a thread runs code
     outside any task (see [Lean_task_cell.extent]). *)
 type extent : value mod portable contended
 
-(** Records that the code running in this domain holds a reference that it has
+(** Records that the code running in this thread holds a reference that it has
     taken and not yet put back, a thunk that it is forcing, or a lock. A wait
     for a task in such code does not run the callbacks of dropped promises,
     since a callback could wait indefinitely for the same reference, thunk or
@@ -157,15 +157,15 @@ val hold : unit -> extent @@ portable
 (** Undoes one call of [hold]. Does nothing if there is none to undo. *)
 val release : unit -> unit @@ portable
 
-(** The extent of the code running in this domain. *)
+(** The extent of the code running in this thread. *)
 val extent : unit -> extent @@ portable
 
 (** An extent in which no code runs, and which never ends. *)
 val new_extent : unit -> extent @@ portable
 
-(** Whether the extent is that of a task, which only one thread at a time
-    runs. The threads of a domain share the extent of the code that the domain
-    runs outside any task. *)
+(** Whether the extent is that of a task, which may continue on the thread of
+    another domain after it has waited. The extent of the code that a thread
+    runs outside any task stays with that thread. *)
 val of_task : extent -> bool @@ portable
 
 (** Whether the extent has ended. The code that ran in it can then no longer
