@@ -2432,6 +2432,28 @@ of the Lean module Else.Where, and not that of the unit Other__Place" \
 END
   fails_with "describes the interface of its unit a second time" \
     ./render_description.exe descriptions/Mine.lean-deps Mine
+  # The description of another unit is read whole: an item that the exporter
+  # does not write is an error there too, and is not skipped.
+  rm -rf descriptions
+  mkdir descriptions
+  cat > descriptions/Mine.lean-deps <<'END'
+
+(interface "Mine"
+(value "Mine.first" () (declared "Other.Place" "Other.Item")))
+END
+  cat > descriptions/Other__Place.lean-deps <<'END'
+
+(interface "Other.Place"
+(type "Other.Item" () abstract)
+(typee "Other.item" () abstract))
+END
+  fails_with "Expected (type ...) or (value ...)" \
+    ./render_description.exe descriptions/Mine.lean-deps Mine
+  sed 's/^(typee .*/(value "Other.v" () (var 0)))/' \
+    descriptions/Other__Place.lean-deps > descriptions/moved
+  mv descriptions/moved descriptions/Other__Place.lean-deps
+  fails_with "Type variable 0 is not bound" \
+    ./render_description.exe descriptions/Mine.lean-deps Mine
 }
 
 # A program built from a Lean module runs the declaration that Lean calls

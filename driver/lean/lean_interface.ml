@@ -559,15 +559,18 @@ let render ~find ~unit file =
             let idents =
               match find unit with
               | Some file ->
-                  (* The types of another module would be taken for those
-                     of this one, where they have the same Lean names. *)
-                  let found, types = Lcnf_interface.read_types file in
+                  (* The whole description is read, so that a file that the
+                     exporter did not write is an error and not a guess. The
+                     types of another module would be taken for those of
+                     this one, where they have the same Lean names. *)
+                  let other = Lcnf_interface.read file in
+                  let found = Lcnf_interface.module_name other in
                   if not (equal_name found type_module) then
                     raise
                       (Error
                          (Other_module
                             { file; module_name = display found; unit }));
-                  type_idents types
+                  type_idents (Lcnf_interface.types other)
               | None ->
                   raise
                     (Error

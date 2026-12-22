@@ -200,7 +200,3 @@ val report_error : Format_doc.formatter -> error -> unit
     description, more than one, or a description that the exporter of this
     compiler did not write. *)
 val read : string -> t
-
-(** The module that the description in a [.lean-deps] file describes, and the
-    types of the description, in order. Raises {!Error} as {!read} does. *)
-val read_types : string -> name * type_decl list

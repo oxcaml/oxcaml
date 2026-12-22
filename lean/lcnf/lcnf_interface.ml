@@ -400,10 +400,6 @@ let read file =
         values = List.map value values
       })
 
-let read_types file =
-  with_description file (fun module_name items ->
-      module_name, List.map type_decl (List.filter is_type items))
-
 (* The accessors come after the functions that read a declaration, some of which
    have their names. *)
 
