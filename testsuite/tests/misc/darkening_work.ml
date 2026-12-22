@@ -1,6 +1,10 @@
 (* TEST
+ ocamlrunparam += ",Xsmall_heap_limit=256k";
  { native; }
 *)
+
+(* This test depends on the major GC running: it undoes the default
+   OCAMLRUNPARAM of the top-level Makefile. *)
 
 (* This test checks that the extra marking work done by caml_modify is correctly accounted
    towards the current GC cycle, by checking that no-op writes do not cause GC cycles to

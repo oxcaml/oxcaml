@@ -115,6 +115,15 @@ then this will run all the tests in those three directories.
   The compilers and other tools are unaffected, unlike with
   `OCAMLRUNPARAM` itself, which reaches every program ocamltest starts.
 
+`OCAMLRUNPARAM=Xsmall_heap_limit=256k`::
+  Unless `USE_RUNTIME` is set, the top-level Makefile adds
+  `Xsmall_heap_limit=128M` to `OCAMLRUNPARAM`: the compilers and the tests
+  then do no major GC marking of their own accord until they have 128M words
+  of GC work, which makes the testsuite faster. Giving your own
+  `Xsmall_heap_limit` (256k is the runtime's default) disables this. A test
+  that needs the major GC to run by itself says so in its header:
+  `ocamlrunparam += ",Xsmall_heap_limit=256k";`
+
 `KEEP_TEST_DIR_ON_SUCCESS=1`::
   Keeps temporary output files from a test run. This is handy to validate the
   content of temporary output files, run a produced executable by hand, etc.
