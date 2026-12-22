@@ -172,6 +172,12 @@ let locality_mode ppf = function
   | Alloc_heap -> fprintf ppf "heap"
   | Alloc_local -> fprintf ppf "local"
 
+let init_or_assign ppf = function
+  | Heap_initialization -> fprintf ppf "(heap-init)"
+  | Root_initialization -> fprintf ppf "(root-init)"
+  | Assignment Modify_heap -> ()
+  | Assignment Modify_maybe_stack -> fprintf ppf "(maybe-stack)"
+
 let rec constructor_shape ppf shape =
   match shape with
   | Constructor_shape_undetermined -> fprintf ppf "?"
@@ -424,28 +430,14 @@ let primitive ppf = function
         | Pointer -> "ptr"
         | Immediate -> "imm"
       in
-      let init =
-        match init with
-        | Heap_initialization -> "(heap-init)"
-        | Root_initialization -> "(root-init)"
-        | Assignment Modify_heap -> ""
-        | Assignment Modify_maybe_stack -> "(maybe-stack)"
-      in
-      fprintf ppf "setfield_%s%s %i" instr init n
+      fprintf ppf "setfield_%s%a %i" instr init_or_assign init n
   | Psetfield_computed (ptr, init) ->
       let instr =
         match ptr with
         | Pointer -> "ptr"
         | Immediate -> "imm"
       in
-      let init =
-        match init with
-        | Heap_initialization -> "(heap-init)"
-        | Root_initialization -> "(root-init)"
-        | Assignment Modify_heap -> ""
-        | Assignment Modify_maybe_stack -> "(maybe-stack)"
-      in
-      fprintf ppf "setfield_%s%s_computed" instr init
+      fprintf ppf "setfield_%s%a_computed" instr init_or_assign init
   | Pfloatfield (n, sem, mode) ->
       fprintf ppf "floatfield%a%s %i"
         field_read_semantics sem (locality_mode_if_local mode) n
@@ -458,33 +450,12 @@ let primitive ppf = function
         (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",") pp_print_int) n
         mixed_block_shape shape
   | Psetfloatfield (n, init) ->
-      let init =
-        match init with
-        | Heap_initialization -> "(heap-init)"
-        | Root_initialization -> "(root-init)"
-        | Assignment Modify_heap -> ""
-        | Assignment Modify_maybe_stack -> "(maybe-stack)"
-      in
-      fprintf ppf "setfloatfield%s %i" init n
+      fprintf ppf "setfloatfield%a %i" init_or_assign init n
   | Psetufloatfield (n, init) ->
-      let init =
-        match init with
-        | Heap_initialization -> "(heap-init)"
-        | Root_initialization -> "(root-init)"
-        | Assignment Modify_heap -> ""
-        | Assignment Modify_maybe_stack -> "(maybe-stack)"
-      in
-      fprintf ppf "setufloatfield%s %i" init n
+      fprintf ppf "setufloatfield%a %i" init_or_assign init n
   | Psetmixedfield (n, shape, init) ->
-      let init =
-        match init with
-        | Heap_initialization -> "(heap-init)"
-        | Root_initialization -> "(root-init)"
-        | Assignment Modify_heap -> ""
-        | Assignment Modify_maybe_stack -> "(maybe-stack)"
-      in
-      fprintf ppf "setmixedfield%s %a %a"
-        init
+      fprintf ppf "setmixedfield%a %a %a"
+        init_or_assign init
         (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",") pp_print_int) n
         mixed_block_shape shape
   | Pduprecord (rep, size) -> fprintf ppf "duprecord %a %i" record_rep rep size
@@ -937,10 +908,8 @@ let primitive ppf = function
   | Pget_idx (l, Immutable) ->
       fprintf ppf "(get_idx_imm@ %a)"
         layout l
-  | Pset_idx (l, mode) ->
-      fprintf ppf "(set_idx%s@ %a)"
-        (match mode with Modify_heap -> "" | Modify_maybe_stack -> "_local")
-        layout l
+  | Pset_idx (l, init) ->
+      fprintf ppf "(set_idx%a@ %a)" init_or_assign init layout l
   | Pget_ptr (l, Mutable) ->
       fprintf ppf "(get_ptr@ %a)"
         layout l

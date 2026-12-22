@@ -1298,8 +1298,8 @@ let write_offset_kind =
   patterns
   @@
   let| into_block =
-    param2_case (flag "into_block") alloc_mode_for_assignments
-      ~decode:(fun _ () mode -> Into_block mode)
+    param2_case (flag "into_block") init_or_assign ~decode:(fun _ () init ->
+        Into_block init)
   in
   let| into_block_or_off_heap =
     param2_case (flag "into_block_or_off_heap") alloc_mode_for_assignments
@@ -1307,7 +1307,7 @@ let write_offset_kind =
   in
   let| into_heap = flag_case "into_heap" Into_heap in
   return_either (function
-    | Into_block mode -> into_block ((), mode)
+    | Into_block init -> into_block ((), init)
     | Into_block_or_off_heap mode -> into_block_or_off_heap ((), mode)
     | Into_heap -> into_heap ())
 

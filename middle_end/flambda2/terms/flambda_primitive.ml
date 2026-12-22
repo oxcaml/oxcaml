@@ -2240,7 +2240,7 @@ let print_int_atomic_op ppf op =
 
 module Write_offset_kind = struct
   type t =
-    | Into_block of Alloc_mode.For_assignments.t
+    | Into_block of Init_or_assign.t
     | Into_block_or_off_heap of Alloc_mode.For_assignments.t
     | Into_heap
 
@@ -2248,8 +2248,8 @@ module Write_offset_kind = struct
 
   let print ppf t =
     match t with
-    | Into_block mode ->
-      Format.fprintf ppf "Into_block %a" Alloc_mode.For_assignments.print mode
+    | Into_block init ->
+      Format.fprintf ppf "Into_block %a" Init_or_assign.print init
     | Into_block_or_off_heap mode ->
       Format.fprintf ppf "Into_block_or_off_heap %a"
         Alloc_mode.For_assignments.print mode
