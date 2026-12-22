@@ -406,6 +406,24 @@ let generative_uids =
           with End_of_file -> ());
         tbl)
 
+(* When a unit fails to type-check with -pure-app-funct-generative, the
+   compiler reruns itself with PURE_APP_FUNCT_RETRY set to
+   "UID,...|RECORD": the listed functors are then not treated as generative,
+   and RECORD is appended to the census in the .cms file. *)
+let retry_spec =
+  match Sys.getenv_opt "PURE_APP_FUNCT_RETRY" with
+  | None -> None
+  | Some s ->
+      match String.index_opt s '|' with
+      | None -> Some (s, "")
+      | Some i ->
+          Some (String.sub s 0 i, String.sub s (i + 1) (String.length s - i - 1))
+
+let generative_excluded =
+  match retry_spec with
+  | None -> []
+  | Some (excl, _) -> List.filter (fun s -> s <> "") (String.split_on_char ',' excl)
+
 let generative_functor_uid path env =
   match !Clflags.pure_applicative_functors_generative with
   | None -> None
@@ -417,22 +435,94 @@ let generative_functor_uid path env =
           let uid = uid_to_string md.Subst.Lazy.md_uid in
           if Sys.getenv_opt "PURE_APP_FUNCT_DEBUG" <> None then
             prerr_endline ("PAF-DEBUG " ^ Path.name path ^ " -> " ^ uid);
-          if Hashtbl.mem (Lazy.force generative_uids) uid then Some uid
+          if Hashtbl.mem (Lazy.force generative_uids) uid
+             && not (List.mem uid generative_excluded)
+          then Some uid
           else None
       | exception Not_found -> None
 
-let () = Env.generative_functor_uid := generative_functor_uid
-
-(* The generative applications made while typing this unit, reported if it
-   fails to type-check, to attribute the failure. *)
+(* The generative functors used in type paths (which is an error) and the
+   generative applications made while typing this unit. *)
+let generative_type_paths = ref []
 let generative_uses = ref []
 let typing_succeeded = ref false
+
+let add_uid r uid = if not (List.mem uid !r) then r := uid :: !r
+
+let () =
+  Env.generative_functor_uid := (fun path env ->
+    let res = generative_functor_uid path env in
+    Option.iter (add_uid generative_type_paths) res;
+    res)
 
 let () =
   at_exit (fun () ->
     if not !typing_succeeded && !generative_uses <> [] then
       prerr_endline
         ("GENERATIVE-USES " ^ String.concat " " (List.rev !generative_uses)))
+
+let rerun_compiler ~quiet ~stop_after_typing excluded record =
+  let spec = String.concat "," excluded ^ "|" ^ record in
+  let args = List.tl (Array.to_list Sys.argv) in
+  let args =
+    if stop_after_typing then args @ ["-stop-after"; "typing"] else args
+  in
+  let cmd =
+    if quiet then
+      Filename.quote_command Sys.executable_name args
+        ~stdout:"/dev/null" ~stderr:"/dev/null"
+    else Filename.quote_command Sys.executable_name args
+  in
+  flush_all ();
+  Sys.command ("PURE_APP_FUNCT_RETRY=" ^ Filename.quote spec ^ " " ^ cmd)
+
+(* Type a unit; if it fails and generative functors were involved, find a
+   small set of them that must be applicative for it to type-check, and
+   rerun the compiler with those functors applicative, recording them. *)
+let with_generative_retry ~source f =
+  begin match retry_spec with
+  | Some (_, record) when record <> "" ->
+      Clflags.pure_applicative_functors_census :=
+        ("GENFAIL\t" ^ record ^ "\n") :: !Clflags.pure_applicative_functors_census
+  | _ -> ()
+  end;
+  match f () with
+  | result -> typing_succeeded := true; result
+  | exception exn
+    when retry_spec = None
+         && Option.is_some !Clflags.pure_applicative_functors_generative
+         && (!generative_uses <> [] || !generative_type_paths <> []) ->
+      let paths = List.rev !generative_type_paths in
+      let uses =
+        List.filter (fun u -> not (List.mem u paths)) (List.rev !generative_uses)
+      in
+      let ok excluded =
+        rerun_compiler ~quiet:true ~stop_after_typing:true excluded "" = 0
+      in
+      let needed, minimized =
+        if paths <> [] && ok paths then [], true
+        else if List.length uses > 12 then uses, false
+        else if not (ok (paths @ uses)) then uses, false
+        else
+          List.fold_left (fun needed u ->
+              let without = List.filter (fun v -> v <> u) needed in
+              if ok (paths @ without) then without else needed)
+            uses uses, true
+      in
+      let record =
+        String.concat "\t"
+          [ "type-path:" ^ String.concat " " paths;
+            "needed-uses:" ^ String.concat " " needed;
+            "all-uses:" ^ String.concat " " uses;
+            "minimized:" ^ Bool.to_string minimized;
+            source ]
+      in
+      let code =
+        rerun_compiler ~quiet:false ~stop_after_typing:false (paths @ needed) record
+      in
+      if code = 127 then raise exn;
+      typing_succeeded := true;
+      exit code
 
 let impure_functor_body ?(detail = "") loc reason =
   match !Clflags.pure_applicative_functors_log with
@@ -3981,8 +4071,7 @@ and type_application loc ~strengthen ~funct_body env smod =
         | path, _ -> begin
             match generative_functor_uid path env with
             | Some uid ->
-                if not (List.mem uid !generative_uses) then
-                  generative_uses := uid :: !generative_uses;
+                add_uid generative_uses uid;
                 true
             | None -> false
           end
@@ -5489,9 +5578,8 @@ let type_implementation_ target modulename initial_env ast =
 
 
 let type_implementation target modulename initial_env ast =
-  let result = type_implementation_ target modulename initial_env ast in
-  typing_succeeded := true;
-  result
+  with_generative_retry ~source:(Unit_info.original_source_file target)
+    (fun () -> type_implementation_ target modulename initial_env ast)
 
 let save_signature target modname tsg initial_env cmi =
   let decl_deps =
@@ -5575,9 +5663,8 @@ let type_interface_ target modulename env ast =
    modules. *)
 
 let type_interface target modulename env ast =
-  let result = type_interface_ target modulename env ast in
-  typing_succeeded := true;
-  result
+  with_generative_retry ~source:(Unit_info.original_source_file target)
+    (fun () -> type_interface_ target modulename env ast)
 
 let functorize_signature ~params ~modules : Types.signature =
   let make_md md_type : Types.module_declaration =
