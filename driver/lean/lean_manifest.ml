@@ -71,6 +71,8 @@ let module_file name =
 let absolute path =
   if Filename.is_relative path then Sys.getcwd () / path else path
 
+(* Unlike [Misc.remove_dir_contents], this removes subdirectories, and links
+   whose target does not exist. *)
 let rec remove_tree path =
   (* [Sys.remove] removes a link, including one to a directory, and fails on a
      directory. *)
@@ -87,7 +89,7 @@ let rec remove_tree path =
 let create_links ~symlink ~file links =
   List.iter
     (fun (link, target) ->
-      Lean_paths.make_directory (Filename.dirname link);
+      Compmisc.make_directory (Filename.dirname link);
       Result.iter_error
         (fun reason -> raise (Error (Link_failed { file; link; reason })))
         (symlink ~target ~link))

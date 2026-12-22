@@ -83,10 +83,6 @@ val write_lines : string -> string list -> unit
     a temporary name, then renamed, so that another compiler never reads it
     incomplete. *)
 
-val make_directory : string -> unit
-(** Creates a directory and its missing parents. Another compiler may create the
-    same directory concurrently. *)
-
 val temporary : string -> string
 (** [temporary name] is the path of [name] in a directory for files that are
     only used by this command, such as an entry point or the output of the

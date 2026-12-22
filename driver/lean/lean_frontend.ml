@@ -354,7 +354,7 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
   List.iter Lean_paths.add_include_directory Lean_paths.runtime_include_dirs;
   Lean_command.compile_exporter_modules ~dir ~export;
   let olean = List.fold_left ( / ) dir components ^ Lean_paths.ext_olean in
-  Lean_paths.make_directory (Filename.dirname olean);
+  Compmisc.make_directory (Filename.dirname olean);
   (* A module whose unit is that of another module is rejected before its
      record is cleared. The other module, which may be one of Lean's
      libraries, would otherwise be left with an empty record. *)
@@ -530,7 +530,7 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
     );
   let record = output_prefix ^ Lean_records.ext_record in
   Lean_records.clear_record record;
-  Lean_paths.make_directory (Filename.dirname olean);
+  Compmisc.make_directory (Filename.dirname olean);
   (* A directory of [known] can be the library, given with -I. With a
      manifest, an error names the listed file and not the link to it. *)
   let real dir = Option.value (realpath dir) ~default:dir in

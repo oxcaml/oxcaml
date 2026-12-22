@@ -65,12 +65,6 @@ let copy_file source target =
       Out_channel.with_open_bin target (fun target ->
           Misc.copy_file source target))
 
-let rec make_directory dir =
-  if not (Sys.file_exists dir) then (
-    make_directory (Filename.dirname dir);
-    try Sys.mkdir dir 0o777
-    with Sys_error _ when Sys.file_exists dir && Sys.is_directory dir -> ())
-
 (* A directory for files that are only used by this command, such as an entry
    point or the output of the exporter. It contains no subdirectories, and is
    removed when the command exits. *)

@@ -84,7 +84,7 @@ let check_owned dir =
 let claim_directory dir =
   if not (Sys.file_exists dir) then (
     let parent = Filename.dirname dir in
-    Lean_paths.make_directory parent;
+    Compmisc.make_directory parent;
     (* The directory is created with the marker already in it, so that a
        concurrent compiler never sees it without the marker. *)
     let temporary =
@@ -199,7 +199,7 @@ let read_units dir =
 let copy_export ~exported ~dir units =
   List.iter
     (fun file ->
-      Lean_paths.make_directory (Filename.dirname (dir / file));
+      Compmisc.make_directory (Filename.dirname (dir / file));
       Lean_paths.copy_file (exported / file) (dir / file))
     (List.concat_map
        (fun unit -> List.map (( ^ ) unit) exporter_extensions)

@@ -160,7 +160,7 @@ let compile_exporter_modules ~dir ~export =
       let file = module_file name in
       let olean = dir / olean in
       if not (Sys.file_exists olean) then begin
-        Lean_paths.make_directory (Filename.dirname olean);
+        Compmisc.make_directory (Filename.dirname olean);
         run_lean
           ~what:(Printf.sprintf "Compiling the exporter's %s into %s" file dir)
           ~path:[ dir ]
