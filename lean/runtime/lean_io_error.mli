@@ -55,8 +55,8 @@ type io_error =
   | Unexpected_eof
   | User_error of string
 
-(** The result of an [IO] or [BaseIO] action: [Ok] with its value, or [Error]
-    with Lean's [IO.Error]. *)
+(** The result of an [IO] action: [Ok] with its value, or [Error] with Lean's
+    [IO.Error]. A [BaseIO] action cannot fail, and returns its value. *)
 type 'a io = ('a, io_error) result
 
 (** Lean's error for an error of the system. The description is libuv's, which

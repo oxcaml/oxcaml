@@ -166,8 +166,8 @@ val lean_thunk_get_own : 'a Lean_thunk.t -> 'a
 val lean_name_eq : Lean_expr.name -> Lean_expr.name -> int#
 
 (** The functions on levels and terms from [lean_level_mk_data] to
-    [lean_expr_lt] are documented in [Lean_level], [Lean_expr_core],
-    [Lean_expr_eq] and [Lean_expr_order], which define them. *)
+    [lean_expr_lt] are those of [Lean_level], [Lean_expr_core], [Lean_expr_eq]
+    and [Lean_expr_order]. Each has here the comment of its definition. *)
 
 (** The cached data of a level, computed from its hash, its depth and whether it
     has metavariables and parameters: [Level.mkData]. A depth of 2^24 or more

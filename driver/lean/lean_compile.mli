@@ -102,4 +102,6 @@ val implementation :
     {!backend_flags}). The unit is linked with the units named by
     [required_units], even if its code does not refer to them. [library_unit] is
     as for {!lcnf_to_cmm}. Raises {!Error}, reported at [source_file], if the
-    file cannot be compiled with the options of the command. *)
+    file cannot be compiled with the options of the command, if the compiled
+    interface of the unit does not exist, or if the Lean runtime is not on the
+    load path. *)

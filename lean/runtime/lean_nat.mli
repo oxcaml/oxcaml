@@ -34,8 +34,8 @@
     describes how they are called. The other functions are used by the rest of
     the runtime. *)
 
-(* The boxing primitives of [Lean_prim], re-exported for the modules that open
-   [Lean_nat]. *)
+(* The tagging and boxing primitives of [Lean_prim], re-exported for the modules
+   that open [Lean_nat]. *)
 
 (** An [int] as an [int#]. *)
 external untag : int -> int# = "%untag_int"

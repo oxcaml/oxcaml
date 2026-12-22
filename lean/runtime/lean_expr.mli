@@ -36,10 +36,11 @@
     field. The [data] and [hash] fields are Lean's computed fields. The
     functions below rely on these fields, so names, levels and terms are private
     types. OxCaml code creates names and terms with the functions below, which
-    compute those fields. Levels are only created by compiled Lean code. The
-    types and functions are documented in [Lean_name], [Lean_level],
-    [Lean_expr_core], [Lean_expr_eq], [Lean_expr_order] and [Lean_expr_print],
-    which define them. *)
+    compute those fields. OxCaml code cannot create a level: levels are created
+    by compiled Lean code and by [lean_expr_instantiate_level_params]. The types
+    and functions are those of [Lean_name], [Lean_level], [Lean_expr_core],
+    [Lean_expr_eq], [Lean_expr_order] and [Lean_expr_print]. Each has here the
+    comment of its definition. *)
 
 (** Lean's [Name]: see [Lean_name.name]. [hash] is the hash that Lean caches.
     The type is private: OxCaml code creates a name with [anonymous], [mk_str]

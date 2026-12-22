@@ -1196,7 +1196,7 @@ let report_error_doc ppf = function
   | Not_a_module { file; files } ->
       Format_doc.fprintf ppf
         "%s: -lean-module is given, but the file does not start with module \
-         (Lean's module system), and Lean wrote none of %s: remove \
+         (Lean's module system), and Lean did not write all of %s: remove \
          -lean-module."
         file (String.concat ", " files)
   | Classic_mode file ->

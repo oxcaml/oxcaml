@@ -214,12 +214,12 @@ let mark_complete dir =
 let report_error_doc ppf = function
   | Not_owned dir ->
       Format_doc.fprintf ppf
-        "The Lean directory %s (named by -lean-dir, by default _lean) is not \
-         empty and has no file %s to show that ocamlopt created it. ocamlopt \
-         writes, replaces and removes files in that directory, so it does not \
-         use a directory that may contain other files. Use -lean-dir to name a \
-         directory that does not exist yet or is empty, or remove %s if it \
-         only contains files that ocamlopt generated from Lean."
+        "The Lean directory %s (named by -lean-dir, by default _lean) has no \
+         file %s to show that ocamlopt created it. ocamlopt writes, replaces \
+         and removes files in that directory, so it does not use a directory \
+         that may contain other files. Use -lean-dir to name a directory that \
+         does not exist yet or is empty, or remove %s if it only contains \
+         files that ocamlopt generated from Lean."
         dir owner_marker dir
   | Library_as_lean_dir dir ->
       Format_doc.fprintf ppf
@@ -230,8 +230,9 @@ let report_error_doc ppf = function
         dir
   | Missing_library dir ->
       Format_doc.fprintf ppf
-        "The Lean library %s (named by -lean-library) does not exist: build it \
-         with -lean-make-library %s -lean-modules M1,M2,..."
+        "The Lean library %s (named by -lean-library) does not exist or is not \
+         a directory: build it with -lean-make-library %s -lean-modules \
+         M1,M2,..."
         dir dir
   | Incomplete_library dir ->
       Format_doc.fprintf ppf

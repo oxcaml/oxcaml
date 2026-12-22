@@ -44,8 +44,9 @@ val lean_io_process_get_pid : unit -> int#
     connected ([piped], [inherit] or [null], numbered from 0). *)
 type stdio_config
 
-(** A child process, with its identifier and, once it has been collected, its
-    exit code. Several tasks may wait for the same child. *)
+(** A child process, with its identifier and, once the child has exited and
+    been waited for, its exit code. Several tasks may wait for the same child.
+*)
 type process
 
 (** Lean's [IO.Process.Child], which Lean code reads. *)
@@ -57,8 +58,10 @@ type child = private
   }
 
 (** After this is called, starting a process leaves the handling of [SIGPIPE]
-    unchanged. Until then, each start sets [SIGPIPE] to be ignored, as Lean does
-    when a program starts. *)
+    and [SIGCHLD] unchanged. Until then, each start sets [SIGPIPE] to be
+    ignored, as Lean does when a program starts, and [SIGCHLD] to its default
+    action, so that a program started with that signal ignored can wait for its
+    children. *)
 val keep_signals : unit -> unit
 
 (** Starts a process. For [Lean_runtime], which reads the arguments from Lean's

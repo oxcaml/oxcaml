@@ -76,8 +76,9 @@ val lean_dir : unit -> string
 (** The Lean directory, as given by [-lean-dir]. *)
 
 val claim_directory : string -> unit
-(** Creates [dir], the directory of [-lean-dir], or checks that it can be used
-    for that purpose. It must have been created by the driver, or be empty. *)
+(** Creates [dir], or checks that the driver can write to it. [dir] is the
+    directory of [-lean-dir], of a new library or of a new export. It must have
+    been created by the driver, or be empty. *)
 
 val check_owned : string -> unit
 (** Fails unless the driver created the given Lean directory, or found it empty,

@@ -52,7 +52,7 @@ external box_float32 : float32_u -> float32 = "%box_float32"
 
 external unbox_float32 : float32 -> float32_u = "%unbox_float32"
 
-(* A Lean value of type ['a] as a [Lean_value.t], and back. *)
+(* A [Lean_value.t] as a Lean value of type ['a], and back. *)
 let[@inline] of_value (x : Lean_value.t) : 'a = Obj.obj (Lean_value.to_obj x)
 
 let[@inline] to_value (x : 'a) : Lean_value.t =
