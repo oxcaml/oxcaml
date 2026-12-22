@@ -4,7 +4,8 @@ as running, so the end of the program waits for that task: an action that
 OxCaml code passes to BaseIO.asTask finishes after the main thread has
 returned. A wait in such a thread used to mark the worker, or the domain of
 a dedicated task, as waiting, and the program ended without the rest of the
-action.
+action. The action continues only when the main thread has printed its line,
+so the order of the two lines does not depend on timing.
 
 The threads library is not in the standard library of the build, where
 -I +threads would look for it. The command that links the program names the
@@ -29,6 +30,7 @@ the archive of the library.
   >   Lean_program.start ();
   >   let gate = T.new_gate () in
   >   let ready = Atomic.make false in
+  >   let returned = Atomic.make false in
   >   let child () =
   >     Atomic.set ready true;
   >     if String.equal Sys.argv.(2) "wait"
@@ -37,7 +39,9 @@ the archive of the library.
   >   in
   >   let action () =
   >     let thread = Thread.create child () in
-  >     Thread.delay 0.3;
+  >     while not (Atomic.get returned) do
+  >       Thread.delay 0.001
+  >     done;
   >     T.signal_gate gate ();
   >     Thread.join thread;
   >     print_endline "the action has finished"
@@ -47,7 +51,8 @@ the archive of the library.
   >     Thread.delay 0.001
   >   done;
   >   Thread.delay 0.1;
-  >   print_endline "the main thread returns"
+  >   print_endline "the main thread returns";
+  >   Atomic.set returned true
   > END
   $ ocamlopt_lean -O3 -I _lean -c Threadtask.lean
   $ ocamlopt_lean -O3 -I _lean -I $threads/byte/.threads.objs/byte \
