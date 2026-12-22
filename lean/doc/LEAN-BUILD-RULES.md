@@ -191,6 +191,10 @@ file starts with `module`. The command fails otherwise. It also fails:
 
 - if `-lean-module` is not given and one of the four files that it
   declares exists. The command leaves that file in place;
+- if Lean writes only some of those four files, as it does where its
+  option `compiler.postponeCompile` is true at the end of a file that
+  starts with `module`. The command removes the files that Lean wrote for
+  the module;
 - if an output would be in `L`, or the path given with `-o` has a `..`
   component;
 - if the source is a symbolic link to a file that is not below the Lean
