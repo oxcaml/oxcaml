@@ -414,7 +414,8 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   `List α` and `Option (α × Nat)`. Two arguments for such a parameter must
   have the same representation. The parameter can be a family of types of
   which the constructors store values, as in `Sigma β`: the results of the
-  two families are then compared, with one variable for the argument.
+  two families are then compared, with one variable for the argument,
+  whether a family is written as a function or not (`Sigma Fin`).
   A parameter that no field mentions does not change the representation,
   and its two arguments are not compared. A parameter that only a proof
   mentions is compared as one that is stored: Lean declares in this way

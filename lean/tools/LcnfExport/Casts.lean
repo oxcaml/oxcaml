@@ -434,9 +434,13 @@ partial def repOf (cache : Parametric) (type : Expr)
           reps := reps.push (← repOf cache arg visiting depth)
         else
           -- A family of types, of which the constructors store values:
-          -- the representation of its result, for named arguments.
-          reps := reps.push <| ← lambdaTelescope arg fun ys body => do
+          -- the representation of its result, for named arguments. The
+          -- family is applied to variables, since it need not be written
+          -- as a function (`Sigma Fin`).
+          let family ← inferType arg
+          reps := reps.push <| ← forallTelescopeReducing family fun ys _ => do
             if ys.isEmpty then return .term arg
+            let body := (mkAppN arg ys).headBeta
             let mut result ← repOf cache body visiting (depth + ys.size)
             for y in ys, i in [0:ys.size] do
               result := result.replace y (mkConst (.num `_bound (depth + i)))
