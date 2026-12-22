@@ -5,10 +5,12 @@ Lean_value.unchecked_pure, and OxCaml code names the conversion to pass
 one. Without it, an action of IO does not pass for a function, and neither
 does an OxCaml function with a counter, which made the Lean code read
 outside an array. An action that OxCaml code supplies and a function that
-Lean code supplies are OxCaml functions. An action of ST for every state is
-a pure function, since runST runs it as one. So is an action of ST for a
-state other than that of IO, which pure Lean code can run with a token of
-its own. It takes that token as a Lean_value.t (see
+Lean code supplies are OxCaml functions. A function that returns an action,
+such as Nat → IO Unit, is a pure function of the parameters before the
+token (see functions_that_return_actions.t). An action of ST for every
+state is a pure function, since runST runs it as one. So is an action of ST
+for a state other than that of IO, which pure Lean code can run with a
+token of its own. It takes that token as a Lean_value.t (see
 tokens_of_other_states.t). A type with a field that is a pure function is
 private, and a declared type applied to the type of a pure function is
 Lean_value.t. This holds in a field too, and for the types of Lean's
@@ -57,9 +59,9 @@ pure.
   > def mkHandler (run : Nat → Nat) (name : String) : Handler := ⟨run, name⟩
   > def Handler.apply (h : Handler) (x : Nat) : Nat := h.run x
   > structure Hook where
-  >   act : Nat → IO Unit
+  >   act : IO Unit
   >   name : String
-  > def Hook.fire (h : Hook) (n : Nat) : IO Unit := h.act n
+  > def Hook.fire (h : Hook) : IO Unit := h.act
   > structure Named (α : Type) where
   >   name : String
   >   item : α
@@ -127,9 +129,9 @@ pure.
   >   incr calls;
   >   nat (if !calls <= 3 then 0 else 1_000_000)
   > let st_counter i _ = counter i
+  > let pure = Lean_value.unchecked_pure
   > END
   $ cat purefns_values.ml - > purefns_client.ml <<'END'
-  > let pure = Lean_value.unchecked_pure
   > let () =
   >   Lean_program.start ();
   >   print_endline
@@ -150,7 +152,7 @@ pure.
   >     seen := !seen + int n;
   >     Ok ()
   >   in
-  >   ok (P.each add (nat 4) ());
+  >   ok (P.each (pure add) (nat 4) ());
   >   Printf.printf "%d\n" !seen;
   >   print_endline (P.run_twice (pure (fun () _ -> nat 1)) P.names);
   >   Printf.printf "%d\n"
@@ -165,7 +167,7 @@ pure.
   >   Printf.printf "%s %d\n" P.handler.name (int (P.handler.run (nat 1)));
   >   Printf.printf "%d\n"
   >     (int (P.handler_apply (P.mk_handler (pure (fun x -> x)) "id") (nat 7)));
-  >   ok (P.hook_fire { P.act = add; name = "hook" } (nat 9) ());
+  >   ok (P.hook_fire { P.act = add (nat 9); name = "hook" } ());
   >   Printf.printf "%d\n" !seen;
   >   Printf.printf "%d\n"
   >     (int (P.named_apply (Lean_value.unchecked P.named_fn) (nat 1)));
@@ -178,9 +180,9 @@ pure.
   >   ignore (P.set_at () P.table.cells (nat 0) counter);
   >   Printf.printf "%d\n" (int (P.table_apply P.table (nat 1)));
   >   Printf.printf "%d\n"
-  >     (int (P.supply_first (P.io_supply (fun i () -> i)) ()));
+  >     (int (P.supply_first (P.io_supply (pure (fun i () -> i))) ()));
   >   Printf.printf "%d\n"
-  >     (int (P.source_first (P.io_source (fun i () -> i)) ()));
+  >     (int (P.source_first (P.io_source (pure (fun i () -> i))) ()));
   >   Printf.printf "%d\n" (int (P.use_writer P.writer ()))
   > END
   $ ocamlopt_lean -O3 -I _lean -c Purefns.lean
@@ -230,8 +232,8 @@ pure.
   > P.named_apply P.named_fn (nat 1)
   > P.set_ref () (ok (P.fn_ref ())) counter
   > P.gather_st st_counter P.names (nat 3)
-  > P.gather_supply (P.io_supply st_counter) P.names (nat 3)
-  > P.gather_source (P.io_source st_counter) P.names (nat 3)
+  > P.gather_supply (P.io_supply (pure st_counter)) P.names (nat 3)
+  > P.gather_source (P.io_source (pure st_counter)) P.names (nat 3)
   > P.use_writer { P.write = (fun _ _ () -> ()) } ()
   > P.set_ref () (ok (P.mk_slot ())).P.cell counter
   > P.resolve () (P.mk_pending ()).P.promise counter ()
@@ -263,9 +265,9 @@ pure.
   but an expression was expected of type
   P.gather_st st_counter P.names (nat 3): exit 2
   but an expression was expected of type
-  P.gather_supply (P.io_supply st_counter) P.names (nat 3): exit 2
+  P.gather_supply (P.io_supply (pure st_counter)) P.names (nat 3): exit 2
   but an expression was expected of type
-  P.gather_source (P.io_source st_counter) P.names (nat 3): exit 2
+  P.gather_source (P.io_source (pure st_counter)) P.names (nat 3): exit 2
   but an expression was expected of type
   P.use_writer { P.write = (fun _ _ () -> ()) } (): exit 2
   Unbound record field

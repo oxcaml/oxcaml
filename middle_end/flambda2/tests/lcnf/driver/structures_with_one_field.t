@@ -13,13 +13,14 @@ Lean_value.t. Where the type of the field contains the type of a pure
 function or Lean_value.t, as for a class with one method, the structure is
 the type of the field in the type of a value. OxCaml code then names a
 conversion to supply it, its declaration is private, and an abstract type
-applied to it is Lean_value.t. The type of a value names the private
-declaration where the field is an action for the arguments given. OxCaml
-code then obtains the value from a Lean function. The same holds for such a
-structure inside the field of another one: a structure of a structure of a
-function is a function, and a structure of a list of structures of a
-function is a list of functions. The translation of such structures nested
-in each other takes a time that is proportional to the depth.
+applied to it is Lean_value.t. This holds whatever the arguments: a field
+of type Nat → α is a pure function at the argument BaseIO Nat as well,
+where it returns an action (see functions_that_return_actions.t). The same
+holds for such a structure inside the field of another one: a structure of
+a structure of a function is a function, and a structure of a list of
+structures of a function is a list of functions. The translation of such
+structures nested in each other takes a time that is proportional to the
+depth.
 
   $ cat > Onefield.lean <<'END'
   > structure Department where
@@ -119,6 +120,7 @@ in each other takes a time that is proportional to the depth.
   > let boxed_nat = { O.item = { O.item = nat 2 } }
   > let show = Lean_types.Nat.to_string
   > let succ n = nat (Lean_types.Nat.to_int n + 1)
+  > let succ_io n () = succ n
   > external tag : int# -> int = "%tag_int"
   > END
   $ cat onefield_values.ml - > onefield_client.ml <<'END'
@@ -141,7 +143,12 @@ in each other takes a time that is proportional to the depth.
   >     (O.describe_all () (Lean_value.unchecked_pure string_of_int) [1; 2]);
   >   print_endline (O.describe_nat (nat 7));
   >   print_endline
-  >     (show (O.callback_call (O.mk_callback (fun n () -> succ n)) ()));
+  >     (show
+  >        (O.callback_call
+  >           (Lean_value.unchecked_pure
+  >              (O.mk_callback
+  >                 (Lean_value.unchecked_pure (fun n () -> succ n))))
+  >           ()));
   >   print_endline
   >     (show (O.apply_box (Lean_value.unchecked_pure succ) (nat 5)));
   >   print_endline (show (O.box_fin (Lean_value.unchecked O.boxed_fin)));
@@ -205,6 +212,7 @@ Lean prints a warning about a definition of Onefield.lean.
   >     > ill_typed.log 2>&1
   >   echo "$use: exit $?"
   >   grep -o -e 'but an expression was expected of type' \
+  >     -e 'This expression should not be a function' \
   >     -e 'Cannot create values of the private type' ill_typed.log
   > done <<'END'
   > O.office_name O.accounts
@@ -222,6 +230,8 @@ Lean prints a warning about a definition of Onefield.lean.
   > O.describe_all () string_of_int [1; 2]
   > { O.describe = string_of_int }
   > O.callback_call { O.run = (fun n () -> succ n) } ()
+  > O.mk_callback (fun n () -> succ n)
+  > O.callback_call (O.mk_callback (Lean_value.unchecked_pure succ_io)) ()
   > (O.describe_key : (Lean_types.Nat.t -> string) O.key)
   > O.apply_box succ (nat 5)
   > O.apply_box (O.box_get () { O.item = { O.item = succ } }) (nat 5)
@@ -265,6 +275,10 @@ Lean prints a warning about a definition of Onefield.lean.
   Cannot create values of the private type
   O.callback_call { O.run = (fun n () -> succ n) } (): exit 2
   Cannot create values of the private type
+  O.mk_callback (fun n () -> succ n): exit 2
+  This expression should not be a function
+  O.callback_call (O.mk_callback (Lean_value.unchecked_pure succ_io)) (): exit 2
+  but an expression was expected of type
   (O.describe_key : (Lean_types.Nat.t -> string) O.key): exit 2
   but an expression was expected of type
   O.apply_box succ (nat 5): exit 2
