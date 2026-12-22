@@ -128,6 +128,13 @@ let record_defined_var var t =
       let defined = Variable.Set.add var elt.defined in
       { elt with defined })
 
+(* A user-visible variable may be kept as a phantom let, even if it is not
+   otherwise used, so it counts as used in that case. *)
+let record_phantom_use var ~generate_phantom_lets used_in_handler =
+  if generate_phantom_lets && Variable.user_visible var
+  then Name_occurrences.add_variable used_in_handler var Name_mode.phantom
+  else used_in_handler
+
 let record_var_binding var name_occurrences ~generate_phantom_lets t =
   update_top_of_stack ~t ~f:(fun elt ->
       let bindings =
@@ -141,16 +148,12 @@ let record_var_binding var name_occurrences ~generate_phantom_lets t =
           elt.bindings
       in
       let used_in_handler =
-        if Variable.user_visible var && generate_phantom_lets
-        then
-          Name_occurrences.add_variable elt.used_in_handler var
-            Name_mode.phantom
-        else elt.used_in_handler
+        record_phantom_use var ~generate_phantom_lets elt.used_in_handler
       in
       let defined = Variable.Set.add var elt.defined in
       { elt with bindings; used_in_handler; defined })
 
-let record_var_alias var definition t =
+let record_var_alias var definition ~generate_phantom_lets t =
   update_top_of_stack ~t ~f:(fun elt ->
       let direct_aliases =
         Variable.Map.update var
@@ -162,8 +165,11 @@ let record_var_alias var definition t =
                 var)
           elt.direct_aliases
       in
+      let used_in_handler =
+        record_phantom_use var ~generate_phantom_lets elt.used_in_handler
+      in
       let defined = Variable.Set.add var elt.defined in
-      { elt with direct_aliases; defined })
+      { elt with direct_aliases; used_in_handler; defined })
 
 let record_ref_named named_rewrite_id ~bound_to ~original_prim ~prim (t : t) =
   update_top_of_stack ~t ~f:(fun cont_info ->
@@ -371,7 +377,7 @@ let record_let_binding ~rewrite_id ~generate_phantom_lets ~let_bound
     | Simple simple ->
       let bound_var = Bound_pattern.must_be_singleton let_bound in
       let var = Bound_var.var bound_var in
-      record_var_alias var simple t
+      record_var_alias var simple ~generate_phantom_lets t
     | Set_of_closures _ | Rec_info _ -> record_var_bindings t free_names
     | Prim (original_prim, _) -> (
       let bound_var = Bound_pattern.must_be_singleton let_bound in
