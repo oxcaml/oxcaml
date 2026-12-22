@@ -312,10 +312,16 @@ let module_extensions = Lean_paths.ext_olean :: Lean_paths.module_extensions
 
 (* The lines of dependencies of a [.lean-deps] file are followed by sections.
    A section is an s-expression: a list whose first element is an atom, which
-   names the section. The section [digests] is added by the driver. Each of
-   its other elements is a list of the extension of a file and of the digest
-   of that file, or [none] for a file that the compilation did not write. *)
+   names the section. The section [digests] is added by the driver. Its
+   element [(version VERSION)] has [record_version]. Each of its other
+   elements is a list of the extension of a file and of the digest of that
+   file, or [none] for a file that the compilation did not write. *)
 let digests_section = "digests"
+let record_version = "4"
+
+(* The key of the version in the section [digests]. It is not the extension
+   of a file. *)
+let version_key = "version"
 
 (* The section [needs] is added by the driver too. Each of its elements is a
    list of the name of a unit of the user's modules and of the digest of the
@@ -358,7 +364,7 @@ let record_files ~file ~components ~output_prefix ~obj_ext ~exported_deps
         raise (Error (Changed_during_command { file; changed = path })))
     written;
   let digests =
-    written
+    ((version_key, record_version) :: written)
     @ List.map
         (fun extension -> (extension, digest (output_prefix ^ extension)))
         [ ".cmi"; obj_ext ]
@@ -507,6 +513,14 @@ let check_imported_units ~file ~search ~is_library ~obj_ext ~shown ~stamps
             | None -> no_record ()
           in
           let record = section digests_section in
+          (* The file of an earlier compiler has no version, or another one.
+             The types in its description, and in the interface compiled
+             from it, can have another meaning. *)
+          (match List.assoc_opt version_key record with
+          | Some version when String.equal version record_version -> ()
+          | Some _ | None ->
+              let record = shown deps in
+              raise (Error (Record_of_other_version { file; unit; record })));
           expectations := (unit, deps, section needs_section) :: !expectations;
           let check extension found =
             match List.assoc_opt extension record with
@@ -584,7 +598,6 @@ let check_imported_units ~file ~search ~is_library ~obj_ext ~shown ~stamps
   (List.rev !checked, !inputs)
 
 let clear_record file = Lean_paths.write_lines file []
-let record_version = "3"
 
 let compilation_lines ~compilation needed =
   String.concat " " [ "compilation"; record_version; compilation ]

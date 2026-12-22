@@ -142,7 +142,9 @@ type error =
       *)
   | Record_of_other_version of { file : string; unit : string; record : string }
       (** [record], the record of [unit], does not identify the compilation of
-          the unit. Another version of the compiler wrote it. *)
+          the unit. Another version of the compiler wrote it. [record] is the
+          [.lean-deps] file of the unit where a compilation with [-lean-library]
+          needs the unit. *)
 
 exception Error of error
 (** Raised by the functions of this module that read or check a file. *)
@@ -303,9 +305,10 @@ val read_main : string -> main option
     The record is a section of the [.lean-deps] file of the unit. The lines of
     dependencies of that file are followed by sections, each an s-expression: a
     list whose first element is an atom that names the section. The section
-    [digests] is the record. The file that lists the dependencies of a unit
-    therefore identifies the other files of the unit, and its digest identifies
-    the compilation of the unit.
+    [digests] is the record. It also has {!record_version}, so that a
+    compilation rejects a unit that an earlier compiler compiled. The file that
+    lists the dependencies of a unit therefore identifies the other files of the
+    unit, and its digest identifies the compilation of the unit.
 
     Lean inlines code of a module into the modules that import it, and that code
     can contain code of a third module. The section [needs] of the file
@@ -348,11 +351,11 @@ val record_files :
     contents of [exported_deps], which the exporter wrote for this command
     alone, followed by the sections [needs] and [digests]. The section [needs]
     has [needed], the units that {!check_imported_units} returns, each with the
-    digest that identifies its compilation. The section [digests] has the
-    digests of the files that the compilation of the module named [components]
-    wrote: the [.olean] file and the files that Lean writes beside it, and the
-    files [.lcnf], [.mli], [.cmi] and [.cmx] of the unit. A unit whose
-    compilation did not finish has no record.
+    digest that identifies its compilation. The section [digests] has
+    {!record_version} and the digests of the files that the compilation of the
+    module named [components] wrote: the [.olean] file and the files that Lean
+    writes beside it, and the files [.lcnf], [.mli], [.cmi] and [.cmx] of the
+    unit. A unit whose compilation did not finish has no record.
 
     [written] has the digests of the files that the command wrote before it
     compiled the unit, each taken when the file was written: the result of
@@ -400,8 +403,9 @@ val check_imported_units :
     file (see {!record_files}). These are the files of the module in the
     directory of [search] where Lean finds the module, the [.lcnf] file found as
     for {!dependencies}, and the [.cmi] and [.cmx] files that the load path
-    gives, if any. The function fails if a file is not the recorded one, or if
-    the [.lean-deps] file has no record.
+    gives, if any. The function fails if a file is not the recorded one, if the
+    [.lean-deps] file has no record, or if the record does not have
+    {!record_version}.
 
     A unit whose [.lean-deps] file is found in a directory for which
     [is_library] holds is a unit of Lean's libraries, and is not checked.
@@ -505,12 +509,20 @@ val compilation_lines :
     as returned by {!check_imported_units}. *)
 
 val record_version : string
-(** The version of the lines of {!compilation_lines}. It changes when the units
-    that the lines [needs] name change, as when they came to include the units
-    that the needed units need in turn, and then, with the Lean directory, the
-    unit of every user module that Lean loaded. A link rejects a record of
-    another version, so that it does not take the lines of an earlier compiler
-    for a complete list. *)
+(** The version of the lines of {!compilation_lines}, and of the record of files
+    in a [.lean-deps] file (see {!record_files}). It changes when the units that
+    the lines [needs] name change, as when they came to include the units that
+    the needed units need in turn, and then, with the Lean directory, the unit
+    of every user module that Lean loaded. A link rejects a record of another
+    version, so that it does not take the lines of an earlier compiler for a
+    complete list.
+
+    The version also changes when the meaning of the types in the description of
+    an interface changes, as when [unit] came to be Lean's [Unit] only. The
+    interface that an earlier compiler generated for a unit then gives other
+    types to the same values. A compilation that needs such a unit, and a link
+    that is given it, therefore reject it, and the unit must be compiled again.
+*)
 
 val recorded_compilation : string list list -> string option
 (** The compilation that the lines of a record identify, each line given as its

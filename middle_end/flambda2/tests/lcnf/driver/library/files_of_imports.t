@@ -4,8 +4,9 @@ that needs the module is rejected unless the files that Lean, the driver
 and OxCaml read for the module are those files. The check covers a .cmx
 file that OxCaml takes from a directory of -I, which it searches before the
 directory of the output; an .olean file that a later compilation replaced;
-and a .lean-deps file without the record. The units of the library are not
-checked, also when the library is given with -I. The link compares the
+a .lean-deps file without the record; and a record of an earlier version of
+the compiler. The units of the library are not checked, also when the
+library is given with -I. The link compares the
 compilation that a unit needs of another with the record of the unit that
 it is given. The check also covers a module that Lean loaded and that no
 .lean-deps file names, because Lean inlined all of its code that is used.
@@ -81,6 +82,36 @@ skipped.
   > fi
   $ (cd imports && ocamlopt_lean -O3 -lean-library ../small_library \
   >   -lean-root src -o obj/models__Shape.cmx -c src/Models/Shape.lean)
+  $ (cd imports && ocamlopt_lean -O3 -lean-library ../small_library $report)
+
+The record of a unit that an earlier version of the compiler compiled has
+no version, or another one. The interface of such a unit can give other
+types to its values than this compiler would: unit was once the type of the
+token of an action and of a type parameter, for which a client passed ().
+A compilation that needs the unit is rejected, and the message asks for the
+module to be compiled again.
+
+  $ cp imports/obj/models__Shape.lean-deps imports/Shape.lean-deps.orig
+  $ grep -c '^ (version [0-9]*)$' imports/obj/models__Shape.lean-deps
+  1
+  $ for change in '/^ (version /d' 's/^ (version .*)$/ (version 3)/'; do
+  >   sed "$change" imports/Shape.lean-deps.orig > imports/Shape.lean-deps
+  >   mv imports/Shape.lean-deps imports/obj/models__Shape.lean-deps
+  >   (cd imports && ocamlopt_lean -O3 -lean-library ../small_library \
+  >     $report) > old_version.log 2>&1
+  >   echo "exit $?"
+  >   grep -o -F 'the record of the Lean unit Models__Shape, does not' \
+  >     old_version.log
+  >   grep -o -F 'compiler: compile the module of the unit again' \
+  >     old_version.log
+  > done
+  exit 2
+  the record of the Lean unit Models__Shape, does not
+  compiler: compile the module of the unit again
+  exit 2
+  the record of the Lean unit Models__Shape, does not
+  compiler: compile the module of the unit again
+  $ mv imports/Shape.lean-deps.orig imports/obj/models__Shape.lean-deps
   $ (cd imports && ocamlopt_lean -O3 -lean-library ../small_library $report)
 
 The file of the dependencies of a unit without the record of its files.
