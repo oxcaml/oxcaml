@@ -100,10 +100,12 @@ val exporter_oleans : string list
     directory into which {!compile_exporter_modules} compiles them. *)
 
 val export_directory : ?files:string list -> unit -> string
-(** The directory containing the exporter, which is a Lean program. This is
-    either one of the include directories or the directory in which the exporter
-    is installed. It is the first such directory that contains [files], by
-    default {!exporter_files}. *)
+(** The directory containing the exporter, which is a Lean program. This is the
+    directory in which the exporter is installed, in the standard library of the
+    compiler, or else one of the include directories, in their order. It is the
+    first such directory that contains [files], by default {!exporter_files}.
+    The include directories serve a compiler that is not installed. An installed
+    compiler never takes the exporter of another compiler from one of them. *)
 
 val compile_exporter_modules : dir:string -> export:string -> unit
 (** Compiles into [dir] each module that the exporter imports, unless it has

@@ -111,14 +111,19 @@ let exporter_oleans =
       Filename.remove_extension (module_file name) ^ Lean_paths.ext_olean)
     exporter_modules
 
+(* The exporter of the installation of the compiler comes first. A directory
+   of -I can hold the exporter of another compiler, whose output this
+   compiler would then read. The directories of -I are for a compiler that
+   has no exporter in its standard library, as the compiler of the build
+   tree is. *)
 let export_directory ?(files = exporter_files) () =
   let installed = Config.standard_library / "lean_export" in
   let candidates =
-    List.map
-      (fun ({ path; _ } : Clflags.include_dir) ->
-        Misc.expand_directory Config.standard_library path)
-      (List.rev !Clflags.include_dirs)
-    @ [ installed ]
+    installed
+    :: List.map
+         (fun ({ path; _ } : Clflags.include_dir) ->
+           Misc.expand_directory Config.standard_library path)
+         (List.rev !Clflags.include_dirs)
   in
   match
     List.find_opt
