@@ -58,19 +58,27 @@ val uncaught_error : string -> 'a
     [Lean runtime: where raised exn] on the standard error of the process,
     followed by the backtrace if one was recorded, and exits with status 2, as
     OxCaml does for an uncaught exception. The program does not wait for its
-    tasks.
+    tasks. If another domain already owns the end of the process, this domain
+    blocks once it has printed the line: the process ends when the owner ends
+    it, with the status of the owner. An owner that waits for this domain never
+    ends it, as when a function that the host registered with [at_exit] joins
+    the domain.
 
-    No code of a host program runs, on any domain. The exception is printed by
-    the default printer of [Printexc], and not by a printer that the host
-    registered. The functions registered with [at_exit] do not run. Such code
-    could use a reference or a lock that the abandoned Lean code still holds,
-    and would then wait indefinitely. Only the standard output and the standard
-    error of the process are flushed. Output that the host has buffered in
-    another channel, or in a formatter of [Format], is lost.
+    No [at_exit] function and no exception printer of a host program runs, on
+    any domain. The exception is printed by the default printer of [Printexc],
+    and not by a printer that the host registered. The functions registered with
+    [at_exit] do not run. Such code could use a reference or a lock that the
+    abandoned Lean code still holds, and would then wait indefinitely.
+    Asynchronous code of the host can still run while the function allocates and
+    writes: a signal handler, a finaliser or a function given to
+    [Gc.create_alarm]. A host that handles [SIGPIPE] has its handler run if the
+    flush of standard output raises that signal. Only the standard output and
+    the standard error of the process are flushed. Output that the host has
+    buffered in another channel, or in a formatter of [Format], is lost.
 
     [Out_of_memory] prints the message of an internal panic instead, as in Lean
-    ([internal_panic]), and the process then aborts or exits with status 1, also
-    without running the functions registered with [at_exit]. *)
+    ([internal_panic]), and the process then aborts or exits with status 1, not
+    2, also without running the functions registered with [at_exit]. *)
 val uncaught_exception : ?where:string -> exn -> 'a
 
 (** Flushes the standard output of the process, ignoring any failure. Lean does

@@ -121,16 +121,16 @@ created before the pool starts. The handler of the client does not run.
   Lean runtime: an OxCaml function called by Lean code raised Failure("boom")
   value: status 2
 
-The end of the program runs no code of the client. The Lean code that ran
-the action is abandoned part of the way through: here the flag is still
-set, and in another program a reference could be taken or a lock locked. A
-function that the client registered with at_exit, or an exception printer
-that it registered, could wait indefinitely for such a value. The client
-below registers both, and each reads the flag through Lean code. When no
-action raises, the function registered with at_exit runs at the end of the
-program. When the action raises, neither runs, in any of the four places.
-The default printer prints the exception, after the output that the client
-had buffered.
+The end of the program runs no at_exit function and no exception printer of
+the client. The Lean code that ran the action is abandoned part of the way
+through: here the flag is still set, and in another program a reference
+could be taken or a lock locked. A function that the client registered with
+at_exit, or an exception printer that it registered, could wait indefinitely
+for such a value. The client below registers both, and each reads the flag
+through Lean code. When no action raises, the function registered with
+at_exit runs at the end of the program. When the action raises, neither
+runs, in any of the four places. The default printer prints the exception,
+after the output that the client had buffered.
 
   $ cat guard_values.ml - > guard_host.ml <<'END'
   > exception Refused
@@ -176,6 +176,42 @@ had buffered.
   buffered output
   Lean runtime: an OxCaml function called by Lean code raised Guard_host.Refused
   unstarted pool: status 2
+
+Asynchronous code of the client can still run at this end. Here the client
+handles SIGPIPE, and its standard output is a pipe that nothing reads: the
+flush of the buffered output raises the signal, and the handler runs before
+the line is printed. An action that raises Out_of_memory ends the program
+with the message of Lean's internal panic and status 1.
+
+  $ cat guard_values.ml - > guard_signal.ml <<'END'
+  > let () =
+  >   Lean_program.start ();
+  >   let place = Sys.argv.(1) in
+  >   let flag = G.new_flag token in
+  >   if place = "closed pipe" then begin
+  >     (Sys.set_signal [@alert "-unsafe_multidomain"]) Sys.sigpipe
+  >       (Signal_handle (fun _ -> prerr_endline "the handler of SIGPIPE"));
+  >     let read, write = Unix.pipe () in
+  >     Unix.close read;
+  >     Unix.dup2 write Unix.stdout;
+  >     Unix.close write;
+  >     print_string "buffered output\n"
+  >   end;
+  >   let refuse (_ : Lean_value.token) =
+  >     if place = "out of memory" then raise Out_of_memory else raise Exit
+  >   in
+  >   ignore (G.guarded flag (action refuse) token : (unit, _) result)
+  > END
+  $ ocamlopt_lean -O3 -I _lean Guard.cmx guard_signal.ml -o guard_signal.exe
+  $ for place in "closed pipe" "out of memory"; do
+  >   ./guard_signal.exe "$place" 2>&1
+  >   echo "$place: status $?"
+  > done
+  the handler of SIGPIPE
+  Lean runtime: an OxCaml function called by Lean code raised Stdlib.Exit
+  closed pipe: status 2
+  INTERNAL PANIC: out of memory
+  out of memory: status 1
 
 The type checker rejects an action without its conversion in each
 position: a function of the client, a function that Lean code supplied, an

@@ -159,8 +159,11 @@ type 'f action0
     code that called the function, with a reference still taken or a [finally]
     not run. No handler of the program runs, and neither does a function
     registered with [at_exit] or an exception printer registered with
-    [Printexc]. An action reports a failure to Lean code by returning an error.
-    An asynchronous exception, such as [Sys.Break], is not caught. *)
+    [Printexc]. Asynchronous code of the program, such as a signal handler, can
+    still run before the process ends. If the exception is [Out_of_memory], the
+    program instead prints the message of Lean's internal panic, and exits with
+    status 1 or aborts. An action reports a failure to Lean code by returning an
+    error. An asynchronous exception, such as [Sys.Break], is not caught. *)
 val action0 : (token -> 'r as 'f) -> 'f action0
 
 (** As {!type-action0}, for an action with 1 parameter before the token. *)

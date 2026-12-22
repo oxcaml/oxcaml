@@ -192,10 +192,11 @@ let uncaught_error message =
 
 (* The Lean code that called the function is abandoned part of the way through:
    a reference can be taken, and a lock of Lean code locked. Code of the host
-   that used such a value would wait for it indefinitely, so none runs here. The
-   default printer is used, and not a printer that the host registered. The
-   process ends without the functions registered with [at_exit], on the main
-   domain too ([stop_now]). *)
+   that used such a value would wait for it indefinitely, so this function
+   calls none. The default printer is used, and not a printer that the host
+   registered. The process ends without the functions registered with
+   [at_exit], on the main domain too ([stop_now]). Asynchronous code of the
+   host, such as a signal handler, can still run before the process ends. *)
 let[@inline never] uncaught_exception
     ?(where = "an OxCaml function called by Lean code") exn =
   match exn with
