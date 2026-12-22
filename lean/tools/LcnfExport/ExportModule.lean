@@ -65,22 +65,47 @@ def runtimeExports : List String :=
    "lean_substring_front", "lean_substring_get", "lean_substring_isempty",
    "lean_substring_prev", "lean_substring_takewhile", "lean_substring_tostring"]
 
-/-- The Lean declaration exported under a name with `@[export name]`, if
-there is exactly one such declaration in the loaded modules. -/
-def exportedAs? (name : String) : ExportM (Option Name) := do
+/-- The Lean declaration exported under a name with `@[export name]`, with
+the module that declares it, if there is exactly one such declaration in the
+loaded modules. -/
+def exportedAs? (name : String) : ExportM (Option (Name × ModuleIdx)) := do
   let table ← match (← get).exported with
     | some table => pure table
     | none =>
       let env ← getEnv
-      let mut table : Std.HashMap String (Option Name) := {}
+      let mut table : Std.HashMap String (Option (Name × ModuleIdx)) := {}
       for idx in [0:env.header.moduleNames.size] do
         for (n, exportName) in exportAttr.ext.getModuleEntries env idx do
           let key := exportName.toString (escape := false)
-          table :=
-            table.insert key (if table.contains key then none else some n)
+          table := table.insert key
+            (if table.contains key then none else some (n, idx))
       modify fun s => { s with exported := some table }
       pure table
   return table[name]?.join
+
+/-- The end of the message for a name that two declarations have. -/
+def oneNameOnly : String :=
+  "The exporter refers to a declaration by its name, and cannot refer to \
+    one of two declarations with the same name"
+
+/-- Fails if two of the loaded modules each have a declaration named `n`: a
+constant in one, and a declaration that Lean's compiler created in the other
+(a boxed version, a lifted function, a closed term). The exporter refers to
+a declaration by its name, and finds the declaration of a name through the
+one module that Lean returns for it (`getModuleIdxFor?`), as Lean's compiler
+does. For such a name the other declaration cannot be reached. `modName` is
+the module that is exported. -/
+def checkOneDeclaration (modName n : Name) : CoreM Unit := do
+  let env ← getEnv
+  let kernel := env.toKernelEnv
+  let some const := kernel.constants.map₁.findConstModIdxCached? n | return
+  let some created := kernel.importedExtraConsts.findExtraModIdxCached? n
+    | return
+  if const != created then
+    let names := env.header.moduleNames
+    throwError "module {modName}: the name {n} has two declarations: a \
+      constant of the module {names[const]!}, and a declaration that Lean's \
+      compiler created in the module {names[created]!}. {oneNameOnly}"
 
 /-- The Lean declaration to call in place of a declaration marked
 `@[extern "name"]`, when `name` is not a function of the runtime but the name
@@ -95,16 +120,30 @@ each other cyclically, so a unit cannot call a declaration of a module that
 comes after it. In the other cases the declaration remains an external
 function. The parameters compared are those that are passed to a C function
 (see `isPassed`): a proof that only one of the two declarations takes does
-not prevent the replacement. -/
+not prevent the replacement.
+
+The call is made by the name of the Lean declaration, and the declaration of
+a name is found through the module that Lean returns for the name. The export
+fails if that module is not the one that exports the declaration: another
+module then has a declaration of the same name, which Lean's compiler
+created, and the call would reach that one. -/
 def exportTarget? (modIdx : ModuleIdx) (imported : Std.HashSet Nat)
     (d : Decl .impure) : ExportM (Option Name) := do
   let .extern data := d.value | return none
   let some (.standard _ fn) := getExternEntryFor data `c | return none
   if runtimeExports.contains fn then return none
-  let some target ← exportedAs? fn | return none
+  let some (target, declared) ← exportedAs? fn | return none
   if target == d.name then return none
+  let env ← getEnv
+  let some idx := env.getModuleIdxFor? target | return none
+  if idx != declared then
+    let names := env.header.moduleNames
+    inDecl names[modIdx]! d.name <| (throwError
+      "the external function {fn} is the declaration {target} of the \
+      module {names[declared]!}, which exports it under that name, and the \
+      module {names[idx]!} has another declaration named {target}. \
+      {oneNameOnly}" : CoreM Unit)
   if ← inModuleNotCompiled target then return none
-  let some idx := (← getEnv).getModuleIdxFor? target | return none
   if idx != modIdx && !imported.contains idx.toNat then return none
   let some sig ← getImpureSignature? target | return none
   let expected := sig.params.filter isPassed
@@ -322,6 +361,16 @@ def exportModule (modName : Name) (out : System.FilePath) :
   -- refer to any of them.
   let all := (monoExt.getModuleIREntries env modIdx
       ++ monoExt.getModuleEntries env modIdx).map (·.name)
+  -- A declaration is found from its name, through the module that Lean
+  -- returns for the name. Where that is another module, which has a
+  -- declaration of the same name, the declaration of this module cannot be
+  -- reached.
+  for n in all do
+    let some idx := env.getModuleIdxFor? n | continue
+    if idx != modIdx then
+      throwError "module {modName}: the name {n} has two declarations: one \
+        in this module and one in the module \
+        {env.header.moduleNames[idx]!}. {oneNameOnly}"
   let own := all.filter (!isClosedTerm env ·)
   -- The closed terms that Lean moved out of the declarations of the module
   -- when it compiled them. Lean's cache of closed terms, which is indexed by
@@ -424,6 +473,11 @@ def exportModule (modName : Name) (out : System.FilePath) :
     let n := if closed.isEmpty then todo.back! else closed.back!
     if closed.isEmpty then todo := todo.pop else closed := closed.pop
     if done.contains n then continue
+    -- Every declaration of the module and every declaration to which its
+    -- code refers is visited here. A boxed version is found through the
+    -- declaration of which it is the boxed version.
+    checkOneDeclaration modName n
+    checkOneDeclaration modName (baseName env n)
     if let some unit ← importedFrom? modIdx n then
       if let some idx := env.getModuleIdxFor? n then
         used := used.insert env.header.moduleNames[idx]!

@@ -6442,6 +6442,15 @@ END
 # constant under the name of a boxed constant of another declaration. In
 # the second, a module declares g._boxed, another declares g, which has a
 # boxed version, and a third imports both and applies g partially.
+#
+# Lean's compiler also creates declarations under derived names: boxed
+# versions, lifted functions, functions without the arguments that are not
+# used. A module can declare a constant under the name of such a declaration
+# of another module. Lean compiles the program if the constant is exported
+# under another C name. The exporter refers to a declaration by its name, so
+# the export of a module that imports both fails: where an external function
+# is that constant (the third and fourth programs), and where the code
+# refers to the name (the fifth).
 check_names_of_created_declarations() {
   cat > Createdconst.lean <<'END'
 @[noinline] def get (p : Nat × UInt32) : Nat := p.1 + p.2.toNat
@@ -6465,6 +6474,61 @@ END
   compile -c Createda.lean Createdb.lean
   fails_with "the name of a declaration and of the boxed version of g" \
     "${ocamlopt[@]}" "${flags[@]}" -c Createdc.lean
+  cat > Createdd.lean <<'END'
+@[noinline, export created_boxed]
+def pick._boxed (v j : Nat) : Nat := 1000 + v + j
+END
+  cat > Createde.lean <<'END'
+@[noinline] def pick (v j : Nat) : Nat := v + j
+END
+  cat > Createdf.lean <<'END'
+import Createdd
+import Createde
+@[extern "created_boxed"] opaque wrapper (v j : Nat) : Nat
+def main : IO Unit := do
+  IO.println (wrapper 1 2)
+  IO.println (pick 11 12)
+END
+  compile -c Createdd.lean Createde.lean
+  fails_with "the module Createde has another declaration named pick._boxed" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Createdf.lean
+  cat > Createdg.lean <<'END'
+@[noinline, export created_lifted]
+def sum._lam_0 (v j : Nat) : Nat := 1000 + v + j
+END
+  cat > Createdh.lean <<'END'
+@[noinline] def run (k : Nat → Nat) : Nat := k 1 + k 2
+@[noinline] def sum (c : Nat × Nat) : Nat :=
+  let v := c.2
+  run (fun j => v + j)
+END
+  cat > Createdi.lean <<'END'
+import Createdg
+import Createdh
+@[extern "created_lifted"] opaque wrapper (v j : Nat) : Nat
+def main : IO Unit := do
+  IO.println (wrapper 1 2)
+  IO.println (sum (0, 10))
+END
+  compile -c Createdg.lean Createdh.lean
+  fails_with "the module Createdh has another declaration named sum._lam_0" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Createdi.lean
+  cat > Createdj.lean <<'END'
+@[noinline, export created_reduced]
+def keep._redArg (n : Nat) : Nat := 1000 + n
+END
+  cat > Createdk.lean <<'END'
+@[noinline] def keep (_α : Type) (n : Nat) : Nat := n + 1
+END
+  cat > Createdl.lean <<'END'
+import Createdj
+import Createdk
+def main (args : List String) : IO Unit :=
+  IO.println (keep Nat args.length)
+END
+  compile -c Createdj.lean Createdk.lean
+  fails_with "the name keep._redArg has two declarations" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Createdl.lean
 }
 
 # A declaration is exported from the rerun of Lean's mono passes only if the

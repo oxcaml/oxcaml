@@ -657,6 +657,21 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   both. The rules are given in "Module names" in `LEAN-USER-GUIDE.md`.
 - **`@[export]`.** A function exported under a C name is found only in the
   module that names it or in its imports. Lean's linker finds it anywhere.
+- **A name with two declarations.** Lean's compiler creates declarations
+  under names that it derives from the name of a declaration, such as
+  `f._boxed`, `f._lam_0` and `f._redArg`. A module can declare a constant
+  under such a name. The exporter refers to a declaration by its name. A
+  module is rejected where a name that it declares or uses has two
+  declarations among the modules loaded with it: a constant of one module
+  and a declaration that Lean's compiler created in another, or a
+  declaration of the module and one of another module. A module is also
+  rejected where an `@[extern]` function is a Lean function exported with
+  `@[export]` whose Lean name another module has for another declaration.
+  The message names the two modules. Lean builds such a program where the
+  two declarations have different C names, as when the constant is exported
+  with `@[export]`. A program that names its own declarations as the
+  compiler names those that it creates (`keep._redArg`) can therefore be
+  rejected although Lean builds it.
 - **Erased values.** An erased value is a function that returns itself
   when applied. In Lean it is the boxed number zero, and applying it
   returns the same value. In a generated interface the type of an erased

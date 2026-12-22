@@ -88,10 +88,11 @@ abbrev M := StateRefT State CoreM
 structure Shared where
   /-- See `initImports`. -/
   initImports : Std.HashMap Nat (Array ModuleIdx) := {}
-  /-- The Lean declarations marked `@[export name]`, indexed by that name. The
-  entry is `none` for a name under which more than one declaration is
-  exported. Computed when first needed. -/
-  exported : Option (Std.HashMap String (Option Name)) := none
+  /-- The Lean declarations marked `@[export name]`, each with the module
+  that declares it, indexed by that name. The entry is `none` for a name
+  under which more than one declaration is exported. Computed when first
+  needed. -/
+  exported : Option (Std.HashMap String (Option (Name × ModuleIdx))) := none
   /-- The stored declarations of the loaded modules that need the types of
   constructor indices, each with the outcome of the rerun of Lean's mono
   passes (see Rerun.lean). Computed when first needed. -/
