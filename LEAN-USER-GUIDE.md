@@ -1281,7 +1281,9 @@ links.
 
 - That OxCaml finds the `U.cmx` file of a module that the file needs. If
   it does not, the unit is compiled without that file, as an OxCaml unit
-  is, and records nothing about it.
+  is, and its `.cmx` file records no digest of the implementation of `U`.
+  The record `P.lean-user` still names the compilation of `U`, which the
+  link compares, also when Lean inlined all the code of `U` that is used.
 - That the units of an archive are the files that the compilations
   wrote. No record is read for them, and only OxCaml's own consistency
   checks apply. In particular, the link does not compare a unit of an
@@ -1762,7 +1764,7 @@ annotation.
   files, the driver therefore compiles it again, together with every unit
   of the directory that depends on it. The user's units that were compiled
   against the earlier files must then be compiled again too, and the link
-  rejects them until they are. As with `-lean-library`, a unit keeps no
+  rejects them until they are. Without `-lean-library`, a unit keeps no
   trace of an import if Lean inlined everything that the module uses from
   it. Linking that unit with a newer version of the import is then not
   rejected, so compile again the modules that import a module that has
