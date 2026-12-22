@@ -171,6 +171,28 @@ def recordedUnits (dir : System.FilePath) : IO (Std.HashSet String) := do
         units := units.insert unit.decapitalize
   return units
 
+/-- The module whose name differs from that of `m` only in the case of its
+first letter. The two modules have the same unit, and no third module has
+it (see `checkUnitName`). -/
+def moduleOfSameUnit (m : Name) : Name :=
+  match m.components.map (·.toString (escape := false)) with
+  | [] => m
+  | first :: rest =>
+    let other :=
+      if first == first.capitalize then first.decapitalize
+      else first.capitalize
+    (other :: rest).foldl Name.mkStr .anonymous
+
+/-- Whether `dir` shows that the driver has compiled the module `d` into it,
+or has started to: `recorded`, the result of `recordedUnits` for `dir`, has
+the unit of `d`. A record does not name its module. It is taken to be that of
+the other module of the same unit if `dir` has the `.olean` file of that
+module. -/
+def hasRecordOf (dir : System.FilePath) (recorded : Std.HashSet String)
+    (d : Name) : IO Bool := do
+  if !recorded.contains (unitName d).decapitalize then return false
+  return !(← (modToFilePath dir (moduleOfSameUnit d) "olean").pathExists)
+
 /-- Whether `path` is a symbolic link to a file that does not exist. -/
 def isDanglingLink (path : System.FilePath) : IO Bool := do
   let isLink ←
@@ -286,7 +308,7 @@ def exportOnly (out olean library : System.FilePath)
       let unit := unitName d
       let before := (known.zip records).take (found.getD known.length)
       for (dir, recorded) in before do
-        if recorded.contains unit.decapitalize then
+        if ← hasRecordOf dir recorded d then
           let upper := dir / s!"{unit}.lean-user"
           let record :=
             if ← upper.pathExists then upper
@@ -335,7 +357,7 @@ def writeLoaded (dir : System.FilePath) (m : Name) : ExportM Unit := do
     else if ← inDir.pathExists then
       throwError "module {m} imports the module {d}, which Lean found at \
         {olean.getD ""} although {inDir} exists: remove one of the two."
-    else if records.contains (unitName d).decapitalize then
+    else if ← hasRecordOf dir records d then
       loadedElsewhereError m d olean dir (dir / s!"{unitName d}.lean-user")
   writeModules (dir / s!"{unitName m}.lean-loaded") loaded
 
