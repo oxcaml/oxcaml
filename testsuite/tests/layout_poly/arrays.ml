@@ -5,24 +5,33 @@
 *)
 
 external to_int32 : int32_u -> int32 = "%box_int32"
+external to_float : float# -> float = "%box_float"
 
-external get : ('a : any separable). 'a array -> int -> 'a
+external get : ('a : any separable).
+  ('a array[@local_opt]) -> int -> 'a
   = "%array_safe_get" [@@layout_poly]
-external set : ('a : any separable). 'a array -> int -> 'a -> unit
+external set : ('a : any separable).
+  ('a array[@local_opt]) -> int -> 'a -> unit
   = "%array_safe_set" [@@layout_poly]
-external unsafe_get : ('a : any separable). 'a array -> int -> 'a
+external unsafe_get : ('a : any separable).
+  ('a array[@local_opt]) -> int -> 'a
   = "%array_unsafe_get" [@@layout_poly]
-external unsafe_set : ('a : any separable). 'a array -> int -> 'a -> unit
+external unsafe_set : ('a : any separable).
+  ('a array[@local_opt]) -> int -> 'a -> unit
   = "%array_unsafe_set" [@@layout_poly]
 [%%expect{|
 external to_int32 : int32_u -> int32 = "%box_int32"
-external get : ('a : any separable). 'a array -> int -> 'a
+external to_float : float# -> float = "%box_float"
+external get : ('a : any separable). ('a array [@local_opt]) -> int -> 'a
   = "%array_safe_get" [@@layout_poly]
-external set : ('a : any separable). 'a array -> int -> 'a -> unit
+external set :
+  ('a : any separable). ('a array [@local_opt]) -> int -> 'a -> unit
   = "%array_safe_set" [@@layout_poly]
-external unsafe_get : ('a : any separable). 'a array -> int -> 'a
+external unsafe_get :
+  ('a : any separable). ('a array [@local_opt]) -> int -> 'a
   = "%array_unsafe_get" [@@layout_poly]
-external unsafe_set : ('a : any separable). 'a array -> int -> 'a -> unit
+external unsafe_set :
+  ('a : any separable). ('a array [@local_opt]) -> int -> 'a -> unit
   = "%array_unsafe_set" [@@layout_poly]
 |}]
 
@@ -60,6 +69,20 @@ let () =
 Exception: Invalid_argument "index out of bounds".
 |}]
 
+(* template array of float *)
+let () =
+  let poly_ mk_pair x y = [| x ; y |] in
+  let pair = mk_pair 42.0 43.0 in
+  assert (get pair 0 = 42.0);
+  assert (get pair 1 = 43.0);
+  set pair 0 41.0;
+  assert (get pair 0 = 41.0);
+  assert (get pair 1 = 43.0);
+  unsafe_set pair 1 44.0;
+  assert (get pair 0 = 41.0);
+  assert (get pair 1 = 44.0)
+[%%expect{|
+|}]
 
 (* template array of int32_u *)
 
@@ -313,11 +336,11 @@ Error: Types whose layout contains [void] are not yet supported in arrays.
    But in the case of a layout-polymorphic array, the primitive's arguments don't tell us
    anything, so we just report an error. *)
 
-external flen : ('a : any separable) . 'a array -> int =
-  "%floatarray_length" [@@layout_poly]
+external flen : ('a : any separable). ('a array[@local_opt]) -> int
+  = "%floatarray_length" [@@layout_poly]
 [%%expect{|
-external flen : ('a : any separable). 'a array -> int = "%floatarray_length"
-  [@@layout_poly]
+external flen : ('a : any separable). ('a array [@local_opt]) -> int
+  = "%floatarray_length" [@@layout_poly]
 |}]
 
 let () =
@@ -333,7 +356,8 @@ Error: Primitive "%floatarray_length" can't be used on arrays
 
 (* Closing over sort variables in Ptemplatearray layouts *)
 
-external length : ('a : any separable) . 'a array -> int = "%array_length" [@@layout_poly]
+external length : ('a : any separable). ('a array[@local_opt]) -> int
+  = "%array_length" [@@layout_poly]
 external make : ('a : any separable). int -> 'a -> 'a array
   = "%makearray_dynamic" [@@layout_poly]
 external blit :
@@ -343,8 +367,8 @@ external element_size_in_bytes : ('a : any separable). 'a array -> int
   = "%array_element_size_in_bytes" [@@layout_poly]
 external ignore_poly : ('a : any). 'a -> unit = "%ignore" [@@layout_poly]
 [%%expect{|
-external length : ('a : any separable). 'a array -> int = "%array_length"
-  [@@layout_poly]
+external length : ('a : any separable). ('a array [@local_opt]) -> int
+  = "%array_length" [@@layout_poly]
 external make : ('a : any separable). int -> 'a -> 'a array
   = "%makearray_dynamic" [@@layout_poly]
 external blit :
@@ -491,4 +515,88 @@ Line 3, characters 14-27:
                   ^^^^^^^^^^^^^
 Error: Primitive "%makearray_dynamic_uninit" can't be used on arrays
        with variable element layouts.
+|}]
+
+(* lpoly access and mutation at different types/layouts *)
+
+let () =
+  let poly_ swap arr =
+    let x = get arr 0 in
+    set arr 0 (unsafe_get arr 1);
+    unsafe_set arr 1 x
+  in
+  let ints = [| 1; 2 |] in
+  swap ints;
+  assert (get ints 0 = 2 && get ints 1 = 1);
+  let floats = [| 1.0; 2.0 |] in
+  swap floats;
+  assert (get floats 0 = 2.0 && get floats 1 = 1.0);
+  let int32s = [| #1l; #2l |] in
+  swap int32s;
+  assert (to_int32 (get int32s 0) = 2l && to_int32 (get int32s 1) = 1l);
+  let float_us = [| #1.0; #2.0 |] in
+  swap float_us;
+  assert (to_float (get float_us 0) = 2.0 && to_float (get float_us 1) = 1.0)
+[%%expect{|
+|}]
+
+(* with stack allocation *)
+
+let () =
+  let poly_ swap arr =
+    let x = get arr 0 in
+    set arr 0 (unsafe_get arr 1);
+    unsafe_set arr 1 x
+  in
+  let ints = stack_ [| 1; 2 |] in
+  swap ints;
+  assert (get ints 0 = 2 && get ints 1 = 1);
+  let floats = stack_ [| 1.0; 2.0 |] in
+  swap floats;
+  assert (get floats 0 = 2.0 && get floats 1 = 1.0);
+  let int32s = stack_ [| #1l; #2l |] in
+  swap int32s;
+  assert (to_int32 (get int32s 0) = 2l && to_int32 (get int32s 1) = 1l);
+  let float_us = stack_ [| #1.0; #2.0 |] in
+  swap float_us;
+  assert (to_float (get float_us 0) = 2.0 && to_float (get float_us 1) = 1.0)
+[%%expect{|
+|}]
+
+(* lpoly make with different types/layouts *)
+
+let () =
+  let poly_ make_pair x = make 2 x in
+  let ints = make_pair 1 in
+  assert (length ints = 2 && get ints 0 = 1 && get ints 1 = 1);
+  let floats = make_pair 1.0 in
+  assert (length floats = 2 && get floats 0 = 1.0 && get floats 1 = 1.0);
+  let int32s = make_pair #1l in
+  assert (length int32s = 2
+          && to_int32 (get int32s 0) = 1l && to_int32 (get int32s 1) = 1l);
+  let float_us = make_pair #1.0 in
+  assert (length float_us = 2
+          && to_float (get float_us 0) = 1.0 && to_float (get float_us 1) = 1.0)
+[%%expect{|
+|}]
+
+(* lpoly blit with different types/layouts *)
+
+let () =
+  let poly_ copy src dst = blit src 0 dst 1 (length src) in
+  let ints = [| 0; 0; 0 |] in
+  copy [| 1; 2 |] ints;
+  assert (get ints 0 = 0 && get ints 1 = 1 && get ints 2 = 2);
+  let floats = [| 0.0; 0.0; 0.0 |] in
+  copy [| 1.0; 2.0 |] floats;
+  assert (get floats 0 = 0.0 && get floats 1 = 1.0 && get floats 2 = 2.0);
+  let int32s = [| #0l; #0l; #0l |] in
+  copy [| #1l; #2l |] int32s;
+  assert (to_int32 (get int32s 0) = 0l && to_int32 (get int32s 1) = 1l
+          && to_int32 (get int32s 2) = 2l);
+  let float_us = [| #0.0; #0.0; #0.0 |] in
+  copy [| #1.0; #2.0 |] float_us;
+  assert (to_float (get float_us 0) = 0.0 && to_float (get float_us 1) = 1.0
+          && to_float (get float_us 2) = 2.0)
+[%%expect{|
 |}]
