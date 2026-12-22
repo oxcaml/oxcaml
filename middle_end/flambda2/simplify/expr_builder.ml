@@ -221,7 +221,8 @@ let create_raw_let_symbol uacc bound_static static_consts ~body =
 let create_let_symbol0 uacc (bound_static : Bound_static.t)
     (static_consts : Rebuilt_static_const.Group.t) ~body =
   (* Pieces of code that are not live have already been turned into
-     [Deleted_code]: see [Upwards_acc.create]. *)
+     [Deleted_code]: see [Upwards_acc.create]. (During speculative inlining we
+     don't know which pieces of code are live, so none are deleted.) *)
   let expr, uacc =
     create_raw_let_symbol uacc bound_static static_consts ~body
   in

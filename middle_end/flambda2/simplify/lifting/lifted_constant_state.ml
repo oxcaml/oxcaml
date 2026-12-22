@@ -262,7 +262,10 @@ module Sorted = struct
        order they were created, we neeed to rev the list here. *)
     let st = of_list (List.rev (LC.Set.elements set)) in
     (* The definitions were already prepared when they were first sorted (see
-       [sort] below). *)
+       [sort] below), except for any constants passed directly to [add] since
+       then. Those never bind code (see
+       [Flow_analysis.add_required_lifted_constant]), so there is no dead code
+       to delete in them. *)
     SCC.sort ~prepare_definition:Fun.id st |> Array.to_list
 
   let pop_lifted_constants_to_place t ~bound_names =

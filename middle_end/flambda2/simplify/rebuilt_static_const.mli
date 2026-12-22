@@ -190,6 +190,8 @@ val is_code : t -> bool
 
 val is_fully_static : t -> bool
 
+(** The definition given to a code ID whose code is not live. It has no free
+    names. The code ID stays bound, since [newer_version_of] may refer to it. *)
 val deleted_code : t
 
 (** This will return [None] if terms are not being rebuilt. *)
