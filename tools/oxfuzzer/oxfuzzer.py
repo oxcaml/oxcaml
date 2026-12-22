@@ -199,6 +199,11 @@ RUN_TIMEOUT_SEC = 10.0
 GENERATE_TIMEOUT_SEC = 1.0
 MAX_PROGRAM_BYTES = 1024 * 1024
 
+# Native fiber stacks default to the pthread stack size, which on macOS is
+# only 512 KiB. Deep recursion under an effect handler can overflow them.
+# Use 1M words (8 MiB on 64-bit systems), the usual Linux default.
+RUN_OCAMLRUNPARAM = "Xfiber_stack_size=1M"
+
 
 class Fatal(Exception):
     """An error that ends the run, such as a failed self-check. The message is
@@ -329,11 +334,14 @@ async def compile(
 
 
 async def run(executable: Path) -> CommandResult:
+    inherited = os.environ.get("OCAMLRUNPARAM")
+    ocamlrunparam = ",".join(filter(None, [inherited, RUN_OCAMLRUNPARAM]))
     try:
         return await run_command(
             str(executable),
             [],
             cwd=executable.parent,
+            env={"OCAMLRUNPARAM": ocamlrunparam},
             timeout_sec=RUN_TIMEOUT_SEC,
             output_prefix=executable.parent / "run",
         )
@@ -663,7 +671,8 @@ def reproduction_script(
             # Keep program.ml editable for minimization, but preserve the basename.
             shlex.join(["cp", "../program.ml", str(source)]),
             shlex.join(command),
-            "./program.exe",
+            'OCAMLRUNPARAM="${OCAMLRUNPARAM:+$OCAMLRUNPARAM,}"'
+            f"{shlex.quote(RUN_OCAMLRUNPARAM)} ./program.exe",
             "",
         ]
     )
