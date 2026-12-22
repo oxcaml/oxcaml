@@ -29,6 +29,8 @@
 (** The interface of the Lean runtime: the values of the module [Lean_runtime],
     read from its compiled interface. *)
 
+(** The interface of a Lean runtime, as {!read} returns it: the type of each of
+    its values. *)
 type t
 
 (** Reads the compiled interface [lean_runtime.cmi]. Reports the error and exits
