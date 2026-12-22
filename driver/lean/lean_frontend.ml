@@ -372,6 +372,9 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
   let loaded_file = dir / (unit ^ Lean_records.ext_loaded) in
   if Sys.file_exists loaded_file then Sys.remove loaded_file;
   let export_what = Lean_command.exporting ~file components in
+  (* The exporter imports the module by name. Lean searches [dir] before its
+     own libraries, and no other directory. [dir] has the root of the module,
+     since [olean] is in it, so the module is loaded from [olean]. *)
   Lean_command.run_exporter ~what:export_what ~path:[ dir ] ~export
     [ "--closure"; dir; String.concat "." components ];
   let main = Lean_records.read_main main_file in
@@ -561,8 +564,17 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
   let written = Lean_records.module_digests ~components ~output_prefix in
   let exported = Lean_paths.temporary unit in
   let export_what = Lean_command.exporting ~file components in
+  (* The exporter imports the module by name. It checks that the file that
+     Lean finds under that name is [olean], which Lean has just written. *)
   Lean_command.run_exporter ~what:export_what ~path:search ~export
-    ([ "--only"; exported ^ Lean_records.ext_lcnf; "--library"; library ]
+    ([
+       "--only";
+       exported ^ Lean_records.ext_lcnf;
+       "--olean";
+       olean;
+       "--library";
+       library;
+     ]
     @ List.concat_map (fun dir -> [ "--known"; dir ]) known
     @ [ String.concat "." components ]);
   let main = Lean_records.read_main (exported ^ Lean_records.ext_main) in
@@ -887,6 +899,9 @@ let export_library ~option dir =
   let export_what =
     Printf.sprintf "the export of the modules of the library %s from Lean" dir
   in
+  (* The command has compiled none of these modules. They are those that
+     Lean finds under these names in its own libraries: [dir] was empty, and
+     now only has the modules of the exporter. *)
   Lean_command.run_exporter ~what:export_what ~path:[ dir ] ~export
     ("--closure" :: dir :: "--imports" :: modules);
   let units = Lean_command.read_made ~what:export_what (dir / "ORDER") in

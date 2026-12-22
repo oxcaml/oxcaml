@@ -141,17 +141,34 @@ def withImports (modNames : List Name) : CoreM (List Name) := do
   let names := indices.toList.filterMap fun i => env.header.moduleNames[i]?
   return (names.toArray.qsort Name.lt).toList
 
+/-- Fails unless the module `m`, which the exporter has imported by name, was
+loaded from the file `olean`. Lean loads a module from the file that
+`findOLean` returns for its name, which depends on the search path. The two
+paths are compared with symbolic links resolved. -/
+def checkLoadedFrom (m : Name) (olean : System.FilePath) : CoreM Unit := do
+  let found ← findOLean m
+  let real (path : System.FilePath) : IO System.FilePath :=
+    try IO.FS.realPath path catch _ => pure path
+  if (← real found) != (← real olean) then
+    throwError "module {m} was compiled into {olean}, but Lean finds the \
+      module of that name at {found}, which comes first in its search path. \
+      The export would be that of another compilation of the module. Remove \
+      {found}, or remove its directory from the directories of -I."
+
 /-- Exports one module into `out`, with `UNIT.lean-deps` beside it,
-regardless of what is already on disk. Every other module that it imports at
+regardless of what is already on disk. `olean` is the file of the module that
+the caller compiled, from which Lean must have loaded the module (see
+`checkLoadedFrom`). Every other module that it imports at
 run time or needs must already have been exported, as shown by its
 `UNIT.lean-deps` in `library` or in one of `known`. That file must be in only
 one of these directories, otherwise Lean and OxCaml could each use a
 different copy. The imports are checked as named in the header, since a use
 that is optimised away leaves no trace in the set of modules that the module
 needs. -/
-def exportOnly (out library : System.FilePath) (known : List System.FilePath)
-    (m : Name) : ExportM Unit := do
+def exportOnly (out olean library : System.FilePath)
+    (known : List System.FilePath) (m : Name) : ExportM Unit := do
   checkUnitName m
+  checkLoadedFrom m olean
   let (used, description) ← exportModule m out
   let env ← getEnv
   let imports :=

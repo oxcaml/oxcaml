@@ -59,8 +59,8 @@ records that the module has none.
 
 Usage: lean --run LcnfExport.lean MODULE OUTPUT.lcnf
        lean --run LcnfExport.lean --closure DIR [--imports] MODULE...
-       lean --run LcnfExport.lean --only OUTPUT.lcnf --library DIR
-         [--known DIR]... MODULE
+       lean --run LcnfExport.lean --only OUTPUT.lcnf --olean FILE
+         --library DIR [--known DIR]... MODULE
        lean --run LcnfExport.lean --check-index-types [--verbose] MODULE...
 
 Each form can start with --allow-unsafe-casts, with which the casts of the
@@ -68,7 +68,9 @@ exported modules are not checked (see LcnfExport/Casts.lean).
 
 LEAN_PATH must contain the directory of MODULE.olean and the directory in
 which the modules that this file imports (`LcnfInterface` and `LcnfExport.*`)
-are compiled. The first form also writes OUTPUT.lean-deps and
+are compiled. Each MODULE is loaded from the file that Lean finds for its
+name in LEAN_PATH. Only the third form checks which file that is. The first
+form also writes OUTPUT.lean-deps and
 OUTPUT.lean-main. The second form writes UNIT.lcnf, UNIT.lean-main and
 UNIT.lean-deps for each module needed, and DIR/ORDER. With --imports, the
 modules needed include all those that the named modules import at run time
@@ -76,7 +78,9 @@ modules needed include all those that the named modules import at run time
 --imports, the second form also writes DIR/UNIT.lean-loaded for MODULE: the
 modules that Lean loaded for it and found in DIR, other than the exporter's
 own. The third form writes
-OUTPUT.lean-main and OUTPUT.lean-deps for MODULE only. It fails
+OUTPUT.lean-main and OUTPUT.lean-deps for MODULE only. FILE is the `.olean`
+file of MODULE that the caller has compiled. The form fails if the file that
+Lean finds for MODULE in LEAN_PATH is another file. It also fails
 unless every module that MODULE needs has its UNIT.lean-deps in the library
 or in one of the known directories. The fourth form exports nothing. It
 checks that every constructor index of the modules named, and of those that
@@ -91,12 +95,12 @@ open LcnfInterface
 inductive Mode where
   | single (modName : Name) (out : String)
   | closure (dir : String) (imports : Bool) (modNames : List Name)
-  | only (out library : String) (known : List String) (modName : Name)
+  | only (out olean library : String) (known : List String) (modName : Name)
   | check (verbose : Bool) (modNames : List Name)
 
 /-- The modules named on the command line, which the exporter imports. -/
 def Mode.modNames : Mode → List Name
-  | .single m _ | .only _ _ _ m => [m]
+  | .single m _ | .only _ _ _ _ m => [m]
   | .closure _ _ ms | .check _ ms => ms
 
 /-- The name of a module from its components separated by dots, as the driver
@@ -119,9 +123,9 @@ def parseArgs : List String → Option Mode
   | "--closure" :: dir :: mods@(m :: _) =>
     if m == "--imports" then none
     else some (.closure dir false (mods.map moduleName))
-  | "--only" :: out :: "--library" :: library :: rest =>
+  | "--only" :: out :: "--olean" :: olean :: "--library" :: library :: rest =>
     (parseKnown rest).map fun (known, m) =>
-      .only out library known (moduleName m)
+      .only out olean library known (moduleName m)
   | "--check-index-types" :: "--verbose" :: mods@(_ :: _) =>
     some (.check true (mods.map moduleName))
   | "--check-index-types" :: mods@(_ :: _) =>
@@ -136,8 +140,9 @@ def main (args : List String) : IO UInt32 := do
   let some mode := parseArgs args
     | IO.eprintln s!"LcnfExport: expected MODULE OUTPUT.lcnf, \
         --closure DIR [--imports] MODULE [MODULE ...] or --only OUTPUT.lcnf \
-        --library DIR [--known DIR]... MODULE or --check-index-types \
-        [--verbose] MODULE [MODULE ...]; got {" ".intercalate args}"
+        --olean FILE --library DIR [--known DIR]... MODULE or \
+        --check-index-types [--verbose] MODULE [MODULE ...]; \
+        got {" ".intercalate args}"
       return 1
   let modNames := mode.modNames
   let imports := modNames.toArray.map fun m => { module := m : Import }
@@ -182,8 +187,8 @@ def main (args : List String) : IO UInt32 := do
       match imports, modNames with
       | false, [m] => LcnfExport.writeLoaded dir m
       | _, _ => pure ()
-    | .only out library known m =>
-      LcnfExport.exportOnly out library (known.map System.FilePath.mk) m
+    | .only out olean library known m =>
+      LcnfExport.exportOnly out olean library (known.map System.FilePath.mk) m
     | .single m out => do
       let (used, description) ← LcnfExport.exportModule m out
       LcnfExport.writeDeps (System.FilePath.mk out |>.withExtension "lean-deps")
@@ -196,7 +201,7 @@ def main (args : List String) : IO UInt32 := do
     match mode with
     | .closure dir .. => s!"while exporting into {dir}"
     | .check .. => "while checking the types of constructor indices"
-    | .only out _ _ m | .single m out => s!"while exporting {m} into {out}"
+    | .only out _ _ _ m | .single m out => s!"while exporting {m} into {out}"
   match ← ((act.run' {}).run ctx { env }).toBaseIO with
   | .ok _ => return 0
   | .error e =>
