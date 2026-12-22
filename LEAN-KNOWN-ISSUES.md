@@ -106,14 +106,14 @@ the inputs of the compiler. The last one stands alone.
   Making the structures with one field records of their own costs nothing
   more in the three libraries.
 - **`Std.Time`.** This is where a user is most likely to meet the rule
-  above. Every duration of `Std.Time` (`Second.Offset`, `Day.Offset` and
-  the others) is `Std.Time.Internal.UnitVal r` for a rational number `r`,
+  above. A fixed-length offset of `Std.Time`, such as `Second.Offset` or
+  `Day.Offset`, is `Std.Time.Internal.UnitVal r` for a rational number `r`,
   the length of the unit in seconds, which the field `val : Int` does not
   mention. A day and a second would be one OxCaml type, so each is
   `Lean_value.t`. 307 instances over these types are no longer exported,
   and 239 functions, `DateTime.addDays` and `DateTime.addHours` among
-  them, take or return a `Lean_value.t`. A client calls them with a
-  duration that a Lean function returned, and names
+  them, take or return a `Lean_value.t`. A client calls them with an
+  offset that a Lean function returned, and names
   `Lean_value.unchecked` to pass it. To keep these functions typed, each
   value of `r` would need an OxCaml type of its own: an abstract type with
   an argument that stands for the value, which the generator would have
@@ -121,8 +121,8 @@ the inputs of the compiler. The last one stands alone.
 - **What the last rules cost.** The rules on structures with one field, on
   unboxed fields and on type arguments that are sorts change 1,032
   interfaces. The types that a client can build go from 1,470 to 1,319:
-  1,100 records and variants, and 219 structures with one field. 475
-  types are private (403 before), of which 97 are structures with one
+  1,097 records and variants, and 222 structures with one field. 475
+  types are private (403 before), of which 99 are structures with one
   field that is a function, and 949 are abstract (814 before). The
   exported values go from 26,913 to 26,459. Those whose type mentions
   `Lean_value.t` or `Lean_value.unchecked` go from 6,582 to 7,631, those
