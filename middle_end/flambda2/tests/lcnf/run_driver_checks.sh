@@ -1476,7 +1476,11 @@ END
 # The state of [IO] is a type of its own as a type argument. A structure
 # that contains an action of [IO] therefore does not pass where pure Lean
 # code expects the same structure for the state [Unit], whose action it
-# runs with a token of its own.
+# runs with a token of its own. A structure whose only field is an action
+# of [ST] for a state that is a parameter is named where that state is the
+# state of [IO], and is the type of a pure function for another state.
+# OxCaml code then passes the value that Lean code supplies for the state of
+# [IO] without asserting that an action is pure.
 check_pure_functions() {
   local kind use line
   cat > Purefns.lean <<'END'
@@ -1571,6 +1575,30 @@ def ioSupply (next : Nat → BaseIO Nat) : Supply IO.RealWorld :=
 
 def Supply.first (s : Supply IO.RealWorld) : BaseIO Nat := s.next 5
 
+structure Source (σ : Type) where
+  next : Nat → ST σ Nat
+
+def gatherSource (s : Source Unit) (xs : Array String) (n : Nat) :
+    List String :=
+  gather (fun i => runUnit (s.next i)) xs n
+
+def ioSource (next : Nat → BaseIO Nat) : Source IO.RealWorld := ⟨next⟩
+
+def Source.first (s : Source IO.RealWorld) : BaseIO Nat := s.next 3
+
+structure Writer (σ : Type) where
+  write : ST.Ref σ Nat → Nat → ST σ Unit
+
+def writer : Writer IO.RealWorld := ⟨fun r x => r.set x⟩
+
+def useWriter (w : Writer IO.RealWorld) : BaseIO Nat := do
+  let r ← IO.mkRef 0
+  w.write r 42
+  r.get
+
+def useField (f : IO.Ref Nat → Nat → BaseIO Unit) : BaseIO Nat :=
+  useWriter ⟨f⟩
+
 structure Slot where
   cell : IO.Ref (Nat → Nat)
   name : String
@@ -1663,13 +1691,16 @@ let () =
   Printf.printf "%s %d\n" slot.name (int (ok (P.slot_apply slot (nat 1) ())));
   ignore (P.set_at () P.table.cells (nat 0) counter);
   Printf.printf "%d\n" (int (P.table_apply P.table (nat 1)));
-  Printf.printf "%d\n" (int (P.supply_first (P.io_supply (fun i () -> i)) ()))
+  Printf.printf "%d\n" (int (P.supply_first (P.io_supply (fun i () -> i)) ()));
+  Printf.printf "%d\n" (int (P.source_first (P.io_source (fun i () -> i)) ()));
+  Printf.printf "%d\n" (int (P.use_writer P.writer ()));
+  Printf.printf "%d\n" (int (P.use_field P.writer.write ()))
 END
   compile -c Purefns.lean
   link Purefns.cmx purefns_client.ml -o purefns.exe
   runs purefns.exe 0 \
     "a,b,c,d,a,b\n1\n2\n3\n11\n6\nb\n42\n3\n11,12\nfive 6\n7\n15\n2\n\
-a,b\nslot 2\n2\n5\n"
+a,b\nslot 2\n2\n5\n3\n42\n42\n"
   while IFS='|' read -r kind use; do
     { cat purefns_values.ml; echo "let _ = $use"; } > purefns_ill_typed.ml
     fails_with "$(error_text "$kind")" \
@@ -1689,6 +1720,8 @@ type|P.named_apply P.named_fn (nat 1)
 type|P.set_ref () (ok (P.fn_ref ())) counter
 type|P.gather_st st_counter P.names (nat 3)
 type|P.gather_supply (P.io_supply st_counter) P.names (nat 3)
+type|P.gather_source (P.io_source st_counter) P.names (nat 3)
+private|P.use_writer { P.write = (fun _ _ () -> ()) } ()
 type|P.set_ref () (ok (P.mk_slot ())).P.cell counter
 type|P.resolve () (P.mk_pending ()).P.promise counter ()
 private|{ P.table with cells = P.set_at () P.table.cells (nat 0) counter }
@@ -1705,6 +1738,9 @@ val adder : Lean_types.Nat.t -> Lean_types.Nat.t -> Lean_types.Nat.t
 type handler = private {
 val named_fn : Lean_value.t
 val supply_first : Lean_types.Real_world.t supply -> unit -> Lean_types.Nat.t
+val source_first : Lean_types.Real_world.t source -> unit -> Lean_types.Nat.t
+val writer : Lean_types.Real_world.t writer
+val use_writer : Lean_types.Real_world.t writer -> unit -> Lean_types.Nat.t
   cell : Lean_value.t;
   promise : Lean_value.t;
   cells : (Lean_types.Nat.t -> Lean_types.Nat.t) Lean_types.Array.t;

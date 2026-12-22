@@ -347,6 +347,11 @@ structure TrivialField where
   ty : Ty
   /-- The modules of the units that `ty` names. -/
   modules : Std.HashSet Nat
+  /-- Whether `ty` has the token of a state of `ST` that mentions a type
+  parameter. Such a token is that of an action only where the state is that
+  of `IO` (see `toTy`), so `ty` with types in place of the parameters is
+  not the type of the field for these types. -/
+  stateful : Bool
 
 /-- A type with the given types in place of its type variables, in the
 order of their indices. `kept` has the field of each structure that OxCaml
@@ -367,6 +372,7 @@ partial def Ty.subst (kept : Std.HashMap Name (Option TrivialField))
   | .declared m n as => do
     let as ← as.mapM (subst kept tys)
     let some (some field) := kept[n]? | return .declared m n as
+    if field.stateful then return .declared m n as
     unless as.any fun a => a.hasObj || a.hasPure do return .declared m n as
     let named ← get
     modify fun modules => field.modules.fold (·.insert ·) modules
@@ -404,6 +410,10 @@ structure MliState where
   /-- Whether a parameter on the spine of the type of the declaration being
   translated is a proof (see `toTy`). -/
   takesProof : Bool := false
+  /-- Whether the translation in progress encountered the token of a state
+  of `ST` that is not that of `IO` and that mentions a variable (see
+  `TrivialField.stateful`). -/
+  stateToken : Bool := false
 
 structure MliContext where
   modIdx : ModuleIdx
@@ -691,7 +701,9 @@ partial def toTy (type : Expr) : TyM Ty := do
   | .proj ``Subtype 0 (.app (.const ``ST.Internal.Void.nonemptyType _) σ) =>
     match ← whnfEta σ with
     | .proj ``Subtype 0 (.const ``IO.RealWorld.nonemptyType _) => return .void
-    | _ => return .erased
+    | σ =>
+      if σ.hasFVar then modify fun s => { s with stateToken := true }
+      return .erased
   -- `IO.RealWorld`, which only occurs as the type of the state of `IO`. No
   -- value has this type at run time. It is a type of its own, so that a
   -- type that has the state of `ST` as a parameter is a different OxCaml
@@ -828,8 +840,20 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
       -- same way for its arguments after the substitution (see `Ty.subst`).
       if !props && !tys.any (·.isErased) then
         if let some field ← keepsParams c info trivial then
-          let (body, modules) :=
-            (field.ty.subst (← get).kept tys.toArray).run field.modules
+          let (body, modules) ←
+            if field.stateful then
+              -- The type of the field depends on whether a parameter is
+              -- the state of `IO`, so the field is translated for these
+              -- arguments.
+              let named := (← get).foreignModules
+              modify fun s => { s with foreignModules := {} }
+              let body ← trivialTy trivial us args
+              let modules := (← get).foreignModules
+              modify fun s => { s with foreignModules := named }
+              pure (body, modules)
+            else
+              let kept := (← get).kept
+              pure ((field.ty.subst kept tys.toArray).run field.modules)
           if body.hasObj || body.hasPure then
             modify fun s =>
               { s with
@@ -889,15 +913,20 @@ partial def keepsParams (c : Name) (info : InductiveVal)
   -- The interface only names the units of the type of the field where it
   -- has that type (see `constTy` and `trivialFields`).
   let named := (← get).foreignModules
-  modify fun s => { s with foreignModules := {} }
+  let outer := (← get).stateToken
+  modify fun s => { s with foreignModules := {}, stateToken := false }
   let (ty, lost) ← trivialBody info trivial
   let modules := (← get).foreignModules
+  let stateful := (← get).stateToken
   let kept := (← isConstructible info) && !ty.isErased && !ty.hasObj
     && (List.range info.numParams).all fun v =>
       ty.hasVar v && !lost.contains v
-  let field := if kept then some { ty, modules } else none
+  let field := if kept then some { ty, modules, stateful } else none
   modify fun s =>
-    { s with kept := s.kept.insert c field, foreignModules := named }
+    { s with
+      kept := s.kept.insert c field
+      foreignModules := named
+      stateToken := outer || stateful }
   return field
 
 /-- Whether OxCaml code may store any number of the type `storage` in an
