@@ -20,8 +20,10 @@ cannot be compared. An index of an inductive type that is a value is
 compared as a whole, so two different indices cannot be compared either.
 Neither can two applications of a type that is a field of an opaque record,
 to different arguments. A cast by a proof between two types that cannot be
-compared is rejected if both types are closed. Lean generates such a cast
-in the implementation of casesOn for a type with computed fields, which is
+compared is rejected if the proof depends on sorry, on an axiom other than
+the three standard ones or on an unsafe declaration. A proof that is a
+hypothesis is trusted. Lean generates a cast of that kind in the
+implementation of casesOn for a type with computed fields, which is
 accepted. A declaration that the program writes in the same form is
 rejected.
 

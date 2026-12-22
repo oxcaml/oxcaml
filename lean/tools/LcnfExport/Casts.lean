@@ -608,8 +608,8 @@ partial def forEachCast (e : Expr)
       if (← get).contains e then return
       modify (·.insert e)
       let f := e.getAppFn
-      -- A local function that is applied is replaced by its body, so that
-      -- a proof that it takes as an argument is seen where it is used.
+      -- A `fun` at the head of an application is replaced by its body, so
+      -- that a proof that it takes as an argument is seen where it is used.
       if f.isLambda then return ← visit e.headBeta
       let args := e.getAppArgs
       match castFn? env f with
