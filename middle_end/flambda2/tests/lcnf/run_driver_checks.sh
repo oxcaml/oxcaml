@@ -176,17 +176,6 @@ skip() {
   echo "$*" >> "$check.skipped"
 }
 
-# Whether one of the given paths exists. A symbolic link counts, even if it
-# dangles. A pattern that matches no file is passed as it is, and does not
-# exist.
-any_exists() {
-  local path
-  for path; do
-    if [ -e "$path" ] || [ -L "$path" ]; then return 0; fi
-  done
-  return 1
-}
-
 # A command that runs a command in a directory: "${in_dir[@]}" DIR COMMAND
 # [ARGUMENT...]. It is a command, and not a function, so that fails_with can
 # run it.
@@ -1383,38 +1372,6 @@ END
   fi
 }
 
-# -lean-version prints the content of lean/VERSION, which names the Lean
-# toolchain that the compiler needs, and nothing else. It needs no Lean, no
-# input file and no other option. The boot compiler prints the same, if it
-# has been built in this tree.
-check_lean_version() {
-  local root=$here/../../../.. installed compiler
-  installed=$(command -v "${ocamlopt[0]}")
-  case $installed in
-    /*) ;;
-    *) installed=$PWD/$installed ;;
-  esac
-  for compiler in "$installed" "$root/_build/_bootinstall/bin/ocamlopt"; do
-    if [ ! -x "$compiler" ]; then continue; fi
-    rm -rf leanversion
-    mkdir leanversion
-    # The search path is the empty directory, so that no Lean is found.
-    if ! (cd leanversion && PATH=$PWD "$compiler" -lean-version) \
-      > leanversion.out 2> leanversion.err; then
-      echo "  $check: $compiler -lean-version fails; see" \
-        "$PWD/leanversion.err"
-      return 1
-    fi
-    if ! cmp -s leanversion.out "$root/lean/VERSION" \
-      || [ -s leanversion.err ] || any_exists leanversion/*; then
-      echo "  $check: $compiler -lean-version does not only print the" \
-        "content of lean/VERSION; see $PWD/leanversion.out," \
-        "$PWD/leanversion.err and $PWD/leanversion"
-      return 1
-    fi
-  done
-}
-
 # The driver rejects a Lean that is not the version that the compiler needs,
 # before it runs anything else: an older version, another nightly, or a build
 # from another commit. It accepts the Lean in use, and a Lean built from the
@@ -2480,7 +2437,6 @@ END
 # check has left.
 checks=(
   library_export library_units library_from_export
-  lean_version
   files_of_imports files_changed_during_command
   needed_lean
   externs_of_lean_libraries

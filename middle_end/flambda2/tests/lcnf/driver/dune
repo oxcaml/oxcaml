@@ -33,7 +33,9 @@
   library/installed_compiler.sh
   ; reserved_names takes the keywords from the source of the lexer.
   reserved_names.exe
-  %{project_root}/parsing/lexer.mll))
+  %{project_root}/parsing/lexer.mll
+  ; lean_version compares what the compiler prints with the file.
+  %{project_root}/lean/VERSION))
 
 ; This directory must have no other cram stanza. Of the stanzas that apply to
 ; a test, dune 3.24 uses the field runtest_alias of the last one only, and a
