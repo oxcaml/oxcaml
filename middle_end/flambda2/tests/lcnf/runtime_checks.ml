@@ -3936,6 +3936,194 @@ let check_blocked_stdout () =
     fail "A program that ends with standard output blocked does not end (%S)"
       text
 
+(* The conversions of [Lean_value] for the functions that OxCaml code passes to
+   Lean code. The checks apply a converted function as compiled Lean code can:
+   to all its arguments, or to some of them first. A converted function that
+   does not raise returns what the function returns. A converted action runs no
+   code of the function before it receives the token. *)
+let as_pure (f : 'f Lean_value.unchecked_pure) : 'f =
+  Sys.opaque_identity (Obj.magic f)
+
+let as_action0 (f : 'f Lean_value.action0) : 'f =
+  Sys.opaque_identity (Obj.magic f)
+
+let as_action1 (f : 'f Lean_value.action1) : 'f =
+  Sys.opaque_identity (Obj.magic f)
+
+let as_action2 (f : 'f Lean_value.action2) : 'f =
+  Sys.opaque_identity (Obj.magic f)
+
+let as_action15 (f : 'f Lean_value.action15) : 'f =
+  Sys.opaque_identity (Obj.magic f)
+
+let check_conversion_results () =
+  let pure = Lean_value.unchecked_pure in
+  let token = Lean_value.token in
+  check (as_pure (pure (fun a -> a + 1)) 1 = 2) "a function of one parameter";
+  check
+    (as_pure (pure (fun a b -> a - b)) 5 3 = 2)
+    "a function of two parameters";
+  let six = as_pure (pure (fun a b c d e f -> a + b + c + d + e + f)) in
+  check (six 1 2 3 4 5 6 = 21) "a function of six parameters";
+  let three = Sys.opaque_identity (six 1 2 3) in
+  check (three 4 5 6 = 21) "a function of six parameters, in two applications";
+  let stages = ref 0 in
+  let staged =
+    as_pure
+      (pure (fun a ->
+           incr stages;
+           fun b -> a + b))
+  in
+  let second = Sys.opaque_identity (staged 10) in
+  check
+    (second 1 + second 2 = 23 && !stages = 1)
+    "a function that returns a function";
+  check
+    (as_pure (pure (fun (a, b) -> a - b)) (5, 3) = 2)
+    "a function of a pair";
+  (* Two functions in one block: the second is not at the start of it. *)
+  let base = Sys.opaque_identity 1 in
+  let rec even n = if n = 0 then base else odd (n - 1)
+  and odd n = if n = 0 then 0 else even (n - 1) in
+  check
+    (as_pure (pure even) 3 = 0 && as_pure (pure odd) 3 = 1)
+    "two functions of one block";
+  check (as_pure (pure 7) = 7) "a value that is not a function";
+  let before = ref 0 and runs = ref 0 in
+  let action =
+    as_action1
+      (Lean_value.action1 (fun a ->
+           incr before;
+           fun (_ : Lean_value.token) ->
+             incr runs;
+             a + !runs))
+  in
+  let waiting = Sys.opaque_identity (action 10) in
+  check (!before = 0 && !runs = 0) "an action runs nothing before the token";
+  let first = waiting token in
+  let second = waiting token in
+  check
+    (first = 11 && second = 12 && !before = 2 && !runs = 2)
+    "an action runs once for each token";
+  let nested =
+    as_action0
+      (Lean_value.action0 (fun (_ : Lean_value.token) ->
+           Lean_value.action0 (fun (_ : Lean_value.token) -> 7)))
+  in
+  check
+    (as_action0 (nested token) token = 7)
+    "an action whose value is an action";
+  check
+    (as_action2 (Lean_value.action2 (fun a b _ -> a - b)) 5 3 token = 2)
+    "an action with two parameters";
+  let fifteen =
+    as_action15
+      (Lean_value.action15 (fun a b c d e f g h i j k l m n o _ ->
+           a + b + c + d + e + f + g + h + i + j + k + l + m + n + o))
+  in
+  check
+    (fifteen 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 token = 120)
+    "an action with fifteen parameters"
+
+(* A converted function that raises ends the program. Each case raises in a new
+   run of this program, with the arguments [raising], the name of the case and
+   the place. The exception is a [Failure] that carries the name of the case, or
+   [Out_of_memory]. The place [unstarted pool] is a task created before the pool
+   has started, which runs in the domain that creates it. *)
+let raising_conversions : (string * (unit -> unit)) list =
+  let pure = Lean_value.unchecked_pure in
+  let token = Lean_value.token in
+  let ignored (_ : int) = () in
+  [ ( "a pure function",
+      fun () -> ignored (as_pure (pure (fun _ -> failwith "a pure function")) 0)
+    );
+    ( "six parameters",
+      fun () ->
+        ignored
+          (as_pure
+             (pure (fun _ _ _ _ _ _ -> failwith "six parameters"))
+             0 0 0 0 0 0) );
+    ( "the second function",
+      fun () ->
+        let second =
+          as_pure (pure (fun a b -> if b = 2 then failwith a else 0))
+        in
+        ignored (Sys.opaque_identity (second "the second function") 2) );
+    ( "a function of a pair",
+      fun () ->
+        ignored
+          (as_pure
+             (pure (fun (_, _) -> failwith "a function of a pair"))
+             (0, 0)) );
+    ( "an action",
+      fun () ->
+        ignored
+          (as_action0
+             (Lean_value.action0 (fun _ -> failwith "an action"))
+             token) );
+    ( "before the token",
+      fun () ->
+        ignored
+          (as_action2
+             (Lean_value.action2 (fun _ -> failwith "before the token"))
+             0 0 token) );
+    ( "Out_of_memory",
+      fun () -> ignored (as_pure (pure (fun _ -> raise Out_of_memory)) 0) );
+    ( "the value of an action",
+      fun () ->
+        let inner (_ : Lean_value.token) : int =
+          failwith "the value of an action"
+        in
+        let outer =
+          as_action0
+            (Lean_value.action0 (fun (_ : Lean_value.token) ->
+                 Lean_value.action0 inner))
+        in
+        ignored (as_action0 (outer token) token) ) ]
+
+let raise_in_place case place =
+  let raise_now = List.assoc case raising_conversions in
+  match place with
+  | "unstarted pool" ->
+    ignore (Lean_task.spawn raise_now ~priority:0 : unit Lean_task.t);
+    print_endline "the program goes on"
+  | place -> in_place place raise_now
+
+let check_raising_conversions () =
+  let check_case case place =
+    let wanted =
+      Printf.sprintf
+        "Lean runtime: an OxCaml function called by Lean code raised %s\n"
+        (Printexc.to_string (Failure case))
+    in
+    match run_again_for_a_while ["raising"; case; place] with
+    | Some status, text ->
+      check
+        (status = WEXITED 2 && String.equal text wanted)
+        "%s that raises in %s %s and prints %S, not status 2 and %S" case place
+        (describe_status status) text wanted
+    | None, text ->
+      fail "%s that raises in %s does not end the program (%S)" case place text
+  in
+  List.iter
+    (fun (case, _) ->
+      if not (String.equal case "Out_of_memory") then check_case case "main")
+    raising_conversions;
+  List.iter
+    (check_case "a pure function")
+    ["task"; "dedicated"; "unstarted pool"];
+  List.iter (check_case "an action") ["task"; "dedicated"; "unstarted pool"];
+  (* Memory that runs out is an internal panic, as in Lean. *)
+  match run_again_for_a_while ["raising"; "Out_of_memory"; "main"] with
+  | Some status, text ->
+    check
+      (status = WEXITED 1
+      && String.equal text "INTERNAL PANIC: out of memory\n")
+      "A converted function that raises Out_of_memory %s and prints %S"
+      (describe_status status) text
+  | None, text ->
+    fail "A converted function that raises Out_of_memory does not end (%S)" text
+
 let checks =
   [ "exclusive", check_exclusive;
     "heartbeats", check_heartbeats;
@@ -3996,7 +4184,9 @@ let checks =
     "waits_with_many_promises", check_waits_with_many_promises;
     "exit_races", check_exit_races;
     "blocked_stdout", check_blocked_stdout;
-    "interrupted_collection", check_interrupted_collection ]
+    "interrupted_collection", check_interrupted_collection;
+    "conversion_results", check_conversion_results;
+    "raising_conversions", check_raising_conversions ]
 
 let run_checks () =
   running_checks := true;
@@ -4028,6 +4218,7 @@ let () =
   | [_; "exit-at-exit"; place] -> exit_after_at_exit place
   | [_; "exit-race"; case; priority] -> exit_race case priority
   | [_; "blocked-stdout"] -> end_with_blocked_stdout ()
+  | [_; "raising"; case; place] -> raise_in_place case place
   | [_; "overflow"; place] ->
     in_place place (fun () -> ignore (deep (Sys.opaque_identity max_int) : int))
   | _ :: "uncaught" :: what :: _ ->

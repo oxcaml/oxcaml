@@ -49,6 +49,19 @@ val internal_panic : string -> 'a
     process, and exits with status 1 ([exit_now]). *)
 val uncaught_error : string -> 'a
 
+(** Ends the program because OxCaml code that Lean code called has raised [exn].
+    Compiled Lean code has no exception handlers, so the exception would
+    otherwise abandon the Lean code between the [raise] and a handler of the
+    client: a reference would stay taken, and a [finally] would not run. [where]
+    names the code that raised the exception. By default it is
+    [an OxCaml function called by Lean code]. Flushes standard output, prints
+    [Lean runtime: where raised exn] on the standard error of the process,
+    followed by the backtrace if one was recorded, and exits with status 2
+    ([exit_now]), as OxCaml does for an uncaught exception. The program does not
+    wait for its tasks. [Out_of_memory] is an internal panic instead, as in Lean
+    ([internal_panic]). *)
+val uncaught_exception : ?where:string -> exn -> 'a
+
 (** Flushes the standard output of the process, ignoring any failure. Lean does
     so before each line that it writes with C++'s [std::cerr]: the report of an
     error that [main] returns, and the messages of a panic that ends the

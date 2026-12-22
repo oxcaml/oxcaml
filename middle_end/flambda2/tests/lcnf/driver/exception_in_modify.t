@@ -1,10 +1,10 @@
-Several domains of an OxCaml client can modify a Lean reference at once. An
-OxCaml function that Lean code calls inside IO.Ref.modify must not raise an
-exception: Lean code compiles modify to a take and a put and does not catch
-the exception, so the reference stays taken, and every later use of it
-waits. A task that reads the reference has therefore not finished a tenth
-of a second later. The client then ends the process without waiting for
-that task, which the end of the program would do.
+Several domains of an OxCaml client can modify a Lean reference at once.
+Lean code compiles IO.Ref.modify to a take and a put, and has no exception
+handler. An exception of the function that OxCaml code passes to modify
+would leave the reference taken, and every later use of it would wait. The
+conversion that the client names to pass the function,
+Lean_value.unchecked_pure, therefore ends the program when the function
+raises. The handler of the client does not run.
 
   $ cat > Raisingmodify.lean <<'END'
   > def newRef (x : Nat) : IO (IO.Ref Nat) := IO.mkRef x
@@ -46,19 +46,19 @@ that task, which the end of the program would do.
   >   (match R.update r (raising ()) token with
   >   | (_ : (_, _) result) -> print_endline "modify: no exception"
   >   | exception Failure message -> Printf.printf "modify: %s\n%!" message);
-  >   Printf.printf "a reader has finished: %b\n%!" (ok (R.read_soon r token));
-  >   Unix._exit 0
+  >   print_endline "the program goes on"
   > END
   $ ocamlopt_lean -O3 -I _lean -c Raisingmodify.lean
 
-The compiler reports the alerts of Domain.spawn for the client. The runtime
-reports the exception that ends the task on the standard error of the
-program.
+The compiler reports the alerts of Domain.spawn for the client. The program
+ends in the function that raises, with status 2 and one line on standard
+error.
 
   $ ocamlopt_lean -O3 -I _lean Raisingmodify.cmx raisingmodify_client.ml \
   >   -o raisingmodify.exe > link.log 2>&1
   $ ./raisingmodify.exe 2> raisingmodify.err
   20001
   a reader has finished: true
-  modify: raised
-  a reader has finished: false
+  [2]
+  $ cat raisingmodify.err
+  Lean runtime: an OxCaml function called by Lean code raised Failure("raised")

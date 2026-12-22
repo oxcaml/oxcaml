@@ -177,3 +177,20 @@ let uncaught_error message =
   flush_stdout ();
   best_effort (fun () -> prerr_line ("uncaught exception: " ^ message));
   exit_now 1
+
+let[@inline never] uncaught_exception
+    ?(where = "an OxCaml function called by Lean code") exn =
+  match exn with
+  | Out_of_memory -> internal_panic "out of memory"
+  | _ ->
+    let backtrace =
+      match Printexc.get_backtrace () with
+      | "" -> ""
+      | backtrace -> "\n" ^ backtrace
+    in
+    flush_stdout ();
+    best_effort (fun () ->
+        prerr_line
+          (Printf.sprintf "Lean runtime: %s raised %s%s" where
+             (Printexc.to_string exn) backtrace));
+    exit_now 2
