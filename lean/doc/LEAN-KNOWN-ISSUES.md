@@ -224,8 +224,11 @@ the same stack.
 **Avoiding it.** The program above prints `101` if `main` waits for `gate`
 before its `modify`, or if `schedule` registers `job` before `gate`.
 
-**Fix.** Each synchronous callback of a dropped promise runs as a separate
-task, in a fiber of the pool, and never on the stack of a wait.
+**Fix (later work).** The recommended design queues one item of the pool
+for each dropped promise. A fiber carries out the callbacks of that
+promise one at a time, in their present order, and a callback that waits
+passes the remaining ones to a new item. A separate task for each
+callback would not keep that order.
 
 ## Decisions for the owner
 
