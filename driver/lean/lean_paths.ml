@@ -164,12 +164,34 @@ let unit_of_components components =
 
 let ext_olean = ".olean"
 
-(* The roots of the modules that the exporter imports, as units. Lean looks
-   for all the modules of a root in the first directory of its search path
-   that contains a file or a directory named after the root. The files of a
-   user's module with one of these roots would therefore hide Lean's own
-   modules from the exporter, in this compilation and in every later one. *)
-let reserved_roots = [ "Init"; "Std"; "Lean"; "LcnfInterface"; "LcnfExport" ]
+(* The roots of the modules of the Lean toolchain, as units: the names of
+   the directories and of the [.olean] files of its library directory. The
+   compiler works with one toolchain (see [Lean_toolchain]), and a test
+   compares this list with the library directory of that toolchain. *)
+let toolchain_roots =
+  [
+    "Init";
+    "Std";
+    "Lean";
+    "Lake";
+    "LakeMain";
+    "Leanc";
+    "LeanChecker";
+    "LeanExport";
+    "LeanIR";
+  ]
+
+(* The roots that no module of the user can have: those of the toolchain and
+   those of the modules of the exporter. Lean looks for all the modules of a
+   root in the first directory of its search path that contains a file or a
+   directory named after the root, and the library directory of the
+   toolchain is the last directory of that path. The files of a user's
+   module with one of these roots would therefore hide the modules of the
+   toolchain or of the exporter, in this compilation and in every later one.
+   Where the user's module has no file, as before its first compilation or
+   after one that failed, a module that imports it would be given the module
+   of the toolchain, and nothing would show it. *)
+let reserved_roots = toolchain_roots @ [ "LcnfInterface"; "LcnfExport" ]
 
 let has_root ~dir root =
   let path = dir / root in
@@ -317,10 +339,11 @@ let report_error_doc ppf = function
         file name unit
   | Reserved_module_root { file; name; root } ->
       Format_doc.fprintf ppf
-        "%s: module %s cannot be compiled, because the names of modules of \
-         Lean's own libraries or of the exporter also start with %s: Lean \
-         would look for those modules where the files of this module are \
-         written. Rename the module (the reserved first components are %s)."
+        "%s: module %s cannot be compiled, because the names of modules of the \
+         Lean toolchain or of the exporter also start with %s. Lean would look \
+         for those modules where the files of this module are written, and a \
+         module that imports this one could be given the module of the \
+         toolchain. Rename the module (the reserved first components are %s)."
         file name root
         (String.concat ", " reserved_roots)
   | Colon_in_name { what; dir } ->

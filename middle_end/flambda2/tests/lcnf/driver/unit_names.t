@@ -38,3 +38,21 @@ rejected before anything is written there.
   $ grep -o 'also start with Std' root.log
   also start with Std
   $ test ! -e _lean/Std.olean
+
+The same holds for every root of the Lean toolchain: the first component
+of the name of each module that has an .olean file in the library
+directory of the toolchain. Lean searches that directory last, so a module
+that imports a user module with such a name could be given the module of
+the toolchain. The loop prints the roots that the driver accepts.
+
+  $ libdir=$("${LEAN:-lean}" --print-libdir)
+  $ roots=$(cd "$libdir" && find . -name '*.olean' | cut -d / -f 2 \
+  >   | sed 's/\.olean$//' | LC_ALL=C sort -u)
+  $ echo $roots | grep -c -w Lake
+  1
+  $ for root in $roots; do
+  >   echo 'def x : Nat := 1' > "$root.lean"
+  >   ocamlopt_lean -O3 -I _lean -c "$root.lean" > root.log 2>&1
+  >   grep -q "also start with $root\. Lean would" root.log \
+  >     || echo "$root is accepted"
+  > done

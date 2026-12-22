@@ -735,8 +735,10 @@ with an error that names it, unless its name follows these rules:
   does not make it.
 - The unit does not have the name of a unit of OxCaml's libraries or of
   the Lean runtime (`Stdlib`, `Unix`, `Obj`, `Lean_...`).
-- The first component is not `Init`, `Std`, `Lean`, `LcnfInterface` or
-  `LcnfExport`, with a first letter of either case.
+- The first component is not that of a module of the Lean toolchain
+  (`Init`, `Std`, `Lean`, `Lake`, `LakeMain`, `Leanc`, `LeanChecker`,
+  `LeanExport`, `LeanIR`) or of the exporter (`LcnfInterface`,
+  `LcnfExport`), with a first letter of either case.
 
 ### Archives, packs and plugins
 

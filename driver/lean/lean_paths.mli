@@ -50,8 +50,8 @@ type error =
           consecutive underscores. [unit] could then be the unit of another
           module. *)
   | Reserved_module_root of { file : string; name : string; root : string }
-      (** [name] starts with [root], a component reserved for Lean's own
-          libraries and for the exporter. *)
+      (** [name] starts with [root], a component reserved for the modules of the
+          Lean toolchain and of the exporter. *)
   | Colon_in_name of { what : string; dir : string }
       (** The directory [dir], described by [what], has a colon in its name. *)
   | Two_spellings of { dir : string; upper : string; lower : string }
@@ -167,9 +167,11 @@ val has_root : dir:string -> string -> bool
 
 val has_reserved_root : string -> bool
 (** Whether a unit is that of a module whose name starts with a component
-    reserved for Lean's own libraries and for the exporter (see
-    {!check_module_name}). No Lean module of the user has such a unit. An OxCaml
-    module of the user can have one. *)
+    reserved for the modules of the Lean toolchain and of the exporter: [Init],
+    [Std], [Lean], [Lake] and the other names of the library directory of the
+    toolchain, [LcnfInterface] and [LcnfExport] (see {!check_module_name}). No
+    Lean module of the user has such a unit. An OxCaml module of the user can
+    have one. *)
 
 val ext_olean : string
 (** The extension of the file that Lean writes for each module that it compiles,

@@ -357,8 +357,9 @@ of Lean units.
   unit `Unix`, the unit `Lean_runtime` or a unit of Lean's libraries,
   respectively, and the runtime by the `.cmx` file of its unit
   `Lean_runtime`. A unit of Lean's libraries is a unit compiled from Lean
-  that is named `Init`, `Std` or `Lean`, or whose name starts with
-  `Init__`, `Std__` or `Lean__`.
+  whose name is a first component that the guide reserves ("Module
+  names"), such as `Init`, `Std`, `Lean` or `Lake`, or starts with one
+  followed by `__`.
 - **Order.** A library that the driver adds is placed after the last
   given library that precedes it in the order `unix`, `lean_runtime`,
   `lean_lib`, and before all the files if there is none.
