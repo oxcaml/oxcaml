@@ -196,20 +196,19 @@ val compile :
 
     The units of Lean's libraries are compiled without [-for-pack].
 
-    A unit of Lean's libraries that has lost one of its files is compiled again,
-    together with the units of the Lean directory that depend on it.
+    If one of the compiled files of a unit of Lean's libraries is missing from
+    the Lean directory, for example because it was deleted, that unit is
+    compiled again, and so are the units of the Lean directory that depend on
+    it.
 
     Errors that can be detected before anything is run are reported before
-    anything is written. These are options and modes that do not apply to Lean
-    files, a file whose path does not form the name of a module, a module named
-    after a root of Lean's own libraries, a hand-written interface, an output
-    that is not named after the unit and a file outside [-lean-root]. If a
-    compilation fails later, the [.lean-user] record at the output prefix is
-    left empty, so that the files that an earlier compilation wrote at that
-    prefix are not linked. With [-lean-library], the record of a compilation at
-    another prefix, such as the other spelling of the unit, is not changed. A
-    failure raises [Error], or the exception [Error] of another module of
-    [driver/lean]. The driver reports these exceptions as errors. *)
+    anything is written. If a compilation fails later, the [.lean-user] record
+    at the output prefix is left empty, so that the files that an earlier
+    compilation wrote at that prefix are not linked. With [-lean-library], the
+    record of a compilation at another prefix, such as the other spelling of the
+    unit, is not changed. A failure raises [Error], or the exception [Error] of
+    another module of [driver/lean]. The driver reports these exceptions as
+    errors. *)
 
 val export_library : option:string -> string -> string list
 (** [export_library ~option dir] exports into [dir] the modules named by

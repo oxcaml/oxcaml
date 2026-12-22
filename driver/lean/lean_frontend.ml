@@ -207,8 +207,9 @@ let compile_unit compilers ~search ~library_unit ~source_prefix ~output_prefix
    if the record changed, if a unit was compiled or if the archive is
    missing.
 
-   A unit that has lost one of its files is compiled again, and so is every
-   unit that depends on it, directly or through other units. Two compilations
+   If one of the compiled files of a unit is missing from [dir], for example
+   because it was deleted, the unit is compiled again, and so is every unit
+   that depends on it, directly or through other units. Two compilations
    of one unit do not produce the same interface, nor the same symbols: both
    depend on what the compiler process has compiled before. A unit compiled
    against the earlier files can therefore not be linked with the new ones.

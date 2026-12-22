@@ -1845,9 +1845,10 @@ annotation.
   `.cmx` file when a later file of the same command fails to compile, so
   the units of Lean's libraries are compiled once even if the first
   commands fail. Two compilations of a unit do not produce the same files.
-  If a unit of Lean's libraries in the directory has lost one of its
-  files, the driver therefore compiles it again, together with every unit
-  of the directory that depends on it. The user's units that were compiled
+  If one of the compiled files of a unit of Lean's libraries is missing
+  from the directory, for example because it was deleted, the driver
+  therefore compiles that unit again, together with every unit of the
+  directory that depends on it. The user's units that were compiled
   against the earlier files must then be compiled again too, and the link
   rejects them until they are. A unit depends on everything that Lean
   reads of the modules that its module imports: the code that Lean

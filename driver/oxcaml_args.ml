@@ -342,9 +342,9 @@ let mk_no_align_loops f =
 let mk_lean_stub_missing_externs f =
   ( "-lean-stub-missing-externs",
     Arg.Unit f,
-    " Compile calls to externs that the Lean runtime lacks, and Lean \
+    " Compile calls to primitives that the Lean runtime lacks, and Lean \
      constructs that the translator does not support, as code that fails at \
-     run time" )
+     run time; each is reported by warning 223" )
 
 let mk_no_lean_stub_missing_externs f =
   ( "-no-lean-stub-missing-externs",
@@ -405,8 +405,8 @@ let mk_lean_modules f =
 let mk_lean_export_library f =
   ( "-lean-export-library",
     Arg.String f,
-    "<dir>  Export the units of a Lean library to <dir>, to be compiled one \
-     by one, and do nothing else" )
+    "<dir>  Export the units of a Lean library to <dir>, to be compiled one by \
+     one, and do nothing else" )
 
 let mk_lean_library_unit f =
   ( "-lean-library-unit",
@@ -2380,9 +2380,7 @@ module Oxcaml_options_impl = struct
   let lean_from_export dir = Oxcaml_flags.lean_from_export := Some dir
   let lean_deps () = Oxcaml_flags.lean_deps := true
   let lean_module () = Oxcaml_flags.lean_module := true
-
-  let lean_allow_unsafe_casts () =
-    Oxcaml_flags.lean_allow_unsafe_casts := true
+  let lean_allow_unsafe_casts () = Oxcaml_flags.lean_allow_unsafe_casts := true
 
   let reorder_blocks_random seed =
     Oxcaml_flags.reorder_blocks_random := Some seed
