@@ -31,15 +31,23 @@
 
 (** Native compilation of files of Lean's LCNF code. *)
 
+(** The reasons for which {!implementation} does not compile an LCNF file. *)
 type error =
-  | Not_native
-  | Classic_mode
+  | Not_native  (** The target of the compiler is not native code. *)
+  | Classic_mode  (** Flambda 2 is in classic mode (see {!classic_mode}). *)
   | Stop_after of string
-  | Print_types
+      (** [-stop-after] is given, with the pass of this name. *)
+  | Print_types  (** [-i] is given. *)
   | Interface_not_found of string
+      (** The compiled interface of the unit, which is the file of this name,
+          does not exist. *)
   | Marker_not_found
+      (** The interface [Lean_from_lcnf] of the Lean runtime is not on the load
+          path. *)
 
 exception Error of Location.t * error
+(** Raised by {!implementation}, with the location of the LCNF file. The driver
+    reports it as an error at that location. *)
 
 type lcnf_to_cmm =
   ppf_dump:Format.formatter ->

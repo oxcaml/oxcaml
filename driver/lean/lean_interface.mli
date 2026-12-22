@@ -53,23 +53,35 @@
     of a type of another unit is computed from the description of that unit, as
     the interface of that unit names it. *)
 
+(** The errors of the descriptions from which an interface is written.
+    [module_name] is the Lean module whose interface is written. [type_name] is
+    a Lean type that the interface names, and [unit] is the unit of that type.
+*)
 type error =
   | Description_not_found of {
       module_name : string;
       unit : string;
       type_name : string;
-    }
+    }  (** No [.lean-deps] file is found for [unit]. *)
   | Type_not_described of {
       module_name : string;
       unit : string;
       type_name : string;
-    }
+    }  (** The description of [unit] has no type [type_name]. *)
   | Other_unit of { file : string; module_name : string; unit : string }
+      (** [file] describes the Lean module [module_name], whose unit is not
+          [unit], the unit whose interface is written. *)
   | Other_module of { file : string; found : string; expected : string }
+      (** [file], the file found for the unit of the Lean module [expected],
+          describes the Lean module [found]. The interface names a type of
+          [expected]. *)
 
 exception Error of error
+(** Raised by {!render}. *)
 
 val report_error : Format.formatter -> error -> unit
+(** Prints the message of an error, for the user of the compiler. The driver
+    prints the same message when {!Error} is raised. *)
 
 val render : find:(string -> string option) -> unit:string -> string -> string
 (** [render ~find ~unit file] is the text of the interface of [unit], whose

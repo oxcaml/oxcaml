@@ -32,15 +32,28 @@
 (** Running Lean and the exporter, which is a Lean program (see [lean/tools]).
     Every command that the driver runs is a call to Lean. *)
 
+(** The errors of the commands that run Lean. [what] describes what the command
+    was run for. *)
 type error =
   | Lean_not_found of { what : string; executable : string }
+      (** The Lean executable [executable] is not found. *)
   | Lean_failed of { what : string; status : int; command : string }
+      (** Lean exits with [status], which is not zero. [command] is the command
+          that was run. *)
   | Exporter_not_found of { files : string list; candidates : string list }
+      (** None of the directories [candidates] contains all of [files], which
+          are source files of the Lean programs that the driver runs. *)
   | Missing_output of { file : string; what : string }
+      (** [file] does not exist after the command described by [what], which
+          must create it. *)
 
 exception Error of error
+(** Raised by the functions of this module when a command that runs Lean fails,
+    or when a file that they need is missing. *)
 
 val report_error : Format.formatter -> error -> unit
+(** Prints the message of an error, for the user of the compiler. The driver
+    prints the same message when {!Error} is raised. *)
 
 val run_lean :
   what:string -> path:string list -> ?stdout:string -> string list -> unit

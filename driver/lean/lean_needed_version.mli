@@ -33,11 +33,18 @@
     option that prints it, and the check that the Lean in use is that version.
 *)
 
+(** The Lean in use is not the version that the compiler needs. [executable] is
+    the Lean executable, and [found] is the lines that [lean --version] printed.
+*)
 type error = Other_version of { executable : string; found : string list }
 
 exception Error of error
+(** Raised by {!check}. *)
 
 val report_error : Format.formatter -> error -> unit
+(** Prints the message of an error, for the user of the compiler: the lines
+    found, and the version and the commit that the compiler needs. The driver
+    prints the same message when {!Error} is raised. *)
 
 val option : string * Arg.spec * string
 (** The option [-lean-version], which prints the name of the toolchain that the

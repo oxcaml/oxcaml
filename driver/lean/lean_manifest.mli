@@ -41,14 +41,26 @@
     Each link points to the file that [Load_path.find] returns for the name, so
     Lean and OxCaml use the same file for a name. *)
 
+(** The errors of the directory of links. [file] is the Lean source being
+    compiled. *)
 type error =
   | Incomplete_module of { file : string; olean : string; missing : string }
+      (** A manifest lists [olean], the [.olean] file of a module, and no
+          manifest lists [missing], a file of the unit of that module. *)
   | Unlisted_cmx of { file : string; olean : string; found : string }
+      (** A manifest lists [olean], the [.olean] file of a module, and no
+          manifest lists the [.cmx] file of the unit of that module. OxCaml
+          finds that file in a directory, as [found]. *)
   | Link_failed of { file : string; link : string; reason : string }
+      (** The symbolic link [link] cannot be created. [reason] is the system's
+          description of the error. *)
 
 exception Error of error
+(** Raised by {!directory}. *)
 
 val report_error : Format.formatter -> error -> unit
+(** Prints the message of an error, for the user of the compiler. The driver
+    prints the same message when {!Error} is raised. *)
 
 val given : unit -> bool
 (** Whether the load path of the command has files named by [-I-manifest],

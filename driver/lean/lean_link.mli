@@ -31,38 +31,72 @@
 
 (** The link of a program that contains units compiled from Lean. *)
 
+(** The errors of a link that has units compiled from Lean. [file] and
+    [other_file] are files of the link: [.cmx] files, unless the comment of the
+    constructor says otherwise. [record] is the record ([.lean-user]) of the
+    unit of [file], which was compiled from Lean. *)
 type error =
   | Inconsistent_units of { file : string; other_file : string; unit : string }
+      (** [file] was compiled against another version of the unit [unit] than
+          that of [other_file]. *)
   | Missing_record of {
       file : string;
       unit : string;
       record : string;
       with_library : bool;
     }
+      (** [record] does not exist. [unit] is the unit of [file]. [with_library]
+          is whether [-lean-library] is given. *)
   | Unfinished_record of { file : string; record : string; unit : string }
+      (** [record] is empty: the last compilation of the Lean module of [unit],
+          the unit of [file], did not finish. *)
   | Stale_record of {
       file : string;
       record : string;
       unit : string;
       object_file : string;
     }
+      (** [file] and [object_file], the object file beside it, are not the files
+          that [record] records for [unit], the unit of [file]. *)
   | Malformed_record of string
+      (** The record of this name does not have the lines of a record. *)
   | Output_in_library of { output : string; library : string }
+      (** The program [output] would be in [library], the Lean library of
+          [-lean-library]. *)
   | Unlisted_companion of { file : string; found : string; name : string }
+      (** A manifest gives [found] for [file], a file of the command that was
+          compiled from Lean, and none lists [name], the record or the object
+          file of the same unit. *)
   | Other_compilation of { file : string; other_file : string; unit : string }
+      (** [file] was compiled against another compilation of the Lean module of
+          [unit] than the one that produced [other_file]. *)
   | Two_compilations of { file : string; other_file : string; unit : string }
+      (** [file] and [other_file] were compiled against two compilations of the
+          Lean module of [unit]. *)
   | No_compilation of { file : string; record : string; unit : string }
+      (** [record] does not identify the compilation of [unit], the unit of
+          [file]. Another version of the compiler wrote it. *)
   | Not_compiled_from_lean of {
       file : string;
       other_file : string;
       unit : string;
     }
+      (** [file] was compiled against the Lean module of [unit], and
+          [other_file], which defines [unit], was not compiled from Lean. *)
   | No_runtime of string
+      (** The file of this name is a [.cmx] file that was compiled from Lean, or
+          an archive with a unit that was, and the link has no Lean runtime. *)
   | Other_runtime of { file : string; runtime : string }
+      (** [file], a [.cmx] file or an archive, imports the interface
+          [Lean_from_lcnf] under another digest than the one that [runtime], the
+          Lean runtime of the link, records. *)
 
 exception Error of error
+(** Raised by {!link_inputs}. *)
 
 val report_error : Format.formatter -> error -> unit
+(** Prints the message of an error, for the user of the compiler. The driver
+    prints the same message when {!Error} is raised. *)
 
 val link_inputs :
   realpath:(string -> string option) ->

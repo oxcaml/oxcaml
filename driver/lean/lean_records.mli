@@ -34,23 +34,41 @@
     exporter writes for a unit, and the record of a unit compiled from one of
     the user's modules. *)
 
+(** The errors of the files of this module: a file is missing, is not as this
+    compiler writes it, or is not the file that a compilation wrote. [file] is
+    the Lean source that the command compiles, unless the comment of the
+    constructor says otherwise. *)
 type error =
   | Version_mismatch of {
       dir : string;
       found : string list;
       expected : string list;
     }
+      (** The directory [dir] records the versions [found], and the versions in
+          use are [expected] (see {!check_versions}). *)
   | Library_version_mismatch of string
+      (** The Lean library of this name records other versions than those in
+          use. *)
   | Export_version_mismatch of string
+      (** The export of this name records other versions than those in use. *)
   | Invalid_main_word of {
       file : string;
       word : string;
       set : string;
       unset : string;
     }
+      (** In the description of how to run [main] that [file] has, [word] is
+          neither [set] nor [unset]. [file] is a file of the exporter or a
+          record. *)
   | Invalid_main of { file : string; words : string list }
+      (** The words [words] of [file] do not describe how to run [main]. [file]
+          is a file of the exporter or a record. *)
   | Missing_main of string
+      (** The file of this name, in which the exporter describes how to run
+          [main], does not exist. *)
   | Malformed_main of string
+      (** The file of this name, in which the exporter describes how to run
+          [main], does not have exactly one line. *)
   | Same_unit of {
       file : string;
       name : string;
@@ -58,18 +76,39 @@ type error =
       unit : string;
       mli : string;
     }
+      (** The Lean module [name] of [file] and the Lean module [other] have the
+          same unit [unit], and [mli] is the interface generated for [other]. *)
   | Not_generated of { mli : string; header : string }
+      (** The driver would replace [mli], whose first line is not [header], the
+          first line of the interface that the driver generates for the module.
+      *)
   | Hand_written_interface of { file : string; mli : string; cmi : string }
+      (** [mli] is an interface for the module of [file] that the driver did not
+          generate. [cmi] is the compiled interface that the driver would write.
+      *)
   | Unreadable_runtime_archive of string
+      (** The archive of the Lean runtime, which has this name, cannot be read.
+      *)
   | Runtime_archive_without_marker of string
+      (** The archive of this name, which is taken for the Lean runtime, does
+          not record the interface [Lean_from_lcnf]. *)
   | Foreign_lean_from_lcnf of { file : string; found : string }
+      (** The unit compiled from [file] does not import the interface
+          [Lean_from_lcnf] of the Lean runtime under the digest that the runtime
+          records. [found] is the file that the load path has for that
+          interface, if it has one. *)
   | Missing_unit_file of {
       unit : string;
       name : string;
       listed : string option;
       search : string list;
     }
+      (** [name], a file that the exporter writes for [unit], is not found in
+          the directories [search]. [listed] is the path that the load path
+          gives for [name], if the file of that path does not exist. *)
   | No_files_record of { file : string; unit : string; deps : string }
+      (** [deps], the [.lean-deps] file of [unit], does not record the files
+          that the compilation of the unit wrote. *)
   | Other_compilation of {
       file : string;
       unit : string;
@@ -77,13 +116,20 @@ type error =
       found : string;
       deps : string;
     }
+      (** [found], the file with the extension [extension] that is read for
+          [unit], is not the file that the compilation recorded in [deps] wrote.
+      *)
   | Changed_during_command of { file : string; changed : string }
+      (** The file [changed] changed while the command ran. *)
   | Stale_needed of {
       file : string;
       unit : string;
       needed : string;
       deps : string;
     }
+      (** [unit] was compiled against another compilation of the Lean module of
+          the unit [needed] than the one that this compilation uses. [deps] is
+          the file that records the compilation that [unit] needs. *)
   | Unit_file_changed of {
       file : string;
       unit : string;
@@ -91,11 +137,19 @@ type error =
       missing : bool;
       record : string;
     }
+      (** [changed], a file of [unit], is not the file that [record], the record
+          of the unit, records. [missing] is whether [changed] does not exist.
+      *)
   | Record_of_other_version of { file : string; unit : string; record : string }
+      (** [record], the record of [unit], does not identify the compilation of
+          the unit. Another version of the compiler wrote it. *)
 
 exception Error of error
+(** Raised by the functions of this module that read or check a file. *)
 
 val report_error : Format.formatter -> error -> unit
+(** Prints the message of an error, for the user of the compiler. The driver
+    prints the same message when {!Error} is raised. *)
 
 (** {2 Versions} *)
 

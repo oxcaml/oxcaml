@@ -31,23 +31,43 @@
 
 (** Files, paths and module names for the compilation of Lean files. *)
 
+(** The errors of the paths and of the names of modules that this module checks.
+    [name] is the name of the Lean module of [file], and [unit] is the unit of
+    that module. *)
 type error =
   | Not_below_root of { file : string; root : string }
+      (** [file] is not below [root], the directory of [-lean-root]. *)
   | Invalid_module_name of {
       file : string;
       name : string;
       unit : string;
       component : string;
     }
+      (** [component] is the first component of [name] that {!check_module_name}
+          does not accept. *)
   | Ambiguous_module_name of { file : string; name : string; unit : string }
+      (** A component of [name] starts or ends with an underscore, or has two
+          consecutive underscores. [unit] could then be the unit of another
+          module. *)
   | Reserved_module_root of { file : string; name : string; root : string }
+      (** [name] starts with [root], a component reserved for Lean's own
+          libraries and for the exporter. *)
   | Colon_in_name of { what : string; dir : string }
+      (** The directory [dir], described by [what], has a colon in its name. *)
   | Two_spellings of { dir : string; upper : string; lower : string }
+      (** The directory [dir] contains both [upper] and [lower], the two names
+          that a file of one unit can have. *)
   | Manifest of string
+      (** [-I-manifest] or [-H-manifest] is given to the command that makes a
+          Lean library, which the string describes. *)
 
 exception Error of error
+(** Raised by {!module_components}, {!check_module_name}, {!unit_file},
+    {!check_no_colon} and {!check_no_manifest}. *)
 
 val report_error : Format.formatter -> error -> unit
+(** Prints the message of an error, for the user of the compiler. The driver
+    prints the same message when {!Error} is raised. *)
 
 (** {2 Files} *)
 

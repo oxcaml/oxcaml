@@ -37,12 +37,19 @@
     [source_file] is the LCNF file being compiled, at which errors are reported.
 *)
 
+(** The errors of the lookups. *)
 type error =
-  | Runtime_not_found
+  | Runtime_not_found  (** [Lean_runtime] is not on the load path. *)
   | Interface_of_import_not_found of string
+      (** The interface of the imported unit of this name is not found. *)
   | Import_is_not_a_unit of string
+      (** The imported unit of this name is a module that is not a compilation
+          unit. *)
 
 exception Error of Location.t * error
+(** Raised by {!runtime_field} and {!imported_unit}, with the location of the
+    LCNF file being compiled. The driver reports it as an error at that
+    location. *)
 
 val runtime_field : source_file:string -> string -> int option
 (** [runtime_field ~source_file] is the function that returns the position, in

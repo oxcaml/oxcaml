@@ -42,9 +42,18 @@
     library built beforehand by [-lean-make-library]. Nothing is then written
     except the outputs of the module, as a build system requires. *)
 
+(** The errors of the compilation of a Lean file, of the commands that make or
+    export a Lean library, and of the Lean options of a command. [file] is a
+    file that the command is given, or the option that names a new library
+    followed by its directory, unless the comment of the constructor says
+    otherwise. The string of a constructor with one string is [file]. *)
 type error =
   | Needed_unit_not_found of { file : string; unit : string; cmx : string }
+      (** The module of [file] needs the Lean module of [unit], and the load
+          path does not have [cmx], the [.cmx] file of that unit. *)
   | Needed_unit_unfinished of { file : string; unit : string; record : string }
+      (** The last compilation of the Lean module of [unit], which the module of
+          [file] needs, did not finish: its record [record] is empty. *)
   | Needed_unit_stale of {
       file : string;
       unit : string;
@@ -52,64 +61,133 @@ type error =
       record : string;
       cmx : string;
     }
+      (** [found], the file that the load path has for [cmx], is not the [.cmx]
+          file that [record] records for the last compilation of the Lean module
+          of [unit], which the module of [file] needs. *)
   | Parent_in_output of { file : string; output : string }
+      (** With [-lean-library], the output prefix [output] has a component [..].
+      *)
   | Output_in_library of { file : string; output : string; library : string }
+      (** The output [output] would be in the Lean library [library], which is
+          never changed. *)
   | Colon_in_search_path of { file : string; dir : string }
+      (** With [-lean-library], the directory [dir], which is searched for the
+          user's modules, has a colon in its name. *)
   | Module_files_exist of { file : string; files : string list }
+      (** With [-lean-library] and without [-lean-module], the files [files]
+          exist. Lean writes files of these names for a file that starts with
+          [module]. *)
   | Undeclared_module of { file : string; files : string list }
+      (** [file] starts with [module], so Lean wrote [files], and [-lean-module]
+          is not given. *)
   | Not_a_module of { file : string; files : string list }
+      (** [-lean-module] is given, and Lean did not write all of [files], as it
+          does for a file that starts with [module]. *)
   | Classic_mode of string
+      (** Flambda 2 is in classic mode, in which Lean code cannot be compiled.
+      *)
   | Jsir_target of { file : string; program : string }
-  | Print_types of string
+      (** The target of the compiler is JavaScript or WebAssembly. [program] is
+          the name of the tool for that target. *)
+  | Print_types of string  (** [-i] is given. *)
   | Disabled_extension of {
       file : string;
       extension : string;
       needed_for : string;
     }
+      (** The command disables the language extension [extension], which a
+          generated interface needs for [needed_for]. *)
   | Parameters of string
+      (** [-as-parameter], [-parameter] or [-as-argument-for] is given. *)
   | Stop_after of { file : string; pass : string }
+      (** [-stop-after] is given, with the pass [pass]. *)
   | Output_not_named_after_unit of {
       file : string;
       name : string;
       unit : string;
       output : string;
     }
+      (** The output [output] is not named after [unit], the unit of the Lean
+          module [name] of [file]. *)
   | System_error of { file : string; message : string }
+      (** The system reports the error [message] while [file] is compiled or a
+          library is made. *)
   | Library_without_modules of { option : string; dir : string }
+      (** [option], which names the directory [dir] of a new library or export,
+          is given without [-lean-modules]. *)
   | Library_not_empty of { option : string; dir : string }
+      (** [dir], which [option] names for a new library or export, exists and is
+          not an empty directory. *)
   | Not_a_unit_of_export of { file : string; unit : string; exported : string }
+      (** With [-lean-library-unit], [unit], the unit of [file], is not a unit
+          of the export [exported], the directory of [file]. *)
   | Unit_output_name of { file : string; unit : string; output : string }
+      (** With [-lean-library-unit], the output [output] is not named after
+          [unit], the unit of [file]. *)
   | Not_an_lcnf_file of string
+      (** With [-lean-library-unit], the file is not an [.lcnf] file. *)
   | Unit_not_compiled of { file : string; unit : string; missing : string }
+      (** With [-lean-library-unit], the unit of [file] depends on [unit], and
+          the load path does not have [missing], the [.cmi] or the [.cmx] file
+          of [unit]. *)
   | Library_unit_without_compile_only
+      (** [-lean-library-unit] is given without [-c]. *)
   | Missing_unit_file of { exported : string; unit : string; missing : string }
+      (** The load path does not have [missing], a file that
+          [-lean-library-unit] writes for the unit [unit] of the export
+          [exported]. *)
   | Unfinished_unit of { unit : string; record : string }
+      (** The last compilation of [unit] by [-lean-library-unit] did not finish:
+          its record [record] is empty. *)
   | Unit_of_another_export of {
       exported : string;
       unit : string;
       record : string;
     }
+      (** According to its record [record], [unit] was compiled from other files
+          than those of the export [exported], or by another compiler. *)
   | Stale_unit of { unit : string; record : string; files : string list }
+      (** [files], the compiled files found for [unit], are not the files that
+          its record [record] records. *)
   | Not_compiled_together of {
       unit : string;
       file : string;
       dependency : string;
       other_file : string;
     }
+      (** [file], the [.cmx] file of [unit], was compiled against another
+          version of the unit [dependency] than that of [other_file], the [.cmx]
+          file found for [dependency]. *)
   | From_export_without_make_library
-  | No_files_for_deps
+      (** [-lean-from-export] is given without [-lean-make-library]. *)
+  | No_files_for_deps  (** [-lean-deps] is given without a file. *)
   | Not_a_lean_file of string
-  | Missing_file of string
+      (** With [-lean-deps], the file is not a [.lean] file. *)
+  | Missing_file of string  (** With [-lean-deps], the file does not exist. *)
   | Incompatible_options of { flag : string; other : string; why : string }
+      (** The options [flag] and [other] are both given. [why] is the reason for
+          which they cannot be, as the message words it. *)
   | Files_with_make_library of { option : string; inputs : string list }
+      (** [option], which is [-lean-make-library] or [-lean-export-library], is
+          given with the files [inputs]. *)
   | Modules_without_library
+      (** [-lean-modules] is given without [-lean-make-library] or
+          [-lean-export-library]. *)
   | Modules_with_from_export
+      (** [-lean-modules] is given with [-lean-from-export]. *)
   | Module_without_library
+      (** [-lean-module] is given without [-lean-library]. *)
   | Task_fibers_without_link
+      (** [-lean-task-fibers] or [-no-lean-task-fibers] is given to a command
+          that does not link a program. *)
 
 exception Error of error
+(** Raised by the functions of this module, except {!compilers} and
+    {!link_inputs}. *)
 
 val report_error : Format.formatter -> error -> unit
+(** Prints the message of an error, for the user of the compiler. The driver
+    prints the same message when {!Error} is raised. *)
 
 type compilers
 (** The functions of the driver that compile OxCaml code and LCNF files and that

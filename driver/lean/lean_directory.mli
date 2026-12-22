@@ -35,20 +35,42 @@
     written by [-lean-export-library], contains the units of a library before
     they are compiled. *)
 
+(** The errors of the directories that this module checks. A constructor with
+    one string has the path of the directory, unless its comment says otherwise.
+*)
 type error =
   | Not_owned of string
+      (** The Lean directory has no file that marks it as one that the driver
+          created or found empty. *)
   | Library_as_lean_dir of string
+      (** The Lean directory is a complete Lean library. *)
   | Missing_library of string
+      (** The directory of [-lean-library] does not exist, or is not a
+          directory. *)
   | Incomplete_library of string
+      (** The directory of [-lean-library] is not a complete Lean library. *)
   | Not_a_directory of string
+      (** The path of the Lean directory names a file that is not a directory.
+      *)
   | Not_an_export of string
+      (** The directory has no file [UNITS], so it is not a complete export. *)
   | Missing_export_file of { dir : string; unit : string option; file : string }
+      (** The export [dir] lacks [file], which [-lean-export-library] writes.
+          [unit] is the unit of the file, if it is a file of a unit. *)
   | Unknown_dependency of { dir : string; unit : string; dependency : string }
+      (** The unit [unit] of the export [dir] depends on the unit [dependency],
+          which the file [ORDER] of the export does not list. *)
   | Changed_units of string
+      (** The file [UNITS] of an export, whose path is given, is not the file
+          that {!write_units} writes for the units of [ORDER]. *)
 
 exception Error of error
+(** Raised by the functions of this module when a directory is not as they
+    require. *)
 
 val report_error : Format.formatter -> error -> unit
+(** Prints the message of an error, for the user of the compiler. The driver
+    prints the same message when {!Error} is raised. *)
 
 val lean_dir : unit -> string
 (** The Lean directory, as given by [-lean-dir]. *)
