@@ -512,6 +512,47 @@ Design:
   their order, with the C code that Lean generated for the module. It
   reports the modules that the exporter rejects, and the entries of the
   table that are no longer needed. Revise the table from what it reports.
+- **A constant subterm that Lean replaced by the closed term of another
+  declaration can be computed at each use.** The result is the same. The
+  cost and the traces differ. Lean stores the code of a declaration as it
+  was before it moved the closed terms out, so the exporter moves them
+  out again. It moves a computation out where Lean's own test holds in
+  the environment of the end of the module, or where the computation has
+  the code of a closed term that is named after the declaration. Lean
+  uses one closed term for all the computations of a module that have
+  the same code, and names it after the first declaration in which it
+  finds one. A declaration that it compiles later has no closed term of
+  its own for that computation. Where Lean's test no longer holds at the
+  end of the module, the computation stays in that declaration. This is
+  the case if the function called was marked `never_extract` after the
+  declaration, or if the module, under `module`, imports the function
+  with a type that is not written as a function type. An example:
+
+  ```lean
+  @[noinline] def build (n : Nat) : Array Nat :=
+    dbgTrace s!"build {n}" fun _ => (List.range n).toArray
+
+  @[noinline] def run (f : Nat → Nat) : Nat := f 1 + f 2
+
+  @[noinline] def g (c : Nat) : Nat :=
+    run (fun j => j + c + (build 300).size) + (build 300).size
+
+  attribute [never_extract] build
+
+  def main : IO Unit := IO.println [g 1, g 2, g 3]
+  ```
+
+  The program that Lean builds prints `build 300` once, and the program
+  built here four times. Lean created the closed term for the function
+  that it lifted out of `g`, which uses it here too, and `g` computes the
+  size at each call. The code of the last phase that Lean stores for a
+  declaration (the IR) names the closed terms that the declaration uses.
+  `usedClosedTerms` in `lean/tools/LcnfExport/Lower.lean` reads them, for
+  a function that the rerun lifted (see the next item). Adding them to
+  the closed terms of the declaration in `useStoredClosedTerms`, in the
+  same file, is a change of one line that would remove the difference.
+  It was not made, because it changes the export of every module that
+  has such a computation, also in Lean's libraries.
 - **The types of constructor indices depend on Lean's mono passes.** The
   translator numbers the constructors of a type as OxCaml does, so it
   needs the type of each value whose constructor index (`T.ctorIdx`) is
