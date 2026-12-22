@@ -996,7 +996,9 @@ let export_library ~option dir =
   in
   (* The command has compiled none of these modules. They are those that
      Lean finds under these names in its own libraries: [dir] was empty, and
-     now only has the modules of the exporter. *)
+     now only has the modules of the exporter. If -lean-modules names a
+     module of the exporter, Lean finds the module that the command has just
+     compiled into [dir], and its unit is made from that file. *)
   Lean_command.run_exporter ~what:export_what ~path:[ dir ] ~export
     ("--closure" :: dir :: "--imports" :: modules);
   let units = Lean_command.read_made ~what:export_what (dir / "ORDER") in
