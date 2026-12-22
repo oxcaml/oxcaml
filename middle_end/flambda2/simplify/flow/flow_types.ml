@@ -110,6 +110,11 @@ module Continuation_info = struct
      form [let r' = r], which without a precise alias tracking, would be
      considered as escaping.
 
+     - {phantom_aliases} is the subset of the variables in {direct_aliases}
+     whose bindings may be kept as phantom lets. They are not in
+     {used_in_handler}, so that they do not cause escaping, or keep any variable
+     live. They only keep alive the symbols and code IDs that they refer to.
+
      - the {bindings} field records dependencies between names, usually created
      by primitive applications; in the case of effectful primitives (that can't
      be removed), we do not record dependencies, but instead recrod all args of
@@ -124,6 +129,7 @@ module Continuation_info = struct
       params : Bound_parameters.t;
       parent_continuation : Continuation.t option;
       used_in_handler : Name_occurrences.t;
+      phantom_aliases : Variable.Set.t;
       bindings : Name_occurrences.t Name.Map.t;
       direct_aliases : Simple.t Variable.Map.t;
       mutable_let_prims_rev : Mutable_let_prim.List.t;
@@ -141,6 +147,7 @@ module Continuation_info = struct
         params;
         parent_continuation;
         used_in_handler;
+        phantom_aliases;
         bindings;
         direct_aliases;
         mutable_let_prims_rev;
@@ -156,6 +163,7 @@ module Continuation_info = struct
         @[<hov 1>(params %a)@]@ \
         @[<hov 1>(parent_continuation %a)@]@ \
         @[<hov 1>(used_in_handler %a)@]@ \
+        @[<hov 1>(phantom_aliases %a)@]@ \
         @[<hov 1>(bindings %a)@]@ \
         @[<hov 1>(direct_aliases %a)@]@ \
         @[<hov 1>(ref_prims %a)@]@ \
@@ -171,6 +179,7 @@ module Continuation_info = struct
       (Format.pp_print_option ~none:(fun ppf () -> Format.fprintf ppf "root")
          Continuation.print) parent_continuation
       Name_occurrences.print used_in_handler
+      Variable.Set.print phantom_aliases
       (Name.Map.print Name_occurrences.print) bindings
       (Variable.Map.print Simple.print) direct_aliases
       Mutable_let_prim.List.print_rev mutable_let_prims_rev

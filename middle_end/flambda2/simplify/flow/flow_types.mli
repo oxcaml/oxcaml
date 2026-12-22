@@ -92,6 +92,7 @@ module Continuation_info : sig
       params : Bound_parameters.t;
       parent_continuation : Continuation.t option;
       used_in_handler : Name_occurrences.t;
+      phantom_aliases : Variable.Set.t;
       bindings : Name_occurrences.t Name.Map.t;
       direct_aliases : Simple.t Variable.Map.t;
       mutable_let_prims_rev : Mutable_let_prim.List.t;
