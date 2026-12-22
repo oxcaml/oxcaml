@@ -37,12 +37,12 @@ module that has an initialiser with `[init]` and one with `[builtin_init]`
 merges the stored orders of the two kinds by the positions of the
 declarations. For each module, the resulting order was compared with the
 order of the calls in the initialisation function of the C code that Lean
-generated for the module (`check_init_order.sh` in the tests of the
-backend).
+generated for the module (the alias `lean-init-order`, in
+tests/lcnf/init_order of the tests of the backend).
 
 The table is valid for the version of Lean named in `lean-toolchain`. When
-that version changes, run `check_init_order.sh` again, and revise the table
-from what it reports.
+that version changes, build that alias again, and revise the table from what
+it reports.
 
 A module of a program can only have the name of a module of this table in a
 program that does not contain that module of Lean's libraries.

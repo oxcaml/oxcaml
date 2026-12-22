@@ -547,8 +547,9 @@ Design:
   program (see "The order of the initialisers of a module" in
   `LEAN-SEMANTIC-DIFFERENCES.md`). For the modules listed in
   `lean/tools/LcnfExport/InitOrderExceptions.lean` it merges the two kinds
-  by position. When the pinned Lean changes, run
-  `tests/lcnf/check_init_order.sh` with a build of that Lean from source.
+  by position. When the pinned Lean changes, build the alias
+  `lean-init-order` (see `tests/lcnf/init_order/dune`) with a build of that
+  Lean from source.
   It compares the initialisers of each module of Lean's libraries, and
   their order, with the C code that Lean generated for the module. It
   reports the modules that the exporter rejects, and the entries of the
