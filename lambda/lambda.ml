@@ -2272,15 +2272,13 @@ let rec transl_mixed_product_element (element : Types.mixed_block_element)
   | Word -> Punboxed_or_untagged_integer Unboxed_nativeint
   | Untagged_immediate -> Punboxed_or_untagged_integer Untagged_int
   | Void -> Pvoid
-  | Product shape ->
-    Punboxed_product
-      (Misc.Stdlib.Iarray.of_array_map transl_mixed_product_element shape)
+  | Product shape -> Punboxed_product (transl_mixed_product_shape shape)
   | Addressable elt ->
     (* CR box: Addressability should be preserved here once it affects boxed
        representations *)
     transl_mixed_product_element elt
 
-let transl_mixed_product_shape shape =
+and transl_mixed_product_shape shape =
   Misc.Stdlib.Iarray.of_array_map transl_mixed_product_element shape
 
 let mixed_block_shape_has_splices shape =
