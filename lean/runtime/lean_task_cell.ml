@@ -52,18 +52,32 @@ type streams =
     error : value option
   }
 
-type extent : value mod portable contended =
-  { task : bool;
-    mutable ended : bool [@atomic]
-  }
+(* An extent is a number, so that a reference can record it with an atomic
+   operation on an immediate value, which needs no call of the runtime. *)
+type extent = int
 
-let new_extent ~task = { task; ended = false }
+let no_extent = 0
 
-let extent_of_task extent = extent.task
+let extents = Atomic.make 1
 
-let end_extent extent = Atomic.Loc.set [%atomic.loc extent.ended] true
+let new_extent () = Atomic.fetch_and_add extents 1
 
-let extent_ended extent = Atomic.Loc.get [%atomic.loc extent.ended]
+(* The extents that have ended. An extent stays in the list, since nothing
+   records when the last reference that was claimed with it is released. An
+   extent is added only if its code held something when it stopped
+   ([Lean_task_context.in_extent]). The list is therefore empty unless an
+   OxCaml exception has left Lean code that held something, and it grows by one
+   extent each time that this happens. *)
+let ended : extent list Atomic.t = Atomic.make []
+
+let rec end_extent extent =
+  if extent <> no_extent
+  then
+    let old = Atomic.get ended in
+    if not (Atomic.compare_and_set ended old (extent :: old))
+    then end_extent extent
+
+let extent_ended extent = List.mem extent (Atomic.get ended)
 
 type priority =
   | Queued of int

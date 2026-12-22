@@ -51,22 +51,26 @@ type t =
 
 let no_streams = { input = None; output = None; error = None }
 
-(* Creates the state of a thread. Outside any task, a thread runs its code in
-   an extent of its own. *)
+(* Creates the state of a thread. *)
 let state_key =
   Domain.Safe.TLS.new_key (fun () ->
       { current = None;
         streams = no_streams;
         in_fiber = false;
         held = 0;
-        extent = new_extent ~task:false
+        extent = no_extent
       })
 
 (* The thread that runs the exit functions of its domain has left the code that
-   it was running, whose extent therefore ends. *)
+   it was running, which can therefore no longer release what it held. That code
+   is the body of the domain, or everything below a call of [exit]. The extent
+   of that code ends, and the functions that are still to run get another:
+   a function registered with [at_exit] may run Lean code. *)
 let leave_code_at_exit () =
   let context = Domain.Safe.TLS.get state_key in
-  end_extent (Atomic.Loc.get [%atomic.loc context.extent])
+  let extent = Atomic.Loc.exchange [%atomic.loc context.extent] no_extent in
+  if Atomic.Loc.exchange [%atomic.loc context.held] 0 > 0
+  then end_extent extent
 
 let domain_key =
   Domain.Safe.DLS.new_key (fun () ->
@@ -124,27 +128,62 @@ let wake_up () = Atomic.Loc.set [%atomic.loc (domain ()).asleep] false
 
 let held () = Atomic.Loc.get [%atomic.loc (get ()).held]
 
-let set_held held = Atomic.Loc.set [%atomic.loc (get ()).held] held
+let hold () = Atomic.Loc.incr [%atomic.loc (get ()).held]
 
-let hold () =
+(* The running code is given an extent when it first takes a reference. Most
+   tasks take none, and so do not write to the counter of the extents, which
+   every domain shares. *)
+let hold_in_extent () =
   let context = get () in
   Atomic.Loc.incr [%atomic.loc context.held];
-  Atomic.Loc.get [%atomic.loc context.extent]
+  let extent = Atomic.Loc.get [%atomic.loc context.extent] in
+  if extent != no_extent
+  then extent
+  else
+    let extent = new_extent () in
+    Atomic.Loc.set [%atomic.loc context.extent] extent;
+    extent
 
 let release () =
   let context = get () in
   if Atomic.Loc.get [%atomic.loc context.held] > 0
   then Atomic.Loc.decr [%atomic.loc context.held]
 
-let extent () = Atomic.Loc.get [%atomic.loc (get ()).extent]
+(* A task may leave its body while it holds something. An OxCaml exception,
+   raised by an OxCaml function that Lean code called, may have left a [modify]
+   between its [take] and its [put]. The body can then no longer release what
+   it took, so its extent is recorded as ended. The extent of a body that
+   returns is not: Lean code that calls the unsafe [ST.Ref.take] may leave the
+   [put] to another task. The function runs on the stack of this thread, where
+   the count would otherwise stay raised for the code that continues here. A
+   task in a fiber may end in another domain than the one in which it started:
+   [slice] then restores the state of the thread that ran it last.
 
-let enter_extent () =
-  Atomic.Loc.exchange
-    [%atomic.loc (get ()).extent]
-    (new_extent ~task:true)
-
-let leave_extent outer =
-  end_extent (Atomic.Loc.exchange [%atomic.loc (get ()).extent] outer)
+   A field is written only if it changes, since a write to an atomic field
+   costs much more than a read. The extent rarely changes: the code that starts
+   a task has one only if it has taken a reference, and so has the task when it
+   ends. *)
+let in_extent f =
+  let context = get () in
+  let held = Atomic.Loc.get [%atomic.loc context.held] in
+  let outer = Atomic.Loc.get [%atomic.loc context.extent] in
+  if outer != no_extent
+  then Atomic.Loc.set [%atomic.loc context.extent] no_extent;
+  let returned = ref false in
+  let leave () =
+    let context = get () in
+    let extent = Atomic.Loc.get [%atomic.loc context.extent] in
+    if extent != outer then Atomic.Loc.set [%atomic.loc context.extent] outer;
+    let now = Atomic.Loc.get [%atomic.loc context.held] in
+    if now <> held
+    then (
+      if (not !returned) && now > held then end_extent extent;
+      Atomic.Loc.set [%atomic.loc context.held] held)
+  in
+  Lean_exn.protect ~finally:leave (fun () ->
+      let result = f () in
+      returned := true;
+      result)
 
 let slice (resumed : suspended option) f =
   let context = get () in

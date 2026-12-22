@@ -103,21 +103,19 @@ val lean_st_mk_ref : Lean_value.t -> Lean_ref.t
     [Lean_ref]). *)
 val lean_st_ref_get : Lean_ref.t -> Lean_value.t
 
-(** Stores the value in a reference that the calling code has taken with
-    [lean_st_ref_take], and releases the reference, without waiting:
-    [ST.Prim.Ref.put]. Raises [Failure], and stores nothing, if the calling
-    code does not hold the reference: it did not take it, or its take was
-    cancelled. *)
+(** Stores the value in a reference that was taken with [lean_st_ref_take], and
+    releases the reference, without waiting: [ST.Prim.Ref.put]. As in Lean, the
+    value is stored whether or not the calling code has taken the reference. *)
 val lean_st_ref_put : Lean_ref.t -> Lean_value.t -> unit
 
 (** The value of a reference, which is claimed until [lean_st_ref_put] releases
     it: [ST.Prim.Ref.take]. The reference keeps its value. Lean's [modify] is a
     take followed by a put, and is therefore atomic. Until the put, reading,
-    taking or swapping the reference waits. The take is cancelled, and the
-    reference released with the value that it had, when the task that took it
-    ends, and when the code that took it reads, takes or swaps it. Lean ends the
-    program with the internal panic "null reference read" in the second case,
-    if no other thread can reach the reference. *)
+    taking or swapping the reference waits, also in the code that took it. Lean
+    ends the program with the internal panic "null reference read" in that
+    case, if no other thread can reach the reference. The take is cancelled,
+    and the reference released with the value that it had, when an exception
+    ends the task that took it (see [Lean_ref]). *)
 val lean_st_ref_take : Lean_ref.t -> Lean_value.t
 
 (** Whether two references are the same reference, as 1 or 0:

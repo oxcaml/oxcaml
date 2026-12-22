@@ -107,22 +107,25 @@ type streams =
 
 (** The time during which a piece of code runs: a task, from its start to its
     end, or all the code that a thread runs outside any task. A reference
-    records the extent of the code that took it ([Lean_ref]). Once that extent
-    has ended, the code can no longer release the reference. *)
-type extent : value mod portable contended
+    records the extent of the code that took it ([Lean_ref]). An extent is
+    recorded as ended only where the runtime knows that its code has stopped
+    before it could release what it held: a task has ended with an exception,
+    or a thread has started to run the exit functions of its domain. An extent
+    is an immediate value. *)
+type extent : immediate
 
-(** An extent that has not ended. [task] tells whether it is that of a task. *)
-val new_extent : task:bool -> extent
+(** Stands for the extent of code that has not been given one. Differs from
+    every result of [new_extent]. *)
+val no_extent : extent
 
-(** Whether the extent is that of a task. A task may continue on the thread of
-    another domain after it has waited, whereas the extent of the code that a
-    thread runs outside any task stays with that thread. *)
-val extent_of_task : extent -> bool
+(** An extent that has not ended. *)
+val new_extent : unit -> extent
 
 (** Records that the extent has ended. *)
 val end_extent : extent -> unit
 
-(** Whether the extent has ended. *)
+(** Whether the extent has ended. The code that ran in it can then no longer
+    release what it held. *)
 val extent_ended : extent -> bool
 
 type priority =
@@ -189,7 +192,7 @@ and suspended = private
     current : cell option;
     streams : streams;
     held : int;  (** Its [Lean_task_context.held] count. *)
-    extent : extent  (** Its [Lean_task_context.extent]. *)
+    extent : extent  (** Its extent, or [no_extent]. *)
   }
 
 (** A task that waits for one of several tasks to finish. The waiter is

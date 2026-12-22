@@ -144,32 +144,28 @@ val promise_result : 'a promise -> 'a option t @@ portable
 
 (** The time during which a task runs, or during which a thread runs code
     outside any task (see [Lean_task_cell.extent]). *)
-type extent : value mod portable contended
+type extent : immediate
 
 (** Records that the code running in this thread holds a reference that it has
     taken and not yet put back, a thunk that it is forcing, or a lock. A wait
     for a task in such code does not run the callbacks of dropped promises,
     since a callback could wait indefinitely for the same reference, thunk or
-    lock. The record belongs to the running task. Returns the extent of the
-    running code. For [Lean_ref], [Lean_thunk] and [Lean_sync]. *)
-val hold : unit -> extent @@ portable
+    lock. The record belongs to the running task. For [Lean_thunk] and
+    [Lean_sync]. *)
+val hold : unit -> unit @@ portable
+
+(** As [hold], for [Lean_ref]. Returns the extent of the running code, by
+    which a reference records the code that has taken it. *)
+val hold_in_extent : unit -> extent @@ portable
 
 (** Undoes one call of [hold]. Does nothing if there is none to undo. *)
 val release : unit -> unit @@ portable
 
-(** The extent of the code running in this thread. *)
-val extent : unit -> extent @@ portable
-
 (** An extent in which no code runs, and which never ends. *)
 val new_extent : unit -> extent @@ portable
 
-(** Whether the extent is that of a task, which may continue on the thread of
-    another domain after it has waited. The extent of the code that a thread
-    runs outside any task stays with that thread. *)
-val of_task : extent -> bool @@ portable
-
-(** Whether the extent has ended. The code that ran in it can then no longer
-    release what it held. *)
+(** Whether the extent has ended: its code has stopped before it could release
+    what it held (see [Lean_task_cell.extent]). *)
 val ended : extent -> bool @@ portable
 
 (** Waits briefly for another task to finish an operation on a reference or a

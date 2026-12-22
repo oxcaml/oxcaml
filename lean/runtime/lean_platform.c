@@ -100,17 +100,6 @@ CAMLprim value lean_current_stack(value v_unit)
   return Val_long(Caml_state->current_stack->id);
 }
 
-/* A number that identifies the system thread that runs the calling OxCaml
-   code, among the threads that exist at present: the address of a variable
-   of that thread. The threads of a domain (the [Thread] library) are system
-   threads, and a fiber runs on the thread of the code that resumes it. */
-CAMLprim value lean_current_thread(value v_unit)
-{
-  static CAMLthread_local char in_this_thread;
-  (void)v_unit;
-  return Val_long((intnat)&in_this_thread);
-}
-
 /* Whether Lean's runtime prints backtraces on this platform. It does where
    the C library provides [backtrace]. OxCaml code cannot tell which C
    library is in use. */

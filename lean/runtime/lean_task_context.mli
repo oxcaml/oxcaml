@@ -88,27 +88,22 @@ val wake_up : unit -> unit
     worker, to a wait that holds nothing or to the end of the program. *)
 val held : unit -> int
 
-(** Sets the count returned by [held]. *)
-val set_held : int -> unit
+(** Adds one to the count returned by [held]. *)
+val hold : unit -> unit
 
-(** Adds one to the count returned by [held]. Returns [extent ()]. *)
-val hold : unit -> extent
+(** As [hold]. Returns the extent of the code running in this thread: that of
+    the running task, or that of the thread if it is running no task. *)
+val hold_in_extent : unit -> extent
 
 (** Subtracts one from the count returned by [held], unless it is zero. *)
 val release : unit -> unit
 
-(** The extent of the code running in this thread: that of the running task, or
-    that of the thread if it is running no task. *)
-val extent : unit -> extent
-
-(** Starts a new extent, for a task that starts. Returns the extent that it
-    replaces, which the caller must give to [leave_extent] when the task
-    ends. *)
-val enter_extent : unit -> extent
-
-(** Ends the extent of the code running in this thread, and makes [outer] the
-    extent of that code. *)
-val leave_extent : extent -> unit
+(** Runs the function in an extent of its own, as the body of a task. The extent
+    is recorded as ended if the function raises while it holds something, which
+    it can then no longer release. What the function held when it returned or
+    raised ([held]) no longer counts as held by the code running in this
+    thread. *)
+val in_extent : (unit -> 'a) -> 'a
 
 (** Runs the function, which starts or resumes a fiber. If the first argument is
     a suspended task, the state that belongs to it replaces that of this thread

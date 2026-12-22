@@ -38,20 +38,21 @@ val make : Lean_value.t -> t @@ portable
 val get : t -> Lean_value.t
 
 (** The value of the reference, which is claimed until [put] releases it:
-    [ST.Prim.Ref.take]. Until then, [get], [take] and [swap] wait, for as long
-    as the code that called [take] can still call [put]. If that code is a task
-    that has ended, or is the code that calls one of the three, the [take] is
-    cancelled: the reference is released with the value that it had. Code is in
-    that position after an OxCaml exception has left a [modify] of the
-    reference. Lean ends the program with the internal panic "null reference
-    read" when code uses a reference that it has itself taken, if no other
-    thread can reach the reference. *)
+    [ST.Prim.Ref.take]. Until then, [get], [take] and [swap] wait, including
+    those of the code that called [take]. Lean ends the program with the
+    internal panic "null reference read" when code uses a reference that it has
+    itself taken, if no other thread can reach the reference. The [take] is
+    cancelled, and the reference released with the value that it had, only
+    where the code that called [take] is known to have stopped: an exception
+    has ended its task, or its thread has started to run the exit functions of
+    its domain. An OxCaml exception that leaves a [modify] of the reference
+    outside any task therefore leaves the reference claimed. *)
 val take : t -> Lean_value.t
 
 (** Sets the value of the reference and releases it, without waiting:
-    [ST.Prim.Ref.put]. This is how a reference is given back after a [take].
-    Raises [Failure], and stores nothing, if the calling code does not hold the
-    reference: it did not call [take], or its [take] was cancelled. *)
+    [ST.Prim.Ref.put]. This is how a reference is given back after a [take]. As
+    in Lean, the value is stored whether or not the calling code has taken the
+    reference. *)
 val put : t -> Lean_value.t -> unit @@ portable
 
 (** Replaces the value of the reference and returns the old one:

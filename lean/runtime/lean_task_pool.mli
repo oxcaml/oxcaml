@@ -150,13 +150,6 @@ val quiet_epoch : int Atomic.t
     it waits. *)
 val main_asleep : bool Atomic.t
 
-(** Runs the function in an extent of its own, as the body of a task
-    ([Lean_task_context.enter_extent]). The extent ends when the function
-    returns or raises. What the function held at that point
-    ([Lean_task_context.held]) no longer counts as held by the code running in
-    this domain. *)
-val in_extent : (unit -> 'a) -> 'a
-
 (** Reports an exception raised by a task. Lean code does not raise exceptions,
     so the exception came from OxCaml code called by Lean code. [what] names the
     operation that created the task. A failure to write the report is ignored

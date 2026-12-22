@@ -2593,7 +2593,7 @@ let wait_beside_resumed_worker () =
   while not (Atomic.get resumed) do
     Unix.sleepf 0.001
   done;
-  ignore (Lean_task.hold () : Lean_task.extent);
+  Lean_task.hold ();
   let value = Lean_task.get (dropped_result ()) in
   Lean_task.release ();
   Atomic.set stop true;
@@ -2613,67 +2613,55 @@ let check_resumed_worker () =
     fail "%s: the program %s (%S)" what (describe_status status) text
   | None, _ -> fail "%s: the program does not end" what
 
-(* An OxCaml exception raised inside [IO.Ref.modify] does not leave the
-   reference claimed. Lean code compiles a [modify] to a [take] and a [put],
-   with the call of the function in between, and does not catch the exception.
-   The child, run with the argument [raising-modify], raises the exception in
-   each of the following places, and then uses the reference. It exits with the
-   number of the first case that goes wrong, and does not end if a reference
-   stays claimed, as every such reference used to.
+(* Lean code compiles [IO.Ref.modify] to a [take] and a [put], with the call of
+   the function in between, and does not catch an OxCaml exception that the
+   function raises. The runtime releases the reference, with the value that it
+   had, where it knows that the code that took it has stopped: an exception has
+   ended the task, or the thread has started to run the exit functions of its
+   domain. The child, run with the argument [raising-modify], raises the
+   exception in each of the following places, and then uses the reference. It
+   exits with the number of the first case that goes wrong, and does not end if
+   a reference stays claimed, as every such reference used to.
 
-   1. The caller catches the exception and reads the reference.
-   2. The caller catches it and modifies the reference.
-   3. The caller catches it and sets the reference.
-   4. The exception ends a task. The main domain then reads the reference.
-   5. The exception ends a task while another task waits for the reference.
-   6. A task catches the exception and ends. The main domain then modifies the
-      reference.
-   7. As 1, after which the main domain resolves a dropped promise during a
-      wait. It does so only while it holds no reference.
-   8. The exception leaves a thunk that was being forced. The thunk is then
-      forced again, and its closure runs again.
-
-   The runtime cancels a [take] when the code that called it uses the reference
-   again. That code is not always past an exception: it may be the function
-   passed to [modify]. The [put] of that [modify] then stores nothing and
-   raises [Failure].
-
-   9. The function passed to [modify] reads the reference, and another domain
-      then modifies it. The value that the other domain stored stays.
-   10. A [put] of a reference that is not taken stores nothing. *)
+   1. The exception ends a task. The main domain then reads the reference.
+   2. The exception ends a task while another task waits for the reference.
+   3. The exception ends a task that runs on the stack of the main domain. The
+      main domain then modifies the reference, and resolves a dropped promise
+      during a wait, which it does only while it holds no reference.
+   4. The exception ends a task that was modifying two references, one inside
+      the modification of the other.
+   5. Inside a modification, the exception ends a task that runs on the same
+      stack and was modifying a second reference. The first modification is
+      completed.
+   6. A domain catches the exception and ends. The main domain then modifies
+      the reference.
+   7. The exception leaves a thunk that was being forced. The thunk is then
+      forced again, and its closure runs again. *)
 exception Raised_in_modify
 
 let modify_ref reference (f : int -> int) =
   let value : int = Obj.obj (Lean_value.to_obj (Lean_ref.take reference)) in
   Lean_ref.put reference (to_value (f value))
 
+let contains reference (n : int) = Lean_ref.get reference == to_value n
+
 let raise_in_modify () =
   Lean_task.init ();
   let reference = Lean_ref.make (to_value 1) in
-  let contains (n : int) = Lean_ref.get reference == to_value n in
+  let contains = contains reference in
   let raise_in_modify () =
-    match modify_ref reference (fun _ -> raise Raised_in_modify) with
-    | () -> false
-    | exception Raised_in_modify -> true
+    modify_ref reference (fun _ -> raise Raised_in_modify)
   in
   let failed task =
     match Lean_task.get task with
     | () -> false
     | exception Raised_in_modify -> true
   in
-  if not (raise_in_modify () && contains 1) then exit 1;
-  ignore (raise_in_modify () : bool);
-  modify_ref reference succ;
-  if not (contains 2) then exit 2;
-  ignore (raise_in_modify () : bool);
-  if not (Lean_ref.swap reference (to_value 5) == to_value 2 && contains 5)
-  then exit 3;
-  let task =
-    Lean_task.spawn
-      (fun () -> modify_ref reference (fun _ -> raise Raised_in_modify))
-      ~priority:0
+  let on_this_stack f =
+    Lean_task.map f (Lean_task.pure ()) ~priority:0 ~sync:true
   in
-  if not (failed task && contains 5) then exit 4;
+  let task = Lean_task.spawn raise_in_modify ~priority:0 in
+  if not (failed task && contains 1) then exit 1;
   let taken = Atomic.make false in
   let raising =
     Lean_task.spawn
@@ -2694,14 +2682,10 @@ let raise_in_modify () =
       ~priority:0
   in
   Lean_task.get waiting;
-  if not (failed raising && contains 6) then exit 5;
-  let caught =
-    Lean_task.spawn (fun () -> raise_in_modify ()) ~priority:0
-  in
-  if not (Lean_task.get caught) then exit 6;
+  if not (failed raising && contains 2) then exit 2;
+  if not (failed (on_this_stack raise_in_modify)) then exit 3;
   modify_ref reference succ;
-  if not (contains 7) then exit 6;
-  if not (raise_in_modify () && contains 7) then exit 7;
+  if not (contains 3) then exit 3;
   let callback_ran = Atomic.make false in
   let dropped : int option Lean_task.t = dropped_result () in
   let callback =
@@ -2710,36 +2694,45 @@ let raise_in_modify () =
       dropped ~priority:0 ~sync:true
   in
   Lean_task.get callback;
-  if not (Atomic.get callback_ran) then exit 7;
+  if not (Atomic.get callback_ran) then exit 3;
+  let second = Lean_ref.make (to_value 10) in
+  let raise_in_second () =
+    modify_ref second (fun _ -> raise Raised_in_modify)
+  in
+  let nested =
+    Lean_task.spawn
+      (fun () ->
+        modify_ref reference (fun value ->
+            raise_in_second ();
+            value + 1))
+      ~priority:0
+  in
+  if not (failed nested && contains 3 && Lean_ref.get second == to_value 10)
+  then exit 4;
+  modify_ref reference (fun value ->
+      if failed (on_this_stack raise_in_second) then value + 1 else value);
+  if not (contains 4 && Lean_ref.get second == to_value 10) then exit 5;
+  let spawn = (Domain.spawn [@alert "-use_multicore-unsafe_multidomain"]) in
+  let caught =
+    spawn (fun () ->
+        match raise_in_modify () with
+        | () -> false
+        | exception Raised_in_modify -> true)
+  in
+  if not (Domain.join caught) then exit 6;
+  modify_ref reference succ;
+  if not (contains 5) then exit 6;
   let runs = ref 0 in
   let thunk =
     Lean_thunk.make (fun () ->
         incr runs;
-        if !runs = 1
-        then modify_ref reference (fun _ -> raise Raised_in_modify);
+        if !runs = 1 then raise Raised_in_modify;
         !runs)
   in
   (match Lean_thunk.force thunk with
-  | (_ : int) -> exit 8
+  | (_ : int) -> exit 7
   | exception Raised_in_modify -> ());
-  if not (Lean_thunk.force thunk = 2 && contains 7) then exit 8;
-  let spawn = (Domain.spawn [@alert "-use_multicore-unsafe_multidomain"]) in
-  (match
-     modify_ref reference (fun value ->
-         ignore (Lean_ref.get reference : Lean_value.t);
-         Domain.join
-           (spawn (fun () -> modify_ref reference (fun value -> value + 100)));
-         value + 1)
-   with
-  | () -> exit 9
-  | exception Failure _ -> ());
-  if not (contains 107) then exit 9;
-  modify_ref reference succ;
-  if not (contains 108) then exit 9;
-  (match Lean_ref.put reference (to_value 0) with
-  | () -> exit 10
-  | exception Failure _ -> ());
-  if not (contains 108) then exit 10;
+  if not (Lean_thunk.force thunk = 2) then exit 7;
   exit 0
 
 let check_raising_modify () =
@@ -2748,6 +2741,271 @@ let check_raising_modify () =
   check_with_task_stacks
     "an exception raised inside a modify of a reference, without a pool"
     ~env:["LEAN_NUM_THREADS=0"] ["raising-modify"]
+
+(* The runtime cancels a [take] in no other case, since it cannot tell code
+   that an exception has taken out of a [modify] from code that is still inside
+   one. The child, run with the argument [kept-claims], checks two cases in
+   which the reference stays claimed. It exits with the number of the first
+   case that goes wrong.
+
+   1. A task takes a reference and returns. Lean code that calls the unsafe
+      [ST.Ref.take] may leave the [put] to other code, so a second task that
+      reads the reference waits until a third task has put a value.
+   2. The main domain catches the exception outside any task. A task that
+      reads the reference then waits. When the main domain calls [exit], the
+      reference is released with the value from before the [modify]. The task
+      reads that value and ends the process with status 0. *)
+let keep_claims () =
+  Lean_task.init ();
+  let reference = Lean_ref.make (to_value 1) in
+  let still_waiting task =
+    Unix.sleepf 0.05;
+    not (Lean_task.finished task)
+  in
+  let take () = ignore (Lean_ref.take reference : Lean_value.t) in
+  Lean_task.get (Lean_task.spawn take ~priority:0);
+  let reader =
+    Lean_task.spawn (fun () -> contains reference 2) ~priority:0
+  in
+  if not (still_waiting reader) then exit 1;
+  let put () = Lean_ref.put reference (to_value 2) in
+  Lean_task.get (Lean_task.spawn put ~priority:0);
+  if not (Lean_task.get reader) then exit 1;
+  (match modify_ref reference (fun _ -> raise Raised_in_modify) with
+  | () -> exit 2
+  | exception Raised_in_modify -> ());
+  let reader =
+    Lean_task.spawn
+      (fun () -> Unix._exit (if contains reference 2 then 0 else 2))
+      ~priority:0
+  in
+  if not (still_waiting reader) then exit 2;
+  exit 3
+
+let check_kept_claims () =
+  check_with_task_stacks "a reference that stays claimed" ["kept-claims"]
+
+(* Lean code that a function registered with [at_exit] runs holds what it
+   takes. The child, run with the argument [exit-modify], first catches an
+   exception that leaves a [modify] in the main domain, so that the extent of
+   the code of the main domain ends when the program does. A function
+   registered with [at_exit] then modifies a second reference twenty times,
+   slowly, while another domain modifies it a hundred times. The child exits
+   with status 1 if a modification is lost. The function used to run in the
+   extent that had ended, so the other domain took the reference from a
+   modification in progress. *)
+let modify_at_exit () =
+  Lean_task.init ();
+  let spawn = (Domain.spawn [@alert "-use_multicore-unsafe_multidomain"]) in
+  let abandoned = Lean_ref.make (to_value 0) in
+  (match modify_ref abandoned (fun _ -> raise Raised_in_modify) with
+  | () -> exit 2
+  | exception Raised_in_modify -> ());
+  let reference = Lean_ref.make (to_value 0) in
+  let start = Atomic.make false in
+  let finished = Atomic.make false in
+  let wait_for flag =
+    while not (Atomic.get flag) do
+      Unix.sleepf 0.001
+    done
+  in
+  let _other : unit Domain.t =
+    spawn (fun () ->
+        wait_for start;
+        for _ = 1 to 100 do
+          modify_ref reference succ
+        done;
+        Atomic.set finished true)
+  in
+  at_exit (fun () ->
+      Atomic.set start true;
+      for _ = 1 to 20 do
+        modify_ref reference (fun value ->
+            Unix.sleepf 0.001;
+            value + 1)
+      done;
+      wait_for finished;
+      if not (contains reference 120) then Unix._exit 1)
+
+let check_exit_modify () =
+  check_with_task_stacks "a modify by a function registered with at_exit"
+    ["exit-modify"]
+
+(* Code that has taken a reference holds it until its [put], whatever else
+   uses the reference in the meantime. The child, run with the argument
+   [shared-reference], exits with the number of the first case that goes
+   wrong.
+
+   1. While the function passed to [modify] runs, another domain modifies the
+      reference. That domain waits, and neither modification is lost.
+   2. As 1, where the function performs an effect. The handler, which is
+      outside the [modify], starts the other domain and then continues the
+      function.
+   3. The main domain, a task and another domain each modify two references,
+      one inside the modification of the other.
+   4. Four domains and four tasks modify one reference. *)
+type _ Effect.t += Pause : unit Effect.t
+
+let share_reference () =
+  Lean_task.init ();
+  let spawn = (Domain.spawn [@alert "-use_multicore-unsafe_multidomain"]) in
+  let reference = Lean_ref.make (to_value 0) in
+  let added = Atomic.make false in
+  let add_100_in_domain () =
+    Atomic.set added false;
+    spawn (fun () ->
+        modify_ref reference (fun value -> value + 100);
+        Atomic.set added true)
+  in
+  let still_waiting () =
+    Unix.sleepf 0.02;
+    not (Atomic.get added)
+  in
+  let other = ref None in
+  let waited = ref false in
+  modify_ref reference (fun value ->
+      other := Some (add_100_in_domain ());
+      waited := still_waiting ();
+      value + 1);
+  Option.iter Domain.join !other;
+  if not (!waited && contains reference 101) then exit 1;
+  let perform = (Effect.perform [@alert "-unsafe_effects"]) in
+  Effect.Deep.try_with
+    (fun () ->
+      modify_ref reference (fun value ->
+          perform Pause;
+          value + 1))
+    ()
+    { effc =
+        (fun (type a) (eff : a Effect.t) ->
+          match eff with
+          | Pause ->
+            Some
+              (fun (continuation : (a, unit) Effect.Deep.continuation) ->
+                let other = add_100_in_domain () in
+                waited := still_waiting ();
+                Effect.Deep.continue continuation ();
+                Domain.join other)
+          | _ -> None)
+    };
+  if not (!waited && contains reference 202) then exit 2;
+  let second = Lean_ref.make (to_value 0) in
+  let rec modify_both times =
+    if times > 0
+    then (
+      modify_ref reference (fun value ->
+          modify_ref second succ;
+          value + 1);
+      modify_both (times - 1))
+  in
+  let times = 20_000 in
+  let task = Lean_task.spawn (fun () -> modify_both times) ~priority:0 in
+  let domain = spawn (fun () -> modify_both times) in
+  modify_both times;
+  Lean_task.get task;
+  Domain.join domain;
+  if not (contains reference (202 + (3 * times)) && contains second (3 * times))
+  then exit 3;
+  let rec increment times =
+    if times > 0
+    then (
+      modify_ref second succ;
+      increment (times - 1))
+  in
+  let tasks =
+    List.init 4 (fun _ ->
+        Lean_task.spawn (fun () -> increment times) ~priority:0)
+  in
+  let domains = List.init 4 (fun _ -> spawn (fun () -> increment times)) in
+  List.iter Lean_task.get tasks;
+  List.iter Domain.join domains;
+  if not (contains second (11 * times)) then exit 4;
+  exit 0
+
+let check_shared_reference () =
+  check_with_task_stacks "a reference modified by several domains and tasks"
+    ["shared-reference"]
+
+(* A task that waits between the [take] and the [put] of a [modify] still
+   holds the reference when it continues in another domain. The child, run
+   with the argument [moved-modify], starts a task that takes a reference and
+   then waits for a promise. Its fiber is suspended, and a second task occupies
+   the worker that ran it. Another domain then modifies the reference, and
+   waits. Once the promise is resolved, the first task continues in another
+   worker and puts its value, and the other domain completes its own
+   modification. The child repeats this until the first task has changed
+   domain, for at most twenty times. It exits with status 1 if a modification
+   is lost or the other domain does not wait, and with status 2 if the task
+   never changes domain. *)
+let modify_across_domains reference =
+  let spawn = (Domain.spawn [@alert "-use_multicore-unsafe_multidomain"]) in
+  let gate : unit Lean_task.promise = Lean_task.new_promise () in
+  let taken = Atomic.make false in
+  let moving =
+    Lean_task.spawn
+      (fun () ->
+        let before = (Domain.self () :> int) in
+        modify_ref reference (fun value ->
+            Atomic.set taken true;
+            ignore
+              (Lean_task.get (Lean_task.promise_result gate) : unit option);
+            value + 10);
+        (Domain.self () :> int) <> before)
+      ~priority:0
+  in
+  let wait_for flag =
+    while not (Atomic.get flag) do
+      Unix.sleepf 0.001
+    done
+  in
+  wait_for taken;
+  let occupying = Atomic.make false in
+  let stop = Atomic.make false in
+  let occupier =
+    Lean_task.spawn
+      (fun () ->
+        Atomic.set occupying true;
+        wait_for stop)
+      ~priority:0
+  in
+  wait_for occupying;
+  let added = Atomic.make false in
+  let other =
+    spawn (fun () ->
+        modify_ref reference succ;
+        Atomic.set added true)
+  in
+  Unix.sleepf 0.02;
+  let waited = not (Atomic.get added) in
+  Lean_task.resolve gate ();
+  let moved = Lean_task.get moving in
+  Atomic.set stop true;
+  Lean_task.get occupier;
+  Domain.join other;
+  waited, moved
+
+let move_modify () =
+  Lean_task.init ();
+  let reference = Lean_ref.make (to_value 0) in
+  let rec attempt tries =
+    let waited, moved = modify_across_domains reference in
+    if not (waited && contains reference (11 * tries))
+    then exit 1
+    else if moved
+    then exit 0
+    else if tries = 20
+    then exit 2
+    else attempt (tries + 1)
+  in
+  attempt 1
+
+let check_moved_modify () =
+  let what = "a modify that continues in another domain" in
+  match run_again_for_a_while ["moved-modify"] with
+  | Some (WEXITED 0), _ -> ()
+  | Some status, text ->
+    fail "%s: the program %s (%S)" what (describe_status status) text
+  | None, _ -> fail "%s: the program does not end" what
 
 (* Dedicated tasks cannot take every domain. The child, run with the argument
    [dedicated-flood], may have four domains ([d=4]) and has one worker, so at
@@ -3816,6 +4074,10 @@ let checks =
     "queued_before_callback", check_queued_before_callback;
     "resumed_worker", check_resumed_worker;
     "raising_modify", check_raising_modify;
+    "kept_claims", check_kept_claims;
+    "exit_modify", check_exit_modify;
+    "shared_reference", check_shared_reference;
+    "moved_modify", check_moved_modify;
     "dedicated_flood", check_dedicated_flood;
     "dedicated_chain", check_dedicated_chain;
     "delayed_result", check_delayed_result;
@@ -3895,6 +4157,10 @@ let () =
   | [_; "queued-before-callback"] -> poll_for_queued_task ()
   | [_; "resumed-worker"] -> wait_beside_resumed_worker ()
   | [_; "raising-modify"] -> raise_in_modify ()
+  | [_; "kept-claims"] -> keep_claims ()
+  | [_; "exit-modify"] -> modify_at_exit ()
+  | [_; "shared-reference"] -> share_reference ()
+  | [_; "moved-modify"] -> move_modify ()
   | [_; "dedicated-flood"] -> flood_with_dedicated_tasks ()
   | [_; "dedicated-chain"] -> wait_in_dedicated_tasks ()
   | [_; "delayed-result"] -> drop_result_of_delayed_task ()

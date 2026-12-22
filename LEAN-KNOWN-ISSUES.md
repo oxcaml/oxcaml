@@ -166,13 +166,16 @@ the inputs of the compiler. The last one stands alone.
   string that is not valid UTF-8 does not make a program hang or crash,
   but what Lean code computes from it is not specified (see "Strings that
   are not valid UTF-8" in `LEAN-SEMANTIC-DIFFERENCES.md`).
-  An OxCaml function that raises an exception inside `IO.Ref.modify`, when
-  the exception is caught outside any task: every other use of the
-  reference, in a task, in another domain or in another thread of the same
-  domain, waits until the thread that caught the exception uses the
-  reference again. If that thread waits for one of them, the wait never
-  ends (see "A reference taken by `ST.Ref.take`" in
-  `LEAN-SEMANTIC-DIFFERENCES.md`, and "Exceptions" in the guide).
+  An OxCaml function that raises an exception inside `IO.Ref.modify`
+  leaves the reference taken. The runtime releases it when the exception
+  ends a task. When the exception is caught outside any task, the
+  reference stays taken until the thread that caught it ends its domain,
+  or the program. Until then every use of the reference waits, in that
+  thread, in another thread or domain, and in a task, and a use by the
+  thread that caught the exception never ends (see "A reference taken by
+  `ST.Ref.take`" in `LEAN-SEMANTIC-DIFFERENCES.md`, and "Exceptions" in
+  the guide). The obligation that a function passed to Lean code does not
+  let an exception escape is what protects a client.
 - **The rule is conservative on purpose.** It withholds types and values
   that are safe, so that a form that nobody has examined is not exported.
   Three refinements would restore part of the interface, and each needs

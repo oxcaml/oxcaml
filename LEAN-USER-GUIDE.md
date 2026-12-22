@@ -575,27 +575,33 @@ are obligations of the OxCaml code.
   Lean code was running in a
   task, the task ends with the exception, which is reported on standard
   error and raised again by every wait for the task. Lean code does not
-  see the exception, so no `finally` of Lean code runs. The runtime
-  restores its own state: a reference that was being modified keeps the
-  value that it had before the `modify`, and a thunk that was being forced
-  runs again when it is next forced. Nothing restores what the Lean code
-  had set up itself. A lock of `Std.Sync` that it had locked stays locked,
-  as inside `Std.Mutex.atomically`, and a standard stream that it had
-  redirected stays redirected in that thread, as inside
+  see the exception, so no `finally` of Lean code runs. A thunk that was
+  being forced runs again when it is next forced. Nothing restores what
+  the Lean code had set up itself. A lock of `Std.Sync` that it had locked
+  stays locked, as inside `Std.Mutex.atomically`, and a standard stream
+  that it had redirected stays redirected in that thread, as inside
   `IO.FS.withIsolatedStreams`. A function that Lean code calls in such a
   place must therefore not raise.
 
-  A reference that was being modified is free at once when the exception
-  ends a task. When OxCaml code that is not in a task catches the
-  exception, the reference stays claimed by the thread that caught it,
-  until that thread uses the reference again or its domain ends. Until
-  then every other use of the reference waits: in a task, in another
-  domain and in another thread of the same domain. If the thread that
-  caught the exception waits for one of them, the wait never ends. OxCaml
-  code that catches an exception that came through Lean code therefore
-  uses each reference that the Lean function modifies, by calling a Lean
-  function that reads it from the same thread, before it starts or waits
-  for anything else.
+  A reference that was being modified (`IO.Ref.modify`, `modifyGet`)
+  keeps the value that it had before the `modify`, and stays taken, as a
+  lock stays locked. The runtime releases it in two cases, in which it
+  knows that the Lean code has stopped. The first is that the exception
+  ends the task in which the Lean code was running. The second is that
+  the thread that was running the Lean code outside any task ends its
+  domain: the function of the domain returns or raises, or the thread
+  calls `exit`. For the first thread of the program, that is the end of
+  the program. Until then every use of the reference waits: in the thread
+  that caught the exception, in another thread or domain, and in a task.
+  A use by the thread that caught the exception therefore never ends, and
+  neither does its wait for a task or a domain that uses the reference.
+  The same holds when OxCaml code catches the exception inside a task and
+  the task then ends without an exception. The runtime does not release
+  the reference earlier because it cannot tell code that has caught the
+  exception from code that is still inside the `modify`, whose result
+  would then replace what other code had stored in the meantime. The
+  obligation is the only protection: a function passed to Lean code does
+  not let an exception escape.
 
   A program must not continue after an asynchronous exception
   (`Stack_overflow`, or `Sys.Break` raised by a signal handler) has passed
@@ -605,16 +611,15 @@ are obligations of the OxCaml code.
   handler resumes the continuation once, with `continue` or `discontinue`,
   in the same thread. Until it does, the Lean code is suspended and keeps
   what it holds: a lock that it had locked stays locked, a thunk that it
-  was forcing cannot be forced, and other threads wait for a reference
-  that it was modifying. A continuation that is never resumed leaves them
-  in that state. A function passed with `Lean_value.unchecked_pure` is
-  pure, so an effect that it performs, and what the handler does before it
+  was forcing cannot be forced, and every use of a reference that it was
+  modifying waits. A continuation that is never resumed leaves them in
+  that state. A function passed with `Lean_value.unchecked_pure` is pure,
+  so an effect that it performs, and what the handler does before it
   resumes, must not be observable by the program. The function that
   `modify` applies to the value of a reference is such a function. Neither
   it nor a handler that it reaches may use that reference. Such a use
-  cancels the `modify`: the reference keeps the value that it had, other
-  code can use it, and when the function returns, the Lean code raises
-  `Failure` and stores nothing. A function or an action that Lean code
+  waits for the end of the `modify`, which cannot end while its own
+  function or the handler waits. A function or an action that Lean code
   runs in a task (`Task.spawn`, `Task.map`, `IO.asTask`) must not perform
   an effect that it does not handle itself: the handlers of the caller are
   not on the stack of a task, which then ends with `Effect.Unhandled`.

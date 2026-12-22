@@ -141,13 +141,11 @@ type extent = Cell.extent
 
 let hold = Context.hold
 
+let hold_in_extent = Context.hold_in_extent
+
 let release = Context.release
 
-let extent = Context.extent
-
-let new_extent () = Cell.new_extent ~task:false
-
-let of_task = Cell.extent_of_task
+let new_extent = Cell.new_extent
 
 let ended = Cell.extent_ended
 
@@ -349,9 +347,9 @@ let failed_here exn : cell =
 
 (** Runs [f ()] immediately in the calling domain and returns its task. As for a
     task of the pool, an exception is reported and kept for any caller that gets
-    the value, and the task has an extent of its own ([Pool.in_extent]). *)
+    the value, and the task has an extent of its own ([Context.in_extent]). *)
 let run_now ~what ~priority (f : unit -> cell) : cell =
-  match Pool.in_extent f with
+  match Context.in_extent f with
   | cell -> cell
   | exception exn ->
     Pool.report_failure exn ~what ~priority;
