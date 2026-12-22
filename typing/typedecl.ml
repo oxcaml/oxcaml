@@ -1987,19 +1987,10 @@ let assert_mixed_product_support =
 let assert_any_args_support loc =
   Language_extension.assert_enabled ~loc Layouts Language_extension.Stable
 
-(* If [default_to_scannable] is true, unfilled sort variables are defaulted;
-   otherwise the element is classified as [None]. See the CR in
-   [update_label_sorts]. *)
-let classify_element env jkind ~default_to_scannable =
-  let layout =
-    if default_to_scannable
-    then Jkind.get_layout_defaulting_to_scannable env jkind
-    else Jkind.get_layout env jkind
-  in
-  Option.bind layout Types.mixed_block_element_of_const_layout
-
 let mixed_block_element_of_jkind env jkind =
-  classify_element env jkind ~default_to_scannable:true
+  (* See the CR in [update_label_sorts] for why we have to default. *)
+  let layout = Jkind.get_layout_defaulting_to_scannable env jkind in
+  Option.bind layout Types.mixed_block_element_of_const_layout
 
 let mixed_product_shape_known elts =
   if List.for_all Types.is_scannable_element elts
@@ -2040,7 +2031,8 @@ let compute_block_shape env types =
     Misc.Stdlib.List.map_option
       (fun ty ->
         let jkind = Ctype.type_jkind env ty in
-        classify_element env jkind ~default_to_scannable:false)
+        let layout = Jkind.get_layout env jkind in
+        Option.bind layout Types.mixed_block_element_of_const_layout)
       types
   in
   match ts with
