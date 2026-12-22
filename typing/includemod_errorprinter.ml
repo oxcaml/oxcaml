@@ -690,12 +690,9 @@ module Functor_suberror = struct
           (With_shorthand.param ~is_modal:None x)
           (With_shorthand.param ~is_modal:None y)
 
-      let diff ~condense ~is_modal g e more =
-        let show =
-          if condense then With_shorthand.param else With_shorthand.definition
-        in
-        let g = show ~is_modal g in
-        let e = show ~is_modal e in
+      let diff ~is_modal g e more =
+        let g = With_shorthand.definition ~is_modal g in
+        let e = With_shorthand.definition ~is_modal e in
         (* Use deprecated_printer to defer evaluation of [more ()] until print
            time. This ensures that conflicts are registered by printing [g] and
            [e] before [print_explanations] is called inside [more ()]. *)
@@ -759,15 +756,12 @@ module Functor_suberror = struct
 
     let diff ~condense ~is_modal g e more =
       let g =
-        (if condense then With_shorthand.arg
-         else With_shorthand.definition_of_argument)
-          ~is_modal g
+        match condense, g.With_shorthand.item with
+        | true, ((Named _ : Err.functor_arg_descr), _, _) ->
+            With_shorthand.arg ~is_modal g
+        | _ -> With_shorthand.definition_of_argument ~is_modal g
       in
-      let e =
-        (if condense then With_shorthand.param
-         else With_shorthand.definition)
-          ~is_modal e
-      in
+      let e = With_shorthand.definition ~is_modal e in
       Fmt.dprintf
         "Modules do not match:@ @[%t@]@;<1 -2>\
          is not included in@ @[%t@]%t"
@@ -783,36 +777,41 @@ module Functor_suberror = struct
     *)
     let single_diff ~condense ~is_modal g e more =
       let arg, mty1, (mode1, _) = g.With_shorthand.item in
-      let d1 =
-        match condense, (arg : Err.functor_arg_descr) with
-        | false, _ -> Some (dmodtype mty1)
-        | true, Named p -> Some (fun ppf -> Printtyp.path ppf p)
-        | true, (Unit | Empty_struct | Anonymous) ->
-            if is_named_modtype mty1 then Some (dmodtype mty1) else None
+      let full1 = dmodtype mty1 in
+      let named1 =
+        match (arg : Err.functor_arg_descr) with
+        | Named p -> Some (fun ppf -> Printtyp.path ppf p)
+        | Unit | Empty_struct | Anonymous ->
+            if is_named_modtype mty1 then Some full1 else None
       in
-      let d2 =
-        match condense, e.With_shorthand.item with
-        | _, Types.Unit -> Some (Fmt.dprintf "()")
-        | false, Types.Named (_, mty, mm) ->
-            Some (dmodtype mty |> dthen_mode_with_locality_r ~is_modal mm)
-        | true, Types.Named (_, mty, mm) ->
-            if is_named_modtype mty then
-              Some (dmodtype mty |> dthen_mode_with_locality_r ~is_modal mm)
-            else None
+      let full2, named2 =
+        match e.With_shorthand.item with
+        | Types.Unit ->
+            let d = Fmt.dprintf "()" in
+            d, Some d
+        | Types.Named (_, mty, mm) ->
+            let d = dmodtype mty |> dthen_mode_with_locality_r ~is_modal mm in
+            d, if is_named_modtype mty then Some d else None
       in
-      match d1, d2 with
-      | Some d1, Some d2 ->
-          let d1 = d1 |> dthen_mode_l ~is_modal mode1 in
-          Some (Fmt.dprintf
-            "Modules do not match:@ @[%t@]@;<1 -2>\
-             is not included in@ @[%t@]%t"
-            d1 d2 (fun ppf ->
-              Fmt.deprecated_printer (fun fmt ->
-                  let rdoc = ref Fmt.Doc.empty in
-                  (more ()) (Fmt.formatter rdoc);
-                  Fmt.Doc.format fmt !rdoc
-                ) ppf))
-      | _ -> None
+      let d1, d2 =
+        if not condense then full1, full2
+        else
+          match named1, named2 with
+          | Some d1, Some d2 -> d1, d2
+          | Some d1, None -> d1, Fmt.dprintf "the expected module type"
+          | None, Some d2 -> Fmt.dprintf "the argument", d2
+          | None, None -> full1, full2
+      in
+      let d1 = d1 |> dthen_mode_l ~is_modal mode1 in
+      Fmt.dprintf
+        "Modules do not match:@ @[%t@]@;<1 -2>\
+         is not included in@ @[%t@]%t"
+        d1 d2 (fun ppf ->
+          Fmt.deprecated_printer (fun fmt ->
+              let rdoc = ref Fmt.Doc.empty in
+              (more ()) (Fmt.formatter rdoc);
+              Fmt.Doc.format fmt !rdoc
+            ) ppf)
 
 
     let incompatible = function
@@ -1035,6 +1034,27 @@ let eq_module_types ~env ({Err.got=mty1; expected=mty2} : _ mdiff) =
     !Oprint.out_module_type (Out_type.tree_of_modtype ~abbrev:true mty1)
     !Oprint.out_module_type (Out_type.tree_of_modtype ~abbrev:true mty2)
 
+let condensed_module_types ~subject ~eqmode ~env
+    {Err.got=mty1; expected=mty2; modes; symptom} =
+  Printtyp.wrap_printing_env ~error:true env @@ fun () ->
+  let show mty placeholder =
+    if is_named_modtype mty then dmodtype mty else placeholder
+  in
+  if eqmode then
+    Fmt.dprintf
+      "@[<hv 2>Module types do not match:@ \
+       %t@;<1 -2>is not equal to@ %t@]"
+      (show mty1 (Fmt.dprintf "this module type"))
+      (show mty2 (Fmt.dprintf "the expected module type"))
+  else
+    let is_modal = Is_modal.module_type_symptom symptom in
+    let mode1, mode2 = maybe_print_modes ~is_modal modes in
+    Fmt.dprintf
+      "@[<hv 2>Modules do not match:@ \
+       %t%t@;<1 -2>is not included in@ %t%t@]"
+      (show mty1 subject) mode1
+      (show mty2 (Fmt.dprintf "the expected module type")) mode2
+
 let module_type_declarations id {Err.got=d1 ; expected=d2} =
   Fmt.dprintf
     "@[<hv 2>Module type declarations do not match:@ \
@@ -1113,30 +1133,47 @@ let rec condense_arg ~expansion_token ~functor_params :
       condense_arg ~expansion_token ~functor_params d.symptom
   | Mt_core _ | Functor (Result _ | Staticity) -> false
 
-let rec module_type ~expansion_token ~eqmode ~env ~before ~ctx
-    (diff : _ mdiff) =
+let rec module_type ?(subject = Fmt.dprintf "this module") ~expansion_token
+    ~eqmode ~env ~before ~ctx (diff : _ mdiff) =
+  let subject =
+    match (diff.got : Types.module_type) with
+    | Mty_alias p | Mty_strengthen (_, p, _) ->
+        Fmt.dprintf "%a" Printtyp.path p
+    | Mty_ident _ | Mty_signature _ | Mty_functor _ -> subject
+  in
+  let inner () =
+    if eqmode
+    then eq_module_types ~env:env.i_env diff
+    else module_types ~env:env.i_env diff
+  in
   match diff.symptom with
-  | Invalid_module_alias _ (* the difference is non-informative here *)
-  | After_alias_expansion _ (* we print only the expanded module types *) ->
+  | Invalid_module_alias _ (* the difference is non-informative here *) ->
       module_type_symptom ~eqmode ~expansion_token ~env ~before ~ctx
         diff.symptom
+  | After_alias_expansion expanded ->
+      module_type ~subject ~eqmode ~expansion_token ~env ~before ~ctx expanded
   | Functor Params d -> (* We jump directly to the functor param error *)
       functor_params ~expansion_token ~env ~before ~ctx d
   | Mode _ -> (* jump directly to the module mode mismatch, without types *)
       module_type_symptom ~eqmode ~expansion_token ~env ~before ~ctx
         diff.symptom
-  | Signature _
-    when expansion_token
-         && not (is_named_modtype diff.got
-                 && is_named_modtype diff.expected) ->
+  | (Signature _ | Functor (Result _)) when expansion_token ->
+      let before =
+        match is_named_modtype diff.got, is_named_modtype diff.expected,
+              diff.symptom with
+        | false, false, Signature _ -> before
+        | false, false, _ ->
+            let inner = inner () in
+            if is_big inner then before else dwith_context ctx inner :: before
+        | true, true, _ -> dwith_context_and_elision ctx (inner ()) :: before
+        | true, false, _ | false, true, _ ->
+            dwith_context ctx
+              (condensed_module_types ~subject ~eqmode ~env:env.i_env diff)
+            :: before
+      in
       module_type_symptom ~eqmode ~expansion_token ~env ~before ~ctx
         diff.symptom
   | _ ->
-      let inner =
-        if eqmode
-        then eq_module_types ~env:env.i_env
-        else module_types ~env:env.i_env
-      in
       let next =
         match diff.symptom with
         | Mt_core _ ->
@@ -1144,8 +1181,8 @@ let rec module_type ~expansion_token ~eqmode ~env ~before ~ctx
                will at most add some minor comments on the current error.
                It is thus better to avoid eliding the current error message.
             *)
-            dwith_context ctx (inner diff)
-        | _ -> dwith_context_and_elision ctx (inner diff)
+            dwith_context ctx (inner ())
+        | _ -> dwith_context_and_elision ctx (inner ())
       in
       let before = next :: before in
       module_type_symptom ~eqmode ~expansion_token ~env ~before ~ctx
@@ -1207,7 +1244,9 @@ and compare_functor_params ~expansion_token ~env ~before ~ctx
 
 and functor_symptom ~expansion_token ~env ~before ~ctx = function
   | Result res ->
-      module_type ~expansion_token ~eqmode:false ~env ~before ~ctx res
+      module_type ~subject:(Fmt.dprintf "the result of the functor")
+        ~expansion_token
+        ~eqmode:false ~env ~before ~ctx res
   | Params d -> functor_params ~expansion_token ~env ~before ~ctx d
   | Staticity ->
       let printer =
@@ -1276,8 +1315,15 @@ and sigitem ~expansion_token ~env ~before ~ctx (name,s) = match s with
       in
       dwith_context ctx printer :: before
 and module_type_decl ~expansion_token ~env ~before ~ctx id diff =
+  let full = module_type_declarations id diff in
   let next =
-    dwith_context_and_elision ctx (module_type_declarations id diff) in
+    if is_big full then
+      dwith_context ctx
+        (Fmt.dprintf "@[<hv>The module type %a does not match@ \
+                      its expected declaration@]"
+           (Style.as_inline_code Printtyp.ident) id)
+    else dwith_context ctx full
+  in
   let before = next :: before in
   match diff.symptom with
   | Not_less_than mts ->
@@ -1320,10 +1366,7 @@ and functor_arg_diff ~expansion_token env (patch: _ Diffing.change) =
           ~ctx:[] mty_diff.symptom
       in
       let is_modal = Is_modal.module_type_symptom mty_diff.symptom in
-      let condense =
-        condense_arg ~expansion_token ~functor_params:false mty_diff.symptom
-      in
-      Functor_suberror.Inclusion.diff ~condense ~is_modal g e more
+      Functor_suberror.Inclusion.diff ~is_modal g e more
 
 let functor_app_diff ~expansion_token env  (patch: _ Diffing.change) =
   match patch with
@@ -1417,15 +1460,9 @@ let report_apply_error_doc ~loc env (app_name, mty_f, args) =
         condense_arg ~expansion_token:true ~functor_params:true
           mty_diff.symptom
       in
-      begin match
-        Functor_suberror.App.single_diff ~condense ~is_modal g e
-          (fun () -> subcase_list (msgs ()))
-      with
-      | Some d -> Location.errorf ~loc ~footnote "%t" d
-      | None ->
-          Location.errorf ~loc ~footnote "@[<v>Signature mismatch:@ %t@]"
-            (coalesce (msgs ()))
-      end
+      Location.errorf ~loc ~footnote "%t"
+        (Functor_suberror.App.single_diff ~condense ~is_modal g e
+           (fun () -> subcase_list (msgs ())))
   | _ ->
       let not_functor =
         List.for_all (function _, Diffing.Delete _ -> true | _ -> false) d
