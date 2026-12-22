@@ -6668,7 +6668,7 @@ def entered (other : Name) (rerun : Bool) : Decl .pure :=
 
 def main : IO UInt32 := do
   let refined (f : Bool → Decl .pure) : Bool :=
-    (refines {} {} (f true) (f false) #[]).isSome
+    (refines {} {} (f true) (f false) #[]).toBool
   let results := [refined swapped, refined (entered `field),
     refined (entered `x)]
   IO.println s!"refinements: {results}"
@@ -6676,6 +6676,52 @@ def main : IO UInt32 := do
 END
   succeeds_with "refinements: [false, false, true]" \
     env LEAN_PATH=../_lean "$lean" --run Refines.lean
+}
+
+# The comparison that allows a declaration to be exported from the rerun
+# (refines) compares the code of a join point of the rerun at each jump to
+# it. Where each match of a chain depends on the result of the match before
+# it, the work doubles with each match. A chain of four matches is compared,
+# and the program prints what Lean's prints. The comparison of a chain of
+# sixteen is abandoned, and the declaration is rejected.
+check_abandoned_comparison() {
+  local size i
+  for size in 4 16; do
+    {
+      cat <<'END'
+inductive P where | a | b (n : Nat) | c
+inductive Q where | a (n : Nat) | b | c
+inductive Tag where | p | q
+def Tag.type : Tag → Type
+  | .p => P
+  | .q => Q
+structure Dyn where
+  tag : Tag
+  val : tag.type
+@[noinline] def toDyn (i : Nat) : Dyn :=
+  if i == 1 then ⟨.p, .c⟩ else ⟨.q, .b⟩
+@[noinline] def chain (b : Bool) (x y : Dyn) (n : Nat) : Nat :=
+  let go (z : Dyn) : Nat :=
+    let n1 := match z with
+      | ⟨.p, v⟩ => P.ctorIdx v
+      | ⟨.q, v⟩ => Q.ctorIdx v
+END
+      for ((i = 2; i <= size; i++)); do
+        echo "    let n$i := match toDyn n$((i - 1)) with"
+        echo "      | ⟨.p, v⟩ => P.ctorIdx v"
+        echo "      | ⟨.q, v⟩ => Q.ctorIdx v"
+      done
+      echo "    n$size + n"
+      echo "  if b then go x else go y"
+      echo "def main : IO Unit :="
+      echo "  IO.println (chain false ⟨.p, .c⟩ ⟨.q, .b⟩ 3)"
+    } > "Indexchain$size.lean"
+  done
+  compile -c Indexchain4.lean
+  link Indexchain4.cmx -o indexchain4.exe
+  runs indexchain4.exe 0 "5\n"
+  fails_with "was abandoned after" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Indexchain16.lean
 }
 
 # The constructor index of a value of a type without constructors is exported
@@ -8331,7 +8377,7 @@ checks=(
   untyped_ctoridx_position index_types_of_libraries index_types_in_modules
   index_of_empty_type index_names_in_module index_types_of_main
   default_only_match names_of_created_declarations
-  refinement_at_join_points
+  refinement_at_join_points abandoned_comparison
   type_variables distinct_names
   reserved_names description_modules
   primitives_of_earlier_files main_not_last value_parameters

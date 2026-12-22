@@ -455,6 +455,9 @@ structure Matching where
   /-- With `refine`, the join points of the rerun declaration that the
   stored one does not have. -/
   inlined : Std.HashMap FVarId (FunDecl .pure) := {}
+  /-- The number of pairs of pieces of code compared so far. It is kept
+  where the comparison returns to an earlier state (see `maxSteps`). -/
+  steps : Nat := 0
 
 /-- The comparison knows which names are those of the functions that the
 rerun lifted. -/
@@ -530,7 +533,17 @@ def joinResult (type : Expr) : Nat → Expr
     | .forallE _ _ body _ => joinResult body arity
     | _ => type
 
+/-- The number of steps after which a comparison with `refine` is
+abandoned, and fails. Such a comparison compares the code of a join point of
+the rerun at each jump, and the stored code in each alternative of a match
+that the stored code does not have, so its work can double with each match
+of a chain. A comparison without `refine` visits each instruction once. -/
+def maxSteps : Nat := 100000
+
 partial def matchCode (a b : Code .pure) : MatchM Bool := do
+  let { steps, refine, .. } ← get
+  if refine && steps >= maxSteps then return false
+  modify fun s => { s with steps := steps + 1 }
   match a, b with
   | .let d k, .let d' k' =>
     if d.type != d'.type then return false
@@ -573,7 +586,8 @@ partial def matchCode (a b : Code .pure) : MatchM Bool := do
     -- The join point of the rerun may also be one that the stored code
     -- does not have, before the join point of the stored code.
     if !state.refine then return false
-    set { state with inlined := state.inlined.insert d.fvarId d }
+    set { state with
+      inlined := state.inlined.insert d.fvarId d, steps := (← get).steps }
     matchCode k b
   | .jmp j as, b =>
     if let some d := (← get).inlined[j]? then
@@ -654,7 +668,7 @@ partial def matchCode (a b : Code .pure) : MatchM Bool := do
       -- make another one.
       let mut current := state
       for alt in cs.alts do
-        set { current with lifted := (← get).lifted }
+        set { current with lifted := (← get).lifted, steps := (← get).steps }
         if !(← matchCode alt.getCode b) then return false
         let after ← get
         for (x, _) in state.free.toList do
@@ -665,7 +679,7 @@ partial def matchCode (a b : Code .pure) : MatchM Bool := do
                 taken := current.taken.insert y
                 free := current.free.erase x
                 freeStored := current.freeStored.erase y }
-      set { current with lifted := (← get).lifted }
+      set { current with lifted := (← get).lifted, steps := (← get).steps }
       return true
     let .cases cs' := b | return false
     if cs.typeName != cs'.typeName || cs.resultType != cs'.resultType
@@ -693,18 +707,25 @@ partial def matchCode (a b : Code .pure) : MatchM Bool := do
 /-- Compares the declaration `r` of the rerun with the stored declaration
 `s`. `isLifted` recognises the functions that the rerun lifted. The names of
 the two declarations and their universe level parameters are not compared.
-Returns the matching if the two are equal (see the head of this file). -/
-def matchDecl (isLifted : Name → Bool) (r s : Decl .pure) (refine := false) :
-    Option Matching :=
+Returns whether the two are equal (see the head of this file), and the
+matching, which is complete if they are. -/
+def compareDecl (isLifted : Name → Bool) (r s : Decl .pure)
+    (refine := false) : Bool × Matching :=
   let same := r.type == s.type && r.safe == s.safe
     && r.recursive == s.recursive && r.inlineAttr? == s.inlineAttr?
   match same, r.value, s.value with
   | true, .code c, .code c' =>
     let act : MatchM Bool := do
       if ← matchParams r.params s.params then matchCode c c' else pure false
-    let (equal, matching) := (act isLifted).run { refine }
-    if equal then some matching else none
-  | _, _, _ => none
+    (act isLifted).run { refine }
+  | _, _, _ => (false, { refine })
+
+/-- The matching of the declaration `r` of the rerun with the stored
+declaration `s`, if the two are equal (see `compareDecl`). -/
+def matchDecl (isLifted : Name → Bool) (r s : Decl .pure) (refine := false) :
+    Option Matching :=
+  let (equal, matching) := compareDecl isLifted r s refine
+  if equal then some matching else none
 
 /-! ### The environment of a rerun -/
 
@@ -1229,7 +1250,9 @@ except that it may match on a variable where `s` does not, with the code of
 the join point in place of each jump. The functions that the rerun lifted
 for `r`, given by `lifted`, are compared in the same way with the stored
 functions that `s` calls at the same places. Returns `seen` with the pairs
-of functions compared.
+of functions compared. Otherwise returns what to add to the message that
+the two cannot be shown to make the same computations: nothing, or that a
+comparison was abandoned (see `maxSteps`).
 
 The variables of `r` correspond to those of `s` throughout. A parameter of a
 join point that both have is the same parameter of the stored join point in
@@ -1242,13 +1265,19 @@ code that computed the value matched on, if nothing else uses it. The rerun
 keeps the alternatives apart, and with them that code. Where it is a call,
 the rerun would make a call that Lean's code does not make. -/
 partial def refines (lifted stored : NameMap (Decl .pure)) (r s : Decl .pure)
-    (seen : Array (Name × Name)) : Option (Array (Name × Name)) := do
-  let matching ← matchDecl lifted.contains r s (refine := true)
+    (seen : Array (Name × Name)) : Except String (Array (Name × Name)) := do
+  let (equal, matching) := compareDecl lifted.contains r s (refine := true)
+  if !equal then
+    throw <|
+      if matching.steps < maxSteps then ""
+      else s!": the comparison of {s.name} with its rerun was abandoned \
+        after {maxSteps} steps"
   let mut seen := seen
   for (a, b) in matching.lifted do
     if seen.contains (a, b) then continue
     seen := seen.push (a, b)
-    seen ← refines lifted stored (← lifted.find? a) (← stored.find? b) seen
+    let (some ra, some sb) := (lifted.find? a, stored.find? b) | throw ""
+    seen ← refines lifted stored ra sb seen
   return seen
 
 /-- `found` with the functions that a rerun lifted, given by `lifted`, to
@@ -1301,9 +1330,12 @@ def exportedFromRerun (env : Environment) (stored : NameMap (Decl .pure))
     if !(sameParams && r.type == s.type && r.safe == s.safe
         && r.inlineAttr? == s.inlineAttr?) then
       throw (some s!"gives {n} other parameters or another type")
-    let some pairs := refines lifted stored r s #[]
-      | throw (some s!"cannot be shown to make the same computations as \
-          Lean's code for {n}")
+    let pairs ←
+      match refines lifted stored r s #[] with
+      | .ok pairs => pure pairs
+      | .error abandoned =>
+        throw (some s!"cannot be shown to make the same computations as \
+          Lean's code for {n}{abandoned}")
     new := liftedFor lifted r new
     reruns := reruns.push r
     partners := partners.push pairs
