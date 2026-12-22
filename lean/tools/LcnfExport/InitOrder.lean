@@ -127,10 +127,10 @@ not compared for an action that Lean derived from a declaration, which Lean
 compiles when it gives it the attribute. The second exception is a group of
 declarations that refer to each other (in a `mutual` block, or among the
 `where` and `let rec` definitions of one declaration). Lean checks such a
-group as one declaration, gives the attributes in the order of the source,
-and then compiles the group together, in an order that it does not store.
-Each declaration of the environment lists the declarations of its group, and
-the module is rejected if two initialisers are in one group.
+group as one declaration, gives the attributes, and then compiles the group
+together, in an order that it does not store. Each declaration of the
+environment lists the declarations of its group, and the module is rejected
+if two initialisers are in one group.
 
 Under the internal option `compiler.postponeCompile`, Lean gives a
 declaration its attributes and compiles it later: when it compiles a
