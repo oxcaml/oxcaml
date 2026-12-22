@@ -7647,6 +7647,19 @@ def settled : String :=
 unsafe def boundedImpl (xs : Array (Shape × Fin 5)) : Array (Shape × Nat) :=
   unsafeCast xs
 
+/- A structure with one field and a type parameter that the field does not
+mention is that field. -/
+structure Metres where
+structure Feet where
+structure Length (unit : Type) where
+  size : Float
+unsafe def Length.toFloatImpl (x : Length Metres) : Float := unsafeCast x
+@[implemented_by Length.toFloatImpl]
+def Length.toFloat (x : Length Metres) : Float := x.size
+unsafe def Length.inFeetImpl (x : Length Metres) : Length Feet := unsafeCast x
+@[implemented_by Length.inFeetImpl]
+def Length.inFeet (x : Length Metres) : Length Feet := ⟨x.size⟩
+
 /- A map that stores its results in the array of its arguments, through
 `NonScalar`. -/
 @[specialize] unsafe def mapInPlaceAux {α β : Type} (f : α → β) (i : Nat)
@@ -7680,13 +7693,15 @@ def main (args : List String) : IO Unit := do
   IO.println (v.swap : Vec Nat (3 + 2)).sum
   IO.println (normalise (.cons 17 (.cons "a" .nil))).first
   IO.println settled
+  IO.println (Length.toFloat ⟨2.5⟩)
+  IO.println (Length.inFeet ⟨1.5⟩).size
 END
   compile -c Castsafe.lean
   link Castsafe.cmx -o castsafe.exe
   names='#[dot, circle 3, square, rect 3 4]\n'
   expected="$names#[0, 1, 2, 3]\n$names(some (circle 3))\nfalse\n"
   expected="$expected$names#[3, 8, 6, 8]\nrect 3 4\n123\n3 6 1 0\n"
-  runs castsafe.exe 0 "${expected}35\n17\nblue\n"
+  runs castsafe.exe 0 "${expected}35\n17\nblue\n2.500000\n1.500000\n"
 }
 
 # The module of Lean's libraries that implements big numbers for Lean's own

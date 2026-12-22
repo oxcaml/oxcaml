@@ -52,7 +52,7 @@ representation is concluded from the representations of their arguments
 only under a head whose representation depends on its arguments through
 their representations alone: a function type, and an inductive type
 without indices, for a type parameter that its constructors only store
-(see `isParametric`). Under any other head, two applications are the same
+(see `useOfParameter`). Under any other head, two applications are the same
 only if their arguments are identical, and cannot be compared otherwise.
 The other heads are a type variable, a function that computes a type, a
 component of a record of types, an opaque constant and an inductive type
@@ -95,10 +95,10 @@ inductive Rep where
   /-- A type of functions. -/
   | fn (dom cod : Rep)
   /-- An inductive type or a type of the runtime. For a type without
-  indices, `args` has the type parameters: the representation of the
-  argument for a parameter that the constructors only store (see
-  `isParametric`), and the argument as a `term` for any other. A parameter
-  that is a value can select the type of a field
+  indices, `args` has the type parameters that a field mentions: the
+  representation of the argument for a parameter that the constructors
+  only store (see `useOfParameter`), and the argument as a `term` for any
+  other. A parameter that is a value can select the type of a field
   (`structure Entry (b : Bool) where item : Pick b`). If the type has such
   a parameter, `fields` are the representations of the fields of its
   constructors for the parameters of this application. For a type with
@@ -220,14 +220,41 @@ def isValueArg (arg : Expr) : MetaM Bool := do
 def isProofArg (arg : Expr) : MetaM Bool := do
   isProp (← inferType arg)
 
-/-- The answers of `isParametric`, by inductive type and by position of
-the parameter. -/
-abbrev Parametric := IO.Ref (Std.HashMap (Name × Nat) Bool)
+/-- How the constructors of an inductive type without indices use one of
+its type parameters. -/
+inductive Use where
+  /-- No field mentions the parameter. -/
+  | unused
+  /-- The fields only store values of the parameter, or only proofs
+  mention it. -/
+  | stored
+  /-- A field passes the parameter to a head under which two arguments are
+  compared as a whole. -/
+  | computed
+  deriving BEq, Inhabited
+
+/-- The use of a parameter by two fields. -/
+def Use.join : Use → Use → Use
+  | .computed, _ | _, .computed => .computed
+  | .stored, _ | _, .stored => .stored
+  | .unused, .unused => .unused
+
+/-- The answers of `useOfParameter`. -/
+structure Uses where
+  /-- The answers, by inductive type and by position of the parameter. -/
+  known : Std.HashMap (Name × Nat) Use := {}
+  /-- The parameters that are being examined. -/
+  examining : List (Name × Nat) := []
+  /-- Whether the answer for a parameter that is being examined was
+  assumed. -/
+  assumed : Bool := false
+
+abbrev Parametric := IO.Ref Uses
 
 mutual
 
-/-- Whether the constructors of an inductive type without indices only
-store values of the type parameter at `position`, so that the
+/-- How the constructors of an inductive type without indices use the type
+parameter at `position`. If they only store values of it, the
 representation of the type depends on the argument for that parameter
 through the representation of the argument alone. `List α` and
 `Option (α × Nat)` only store values of `α`. A structure with a field of
@@ -235,63 +262,80 @@ type `f α`, for a parameter or a function `f` that computes a type, does
 not: `f` can give two types for two arguments that have one
 representation. The parameter can also be a family of types
 (`β : α → Type`), of which the constructors then only store values of the
-types `β a`. -/
-partial def isParametric (cache : Parametric) (ind : InductiveVal)
-    (position : Nat) : MetaM Bool := do
-  if let some answer := (← cache.get)[(ind.name, position)]? then
-    return answer
-  -- The answer is assumed while the fields are examined, for a type that
-  -- refers to itself.
-  cache.modify (·.insert (ind.name, position) true)
-  let mut answer := true
+types `β a`.
+
+A parameter that only proofs mention is treated as one that is stored:
+Lean declares in this way the references and the promises of the runtime
+(`ST.Ref σ α` has a pointer of an opaque type and a proof of `Nonempty α`),
+which hold a value of the parameter. -/
+partial def useOfParameter (cache : Parametric) (ind : InductiveVal)
+    (position : Nat) : MetaM Use := do
+  let key := (ind.name, position)
+  let uses ← cache.get
+  -- A parameter that is being examined is assumed not to be used, for a
+  -- type that refers to itself.
+  if uses.examining.contains key then
+    cache.set { uses with assumed := true }
+    return .unused
+  if let some use := uses.known[key]? then return use
+  cache.set { uses with examining := key :: uses.examining, assumed := false }
+  let mut use := Use.unused
   for ctorName in ind.ctors do
     let ctor ← getConstInfoCtor ctorName
-    let stored ← forallTelescope ctor.type fun xs _ =>
-      xs[ind.numParams...*].allM fun field => do
+    let fields ← forallTelescope ctor.type fun xs _ => do
+      let x := xs[position]!
+      let mut use := Use.unused
+      for field in xs[ind.numParams...*] do
         let type ← inferType field
-        if ← isProp type then return true
-        storesOnly cache xs[position]! type
-    if !stored then
-      answer := false
-      break
-  if answer then cache.modify (·.insert (ind.name, position) true)
-  else
-    -- The answers that were given under the assumption are forgotten.
-    cache.modify fun answers =>
-      (answers.filter fun _ answer => !answer).insert
-        (ind.name, position) false
-  return answer
+        if !(← isProp type) then use := use.join (← useIn cache x type)
+        else if type.containsFVar x.fvarId! then use := use.join .stored
+      return use
+    use := use.join fields
+  cache.modify fun inner =>
+    -- The answers that were given under an assumption that was wrong are
+    -- forgotten.
+    let known :=
+      if inner.assumed && use != .unused then
+        inner.known.filter fun _ use => use == .computed
+      else inner.known
+    { known := known.insert key use, examining := uses.examining,
+      assumed := uses.assumed || inner.assumed }
+  return use
 
-/-- Whether a type mentions the variable `x`, which is a type or a family
-of types, only as the type of a value that is stored: `x` itself or an
-application of `x`, a function type between such types, or an application
-of an inductive type to such a type, or to a family of such types, at a
-parameter for which `isParametric` holds. -/
-partial def storesOnly (cache : Parametric) (x type : Expr) : MetaM Bool := do
-  if !type.containsFVar x.fvarId! then return true
+/-- How a type uses the variable `x`, which is a type or a family of
+types. The type stores values of `x` if it mentions `x` only as the type
+of a value: `x` itself or an application of `x`, a function type between
+such types, or an application of an inductive type to such a type, or to a
+family of such types, at a parameter that is itself stored. -/
+partial def useIn (cache : Parametric) (x type : Expr) : MetaM Use := do
+  if !type.containsFVar x.fvarId! then return .unused
   let type ← whnfEta type
+  if !type.containsFVar x.fvarId! then return .unused
   let args := type.getAppArgs
   if type.getAppFn == x then
-    return !args.any (·.containsFVar x.fvarId!)
+    return if args.any (·.containsFVar x.fvarId!) then .computed else .stored
   if let .forallE n d b bi := type then
-    if !(← storesOnly cache x d) then return false
-    return ← withLocalDecl n bi d fun y =>
-      storesOnly cache x (b.instantiate1 y)
-  let .const n _ := type.getAppFn | return false
-  if n == ``Quot && args.size == 2 then return ← storesOnly cache x args[0]!
-  let env ← getEnv
-  if (opaque? env type).isSome then return false
-  let some (.inductInfo ind) := env.find? n | return false
-  if ind.numIndices > 0 then return false
+    let dom ← useIn cache x d
+    let cod ← withLocalDecl n bi d fun y => useIn cache x (b.instantiate1 y)
+    return dom.join cod
+  let .const n _ := type.getAppFn | return .computed
+  if n == ``Quot && args.size == 2 then return ← useIn cache x args[0]!
+  if (opaque? (← getEnv) type).isSome then return .computed
+  let some (.inductInfo ind) := (← getEnv).find? n | return .computed
+  if ind.numIndices > 0 then return .computed
+  let mut use := Use.unused
   for arg in args, position in [0:args.size] do
     if !arg.containsFVar x.fvarId! || (← isProofArg arg) then continue
-    if ← isValueArg arg then return false
-    if !(← isParametric cache ind position) then return false
-    -- The argument is a type, or a family of types.
-    let stored ← lambdaTelescope (← whnfEta arg) fun _ body =>
-      storesOnly cache x body
-    if !stored then return false
-  return true
+    if ← isValueArg arg then return .computed
+    match ← useOfParameter cache ind position with
+    | .unused => continue
+    | .computed => return .computed
+    | .stored =>
+      -- The argument is a type, or a family of types.
+      let inner ← lambdaTelescope (← whnfEta arg) fun _ body =>
+        useIn cache x body
+      use := use.join inner
+  return use
 
 end
 
@@ -303,7 +347,7 @@ def terms (args : Array Expr) : MetaM (Array Rep) :=
 
 /-- The representation of a type. A structure that Lean's compiler
 represents as its only field (`hasTrivialStructure?`) has the representation
-of that field. -/
+of that field, unless only a proof mentions one of its type parameters. -/
 partial def repOf (cache : Parametric) (type : Expr)
     (visiting : List Expr := []) (depth : Nat := 0) : MetaM Rep := do
   if ← isProp type then return .erased
@@ -330,19 +374,9 @@ partial def repOf (cache : Parametric) (type : Expr)
       return ← repOf cache args[0]! visiting depth
     let some (.inductInfo _) := env.find? n
       | return .unknown head (← terms args)
-    let trivial? ← Compiler.LCNF.hasTrivialStructure? n
-    -- A structure with a type parameter that the type of its field does
-    -- not mention is not replaced by that field: `ST.Ref σ α` contains a
-    -- pointer of an opaque type, and its accessors read an `α`.
-    let trivial? ← trivial?.filterM fun info => do
-      let ctor ← getConstInfoCtor info.ctorName
-      let field := binderType ctor.type (info.numParams + info.fieldIdx)
-      (Array.range info.numParams).allM fun i => do
-        if field.hasLooseBVar (info.fieldIdx + info.numParams - 1 - i) then
-          return true
-        return (← isProofArg args[i]!) || (← isValueArg args[i]!)
-    match trivial? with
-    | none =>
+    -- The representation of an inductive type that is not replaced by a
+    -- field.
+    let asInductive : MetaM Rep := do
       -- The constructors are those of `T` for a type `T._impl`.
       let n ← implemented n
       let some (.inductInfo ind) := env.find? n
@@ -354,8 +388,11 @@ partial def repOf (cache : Parametric) (type : Expr)
       for arg in args, position in [0:args.size] do
         if (← isProofArg arg) || (← isValueArg arg) then continue
         let arg ← whnfEta arg
-        if !(← isParametric cache ind position) then
-          reps := reps.push (.term arg)
+        let use ← useOfParameter cache ind position
+        -- The type is the same for every argument of a parameter that no
+        -- field mentions.
+        if use == .unused then continue
+        if use == .computed then reps := reps.push (.term arg)
         else if (← whnfD (← inferType arg)).isSort then
           reps := reps.push (← repOf cache arg visiting depth)
         else
@@ -370,12 +407,25 @@ partial def repOf (cache : Parametric) (type : Expr)
       let fields ←
         if ← args.anyM isValueArg then fieldReps ind us args else pure #[]
       return .data n reps fields
-    | some info =>
-      let ctor ← getConstInfoCtor info.ctorName
-      let fields ← instantiateForall (ctor.instantiateTypeLevelParams us)
-        args[*...info.numParams]
-      forallBoundedTelescope fields (some (info.fieldIdx + 1)) fun xs _ => do
-        repOf cache (← inferType xs[info.fieldIdx]!) visiting depth
+    let some info ← Compiler.LCNF.hasTrivialStructure? n | asInductive
+    -- A structure with a type parameter that only a proof mentions is
+    -- not replaced by its field: `ST.Ref σ α` contains a pointer of an
+    -- opaque type, and its accessors read an `α`.
+    let ctor ← getConstInfoCtor info.ctorName
+    let type := binderType ctor.type (info.numParams + info.fieldIdx)
+    let some (.inductInfo ind) := env.find? n | asInductive
+    for position in [0:info.numParams] do
+      let mentioned :=
+        type.hasLooseBVar (info.fieldIdx + info.numParams - 1 - position)
+      if mentioned || (← isProofArg args[position]!)
+          || (← isValueArg args[position]!) then
+        continue
+      if (← useOfParameter cache ind position) != .unused then
+        return ← asInductive
+    let fields ← instantiateForall (ctor.instantiateTypeLevelParams us)
+      args[*...info.numParams]
+    forallBoundedTelescope fields (some (info.fieldIdx + 1)) fun xs _ => do
+      repOf cache (← inferType xs[info.fieldIdx]!) visiting depth
 where
   /-- The type of the binder at a position of a constructor's type. -/
   binderType (type : Expr) (position : Nat) : Expr :=

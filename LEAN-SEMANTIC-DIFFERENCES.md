@@ -346,11 +346,12 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   their definitions are unfolded, as Lean's compiler unfolds them, so that
   a type computed from a constant is the type that it computes. A
   structure that Lean represents as its only field (`Subtype`, `Fin`, a
-  structure with one field that is not a proof) is replaced by that field,
-  provided that the type of the field mentions every type parameter of the
-  structure. `IO.Ref α` and `IO.Promise α` are structures whose only field
-  is a pointer of an opaque type, and they are not replaced: `Ref.get`
-  reads an `α`. A quotient (`Quot`, `Quotient`, `Squash`) is replaced by
+  structure with one field that is not a proof) is replaced by that field.
+  `structure Length (unit : Type) where size : Float` is a `Float` for
+  every `unit`. The exception is a structure with a type parameter that
+  only a proof mentions: `IO.Ref α` has a pointer of an opaque type and a
+  proof of `Nonempty α`, and it is not replaced, since `Ref.get` reads an
+  `α`. A quotient (`Quot`, `Quotient`, `Squash`) is replaced by
   the type that it divides. The type `T._impl` by which Lean implements a
   type `T` with computed fields is replaced by `T`. Two types then have
   the same representation in these cases only:
@@ -389,6 +390,11 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   have the same representation. The parameter can be a family of types of
   which the constructors store values, as in `Sigma β`: the results of the
   two families are then compared, with one variable for the argument.
+  A parameter that no field mentions does not change the representation,
+  and its two arguments are not compared. A parameter that only a proof
+  mentions is compared as one that is stored: Lean declares in this way
+  the references and the promises of the runtime, which hold a value of
+  the parameter. `IO.Ref Shape` and `IO.Ref Paint` therefore differ.
   Every other argument must be identical in the two types, and the two
   types are not comparable otherwise:
   - an argument of a type variable, of a function that computes a type or
