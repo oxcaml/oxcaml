@@ -285,6 +285,18 @@ declaration.
   $ grep -o -F 'Rename three._unsafe_rec.' proofform$nameform.log
   Rename three._unsafe_rec.
 
+An axiom of the program with the reserved name is rejected for its name.
+The remedy is to rename it: a theorem of that name is rejected too.
+
+  $ check 'x._unsafe_rec: the declaration has a reserved name.' <<END
+  > axiom x._unsafe_rec : Nat
+  > END
+  exit 2
+  x._unsafe_rec: the declaration has a reserved name.
+  $ grep -o -F -e 'Rename x._unsafe_rec.' -e 'Prove the statement.' \
+  >   proofform$module.log
+  Rename x._unsafe_rec.
+
 The declaration is rejected too where the search reaches it in another
 module of the program. Here the first module declares the name and is
 compiled with -lean-allow-unsafe-casts. Lean compiles the function three of
@@ -362,6 +374,21 @@ genuine proofs uses one.
   $ grep -o -F 'Declare the constant with `initialize`' \
   >   proofform$initform.log
   Declare the constant with `initialize`
+
+Lean accepts the attribute on a declaration that is not a definition, such
+as a constructor. A program that Lean builds does not run the initialiser
+for a constructor. The exporter rejects the attribute there, and the
+message does not state that the program runs the initialiser.
+
+  $ check 'has the initialiser serve, and is neither a definition' <<END
+  > def serve : IO Paint := pure .green; \
+  > attribute [init serve] Paint.blue
+  > END
+  exit 2
+  has the initialiser serve, and is neither a definition
+  $ grep -o -F -e 'Remove the initialiser from Paint.blue.' \
+  >   -e 'The program computes' proofform$module.log
+  Remove the initialiser from Paint.blue.
 
 Lean's compiler replaces a constant by the other side of a csimp theorem,
 so such a theorem is examined although nothing refers to it.

@@ -61,9 +61,13 @@ program that it uses, is one of these:
   Lean's elaborator assigns that safety only where it elaborates a
   recursive function, to a definition with that name and the body of the
   function.
-- A declaration with a definition and the attribute `[init f]` or
-  `[builtin_init f]`. The program computes the constant with `f` when it
-  starts, so a theorem about the definition can be false of the program.
+- A declaration with the attribute `[init f]` or `[builtin_init f]` that
+  is not an opaque constant. The program computes a definition with `f`
+  when it starts, so a theorem about the definition can be false of the
+  program. Lean accepts the attribute on other declarations, such as a
+  constructor, for which a program that Lean builds does not run `f`.
+  These are rejected too: the exporter does not examine what Lean's
+  compiler does with the attribute there.
 
 A proof in an unsafe declaration is not examined, apart from its axioms.
 Lean accepts `unsafe def forged : A = B := forged` for every `A` and `B`,
@@ -236,10 +240,11 @@ inductive Unproved where
   /-- The declaration `user` refers to the definition `c`, which Lean made
   for the code of a recursive function of another group. -/
   | unfolds (user c : Name)
-  /-- The declaration `user` has a definition, and the program computes it
-  with the action `action`, which `[init action]` or `[builtin_init action]`
-  names. -/
-  | initialised (user action : Name)
+  /-- The declaration `user` is not an opaque constant, and has the action
+  `action`, which `[init action]` or `[builtin_init action]` names. The
+  program computes `user` with the action if `user` is a definition
+  (`defined`). -/
+  | initialised (user action : Name) (defined : Bool)
   /-- The declaration `c` has the name that is reserved for the definition
   that Lean makes for the code of a recursive function `f`, and is not that
   definition. -/
@@ -279,16 +284,24 @@ def Unproved.inWords (root : Name) (subject : String) :
           it ends, so a term that refers to it can pass for a proof of a \
           false statement. Remove the reference."
     m!"{through} {.ofConstName c}, {made}"
-  | .initialised user action =>
+  | .initialised user action defined =>
     let through :=
       if user == root then m!"{subject} has"
       else m!"{subject} depends on {.ofConstName user}, which has"
-    m!"{through} a definition and the initialiser {.ofConstName action}. \
-      The program computes the constant with {.ofConstName action} when \
-      it starts, so the constant need not have the value of its \
-      definition, and a theorem about the definition can be false of the \
-      program. Declare the constant with `initialize`, or as an opaque \
-      constant."
+    if defined then
+      m!"{through} a definition and the initialiser \
+        {.ofConstName action}. The program computes the constant with \
+        {.ofConstName action} when it starts, so the constant need not \
+        have the value of its definition, and a theorem about the \
+        definition can be false of the program. Declare the constant with \
+        `initialize`, or as an opaque constant."
+    else
+      m!"{through} the initialiser {.ofConstName action}, and is neither \
+        a definition nor an opaque constant. An initialiser computes a \
+        constant of one of those two kinds when the program starts. The \
+        exporter does not examine what Lean's compiler does with the \
+        initialiser of another declaration. Remove the initialiser from \
+        {.ofConstName user}."
   | .reserved c f =>
     let through :=
       if c == root then m!"{subject} has"
@@ -312,13 +325,18 @@ def examine (library : Name → IO Bool) (root n user : Name) :
     StateRefT ProofSearch CoreM (Option Unproved × Array Name) := do
   let env ← getEnv
   let some info := env.find? n | return (none, #[])
+  -- The reserved name is tested before the kind of the declaration, so that
+  -- the message for an axiom of the program with such a name is to rename
+  -- it.
+  let inLibrary ← ofLibrary library n
+  let reserved? := if inLibrary then none else reservedFor? info
   if info matches .axiomInfo _ then
     if standardAxioms.contains n then return (none, #[])
+    if let some f := reserved? then return (some (.reserved n f), #[])
     return (some (if n == root then .isAxiom else .usesAxiom user n), #[])
   let replaced := csimpReplacement env n
-  if ← ofLibrary library n then return (none, replaced)
-  if let some f := reservedFor? info then
-    return (some (.reserved n f), #[])
+  if inLibrary then return (none, replaced)
+  if let some f := reserved? then return (some (.reserved n f), #[])
   let referred := references info
   let used := replaced ++ replacements env n ++ referred
   for c in referred do
@@ -326,7 +344,8 @@ def examine (library : Name → IO Bool) (root n user : Name) :
       return (some (.unfolds n c), used)
   if let some action := initAction? env n then
     if !(info matches .opaqueInfo _) then
-      return (some (.initialised n action), used)
+      let defined := info matches .defnInfo _
+      return (some (.initialised n action defined), used)
   return (none, used)
 
 /-- The reason for which the declaration `root` of the program is rejected,
