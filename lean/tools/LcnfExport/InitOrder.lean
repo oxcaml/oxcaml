@@ -117,12 +117,20 @@ their declarations. It does not store that order. It stores the declarations
 of each of the two kinds in the order in which they were given the attribute
 `[init]` or `[builtin_init]`, and the position of each declaration.
 
-The stored order of a kind is the order of compilation unless an attribute
-is added after the declaration (with the command `attribute`). It is used,
-and the module is rejected if the positions of two declarations of the kind
-contradict it. The positions are not compared for an action that Lean
-derived from a declaration, which Lean compiles when it gives it the
-attribute.
+Lean gives a declaration the attributes of its declaration after it has
+checked the declaration, and then compiles it. The stored order of a kind is
+therefore the order of compilation, with two exceptions. The first is an
+attribute that is added after the declaration (with the command
+`attribute`). The stored order is used, and the module is rejected if the
+positions of two declarations of the kind contradict it. The positions are
+not compared for an action that Lean derived from a declaration, which Lean
+compiles when it gives it the attribute. The second exception is a group of
+declarations that refer to each other (in a `mutual` block, or among the
+`where` and `let rec` definitions of one declaration). Lean checks such a
+group as one declaration, gives the attributes in the order of the source,
+and then compiles the group together, in an order that it does not store.
+Each declaration of the environment lists the declarations of its group, and
+the module is rejected if two initialisers are in one group.
 
 Nothing that Lean stores orders an initialiser of one kind and one of the
 other with certainty (see `InitEvidence.before?`). A module that has both
@@ -159,9 +167,20 @@ def initialisers (modIdx : ModuleIdx) (useExceptions : Bool := true) :
   let reject (a b : InitEvidence) (cause : String) : CoreM Unit :=
     throwError "module {modName}: cannot determine the order in which Lean \
       runs the initialisers {a.describe} and {b.describe}: {cause}"
+  let inOneGroup (a b : Name) :=
+    match env.find? a with
+    | some info => info.all.contains b
+    | none => false
   for stored in [builtinAt, regularAt] do
     for a in stored, i in [0:stored.size] do
       for b in stored[i + 1:] do
+        if inOneGroup a.decl b.decl || inOneGroup b.decl a.decl then
+          reject a b "Lean declared the two as one group of declarations \
+            that refer to each other (in a mutual block, or among the \
+            where or let rec definitions of one declaration). It compiles \
+            such a group together, in an order that it does not store. \
+            Declare each initialiser in a command of its own, and let it \
+            call the functions that refer to each other."
         if !a.derived && !b.derived && a.before? b == some false then
           reject a b "Lean gave the first its attribute before the \
             second, but the second is declared first. Lean runs \

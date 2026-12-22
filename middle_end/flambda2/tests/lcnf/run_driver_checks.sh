@@ -4859,7 +4859,9 @@ END
 # nothing orders two of them with certainty: a macro can make Lean compile
 # its arguments in another order than that of the source (Lean prints 42
 # for the first program). A module is also rejected if the positions of two
-# initialisers of one attribute contradict the stored order.
+# initialisers of one attribute contradict the stored order, or if Lean
+# declared two initialisers as one group of declarations that refer to each
+# other, which it compiles together.
 check_initialiser_order() {
   cat > Reverse.lean <<'END'
 macro "later " a:command " after " b:command : command =>
@@ -4898,6 +4900,23 @@ def main : IO Unit := IO.println "main"
 END
   fails_with "for the declarations of a mutual block" \
     "${ocamlopt[@]}" "${flags[@]}" -c Mutualinit.lean
+  # Lean compiles the two declarations together, and runs second, then
+  # first.
+  cat > Groupinit.lean <<'END'
+initialize log : IO.Ref (Array String) ← IO.mkRef #[]
+mutual
+@[init] partial def first : IO Unit := do
+  log.modify (·.push "first")
+  if (← log.get).size > 100 then second
+@[init] partial def second : IO Unit := do
+  log.modify (·.push "second")
+  if (← log.get).size > 100 then first
+end
+def main : IO Unit := do IO.println (← log.get)
+END
+  fails_with "the initialisers first (at line 3, column 0) and second (at \
+line 6, column 0): Lean declared the two as one group" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Groupinit.lean
 }
 
 # Lean calls the external function of a declaration that an [attribute]

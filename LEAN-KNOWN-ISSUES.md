@@ -334,11 +334,15 @@ the inputs of the compiler. The last one stands alone.
   `declOrderExt`, which is not written to the `.olean` file). It stores
   the order in which the declarations were given the attribute, and their
   positions. The compiler uses the first, and rejects a module in which
-  the second contradicts it. Here both put `first` before `second`. The
-  order in which the attributes were given is the order of compilation for
-  every initialiser whose attribute is in its declaration, so an
-  `attribute` command is needed. No other case of a wrong order is known:
-  a module with initialisers of both attributes is rejected.
+  the second contradicts it. Here both put `first` before `second`. Lean
+  gives a declaration the attributes of its declaration when it has
+  checked it, and then compiles it, so the order in which the attributes
+  were given is the order of compilation unless an `attribute` command
+  gives one later, or Lean compiles several declarations together. It
+  compiles together the declarations of a group that refer to each other,
+  which the environment records: a module with two initialisers in one
+  such group is rejected. No other case of a wrong order is known: a
+  module with initialisers of both attributes is rejected too.
 - **Why deferred.** The rule that would close the case rejects every
   module that has an initialiser not declared with `initialize` (an
   `@[init] def`, or an `@[init f] opaque`) together with another

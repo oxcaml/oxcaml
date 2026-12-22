@@ -462,7 +462,7 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   `[builtin_init]`, which `builtin_initialize` gives) were given their
   attribute, and the position of each declaration. The compiler uses the
   stored order of a kind. A module is rejected, with a message that names
-  two declarations, in two cases. Lean compiles such modules.
+  two declarations, in three cases. Lean compiles such modules.
   - The module has initialisers of both kinds. Nothing that Lean stores
     orders two initialisers of different kinds with certainty. Declare the
     initialisers of each kind in a module of their own.
@@ -477,6 +477,10 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     which Lean compiles in the order of their dependencies. Declare each
     initialiser in a command of its own, with its attribute, in the order
     in which the initialisers must run.
+  - Two initialisers of one kind are declarations of one group that refer
+    to each other, in a `mutual` block or among the `where` or `let rec`
+    definitions of one declaration. Lean compiles such a group together,
+    in an order that it does not store.
 
   One case in which the order differs from that of Lean is not detected:
   see "The order of two `[init]` actions" in `LEAN-KNOWN-ISSUES.md`.
