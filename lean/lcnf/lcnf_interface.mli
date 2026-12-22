@@ -181,6 +181,7 @@ val values : t -> value list
 type error =
   | Cannot_read of string
   | No_description
+  | Second_description
   | Not_an_sexp
   | Expected of
       { expected : string;
@@ -196,9 +197,10 @@ exception Error of Location.t * error
 val report_error : Format_doc.formatter -> error -> unit
 
 (** The description in a [.lean-deps] file. Raises {!Error} if the file has no
-    description, or a description that the exporter of this compiler did not
-    write. *)
+    description, more than one, or a description that the exporter of this
+    compiler did not write. *)
 val read : string -> t
 
-(** The types of the description in a [.lean-deps] file, in order. *)
-val read_types : string -> type_decl list
+(** The module that the description in a [.lean-deps] file describes, and the
+    types of the description, in order. Raises {!Error} as {!read} does. *)
+val read_types : string -> name * type_decl list

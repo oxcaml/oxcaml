@@ -142,18 +142,20 @@ let with_options_of_generated_files f =
     ]
     f
 
-(* Writes the interface of the unit whose files the exporter wrote at
+(* Writes the interface of [unit], whose files the exporter wrote at
    [source_prefix]. The text is rendered from the description of the
-   interface of the unit (see [Lean_interface]). The descriptions of the
-   other units whose types the interface names are looked up in [search].
+   interface of the unit (see [Lean_interface]), which must be that of a
+   module of this unit. The descriptions of the other units whose types the
+   interface names are looked up in [search].
    The driver writes the interface of a unit when the unit has been
    exported, before any unit that the exporter exported with it is
    compiled. *)
-let write_interface ~search ~source_prefix =
+let write_interface ~search ~unit ~source_prefix =
   let text =
     Lean_interface.render
       ~find:(Lean_records.description_file ~search)
-      (Lcnf_interface.read (source_prefix ^ Lean_records.ext_deps))
+      ~unit
+      (source_prefix ^ Lean_records.ext_deps)
   in
   Misc.output_to_file_via_temporary (source_prefix ^ ".mli")
     (fun (_ : string) channel -> Out_channel.output_string channel text)
@@ -353,9 +355,9 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
         not
           (Sys.file_exists (source_prefix ^ ".mli")
           && Sys.file_exists (source_prefix ^ ".cmi"))
-      then write_interface ~search:[ dir ] ~source_prefix)
+      then write_interface ~search:[ dir ] ~unit:library ~source_prefix)
     libraries;
-  write_interface ~search:[ dir ] ~source_prefix:(dir / unit);
+  write_interface ~search:[ dir ] ~unit ~source_prefix:(dir / unit);
   compile_library_units compilers ~dir libraries;
   check_needed_units ~file ~dir ~obj_ext:compilers.obj_ext
     (List.filter (fun needed -> not (String.equal needed unit)) users);
@@ -505,7 +507,7 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
   ignore
     (Lean_command.read_made ~what:export_what (exported ^ Lean_records.ext_deps)
       : string list);
-  write_interface ~search ~source_prefix:exported;
+  write_interface ~search ~unit ~source_prefix:exported;
   List.iter
     (fun extension ->
       ignore
@@ -798,7 +800,8 @@ let export_library ~option dir =
     ("--closure" :: dir :: "--imports" :: modules);
   let units = Lean_command.read_made ~what:export_what (dir / "ORDER") in
   List.iter
-    (fun unit -> write_interface ~search:[ dir ] ~source_prefix:(dir / unit))
+    (fun unit ->
+      write_interface ~search:[ dir ] ~unit ~source_prefix:(dir / unit))
     units;
   Lean_directory.write_units ~dir units;
   units

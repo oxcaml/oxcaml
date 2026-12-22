@@ -2347,6 +2347,64 @@ END
   compile -c reserved_client.ml
 }
 
+# The interface of a unit is rendered from the description of a module of
+# that unit, and names a type of another unit from the description of the
+# module of that type. A file that describes another module, or that has two
+# descriptions, is an error that names the file. The exporter writes no such
+# file, so the check calls the renderer of the compiler on files written by
+# hand.
+check_description_modules() {
+  local log
+  cat > render_description.ml <<'END'
+let () =
+  let file = Sys.argv.(1) and unit = Sys.argv.(2) in
+  let find other =
+    let file = Filename.concat (Filename.dirname file) (other ^ ".lean-deps") in
+    if Sys.file_exists file then Some file else None
+  in
+  match Lean_interface.render ~find ~unit file with
+  | text -> print_string text
+  | exception exn ->
+      Location.report_exception Format.err_formatter exn;
+      exit 2
+END
+  new_log renderer.log
+  "${ocamlopt[@]}" -I +compiler-libs unix.cmxa ocamlcommon.cmxa \
+    ocamlfrontend.cmxa ocamloptcomp.cmxa render_description.ml \
+    -o render_description.exe > "$log" 2>&1
+  rm -rf descriptions
+  mkdir descriptions
+  cat > descriptions/Mine.lean-deps <<'END'
+Other.Place
+(interface "Mine"
+(type "Mine.Item" () abstract)
+(value "Mine.first" () (declared "Mine" "Mine.Item"))
+(value "Mine.second" () (declared "Other.Place" "Other.Item")))
+END
+  cat > descriptions/Other__Place.lean-deps <<'END'
+
+(interface "Other.Place"
+(type "Other.Item" () abstract))
+END
+  succeeds_with "val mine_second : Other__Place.other_item" \
+    ./render_description.exe descriptions/Mine.lean-deps Mine
+  fails_with "descriptions/Mine.lean-deps describes the interface of the \
+Lean module Mine, and not that of the unit Theirs" \
+    ./render_description.exe descriptions/Mine.lean-deps Theirs
+  sed 's/"Other.Place"/"Else.Where"/' descriptions/Other__Place.lean-deps \
+    > descriptions/moved
+  mv descriptions/moved descriptions/Other__Place.lean-deps
+  fails_with "descriptions/Other__Place.lean-deps describes the interface \
+of the Lean module Else.Where, and not that of the unit Other__Place" \
+    ./render_description.exe descriptions/Mine.lean-deps Mine
+  cat >> descriptions/Mine.lean-deps <<'END'
+(interface "Mine"
+(type "Mine.Other" () abstract))
+END
+  fails_with "describes the interface of its unit a second time" \
+    ./render_description.exe descriptions/Mine.lean-deps Mine
+}
+
 # A program built from a Lean module runs the declaration that Lean calls
 # [main], passing the command line and using the exit status if the type of
 # [main] has them. This holds even if another declaration would be named
@@ -8279,7 +8337,7 @@ checks=(
   default_only_match names_of_created_declarations
   refinement_at_join_points
   type_variables distinct_names
-  reserved_names
+  reserved_names description_modules
   primitives_of_earlier_files main_not_last value_parameters
   types_with_invariants proof_parameters small_unboxed_fields
   unchecked_values small_integers pure_functions

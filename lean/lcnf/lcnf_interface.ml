@@ -150,6 +150,7 @@ type t =
 type error =
   | Cannot_read of string
   | No_description
+  | Second_description
   | Not_an_sexp
   | Expected of
       { expected : string;
@@ -376,17 +377,19 @@ let with_description file read =
   let description (sexp : sexp) =
     match sexp.form with
     | List ({ form = Atom "interface"; _ } :: module_name :: items) ->
-      Some (module_name, items)
+      Some (sexp, module_name, items)
     | Atom _ | String _ | List _ -> None
   in
   match
-    List.find_map description
+    List.filter_map description
       (Lcnf_sexp.parse (String.sub contents offset (len - offset)))
   with
-  | Some (module_name, items) -> (
+  | [(_, module_name, items)] -> (
     try read (name module_name) items
     with Error_at (start, stop, error) -> fail start stop error)
-  | None -> raise (Error (Location.in_file file, No_description))
+  | [] -> raise (Error (Location.in_file file, No_description))
+  | _ :: ((second : sexp), _, _) :: _ ->
+    fail second.start second.stop Second_description
   | exception Lcnf_sexp.Error (start, stop, _) -> fail start stop Not_an_sexp
 
 let read file =
@@ -398,8 +401,8 @@ let read file =
       })
 
 let read_types file =
-  with_description file (fun _ items ->
-      List.map type_decl (List.filter is_type items))
+  with_description file (fun module_name items ->
+      module_name, List.map type_decl (List.filter is_type items))
 
 (* The accessors come after the functions that read a declaration, some of which
    have their names. *)
@@ -431,6 +434,10 @@ let report_error ppf error =
       "This file does not describe the interface of its unit; expected \
        (interface ...) after the dependencies, as written by the exporter of \
        this compiler"
+  | Second_description ->
+    fprintf ppf
+      "This file describes the interface of its unit a second time; expected \
+       one (interface ...), as written by the exporter of this compiler"
   | Not_an_sexp ->
     fprintf ppf
       "The text after the dependencies is not a sequence of s-expressions"

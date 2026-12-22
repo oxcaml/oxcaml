@@ -61,14 +61,20 @@ type error =
       unit : string;
       type_name : string;
     }
+  | Other_module of { file : string; module_name : string; unit : string }
 
 exception Error of error
 
 val report_error : Format.formatter -> error -> unit
 
-val render : find:(string -> string option) -> Lcnf_interface.t -> string
-(** [render ~find description] is the text of the interface that [description]
-    describes. [find unit] is the [.lean-deps] file of [unit], if there is one.
-    It is called once for each unit other than that of [description] whose types
-    the interface names. Raises {!Error} if the interface names a type that the
-    description of its unit does not have. *)
+val render : find:(string -> string option) -> unit:string -> string -> string
+(** [render ~find ~unit file] is the text of the interface of [unit], whose
+    description is in the [.lean-deps] file [file]. [find other] is the
+    [.lean-deps] file of the unit [other], if there is one. It is called once
+    for each other unit whose types the interface names.
+
+    Raises {!Error} if [file] describes a module whose unit is not [unit], if
+    the interface names a type that the description of its unit does not have,
+    or if the file found for a unit describes another module. Raises
+    {!Lcnf_interface.Error} if a file has no description, more than one, or one
+    that the exporter of this compiler did not write. *)
