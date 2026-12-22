@@ -47,8 +47,11 @@ inductive Tracked where
   one call, so no type is right for it. The declaration is exported from the
   rerun, which keeps the two apart: `d` in place of the stored declaration,
   with the functions `lifted` that the rerun lifted out of it, each after
-  those to which it refers and under a name that nothing else uses. -/
+  those to which it refers and under a name that nothing else uses.
+  `partners` contains each of these functions with a stored function that
+  Lean's code calls where the code of the rerun calls that function. -/
   | rerun (d : Decl .pure) (lifted : Array (Decl .pure))
+      (partners : Array (Name × Name))
   /-- A stored function that Lean lifted out of declarations that are all
   exported from the rerun. Nothing refers to it, and it is not exported. -/
   | unused
@@ -74,6 +77,10 @@ structure State where
   with the types of its indices, or the reason why it has none (see
   `closedTermTypes`). -/
   closedTerms : NameMap (Except String (Decl .pure)) := {}
+  /-- The functions that the rerun lifted out of the declarations of the
+  module, each with a stored function in whose place it is called (see
+  `Tracked.rerun`). -/
+  partners : Array (Name × Name) := #[]
 
 abbrev M := StateRefT State CoreM
 

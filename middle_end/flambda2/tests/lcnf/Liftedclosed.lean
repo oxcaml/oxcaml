@@ -55,6 +55,20 @@ inductive Q where
   run (fun j => v.ctorIdx + j + (build 300).size)
     + 100 * run (fun j => w.ctorIdx + j + (build 300).size)
 
+/-- The function passed to `run` has the mono code of the two functions of
+`shared` below. Lean lifts it out of this declaration and uses it for all
+three, so the closed terms for `(build 200).size` are those of a function
+that Lean lifted out of an earlier declaration than `shared`. -/
+@[noinline] def earlier (c : Nat × P) : Nat :=
+  let v := c.2
+  run (fun j => v.ctorIdx * j + (build 200).size)
+
+@[noinline] def shared (c : Nat × P) (d : Nat × Q) : Nat :=
+  let v := c.2
+  let w := d.2
+  run (fun j => v.ctorIdx * j + (build 200).size)
+    + 100 * run (fun j => w.ctorIdx * j + (build 200).size)
+
 attribute [never_extract] build
 
 @[noinline] def fold (f : Nat → Nat) : Nat :=
@@ -82,5 +96,7 @@ def main (args : List String) : IO Unit := do
   for i in [0:args.length + 3] do
     sum := sum + both (i, .b 1) (i, .b)
   IO.println sum
+  IO.println
+    [earlier (0, .b 1), shared (0, .b 1) (0, .b), shared (0, .c) (0, .c)]
   IO.println [merged (0, .a) (0, .a 1), merged (0, .b 1) (0, .b)]
   IO.println [table 0, table 1, table 2]

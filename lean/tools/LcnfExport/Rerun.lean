@@ -1286,6 +1286,7 @@ def exportedFromRerun (env : Environment) (stored : NameMap (Decl .pure))
     | _, _ => false
   let mut reruns := #[]
   let mut new := #[]
+  let mut partners := #[]
   for n in failed do
     if isLifted env n then continue
     let some r := tracked.find? (·.name == n)
@@ -1299,11 +1300,12 @@ def exportedFromRerun (env : Environment) (stored : NameMap (Decl .pure))
     if !(sameParams && r.type == s.type && r.safe == s.safe
         && r.inlineAttr? == s.inlineAttr?) then
       throw (some s!"gives {n} other parameters or another type")
-    if (refines lifted stored r s #[]).isNone then
-      throw (some s!"cannot be shown to make the same computations as \
-        Lean's code for {n}")
+    let some pairs := refines lifted stored r s #[]
+      | throw (some s!"cannot be shown to make the same computations as \
+          Lean's code for {n}")
     new := liftedFor lifted r new
     reruns := reruns.push r
+    partners := partners.push pairs
   for d in reruns ++ new do
     let typed := foldDecl d true fun typed l =>
       typed && match l.value with
@@ -1341,9 +1343,10 @@ def exportedFromRerun (env : Environment) (stored : NameMap (Decl .pure))
   let rename (d : Decl .pure) : Decl .pure :=
     { mapNames (fun n => (names.find? n).getD n) d with levelParams := [] }
   let mut outcomes := #[]
-  for r in reruns do
+  for r in reruns, pairs in partners do
+    let pairs := pairs.map fun (l, s) => ((names.find? l).getD l, s)
     outcomes := outcomes.push
-      (r.name, .rerun (rename r) ((liftedFor lifted r #[]).map rename))
+      (r.name, .rerun (rename r) ((liftedFor lifted r #[]).map rename) pairs)
   for n in failed do
     if isLifted env n then outcomes := outcomes.push (n, .unused)
   return outcomes

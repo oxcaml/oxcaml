@@ -104,33 +104,33 @@ def mainRunsOnce : CoreM Bool := do
 
 /-- The stored closed terms whose computations a function `n` that the
 rerun lifted out of a declaration can have (see "Code that Lean merged" in
-Rerun.lean), or `none` if `n` is not such a function. The function has a
-name that Lean did not use, so Lean stored no closed terms under it. Its
-code is that of the stored functions of the declaration, with two
-computations kept apart, and Lean moved the constant subterms of that code
-into the closed terms of the declaration and of the functions that it lifted
-out of it. These are returned.
+Rerun.lean), or `none` if `n` is not such a function. `partners` contains
+each such function with a stored function that Lean's code calls in its
+place (see `Tracked.rerun`). The function has a name that Lean did not use,
+so Lean stored no closed terms under it. Its code is that of the stored
+function, in which the rerun may have kept two computations apart, and Lean
+moved the constant subterms of that code into the closed terms of the stored
+function. These are returned. Lean may have lifted the stored function out
+of an earlier declaration, so its closed terms are not found by the name of
+`n`.
 
 A closed term that computes a constructor index, directly or through
 another closed term, is left out. The rerun keeps two computations apart
 because of such an index, and one closed term cannot have the types of
 both. -/
-def liftedClosedTerms (n : Name) : CoreM (Option (Array Name)) := do
-  let env ← getEnv
-  if env.contains n || (← getMonoDecl? n).isSome then return none
-  let source := Rerun.origin env (parentName n)
-  let some modIdx := env.getModuleIdxFor? source | return none
-  let stored := monoExt.getModuleIREntries env modIdx
-    ++ monoExt.getModuleEntries env modIdx
+def liftedClosedTerms (partners : Array (Name × Name)) (n : Name) :
+    CoreM (Option (Array Name)) := do
+  let stored := partners.filterMap fun (new, stored) =>
+    if new == n then some stored else none
+  if stored.isEmpty then return none
   let mut names := #[]
-  for d in stored do
-    if !isClosedTerm env d.name || Rerun.origin env d.name != source then
-      continue
-    let reached ← withClosedTermsUsed #[d.name]
-    let hasIndex ← reached.toArray.anyM fun m => do
-      let some stored ← getMonoDecl? m | return false
-      return Rerun.hasIndex stored
-    if !hasIndex then names := names.push d.name
+  for partner in stored do
+    for name in ← ownClosedTerms partner do
+      let reached ← withClosedTermsUsed #[name]
+      let hasIndex ← reached.toArray.anyM fun m => do
+        let some d ← getMonoDecl? m | return false
+        return Rerun.hasIndex d
+      if !hasIndex then names := names.push name
   return some names
 
 /-- The mono declaration `d` with fresh variables, made to refer to the
@@ -139,14 +139,16 @@ closed terms, each with the computation that it replaces. The closed terms of
 a `main` that runs once (see `mainRunsOnce`) are left where the stored code
 of `main` has them, and the code stored for a closed term already refers to
 the closed terms that Lean moved out of it. A function that the rerun
-lifted out of a declaration refers to the closed terms of that declaration
-(see `liftedClosedTerms`).
+lifted out of a declaration refers to the closed terms of the stored
+functions in whose place it is called, which `partners` gives (see
+`liftedClosedTerms`).
 
 With `check`, it is an error if a closed term that Lean created for `d` is
 not found in the stored code of `d`. A caller that reports no place for an
 error does not ask for the check, which `lower` makes for every declaration
 that is exported. -/
-def useStoredClosedTerms (d : Decl .pure) (check : Bool := true) :
+def useStoredClosedTerms (partners : Array (Name × Name)) (d : Decl .pure)
+    (check : Bool := true) :
     CoreM (Decl .pure × Array (Name × Code .pure)) := do
   let env ← getEnv
   let extract : CompilerM (Decl .pure × Array (Name × Code .pure)) := do
@@ -167,7 +169,7 @@ def useStoredClosedTerms (d : Decl .pure) (check : Bool := true) :
     let context := { baseName := d.name, sccDecls := #[d] }
     let own ← ownClosedTerms d.name
     let certain ←
-      withClosedTermsUsed ((← liftedClosedTerms d.name).getD own)
+      withClosedTermsUsed ((← liftedClosedTerms partners d.name).getD own)
     let (value, uses) ← (d.value.mapCodeM useClosedTerms).run { certain }
       |>.run context |>.run' {}
     -- Lean computes each closed term that it created for the declaration
@@ -225,14 +227,15 @@ each declaration that refers to it, and the types of its indices are those
 of that computation. They must be the same in every such declaration, since
 Lean uses one closed term for all the computations that have the same mono
 code. Otherwise the closed term has no types, and the reason is returned.
-Lean's cache of closed terms must contain those of the module (see
-`exportModule`). -/
-def closedTermTypes (decls : Array (Decl .pure)) :
+`partners` is as for `liftedClosedTerms`. Lean's cache of closed terms must
+contain those of the module (see `exportModule`). -/
+def closedTermTypes (partners : Array (Name × Name))
+    (decls : Array (Decl .pure)) :
     CoreM (NameMap (Except String (Decl .pure))) := do
   let mut types : NameMap (Except String (Decl .pure)) := {}
   for d in decls do
     if !Rerun.hasIndex d then continue
-    let (_, replaced) ← useStoredClosedTerms d (check := false)
+    let (_, replaced) ← useStoredClosedTerms partners d (check := false)
     for (name, computation) in replaced do
       let some use ← closedTermUse name computation | continue
       let same :=
@@ -348,7 +351,7 @@ def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
         before. Give one attribute [extern], in the declaration."
   | _, none => pure ()
   let isClosed := isClosedTerm env d.name
-  let (d, replaced) ← useStoredClosedTerms d
+  let (d, replaced) ← useStoredClosedTerms (← get).partners d
   for (name, computation) in replaced do
     let some use ← closedTermUse name computation | continue
     match (← get).closedTerms.find? name, use with

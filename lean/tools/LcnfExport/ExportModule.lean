@@ -232,6 +232,16 @@ def noIndexTypes (cause : String) : CoreM α :=
     type, and the exporter cannot take it from a rerun of Lean's compiler: \
     {cause}"
 
+/-- The functions that the rerun lifted out of those of the stored
+declarations `stored` that are exported from it, each with a stored function
+in whose place it is called (see `Tracked.rerun`). -/
+def liftedPartners (table : NameMap Tracked) (stored : Array (Decl .pure)) :
+    Array (Name × Name) :=
+  stored.flatMap fun d =>
+    match table.find? d.name with
+    | some (.rerun _ _ partners) => partners
+    | _ => #[]
+
 /-- The stored closed terms that no exported code uses, because the
 declaration out of which Lean moved them is exported from the rerun (see
 `Tracked.rerun`) or is a lifted function that is not exported
@@ -255,12 +265,13 @@ def unusedClosedTerms (table : NameMap Tracked) (stored : Array (Decl .pure))
     if isClosedTerm env d.name then none
     else
       match table.find? d.name with
-      | some (.decl tracked) | some (.rerun tracked _) => some tracked
+      | some (.decl tracked) | some (.rerun tracked ..) => some tracked
       | some .unused | some (.refused _) => none
       | none => some d
+  let partners := liftedPartners table stored
   let mut used := #[]
   for d in exported do
-    let (_, replaced) ← useStoredClosedTerms d
+    let (_, replaced) ← useStoredClosedTerms partners d
     used := used ++ replaced.map (·.1)
   let reached ← withClosedTermsUsed used
   return candidates.foldl (init := {}) fun unused d =>
@@ -280,7 +291,7 @@ def withIndexTypes (table : NameMap Tracked)
     | some (.error cause) => noIndexTypes cause
     | none => return some d
   match table.find? d.name with
-  | some (.decl tracked) | some (.rerun tracked _) => return some tracked
+  | some (.decl tracked) | some (.rerun tracked ..) => return some tracked
   | some .unused => return none
   | some (.refused cause) => noIndexTypes cause
   | none => return some d
@@ -358,7 +369,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
   -- the signature of every function that the code calls.
   let mut lifted : NameMap (Decl .pure) := {}
   for d in stored do
-    let some (.rerun _ new) := table.find? d.name | continue
+    let some (.rerun _ new _) := table.find? d.name | continue
     for l in new do
       if lifted.contains l.name then continue
       -- The rerun chose a name that no declaration has (see
@@ -388,10 +399,11 @@ def exportModule (modName : Name) (out : System.FilePath) :
         dropped := dropped.insert n
         changed := true
   closed := closed.filter (!dropped.contains ·)
-  let closedTypes ← closedTermTypes <|
+  let partners := liftedPartners table stored
+  let closedTypes ← closedTermTypes partners <|
     (stored.filterMap fun d =>
       match table.find? d.name with
-      | some (.decl tracked) | some (.rerun tracked _) => some tracked
+      | some (.decl tracked) | some (.rerun tracked ..) => some tracked
       | _ => none) ++ lifted.toArray.map (·.2)
   let mut pending : PendingClosedTerms := {}
   let mut vals := #[]
@@ -437,7 +449,8 @@ def exportModule (modName : Name) (out : System.FilePath) :
           withIndexTypes table closedTypes d
         | continue
       let ((ds, once), state) ← inDecl modName d.name <|
-        (lower d).run { inductives, knownConsts, closedTerms := closedTypes }
+        (lower d).run
+          { inductives, knownConsts, closedTerms := closedTypes, partners }
       -- The lowering creates declarations beside `d`: its boxed version
       -- and its boxed constants, under names that Lean derives from the
       -- name of `d`. The lowered code refers to them by name, and to the
@@ -557,14 +570,15 @@ def checkIndexTypes (verbose : Bool) : ExportM Bool := do
     let tracked := stored.flatMap fun d =>
       match table.find? d.name with
       | some (.decl tracked) => #[tracked]
-      | some (.rerun tracked lifted) => #[tracked] ++ lifted
+      | some (.rerun tracked lifted _) => #[tracked] ++ lifted
       | _ => #[]
     if !stored.any Rerun.hasIndex && tracked.isEmpty then continue
     discard <| cacheClosedTerms names
-    let closedTerms ← closedTermTypes tracked
+    let closedTerms ←
+      closedTermTypes (liftedPartners table stored) tracked
     let lifted := stored.flatMap fun d =>
       match table.find? d.name with
-      | some (.rerun _ lifted) => lifted
+      | some (.rerun _ lifted _) => lifted
       | _ => #[]
     let unused ← unusedClosedTerms table stored lifted
     let mut seen : NameSet := {}
@@ -580,7 +594,7 @@ def checkIndexTypes (verbose : Bool) : ExportM Bool := do
       let exported :=
         match outcome with
         | some (.decl tracked) => #[tracked]
-        | some (.rerun tracked lifted) => #[tracked] ++ lifted
+        | some (.rerun tracked lifted _) => #[tracked] ++ lifted
         | _ => #[]
       let types := exported.flatMap fun d =>
         foldDecl d #[] fun types l =>
