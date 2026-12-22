@@ -35,7 +35,7 @@ type error =
   | Not_owned of string
   | Not_a_lean_directory of string
   | Library_as_lean_dir of string
-  | Missing_library of string
+  | Missing_library of { dir : string; reason : string }
   | Library_not_a_directory of string
   | Incomplete_library of string
   | Not_a_directory of string
@@ -74,11 +74,16 @@ let not_owned dir = raise (Error (Not_owned dir))
 let check_not_library dir =
   if is_library dir then raise (Error (Library_as_lean_dir dir))
 
+(* [Sys.file_exists] is false for a path that cannot be reached, as it is
+   for one that does not exist: a path below a file, or below a directory
+   that the user cannot search. [Sys.is_directory] reports the error of the
+   system. *)
 let check_library dir =
-  if not (Sys.file_exists dir) then raise (Error (Missing_library dir))
-  else if not (Sys.is_directory dir) then
-    raise (Error (Library_not_a_directory dir))
-  else if not (is_library dir) then raise (Error (Incomplete_library dir))
+  match Sys.is_directory dir with
+  | true -> if not (is_library dir) then raise (Error (Incomplete_library dir))
+  | false -> raise (Error (Library_not_a_directory dir))
+  | exception Sys_error reason ->
+      raise (Error (Missing_library { dir; reason }))
 
 let check_owned dir =
   check_not_library dir;
@@ -240,12 +245,13 @@ let report_error_doc ppf = function
          changed. Pass it to -lean-library instead, or name another directory \
          with -lean-dir."
         dir
-  | Missing_library dir ->
+  | Missing_library { dir; reason } ->
       Format_doc.fprintf ppf
-        "The Lean library %s (named by -lean-library) does not exist. Name the \
-         library that the units of the program are compiled with. To make a \
-         new library there, use -lean-make-library %s -lean-modules M1,M2,..."
-        dir dir
+        "The Lean library %s (named by -lean-library) cannot be read (%s). \
+         Name the library that the units of the program are compiled with. If \
+         no library exists there, make one with -lean-make-library %s \
+         -lean-modules M1,M2,..."
+        dir reason dir
   | Library_not_a_directory dir ->
       Format_doc.fprintf ppf
         "The Lean library %s (named by -lean-library) is not a directory. Name \

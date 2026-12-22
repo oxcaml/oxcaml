@@ -77,29 +77,37 @@ A library of another version is also detected at link time.
   $ grep -o 'was built with a version of Lean' version.log
   was built with a version of Lean
 
-The path of -lean-library names nothing, or a file that is not a
-directory. The message is the same for a compilation and for a link, and
-does not advise making a library at the path of a file.
+The path of -lean-library names nothing, a file that is not a directory,
+or a path below such a file. The message is the same for a compilation and
+for a link. It gives the error of the system for a path that cannot be
+read, and does not advise making a library at the path of a file.
 
   $ : > afile
   $ for arguments in '-c liberr/Changed.lean' 'liberr/Changed.cmx'; do
-  >   for library in absent afile; do
+  >   for library in absent afile afile/below; do
   >     ocamlopt_lean -O3 -lean-library $library $arguments \
   >       -o liberr/changed.exe > missing.log 2>&1
   >     echo "status $?"
-  >     grep -o -e 'does not exist\. Name' -e 'is not a directory\. Name' \
-  >       -e '-lean-make-library [a-z]*' missing.log
+  >     grep -o -e 'cannot be read ([^)]*)\. Name' \
+  >       -e 'is not a directory\. Name' -e 'If no library exists there' \
+  >       -e 'a library that -lean-make-library made' missing.log
   >   done
   > done
   status 2
-  does not exist. Name
-  -lean-make-library absent
+  cannot be read (absent: No such file or directory). Name
+  If no library exists there
   status 2
   is not a directory. Name
-  -lean-make-library made
+  a library that -lean-make-library made
   status 2
-  does not exist. Name
-  -lean-make-library absent
+  cannot be read (afile/below: Not a directory). Name
+  If no library exists there
+  status 2
+  cannot be read (absent: No such file or directory). Name
+  If no library exists there
   status 2
   is not a directory. Name
-  -lean-make-library made
+  a library that -lean-make-library made
+  status 2
+  cannot be read (afile/below: Not a directory). Name
+  If no library exists there

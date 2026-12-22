@@ -50,8 +50,9 @@ type error =
           that is not a directory, or nothing. *)
   | Library_as_lean_dir of string
       (** The Lean directory is a complete Lean library. *)
-  | Missing_library of string
-      (** The directory of [-lean-library] does not exist. *)
+  | Missing_library of { dir : string; reason : string }
+      (** The directory [dir] of [-lean-library] does not exist, or cannot be
+          reached. [reason] is the error of the system. *)
   | Library_not_a_directory of string
       (** The path of [-lean-library] names a file that is not a directory. *)
   | Incomplete_library of string
