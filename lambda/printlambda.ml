@@ -18,39 +18,32 @@ open Asttypes
 open Primitive
 open Lambda
 
-let unboxed_integer = function
-  | Untagged_int8 -> "unboxed_int8"
-  | Untagged_int16 -> "unboxed_int16"
-  | Untagged_int -> "unboxed_int"
-  | Unboxed_nativeint -> "unboxed_nativeint"
-  | Unboxed_int32 -> "unboxed_int32"
-  | Unboxed_int64 -> "unboxed_int64"
+let unboxed_integer_suffix = function
+  | Untagged_int8 -> "int8"
+  | Untagged_int16 -> "int16"
+  | Untagged_int -> "int"
+  | Unboxed_nativeint -> "nativeint"
+  | Unboxed_int32 -> "int32"
+  | Unboxed_int64 -> "int64"
 
-let unboxed_float = function
-  | Unboxed_float64 -> "unboxed_float64"
-  | Unboxed_float32 -> "unboxed_float32"
-
-let unboxed_vector = function
-  | Unboxed_vec128 -> "unboxed_vec128"
-  | Unboxed_vec256 -> "unboxed_vec256"
-  | Unboxed_vec512 -> "unboxed_vec512"
-
-let unboxed_integer_layout = function
-  | Untagged_int8 -> "bits8"
-  | Untagged_int16 -> "bits16"
-  | Untagged_int -> "untagged_immediate"
-  | Unboxed_nativeint -> "word"
-  | Unboxed_int32 -> "bits32"
-  | Unboxed_int64 -> "bits64"
-
-let unboxed_float_layout = function
-  | Unboxed_float64 -> "float64"
+let unboxed_float_suffix = function
+  | Unboxed_float64 -> "float"
   | Unboxed_float32 -> "float32"
 
-let unboxed_vector_layout = function
+let unboxed_vector_suffix = function
   | Unboxed_vec128 -> "vec128"
   | Unboxed_vec256 -> "vec256"
   | Unboxed_vec512 -> "vec512"
+
+(* Uses in most contexts get the "unboxed_" prefix *)
+let unboxed_integer ui = "unboxed_" ^ unboxed_integer_suffix ui
+let unboxed_float uf = "unboxed_" ^ unboxed_float_suffix uf
+let unboxed_vector uv = "unboxed_" ^ unboxed_vector_suffix uv
+
+(* As a layout it's just the name *)
+let unboxed_integer_layout = unboxed_integer_suffix
+let unboxed_float_layout = unboxed_float_suffix
+let unboxed_vector_layout = unboxed_vector_suffix
 
 let boxed_integer = function
   | Boxed_nativeint -> "nativeint"

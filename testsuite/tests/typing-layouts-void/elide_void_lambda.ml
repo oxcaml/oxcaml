@@ -112,7 +112,7 @@ external peek :
   (w [@elide_void]) -> nativeint_u -> (w [@elide_void]) -> int64_u = "%peek"
 (let
   (peek_int64 =
-     (function {nlocal = 0} p[word] : unboxed_int64
+     (function {nlocal = 0} p[nativeint] : unboxed_int64
        (seq (unbox_unit 0) (unbox_unit 0) ((peek unboxed_int64) p))))
   (makeblock 0 peek_int64))
 val peek_int64 : nativeint_u -> int64_u = <fun>

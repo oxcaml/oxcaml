@@ -193,12 +193,11 @@ type _ rep2 = RI : im rep2 | RS : sm rep2
        param[value<
               (consts ())
                (non_consts ([0: value<int>,
-                             value<(consts ()) (non_consts ([0: *,float64]))>]))>]
+                             value<(consts ()) (non_consts ([0: *,float]))>]))>]
        : int
        (if (mixedfield 0 (?,?) param)
-         (string.length
-           (mixedfield 0 (*,float64) (mixedfield 1 (?,?) param)))
-         (mixedfield 0 (value<int>,float64) (mixedfield 1 (?,?) param)))))
+         (string.length (mixedfield 0 (*,float) (mixedfield 1 (?,?) param)))
+         (mixedfield 0 (value<int>,float) (mixedfield 1 (?,?) param)))))
   (apply (field_imm 1 (global Toploop!)) "mixed" mixed))
 val mixed : 'a rep2 * 'a -> int = <fun>
 |}]
@@ -230,7 +229,7 @@ type _ rep3 = RF : fa rep3 | RG : fb rep3
        : int
        (if (mixedfield 0 (?,?) param)
          (mixedfield 0 (value<int>,float32) (mixedfield 1 (?,?) param))
-         (mixedfield 0 (value<int>,float64) (mixedfield 1 (?,?) param)))))
+         (mixedfield 0 (value<int>,float) (mixedfield 1 (?,?) param)))))
   (apply (field_imm 1 (global Toploop!)) "mixed_flat" mixed_flat))
 val mixed_flat : 'a rep3 * 'a -> int = <fun>
 |}]
