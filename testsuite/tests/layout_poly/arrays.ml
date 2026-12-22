@@ -1,5 +1,5 @@
 (* TEST
- flags = "-extension layout_poly_alpha -extension layouts_beta";
+ flags = "-extension layout_poly_alpha -extension layouts_beta -extension comprehensions";
  { expect; }
  { expect.opt; }
 *)
@@ -326,6 +326,17 @@ Line 2, characters 26-33:
 2 |   let poly_ mk x = ignore [| x |] in
                               ^^^^^^^
 Error: Types whose layout contains [void] are not yet supported in arrays.
+|}]
+
+(* Array comprehensions constrain [x] to [value_or_null]. *)
+
+let poly_ f x = [| x for _i = 0 to 1 |]
+[%%expect{|
+Line 1, characters 10-11:
+1 | let poly_ f x = [| x for _i = 0 to 1 |]
+              ^
+Error: This binding has no layout variables, so "poly_" has no effect.
+       Consider using a regular "let" instead.
 |}]
 
 (* test array kind glb computations *)
