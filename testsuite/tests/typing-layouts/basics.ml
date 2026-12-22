@@ -2052,6 +2052,7 @@ Line 1, characters 33-34:
 1 | module F (X : S_value) : S_any = X
                                      ^
 Error: Signature mismatch:
+       Modules do not match: X is not included in S_any
        Values do not match:
          val f : 'a -> 'a
        is not included in
@@ -2070,6 +2071,7 @@ Line 1, characters 37-38:
 1 | module F (X : S_value) : S_float64 = X
                                          ^
 Error: Signature mismatch:
+       Modules do not match: X is not included in S_float64
        Values do not match:
          val f : 'a -> 'a
        is not included in

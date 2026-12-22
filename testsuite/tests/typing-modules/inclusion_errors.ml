@@ -447,6 +447,7 @@ Line 17, characters 16-29:
 Error: Modules do not match:
        functor () -> sig module Choice : T val r : '_weak1 list ref ref end
      is not included in functor () -> S
+     Modules do not match: the result of the functor is not included in S
      Values do not match:
        val r : '_weak1 list ref ref
      is not included in
@@ -619,6 +620,7 @@ Line 22, characters 25-26:
 22 |     let module O : N.S = M in
                               ^
 Error: Signature mismatch:
+       Modules do not match: M is not included in N.S
        Values do not match:
          val r : '_weak4 list ref
        is not included in

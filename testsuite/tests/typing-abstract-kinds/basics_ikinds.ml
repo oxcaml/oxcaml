@@ -1485,8 +1485,8 @@ module F : functor (X : sig kind_ k end) -> sig end
 Line 3, characters 11-24:
 3 | module M = F(struct end)
                ^^^^^^^^^^^^^
-Error: Signature mismatch:
-       The kind "k" is required but not provided
+Error: Modules do not match: sig end is not included in sig kind_ k end
+     The kind "k" is required but not provided
 |}]
 
 (*************************************************)
@@ -2256,6 +2256,7 @@ Line 11, characters 48-49:
 11 | module Bad_widen (X : Portable_id) : Value_id = X
                                                      ^
 Error: Signature mismatch:
+       Modules do not match: X is not included in Value_id
        Values do not match:
          val id : ('a : value mod portable). 'a -> 'a
        is not included in

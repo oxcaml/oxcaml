@@ -750,6 +750,7 @@ Line 1, characters 29-36:
 1 | let m : (module S) = (module Choice2)
                                  ^^^^^^^
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S
        Type declarations do not match:
          type t = int32
        is not included in

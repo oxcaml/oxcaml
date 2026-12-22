@@ -101,6 +101,7 @@ Lines 1-3, characters 52-3:
 2 |   law_? p : M.x = N.x
 3 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in Substitution_decl
        Laws do not match:
          law_? p : M.x = N.x
        is not included in

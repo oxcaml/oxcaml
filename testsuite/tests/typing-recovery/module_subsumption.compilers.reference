@@ -11,16 +11,16 @@ File "module_subsumption.ml", line 22, characters 15-16:
 22 | module B : T = W
                     ^
   Signature mismatch:
+  Modules do not match: W is not included in T
   The type t is required but not provided
   File "module_subsumption.ml", line 10, characters 20-26:
     Expected declaration
 File "module_subsumption.ml", line 24, characters 11-33:
 24 | module G = FC (struct type w end)
                 ^^^^^^^^^^^^^^^^^^^^^^
-  Signature mismatch:
-  The type t is required but not provided
-  File "module_subsumption.ml", line 10, characters 20-26:
-    Expected declaration
+  Modules do not match: the argument is not included in T
+The type t is required but not provided
+File "module_subsumption.ml", line 10, characters 20-26: Expected declaration
 File "module_subsumption.ml", line 26, characters 11-17:
 26 | module H = FT (W)
                 ^^^^^^
@@ -53,7 +53,7 @@ File "module_subsumption.ml", line 30, characters 12-55:
     (X : T) (Y : T) -> ...
        1. Module $S1 matches the expected module type T
        2. Modules do not match:
-            $S2
+            $S2 : sig type w end
           is not included in
             T
           The type t is required but not provided
@@ -62,10 +62,9 @@ File "module_subsumption.ml", line 30, characters 12-55:
 File "module_subsumption.ml", line 32, characters 11-26:
 32 | module U = FC (struct end)
                 ^^^^^^^^^^^^^^^
-  Signature mismatch:
-  The type t is required but not provided
-  File "module_subsumption.ml", line 10, characters 20-26:
-    Expected declaration
+  Modules do not match: the argument is not included in T
+The type t is required but not provided
+File "module_subsumption.ml", line 10, characters 20-26: Expected declaration
 File "module_subsumption.ml", line 34, characters 12-32:
 34 | module U' = F2C (struct end) (E)
                  ^^^^^^^^^^^^^^^^^^^^
@@ -101,10 +100,9 @@ File "module_subsumption.ml", line 10, characters 20-26: Expected declaration
 File "module_subsumption.ml", line 40, characters 10-14:
 40 | type a' = F(W).u
                ^^^^
-  Signature mismatch:
-  The type t is required but not provided
-  File "module_subsumption.ml", line 12, characters 18-24:
-    Expected declaration
+  Modules do not match: W is not included in the expected module type
+The type t is required but not provided
+File "module_subsumption.ml", line 12, characters 18-24: Expected declaration
 File "module_subsumption.ml", lines 42-44, characters 57-3:
 42 | .........................................................struct
 43 |   module I = struct type t = int end
@@ -125,7 +123,7 @@ File "module_subsumption.ml", lines 46-48, characters 65-3:
   is not included in
     (X : sig end) -> ...
        Module types do not match:
-         $S1
+         $S1 = sig type t end
        does not include
          sig end
        The type t is required but not provided
@@ -155,6 +153,7 @@ File "module_subsumption.ml", line 60, characters 16-17:
 60 | let p = (module W : T)
                      ^
   Signature mismatch:
+  Modules do not match: this module is not included in T
   The type t is required but not provided
   File "module_subsumption.ml", line 10, characters 20-26:
     Expected declaration

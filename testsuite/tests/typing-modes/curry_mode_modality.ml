@@ -176,6 +176,7 @@ Lines 9-11, characters 41-3:
 10 |   module M = No_modality
 11 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in Default_module
        In module "M":
        Values do not match:
          val f : 'a @ portable contended -> unit -> unit

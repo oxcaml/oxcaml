@@ -236,6 +236,7 @@ Lines 8-12, characters 32-3:
 11 |   law_? outer (x : 'a) (h : 'a @ local -> 'a) : g x = x
 12 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in Modes_sig
        Laws do not match:
          law_? outer (x : 'a) (h : 'a @ local -> 'a) : (g x) = x
        is not included in

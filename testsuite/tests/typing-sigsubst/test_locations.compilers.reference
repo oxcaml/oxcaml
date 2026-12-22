@@ -14,6 +14,7 @@ File "test_loc_modtype_type_eq.ml", line 3, characters 15-42:
 3 | module M : S = Test_functor.Apply (String)
                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S
        Type declarations do not match:
          type elt = String.t
        is not included in
@@ -39,6 +40,7 @@ File "test_loc_modtype_type_subst.ml", line 3, characters 15-42:
 3 | module M : S = Test_functor.Apply (String)
                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S
        Values do not match:
          val create : elt -> t
        is not included in

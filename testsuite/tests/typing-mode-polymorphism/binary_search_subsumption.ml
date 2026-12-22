@@ -66,6 +66,7 @@ Lines 1-29, characters 15-3:
 28 |     else find_last_satisfying t ~get ~length ~pred:(fun x -> compare x v <= 0)
 29 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S
        Values do not match:
          val binary_search :
            'a @ [< 'm & 'n & many] ->

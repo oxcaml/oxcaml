@@ -249,6 +249,7 @@ Lines 5-7, characters 32-3:
 6 |   let[@zero_alloc opt] f x = x
 7 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S_bad_inc_base
        Values do not match:
          val f : 'a -> 'a [@@zero_alloc opt]
        is not included in
@@ -270,6 +271,7 @@ Lines 5-7, characters 35-3:
 6 |   let[@zero_alloc] f x = x
 7 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S_bad_inc_strict
        Values do not match:
          val f : 'a -> 'a [@@zero_alloc]
        is not included in
@@ -287,6 +289,7 @@ Lines 1-3, characters 37-3:
 2 |   let[@zero_alloc assume] f x = x
 3 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S_bad_inc_strict
        Values do not match:
          val f : 'a -> 'a [@@zero_alloc]
        is not included in
@@ -304,6 +307,7 @@ Lines 1-3, characters 34-3:
 2 |   let[@zero_alloc opt] f x = x
 3 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S_bad_inc_strict
        Values do not match:
          val f : 'a -> 'a [@@zero_alloc opt]
        is not included in
@@ -321,6 +325,7 @@ Lines 1-3, characters 41-3:
 2 |   let[@zero_alloc strict opt] f x = x
 3 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S_bad_inc_strict
        Values do not match:
          val f : 'a -> 'a [@@zero_alloc strict opt]
        is not included in
@@ -338,6 +343,7 @@ Lines 1-3, characters 41-3:
 2 |   let[@zero_alloc assume never_returns_normally] f x = x
 3 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S_bad_inc_strict
        Values do not match:
          val f : 'a -> 'a [@@zero_alloc]
        is not included in
@@ -360,6 +366,7 @@ Lines 5-7, characters 33-3:
 6 |   let[@zero_alloc assume] f x = x
 7 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S_strict_opt
        Values do not match:
          val f : 'a -> 'a [@@zero_alloc]
        is not included in
@@ -377,6 +384,7 @@ Lines 1-3, characters 30-3:
 2 |   let[@zero_alloc opt] f x = x
 3 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S_strict_opt
        Values do not match:
          val f : 'a -> 'a [@@zero_alloc opt]
        is not included in
@@ -394,6 +402,7 @@ Lines 1-3, characters 37-3:
 2 |   let[@zero_alloc assume never_returns_normally] f x = x
 3 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S_strict_opt
        Values do not match:
          val f : 'a -> 'a [@@zero_alloc]
        is not included in
@@ -513,6 +522,7 @@ Lines 17-19, characters 46-3:
 18 |   let[@zero_alloc] f x = fun y -> x + y
 19 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S_arity_int_int
        Values do not match:
          val f : int -> int -> int [@@zero_alloc arity 1]
        is not included in
@@ -558,6 +568,10 @@ Lines 1-3, characters 59-3:
 2 |   let[@zero_alloc] f x = fun y -> x + y
 3 | end
 Error: Signature mismatch:
+       Modules do not match:
+         this module
+       is not included in
+         S_alias_explicit_arity_2
        Values do not match:
          val f : int -> int -> int [@@zero_alloc arity 1]
        is not included in
@@ -583,6 +597,10 @@ Lines 5-7, characters 59-3:
 6 |   let[@zero_alloc] f x y = x + y
 7 | end
 Error: Signature mismatch:
+       Modules do not match:
+         this module
+       is not included in
+         S_alias_explicit_arity_1
        Values do not match:
          val f : int -> int -> int [@@zero_alloc]
        is not included in
@@ -636,6 +654,7 @@ Lines 18-21, characters 32-3:
 20 |   let[@zero_alloc] f x y = x + y
 21 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S_subst
        Values do not match:
          val f : int -> int -> int [@@zero_alloc]
        is not included in
@@ -676,6 +695,7 @@ Lines 13-16, characters 41-3:
 15 |     if x = y+1 then (z,z) else (z,0)
 16 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S_fun_in_fun
        Values do not match:
          val f : int -> int -> int -> int * int [@@zero_alloc]
        is not included in
@@ -817,6 +837,7 @@ Lines 11-13, characters 37-3:
 12 |   let[@zero_alloc opt] f x = x + 3
 13 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S_base_mto
        Values do not match:
          val f : int -> int [@@zero_alloc opt]
        is not included in
@@ -848,6 +869,7 @@ Lines 11-13, characters 41-3:
 12 |   let[@zero_alloc] f x = x + 3
 13 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S_strict_mto
        Values do not match:
          val f : int -> int [@@zero_alloc]
        is not included in
@@ -1508,6 +1530,7 @@ Line 1, characters 31-32:
 1 | module F (X : S_all_opt) : S = X
                                    ^
 Error: Signature mismatch:
+       Modules do not match: X is not included in S
        Values do not match:
          val f : int -> int [@@zero_alloc opt]
        is not included in
@@ -1576,6 +1599,7 @@ Line 14, characters 39-40:
 14 | module F (X : S_all_ignored) : S_all = X
                                             ^
 Error: Signature mismatch:
+       Modules do not match: X is not included in S_all
        Values do not match:
          val f_warn_one_arg : int -> int
        is not included in

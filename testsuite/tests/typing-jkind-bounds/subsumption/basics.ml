@@ -432,6 +432,7 @@ Lines 7-11, characters 15-3:
 10 |   type 'a t = 'a t2 t1 * unit t2
 11 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S
        Type declarations do not match:
          type 'a t = 'a t2 t1 * unit t2
        is not included in
@@ -470,6 +471,7 @@ Lines 7-11, characters 15-3:
 10 |   type 'a t = 'a t2 t1 * unit t1
 11 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S
        Type declarations do not match:
          type 'a t = 'a t2 t1 * unit t1
        is not included in
@@ -503,6 +505,7 @@ Lines 7-11, characters 15-3:
 10 |   type 'a t = 'a t2 t1
 11 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S
        Type declarations do not match:
          type 'a t = 'a t2 t1
        is not included in
@@ -542,6 +545,7 @@ Lines 7-11, characters 15-3:
 10 |   type 'a tulip = Node of ('a list) tulip list
 11 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S
        Type declarations do not match:
          type 'a rose = Leaf of 'a | Node of ('a * 'a) rose
        is not included in

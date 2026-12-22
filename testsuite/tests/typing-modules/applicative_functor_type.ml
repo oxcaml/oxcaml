@@ -39,12 +39,12 @@ type t = F(M).t
 Line 1, characters 9-13:
 1 | type t = F(M).t
              ^^^^
-Error: Signature mismatch:
-       Values do not match:
-         val equal : 'a -> 'a -> bool
-       is not included in
-         val equal : unit
-       The type "'a -> 'a -> bool" is not compatible with the type "unit"
+Error: Modules do not match: M is not included in the expected module type
+     Values do not match:
+       val equal : 'a -> 'a -> bool
+     is not included in
+       val equal : unit
+     The type "'a -> 'a -> bool" is not compatible with the type "unit"
 |} ]
 
 

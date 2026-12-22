@@ -27,6 +27,7 @@ Lines 9-13, characters 15-3:
 12 |   end
 13 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S
        In module "B":
        Modules do not match:
          sig
@@ -60,6 +61,7 @@ Lines 1-7, characters 15-3:
 6 |   end
 7 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S
        In module "B":
        Modules do not match:
          sig
@@ -100,7 +102,8 @@ Lines 3-9, characters 23-3:
 8 |   end
 9 | end
 Error: Signature mismatch:
-       ...
+       Modules do not match: this module is not included in F
+       Modules do not match: the result of the functor is not included in S
        In module "B":
        Modules do not match:
          sig
@@ -150,6 +153,7 @@ Lines 11-17, characters 15-3:
 16 |   end
 17 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S
        Module type declarations do not match:
          module type B =
            sig
@@ -195,7 +199,8 @@ Lines 1-9, characters 15-3:
 8 |   end
 9 | end
 Error: Signature mismatch:
-       ...
+       Modules do not match: this module is not included in S
+       The module type "B" does not match its expected declaration
        At position "module type B = sig module C : <here> end"
        Modules do not match:
          sig

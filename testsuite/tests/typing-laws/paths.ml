@@ -152,6 +152,7 @@ Line 10, characters 32-39:
 10 | module Not_own_checked : Idem = Not_own
                                      ^^^^^^^
 Error: Signature mismatch:
+       Modules do not match: Not_own is not included in Idem
        Laws do not match:
          law_? idem (x : int) : (Other.f (Other.f x)) = (Other.f x)
        is not included in

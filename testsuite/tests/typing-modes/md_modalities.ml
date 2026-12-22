@@ -134,6 +134,7 @@ Lines 1-3, characters 15-3:
 2 |   module M' = M
 3 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in S
        In module "M'":
        Values do not match:
          val foo : 'a -> 'a (* in a structure at nonportable *)

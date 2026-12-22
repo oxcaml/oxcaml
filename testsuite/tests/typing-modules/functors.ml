@@ -146,7 +146,7 @@ Error: Signature mismatch:
        is not included in
          (X : sig end) -> ...
        Module types do not match:
-         $S1
+         $S1 = sig type t end
        does not include
          sig end
        The type "t" is required but not provided
@@ -159,8 +159,8 @@ module F : functor (X : sig type t end) -> sig end
 Line 2, characters 11-31:
 2 | module M = F(struct type x end)
                ^^^^^^^^^^^^^^^^^^^^
-Error: Signature mismatch:
-       The type "t" is required but not provided
+Error: Modules do not match: sig type x end is not included in sig type t end
+     The type "t" is required but not provided
 |}]
 
 module F(X:sig type x end)(Y:sig type y end)(Z:sig type z end) = struct
@@ -329,9 +329,9 @@ Error: This application of the functor "F" is ill-typed.
        1. Module $S1 matches the expected module type
        2. Module $S2 matches the expected module type
        3. Modules do not match:
-            $S3
+            $S3 : sig type yy = K.y end
           is not included in
-            $T3
+            $T3 = sig type y = A.y end
           The type "y" is required but not provided
 |}]
 
@@ -669,9 +669,9 @@ Error: Signature mismatch:
             (A : $T1) (B : $T2) -> ...
           1. Module types $S1 and $T1 match
           2. Module types do not match:
-               $S2
+               $S2 = sig type yb end
              does not include
-               $T2
+               $T2 = sig type ybb end
              The type "yb" is required but not provided
        3. Module types do not match:
             $S3 =
@@ -785,9 +785,9 @@ Error: Signature mismatch:
           is not included in
             (A : $T1) (B : $T2) -> ...
           1. Module types do not match:
-               $S1
+               $S1 = sig type xa end
              does not include
-               $T1
+               $T1 = sig type xaa end
              The type "xa" is required but not provided
           2. Module types $S2 and $T2 match
        2. Module types do not match:
@@ -855,9 +855,9 @@ Error: Signature mismatch:
          $T1 $T2 $T3 $T4 -> ...
        1. Module types $S1 and $T1 match
        2. Module types do not match:
-            $S2
+            $S2 = sig type y' end
           does not include
-            $T2
+            $T2 = sig type y end
           The type "y'" is required but not provided
        3. An argument appears to be missing with module type
               $T3 = sig type z end
@@ -979,9 +979,25 @@ Error: Signature mismatch:
          (X : $T1) (Y : $T2) (Z : $T3) (Z : $T4) (W : $T5) (S : $T6)
          (R : $T7) -> ...
        1. Module types do not match:
-            $S1
+            $S1 =
+            sig
+              type when_
+              type shall
+              type we
+              type tree
+              type meet
+              type again
+            end
           does not include
-            $T1
+            $T1 =
+            sig
+              type when_
+              type shall
+              type we
+              type three
+              type meet
+              type again
+            end
           The type "tree" is required but not provided
        2. Module types do not match:
             $S2 =
@@ -1299,7 +1315,7 @@ Error: Signature mismatch:
        is not included in
          (sig end) (X : $T2) X.T X.T -> ...
        1. Module types do not match:
-            $S1
+            $S1 = sig type wrong end
           does not include
             sig end
           The type "wrong" is required but not provided
@@ -1338,9 +1354,9 @@ Error: This application of the functor "F" is ill-typed.
          (X : ...) (Y : $T2) (Z : $T3) -> ...
        1. Module X matches the expected module type
        2. Modules do not match:
-            $S2
+            $S2 : sig type t = int end
           is not included in
-            $T2
+            $T2 = sig type t = Y of X/2.t end
           Type declarations do not match:
             type t = int
           is not included in
@@ -1525,8 +1541,8 @@ module F : functor (X : A) -> sig end
 Line 2, characters 11-40:
 2 | module R = F(struct end[@warning "-73"]);;
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Signature mismatch:
-       The type "a" is required but not provided
+Error: Modules do not match: the argument is not included in A
+     The type "a" is required but not provided
 |}]
 
 module F()(X:empty)()(Y:A) = struct end
@@ -1606,9 +1622,9 @@ Error: This application of the functor "F" is ill-typed.
        do not match these parameters:
          (A : $T1) (B : $T2) -> ...
        1. Modules do not match:
-            $S1
+            $S1 : sig type t = unit end
           is not included in
-            $T1
+            $T1 = sig type 'a t end
           Type declarations do not match:
             type t = unit
           is not included in
@@ -1646,7 +1662,7 @@ Error: This application of the functor "G" is ill-typed.
        1. Modules do not match:
             (struct end)
           is not included in
-            $T1
+            $T1 = sig type 'a t = 'a * 'a end
           The type "t" is required but not provided
        2. Module $S2 matches the expected module type
 |}]
@@ -1759,9 +1775,9 @@ Error: This application of the functor "H" is ill-typed.
        do not match these parameters:
          (X : $T1) (Y : $T2) -> ...
        1. Modules do not match:
-            $S1
+            $S1 : sig type t type 'a s = 'a end
           is not included in
-            $T1
+            $T1 = sig type 'a t type 'a s end
           Type declarations do not match: type t is not included in type 'a t
           They have different arities.
        2. Modules do not match:
@@ -1800,9 +1816,9 @@ Error: Signature mismatch:
        is not included in
          (X : $T1) (Y : $T2) -> ...
        1. Module types do not match:
-            $S1
+            $S1 = sig type 'a t = 'a list end
           does not include
-            $T1
+            $T1 = sig type 'a t = 'a * 'a end
           Type declarations do not match:
             type 'a t = 'a * 'a
           is not included in
@@ -1842,6 +1858,10 @@ Error: The functor application "Set.Make(Set)(A)" is ill-typed.
          (Ord : Set.OrderedType) -> ...
        1. Modules do not match:
             Set
+          is not included in
+            Set.OrderedType
+          Modules do not match:
+            this module
           is not included in
             Set.OrderedType
           The type "t" is required but not provided
@@ -1909,8 +1929,9 @@ module G : functor (X : empty) -> sig end
 Line 3, characters 11-19:
 3 | module A = F(Empty)
                ^^^^^^^^
-Error: Signature mismatch:
-       This module should not be a structure, a functor was expected.
+Error: Modules do not match: Empty is not included in
+       the expected module type
+     This module should not be a structure, a functor was expected.
 |}]
 
 module B = G(F_empty)
@@ -1975,11 +1996,15 @@ Error: Signature mismatch:
        is not included in
          (X : $T1) -> ...
        Module types do not match:
-         $S1
+         $S1 = sig val f : t val g : Inner.t val h : int end
        does not include
-         $T1
+         $T1 = sig val f : t/2 val g : Inner/2.t val h : float end
        Values do not match: val h : float is not included in val h : int
        The type "float" is not compatible with the type "int"
+Line 8, characters 2-8:
+  Definition of type "t/1"
+Line 9, characters 2-33:
+  Definition of module "Inner/1"
 |}]
 
 module M: sig

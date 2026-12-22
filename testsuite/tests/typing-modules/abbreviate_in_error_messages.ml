@@ -32,10 +32,10 @@ end
 Line 24, characters 37-41:
 24 |   module G(F:F)(X:functor() -> S1) = F(X)
                                           ^^^^
-Error: Signature mismatch:
-       This module should not be a functor, a structure was expected.
-       Moreover, the type of the functor body is incompatible with the
-       expected module type.
+Error: Modules do not match: X is not included in the expected module type
+     This module should not be a functor, a structure was expected.
+     Moreover, the type of the functor body is incompatible with the expected
+     module type.
 |}]
 
 module Depth = struct

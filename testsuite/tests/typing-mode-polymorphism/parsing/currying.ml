@@ -153,6 +153,7 @@ Lines 1-5, characters 41-3:
 4 |   let f g = use_global (g 1)
 5 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in Inner_local
        Values do not match:
          val f : (int @ 'm -> 'a @ [< global]) @ 'n -> unit @ [> dynamic]
        is not included in
@@ -193,6 +194,7 @@ Lines 1-5, characters 51-3:
 4 |   let f g = use_global (g 1)
 5 | end
 Error: Signature mismatch:
+       Modules do not match: this module is not included in Inner_local_poly
        Values do not match:
          val f : (int @ 'm -> 'a @ [< global]) @ 'n -> unit @ [> dynamic]
        is not included in
@@ -254,6 +256,10 @@ Lines 1-3, characters 57-3:
 2 |   let fst x _ = x
 3 | end
 Error: Signature mismatch:
+       Modules do not match:
+         this module
+       is not included in
+         Explicit_curry_many
        Values do not match:
          val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
        is not included in
@@ -286,6 +292,10 @@ Lines 1-3, characters 63-3:
 2 |   let fst x _ = x
 3 | end
 Error: Signature mismatch:
+       Modules do not match:
+         this module
+       is not included in
+         Explicit_curry_aliased
        Values do not match:
          val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
        is not included in
@@ -321,6 +331,10 @@ Lines 1-3, characters 65-3:
 2 |   let fst x _ = x
 3 | end
 Error: Signature mismatch:
+       Modules do not match:
+         this module
+       is not included in
+         Explicit_curry_many_arg
        Values do not match:
          val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
        is not included in
@@ -374,6 +388,10 @@ Lines 1-3, characters 61-3:
 2 |   let fst x _ = x
 3 | end
 Error: Signature mismatch:
+       Modules do not match:
+         this module
+       is not included in
+         Explicit_curry_global
        Values do not match:
          val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
        is not included in
@@ -403,6 +421,10 @@ Lines 1-3, characters 66-3:
 2 |   let fst x _ = x
 3 | end
 Error: Signature mismatch:
+       Modules do not match:
+         this module
+       is not included in
+         Explicit_curry_global_arg
        Values do not match:
          val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
        is not included in
@@ -434,6 +456,10 @@ Lines 1-3, characters 55-3:
 2 |   let fst x _ = x
 3 | end
 Error: Signature mismatch:
+       Modules do not match:
+         this module
+       is not included in
+         Explicit_curry_var
        Values do not match:
          val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
        is not included in
@@ -465,6 +491,10 @@ Lines 1-3, characters 59-3:
 2 |   let fst x _ = x
 3 | end
 Error: Signature mismatch:
+       Modules do not match:
+         this module
+       is not included in
+         Explicit_curry_bound
        Values do not match:
          val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
        is not included in

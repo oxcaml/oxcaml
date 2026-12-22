@@ -261,6 +261,7 @@ Line 9, characters 12-13:
 9 | module _ = (M : S)
                 ^
 Error: Signature mismatch:
+       Modules do not match: M is not included in S
        Type declarations do not match:
          type t = M.t = { mutable x : int; }
        is not included in

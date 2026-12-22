@@ -658,6 +658,7 @@ Line 7, characters 31-32:
 7 | let f (module M : S) = (module M : S2)
                                    ^
 Error: Signature mismatch:
+       Modules do not match: M is not included in S2
        Signatures containing unrepresentable items cannot be
        coerced to other module types.
        "x" is not representable.

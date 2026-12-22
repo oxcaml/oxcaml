@@ -2,6 +2,7 @@ File "pr10693_bad.ml", line 27, characters 26-27:
 27 | module Bad (A : S') : S = A
                                ^
 Error: Signature mismatch:
+       Modules do not match: A is not included in S
        In module M:
        Modules do not match:
          Dep -> S
@@ -11,6 +12,8 @@ Error: Signature mismatch:
              val x : X.t option
              module M : functor (Y : Dep) -> sig val x : X.t option end
            end
+       In module M:
+       Modules do not match: S is not included in the expected module type
        In module M.M:
        Modules do not match:
          functor (X : Dep) ->

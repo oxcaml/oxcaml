@@ -46,6 +46,7 @@ Line 8, characters 21-51:
 8 | module A: expected = struct module type x = c12 end
                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
+       Modules do not match: this module is not included in expected
        Module type declarations do not match:
          module type x = c12
        does not match
@@ -63,6 +64,7 @@ Line 1, characters 21-52:
 1 | module B: expected = struct module type x = c123 end
                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
+       Modules do not match: this module is not included in expected
        Module type declarations do not match:
          module type x = c123
        does not match

@@ -584,6 +584,10 @@ Line 1, characters 40-41:
 1 | module F (M : SigWithNonmodalModule) = (M : SigWithModalModule)
                                             ^
 Error: Signature mismatch:
+       Modules do not match:
+         M @ nonportable
+       is not included in
+         SigWithModalModule @ nonportable
        In module "M":
        Values do not match:
          val f : unit -> unit (* in a structure at nonportable *)

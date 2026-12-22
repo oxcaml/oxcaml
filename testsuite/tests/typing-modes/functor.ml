@@ -54,6 +54,10 @@ Lines 1-3, characters 34-3:
 2 |     let g = M.f
 3 | end
 Error: Signature mismatch:
+       Modules do not match:
+         this module @ nonportable
+       is not included in
+         T @ portable
        Values do not match:
          val g : unit -> unit (* in a structure at nonportable *)
        is not included in
@@ -754,6 +758,7 @@ Line 1, characters 36-37:
 1 | module F (M : Portable_Portable) = (M : Nonportable_Portable)
                                         ^
 Error: Signature mismatch:
+       Modules do not match: M is not included in Nonportable_Portable
        In module "F":
        Modules do not match:
          (M : S @ portable) -> ...
@@ -777,11 +782,17 @@ Line 1, characters 39-40:
 1 | module F (M : Portable_Nonportable) = (M : Portable_Portable)
                                            ^
 Error: Signature mismatch:
+       Modules do not match: M is not included in Portable_Portable
        In module "F":
        Modules do not match:
          functor (M : S @ portable) -> sig val g : unit -> unit end
        is not included in
          functor (M : S @ portable) -> T @ portable
+       In module "F":
+       Modules do not match:
+         M/1.F(M/2) @ nonportable
+       is not included in
+         T @ portable
        In module "F":
        Values do not match:
          val g : unit -> unit (* in a structure at nonportable *)
@@ -789,6 +800,8 @@ Error: Signature mismatch:
          val g : unit -> unit (* in a structure at portable *)
        The first is "nonportable"
        but the second is "portable".
+Line 1, characters 10-11:
+  Definition of module "M/1"
 |}]
 
 module F (M : Portable_Portable) = (M : Portable_Nonportable)
@@ -839,6 +852,10 @@ Error: Signature mismatch:
          functor (Arg : S) -> sig val f : unit -> unit end
        is not included in
          S -> S @ shareable
+       Modules do not match:
+         M(Arg) @ nonportable
+       is not included in
+         S @ shareable
        Values do not match:
          val f : unit -> unit (* in a structure at nonportable *)
        is not included in
@@ -892,6 +909,10 @@ Error: Signature mismatch:
          functor (Arg : S) -> sig val t : int * int ref end @ immutable
        is not included in
          S -> T
+       Modules do not match:
+         M(Arg) @ immutable
+       is not included in
+         T @ read_write
        Values do not match:
          val t : int * int ref (* in a structure at immutable *)
        is not included in
@@ -966,6 +987,10 @@ Error: Signature mismatch:
          functor (X : S) -> sig val f : unit -> unit end
        is not included in
          S -> S @ portable
+       Modules do not match:
+         the result of the functor @ nonportable
+       is not included in
+         S @ portable
        Values do not match:
          val f : unit -> unit (* in a structure at nonportable *)
        is not included in
@@ -1161,6 +1186,10 @@ Line 1, characters 40-41:
 1 | module F (M : SigWithFunctorNoModal) = (M : SigWithModalFunctor3)
                                             ^
 Error: Signature mismatch:
+       Modules do not match:
+         M @ nonportable
+       is not included in
+         SigWithModalFunctor3 @ nonportable
        In module "F":
        Got "nonportable"
        but expected "portable".

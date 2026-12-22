@@ -41,9 +41,9 @@ Error: Modules do not match:
        is not included in
          (X : $T1) -> ...
        Module types do not match:
-         $S1
+         $S1 = sig type y end
        does not include
-         $T1
+         $T1 = sig type x end
        The type "y" is required but not provided
 |}]
 
@@ -55,7 +55,8 @@ and B : S = struct type t end;;
 [%%expect {|
 module type S = sig type 'a t end
 Line 1:
-Error: Type declarations do not match: type t is not included in type 'a t
+Error: Modules do not match: this module is not included in S
+       Type declarations do not match: type t is not included in type 'a t
        They have different arities.
 |}]
 
