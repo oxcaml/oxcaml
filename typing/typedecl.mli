@@ -117,8 +117,9 @@ val instance_record_representation:
     (Types.label_declaration * Types.type_expr) list ->
     'rep
 
-val mixed_block_element :
-    Env.t -> type_expr -> _ jkind -> mixed_block_element option
+(* Defaults sort variables; returns [None] if non-representable. *)
+val mixed_block_element_of_jkind :
+    Env.t -> _ jkind -> mixed_block_element option
 
 (* Does not default sorts or check whether the block can be constructed. *)
 val compute_block_shape :
