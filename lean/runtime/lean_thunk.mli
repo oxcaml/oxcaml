@@ -1,6 +1,3 @@
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
-    OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
-
 (******************************************************************************
  *                                   OxCaml                                   *
  *                                Jane Street                                 *
@@ -27,6 +24,9 @@
  * License for the specific language governing permissions and limitations    *
  * under the License.                                                         *
  ******************************************************************************)
+
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+    OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** Lean's thunks. The closure of a thunk is run by the domain that first claims
     the thunk, and is not run again once it has returned a value. Any other

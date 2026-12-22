@@ -1,6 +1,3 @@
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
-    OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
-
 (******************************************************************************
  *                                   OxCaml                                   *
  *                                Jane Street                                 *
@@ -27,6 +24,9 @@
  * License for the specific language governing permissions and limitations    *
  * under the License.                                                         *
  ******************************************************************************)
+
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+    OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (* The reasons why the mode crossing is sound are in the interface. *)
 type value : value mod portable contended = { value : Lean_value.t }

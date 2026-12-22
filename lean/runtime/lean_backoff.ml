@@ -1,6 +1,3 @@
-(*= OxCaml-Written-By: ai:fable-5.2
-    OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
-
 (******************************************************************************
  *                                   OxCaml                                   *
  *                                Jane Street                                 *
@@ -27,6 +24,9 @@
  * License for the specific language governing permissions and limitations    *
  * under the License.                                                         *
  ******************************************************************************)
+
+(*= OxCaml-Written-By: ai:fable-5.2
+    OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 external monotonic_nanos : unit -> (int64[@unboxed]) @@ portable
   = "lean_monotonic_nanos_bytecode" "lean_monotonic_nanos"

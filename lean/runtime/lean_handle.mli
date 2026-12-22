@@ -1,6 +1,3 @@
-(*= OxCaml-Written-By: ai:fable-5.2
-    OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
-
 (******************************************************************************
  *                                   OxCaml                                   *
  *                                Jane Street                                 *
@@ -27,6 +24,9 @@
  * License for the specific language governing permissions and limitations    *
  * under the License.                                                         *
  ******************************************************************************)
+
+(*= OxCaml-Written-By: ai:fable-5.2
+    OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** Lean's handles ([IO.FS.Handle]), and the descriptors that the runtime keeps
     open for them. Lean closes a handle as soon as it is unreachable. This

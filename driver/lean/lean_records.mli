@@ -1,6 +1,3 @@
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
-    OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
-
 (******************************************************************************
  *                                  OxCaml                                    *
  *                                Jane Street                                 *
@@ -28,6 +25,9 @@
  * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
+
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+    OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** The files that the driver reads and writes besides those of OxCaml: the
     versions recorded in a Lean directory or library, the files that the

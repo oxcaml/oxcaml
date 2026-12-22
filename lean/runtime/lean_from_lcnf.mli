@@ -1,6 +1,3 @@
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
-    OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
-
 (******************************************************************************
  *                                  OxCaml                                    *
  *                                Jane Street                                 *
@@ -28,6 +25,9 @@
  * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
+
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+    OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** Every unit that ocamlopt compiles from an LCNF file imports this interface,
     and no other unit needs to. The digest of this interface tells the link

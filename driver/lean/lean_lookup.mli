@@ -1,6 +1,3 @@
-(*= OxCaml-Written-By: ai:fable-5.2
-    OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
-
 (******************************************************************************
  *                                  OxCaml                                    *
  *                                Jane Street                                 *
@@ -28,6 +25,9 @@
  * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
+
+(*= OxCaml-Written-By: ai:fable-5.2
+    OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** The lookups in the typing environment that the translation of an LCNF file
     to Flambda 2 needs. The translator is part of the middle end, which does not

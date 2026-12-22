@@ -1,6 +1,3 @@
-(*= OxCaml-Written-By: ai:fable-5.2
-    OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
-
 (******************************************************************************
  *                                   OxCaml                                   *
  *                                Jane Street                                 *
@@ -27,6 +24,9 @@
  * License for the specific language governing permissions and limitations    *
  * under the License.                                                         *
  ******************************************************************************)
+
+(*= OxCaml-Written-By: ai:fable-5.2
+    OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** The kinds and the layout of the blocks that a Lean value can reach, for the
     traversals of [Lean_copy] and [Lean_share_common]. *)

@@ -1,6 +1,3 @@
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
-    OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
-
 (******************************************************************************
  *                                  OxCaml                                    *
  *                                Jane Street                                 *
@@ -28,6 +25,9 @@
  * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
+
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+    OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (* Lean scalar arrays: [ByteArray] and [FloatArray]. They are persistent vectors
    (see [lean_vector.ml]) whose leaves are, respectively, byte sequences of up
