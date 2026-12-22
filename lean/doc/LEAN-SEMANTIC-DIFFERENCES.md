@@ -623,20 +623,22 @@ The result of each of these is undefined, as with
   bytes as they are. `String.length` counts the bytes that do not have
   the form of a continuation byte.
 - **OxCaml exceptions and effects.** Lean has neither. Lean code does not
-  catch an exception that an OxCaml function raises, or that OxCaml
-  raises when Lean code runs out of stack or memory: `try`, `catch` and
-  `finally` in Lean code concern the errors of `IO`, and do not run. See
-  "Exceptions" in `LEAN-USER-GUIDE.md` for the state that the runtime
-  restores. A stack overflow in a task or under `Lean_program.run`, and
-  running out of memory in a task, end the program as in Lean.
+  catch an exception: `try`, `catch` and `finally` in Lean code concern
+  the errors of `IO`. An exception of an action of an OxCaml client, or
+  one that reaches the function of a task, ends the program. An exception
+  of a pure function of the client passes through the Lean code, and no
+  `finally` runs. See "Exceptions" in `LEAN-USER-GUIDE.md`. A stack
+  overflow in a task or under `Lean_program.run`, and running out of
+  memory in a task or in an action of the client, end the program as in
+  Lean.
 
 ## `Runtime.deepCopy`
 
 - A mutable value of an OxCaml client (a reference, `bytes`, an array),
   also one that an OxCaml closure captured, is copied with its current
   contents. It is not rejected as a Lean `IO.Ref` is.
-- A task that ended with an exception is rejected as unfinished, and an
-  OxCaml custom block other than a boxed number as an external object.
+- An OxCaml custom block other than a boxed number is rejected as an
+  external object.
 - A value with one field that contains an unfinished task is rejected
   with the error message for promises.
 - For a closure that captured several values that cannot be copied, the

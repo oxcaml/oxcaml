@@ -10,26 +10,28 @@ A Lean type has an OxCaml type that a client can build only where every
 value that the client can build is a value of the Lean type. Any other
 type is abstract, private or `Lean_value.t`, and a declaration that takes
 a proof is not exported. A client names a conversion to pass a value that
-has no OxCaml type (`Lean_value.unchecked`) or a pure function
-(`Lean_value.unchecked_pure`). "Using Lean definitions from OxCaml" in
-`LEAN-USER-GUIDE.md` states the rule, which is conservative on purpose.
+has no OxCaml type (`Lean_value.unchecked`), a pure function
+(`Lean_value.unchecked_pure`) or an action (`Lean_value.actionN`).
+"Using Lean definitions from OxCaml" in `LEAN-USER-GUIDE.md` states the
+rule, which is conservative on purpose.
 Its cost, over the 2,689 interfaces of `Init`, `Std` and `Lean`:
 
 | | Without the rule | With the rule |
 |---|---|---|
-| Types that a client can build | 2,902 | 1,282 |
-| Private types | none | 512 |
+| Types that a client can build | 2,902 | 1,281 |
+| Private types | none | 513 |
 | Abstract types | 62 | 949 |
-| Exported values | 29,237 | 26,381 |
+| Exported values | 29,237 | 26,380 |
 | Values that mention `Lean_value.t` or `Lean_value.unchecked` | 4,921 | 7,659 |
 | Values that take a `Lean_value.unchecked` | none | 6,870 |
-| Values that take a `Lean_value.unchecked_pure` | none | 4,071 |
+| Values that take a `Lean_value.unchecked_pure` | none | 3,225 |
+| Values that take a `Lean_value.actionN` | none | 946 |
 
-The rule that a function that returns an action is a pure function (see
-"Actions" in the guide) raises the number of values that take a
-`Lean_value.unchecked_pure` from 3,232 to 4,071, and the number of private
-types from 475 to 512, among them `IO.FS.Stream`. Most of these are in
-`Lean`, whose monads are such functions.
+The 946 values that take an action, or a function that returns one (see
+"Actions" in the guide), are in 231 interfaces, most of them in `Lean`,
+whose monads are such functions. No such function has more than 15
+parameters before the token. 38 types are private only because a field
+contains such a function, among them `IO.FS.Stream`.
 
 The rule is most visible in `Std.Time`. A fixed-length offset such as
 `Day.Offset` is `Std.Time.Internal.UnitVal r` for a rational number `r`,
@@ -37,8 +39,11 @@ so it is `Lean_value.t`, and `DateTime.addDays` takes one as a
 `Lean_value.unchecked`. Typing such functions needs an abstract type with
 an argument for each value of `r`.
 
-**Not checked:** the obligations of the two conversions, and the rest of
-"What OxCaml code must not do" in the same section of the guide.
+**Not checked:** the obligations of `Lean_value.unchecked` and
+`Lean_value.unchecked_pure`, which include that a pure function does not
+raise, and the rest of "What OxCaml code must not do" in the same section
+of the guide. No proof shows that every function reaches Lean code
+through a conversion.
 
 **Lean types that are still one OxCaml type.** A client can pass a value
 of an abstract type applied to one of them where Lean code expects it
@@ -57,14 +62,6 @@ function for universe 1, makes the program take a closure for a
 constructor: it gives a wrong answer, or stops with "Invalid code". No
 program is known to go wrong by the second. Neither has been shown to be
 harmless otherwise, and the list is not known to be complete.
-
-The parameters that are types or families are also one type,
-`Lean_value.erased`, as are the functions that take them (`Type → Nat`
-and `(Type → Type) → Nat`). Compiled code only passes such a parameter on
-or applies it, and the value `Lean_value.erased` can be applied. A
-function of the token of `IO` that is not an action and an action are one
-type where Lean code supplies them: a client can pass the first for the
-second (see "Other states" in the guide).
 
 **Refinements** that would restore part of the interface, each of which
 needs an argument for its soundness:
@@ -253,15 +250,6 @@ that is documented and not prevented.
   `put` in a loop take 8.9 ns in place of 4.4 ns. The locks of `Std.Sync`
   use it too, and it stays raised in a task whose lock another task
   unlocks. The fix of D7 removes the need for the count.
-- **An exception from an action that OxCaml code supplies** passes through
-  the calling Lean code, whose `finally` and `catch` do not run. The guide
-  states this as an obligation of the client ("What OxCaml code must not
-  do"). The alternative is a type for such an action, with a conversion
-  that returns the exception as a Lean error. Only `IO` has an error that
-  can carry it: for `BaseIO` and `EIO ε` the program would stop with a
-  message. About 900 values of `Init`, `Std` and `Lean` would change:
-  those to which OxCaml code supplies an action, as a parameter or as the
-  result of a function.
 - **Proofs and values that unsafe code forges.** A module of the program
   is rejected if it depends on a proof that is not genuine, so a
   hypothesis is trusted at a cast. That rule does not examine unsafe code,
@@ -355,10 +343,22 @@ is `lean/tools/LcnfExport`.
 - **A host OxCaml program can be left waiting at its end**, when it
   catches an exception that escaped from `Lean_program.run`, or when one
   of its `at_exit` functions waits for a task that ends the process.
-- **An asynchronous exception in a host OxCaml program** that is raised
-  while a domain waits for a task leaves the scheduler inconsistent. The
-  end of the program may then not wait for the tasks, or may wait
-  indefinitely.
+- **`OCAMLRUNPARAM=c`** makes OxCaml's runtime run the functions
+  registered with `at_exit` at every exit, also when an action that
+  OxCaml code supplied raises. A function that uses a reference or a lock
+  of the abandoned Lean code then waits indefinitely.
+- **An asynchronous exception in a host OxCaml program** passes through
+  Lean code, which the conversions of `Lean_value` do not prevent. An
+  effect whose handler never resumes a function passed to Lean code
+  abandons the Lean code in the same way. An asynchronous exception that
+  is raised while a domain waits for a task also leaves the scheduler
+  inconsistent. The end of the program may then not wait for the tasks,
+  or may wait indefinitely.
+- **The exceptions that the runtime itself raises into Lean code are not
+  audited**: the `Failure` of a primitive stubbed with
+  `-lean-stub-missing-externs`, and `Out_of_memory` in a primitive. In a
+  task such an exception ends the program. On the main domain it passes
+  through the Lean code to the client.
 - **`IO.Process.output` and `IO.Process.run` with an input are slow** in a
   program whose entry point is OxCaml code that calls
   `Lean_program.start`, by seconds where the heap is large. Linking with

@@ -119,7 +119,8 @@ The generated interface (`_lean/Foo.mli`) gives the OxCaml name and type
 of each exported declaration. Lean values are OxCaml values, managed by
 OxCaml's garbage collector: a Lean list is an OxCaml list. OxCaml code
 builds Lean data with the constructors of an interface, matches on it,
-and passes closures where Lean code expects functions.
+and passes functions where Lean code expects them, through a conversion
+of `Lean_value`.
 
 ### Types
 
@@ -140,7 +141,7 @@ and passes closures where Lean code expects functions.
 | `Int64`, `ISize` | records with one field, of type `int64` and `nativeint` |
 | `UInt8`, `UInt16`, `UInt32`, `Int8`, `Int16`, `Int32` | `Lean_types.Uint8.t`, `Lean_types.Uint16.t`, `Lean_types.Uint32.t`, `Lean_types.Int8.t`, `Lean_types.Int16.t`, `Lean_types.Int32.t` |
 | `Char` | `Lean_types.Char.t`, which is `Uchar.t` |
-| `IO α` | `Lean_value.token -> ('a, io_error) result` |
+| `IO α` | `Lean_value.token -> ('a, io_error) result` from Lean code, `(Lean_value.token -> ('a, io_error) result) Lean_value.action0` from OxCaml code |
 | a function `α → β` | `'a -> 'b` from Lean code, `('a -> 'b) Lean_value.unchecked_pure` from OxCaml code |
 | `Fin n`, `Vector α n`, `{ x // p x }`, `Std.HashMap α β` | `Lean_value.t` from Lean code, `Lean_value.unchecked` from OxCaml code |
 | `IO.Ref α` | `(Lean_types.Real_world.t, 'a) Init__System__ST.st_ref` |
@@ -180,9 +181,9 @@ structures of a `UInt64` and of a `USize`: the `Int64` -1 is
 The structure is abstract if it has a field or a constructor that makes a
 type abstract, or if the field does not determine its type parameters
 (see "What OxCaml code may build"). Otherwise, where the type of the
-field contains the type of a pure function or `Lean_value.t` for the
-arguments given, a value of the structure has the type of the field: an
-argument `[BEq α]` is `('a -> 'a -> bool) Lean_value.unchecked_pure`.
+field contains a function type or `Lean_value.t` for the arguments
+given, a value of the structure has the type of the field: an argument
+`[BEq α]` is `('a -> 'a -> bool) Lean_value.unchecked_pure`.
 
 ### What OxCaml code may build
 
@@ -213,12 +214,10 @@ every value that it can build is a value of the Lean type.
   `Float32`, a `UInt64`, a `USize`, or a structure of one of them that
   OxCaml code may build from its field (`Int64`,
   `structure Meters where v : Float`). A type with a field whose type
-  contains the type of a pure function is private too. A function that
-  returns an action is a pure function (see "Actions"): the field
-  `write : ByteArray → IO Unit` makes `IO.FS.Stream` private, and a field
-  `flush : IO Unit` alone would not. OxCaml code reads the fields of a
-  private type and matches on its constructors, and obtains its values
-  from Lean functions.
+  contains a function type is private too, whether the function is pure
+  or an action: `IO.FS.Stream` is private. OxCaml code reads the fields
+  of a private type and matches on its constructors, and obtains its
+  values from Lean functions.
 - **Not exported**: a declaration that takes a proof, as a hypothesis
   (`h : i < xs.size`) or as an instance of a class of propositions
   (`[LawfulBEq α]`). Call a Lean function that checks the condition
@@ -239,11 +238,11 @@ function that OxCaml code passes, it is the reverse. The parts of a
 tuple, a list, an option, an array, a thunk, a task and the result of an
 `IO` action are supplied as the whole is.
 
-Two kinds of value have a second type where OxCaml code supplies them.
-OxCaml code obtains it only by a conversion of `Lean_value`, which
-asserts a property that compiled Lean code relies on and nothing checks.
-If the assertion is false, the program can end with an internal panic or
-crash.
+Three kinds of value have a second type where OxCaml code supplies them.
+OxCaml code obtains it only by a conversion of `Lean_value`. The first
+two conversions assert a property that compiled Lean code relies on and
+nothing checks. If the assertion is false, the program can end with an
+internal panic, crash or wait indefinitely.
 
 - **A value whose Lean type has no OxCaml type** is passed as
   `Lean_value.unchecked v`. This asserts that `v` has the Lean type that
@@ -251,33 +250,41 @@ crash.
   `Fin 9`.
 - **A pure function** is passed as `Lean_value.unchecked_pure f`, also
   if Lean code supplied `f`. This asserts that `f` returns the same
-  result whenever it is applied to the same arguments, and has no effect
-  that the program observes.
+  result whenever it is applied to the same arguments, has no effect
+  that the program observes, and does not raise an exception. Code that
+  may raise is passed as an action, where the Lean type is one.
+- **An action**, or a function that returns one, is passed as
+  `Lean_value.actionN f` (see "Actions").
 
 #### Actions
 
 An action is a function that takes the token of the state of `IO` and
 returns `ST.Out` or `EST.Out` for that state, as `IO α`, `BaseIO α` and
-`EIO ε α` do: these are `Lean_value.token -> ...`. OxCaml code runs an
-action by applying it to the value `Lean_value.token`, and writes one as
-`fun _ -> ...`. An action may have effects, and is an OxCaml function in
-both directions. The token is not a `unit`, which is Lean's `Unit` only,
-so an action (`BaseIO String`) is rejected where Lean code expects a
-function of a `Unit` (`Unit → String`).
+`EIO ε α` do: these are `Lean_value.token -> ...`. An action may have
+effects. From Lean code it is an OxCaml function, which OxCaml code runs
+by applying it to the value `Lean_value.token`. The token is not a
+`unit`, which is Lean's `Unit` only, so an action (`BaseIO String`) is
+rejected where Lean code expects a function of a `Unit`
+(`Unit → String`).
 
-A function `f` that returns an action, such as `Nat → IO Unit`, is a pure
-function of the parameters before the token, and the action is its
-result: compiled Lean code may compute `f n` once and run the action
-twice, or compute it twice. `ReaderT ρ IO α`, and so `CoreM α` and
-`MetaM α`, are such functions. Where OxCaml code supplies one, the
-conversion asserts that applying it to the parameters before the token
-has no effect, and returns an action that behaves in the same way each
-time. It asserts nothing about the action. `fun n _ -> ...` meets the
-assertion, and `fun n -> incr calls; fun _ -> ...` does not. The OxCaml
-type shows the token of an action: `Unit → BaseIO Nat` is
-`(unit -> Lean_value.token -> Lean_types.Nat.t) Lean_value.unchecked_pure`.
-`Unit → Unit → Nat`, which must be pure as a whole, is
-`(unit -> unit -> Lean_types.Nat.t) Lean_value.unchecked_pure`.
+Where OxCaml code supplies an action, or a function that returns one,
+the type is `Lean_value.actionN`, where N is the number of the
+parameters before the token, from 0 to 15: `Nat → IO Unit` is a
+`Lean_value.action1`. A parameter of the type of the token that comes
+before the action is counted as the others are: with `Tok` for the type
+of the token, `Nat → Tok → BaseIO Nat` is a `Lean_value.action2`. The
+value of an action is converted separately: `BaseIO (BaseIO Nat)` is a
+`Lean_value.action0` of a function that returns a `Lean_value.action0`,
+which is not the type of `Unit → BaseIO Nat`. A function with more than
+15 parameters before the token is a `Lean_value.unchecked`.
+
+OxCaml code passes `Lean_value.actionN f`, also if Lean code supplied
+`f`. The conversion asserts nothing. It returns a function that calls
+`f` when the token arrives, and not before. Compiled Lean code may
+compute `f n` once and run the action twice, or compute it twice, and no
+code of `f` runs at that point: `fun n -> incr calls; fun _ -> ...`
+counts the runs of the action. If `f` raises, the program ends (see
+"Exceptions").
 
 `ST.Out σ α` and `EST.Out ε σ α` have the type of their value (for
 `EST.Out`, a `result` with the error `ε`) only as the result of a
@@ -292,12 +299,9 @@ An action of `ST` for every state (`∀ σ, ST σ α`), or of `ST σ` or
 function that takes the token of the state of `IO` and does not return
 `ST.Out` or `EST.Out` for that state is one too. Its token is a
 `Lean_value.token`, as that of an action is. From Lean code such a
-function therefore has the type of an action, and OxCaml code can pass it
-where Lean code expects an action, which then has no effect. Where OxCaml
-code supplies one after other parameters, it has a second conversion
-inside that of the whole function: for `Unit → Tok → Nat`, where `Tok`
-is the type of the token, the conversion of the whole function contains
-`unit -> (Lean_value.token -> Lean_types.Nat.t) Lean_value.unchecked_pure`.
+function therefore has the type of an action, and OxCaml code can pass
+it, through `Lean_value.action0`, where Lean code expects an action,
+which then has no effect.
 
 OxCaml code has the token of no state other than that of `IO`: any other
 token is a `Lean_value.t`. It therefore uses a reference of `IO` through
@@ -306,14 +310,16 @@ module exports, such as `def get (r : IO.Ref Nat) : BaseIO Nat := r.get`.
 
 #### Containers
 
-A declared type applied to a type of the two kinds (`IO.Ref (Fin 3)`,
-`Named (Nat → Nat)`) is `Lean_value.t` as a whole, unless it is a
+A declared type applied to a type that has no OxCaml type or to a
+function type (`IO.Ref (Fin 3)`, `Named (Nat → Nat)`,
+`IO.Ref (IO Unit)`) is `Lean_value.t` as a whole, unless it is a
 structure that has the type of its field (see "Structures with one
 field"). This holds also in the type of a field, and a field of type
 `Named (Nat → Nat)` makes its type private, not abstract. Pass such a
 value back with `Lean_value.unchecked`, and call a Lean function to read
 it. In a list, an array, a thunk or a task, convert each value: with
-`List.map Lean_value.unchecked l`, through `Lean_types.Array.to_list` and
+`List.map Lean_value.unchecked l` (`List.map Lean_value.action0 l` for a
+list of actions), through `Lean_types.Array.to_list` and
 `Lean_types.Array.of_list`, with `Init__Core.thunk_map`, and with
 `Init__Task.task_map_list` applied to a list of one task. The last two
 take the converting function as a `Lean_value.unchecked_pure`. A program
@@ -378,10 +384,10 @@ Lean code does not check for it.
 3. **A function that waits for itself.** A function passed to Lean code
    must not force the thunk that it computes, or wait for the task that
    runs it.
-4. **An exception that escapes from a function passed to Lean code**, as
-   an action or as a pure function, including the `Invalid_argument` of a
-   conversion of `Lean_types`. An action reports a failure by returning
-   one, as in
+4. **An exception that escapes from a pure function passed to Lean
+   code** (`Lean_value.unchecked_pure`), including the `Invalid_argument`
+   of a conversion of `Lean_types`. An action that raises ends the
+   program. An action reports a failure by returning one, as in
    `Error (Init__System__IOError.io_user_error "no such entry")`. See
    "Exceptions" below.
 5. **A call of Lean code from asynchronous code**: a signal handler, a
@@ -393,11 +399,11 @@ Lean code does not check for it.
 7. **An effect** outside the conditions of "Effects" below.
 8. **Continuing after an asynchronous exception** (`Stack_overflow`, or
    `Sys.Break` raised by a signal handler) has passed through Lean code.
-9. **A wait at exit for a Lean task that may call `IO.Process.exit` or
-   panic**, in a function registered with `at_exit`, or after the program
-   catches an exception that escaped from `Lean_program.run`. A Lean
-   task cannot terminate the process once the main domain has begun to
-   exit.
+9. **A wait at exit for a Lean task that may call `IO.Process.exit`,
+   panic or run an action that raises**, in a function registered with
+   `at_exit`, or after the program catches an exception that escaped
+   from `Lean_program.run`. A Lean task cannot terminate the process
+   once the main domain has begun to exit.
 10. **A value made by `Obj`, an `external` declaration or `Marshal`** at
     an abstract type of `Lean_types` or `Lean_value`, which the
     conversions of that type would not return. It has the effect of a
@@ -428,15 +434,40 @@ true, and a task runs in the domain that creates it, where it is created.
 
 #### Exceptions
 
-An exception that escapes from a function passed to Lean code passes
-through the Lean code to the OxCaml code that called it. No `finally` or
-`catch` of Lean code runs. A task that was running the Lean code ends with
-the exception, which is reported on standard error and raised again by
-every wait for the task. A thunk that was being forced runs again when it
-is next forced. Nothing else is restored. A lock of `Std.Sync` stays
-locked, and a redirected standard stream stays redirected in that thread. A
-reference that was being modified (`IO.Ref.modify`, `modifyGet`) stays
-taken: every later use of it waits, in any thread, domain or task.
+Compiled Lean code has no exception handlers, and the conversions do
+not catch an asynchronous exception (item 8 above).
+
+**An action.** The function that `Lean_value.actionN` returns ends the
+program if the action raises. The program prints one line on standard
+error,
+
+    Lean runtime: an OxCaml function called by Lean code raised Failure("boom")
+
+followed by the backtrace if one was recorded, and exits with status 2
+without waiting for its tasks. `Out_of_memory` ends the program with the
+message of Lean's internal panic instead.
+
+No code of the client runs at this stop: no handler around the call of
+the Lean function, no function registered with `at_exit` and no printer
+registered with `Printexc.register_printer`. The Lean code that ran the
+action is abandoned part of the way through, and code of the client
+could wait indefinitely for a reference or a lock of that Lean code.
+Output that the client has buffered is lost, except in standard output
+and standard error. If another domain has already begun to end the
+process, the domain of the action prints the line and then blocks until
+the process has ended.
+
+**A pure function.** `Lean_value.unchecked_pure` installs no handler: a
+pure function must not raise (item 4 above). If it does, the exception
+passes through the Lean code to the OxCaml code that called it. No
+`finally` or `catch` of Lean code runs. A thunk that was being forced
+runs again when it is next forced. Nothing else is restored. A lock of
+`Std.Sync` stays locked, and a redirected standard stream stays
+redirected in that thread. A reference that was being modified
+(`IO.Ref.modify`, `modifyGet`) stays taken: every later use of it waits,
+in any thread, domain or task. If the exception reaches the function of
+a task, the program ends as it does for an action, with a line that
+names the task.
 
 #### Effects
 
@@ -454,15 +485,15 @@ outside the Lean code, under these conditions:
   other uses of them wait.
 - An effect of a function passed with `Lean_value.unchecked_pure`, and
   the actions of the handler before it resumes, must not be observable by
-  the program. This does not apply to an action that such a function
-  returns.
+  the program. This does not apply to a function passed with
+  `Lean_value.actionN`.
 - The function that `modify` applies to the value of a reference, and a
   handler that it reaches, must not use that reference: the use would
   wait for the end of the `modify`.
 - A function or an action that Lean code runs in a task (`Task.spawn`,
   `Task.map`, `IO.asTask`) must handle its own effects. The handlers of
-  the caller are not on the stack of a task, which ends with
-  `Effect.Unhandled`.
+  the caller are not on the stack of a task: the function raises
+  `Effect.Unhandled`, which ends the program.
 
 #### The thread of a task
 
