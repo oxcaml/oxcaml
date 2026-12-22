@@ -38,8 +38,10 @@ wrongly. A program can only obtain such a value from a function that changes
 the type of a value and that Lean's compiler erases (see `castFns`). The
 check rejects a declaration that applies such a function to two types whose
 representations differ. It also rejects an application of `unsafeCast` to
-two types whose representations cannot be compared, and a cast by a proof
-between two such types if both are closed.
+two types whose representations cannot be compared. A cast by a proof of
+equality between two such types is rejected only if the proof depends on
+`sorry` or on an axiom other than Lean's three standard axioms: any other
+proof shows that the two types are equal.
 
 LEAN-SEMANTIC-DIFFERENCES.md defines "the same representation", and lists
 the casts that the check accepts and those that it cannot detect.
@@ -362,12 +364,13 @@ def castFn? (env : Environment) (e : Expr) : Option (Name × CastFn) :=
   | _ => none
 
 /-- Calls `k` for each application of a cast (see `castFnOf`) in the term
-`e`, with the name and the description of the function, the type of the
-value and its type after the cast. An application with fewer arguments than
-`arity` is examined as if it were applied to variables. Types are not
-visited, because they are erased. -/
+`e`, with the name and the description of the function, its arguments, the
+type of the value and its type after the cast. An application with fewer
+arguments than `arity` is examined as if it were applied to variables.
+Types are not visited, because they are erased. -/
 partial def forEachCast (e : Expr)
-    (k : Name → CastFn → Expr → Expr → MetaM Unit) : MetaM Unit := do
+    (k : Name → CastFn → Array Expr → Expr → Expr → MetaM Unit) :
+    MetaM Unit := do
   let env ← getEnv
   if (e.find? (castFn? env · |>.isSome)).isNone then return
   let rec visit (e : Expr) : StateRefT (Std.HashSet Expr) MetaM Unit := do
@@ -381,8 +384,9 @@ partial def forEachCast (e : Expr)
       match castFn? env f with
       | some (name, fn) =>
         let applied (args : Array Expr) : MetaM Unit := do
-          k name fn (← inferType args[fn.value]!)
-            (← inferType (mkAppN f args[*...fn.arity]))
+          let args := args[*...fn.arity].toArray
+          k name fn args (← inferType args[fn.value]!)
+            (← inferType (mkAppN f args))
         if args.size >= fn.arity then applied args
         else
           let missing := fn.arity - args.size
@@ -475,18 +479,76 @@ def referenceNotCompiled? (notCompiled : NameSet) (n : Name) :
     the code of that module casts values between types that OxCaml does \
     not represent in the same way."
 
-/-- The reason for which the check rejects the declaration `n`, if it
-applies a cast to two types whose representations differ, or whose
-representations cannot be compared. In the second case, a cast by a proof
-is only rejected if both types are closed. -/
-def rejectedCast? (n : Name) : MetaM (Option MessageData) := do
-  let some info := (← getEnv).find? n | return none
+/-- The axioms on which a proof can depend and still show what it
+states. -/
+def standardAxioms : List Name :=
+  [``propext, ``Quot.sound, ``Classical.choice]
+
+/-- For the constants examined so far, whether each depends on `sorry` or
+on an axiom that is not standard. -/
+abbrev Axioms := IO.Ref (Std.HashMap Name Bool)
+
+mutual
+
+/-- Whether a term depends on `sorry` or on an axiom that is not one of
+`standardAxioms`, directly or through the constants to which it refers. -/
+partial def usesOtherAxiom (cache : Axioms) (env : Environment) (e : Expr) :
+    IO Bool :=
+  e.getUsedConstants.anyM (constUsesOtherAxiom cache env)
+
+partial def constUsesOtherAxiom (cache : Axioms) (env : Environment)
+    (n : Name) : IO Bool := do
+  if let some answer := (← cache.get)[n]? then return answer
+  -- A constant does not depend on an axiom through itself.
+  cache.modify (·.insert n false)
+  let answer ← match env.find? n with
+    | none => pure false
+    | some (.axiomInfo _) => pure !(standardAxioms.contains n)
+    | some info =>
+      usesOtherAxiom cache env info.type
+        <||> (match info.value? (allowOpaque := true) with
+          | some value => usesOtherAxiom cache env value
+          | none => pure false)
+        <||> (match info with
+          | .inductInfo ind =>
+            ind.ctors.anyM (constUsesOtherAxiom cache env)
+          | _ => pure false)
+  cache.modify (·.insert n answer)
+  return answer
+
+end
+
+/-- Whether Lean finds within a limit that two types are equal by
+definition. The two then are one type. -/
+def sameType (src dst : Expr) : MetaM Bool :=
+  tryCatchRuntimeEx
+    (withNewMCtxDepth <| withCurrHeartbeats <|
+      withTheReader Core.Context
+        (fun context => { context with maxHeartbeats := 20000 * 1000 })
+        (isDefEq src dst))
+    fun _ => return false
+
+/-- The reason for which the check rejects the declaration `n`, if there
+is one. The declaration applies a cast to two types whose representations
+differ, or to two types that cannot be compared and that are not equal by
+definition. In the second case, a cast by a proof is only rejected if one
+of its arguments, other than the value and the types, depends on `sorry`
+or on an axiom that is not standard: a proof that does not, such as a
+hypothesis of a `match`, shows that the two types are equal. A hypothesis
+that is a parameter of the declaration is supplied by the caller, and is
+not examined here. -/
+def rejectedCast? (axioms : Axioms) (n : Name) :
+    MetaM (Option MessageData) := do
+  let env ← getEnv
+  let some info := env.find? n | return none
   -- A proof is erased.
   if info matches .thmInfo _ then return none
   if ← isProp info.type then return none
+  -- The functions of `castFns` are examined where they are applied.
+  if (castFns.lookup n).isSome then return none
   let some value := info.value? (allowOpaque := true) | return none
   let rejected ← IO.mkRef none
-  forEachCast value fun name fn src dst => do
+  forEachCast value fun name fn args src dst => do
     if (← rejected.get).isSome || src == dst then return
     -- Each type is printed on one line.
     let printed (type : Expr) : MetaM String :=
@@ -497,30 +559,43 @@ def rejectedCast? (n : Name) : MetaM (Option MessageData) := do
         throwError "the check of casts cannot compare the types \
           {← printed src} and {← printed dst} of an application of \
           {.ofConstName name}: {e.toMessageData}"
-    -- A cast by a proof between two types that cannot be compared is
-    -- accepted if one of them has a variable: `cast` itself is such a
-    -- cast, and the proof is normally genuine. Between two closed types,
-    -- nothing remains to be known where the cast is used.
-    let closed := !src.hasFVar && !dst.hasFVar
-    let unchecked := verdict == .unknown && (!fn.byProof || closed)
-      && !(← isComputedFieldsCast n src dst)
-    if verdict == .differ || unchecked then
-      let src ← printed src
-      let dst ← printed dst
-      let reason :=
-        if verdict == .differ then
-          "OxCaml does not represent these two types in the same way, so \
-          the value would be read wrongly."
-        else
-          "OxCaml cannot check that it represents these two types in the \
-          same way: a part of one of them is a type variable, is computed \
-          from a value that is not known, or cannot be compared with the \
-          other type."
-      rejected.set <| some m!"{.ofConstName name} changes the type of a \
-        value from {src} to {dst}. {reason} Remove the cast, or pass \
-        {allowCastsOption} to ocamlopt, which accepts such casts: the \
-        behaviour of the program is then undefined where it reads the \
-        value."
+    if verdict == .same then return
+    if verdict == .unknown then
+      if ← sameType src dst then return
+    -- The proof is made by the function, if it is a definition, from its
+    -- arguments other than the value and the types.
+    let proved ← (pure fn.byProof)
+      <&&> notM (constUsesOtherAxiom axioms env name)
+      <&&> notM ((args.zipIdx.filter (·.2 != fn.value)).anyM fun arg => do
+        if ← isTypeFormerType (← inferType arg.1) then return false
+        usesOtherAxiom axioms env arg.1)
+    if verdict == .unknown then
+      if proved || (← isComputedFieldsCast n src dst) then return
+    let reason :=
+      if verdict == .differ then
+        "OxCaml does not represent these two types in the same way, so \
+        the value would be read wrongly."
+      else
+        "OxCaml cannot check that it represents these two types in the \
+        same way: a part of one of them is a type variable, is computed \
+        from a value that is not known, or cannot be compared with the \
+        other type."
+    let proof :=
+      if !fn.byProof then ""
+      else if proved then
+        " The proof that the two types are equal depends neither on \
+        `sorry` nor on an axiom other than Lean's standard axioms. Either \
+        this code cannot be reached, or the check of casts is wrong about \
+        these two types, which is a defect to report."
+      else
+        " The proof that the two types are equal depends on `sorry` or on \
+        an axiom other than Lean's standard axioms, so it does not show \
+        that they are."
+    rejected.set <| some m!"{.ofConstName name} changes the type of a \
+      value from {← printed src} to {← printed dst}. {reason}{proof} \
+      Remove the cast, or pass {allowCastsOption} to ocamlopt, which \
+      accepts such casts: the behaviour of the program is then undefined \
+      where it reads the value."
   rejected.get
 
 /-- Checks the casts of every declaration of a module (see `rejectedCast?`
@@ -534,6 +609,7 @@ def checkModuleCasts (modName : Name) (modIdx : ModuleIdx) : CoreM Bool := do
   let allowed := (← getOptions).getBool allowCastsName
   let exceptions := wrong ++ (← exceptionsIn harmlessCasts modName)
   let notCompiled ← declsNotCompiled modName
+  let axioms ← IO.mkRef {}
   let mut unused := exceptions
   for n in data.constNames do
     if let some reason ← referenceNotCompiled? notCompiled n then
@@ -542,7 +618,7 @@ def checkModuleCasts (modName : Name) (modIdx : ModuleIdx) : CoreM Bool := do
     -- A failure of Lean while a declaration is examined is an error that
     -- names the declaration.
     let rejected? ← inDecl modName n <|
-      tryCatchRuntimeEx (rejectedCast? n).run' fun e =>
+      tryCatchRuntimeEx (rejectedCast? axioms n).run' fun e =>
         if e.isRuntime then
           throwError "the check of casts failed: {e.toMessageData}"
         else throw e

@@ -291,14 +291,35 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   declaration, the two types and the option described below.
 
   The comparison of two types has three results, which "The same
-  representation" defines: the same, different, and not comparable. An
-  application of `unsafeCast` between two types that are not comparable
-  is an error too.
+  representation" defines: the same, different, and not comparable. Two
+  types that Lean finds equal by definition, within a limit on its work,
+  are one type, and a cast between them is accepted. An application of
+  `unsafeCast` between two other types that are not comparable is an
+  error too.
   `unsafe def coerce {α β : Type} (a : α) : β := unsafeCast a` is
-  therefore rejected, whatever its uses are. A cast by a proof between two
-  types that are not comparable is an error if neither type contains a
-  variable, and is accepted otherwise (see "Casts that are not
-  detected").
+  therefore rejected, whatever its uses are.
+
+  A cast by a proof between two types that are not comparable is an error
+  only if the proof depends on `sorry` or on an axiom other than Lean's
+  three standard axioms (`propext`, `Quot.sound` and `Classical.choice`).
+  Any other proof shows that the two types are equal, so that they are
+  one type: the hypothesis of a `match h : e with` or of an
+  `if h : c then`, a theorem such as `Nat.add_comm n m`, `rfl`, and a
+  proof by `simp`, by `omega` or by `decide`. With a vector indexed by its
+  length,
+  `def Vec.swap (v : Vec α (n + m)) : Vec α (m + n) := Nat.add_comm n m ▸ v`
+  is accepted, and so is each of its applications. A proof by
+  `native_decide` depends on an axiom that is not standard. The proof of a
+  cast is made from the arguments of the cast other than the value and
+  the types, and, for a definition that only casts, by the definition. A
+  proof that is a parameter of the declaration comes from its callers
+  (see "Casts that are not detected").
+
+  A cast by a proof between two types whose representations differ is
+  always an error. If the proof depends neither on `sorry` nor on such an
+  axiom, the message says so. Either the code cannot run, as an
+  alternative of a `match` that is impossible, or the check is wrong
+  about the two types.
 
   A definition is also an error if Lean cannot reduce a type of one of
   its casts within its limits, such as the limit on the depth of
@@ -413,12 +434,10 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   - A value that is cast to an opaque type and cast back to another type:
     `(unsafeCast (unsafeCast s : NonScalar) : Paint)`. The field of
     `NonScalar` can also be read as a `Nat`.
-  - A cast by a proof between two types that are not comparable, where
-    one of them contains a variable. `cast`, `Eq.mp` and the recursors of
-    `Eq` relate two type variables wherever they are used with a genuine
-    proof, so these are accepted. The check follows such a cast to its
-    uses only through a definition whose body is the cast of a parameter.
-    A function that does more, such as
+  - A cast by a proof that is a parameter of its declaration, between two
+    types that are not comparable. The proof comes from a caller. The
+    check follows the cast to its callers only through a definition whose
+    body is the cast of a parameter. A function that does more, such as
     `def first {α β : Type} (h : α = β) (p : α × Nat) : β := h ▸ p.1`, is
     accepted, and `first sorry (Shape.dot, 0)` then has any type. The same
     holds for a `match` on a proof of equality, and for the eliminator of a

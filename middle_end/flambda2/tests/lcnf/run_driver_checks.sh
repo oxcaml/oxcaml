@@ -7483,7 +7483,21 @@ unsafe def g (f : (b : Bool) → Pick b) : (b : Bool) → Pick !b := unsafeCast 
 unsafe def g (x : HList [Shape]) : HList [Paint] := unsafeCast x
 def g (x : HList [Shape]) : HList [Paint] := cast sameLists x
 unsafe def g (x : store.Cell Shape) : store.Cell Paint := unsafeCast x
+def g {α β : Type} (a : α) : β := cast sorry a
 END
+  cat castprelude - > Castlet.lean <<'END'
+structure Wrap (f : Type → Type) where
+  item : f Nat
+  count : Nat
+def ConstShape (_ : Type) : Type := Shape
+def ConstPaint (_ : Type) : Type := Paint
+axiom sameWraps : Wrap ConstShape = Wrap ConstPaint
+def g (x : Wrap ConstShape) : Wrap ConstPaint :=
+  let F : Type → Type := ConstPaint
+  (cast (sameWraps : Wrap ConstShape = Wrap F) x : Wrap F)
+END
+  fails_with "g: cast changes the type of a value from Wrap ConstShape to" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Castlet.lean
   cat castprelude - > Castforged.lean <<'END'
 inductive Shape._impl where
   | dot | circle (size r : Nat) | square | rect (size w h : Nat)
@@ -7569,6 +7583,35 @@ def Tree.sum : Tree → Nat
   | .leaf => 0
   | .node l n r => l.sum + n + r.sum
 
+/- A cast by a proof that depends on no axiom, between two types that the
+check cannot compare: the proof shows that the two are one type. -/
+inductive Vec (α : Type) : Nat → Type where
+  | nil : Vec α 0
+  | cons : α → Vec α n → Vec α (n + 1)
+def Vec.replicate (n : Nat) (x : α) : Vec α n :=
+  match n with
+  | 0 => .nil
+  | n + 1 => .cons x (replicate n x)
+def Vec.sum : Vec Nat n → Nat
+  | .nil => 0
+  | .cons x xs => x + xs.sum
+def Vec.swap (v : Vec α (n + m)) : Vec α (m + n) := Nat.add_comm n m ▸ v
+def HList.first : HList (Nat :: αs) → Nat
+  | .cons n _ => n
+def normalise (xs : HList ([Nat] ++ [String])) : HList [Nat, String] :=
+  cast (by rfl) xs
+@[noinline] partial def settle (n : Nat) : Bool :=
+  if n > 100 then settle (n - 100) else n % 2 == 0
+def chosen : (b : Bool) → Pick b
+  | true => Shape.square
+  | false => Paint.blue
+def Paint.name : Paint → String
+  | .red => "red" | .green => "green" | .blue => "blue"
+def settled : String :=
+  match h : settle 3 with
+  | true => Shape.name (h ▸ chosen (settle 3) : Pick true)
+  | false => Paint.name (h ▸ chosen (settle 3) : Pick false)
+
 /- A map that stores its results in the array of its arguments, through
 `NonScalar`. -/
 @[specialize] unsafe def mapInPlaceAux {α β : Type} (f : α → β) (i : Nat)
@@ -7598,12 +7641,17 @@ def main (args : List String) : IO Unit := do
   IO.println (sameResult (fun _ => Nat) rfl 123)
   let t := Tree.ofList [1, 2, args.length + 3]
   IO.println s!"{t.size} {t.sum} {t.ctorIdx} {Tree.leaf.ctorIdx}"
+  let v : Vec Nat (2 + 3) := Vec.replicate 5 7
+  IO.println (v.swap : Vec Nat (3 + 2)).sum
+  IO.println (normalise (.cons 17 (.cons "a" .nil))).first
+  IO.println settled
 END
   compile -c Castsafe.lean
   link Castsafe.cmx -o castsafe.exe
   names='#[dot, circle 3, square, rect 3 4]\n'
   expected="$names#[0, 1, 2, 3]\n$names(some (circle 3))\nfalse\n"
-  runs castsafe.exe 0 "$expected$names#[3, 8, 6, 8]\nrect 3 4\n123\n3 6 1 0\n"
+  expected="$expected$names#[3, 8, 6, 8]\nrect 3 4\n123\n3 6 1 0\n"
+  runs castsafe.exe 0 "${expected}35\n17\nblue\n"
 }
 
 # The module of Lean's libraries that implements big numbers for Lean's own

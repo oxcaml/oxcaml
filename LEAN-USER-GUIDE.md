@@ -689,9 +689,9 @@ under "Limitations").
 
 A module that casts a value between two types that OxCaml does not
 represent in the same way is rejected (see "Limitations").
-`-lean-allow-unsafe-casts` accepts such a module, and a module with an
-`unsafeCast` between two types that cannot be compared. The behaviour of
-the program is then undefined where it reads the value at the new type.
+`-lean-allow-unsafe-casts` accepts such a module, and a module with a
+cast between two types that cannot be compared. The behaviour of the
+program is then undefined where it reads the value at the new type.
 
 The option is a property of the command that compiles a module: it
 applies to the Lean files of the command, and to the modules of a library
@@ -1517,7 +1517,10 @@ annotation.
   that are examined are `unsafeCast` and the casts by a proof of equality
   (`cast`, `Eq.mp`, `h ▸ e`), which only change a representation when the
   proof is `sorry` or an axiom. An `unsafeCast` between two types that
-  cannot be compared, such as two type variables, is rejected too.
+  cannot be compared, such as two type variables, is rejected too. A cast
+  by a proof between two such types is rejected only if the proof depends
+  on `sorry` or on an axiom other than Lean's three standard axioms: a
+  hypothesis of a `match` or a theorem shows that the two types are one.
   "Casts" in `LEAN-SEMANTIC-DIFFERENCES.md` defines when two types have
   the same representation, and lists the casts that are accepted and
   those that are not detected. To compile such a module:
