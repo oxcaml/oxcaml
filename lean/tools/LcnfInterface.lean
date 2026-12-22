@@ -792,11 +792,15 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr)
     return .obj
   -- Whether `σ` is the state of the token that the function takes of which
   -- the type is the result. The two states are one expression, or both
-  -- reduce to the state of `IO`, as `isOutOfIO` requires of an action.
+  -- reduce to the state of `IO`, as `isOutOfIO` requires of an action. The
+  -- state of the token is tested first, since `toTy` has reduced it already
+  -- to translate the token. The state of the result is then reduced only
+  -- for the token of `IO`, where `isOutOfIO` reduces it as well. Its
+  -- reduction can need a long computation.
   let ofToken (σ : Expr) : TyM Bool := do
     let some τ := token | return false
     if σ == τ then return true
-    isStateOfIO σ <&&> isStateOfIO τ
+    isStateOfIO τ <&&> isStateOfIO σ
   -- The types of this table are listed in `tableTypes`.
   match c, args.size with
   | ``Nat, 0 => return .con "nat" []
