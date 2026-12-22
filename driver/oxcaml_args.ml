@@ -355,8 +355,9 @@ let mk_no_lean_stub_missing_externs f =
 let mk_lean_task_fibers f =
   ( "-lean-task-fibers",
     Arg.Unit f,
-    " Give fibers a stack as large as the main stack, so that Lean tasks run \
-     in fibers (default when a unit compiled from Lean is linked)" )
+    " Give fibers a stack of 1M words, the usual size of the main stack, so \
+     that Lean tasks run in fibers unless the main stack is larger (default \
+     when a unit compiled from Lean is linked)" )
 
 let mk_no_lean_task_fibers f =
   ( "-no-lean-task-fibers",
