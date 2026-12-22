@@ -1149,10 +1149,10 @@ let rec mixed_block_element_of_const_layout
   | Any _ | Genvar _ -> None
   | Base (base, sa) -> Some (mixed_block_element_of_base base sa)
   | Box (_, sa) -> Some (Scannable sa)
-  | Product layouts ->
-    Misc.Stdlib.List.some_if_all_elements_are_some
-      (List.map mixed_block_element_of_const_layout layouts)
-    |> Option.map (fun elts -> Product (Array.of_list elts))
+  | Product ls ->
+    Misc.Stdlib.Array.all_somes
+      (Misc.Stdlib.Array.of_list_map mixed_block_element_of_const_layout ls)
+    |> Option.map (fun elts -> Product elts)
   | Addressable layout ->
     Option.map
       (fun elt -> Addressable elt)
