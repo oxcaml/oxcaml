@@ -323,7 +323,7 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
     type outval_record_rep =
       | Outval_record_boxed
       | Outval_record_unboxed
-      | Outval_record_mixed of unit Mixed_block_shape.t
+      | Outval_record_mixed of Mixed_block_shape.t
       | Outval_record_immediate
 
     type outval_record =
@@ -382,9 +382,7 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
       | Some _ when not (Clflags.target_is_native ()) ->
           Outval_record_unboxed
       | _ ->
-          Outval_record_mixed
-            (Mixed_block_shape.of_mixed_block_elements shape
-               ~print_locality:(fun ppf () -> Format.fprintf ppf "()"))
+          Outval_record_mixed (Mixed_block_shape.of_mixed_block_elements shape)
 
     let outval_rep_of_field_types env field_types =
       match Typedecl.compute_block_shape env (field_types ()) with
@@ -466,7 +464,7 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
           | Singleton { element; offset_in_words } ->
               match element with
               | Value _ -> Field (O.field obj offset_in_words)
-              | Float_boxed () | Float64 ->
+              | Float64 ->
                   Field (O.repr (O.double_field obj offset_in_words))
               | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Vec128
               | Vec256 | Vec512 | Mask | Word | Untagged_immediate ->

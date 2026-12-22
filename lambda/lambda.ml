@@ -216,8 +216,7 @@ type primitive =
      `Psetmixedfield` (the path / list of indices) should probably be
      abstracted so that we do not check in multiple places that its length is
      correct. *)
-  | Pmixedfield of int list * mixed_block_shape_with_locality_mode
-      * field_read_semantics
+  | Pmixedfield of int list * mixed_block_shape * field_read_semantics
   | Psetfloatfield of int * initialization_or_assignment
   | Psetufloatfield of int * initialization_or_assignment
   | Psetmixedfield of int list * mixed_block_shape
@@ -231,8 +230,8 @@ type primitive =
   | Pmake_idx_field of int
   | Pmake_idx_mixed_field of mixed_block_shape * int * int list
   | Pmake_idx_array of
-      array_kind * array_index_kind * unit mixed_block_element * int list
-  | Pidx_deepen of unit mixed_block_element * int list
+      array_kind * array_index_kind * mixed_block_element * int list
+  | Pidx_deepen of mixed_block_element * int list
   (* Context switches *)
   | Pwith_stack
   | Pwith_stack_preemptible
@@ -560,9 +559,8 @@ and block_shape =
   | All_value
   | Shape of mixed_block_shape
 
-and 'a mixed_block_element =
+and mixed_block_element =
   | Value of value_kind
-  | Float_boxed of 'a
   | Float64
   | Float32
   | Bits8
@@ -576,13 +574,10 @@ and 'a mixed_block_element =
   | Word
   | Untagged_immediate
   | Void
-  | Product of 'a mixed_block_element array
+  | Product of mixed_block_element array
   | Splice_variable of Layout_ident.t
 
-and mixed_block_shape = unit mixed_block_element array
-
-and mixed_block_shape_with_locality_mode
-  = locality_mode mixed_block_element array
+and mixed_block_shape = mixed_block_element array
 
 and record_representation =
   | Record_unboxed
@@ -785,14 +780,9 @@ and equal_value_kind x y =
   equal_value_kind_non_null x.raw_kind y.raw_kind
   && equal_nullable x.nullable y.nullable
 
-and equal_mixed_block_element :
-  type p.
-    (p -> p -> bool) -> equal_value_kind:(value_kind -> value_kind -> bool)
-    -> p mixed_block_element -> p mixed_block_element -> bool =
-  fun eq_param ~equal_value_kind m1 m2 ->
+and equal_mixed_block_element ~equal_value_kind m1 m2 =
   match m1, m2 with
   | Value v1, Value v2 -> equal_value_kind v1 v2
-  | Float_boxed param1, Float_boxed param2 -> eq_param param1 param2
   | Float64, Float64
   | Float32, Float32
   | Bits8, Bits8
@@ -808,16 +798,16 @@ and equal_mixed_block_element :
   | Void, Void -> true
   | Product es1, Product es2 ->
     Misc.Stdlib.Array.equal
-      (equal_mixed_block_element eq_param ~equal_value_kind) es1 es2
+      (equal_mixed_block_element ~equal_value_kind) es1 es2
   | Splice_variable id1, Splice_variable id2 -> Layout_ident.equal id1 id2
-  | (Value _ | Float_boxed _ | Float64 | Float32
+  | (Value _ | Float64 | Float32
      | Bits8 | Bits16 | Bits32 | Bits64 | Vec128 | Vec256 | Vec512
      | Mask | Word | Untagged_immediate | Void | Product _
      | Splice_variable _), _ -> false
 
 and equal_mixed_block_shape shape1 shape2 =
   Misc.Stdlib.Array.equal
-    (equal_mixed_block_element Unit.equal ~equal_value_kind) shape1 shape2
+    (equal_mixed_block_element ~equal_value_kind) shape1 shape2
 
 and equal_constructor_shape x y =
   match x, y with
@@ -832,7 +822,7 @@ and equal_constructor_shape x y =
 
 let equal_mixed_block_shape_up_to_value_kinds shape1 shape2 =
   Misc.Stdlib.Array.equal
-    (equal_mixed_block_element Unit.equal ~equal_value_kind:(fun _ _ -> true))
+    (equal_mixed_block_element ~equal_value_kind:(fun _ _ -> true))
     shape1 shape2
 
 let equal_constructor_representation_up_to_value_kinds r1 r2 =
@@ -905,13 +895,12 @@ and join_mixed_block_shape shape1 shape2 =
     Misc.Stdlib.Array.all_somes
       (Array.map2 join_mixed_block_element shape1 shape2)
 
-and join_mixed_block_element (m1 : unit mixed_block_element)
-    (m2 : unit mixed_block_element) : unit mixed_block_element option =
+and join_mixed_block_element (m1 : mixed_block_element)
+    (m2 : mixed_block_element) : mixed_block_element option =
   match m1, m2 with
   | Value v1, Value v2 -> Some (Value (join_value_kind v1 v2))
   | Product es1, Product es2 when Array.length es1 = Array.length es2 ->
       Option.map (fun es -> Product es) (join_mixed_block_shape es1 es2)
-  | Float_boxed (), Float_boxed () -> Some m1
   | Float64, Float64
   | Float32, Float32
   | Bits8, Bits8
@@ -927,7 +916,7 @@ and join_mixed_block_element (m1 : unit mixed_block_element)
   | Void, Void -> Some m1
   | Splice_variable id1, Splice_variable id2 when Layout_ident.equal id1 id2 ->
       Some m1
-  | ( ( Value _ | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16
+  | ( ( Value _ | Float64 | Float32 | Bits8 | Bits16
       | Bits32 | Bits64 | Vec128 | Vec256 | Vec512 | Mask | Word
       | Untagged_immediate | Void | Product _ | Splice_variable _ ),
       _ ) ->
@@ -961,12 +950,12 @@ let block_shape_of_value_kinds (vks : value_kind list option) : block_shape =
 
 (* CR rtjoa: This function is redundant with [Mixed_product_bytes], but it's
    duplicated for now. We should fix the module dependency structure *)
-let rec is_value_or_void_element : _ mixed_block_element -> bool = function
+let rec is_value_or_void_element : mixed_block_element -> bool = function
   | Value _ -> true
   | Void -> true
   | Product elts -> Array.for_all is_value_or_void_element elts
   | Splice_variable var -> fatal_error_unevaluated_splice_var var
-  | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
+  | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
   | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate ->
     false
 (* CR layout poly: This function probably shouldn't exist at all and we should
@@ -984,7 +973,7 @@ let is_uniform_block_shape (shape : block_shape) : bool =
   Option.is_none (mixed_block_of_block_shape shape)
 
 let singleton_product_shape_for_bytecode
-    (shape : 'a mixed_block_element array) =
+    (shape : mixed_block_element array) =
   match shape with
   | [| Product elements |] -> Some elements
   | _ -> None
@@ -1450,11 +1439,11 @@ type runtime_param =
 
 type module_representation =
   | Module_value_only of { field_count : int }
-  | Module_mixed of mixed_block_shape * mixed_block_shape_with_locality_mode
+  | Module_mixed of mixed_block_shape
 
 let module_representation_field_count = function
   | Module_value_only { field_count } -> field_count
-  | Module_mixed (shape, _) -> Array.length shape
+  | Module_mixed shape -> Array.length shape
 
 type main_module_block_format =
   | Mb_struct of { mb_repr : module_representation }
@@ -1738,7 +1727,6 @@ let layout_top = layout_any_value
 let layout_bottom = Pbottom
 
 let mixed_block_element_for_module = Value generic_value
-let mixed_block_element_with_locality_mode_for_module = Value generic_value
 
 let default_function_attribute = {
   inline = Default_inline;
@@ -2082,16 +2070,16 @@ let sort_vars_of_list f xs =
     Layout_ident.Set.empty xs
 
 let rec sort_vars_of_mixed_block_element
-  : type a. a mixed_block_element -> Layout_ident.Set.t = function
+  : mixed_block_element -> Layout_ident.Set.t = function
   | Splice_variable var -> Layout_ident.Set.singleton var
   | Product elements -> sort_vars_of_mixed_block_shape elements
-  | Value _ | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32
+  | Value _ | Float64 | Float32 | Bits8 | Bits16 | Bits32
   | Bits64 | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate | Void
     ->
       Layout_ident.Set.empty
 
 and sort_vars_of_mixed_block_shape
-  : type a. a mixed_block_element array -> Layout_ident.Set.t = fun shape ->
+  : mixed_block_element array -> Layout_ident.Set.t = fun shape ->
   Array.fold_left
     (fun set element ->
        Layout_ident.Set.union set (sort_vars_of_mixed_block_element element))
@@ -2346,14 +2334,13 @@ let pointerness_of_separability sep =
   then Immediate else Pointer
 
 let rec transl_mixed_product_element (element : Types.mixed_block_element)
-  : unit mixed_block_element
+  : mixed_block_element
   = match element with
   | Scannable { separability; _ } ->
     let raw_kind =
       value_kind_of_pointerness (pointerness_of_separability separability)
     in
     Value { generic_value with raw_kind }
-  | Float_boxed -> Float_boxed ()
   | Float64 -> Float64
   | Float32 -> Float32
   | Bits8 -> Bits8
@@ -2381,55 +2368,23 @@ and transl_mixed_product_shape shape =
   Array.map transl_mixed_product_element shape
 
 let mixed_block_shape_has_splices shape =
-  let rec has_splices : 'a mixed_block_element -> bool = function
+  let rec has_splices : mixed_block_element -> bool = function
     | Splice_variable _ -> true
     | Product shape -> Array.exists has_splices shape
-    | Value _ | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16
+    | Value _ | Float64 | Float32 | Bits8 | Bits16
     | Bits32 | Bits64 | Vec128 | Vec256 | Vec512 | Mask | Word
     | Untagged_immediate | Void -> false
   in
   Array.exists has_splices shape
 
-let rec mixed_block_element_for_read ~get_value_kind ~get_mode i
-    (elt : unit mixed_block_element) =
-  match elt with
-  | Value { raw_kind; _ } -> Value { (get_value_kind i) with raw_kind }
-  | Float_boxed () -> Float_boxed (get_mode i)
-  | Float64 -> Float64
-  | Float32 -> Float32
-  | Bits8 -> Bits8
-  | Bits16 -> Bits16
-  | Bits32 -> Bits32
-  | Bits64 -> Bits64
-  | Vec128 -> Vec128
-  | Vec256 ->
-    if split_vectors
-    then Product [|Vec128; Vec128|]
-    else Vec256
-  | Vec512 ->
-    if split_vectors
-    then Product [|Vec128; Vec128; Vec128; Vec128|]
-    else Vec512
-  | Mask -> if split_vectors then Bits64 else Mask
-  | Word -> Word
-  | Untagged_immediate -> Untagged_immediate
-  | Void -> Void
-  | Product shapes ->
-    let get_value_kind _ = generic_value in
-    Product (mixed_product_shape_for_read ~get_value_kind ~get_mode shapes)
-  | Splice_variable id -> Splice_variable id
-
-and mixed_product_shape_for_read ~get_value_kind ~get_mode shape =
-  Array.mapi (mixed_block_element_for_read ~get_value_kind ~get_mode) shape
-
 let mod_field ?(read_semantics=Reads_agree) pos = function
   | Module_value_only _ ->
     Pfield(pos, Pointer, read_semantics)
-  | Module_mixed (_, shape_for_read) ->
-    Pmixedfield([pos], shape_for_read, read_semantics)
+  | Module_mixed shape ->
+    Pmixedfield([pos], shape, read_semantics)
 
 let rec transl_layout (layout : Jkind_types.Layout.Const.t)
-    : unit mixed_block_element =
+    : mixed_block_element =
   match layout with
   | Genvar (var, _axes) -> Splice_variable (Layout_ident.of_sort_var var)
   | Product layouts ->
@@ -2460,13 +2415,7 @@ let transl_module_representation repr =
                 Jkind_types.Scannable_axes.max))
         sorts
     in
-    Module_mixed
-      ( shape,
-        mixed_product_shape_for_read
-        ~get_value_kind:(fun _ -> generic_value)
-        ~get_mode:(fun _ ->
-           fatal_error "Lambda.transl_module_representation: \
-                          unexpected [Float_boxed].") shape)
+    Module_mixed shape
 
 (* Translate an access path *)
 
@@ -3059,10 +3008,7 @@ let return_mode_of_primitive_description (p : external_call_description) =
   | Some Heap -> Some not_alloc_stack
   | None -> None
 
-let project_from_mixed_block_shape
-    : 'a. 'a mixed_block_element array -> path:int list
-          -> 'a mixed_block_element
-    = fun shape ~path ->
+let project_from_mixed_block_shape shape ~path =
   match path with
   | [] ->
     Misc.fatal_error "project_from_mixed_block_shape: path must be non-empty"
@@ -3094,35 +3040,13 @@ let project_from_mixed_block_shape
                for (nested) shape of %d elements"
               field (Array.length shape);
           project_from_mixed_block_element_by_path shape.(field) path
-        | Value _ | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32
+        | Value _ | Float64 | Float32 | Bits8 | Bits16 | Bits32
         | Bits64 | Word | Untagged_immediate | Vec128 | Vec256 | Vec512 | Mask
         | Void | Splice_variable _ ->
           Misc.fatal_error "project_from_mixed_block_element: path too long \
             for mixed block shape")
     in
     project_from_mixed_block_element_by_path element path
-
-let mixed_block_projection_may_allocate shape ~path =
-  let rec allocates element =
-    match element with
-    | Float_boxed mode -> Some mode
-    | Value _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Word
-    | Untagged_immediate | Vec128 | Vec256 | Vec512 | Mask | Void -> None
-    | Product shape ->
-      Array.fold_left (fun alloc_mode element ->
-          let alloc_mode' = allocates element in
-          match alloc_mode, alloc_mode' with
-          | None, None -> None
-          | Some alloc_mode, None | None, Some alloc_mode -> Some alloc_mode
-          | Some alloc_mode, Some alloc_mode' ->
-            Some (join_locality_mode alloc_mode alloc_mode'))
-        None shape
-    (* CR layout poly: "At worst" this allocates on the stack because it'll be a
-       Float_boxed. This should probably be computed after slambda eval, but
-       it's currently used by transl. *)
-    | Splice_variable _ -> Some alloc_local
-  in
-  allocates (project_from_mixed_block_shape shape ~path)
 
 (* Changes to this function may also require changes in Flambda 2 (e.g.
    closure_conversion.ml). *)
@@ -3145,8 +3069,7 @@ let primitive_may_allocate : primitive -> locality_mode option = function
   | Pfield _ | Pfield_computed _ | Psetfield _ | Psetfield_computed _ -> None
   | Pfloatfield (_, _, m) -> Some m
   | Pufloatfield _ -> None
-  | Pmixedfield (path, shape, _) ->
-    mixed_block_projection_may_allocate shape ~path
+  | Pmixedfield _ -> None
   | Psetfloatfield _ -> None
   | Psetufloatfield _ -> None
   | Psetmixedfield _ -> None
@@ -3606,29 +3529,6 @@ let extern_repr_involves_unboxed_products_or_void extern_repr =
     Misc.fatal_error
       "extern_repr_involves_unboxed_products_or_void: unexpected genvar"
 
-let strip_locality_mode shape =
-  let rec strip_elt elt =
-    match elt with
-    | Float_boxed _ -> Float_boxed ()
-    | Product elts -> Product (Array.map strip_elt elts)
-    | Value vk -> Value vk
-    | Float64 -> Float64
-    | Float32 -> Float32
-    | Bits8 -> Bits8
-    | Bits16 -> Bits16
-    | Bits32 -> Bits32
-    | Bits64 -> Bits64
-    | Vec128 -> Vec128
-    | Vec256 -> Vec256
-    | Vec512 -> Vec512
-    | Mask -> Mask
-    | Word -> Word
-    | Untagged_immediate -> Untagged_immediate
-    | Void -> Void
-    | Splice_variable id -> Splice_variable id
-  in
-  Array.map strip_elt shape
-
 let rec layout_of_scannable_kinds kinds =
   Punboxed_product (List.map layout_of_scannable_kind kinds)
 
@@ -3692,7 +3592,6 @@ let array_kind_of_array_set_kind : array_set_kind -> array_kind = function
 let rec layout_of_mixed_block_element element =
   match element with
   | Value value_kind -> Pvalue value_kind
-  | Float_boxed _ -> layout_boxed_float Boxed_float64
   | Float64 -> layout_unboxed_float Unboxed_float64
   | Float32 -> layout_unboxed_float Unboxed_float32
   | Bits8 -> layout_unboxed_int8
@@ -3711,19 +3610,17 @@ let rec layout_of_mixed_block_element element =
       (Array.to_list (Array.map layout_of_mixed_block_element shape))
   | Splice_variable id -> Psplicevar id
 
-let layout_of_mixed_block_shape
-    : 'a. 'a mixed_block_element array -> path:int list -> layout
-    = fun shape ~path ->
+let layout_of_mixed_block_shape shape ~path =
   layout_of_mixed_block_element (project_from_mixed_block_shape shape ~path)
 
 let layout_of_module_field repr pos =
   match repr with
   | Module_value_only _ -> layout_value_field
-  | Module_mixed (shape, _) ->
+  | Module_mixed shape ->
     layout_of_mixed_block_element shape.(pos)
 
 let rec mixed_block_element_of_layout (layout : layout) :
-    _ mixed_block_element =
+    mixed_block_element =
   match layout with
   | Punboxed_product layouts ->
     Product (List.map mixed_block_element_of_layout layouts |> Array.of_list)
@@ -3756,7 +3653,7 @@ let pointerness_of_scannable_with_externality ext =
   then Immediate else Pointer
 
 let rec layout_of_mixed_block_element_for_idx_set
-  ext (mbe : _ mixed_block_element)
+  ext (mbe : mixed_block_element)
   : layout =
   match mbe with
   | Product mbes ->
@@ -3770,7 +3667,7 @@ let rec layout_of_mixed_block_element_for_idx_set
     in
     Pvalue { value_kind with raw_kind }
   | Value value_kind -> Pvalue value_kind
-  | Float64 | Float_boxed _ -> Punboxed_float Unboxed_float64
+  | Float64 -> Punboxed_float Unboxed_float64
   | Float32 -> Punboxed_float Unboxed_float32
   | Bits64 -> Punboxed_or_untagged_integer Unboxed_int64
   | Bits32 -> Punboxed_or_untagged_integer Unboxed_int32
@@ -3785,19 +3682,19 @@ let rec layout_of_mixed_block_element_for_idx_set
   | Void -> Pvoid
   | Splice_variable id -> Psplicevar id
 
-let rec mixed_block_element_leaves (el : _ mixed_block_element)
-  : _ mixed_block_element list =
+let rec mixed_block_element_leaves (el : mixed_block_element)
+  : mixed_block_element list =
   match el with
   | Void -> []
   | Product els ->
     List.concat_map mixed_block_element_leaves (Array.to_list els)
-  | Value _ | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32
+  | Value _ | Float64 | Float32 | Bits8 | Bits16 | Bits32
   | Bits64 | Word | Vec128 | Vec256 | Vec512 | Mask | Untagged_immediate
   | Splice_variable _ ->
     [el]
 
 type will_be_reordered_acc = { seen_flat : bool; last_value_after_flat : bool }
-let will_be_reordered (mbe : _ mixed_block_element) =
+let will_be_reordered (mbe : mixed_block_element) =
   let acc =
     List.fold_left
       (fun acc el ->
@@ -3808,7 +3705,7 @@ let will_be_reordered (mbe : _ mixed_block_element) =
              this function to be maximally pessimistic. *)
           { seen_flat = true; last_value_after_flat = acc.seen_flat }
         | Value _ -> { acc with last_value_after_flat = acc.seen_flat }
-        | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
+        | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
         | Word | Vec128 |  Vec256 | Vec512 | Mask | Untagged_immediate ->
           { acc with seen_flat = true })
       { seen_flat = false; last_value_after_flat = false }
