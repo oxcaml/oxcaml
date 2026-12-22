@@ -2220,7 +2220,15 @@ let compute_repr_summary env lbls =
             | Vec128 | Vec256 | Vec512 | Mask | Word
             | Untagged_immediate | Product _ ->
                 repr_summary.non_float64_unboxed_fields <- true
-            | Scannable _ -> repr_summary.values <- true
+            | Scannable _ ->
+                (* Fields of type [float] are tracked separately so that
+                   all-float records can be [Record_float]. *)
+                if is_float env lbl.Types.ld_type then begin
+                  repr_summary.floats <- true;
+                  if Types.is_atomic lbl.Types.ld_mutable
+                  then repr_summary.atomic_floats <- true
+                end
+                else repr_summary.values <- true
             | Void ->
                 repr_summary.voids <- true
             | Addressable elt ->
@@ -2228,14 +2236,7 @@ let compute_repr_summary env lbls =
                  boxed representations *)
               summarize elt
           in
-          (* Fields of type [float] are tracked separately so that all-float
-             records can be [Record_float]. *)
-          if is_float env lbl.Types.ld_type then begin
-            repr_summary.floats <- true;
-            if Types.is_atomic lbl.Types.ld_mutable
-            then repr_summary.atomic_floats <- true
-          end
-          else summarize elt
+          summarize elt
           end)
     reprs;
   reprs, repr_summary
