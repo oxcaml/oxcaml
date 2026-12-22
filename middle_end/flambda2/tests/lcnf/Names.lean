@@ -76,35 +76,29 @@ def describe' : Shape.Kind → String
   | .round => "round"
   | .«flat.square» side => s!"flat square of side {side}"
 
-/-! Declarations with the names that the compiler gives to declarations
-derived from another: the boxed version of a function and a boxed scalar.
-[Derived] and [Derived.scalar] are not declared. -/
+/-! Declarations with names close to those that Lean's compiler gives to
+declarations derived from another: the boxed version of a function, a boxed
+scalar and a closed term. A constant with a name of one of the compiler's
+forms is rejected (see driver/names_of_created_declarations.t). -/
 
 @[noinline]
-def Derived._boxed (n : Nat) : Nat := n + 30
+def Derived.boxed (n : Nat) : Nat := n + 30
 
 @[noinline]
-def Derived._boxed_const_1 (n : Nat) : Nat := n + 40
+def Derived._boxed_const (n : Nat) : Nat := n + 40
 
-@[noinline]
-def Derived.scalar._boxed (x : UInt64) : UInt64 := x + 50
-
-def Derived._boxed_const_2 : UInt64 := 60
+def Derived._boxed_2 : UInt64 := 60
 
 /-- A scalar that the compiler boxes, and the one declared above. -/
 @[noinline]
 def Derived.boxes (x : UInt64) : Option UInt64 :=
-  if x == 0 then some 123456789012 else some Derived._boxed_const_2
-
-/-! A declaration with the name that the exporter gives to a closed term
-extracted from another declaration, here the text that [Derived.greet]
-appends. -/
+  if x == 0 then some 123456789012 else some Derived._boxed_2
 
 @[noinline]
 def Derived.greet (name : String) : String := name ++ ", hello"
 
 @[noinline]
-def Derived.greet._once._closed_0 : String := "mine"
+def Derived.greet._once._closed : String := "mine"
 
 /-! Declarations whose names are OxCaml keywords, or would produce in the
 interface a constructor name that is not an identifier, or a comment
@@ -144,10 +138,9 @@ def results : List String :=
    toString (Twice.«f.g» (· + 1) 5), toString (Twice.f.g (· + 1) 5),
    describe .«round.flat», describe .square, describe' .round,
    describe' (.«flat.square» 3),
-   toString (Derived._boxed 1), toString (Derived._boxed_const_1 1),
-   toString ((List.range 2).map Derived._boxed),
-   toString ([5].map Derived.scalar._boxed),
+   toString (Derived.boxed 1), toString (Derived._boxed_const 1),
+   toString ((List.range 2).map Derived.boxed),
    toString (Derived.boxes 0), toString (Derived.boxes 1),
-   Derived.greet "you", Derived.greet._once._closed_0,
+   Derived.greet "you", Derived.greet._once._closed,
    toString effect, toString «layout_», toString «borrow_»,
    Token.text (.tok "t"), «_12».text (.tok "12"), toString «{|»]

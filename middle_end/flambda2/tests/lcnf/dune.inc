@@ -925,40 +925,6 @@
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Closedinplace -o
   Closedinplace.native ./Closedinplace.native)))
 
-; Closednames: Lean's native backend
-
-(subdir
- native
-
-(rule
- (enabled_if (= %{context_name} main))
- (targets Closednames.olean Closednames.c)
- (deps ../Closednames.lean (sandbox preserve_file_kind))
- (action
-  (setenv LEAN_PATH .
-   (run %{env:LEAN=lean} --root=.. -o Closednames.olean -c Closednames.c
-  ../Closednames.lean))))
-
-)
-
-(rule
- (enabled_if (= %{context_name} main))
- (targets Closednames.native)
- (deps native/Closednames.c)
- (action
-  (run %{env:LEANC=leanc} -O3 -o Closednames.native native/Closednames.c)))
-
-(rule
- (enabled_if (= %{context_name} main))
- (targets Closednames.native.status Closednames.native.stdout
-  Closednames.native.stderr)
- (deps Closednames.native stderr.rules (sandbox always))
- (locks test_program)
- (action
-  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
-  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Closednames -o
-  Closednames.native ./Closednames.native)))
-
 ; Closedtasks: Lean's native backend
 
 (subdir
@@ -2652,8 +2618,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Indexderived.olean Indexderived.c)
- (deps ../Indexderived.lean (sandbox preserve_file_kind)
-  Indexderiveddefs.olean)
+ (deps ../Indexderived.lean (sandbox preserve_file_kind))
  (action
   (setenv LEAN_PATH .
    (run %{env:LEAN=lean} --root=.. -o Indexderived.olean -c Indexderived.c
@@ -2664,10 +2629,9 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Indexderived.native)
- (deps native/Indexderiveddefs.c native/Indexderived.c)
+ (deps native/Indexderived.c)
  (action
-  (run %{env:LEANC=leanc} -O3 -o Indexderived.native native/Indexderiveddefs.c
-  native/Indexderived.c)))
+  (run %{env:LEANC=leanc} -O3 -o Indexderived.native native/Indexderived.c)))
 
 (rule
  (enabled_if (= %{context_name} main))
@@ -2679,22 +2643,6 @@
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Indexderived -o
   Indexderived.native ./Indexderived.native)))
-
-; Indexderiveddefs: Lean's native backend
-
-(subdir
- native
-
-(rule
- (enabled_if (= %{context_name} main))
- (targets Indexderiveddefs.olean Indexderiveddefs.c)
- (deps ../Indexderiveddefs.lean (sandbox preserve_file_kind))
- (action
-  (setenv LEAN_PATH .
-   (run %{env:LEAN=lean} --root=.. -o Indexderiveddefs.olean -c
-  Indexderiveddefs.c ../Indexderiveddefs.lean))))
-
-)
 
 ; Indexextract: Lean's native backend
 
@@ -7302,41 +7250,6 @@
    (run diff -u Closedinplace.native.stdout Closedinplace.stdout)
    (run diff -u Closedinplace.native.stderr Closedinplace.stderr))))
 
-; Closednames: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
-
-(rule
- (enabled_if (= %{context_name} main))
- (targets Closednames.cmi Closednames.cmx Closednames.o Closednames.olean
-  Closednames.lcnf Closednames.mli Closednames.lean-deps Closednames.lean-user)
- (deps Closednames.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
- (action
-  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
-  -lean-library lean_lib -c Closednames.lean)))
-
-(rule
- (enabled_if (= %{context_name} main))
- (targets Closednames.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Closednames.cmi
-  Closednames.cmx Closednames.o Closednames.lean-user)
- (action
-  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
-  -lean-library lean_lib -o Closednames.exe Closednames.cmx)))
-
-(rule
- (enabled_if (= %{context_name} main))
- (alias runtest-lean)
- (targets Closednames.status Closednames.stdout Closednames.stderr)
- (deps Closednames.exe stderr.rules (sandbox always) Closednames.native.status
-  Closednames.native.stdout Closednames.native.stderr)
- (locks test_program)
- (action
-  (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
-  -normalise stderr.rules -name Closednames -o Closednames ./Closednames.exe)
-   (run diff -u Closednames.native.status Closednames.status)
-   (run diff -u Closednames.native.stdout Closednames.stdout)
-   (run diff -u Closednames.native.stderr Closednames.stderr))))
-
 ; Closedtasks: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
 
 (rule
@@ -9049,9 +8962,7 @@
   Indexderived.lcnf Indexderived.mli Indexderived.lean-deps
   Indexderived.lean-user)
  (deps Indexderived.lean lean_lib lean_backend.key
-  (sandbox preserve_file_kind) Indexderiveddefs.cmi Indexderiveddefs.cmx
-  Indexderiveddefs.o Indexderiveddefs.olean Indexderiveddefs.lcnf
-  Indexderiveddefs.mli Indexderiveddefs.lean-deps Indexderiveddefs.lean-user)
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Indexderived.lean)))
@@ -9059,14 +8970,11 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Indexderived.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
-  Indexderiveddefs.cmi Indexderiveddefs.cmx Indexderiveddefs.o
-  Indexderiveddefs.lean-user Indexderived.cmi Indexderived.cmx Indexderived.o
-  Indexderived.lean-user)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Indexderived.cmi
+  Indexderived.cmx Indexderived.o Indexderived.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
-  -lean-library lean_lib -o Indexderived.exe Indexderiveddefs.cmx
-  Indexderived.cmx)))
+  -lean-library lean_lib -o Indexderived.exe Indexderived.cmx)))
 
 (rule
  (enabled_if (= %{context_name} main))
@@ -9084,19 +8992,6 @@
    (run diff -u Indexderived.native.status Indexderived.status)
    (run diff -u Indexderived.native.stdout Indexderived.stdout)
    (run diff -u Indexderived.native.stderr Indexderived.stderr))))
-
-; Indexderiveddefs: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
-
-(rule
- (enabled_if (= %{context_name} main))
- (targets Indexderiveddefs.cmi Indexderiveddefs.cmx Indexderiveddefs.o
-  Indexderiveddefs.olean Indexderiveddefs.lcnf Indexderiveddefs.mli
-  Indexderiveddefs.lean-deps Indexderiveddefs.lean-user)
- (deps Indexderiveddefs.lean lean_lib lean_backend.key
-  (sandbox preserve_file_kind))
- (action
-  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
-  -lean-library lean_lib -c Indexderiveddefs.lean)))
 
 ; Indexextract: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
 

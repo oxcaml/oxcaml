@@ -185,6 +185,77 @@ def checkOneDeclaration (modName n : Name) : ExportM Unit := do
       {names[found[1]!]!}. {oneNameOnly}"
   modify fun s => { s with inOneOnly := s.inOneOnly.insert n }
 
+/-- Fails if a constant of the module `modIdx` has a name of a form that
+Lean's compiler makes. The option that accepts unsafe casts does not waive
+this check.
+
+Lean's compiler derives declarations from a declaration `f`, and names them
+after `f`. It keeps one code for each name, and does not test that it made
+a name. A program that declares a constant under such a name can therefore
+run the code of one declaration in place of the code of another, and a
+theorem about the definition is then false of the code that runs. Nobody
+writes such a name by accident, so the constant is rejected whether or not
+another declaration has its name. `checkDerivedNames`, which compares the
+stored code, accepts some programs in which one has.
+
+A name of the compiler is recognised by one component. Every component of
+the name of the constant is tested, not only the last. The compiler puts
+its component before the macro scopes of a hygienic name, a later pass
+adds its own component to the name (`f._lam_0._redArg`), and the name of a
+specialisation ends with the name of another declaration.
+
+Lean itself adds constants under three other names that the compiler reads.
+These names are not tested:
+
+- `f._unsafe_rec`, which Lean's elaborator adds for the code of a recursive
+  function. The check of proofs reserves the name (see `reservedFor?`).
+- `T.ctorIdx._impl`, the implementation that Lean adds for the constructor
+  index of a type `T`, and `T._impl` and `c._impl`, the type and the
+  constructors that Lean adds for a type `T` with computed fields. The
+  compiler reads the last two only for a type whose `casesOn` has an
+  implementation (`ToMono`), which a program can only give with
+  `@[implemented_by]`.
+- `c._override`, the implementations that Lean adds for a type with
+  computed fields. The compiler derives no name of this form: it only
+  declines to inline a declaration with such a name. -/
+def checkNameForms (modName : Name) (modIdx : ModuleIdx) : CoreM Unit := do
+  let env ← getEnv
+  let some data := env.header.moduleData[modIdx.toNat]? | return
+  -- The component `stem_N`, as `Name.appendIndexAfter` writes it.
+  let indexed (stem s : String) :=
+    s.length > stem.length && s.startsWith stem
+      && (s.drop stem.length).all Char.isDigit
+  let isDerived (c : Name) :=
+    match c with
+    | .str _ s =>
+      -- `f._redArg`: `f` without its unused parameters (`ReduceArity`).
+      s == "_redArg"
+      -- `f._lam_N`: a function lifted out of `f` (`LambdaLifting`).
+      || indexed "_lam_" s
+      -- `f._elam_N`: the same, in the base phase (`eagerLambdaLifting`).
+      || indexed "_elam_" s
+      -- `f._closed_N`: a closed term of `f` (`ExtractClosed`).
+      || indexed "_closed_" s
+      -- `f._boxed`: the boxed version of `f` (`ExplicitBoxing`).
+      || isBoxedName c
+      -- `f._boxed_const_N`: a boxed constant of `f` (`ExplicitBoxing`).
+      || indexed "_boxed_const_" s
+      -- `g._at_.f.spec_N`: `g` specialised in `f` (`Specialize`).
+      || s == "_at_"
+    | _ => false
+  -- A declaration comes before those that Lean derives from it, so that
+  -- the message names it.
+  let userLt (a b : Name) := (privateToUserName a).lt (privateToUserName b)
+  for n in data.constNames.qsort userLt do
+    let some c := n.components.find? isDerived | continue
+    let name := privateToUserName n
+    inDecl modName n <| throwError "the name {name} has a form that Lean's \
+      compiler makes: the compiler gives a name with the component {c} to \
+      code that it derives from another declaration. It does not test that \
+      it made such a name, so the code of one declaration can run in place \
+      of the code of another, and a theorem about the definition can be \
+      false of the program. Rename {name}."
+
 /-- Fails if a declaration of the module `modIdx` has the name of a
 declaration that Lean's compiler made from another declaration of the
 module. `stored` contains the names of the mono declarations of the module.
@@ -222,11 +293,22 @@ Lean stores:
   and the exporter would take the declaration for the constant (see
   `isClosedTerm`).
 
-One case is not detected: a definition that Lean did not compile, under the
-name of a specialisation or of a function `f._elam_N`, which Lean creates in
-the base phase. Compiled code cannot refer to such a definition. A boxed
-version and a boxed constant have no mono code. `exportModule` rejects the
-name of one that another declaration has. -/
+Three cases are not detected here. `checkNameForms` rejects the constant in
+each:
+
+- A definition that Lean did not compile, under the name of a
+  specialisation or of a function `f._elam_N`, which Lean creates in the
+  base phase. Compiled code can refer to such a definition as an
+  implementation (`@[implemented_by]`).
+- Two declarations with the same printed code. They can differ in the
+  types of their constructor indices.
+- A declaration that Lean derives from a constant that it creates and
+  compiles on demand, such as the splitter of a matcher. The stored IR
+  then has one declaration for the name, that of the constant of the
+  program, and the stored mono code is that of the derived declaration.
+
+A boxed version and a boxed constant have no mono code. `exportModule`
+rejects the name of one that another declaration has. -/
 def checkDerivedNames (modName : Name) (modIdx : ModuleIdx)
     (stored : Array Name) : CoreM Unit := do
   let env ← getEnv
@@ -507,6 +589,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
   let some modIdx := env.getModuleIdx? modName
     | throwError "module {modName} is not loaded; check that {modName}.olean \
       is in LEAN_PATH"
+  checkNameForms modName modIdx
   let (roots, mliState) ← selectRoots modIdx
   let notCompiled ← checkModuleCasts modName modIdx
   checkModuleProofs modName modIdx

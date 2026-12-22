@@ -57,15 +57,15 @@ def registrySize : IO Nat := return (← registry.get).length
 def summary : List String :=
   [toString (total [.circle 2, .rect 3 4]), unitScale.label]
 
-/-! Declarations with the names that the compiler gives to closed terms
-extracted from a declaration. They are not used in this module, and [Fixed]
-is not declared. [Fixed._closed_2] is defined with a function that Lean's
-compiler does not inline, so that a use of the constant is not replaced by
-its value. -/
+/-! Declarations with names close to those that the compiler gives to
+closed terms extracted from a declaration. They are not used in this module,
+and [Fixed] is not declared. [Fixed._closed_b] is defined with a function
+that Lean's compiler does not inline, so that a use of the constant is not
+replaced by its value. -/
 
 @[noinline]
-def Fixed._closed_1 (n : Nat) : Nat := n + 1000
+def Fixed._closed_a (n : Nat) : Nat := n + 1000
 
-def Fixed._closed_2 : Nat := Fixed._closed_1 1000
+def Fixed._closed_b : Nat := Fixed._closed_a 1000
 
 end Geo

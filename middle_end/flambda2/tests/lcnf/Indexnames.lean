@@ -78,10 +78,6 @@ inductive rerun_1 where
 
 @[noinline] def app (f : α → Nat) (x : α) : Nat := f x
 
-/-- A declaration of the program that is named as the function that Lean
-lifts out of `lifted`, which takes the index of another type. -/
-@[noinline] def lifted._lam_0 (y : Ty true) : Nat := P.ctorIdx y + 1
-
 @[noinline] def lifted (x : Ty false) : Nat :=
   app (fun (y : Ty false) => Q.ctorIdx y + 1) x
 
@@ -91,23 +87,17 @@ lifts out of `lifted`, which takes the index of another type. -/
 declaration with two functions, to which it gives names (see "Code that Lean
 merged" in Rerun.lean). A partial application of a function with a scalar
 parameter calls its boxed version, whose name is that of the function with a
-suffix. The declaration that follows has that name for the name that the
-second function would have. -/
+suffix. -/
 @[noinline] def boxed (x : Nat × P) (y : Nat × Q) : Nat :=
   let v := x.2
   let w := y.2
   run8 (fun j => v.ctorIdx + j.toNat)
     + 100 * run8 (fun j => w.ctorIdx + j.toNat)
 
-@[noinline] def boxed._lam_1._boxed (x : Q) (n : Nat) : Nat :=
-  x.ctorIdx + n + 42
-
 def main : IO Unit := do
   IO.println [score true P.a rfl, score true (P.b 1) rfl, score true P.c rfl]
   IO.println [rerun.idx .a, rerun.idx (.b 1), rerun.idx .c]
   IO.println [rerun_1.idx (.a 1), rerun_1.idx .b, rerun_1.idx .c]
   IO.println [idx (0, .a 1), idx (0, .b), idx (0, .c)]
-  IO.println [lifted._lam_0 P.a, lifted._lam_0 (P.b 1), lifted._lam_0 P.c]
   IO.println [lifted (Q.a 1), lifted Q.b, lifted Q.c]
-  IO.println [boxed (0, P.a) (0, Q.b), boxed (0, P.c) (0, Q.a 1),
-    boxed._lam_1._boxed Q.b 1]
+  IO.println [boxed (0, P.a) (0, Q.b), boxed (0, P.c) (0, Q.a 1)]

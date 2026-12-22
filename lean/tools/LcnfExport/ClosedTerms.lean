@@ -49,8 +49,8 @@ predates that pass, so `lower` moves the same computations out of that code
 again (see `useClosedTerms`). A declaration of the program with such a name
 is not a closed term. The declarations that the compiler derives from a
 declaration, such as its closed terms, have code but are not constants of the
-environment. A module in which a constant has the name of a closed term that
-Lean created is rejected (see `checkDerivedNames`).
+environment. A module in which a constant has a name of this form is
+rejected (see `checkNameForms`).
 
 When the compiler derives a closed term from a hygienic declaration, such as
 the action of an `initialize`, it adds the suffix before the macro scopes of
