@@ -47,7 +47,11 @@ type error =
   | Classic_mode of string
   | Jsir_target of { file : string; program : string }
   | Print_types of string
-  | Disabled_extension of { file : string; extension : string }
+  | Disabled_extension of {
+      file : string;
+      extension : string;
+      needed_for : string;
+    }
   | Parameters of string
   | Stop_after of { file : string; pass : string }
   | Output_not_named_after_unit of {
@@ -565,21 +569,30 @@ let check_supported file =
               { file; program = Clflags.Jsir_target.program_name target }))
   | None -> ());
   if !Clflags.print_types then raise (Error (Print_types file));
-  (* A generated interface names [int#] and [float#], which need the language
-     extension [layouts], and [float32], [float32_u], [int64_u] and
-     [nativeint_u], which need [small_numbers]. The types of an extension are
-     in the initial environment of OxCaml only if the extension is enabled
-     when that environment is first used, which is once for the command (see
-     [Env.initial]). An extension therefore cannot be enabled for the
-     generated files alone, and the command is rejected. *)
+  (* A generated interface declares a type with a field that Lean stores
+     unboxed as a type with a field of type [int#], [float#], [float32_u],
+     [int64_u] or [nativeint_u], and OxCaml requires the language extension
+     [layouts] for such a declaration. The types [float32] and [float32_u]
+     are only in scope with [small_numbers]. Whether an interface has one of
+     these depends on the module and on the units of Lean's libraries that it
+     needs, so the command is rejected whatever the module contains.
+
+     The types of an extension are in the initial environment of OxCaml only
+     if the extension is enabled when that environment is first used, which
+     is once for the command (see [Env.initial]). An extension therefore
+     cannot be enabled for the generated files alone. *)
   List.iter
-    (fun (enabled, extension) ->
-      let error = Disabled_extension { file; extension } in
+    (fun (enabled, extension, needed_for) ->
+      let error = Disabled_extension { file; extension; needed_for } in
       if not enabled then raise (Error error))
     Language_extension.
       [
-        (is_at_least Layouts Stable, to_string Layouts);
-        (is_at_least Small_numbers Stable, to_string Small_numbers);
+        ( is_at_least Layouts Stable,
+          to_string Layouts,
+          "a type with a field that is stored unboxed" );
+        ( is_at_least Small_numbers Stable,
+          to_string Small_numbers,
+          "the types float32 and float32_u" );
       ];
   let has_parameters =
     match !Clflags.parameters with [] -> false | _ :: _ -> true
@@ -1143,14 +1156,15 @@ let report_error_doc ppf = function
         "%s: %s cannot compile Lean files: use ocamlopt for native code, in \
          the normal Flambda 2 mode."
         file program
-  | Disabled_extension { file; extension } ->
+  | Disabled_extension { file; extension; needed_for } ->
       Format_doc.fprintf ppf
-        "%s: the interface that ocamlopt generates for a Lean module needs the \
-         language extension %s, which the options of the command disable \
-         (-no-extension or -extension-universe). These options apply to every \
-         file of a command: compile the Lean file with a command that leaves \
-         %s enabled."
-        file extension extension
+        "%s: the interface that ocamlopt generates for a Lean module, or for a \
+         unit of Lean's libraries that the module needs, can have %s, for \
+         which OxCaml requires the language extension %s. The options of the \
+         command disable that extension (-no-extension or \
+         -extension-universe), and they apply to every file of a command: \
+         compile the Lean file with a command that leaves %s enabled."
+        file needed_for extension extension
   | Print_types file ->
       Format_doc.fprintf ppf
         "%s: -i is not supported for Lean files: the interface of a Lean \

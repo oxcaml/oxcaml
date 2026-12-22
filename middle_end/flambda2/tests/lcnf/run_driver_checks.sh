@@ -5342,9 +5342,11 @@ check_unsupported_modes() {
 # does -keywords: a name of the interface is not a keyword there.
 #
 # The language extensions of a command are those of all its files. A
-# generated interface needs layouts and small_numbers, so a command that
-# disables one of them is rejected before Lean runs, with an error that
-# names the extension. The interface would otherwise fail to compile.
+# generated interface needs layouts for a type with a field that is stored
+# unboxed, and small_numbers for float32 and float32_u. A command that
+# disables one of the two is rejected before Lean runs, with an error that
+# names the extension and what needs it. The interface would otherwise fail
+# to compile.
 check_options_of_generated_files() {
   local option
   echo 'def main : IO Unit := IO.println "generated"' > Genmain.lean
@@ -5356,12 +5358,14 @@ check_options_of_generated_files() {
     'def genTwice (x : Float32) : Float32 := x + x' > Genext.lean
   compile -c Genext.lean
   rm Genext.cmi Genext.cmx Genext.o
-  fails_with "needs the language extension layouts" \
+  fails_with "can have a type with a field that is stored unboxed, for \
+which OxCaml requires the language extension layouts" \
     "${ocamlopt[@]}" "${flags[@]}" -no-extension layouts -c Genext.lean
-  fails_with "needs the language extension small_numbers" \
+  fails_with "can have the types float32 and float32_u, for which OxCaml \
+requires the language extension small_numbers" \
     "${ocamlopt[@]}" "${flags[@]}" -no-extension small_numbers -c Genext.lean
   for option in no_extensions upstream_compatible; do
-    fails_with "needs the language extension" \
+    fails_with "for which OxCaml requires the language extension" \
       "${ocamlopt[@]}" "${flags[@]}" -extension-universe "$option" \
       -c Genext.lean
   done

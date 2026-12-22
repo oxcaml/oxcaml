@@ -58,7 +58,11 @@ type error =
   | Classic_mode of string
   | Jsir_target of { file : string; program : string }
   | Print_types of string
-  | Disabled_extension of { file : string; extension : string }
+  | Disabled_extension of {
+      file : string;
+      extension : string;
+      needed_for : string;
+    }
   | Parameters of string
   | Stop_after of { file : string; pass : string }
   | Output_not_named_after_unit of {
@@ -185,8 +189,10 @@ val compile :
     OxCaml source is read ([-open], [-nopervasives], [-pp], [-ppx],
     [-keywords]), without [-unboxed-types] and with warnings disabled. The
     options that select the language extensions apply to it as to every file of
-    the command: a command that disables [layouts] or [small_numbers], which a
-    generated interface needs, is rejected before anything is run.
+    the command. A generated interface needs [layouts] for a type with a field
+    that is stored unboxed, and [small_numbers] for [float32] and [float32_u]. A
+    command that disables one of the two is rejected before anything is run,
+    whatever the module contains.
 
     The units of Lean's libraries are compiled without [-for-pack].
 

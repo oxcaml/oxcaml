@@ -779,11 +779,21 @@ entry point generated for its `main`, are compiled without `-open`,
 
 The options that select the language extensions (`-extension`,
 `-no-extension`, `-extension-universe`) apply to every file of a command,
-generated or not. A generated interface needs the extensions `layouts`
-(for `int#` and `float#`) and `small_numbers` (for `float32`, `float32_u`,
-`int64_u` and `nativeint_u`), which are enabled by default. A command that
-compiles a Lean file is therefore rejected, before Lean runs, with any of
-these options:
+generated or not. A generated interface can need two extensions, which are
+enabled by default:
+
+- `layouts`, for a type that has a field that Lean stores unboxed. The
+  field has the type `int#`, `float#`, `float32_u`, `int64_u` or
+  `nativeint_u`. `Init.Prelude` has such a type, so a Lean file that
+  imports it needs this extension.
+- `small_numbers`, for the types `float32` and `float32_u`, which a
+  declaration that takes, returns or stores a `Float32` has. The types
+  `int64_u` and `nativeint_u` do not need it.
+
+Whether an interface has one of these depends on the module and on the
+modules of Lean's libraries that it needs. The rule therefore does not
+depend on the module: a command that compiles a Lean file is rejected,
+before Lean runs, with any of these options:
 
 - `-no-extension layouts` or `-no-extension small_numbers`;
 - `-extension-universe no_extensions` or
@@ -792,8 +802,10 @@ these options:
 The error names the extension. The compiler cannot enable an extension for
 the generated files alone: the types of an extension are available to
 every file of a command or to none. Compile the Lean file with a command
-that leaves both extensions enabled. No other extension, and no other
-universe, affects a generated file.
+that leaves both extensions enabled. No other `-no-extension` option, and
+no other universe, affects a generated file. In `OCAMLPARAM`, the settings
+`no-extension` and `extension-universe` have no effect: the compiler
+discards them with warning 46.
 
 ## Compiling under a build system
 
