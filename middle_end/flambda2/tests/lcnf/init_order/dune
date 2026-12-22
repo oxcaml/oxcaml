@@ -25,8 +25,8 @@
 ;   ONLY EXPORTER MODULE: F    the exporter runs the initialiser F, and the
 ;       C code does not.
 ;   ONLY LEAN MODULE: F        the C code runs the initialiser F, and the
-;       exporter does not. An action marked meta, which the exporter leaves
-;       out, is not reported.
+;       exporter does not. An action marked meta of a module under module,
+;       which the exporter leaves out, is not reported.
 ;   UNNEEDED MODULE            the table lists the module, which the
 ;       exporter does not reject without the entry.
 ;   UNKNOWN MODULE             the table lists a module that Init, Std and

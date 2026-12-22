@@ -565,13 +565,22 @@ Design:
   `Lean.Compiler.LCNF.spillLinkIdx` is computed from `Lean.maxCtorNumObjs`
   of another module, and the default instance of `Lake.LeanInstall` from
   the options of `Lean.Compiler.FFI`.
-- **Phases under `module`.** Code marked `meta`, and the modules that it
-  brings in through `meta import`, are linked and run when the program
-  starts. Lean runs them only during compilation (third review,
+- **Phases under `module`.** Under `module`, code marked `meta`, and the
+  modules that it brings in through `meta import`, are linked and
+  initialised when the program starts. When the main module is under
+  `module`, Lean runs them only during compilation (third review,
   "Compile-time-only code still runs at startup"). Leaving them out
   changes 114 `.lcnf` files of Lean's library, and drops 67 modules that a
   program whose main module is not under `module` may need. The change
   therefore requires the exporter to know the phase of each declaration.
+  When the main module is not under `module`, Lean runs the initialisers
+  marked `meta` of each imported module under `module` after the others of
+  that module. A program compiled here does not run those that are
+  actions, and runs the others at their places ("Code marked `meta`" in
+  `LEAN-SEMANTIC-DIFFERENCES.md`). A unit is compiled once, for main
+  modules of both kinds. The remedy is that of Lean: two initialisation
+  functions for each unit under `module`, one for each kind of main
+  module.
 - **Hiding the runtime's own modules** from OxCaml clients (a wrapped
   library or private modules). The translator finds runtime functions by
   name in `Lean_runtime`, so hiding them changes that lookup. This work

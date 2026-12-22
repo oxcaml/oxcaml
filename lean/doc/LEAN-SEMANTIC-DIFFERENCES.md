@@ -758,15 +758,30 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     Here the collector traverses it at each major collection. A program
     that computes a large closed term and then allocates much can
     therefore be several times slower than if the value were not kept.
-- **Code marked `meta`.** Under `module`, code marked `meta` is still part
-  of the program. A module that a `meta` declaration uses through
-  `meta import` is linked and initialised when the program starts, and a
-  named `meta initialize` runs at that point. Lean runs both only during
-  compilation. When the main module is not under `module`, Lean also does
-  two things when the program starts: it initialises the modules that the
-  imported modules bring in only through `meta import`, and it runs their
-  anonymous `meta initialize` actions. A program compiled here does
-  neither.
+- **Code marked `meta`.** In a file without `module`, the mark changes
+  nothing in the program: every initialiser of the file runs, in the order
+  of the declarations, as in Lean. The differences are those of a module
+  under `module`.
+  - Code marked `meta` is still part of the program. A module that a
+    `meta` declaration uses through `meta import` is linked and initialised
+    when the program starts, and a named `meta initialize` (one that
+    declares a constant) runs at that point, at its place among the other
+    initialisers of its module. An action marked `meta` (a `meta initialize`
+    without a name, or a `meta def` with `[init]` or `[builtin_init]`) does
+    not run.
+  - When the main module is under `module`, the program that Lean builds
+    does none of this: it runs the code marked `meta` only during
+    compilation. The difference is the linked module and the named
+    `meta initialize`.
+  - When the main module is not under `module`, the program that Lean
+    builds initialises each imported module under `module` in two steps:
+    first the initialisers that are not marked `meta`, then those that are,
+    named or not. It also initialises the modules that the imported modules
+    bring in only through `meta import`. A program compiled here does not
+    run the actions marked `meta` of the imported modules, does not
+    initialise a module that only `meta import` brings in and that no
+    `meta` declaration uses, and runs a named `meta initialize` at its
+    place and not after the other initialisers of its module.
 - **Unreachable code.** Unsafe code that reaches code that Lean's compiler
   marked unreachable has undefined behaviour here, whereas Lean panics.
 - **Object layout.** As in OxCaml, block tags number only the constructors

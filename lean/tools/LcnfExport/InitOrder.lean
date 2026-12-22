@@ -44,6 +44,10 @@ def hasInitialisers (env : Environment) (modIdx : ModuleIdx) : Bool :=
   !(builtinInitAttr.ext.getModuleEntries env modIdx).isEmpty
     || !(regularInitAttr.ext.getModuleEntries env modIdx).isEmpty
 
+/-- Whether the file of a module starts with `module`. -/
+def isUnderModule (env : Environment) (modIdx : ModuleIdx) : Bool :=
+  (env.header.moduleData[modIdx.toNat]?.map (·.isModule)).getD false
+
 /-- What the environment of a module records about the place of one of its
 initialisers. -/
 structure InitEvidence where
@@ -103,14 +107,22 @@ def InitEvidence.describe (e : InitEvidence) : String :=
 
 /-- The declarations made by `initialize` and `builtin_initialize` in a
 module, in the order in which Lean runs them. These are constants, and
-actions run only for their effects (marked `true`). An action (with no
-constant) marked `meta` is omitted. Lean runs such an action when compiling
-the modules that import this one, but the program that Lean builds from a
-module under `module` does not run it, as for a module imported with
-`meta import` (see `initImports`). A constant declared by a `meta`
-`initialize` is kept, since code of the unit may use it. A program compiled
-by OxCaml computes it, whereas native Lean does not (this difference is
-listed in the documentation).
+actions run only for their effects (marked `true`).
+
+In a module under `module`, an action (with no constant) marked `meta` is
+omitted. Lean runs such an action when compiling the modules that import
+this one, but the program that Lean builds from a module under `module` does
+not run it, as for a module imported with `meta import` (see `initImports`).
+A constant declared by a `meta` `initialize` is kept, since code of the unit
+may use it. A program compiled by OxCaml computes it, whereas native Lean
+does not (this difference is listed in the documentation).
+
+In a module that is not under `module`, an initialiser marked `meta` is kept
+like any other. The initialisation function that Lean emits for such a module
+runs every initialiser of the module (`emitInitFn` with the phases `.all` in
+Lean's `EmitC.lean`), and only a module that is not under `module` either can
+import the module, so every program that contains the module runs that
+function.
 
 Lean runs the initialisers of a module in the order in which it compiled
 their declarations. It does not store that order. It stores the declarations
@@ -147,12 +159,13 @@ for them. Without `useExceptions`, these modules are rejected too. -/
 def initialisers (modIdx : ModuleIdx) (useExceptions : Bool := true) :
     CoreM (Array (Name × Bool)) := do
   let env ← getEnv
+  let underModule := isUnderModule env modIdx
   -- A declaration that is given the attribute twice has two entries. Lean
   -- runs it once, where it compiled the declaration.
   let entries (attr : ParametricAttribute Name) :=
     (attr.ext.getModuleEntries env modIdx).foldl (init := #[])
       fun entries (n, f) =>
-        if (f.isAnonymous && isMarkedMeta env n)
+        if (underModule && f.isAnonymous && isMarkedMeta env n)
             || entries.any (·.1 == n) then entries
         else entries.push (n, f)
   -- Lean runs the initialisers among the declarations that it compiled. It

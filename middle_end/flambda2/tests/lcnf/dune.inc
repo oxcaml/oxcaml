@@ -2933,6 +2933,73 @@
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Initlate -o
   Initlate.native ./Initlate.native)))
 
+; Initmeta: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initmeta.olean Initmeta.c)
+ (deps ../Initmeta.lean (sandbox preserve_file_kind) Initmetadefs.olean
+  Initmetabuiltin.olean)
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Initmeta.olean -c Initmeta.c
+  ../Initmeta.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initmeta.native)
+ (deps native/Initmetadefs.c native/Initmetabuiltin.c native/Initmeta.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Initmeta.native native/Initmetadefs.c
+  native/Initmetabuiltin.c native/Initmeta.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initmeta.native.status Initmeta.native.stdout Initmeta.native.stderr)
+ (deps Initmeta.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Initmeta -o
+  Initmeta.native ./Initmeta.native)))
+
+; Initmetabuiltin: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initmetabuiltin.olean Initmetabuiltin.c)
+ (deps ../Initmetabuiltin.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Initmetabuiltin.olean -c Initmetabuiltin.c
+  ../Initmetabuiltin.lean))))
+
+)
+
+; Initmetadefs: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initmetadefs.olean Initmetadefs.c)
+ (deps ../Initmetadefs.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Initmetadefs.olean -c Initmetadefs.c
+  ../Initmetadefs.lean))))
+
+)
+
 ; Initorder: Lean's native backend
 
 (subdir
@@ -9241,6 +9308,75 @@
    (run diff -u Initlate.native.status Initlate.status)
    (run diff -u Initlate.native.stdout Initlate.stdout)
    (run diff -u Initlate.native.stderr Initlate.stderr))))
+
+; Initmeta: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initmeta.cmi Initmeta.cmx Initmeta.o Initmeta.olean Initmeta.lcnf
+  Initmeta.mli Initmeta.lean-deps Initmeta.lean-user)
+ (deps Initmeta.lean lean_lib lean_backend.key (sandbox preserve_file_kind)
+  Initmetadefs.cmi Initmetadefs.cmx Initmetadefs.o Initmetadefs.olean
+  Initmetadefs.lcnf Initmetadefs.mli Initmetadefs.lean-deps
+  Initmetadefs.lean-user Initmetabuiltin.cmi Initmetabuiltin.cmx
+  Initmetabuiltin.o Initmetabuiltin.olean Initmetabuiltin.lcnf
+  Initmetabuiltin.mli Initmetabuiltin.lean-deps Initmetabuiltin.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Initmeta.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initmeta.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Initmetadefs.cmi
+  Initmetadefs.cmx Initmetadefs.o Initmetadefs.lean-user Initmetabuiltin.cmi
+  Initmetabuiltin.cmx Initmetabuiltin.o Initmetabuiltin.lean-user Initmeta.cmi
+  Initmeta.cmx Initmeta.o Initmeta.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Initmeta.exe Initmetadefs.cmx Initmetabuiltin.cmx
+  Initmeta.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Initmeta.status Initmeta.stdout Initmeta.stderr)
+ (deps Initmeta.exe stderr.rules (sandbox always) Initmeta.native.status
+  Initmeta.native.stdout Initmeta.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Initmeta -o Initmeta ./Initmeta.exe)
+   (run diff -u Initmeta.native.status Initmeta.status)
+   (run diff -u Initmeta.native.stdout Initmeta.stdout)
+   (run diff -u Initmeta.native.stderr Initmeta.stderr))))
+
+; Initmetabuiltin: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initmetabuiltin.cmi Initmetabuiltin.cmx Initmetabuiltin.o
+  Initmetabuiltin.olean Initmetabuiltin.lcnf Initmetabuiltin.mli
+  Initmetabuiltin.lean-deps Initmetabuiltin.lean-user)
+ (deps Initmetabuiltin.lean lean_lib lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Initmetabuiltin.lean)))
+
+; Initmetadefs: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initmetadefs.cmi Initmetadefs.cmx Initmetadefs.o Initmetadefs.olean
+  Initmetadefs.lcnf Initmetadefs.mli Initmetadefs.lean-deps
+  Initmetadefs.lean-user)
+ (deps Initmetadefs.lean lean_lib lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Initmetadefs.lean)))
 
 ; Initorder: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
 

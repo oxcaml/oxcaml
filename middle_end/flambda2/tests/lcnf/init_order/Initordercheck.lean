@@ -83,7 +83,8 @@ def main (args : List String) : IO UInt32 := do
           (getInitFnNameFor? env n).getD n)
       let all := entries.map fun (n, f) => function n f
       let left := entries.filterMap fun (n, f) =>
-        if f.isAnonymous && isMarkedMeta env n then some (function n f)
+        if LcnfExport.isUnderModule env modIdx && f.isAnonymous
+            && isMarkedMeta env n then some (function n f)
         else none
       let file := modName.components.foldl (init := build ++ "/lib/temp")
         fun path component => s!"{path}/{component}"
