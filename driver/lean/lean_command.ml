@@ -105,7 +105,8 @@ let exporter_files = "LcnfExport.lean" :: List.map module_file exporter_modules
 
 let exporter_oleans =
   List.map
-    (fun name -> Filename.remove_extension (module_file name) ^ ".olean")
+    (fun name ->
+      Filename.remove_extension (module_file name) ^ Lean_paths.ext_olean)
     exporter_modules
 
 let export_directory ?(files = exporter_files) () =

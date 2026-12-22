@@ -217,11 +217,14 @@ let check_module_name ~file ~unit components =
               { file; name; root = String.capitalize_ascii root }))
   | _ :: _ | [] -> ()
 
+let ext_olean = ".olean"
+
 (* The extensions of the extra files that Lean writes beside the [.olean]
    file of a module, for a file under [module] (Lean's module system). Each
    extension follows the path of the module. Lean reads these files when
    another module imports the module. *)
-let module_extensions = [ ".olean.server"; ".olean.private"; ".ir"; ".ir.sig" ]
+let module_extensions =
+  [ ext_olean ^ ".server"; ext_olean ^ ".private"; ".ir"; ".ir.sig" ]
 
 let unit_file ~dir unit extension =
   let upper = unit ^ extension in

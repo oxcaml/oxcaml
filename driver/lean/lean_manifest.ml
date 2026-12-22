@@ -48,7 +48,7 @@ let given () =
   | _ :: _, _, _ | _, _ :: _, _ | _, _, _ :: _ -> true
 
 (* The extensions of the files that Lean reads for a module. *)
-let olean_extensions = ".olean" :: Lean_paths.module_extensions
+let olean_extensions = Lean_paths.ext_olean :: Lean_paths.module_extensions
 
 (* The extensions of the files of a unit that the exporter and the driver
    look up in directories (see [Lean_records.dependencies]). *)
@@ -163,8 +163,10 @@ let directory ~symlink ~file ~components ~output_prefix ~obj_ext =
   String_set.iter
     (fun olean ->
       match module_file olean with
-      | Some (components, ".olean")
-        when (not (is_own olean)) && Option.is_some (find olean) -> (
+      | Some (components, extension)
+        when String.equal extension Lean_paths.ext_olean
+             && (not (is_own olean))
+             && Option.is_some (find olean) -> (
           let unit = Lean_paths.unit_of_components components in
           let listed extension =
             List.exists

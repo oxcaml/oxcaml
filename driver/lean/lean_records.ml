@@ -318,7 +318,7 @@ let digest_if_exists file = if Sys.file_exists file then digest file else "none"
 
 (* The extensions of the files that Lean reads for an imported module. They
    follow the path of the module. *)
-let module_extensions = ".olean" :: Lean_paths.module_extensions
+let module_extensions = Lean_paths.ext_olean :: Lean_paths.module_extensions
 
 (* The lines of dependencies of a [.lean-deps] file are followed by sections.
    A section is an s-expression: a list whose first element is an atom, which
@@ -431,7 +431,7 @@ let module_path ~search components =
     | root :: _ ->
         let root = dir / root in
         (Sys.file_exists root && Sys.is_directory root)
-        || Sys.file_exists (root ^ ".olean")
+        || Sys.file_exists (root ^ Lean_paths.ext_olean)
   in
   Option.map
     (fun dir -> List.fold_left ( / ) dir components)
@@ -548,7 +548,7 @@ let check_imported_units ~file ~search ~is_library ~obj_ext ~shown ~stamps
               (module_path ~search components)
               ~default:(String.concat "/" components)
           in
-          check ".olean" (module_path ^ ".olean");
+          check Lean_paths.ext_olean (module_path ^ Lean_paths.ext_olean);
           List.iter
             (fun extension ->
               let found = module_path ^ extension in

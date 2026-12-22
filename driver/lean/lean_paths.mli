@@ -168,6 +168,10 @@ val has_reserved_root : string -> bool
     {!check_module_name}). No Lean module of the user has such a unit. An OxCaml
     module of the user can have one. *)
 
+val ext_olean : string
+(** The extension of the file that Lean writes for each module that it compiles,
+    and reads when another module imports the module. *)
+
 val module_extensions : string list
 (** The extensions of the extra files that Lean writes beside the [.olean] file
     of a module, for a file under [module] (Lean's module system). Each

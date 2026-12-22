@@ -353,7 +353,7 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
   Lean_paths.add_include_directory dir;
   List.iter Lean_paths.add_include_directory Lean_paths.runtime_include_dirs;
   Lean_command.compile_exporter_modules ~dir ~export;
-  let olean = List.fold_left ( / ) dir components ^ ".olean" in
+  let olean = List.fold_left ( / ) dir components ^ Lean_paths.ext_olean in
   Lean_paths.make_directory (Filename.dirname olean);
   (* A module whose unit is that of another module is rejected before its
      record is cleared. The other module, which may be one of Lean's
@@ -461,7 +461,8 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
     @ if !Clflags.keep_asm_file then [ output_prefix ^ ".s" ] else []
   in
   let module_outputs =
-    List.map (( ^ ) module_path) (".olean" :: Lean_paths.module_extensions)
+    List.map (( ^ ) module_path)
+      (Lean_paths.ext_olean :: Lean_paths.module_extensions)
   in
   List.iter
     (fun output ->
@@ -511,7 +512,7 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
      not touched. It may belong to the user, or have been left by a
      compilation of the file when the file was under [module], in which case
      an importing module would read it. *)
-  let olean = module_path ^ ".olean" in
+  let olean = module_path ^ Lean_paths.ext_olean in
   let module_files =
     List.map (( ^ ) module_path) Lean_paths.module_extensions
   in
