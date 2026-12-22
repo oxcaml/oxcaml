@@ -326,7 +326,11 @@ val link_inputs :
 
     If a [.cmx] file on the command line was compiled against a different
     version of the unit of another [.cmx] file on the command line, the link
-    fails with an error that names both files. With [-lean-library], the version
-    of the library is checked as during compilation, if one of the files is a
-    unit produced by {!compile} or if the archive of the library is added.
-    [realpath] and [readlink] are as for {!compile}. *)
+    fails with an error that names both files. The link also fails, with such an
+    error, if a unit that a unit produced by {!compile} needs is given as a
+    [.cmx] file that was not compiled from Lean: an OxCaml unit with the
+    interface of that unit can lay out its values differently. With
+    [-lean-library], the version of the library is checked as during
+    compilation, if one of the files is a unit produced by {!compile} or if the
+    archive of the library is added. [realpath] and [readlink] are as for
+    {!compile}. *)

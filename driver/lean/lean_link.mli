@@ -52,6 +52,11 @@ type error =
   | Other_compilation of { file : string; other_file : string; unit : string }
   | Two_compilations of { file : string; other_file : string; unit : string }
   | No_compilation of { file : string; record : string; unit : string }
+  | Not_compiled_from_lean of {
+      file : string;
+      other_file : string;
+      unit : string;
+    }
   | No_runtime of string
   | Other_runtime of { file : string; runtime : string }
 

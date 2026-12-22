@@ -1374,7 +1374,12 @@ given comes from another compilation of that unit, also under `-opaque`,
 where the `.cmi` and `.cmx` files of two compilations can be equal. It
 also fails if two `.cmx` files that it is given name two compilations of
 one unit, whether that unit is given as a file, is in an archive, or is
-not given because Lean inlined all of its code that is used. A
+not given because Lean inlined all of its code that is used. It fails as
+well if a unit that a `.cmx` file compiled from Lean needs is given as a
+`.cmx` file that was not compiled from Lean. The code of a Lean module
+reads the values of the modules that it needs as Lean lays them out, and
+a generated interface can make their type abstract, so an OxCaml unit
+with the same interface must not take the place of such a unit. A
 command without `-c` that is given Lean files compiles them as above, then
 links.
 
@@ -1393,6 +1398,16 @@ links.
   is given need one compilation of it. The rule for a module must
   therefore run again when a file of any module that it imports, directly
   or indirectly, changes.
+- That an OxCaml unit does not take the place of a unit compiled from
+  Lean, where the link reads no record that names that unit. The link
+  rejects an OxCaml unit given as a `.cmx` file whose name is that of a
+  unit that a `.cmx` file compiled from Lean needs. It does not look for
+  such a unit in an archive or in a pack, and it does not notice one that
+  is needed only by a unit of an archive or of a pack. The records name no
+  unit of the library `L`, so an OxCaml unit with the name and the
+  interface of a unit of `L` is not rejected in this way either. Only
+  OxCaml's own consistency checks then apply, and they compare
+  interfaces, which can hide the layout of a type.
 - A unit that a compiler without the sign compiled from Lean. Its `.cmx`
   file has no sign, so the link takes it for an OxCaml unit, and reads no
   record for it. The linker refuses it together with the Lean runtime of

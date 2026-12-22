@@ -52,6 +52,11 @@ type error =
   | Other_compilation of { file : string; other_file : string; unit : string }
   | Two_compilations of { file : string; other_file : string; unit : string }
   | No_compilation of { file : string; record : string; unit : string }
+  | Not_compiled_from_lean of {
+      file : string;
+      other_file : string;
+      unit : string;
+    }
   | No_runtime of string
   | Other_runtime of { file : string; runtime : string }
 
@@ -319,9 +324,16 @@ let lean_unit ~record_of ~obj_ext requested
      that is needed. No record is read for a unit of an archive, so a unit
      that is given only in an archive is not compared in this way.
 
+   - A unit that is needed and is given as a file must have been compiled
+     from Lean. [others] are the units that the link is given as files and
+     that were not, each with its file. The code of a unit reads the values
+     of a unit that it needs as Lean lays them out, and the generated
+     interface can hide that layout, so an OxCaml unit with the same
+     interface must not take the place of the needed unit.
+
    A unit of the library is not concerned: a record names no unit of the
    library, which is checked as a whole. *)
-let check_compilations units =
+let check_compilations ~others units =
   (* A record of another version has no such line. Its lines [needs] are
      not those of this version: they can lack the units that the needed
      units need in turn. *)
@@ -336,6 +348,11 @@ let check_compilations units =
       List.iter
         (function
           | [ "needs"; unit; expected ] -> (
+              (match List.assoc_opt unit others with
+              | Some other_file ->
+                  raise
+                    (Error (Not_compiled_from_lean { file; other_file; unit }))
+              | None -> ());
               (match
                  List.find_opt
                    (fun ((_, given, _), _) -> String.equal given unit)
@@ -453,7 +470,14 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
         Option.bind unit_file (lean_unit ~record_of ~obj_ext requested))
       objects unit_files
   in
-  check_compilations (List.filter_map Fun.id recorded);
+  let others =
+    List.filter_map
+      (function
+        | Some { file; unit; compiled_from_lean = false; _ } -> Some (unit, file)
+        | Some { compiled_from_lean = true; _ } | None -> None)
+      unit_files
+  in
+  check_compilations ~others (List.filter_map Fun.id recorded);
   let found =
     List.map2
       (fun requested recorded -> (requested, Option.map fst recorded))
@@ -766,6 +790,14 @@ let report_error_doc ppf = function
          not identify its compilation. It was written by another version of \
          the compiler: compile the module again."
         file record unit
+  | Not_compiled_from_lean { file; other_file; unit } ->
+      Format_doc.fprintf ppf
+        "Cannot link %s with %s: %s was compiled against the Lean module of \
+         unit %s, and %s defines that unit but was not compiled from Lean by \
+         this compiler. The code of a Lean module reads the values of the \
+         modules that it needs as Lean lays them out, so the unit %s must be \
+         the one that was compiled from the Lean module."
+        other_file file file unit other_file unit
   | No_runtime file ->
       Format_doc.fprintf ppf
         "Cannot link %s: it was compiled from Lean, and the link has no Lean \
