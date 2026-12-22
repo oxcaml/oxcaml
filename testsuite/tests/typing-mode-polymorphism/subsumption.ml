@@ -654,11 +654,43 @@ Error: Signature mismatch:
        is not included in
          val f :
            get:(int -> 'a) @ local -> compare:('a -> int) @ local -> int list
-       The type
-         "get:(int @ 'm -> 'a) @ [> local] ->
-         compare:('a -> int @ [< 'n & global > dynamic]) @ [> local] ->
-         int @ [> 'n | dynamic]"
+       The type "get:(int -> 'a) @ local -> compare:('a -> int) @ local -> int"
        is not compatible with the type
          "get:(int -> 'a) @ local -> compare:('a -> int) @ local -> int list"
        Type "int" is not compatible with type "int list"
+|}]
+
+module Type_error_with_mode_variables : sig
+  val f : ('a -> 'b @ [> 'm] -> 'c) -> 'a -> 'b @ [< 'm] -> 'c * 'a
+end = struct
+  let f g x y = (g x (y : int), x)
+end
+[%%expect{|
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f g x y = (g x (y : int), x)
+5 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig
+           val f :
+             ('a @ [> 'm | aliased] -> int @ 'n -> 'b @ [< 'o & global]) @ 'p ->
+             'a @ [< 'q & 'm & global many] ->
+             int @ 'mm0 -> 'b * 'a @ [> 'q | 'o | aliased dynamic]
+         end
+       is not included in
+         sig
+           val f : ('a -> 'b @ [> 'm] -> 'c) -> 'a -> 'b @ [< 'm] -> 'c * 'a
+         end
+       Values do not match:
+         val f :
+           ('a @ [> 'm | aliased] -> int @ 'n -> 'b @ [< 'o & global]) @ 'p ->
+           'a @ [< 'q & 'm & global many] ->
+           int @ 'mm0 -> 'b * 'a @ [> 'q | 'o | aliased dynamic]
+       is not included in
+         val f : ('a -> 'b @ [> 'm] -> 'c) -> 'a -> 'b @ [< 'm] -> 'c * 'a
+       The type "('a -> int -> 'b) -> 'a -> int -> 'b * 'a"
+       is not compatible with the type
+         "('a -> 'c @ [> 'm] -> 'd) -> 'a -> 'c @ [< 'm] -> 'd * 'a"
+       Type "int" is not compatible with type "'c"
 |}]
