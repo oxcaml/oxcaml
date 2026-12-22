@@ -272,6 +272,26 @@ constant repaint does not name.
   >   proofloopuse.log
   depends on repaint._unsafe_rec, which uses `sorry`
 
+The program computes a constant with the attribute [init f] by running f
+when it starts. If the constant also has a definition, a theorem about the
+definition can be false of the program, so the constant is rejected. Here the
+definition is 3, the program computes 5, and a branch that the theorem
+excludes runs. The initialize command declares an opaque constant, of which
+no theorem states the value: the module of the genuine proofs uses one.
+
+  $ check 'depends on k, which has a definition and the attribute' <<END
+  > def five : IO Nat := pure 5; @[init five] def k : Nat := 3; \
+  > theorem k3 : k = 3 := rfl; def g (x : Shapes) : Paints := \
+  > match Nat.decEq k 3 with | isTrue _ => .cons .red .nil \
+  > | isFalse h => first (absurd k3 h) (x, 0)
+  > END
+  exit 2
+  depends on k, which has a definition and the attribute
+  $ initform=$module
+  $ grep -o -F 'Declare the constant with `initialize`' \
+  >   proofform$initform.log
+  Declare the constant with `initialize`
+
 Lean's compiler replaces a constant by the other side of a csimp theorem,
 so such a theorem is examined although nothing refers to it.
 
@@ -337,8 +357,9 @@ With -lean-allow-unsafe-casts, the modules compile as they did before the
 rule.
 
   $ ocamlopt_lean -O3 -I _lean -c -lean-allow-unsafe-casts Proofform1.lean \
-  >   Proofform3.lean Proofform14.lean Proofpartial.lean \
-  >   Proofconverted.lean Proofcsimplocal.lean > allowed.log 2>&1
+  >   Proofform3.lean Proofform14.lean Proofform$initform.lean \
+  >   Proofpartial.lean Proofconverted.lean Proofcsimplocal.lean \
+  >   > allowed.log 2>&1
 
 The same programs with genuine proofs are accepted, and print what the
 program that Lean builds prints. The hypotheses are proofs by rfl, by a
@@ -346,6 +367,7 @@ theorem of Lean's libraries and by a theorem of the program. The first
 module has partial functions, one of them with proofs that mention the
 function itself.
 It also has a csimp theorem that is proved.
+It also has a constant that initialize declares.
 The second module uses the first. It has a recursive function whose
 proofs mention the function itself, an unsafe function with a proof from
 its hypotheses, and a partial function that calls another one and casts
@@ -364,6 +386,8 @@ It has a csimp theorem that is proved and has the attribute locally.
   > def twice (n : Nat) : Nat := 2 * n
   > @[csimp] theorem double_eq_twice : @double = @twice := by
   >   funext n; simp only [double, twice]; omega
+  > def five : IO Nat := pure 5
+  > initialize k : Nat ← five
   > END
   $ ocamlopt_lean -O3 -I _lean -c Proofparts.lean > proofparts.log 2>&1
   $ { echo 'import Proofparts'; cat proofprelude -; } > Proofgenuine.lean \
@@ -432,6 +456,7 @@ It has a csimp theorem that is proved and has the attribute locally.
   >   IO.println (halve 9).1
   >   IO.println (double 21)
   >   IO.println (slow 6)
+  >   IO.println k
   > END
   $ ocamlopt_lean -O3 -I _lean -c Proofgenuine.lean > proofgenuine.log 2>&1
   $ ocamlopt_lean -O3 -I _lean Proofparts.cmx Proofgenuine.cmx \
@@ -451,6 +476,7 @@ It has a csimp theorem that is proved and has the attribute locally.
   4
   42
   6
+  5
 
 Lean's libraries are trusted. Array.foldl, in the program above, is
 implemented by an unsafe function that uses lcProof. Many declarations of

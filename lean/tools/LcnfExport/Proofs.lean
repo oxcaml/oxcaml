@@ -51,6 +51,9 @@ program that it uses, is one of these:
   accepted: Lean elaborates the body of a recursive function with the
   functions of its group as variables, so the body is well typed for any
   functions of those types.
+- A declaration with a definition and the attribute `[init f]`. The program
+  computes the constant with `f` when it starts, so a theorem about the
+  definition can be false of the program.
 - An unsafe declaration with a proof that refers to an unsafe declaration.
   Lean's kernel unfolds an unsafe declaration and does not check that it
   ends either: `unsafe def forged : A = B := forged` is accepted for every
@@ -253,6 +256,9 @@ inductive Unproved where
   /-- The declaration `user` is unsafe, and a proof in it refers to the
   unsafe declaration `c`. -/
   | unsafeProof (user c : Name)
+  /-- The declaration `user` has a definition, and the program computes it
+  with the action `action`. -/
+  | initialised (user action : Name)
 
 /-- The message for the reason for which the declaration `root`, or a
 declaration on which it depends, is rejected. `subject` is the phrase that
@@ -296,6 +302,16 @@ def Unproved.inWords (root : Name) (subject : String) :
     m!"{inProof} {.ofConstName c}, which is unsafe. Lean does not check \
       what such a declaration computes, so the proof shows nothing. \
       Remove the proof."
+  | .initialised user action =>
+    let through :=
+      if user == root then m!"{subject} has"
+      else m!"{subject} depends on {.ofConstName user}, which has"
+    m!"{through} a definition and the attribute [init \
+      {.ofConstName action}]. The program computes the constant with \
+      {.ofConstName action} when it starts, so the constant need not \
+      have the value of its definition, and a theorem about the \
+      definition can be false of the program. Declare the constant with \
+      `initialize`, or as an opaque constant."
 
 /-- Examines the declaration `n`, to which the declaration `user` refers,
 in the search from `root`. Returns the reason for which `n` is rejected, if
@@ -317,6 +333,9 @@ def examine (library : Name → IO Bool) (root n user : Name) :
   for c in referred do
     if isPartialConst env c && !(← inGroupOf info c) then
       return (some (.unfolds n c), used)
+  if let some action := initAction? env n then
+    if !(info matches .opaqueInfo _) then
+      return (some (.initialised n action), used)
   if let some unsafeConst ← (unsafeProof? info).run' then
     -- Lean moves a proof of an unsafe declaration into an auxiliary
     -- unsafe declaration. The message names the constant that the proof
