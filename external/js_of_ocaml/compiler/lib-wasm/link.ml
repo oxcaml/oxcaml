@@ -907,7 +907,7 @@ let link_to_module ~to_link ~files_to_link ~files ~enable_source_maps:_ ~dir =
        ~filter_export:(fun nm -> String.equal nm "_start" || String.equal nm "memory")
        ~output_file:(Filename.concat dir "code.wasm"))
 
-let link ~output_file ~linkall ~enable_source_maps ~embedded_files ~files =
+let link ~output_file ~linkall ~dynlink ~enable_source_maps ~embedded_files ~files =
   if times () then Format.eprintf "linking@.";
   let t = Timer.make () in
   let embedded_files = embedded_files @ List.concat_map ~f:read_embedded_files files in
@@ -1025,11 +1025,21 @@ let link ~output_file ~linkall ~enable_source_maps ~embedded_files ~files =
                 List.fold_left unit_info.Unit_info.primitives ~init:acc ~f:(fun acc p ->
                     StringSet.add p acc)))
       in
-      let link_info_wasm = build_dynlink_init ~to_link ~all_primitives in
-      let link_info_module = "_link_info" in
-      let out = Filename.concat tmp_dir (link_info_module ^ ".wasm") in
-      Fs.write_file ~name:out ~contents:link_info_wasm;
-      let start_to_link = link_info_module :: to_link in
+      (* Only Dynlink and the toplevel use the link info. It holds an array
+         with an entry per compilation unit, which can exceed the size limit
+         of [array.new_fixed] in large programs. [--toplevel] given at
+         compile time is recorded in the build info. *)
+      let link_info_modules =
+        if dynlink || Config.Flag.toplevel ()
+        then (
+          let link_info_wasm = build_dynlink_init ~to_link ~all_primitives in
+          let link_info_module = "_link_info" in
+          let out = Filename.concat tmp_dir (link_info_module ^ ".wasm") in
+          Fs.write_file ~name:out ~contents:link_info_wasm;
+          [ link_info_module ])
+        else []
+      in
+      let start_to_link = link_info_modules @ to_link in
       let module_names, interfaces =
         link_to_directory ~files_to_link ~files ~enable_source_maps ~dir:tmp_dir
       in
@@ -1041,7 +1051,8 @@ let link ~output_file ~linkall ~enable_source_maps ~embedded_files ~files =
       , dir
       , let to_link = compute_dependencies ~files_to_link ~files in
         List.combine module_names (None :: None :: to_link)
-        @ [ link_info_module, None; start_module, None ] ))
+        @ List.map link_info_modules ~f:(fun m -> m, None)
+        @ [ start_module, None ] ))
     else (
       link_to_module ~to_link ~files_to_link ~files ~enable_source_maps ~dir:tmp_dir;
       [], dir, [ "code", None ])
@@ -1188,11 +1199,12 @@ let make_library ~linkall ~output_file ~enable_source_maps ~files =
   if enable_source_maps then add_source_map files z output_sourcemap;
   Zip.close_out z
 
-let link ~output_file ~linkall ~mklib ~enable_source_maps ~embedded_files ~files =
+let link ~output_file ~linkall ~mklib ~dynlink ~enable_source_maps ~embedded_files ~files
+    =
   try
     if mklib
     then make_library ~linkall ~output_file ~enable_source_maps ~files
-    else link ~output_file ~linkall ~enable_source_maps ~embedded_files ~files
+    else link ~output_file ~linkall ~dynlink ~enable_source_maps ~embedded_files ~files
   with Build_info.Incompatible_build_info { key; first = f1, v1; second = f2, v2 } ->
     let string_of_v = function
       | None -> "<empty>"

@@ -104,17 +104,23 @@ let f
     ; manifests
     ; files
     ; linkall
-    ; dynlink =
-        _
-        (* TODO: when [dynlink] is false, the linker could optimize references
-         to globals, since the full set of modules is known at link time. *)
+    ; dynlink
     ; enable_source_maps
     ; mklib
     } =
   Js_of_ocaml_compiler.Config.set_target `Wasm;
   Jsoo_cmdline.Arg.eval common;
   Js_of_ocaml_compiler.Dune_manifests_reader.set manifests;
-  Link.link ~output_file ~linkall ~mklib ~enable_source_maps ~embedded_files:[] ~files
+  (* TODO: when [dynlink] is false, the linker could optimize references
+     to globals, since the full set of modules is known at link time. *)
+  Link.link
+    ~output_file
+    ~linkall
+    ~mklib
+    ~dynlink
+    ~enable_source_maps
+    ~embedded_files:[]
+    ~files
 
 let info =
   Info.make
