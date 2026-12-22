@@ -239,20 +239,25 @@ def Ty.action? : Ty → Option Ty
 /-- The leading parameter types of a function type that OxCaml code
 supplies, and the rest of the type (see `Ty.describe`). The parameters end
 before an action: `α → β → IO γ` has the parameters `α` and `β` and the
-rest `IO γ`, and an action has no leading parameter. They also end before a
-function of the token of the state of `IO` that is not an action, where
-the token is not the first parameter. With `Tok` for the type of the token,
-`α → Tok → γ` has the parameter `α` and the rest `Tok → γ`, which
-`Ty.describe` describes as a pure function of its own. A token that follows
-other parameters without a conversion of its own is then always the token
-of an action. Otherwise the rest is the result of the function. -/
+rest `IO γ`, and an action has no leading parameter. A parameter of the
+type of the token that comes before the action is a parameter like the
+others: with `Tok` for the type of the token, `α → Tok → IO γ` has the
+parameters `α` and `Tok`.
+
+Where the function returns no action, the parameters also end before a
+function of the token of the state of `IO`, where the token is not the
+first parameter. `α → Tok → γ` has the parameter `α` and the rest
+`Tok → γ`, which `Ty.describe` describes as a pure function of its own. In
+the type of a pure function, a token that follows other parameters
+therefore always has a conversion of its own. Otherwise the rest is the
+result of the function. -/
 def Ty.suppliedParts : Ty → List Ty × Ty
   | ty@(.arrow a b) =>
     if ty.action?.isSome then ([], ty)
-    else if b matches .arrow .pureVoid _ then ([a], b)
     else
       let (params, rest) := b.suppliedParts
-      (a :: params, rest)
+      if rest.action?.isNone && b matches .arrow .pureVoid _ then ([a], b)
+      else (a :: params, rest)
   | ty => ([], ty)
 
 /-- The largest number of parameters before the token that an action which

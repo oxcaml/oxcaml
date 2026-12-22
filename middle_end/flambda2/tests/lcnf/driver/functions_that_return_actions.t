@@ -262,3 +262,54 @@ function in a field of a type that only Lean code builds.
     unit ->
     Lean_value.token ->
     Lean_types.Nat.t
+
+A parameter of the type of the token that comes before the action is a
+parameter like the others, wherever it is. The conversion keeps it, with
+the other parameters, until the token of the action arrives. The parameter
+of each function below is a Lean_value.action2, and the functions of the
+client run only when the jobs do. The interface used to give the parameter
+of prepare the conversion of a pure function, with a conversion of an
+action inside it for the part that starts at the first token.
+
+  $ cat > Tokenfirst.lean <<'END'
+  > abbrev Tok := ST.Internal.Void IO.RealWorld
+  > @[noinline] def prepare (f : Nat → Tok → BaseIO Nat) :
+  >     Nat × (Tok → BaseIO Nat) := (7, f 7)
+  > def prepareFirst (f : Tok → Nat → BaseIO Nat) : Tok → BaseIO Nat :=
+  >   fun t => f t 8
+  > END
+  $ cat > tokenfirst_client.ml <<'END'
+  > module T = Tokenfirst
+  > let token = Lean_value.token
+  > let show n = print_endline (Lean_types.Nat.to_string n)
+  > let () =
+  >   let calls = ref 0 in
+  >   let eager n =
+  >     incr calls;
+  >     fun (_ : Lean_value.token) (_ : Lean_value.token) -> n
+  >   in
+  >   let late (_ : Lean_value.token) n (_ : Lean_value.token) =
+  >     incr calls;
+  >     n
+  >   in
+  >   let _, job = T.prepare (Lean_value.action2 eager) in
+  >   let first = T.prepare_first (Lean_value.action2 late) in
+  >   Printf.printf "calls before the jobs run: %d\n" !calls;
+  >   show (job token token);
+  >   show (first token token);
+  >   Printf.printf "calls: %d\n" !calls
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Tokenfirst.lean
+  $ ocamlopt_lean -O3 -I _lean Tokenfirst.cmx tokenfirst_client.ml \
+  >   -o tokenfirst.exe
+  $ ./tokenfirst.exe
+  calls before the jobs run: 0
+  7
+  8
+  calls: 2
+  $ grep -A 1 -e '^val prepare' _lean/Tokenfirst.mli
+  val prepare :
+    (Lean_types.Nat.t -> Lean_value.token -> Lean_value.token -> Lean_types.Nat.t) Lean_value.action2 ->
+  --
+  val prepare_first :
+    (Lean_value.token -> Lean_types.Nat.t -> Lean_value.token -> Lean_types.Nat.t) Lean_value.action2 ->
