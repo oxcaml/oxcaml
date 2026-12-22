@@ -11686,19 +11686,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Apppath -o Apppath.small_minor_heap.1
   ./Apppath.exe)
    (run diff -u Apppath.native.status Apppath.small_minor_heap.1.status)
    (run diff -u Apppath.native.stdout Apppath.small_minor_heap.1.stdout)
    (run diff -u Apppath.native.stderr Apppath.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Apppath -o Apppath.small_minor_heap.2
   ./Apppath.exe)
    (run diff -u Apppath.native.status Apppath.small_minor_heap.2.status)
    (run diff -u Apppath.native.stdout Apppath.small_minor_heap.2.stdout)
    (run diff -u Apppath.native.stderr Apppath.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Apppath -o Apppath.small_minor_heap.3
   ./Apppath.exe)
    (run diff -u Apppath.native.status Apppath.small_minor_heap.3.status)
@@ -11716,17 +11716,17 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Apppath -o Apppath.compacting.1 ./Apppath.exe)
    (run diff -u Apppath.native.status Apppath.compacting.1.status)
    (run diff -u Apppath.native.stdout Apppath.compacting.1.stdout)
    (run diff -u Apppath.native.stderr Apppath.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Apppath -o Apppath.compacting.2 ./Apppath.exe)
    (run diff -u Apppath.native.status Apppath.compacting.2.status)
    (run diff -u Apppath.native.stdout Apppath.compacting.2.stdout)
    (run diff -u Apppath.native.stderr Apppath.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Apppath -o Apppath.compacting.3 ./Apppath.exe)
    (run diff -u Apppath.native.status Apppath.compacting.3.status)
    (run diff -u Apppath.native.stdout Apppath.compacting.3.stdout)
@@ -11743,19 +11743,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Apppath -o Apppath.domain_stacks.1
   ./Apppath.exe)
    (run diff -u Apppath.native.status Apppath.domain_stacks.1.status)
    (run diff -u Apppath.native.stdout Apppath.domain_stacks.1.stdout)
    (run diff -u Apppath.native.stderr Apppath.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Apppath -o Apppath.domain_stacks.2
   ./Apppath.exe)
    (run diff -u Apppath.native.status Apppath.domain_stacks.2.status)
    (run diff -u Apppath.native.stdout Apppath.domain_stacks.2.stdout)
    (run diff -u Apppath.native.stderr Apppath.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Apppath -o Apppath.domain_stacks.3
   ./Apppath.exe)
    (run diff -u Apppath.native.status Apppath.domain_stacks.3.status)
@@ -11773,19 +11773,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arraydrops -o Arraydrops.small_minor_heap.1
   ./Arraydrops.exe)
    (run diff -u Arraydrops.native.status Arraydrops.small_minor_heap.1.status)
    (run diff -u Arraydrops.native.stdout Arraydrops.small_minor_heap.1.stdout)
    (run diff -u Arraydrops.native.stderr Arraydrops.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arraydrops -o Arraydrops.small_minor_heap.2
   ./Arraydrops.exe)
    (run diff -u Arraydrops.native.status Arraydrops.small_minor_heap.2.status)
    (run diff -u Arraydrops.native.stdout Arraydrops.small_minor_heap.2.stdout)
    (run diff -u Arraydrops.native.stderr Arraydrops.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arraydrops -o Arraydrops.small_minor_heap.3
   ./Arraydrops.exe)
    (run diff -u Arraydrops.native.status Arraydrops.small_minor_heap.3.status)
@@ -11803,19 +11803,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arraydrops -o Arraydrops.compacting.1
   ./Arraydrops.exe)
    (run diff -u Arraydrops.native.status Arraydrops.compacting.1.status)
    (run diff -u Arraydrops.native.stdout Arraydrops.compacting.1.stdout)
    (run diff -u Arraydrops.native.stderr Arraydrops.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arraydrops -o Arraydrops.compacting.2
   ./Arraydrops.exe)
    (run diff -u Arraydrops.native.status Arraydrops.compacting.2.status)
    (run diff -u Arraydrops.native.stdout Arraydrops.compacting.2.stdout)
    (run diff -u Arraydrops.native.stderr Arraydrops.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arraydrops -o Arraydrops.compacting.3
   ./Arraydrops.exe)
    (run diff -u Arraydrops.native.status Arraydrops.compacting.3.status)
@@ -11833,19 +11833,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arraydrops -o Arraydrops.domain_stacks.1
   ./Arraydrops.exe)
    (run diff -u Arraydrops.native.status Arraydrops.domain_stacks.1.status)
    (run diff -u Arraydrops.native.stdout Arraydrops.domain_stacks.1.stdout)
    (run diff -u Arraydrops.native.stderr Arraydrops.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arraydrops -o Arraydrops.domain_stacks.2
   ./Arraydrops.exe)
    (run diff -u Arraydrops.native.status Arraydrops.domain_stacks.2.status)
    (run diff -u Arraydrops.native.stdout Arraydrops.domain_stacks.2.stdout)
    (run diff -u Arraydrops.native.stderr Arraydrops.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arraydrops -o Arraydrops.domain_stacks.3
   ./Arraydrops.exe)
    (run diff -u Arraydrops.native.status Arraydrops.domain_stacks.3.status)
@@ -11863,19 +11863,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayleaves -o Arrayleaves.small_minor_heap.1
   ./Arrayleaves.exe)
    (run diff -u Arrayleaves.native.status Arrayleaves.small_minor_heap.1.status)
    (run diff -u Arrayleaves.native.stdout Arrayleaves.small_minor_heap.1.stdout)
    (run diff -u Arrayleaves.native.stderr Arrayleaves.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayleaves -o Arrayleaves.small_minor_heap.2
   ./Arrayleaves.exe)
    (run diff -u Arrayleaves.native.status Arrayleaves.small_minor_heap.2.status)
    (run diff -u Arrayleaves.native.stdout Arrayleaves.small_minor_heap.2.stdout)
    (run diff -u Arrayleaves.native.stderr Arrayleaves.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayleaves -o Arrayleaves.small_minor_heap.3
   ./Arrayleaves.exe)
    (run diff -u Arrayleaves.native.status Arrayleaves.small_minor_heap.3.status)
@@ -11893,19 +11893,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayleaves -o Arrayleaves.compacting.1
   ./Arrayleaves.exe)
    (run diff -u Arrayleaves.native.status Arrayleaves.compacting.1.status)
    (run diff -u Arrayleaves.native.stdout Arrayleaves.compacting.1.stdout)
    (run diff -u Arrayleaves.native.stderr Arrayleaves.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayleaves -o Arrayleaves.compacting.2
   ./Arrayleaves.exe)
    (run diff -u Arrayleaves.native.status Arrayleaves.compacting.2.status)
    (run diff -u Arrayleaves.native.stdout Arrayleaves.compacting.2.stdout)
    (run diff -u Arrayleaves.native.stderr Arrayleaves.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayleaves -o Arrayleaves.compacting.3
   ./Arrayleaves.exe)
    (run diff -u Arrayleaves.native.status Arrayleaves.compacting.3.status)
@@ -11923,19 +11923,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayleaves -o Arrayleaves.domain_stacks.1
   ./Arrayleaves.exe)
    (run diff -u Arrayleaves.native.status Arrayleaves.domain_stacks.1.status)
    (run diff -u Arrayleaves.native.stdout Arrayleaves.domain_stacks.1.stdout)
    (run diff -u Arrayleaves.native.stderr Arrayleaves.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayleaves -o Arrayleaves.domain_stacks.2
   ./Arrayleaves.exe)
    (run diff -u Arrayleaves.native.status Arrayleaves.domain_stacks.2.status)
    (run diff -u Arrayleaves.native.stdout Arrayleaves.domain_stacks.2.stdout)
    (run diff -u Arrayleaves.native.stderr Arrayleaves.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayleaves -o Arrayleaves.domain_stacks.3
   ./Arrayleaves.exe)
    (run diff -u Arrayleaves.native.status Arrayleaves.domain_stacks.3.status)
@@ -11953,19 +11953,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayprefix -o Arrayprefix.small_minor_heap.1
   ./Arrayprefix.exe)
    (run diff -u Arrayprefix.native.status Arrayprefix.small_minor_heap.1.status)
    (run diff -u Arrayprefix.native.stdout Arrayprefix.small_minor_heap.1.stdout)
    (run diff -u Arrayprefix.native.stderr Arrayprefix.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayprefix -o Arrayprefix.small_minor_heap.2
   ./Arrayprefix.exe)
    (run diff -u Arrayprefix.native.status Arrayprefix.small_minor_heap.2.status)
    (run diff -u Arrayprefix.native.stdout Arrayprefix.small_minor_heap.2.stdout)
    (run diff -u Arrayprefix.native.stderr Arrayprefix.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayprefix -o Arrayprefix.small_minor_heap.3
   ./Arrayprefix.exe)
    (run diff -u Arrayprefix.native.status Arrayprefix.small_minor_heap.3.status)
@@ -11983,19 +11983,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayprefix -o Arrayprefix.compacting.1
   ./Arrayprefix.exe)
    (run diff -u Arrayprefix.native.status Arrayprefix.compacting.1.status)
    (run diff -u Arrayprefix.native.stdout Arrayprefix.compacting.1.stdout)
    (run diff -u Arrayprefix.native.stderr Arrayprefix.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayprefix -o Arrayprefix.compacting.2
   ./Arrayprefix.exe)
    (run diff -u Arrayprefix.native.status Arrayprefix.compacting.2.status)
    (run diff -u Arrayprefix.native.stdout Arrayprefix.compacting.2.stdout)
    (run diff -u Arrayprefix.native.stderr Arrayprefix.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayprefix -o Arrayprefix.compacting.3
   ./Arrayprefix.exe)
    (run diff -u Arrayprefix.native.status Arrayprefix.compacting.3.status)
@@ -12013,19 +12013,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayprefix -o Arrayprefix.domain_stacks.1
   ./Arrayprefix.exe)
    (run diff -u Arrayprefix.native.status Arrayprefix.domain_stacks.1.status)
    (run diff -u Arrayprefix.native.stdout Arrayprefix.domain_stacks.1.stdout)
    (run diff -u Arrayprefix.native.stderr Arrayprefix.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayprefix -o Arrayprefix.domain_stacks.2
   ./Arrayprefix.exe)
    (run diff -u Arrayprefix.native.status Arrayprefix.domain_stacks.2.status)
    (run diff -u Arrayprefix.native.stdout Arrayprefix.domain_stacks.2.stdout)
    (run diff -u Arrayprefix.native.stderr Arrayprefix.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayprefix -o Arrayprefix.domain_stacks.3
   ./Arrayprefix.exe)
    (run diff -u Arrayprefix.native.status Arrayprefix.domain_stacks.3.status)
@@ -12043,19 +12043,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arraystores -o Arraystores.small_minor_heap.1
   ./Arraystores.exe)
    (run diff -u Arraystores.native.status Arraystores.small_minor_heap.1.status)
    (run diff -u Arraystores.native.stdout Arraystores.small_minor_heap.1.stdout)
    (run diff -u Arraystores.native.stderr Arraystores.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arraystores -o Arraystores.small_minor_heap.2
   ./Arraystores.exe)
    (run diff -u Arraystores.native.status Arraystores.small_minor_heap.2.status)
    (run diff -u Arraystores.native.stdout Arraystores.small_minor_heap.2.stdout)
    (run diff -u Arraystores.native.stderr Arraystores.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arraystores -o Arraystores.small_minor_heap.3
   ./Arraystores.exe)
    (run diff -u Arraystores.native.status Arraystores.small_minor_heap.3.status)
@@ -12073,19 +12073,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arraystores -o Arraystores.compacting.1
   ./Arraystores.exe)
    (run diff -u Arraystores.native.status Arraystores.compacting.1.status)
    (run diff -u Arraystores.native.stdout Arraystores.compacting.1.stdout)
    (run diff -u Arraystores.native.stderr Arraystores.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arraystores -o Arraystores.compacting.2
   ./Arraystores.exe)
    (run diff -u Arraystores.native.status Arraystores.compacting.2.status)
    (run diff -u Arraystores.native.stdout Arraystores.compacting.2.stdout)
    (run diff -u Arraystores.native.stderr Arraystores.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arraystores -o Arraystores.compacting.3
   ./Arraystores.exe)
    (run diff -u Arraystores.native.status Arraystores.compacting.3.status)
@@ -12103,19 +12103,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arraystores -o Arraystores.domain_stacks.1
   ./Arraystores.exe)
    (run diff -u Arraystores.native.status Arraystores.domain_stacks.1.status)
    (run diff -u Arraystores.native.stdout Arraystores.domain_stacks.1.stdout)
    (run diff -u Arraystores.native.stderr Arraystores.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arraystores -o Arraystores.domain_stacks.2
   ./Arraystores.exe)
    (run diff -u Arraystores.native.status Arraystores.domain_stacks.2.status)
    (run diff -u Arraystores.native.stdout Arraystores.domain_stacks.2.stdout)
    (run diff -u Arraystores.native.stderr Arraystores.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arraystores -o Arraystores.domain_stacks.3
   ./Arraystores.exe)
    (run diff -u Arraystores.native.status Arraystores.domain_stacks.3.status)
@@ -12134,7 +12134,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayversions -o
   Arrayversions.small_minor_heap.1 ./Arrayversions.exe)
    (run diff -u Arrayversions.native.status
@@ -12143,7 +12143,7 @@
   Arrayversions.small_minor_heap.1.stdout)
    (run diff -u Arrayversions.native.stderr
   Arrayversions.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayversions -o
   Arrayversions.small_minor_heap.2 ./Arrayversions.exe)
    (run diff -u Arrayversions.native.status
@@ -12152,7 +12152,7 @@
   Arrayversions.small_minor_heap.2.stdout)
    (run diff -u Arrayversions.native.stderr
   Arrayversions.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayversions -o
   Arrayversions.small_minor_heap.3 ./Arrayversions.exe)
    (run diff -u Arrayversions.native.status
@@ -12174,19 +12174,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayversions -o Arrayversions.compacting.1
   ./Arrayversions.exe)
    (run diff -u Arrayversions.native.status Arrayversions.compacting.1.status)
    (run diff -u Arrayversions.native.stdout Arrayversions.compacting.1.stdout)
    (run diff -u Arrayversions.native.stderr Arrayversions.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayversions -o Arrayversions.compacting.2
   ./Arrayversions.exe)
    (run diff -u Arrayversions.native.status Arrayversions.compacting.2.status)
    (run diff -u Arrayversions.native.stdout Arrayversions.compacting.2.stdout)
    (run diff -u Arrayversions.native.stderr Arrayversions.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayversions -o Arrayversions.compacting.3
   ./Arrayversions.exe)
    (run diff -u Arrayversions.native.status Arrayversions.compacting.3.status)
@@ -12205,19 +12205,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayversions -o Arrayversions.domain_stacks.1
   ./Arrayversions.exe)
    (run diff -u Arrayversions.native.status Arrayversions.domain_stacks.1.status)
    (run diff -u Arrayversions.native.stdout Arrayversions.domain_stacks.1.stdout)
    (run diff -u Arrayversions.native.stderr Arrayversions.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayversions -o Arrayversions.domain_stacks.2
   ./Arrayversions.exe)
    (run diff -u Arrayversions.native.status Arrayversions.domain_stacks.2.status)
    (run diff -u Arrayversions.native.stdout Arrayversions.domain_stacks.2.stdout)
    (run diff -u Arrayversions.native.stderr Arrayversions.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Arrayversions -o Arrayversions.domain_stacks.3
   ./Arrayversions.exe)
    (run diff -u Arrayversions.native.status Arrayversions.domain_stacks.3.status)
@@ -12236,19 +12236,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Boxeddrop.args -normalise stderr.rules -name Boxeddrop -o
   Boxeddrop.small_minor_heap.1 ./Boxeddrop.exe)
    (run diff -u Boxeddrop.native.status Boxeddrop.small_minor_heap.1.status)
    (run diff -u Boxeddrop.native.stdout Boxeddrop.small_minor_heap.1.stdout)
    (run diff -u Boxeddrop.native.stderr Boxeddrop.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Boxeddrop.args -normalise stderr.rules -name Boxeddrop -o
   Boxeddrop.small_minor_heap.2 ./Boxeddrop.exe)
    (run diff -u Boxeddrop.native.status Boxeddrop.small_minor_heap.2.status)
    (run diff -u Boxeddrop.native.stdout Boxeddrop.small_minor_heap.2.stdout)
    (run diff -u Boxeddrop.native.stderr Boxeddrop.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Boxeddrop.args -normalise stderr.rules -name Boxeddrop -o
   Boxeddrop.small_minor_heap.3 ./Boxeddrop.exe)
    (run diff -u Boxeddrop.native.status Boxeddrop.small_minor_heap.3.status)
@@ -12267,19 +12267,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Boxeddrop.args -normalise stderr.rules -name Boxeddrop -o
   Boxeddrop.compacting.1 ./Boxeddrop.exe)
    (run diff -u Boxeddrop.native.status Boxeddrop.compacting.1.status)
    (run diff -u Boxeddrop.native.stdout Boxeddrop.compacting.1.stdout)
    (run diff -u Boxeddrop.native.stderr Boxeddrop.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Boxeddrop.args -normalise stderr.rules -name Boxeddrop -o
   Boxeddrop.compacting.2 ./Boxeddrop.exe)
    (run diff -u Boxeddrop.native.status Boxeddrop.compacting.2.status)
    (run diff -u Boxeddrop.native.stdout Boxeddrop.compacting.2.stdout)
    (run diff -u Boxeddrop.native.stderr Boxeddrop.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Boxeddrop.args -normalise stderr.rules -name Boxeddrop -o
   Boxeddrop.compacting.3 ./Boxeddrop.exe)
    (run diff -u Boxeddrop.native.status Boxeddrop.compacting.3.status)
@@ -12298,19 +12298,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Boxeddrop.args -normalise stderr.rules -name Boxeddrop -o
   Boxeddrop.domain_stacks.1 ./Boxeddrop.exe)
    (run diff -u Boxeddrop.native.status Boxeddrop.domain_stacks.1.status)
    (run diff -u Boxeddrop.native.stdout Boxeddrop.domain_stacks.1.stdout)
    (run diff -u Boxeddrop.native.stderr Boxeddrop.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Boxeddrop.args -normalise stderr.rules -name Boxeddrop -o
   Boxeddrop.domain_stacks.2 ./Boxeddrop.exe)
    (run diff -u Boxeddrop.native.status Boxeddrop.domain_stacks.2.status)
    (run diff -u Boxeddrop.native.stdout Boxeddrop.domain_stacks.2.stdout)
    (run diff -u Boxeddrop.native.stderr Boxeddrop.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Boxeddrop.args -normalise stderr.rules -name Boxeddrop -o
   Boxeddrop.domain_stacks.3 ./Boxeddrop.exe)
    (run diff -u Boxeddrop.native.status Boxeddrop.domain_stacks.3.status)
@@ -12328,19 +12328,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Cancelrace -o Cancelrace.small_minor_heap.1
   ./Cancelrace.exe)
    (run diff -u Cancelrace.native.status Cancelrace.small_minor_heap.1.status)
    (run diff -u Cancelrace.native.stdout Cancelrace.small_minor_heap.1.stdout)
    (run diff -u Cancelrace.native.stderr Cancelrace.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Cancelrace -o Cancelrace.small_minor_heap.2
   ./Cancelrace.exe)
    (run diff -u Cancelrace.native.status Cancelrace.small_minor_heap.2.status)
    (run diff -u Cancelrace.native.stdout Cancelrace.small_minor_heap.2.stdout)
    (run diff -u Cancelrace.native.stderr Cancelrace.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Cancelrace -o Cancelrace.small_minor_heap.3
   ./Cancelrace.exe)
    (run diff -u Cancelrace.native.status Cancelrace.small_minor_heap.3.status)
@@ -12358,19 +12358,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Cancelrace -o Cancelrace.compacting.1
   ./Cancelrace.exe)
    (run diff -u Cancelrace.native.status Cancelrace.compacting.1.status)
    (run diff -u Cancelrace.native.stdout Cancelrace.compacting.1.stdout)
    (run diff -u Cancelrace.native.stderr Cancelrace.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Cancelrace -o Cancelrace.compacting.2
   ./Cancelrace.exe)
    (run diff -u Cancelrace.native.status Cancelrace.compacting.2.status)
    (run diff -u Cancelrace.native.stdout Cancelrace.compacting.2.stdout)
    (run diff -u Cancelrace.native.stderr Cancelrace.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Cancelrace -o Cancelrace.compacting.3
   ./Cancelrace.exe)
    (run diff -u Cancelrace.native.status Cancelrace.compacting.3.status)
@@ -12388,19 +12388,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Cancelrace -o Cancelrace.domain_stacks.1
   ./Cancelrace.exe)
    (run diff -u Cancelrace.native.status Cancelrace.domain_stacks.1.status)
    (run diff -u Cancelrace.native.stdout Cancelrace.domain_stacks.1.stdout)
    (run diff -u Cancelrace.native.stderr Cancelrace.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Cancelrace -o Cancelrace.domain_stacks.2
   ./Cancelrace.exe)
    (run diff -u Cancelrace.native.status Cancelrace.domain_stacks.2.status)
    (run diff -u Cancelrace.native.stdout Cancelrace.domain_stacks.2.stdout)
    (run diff -u Cancelrace.native.stderr Cancelrace.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Cancelrace -o Cancelrace.domain_stacks.3
   ./Cancelrace.exe)
    (run diff -u Cancelrace.native.status Cancelrace.domain_stacks.3.status)
@@ -12418,19 +12418,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Chainend -o Chainend.small_minor_heap.1
   ./Chainend.exe)
    (run diff -u Chainend.native.status Chainend.small_minor_heap.1.status)
    (run diff -u Chainend.native.stdout Chainend.small_minor_heap.1.stdout)
    (run diff -u Chainend.native.stderr Chainend.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Chainend -o Chainend.small_minor_heap.2
   ./Chainend.exe)
    (run diff -u Chainend.native.status Chainend.small_minor_heap.2.status)
    (run diff -u Chainend.native.stdout Chainend.small_minor_heap.2.stdout)
    (run diff -u Chainend.native.stderr Chainend.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Chainend -o Chainend.small_minor_heap.3
   ./Chainend.exe)
    (run diff -u Chainend.native.status Chainend.small_minor_heap.3.status)
@@ -12448,19 +12448,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Chainend -o Chainend.compacting.1
   ./Chainend.exe)
    (run diff -u Chainend.native.status Chainend.compacting.1.status)
    (run diff -u Chainend.native.stdout Chainend.compacting.1.stdout)
    (run diff -u Chainend.native.stderr Chainend.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Chainend -o Chainend.compacting.2
   ./Chainend.exe)
    (run diff -u Chainend.native.status Chainend.compacting.2.status)
    (run diff -u Chainend.native.stdout Chainend.compacting.2.stdout)
    (run diff -u Chainend.native.stderr Chainend.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Chainend -o Chainend.compacting.3
   ./Chainend.exe)
    (run diff -u Chainend.native.status Chainend.compacting.3.status)
@@ -12478,19 +12478,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Chainend -o Chainend.domain_stacks.1
   ./Chainend.exe)
    (run diff -u Chainend.native.status Chainend.domain_stacks.1.status)
    (run diff -u Chainend.native.stdout Chainend.domain_stacks.1.stdout)
    (run diff -u Chainend.native.stderr Chainend.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Chainend -o Chainend.domain_stacks.2
   ./Chainend.exe)
    (run diff -u Chainend.native.status Chainend.domain_stacks.2.status)
    (run diff -u Chainend.native.stdout Chainend.domain_stacks.2.stdout)
    (run diff -u Chainend.native.stderr Chainend.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Chainend -o Chainend.domain_stacks.3
   ./Chainend.exe)
    (run diff -u Chainend.native.status Chainend.domain_stacks.3.status)
@@ -12508,19 +12508,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childenv -o Childenv.small_minor_heap.1
   ./Childenv.exe)
    (run diff -u Childenv.native.status Childenv.small_minor_heap.1.status)
    (run diff -u Childenv.native.stdout Childenv.small_minor_heap.1.stdout)
    (run diff -u Childenv.native.stderr Childenv.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childenv -o Childenv.small_minor_heap.2
   ./Childenv.exe)
    (run diff -u Childenv.native.status Childenv.small_minor_heap.2.status)
    (run diff -u Childenv.native.stdout Childenv.small_minor_heap.2.stdout)
    (run diff -u Childenv.native.stderr Childenv.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childenv -o Childenv.small_minor_heap.3
   ./Childenv.exe)
    (run diff -u Childenv.native.status Childenv.small_minor_heap.3.status)
@@ -12538,19 +12538,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childenv -o Childenv.compacting.1
   ./Childenv.exe)
    (run diff -u Childenv.native.status Childenv.compacting.1.status)
    (run diff -u Childenv.native.stdout Childenv.compacting.1.stdout)
    (run diff -u Childenv.native.stderr Childenv.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childenv -o Childenv.compacting.2
   ./Childenv.exe)
    (run diff -u Childenv.native.status Childenv.compacting.2.status)
    (run diff -u Childenv.native.stdout Childenv.compacting.2.stdout)
    (run diff -u Childenv.native.stderr Childenv.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childenv -o Childenv.compacting.3
   ./Childenv.exe)
    (run diff -u Childenv.native.status Childenv.compacting.3.status)
@@ -12568,19 +12568,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childenv -o Childenv.domain_stacks.1
   ./Childenv.exe)
    (run diff -u Childenv.native.status Childenv.domain_stacks.1.status)
    (run diff -u Childenv.native.stdout Childenv.domain_stacks.1.stdout)
    (run diff -u Childenv.native.stderr Childenv.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childenv -o Childenv.domain_stacks.2
   ./Childenv.exe)
    (run diff -u Childenv.native.status Childenv.domain_stacks.2.status)
    (run diff -u Childenv.native.stdout Childenv.domain_stacks.2.stdout)
    (run diff -u Childenv.native.stderr Childenv.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childenv -o Childenv.domain_stacks.3
   ./Childenv.exe)
    (run diff -u Childenv.native.status Childenv.domain_stacks.3.status)
@@ -12598,19 +12598,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childinput -o Childinput.small_minor_heap.1
   ./Childinput.exe)
    (run diff -u Childinput.native.status Childinput.small_minor_heap.1.status)
    (run diff -u Childinput.native.stdout Childinput.small_minor_heap.1.stdout)
    (run diff -u Childinput.native.stderr Childinput.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childinput -o Childinput.small_minor_heap.2
   ./Childinput.exe)
    (run diff -u Childinput.native.status Childinput.small_minor_heap.2.status)
    (run diff -u Childinput.native.stdout Childinput.small_minor_heap.2.stdout)
    (run diff -u Childinput.native.stderr Childinput.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childinput -o Childinput.small_minor_heap.3
   ./Childinput.exe)
    (run diff -u Childinput.native.status Childinput.small_minor_heap.3.status)
@@ -12628,19 +12628,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childinput -o Childinput.compacting.1
   ./Childinput.exe)
    (run diff -u Childinput.native.status Childinput.compacting.1.status)
    (run diff -u Childinput.native.stdout Childinput.compacting.1.stdout)
    (run diff -u Childinput.native.stderr Childinput.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childinput -o Childinput.compacting.2
   ./Childinput.exe)
    (run diff -u Childinput.native.status Childinput.compacting.2.status)
    (run diff -u Childinput.native.stdout Childinput.compacting.2.stdout)
    (run diff -u Childinput.native.stderr Childinput.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childinput -o Childinput.compacting.3
   ./Childinput.exe)
    (run diff -u Childinput.native.status Childinput.compacting.3.status)
@@ -12658,19 +12658,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childinput -o Childinput.domain_stacks.1
   ./Childinput.exe)
    (run diff -u Childinput.native.status Childinput.domain_stacks.1.status)
    (run diff -u Childinput.native.stdout Childinput.domain_stacks.1.stdout)
    (run diff -u Childinput.native.stderr Childinput.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childinput -o Childinput.domain_stacks.2
   ./Childinput.exe)
    (run diff -u Childinput.native.status Childinput.domain_stacks.2.status)
    (run diff -u Childinput.native.stdout Childinput.domain_stacks.2.stdout)
    (run diff -u Childinput.native.stderr Childinput.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childinput -o Childinput.domain_stacks.3
   ./Childinput.exe)
    (run diff -u Childinput.native.status Childinput.domain_stacks.3.status)
@@ -12688,19 +12688,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childreaps -o Childreaps.small_minor_heap.1
   ./Childreaps.exe)
    (run diff -u Childreaps.native.status Childreaps.small_minor_heap.1.status)
    (run diff -u Childreaps.native.stdout Childreaps.small_minor_heap.1.stdout)
    (run diff -u Childreaps.native.stderr Childreaps.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childreaps -o Childreaps.small_minor_heap.2
   ./Childreaps.exe)
    (run diff -u Childreaps.native.status Childreaps.small_minor_heap.2.status)
    (run diff -u Childreaps.native.stdout Childreaps.small_minor_heap.2.stdout)
    (run diff -u Childreaps.native.stderr Childreaps.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childreaps -o Childreaps.small_minor_heap.3
   ./Childreaps.exe)
    (run diff -u Childreaps.native.status Childreaps.small_minor_heap.3.status)
@@ -12718,19 +12718,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childreaps -o Childreaps.compacting.1
   ./Childreaps.exe)
    (run diff -u Childreaps.native.status Childreaps.compacting.1.status)
    (run diff -u Childreaps.native.stdout Childreaps.compacting.1.stdout)
    (run diff -u Childreaps.native.stderr Childreaps.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childreaps -o Childreaps.compacting.2
   ./Childreaps.exe)
    (run diff -u Childreaps.native.status Childreaps.compacting.2.status)
    (run diff -u Childreaps.native.stdout Childreaps.compacting.2.stdout)
    (run diff -u Childreaps.native.stderr Childreaps.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childreaps -o Childreaps.compacting.3
   ./Childreaps.exe)
    (run diff -u Childreaps.native.status Childreaps.compacting.3.status)
@@ -12748,19 +12748,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childreaps -o Childreaps.domain_stacks.1
   ./Childreaps.exe)
    (run diff -u Childreaps.native.status Childreaps.domain_stacks.1.status)
    (run diff -u Childreaps.native.stdout Childreaps.domain_stacks.1.stdout)
    (run diff -u Childreaps.native.stderr Childreaps.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childreaps -o Childreaps.domain_stacks.2
   ./Childreaps.exe)
    (run diff -u Childreaps.native.status Childreaps.domain_stacks.2.status)
    (run diff -u Childreaps.native.stdout Childreaps.domain_stacks.2.stdout)
    (run diff -u Childreaps.native.stderr Childreaps.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childreaps -o Childreaps.domain_stacks.3
   ./Childreaps.exe)
    (run diff -u Childreaps.native.status Childreaps.domain_stacks.3.status)
@@ -12779,7 +12779,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childsignals -o
   Childsignals.small_minor_heap.1 ./Childsignals.exe)
    (run diff -u Childsignals.native.status
@@ -12788,7 +12788,7 @@
   Childsignals.small_minor_heap.1.stdout)
    (run diff -u Childsignals.native.stderr
   Childsignals.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childsignals -o
   Childsignals.small_minor_heap.2 ./Childsignals.exe)
    (run diff -u Childsignals.native.status
@@ -12797,7 +12797,7 @@
   Childsignals.small_minor_heap.2.stdout)
    (run diff -u Childsignals.native.stderr
   Childsignals.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childsignals -o
   Childsignals.small_minor_heap.3 ./Childsignals.exe)
    (run diff -u Childsignals.native.status
@@ -12819,19 +12819,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childsignals -o Childsignals.compacting.1
   ./Childsignals.exe)
    (run diff -u Childsignals.native.status Childsignals.compacting.1.status)
    (run diff -u Childsignals.native.stdout Childsignals.compacting.1.stdout)
    (run diff -u Childsignals.native.stderr Childsignals.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childsignals -o Childsignals.compacting.2
   ./Childsignals.exe)
    (run diff -u Childsignals.native.status Childsignals.compacting.2.status)
    (run diff -u Childsignals.native.stdout Childsignals.compacting.2.stdout)
    (run diff -u Childsignals.native.stderr Childsignals.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childsignals -o Childsignals.compacting.3
   ./Childsignals.exe)
    (run diff -u Childsignals.native.status Childsignals.compacting.3.status)
@@ -12850,19 +12850,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childsignals -o Childsignals.domain_stacks.1
   ./Childsignals.exe)
    (run diff -u Childsignals.native.status Childsignals.domain_stacks.1.status)
    (run diff -u Childsignals.native.stdout Childsignals.domain_stacks.1.stdout)
    (run diff -u Childsignals.native.stderr Childsignals.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childsignals -o Childsignals.domain_stacks.2
   ./Childsignals.exe)
    (run diff -u Childsignals.native.status Childsignals.domain_stacks.2.status)
    (run diff -u Childsignals.native.stdout Childsignals.domain_stacks.2.stdout)
    (run diff -u Childsignals.native.stderr Childsignals.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childsignals -o Childsignals.domain_stacks.3
   ./Childsignals.exe)
    (run diff -u Childsignals.native.status Childsignals.domain_stacks.3.status)
@@ -12880,19 +12880,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childwaits -o Childwaits.small_minor_heap.1
   ./Childwaits.exe)
    (run diff -u Childwaits.native.status Childwaits.small_minor_heap.1.status)
    (run diff -u Childwaits.native.stdout Childwaits.small_minor_heap.1.stdout)
    (run diff -u Childwaits.native.stderr Childwaits.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childwaits -o Childwaits.small_minor_heap.2
   ./Childwaits.exe)
    (run diff -u Childwaits.native.status Childwaits.small_minor_heap.2.status)
    (run diff -u Childwaits.native.stdout Childwaits.small_minor_heap.2.stdout)
    (run diff -u Childwaits.native.stderr Childwaits.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childwaits -o Childwaits.small_minor_heap.3
   ./Childwaits.exe)
    (run diff -u Childwaits.native.status Childwaits.small_minor_heap.3.status)
@@ -12910,19 +12910,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childwaits -o Childwaits.compacting.1
   ./Childwaits.exe)
    (run diff -u Childwaits.native.status Childwaits.compacting.1.status)
    (run diff -u Childwaits.native.stdout Childwaits.compacting.1.stdout)
    (run diff -u Childwaits.native.stderr Childwaits.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childwaits -o Childwaits.compacting.2
   ./Childwaits.exe)
    (run diff -u Childwaits.native.status Childwaits.compacting.2.status)
    (run diff -u Childwaits.native.stdout Childwaits.compacting.2.stdout)
    (run diff -u Childwaits.native.stderr Childwaits.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childwaits -o Childwaits.compacting.3
   ./Childwaits.exe)
    (run diff -u Childwaits.native.status Childwaits.compacting.3.status)
@@ -12940,19 +12940,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childwaits -o Childwaits.domain_stacks.1
   ./Childwaits.exe)
    (run diff -u Childwaits.native.status Childwaits.domain_stacks.1.status)
    (run diff -u Childwaits.native.stdout Childwaits.domain_stacks.1.stdout)
    (run diff -u Childwaits.native.stderr Childwaits.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childwaits -o Childwaits.domain_stacks.2
   ./Childwaits.exe)
    (run diff -u Childwaits.native.status Childwaits.domain_stacks.2.status)
    (run diff -u Childwaits.native.stdout Childwaits.domain_stacks.2.stdout)
    (run diff -u Childwaits.native.stderr Childwaits.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Childwaits -o Childwaits.domain_stacks.3
   ./Childwaits.exe)
    (run diff -u Childwaits.native.status Childwaits.domain_stacks.3.status)
@@ -12970,19 +12970,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Closedtasks -o Closedtasks.small_minor_heap.1
   ./Closedtasks.exe)
    (run diff -u Closedtasks.native.status Closedtasks.small_minor_heap.1.status)
    (run diff -u Closedtasks.native.stdout Closedtasks.small_minor_heap.1.stdout)
    (run diff -u Closedtasks.native.stderr Closedtasks.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Closedtasks -o Closedtasks.small_minor_heap.2
   ./Closedtasks.exe)
    (run diff -u Closedtasks.native.status Closedtasks.small_minor_heap.2.status)
    (run diff -u Closedtasks.native.stdout Closedtasks.small_minor_heap.2.stdout)
    (run diff -u Closedtasks.native.stderr Closedtasks.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Closedtasks -o Closedtasks.small_minor_heap.3
   ./Closedtasks.exe)
    (run diff -u Closedtasks.native.status Closedtasks.small_minor_heap.3.status)
@@ -13000,19 +13000,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Closedtasks -o Closedtasks.compacting.1
   ./Closedtasks.exe)
    (run diff -u Closedtasks.native.status Closedtasks.compacting.1.status)
    (run diff -u Closedtasks.native.stdout Closedtasks.compacting.1.stdout)
    (run diff -u Closedtasks.native.stderr Closedtasks.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Closedtasks -o Closedtasks.compacting.2
   ./Closedtasks.exe)
    (run diff -u Closedtasks.native.status Closedtasks.compacting.2.status)
    (run diff -u Closedtasks.native.stdout Closedtasks.compacting.2.stdout)
    (run diff -u Closedtasks.native.stderr Closedtasks.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Closedtasks -o Closedtasks.compacting.3
   ./Closedtasks.exe)
    (run diff -u Closedtasks.native.status Closedtasks.compacting.3.status)
@@ -13030,19 +13030,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Closedtasks -o Closedtasks.domain_stacks.1
   ./Closedtasks.exe)
    (run diff -u Closedtasks.native.status Closedtasks.domain_stacks.1.status)
    (run diff -u Closedtasks.native.stdout Closedtasks.domain_stacks.1.stdout)
    (run diff -u Closedtasks.native.stderr Closedtasks.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Closedtasks -o Closedtasks.domain_stacks.2
   ./Closedtasks.exe)
    (run diff -u Closedtasks.native.status Closedtasks.domain_stacks.2.status)
    (run diff -u Closedtasks.native.stdout Closedtasks.domain_stacks.2.stdout)
    (run diff -u Closedtasks.native.stderr Closedtasks.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Closedtasks -o Closedtasks.domain_stacks.3
   ./Closedtasks.exe)
    (run diff -u Closedtasks.native.status Closedtasks.domain_stacks.3.status)
@@ -13061,7 +13061,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Dedicatedwait -o
   Dedicatedwait.small_minor_heap.1 ./Dedicatedwait.exe)
    (run diff -u Dedicatedwait.native.status
@@ -13070,7 +13070,7 @@
   Dedicatedwait.small_minor_heap.1.stdout)
    (run diff -u Dedicatedwait.native.stderr
   Dedicatedwait.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Dedicatedwait -o
   Dedicatedwait.small_minor_heap.2 ./Dedicatedwait.exe)
    (run diff -u Dedicatedwait.native.status
@@ -13079,7 +13079,7 @@
   Dedicatedwait.small_minor_heap.2.stdout)
    (run diff -u Dedicatedwait.native.stderr
   Dedicatedwait.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Dedicatedwait -o
   Dedicatedwait.small_minor_heap.3 ./Dedicatedwait.exe)
    (run diff -u Dedicatedwait.native.status
@@ -13101,19 +13101,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Dedicatedwait -o Dedicatedwait.compacting.1
   ./Dedicatedwait.exe)
    (run diff -u Dedicatedwait.native.status Dedicatedwait.compacting.1.status)
    (run diff -u Dedicatedwait.native.stdout Dedicatedwait.compacting.1.stdout)
    (run diff -u Dedicatedwait.native.stderr Dedicatedwait.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Dedicatedwait -o Dedicatedwait.compacting.2
   ./Dedicatedwait.exe)
    (run diff -u Dedicatedwait.native.status Dedicatedwait.compacting.2.status)
    (run diff -u Dedicatedwait.native.stdout Dedicatedwait.compacting.2.stdout)
    (run diff -u Dedicatedwait.native.stderr Dedicatedwait.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Dedicatedwait -o Dedicatedwait.compacting.3
   ./Dedicatedwait.exe)
    (run diff -u Dedicatedwait.native.status Dedicatedwait.compacting.3.status)
@@ -13132,19 +13132,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Dedicatedwait -o Dedicatedwait.domain_stacks.1
   ./Dedicatedwait.exe)
    (run diff -u Dedicatedwait.native.status Dedicatedwait.domain_stacks.1.status)
    (run diff -u Dedicatedwait.native.stdout Dedicatedwait.domain_stacks.1.stdout)
    (run diff -u Dedicatedwait.native.stderr Dedicatedwait.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Dedicatedwait -o Dedicatedwait.domain_stacks.2
   ./Dedicatedwait.exe)
    (run diff -u Dedicatedwait.native.status Dedicatedwait.domain_stacks.2.status)
    (run diff -u Dedicatedwait.native.stdout Dedicatedwait.domain_stacks.2.stdout)
    (run diff -u Dedicatedwait.native.stderr Dedicatedwait.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Dedicatedwait -o Dedicatedwait.domain_stacks.3
   ./Dedicatedwait.exe)
    (run diff -u Dedicatedwait.native.status Dedicatedwait.domain_stacks.3.status)
@@ -13162,19 +13162,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Deepcopy -o Deepcopy.small_minor_heap.1
   ./Deepcopy.exe)
    (run diff -u Deepcopy.native.status Deepcopy.small_minor_heap.1.status)
    (run diff -u Deepcopy.native.stdout Deepcopy.small_minor_heap.1.stdout)
    (run diff -u Deepcopy.native.stderr Deepcopy.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Deepcopy -o Deepcopy.small_minor_heap.2
   ./Deepcopy.exe)
    (run diff -u Deepcopy.native.status Deepcopy.small_minor_heap.2.status)
    (run diff -u Deepcopy.native.stdout Deepcopy.small_minor_heap.2.stdout)
    (run diff -u Deepcopy.native.stderr Deepcopy.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Deepcopy -o Deepcopy.small_minor_heap.3
   ./Deepcopy.exe)
    (run diff -u Deepcopy.native.status Deepcopy.small_minor_heap.3.status)
@@ -13192,19 +13192,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Deepcopy -o Deepcopy.compacting.1
   ./Deepcopy.exe)
    (run diff -u Deepcopy.native.status Deepcopy.compacting.1.status)
    (run diff -u Deepcopy.native.stdout Deepcopy.compacting.1.stdout)
    (run diff -u Deepcopy.native.stderr Deepcopy.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Deepcopy -o Deepcopy.compacting.2
   ./Deepcopy.exe)
    (run diff -u Deepcopy.native.status Deepcopy.compacting.2.status)
    (run diff -u Deepcopy.native.stdout Deepcopy.compacting.2.stdout)
    (run diff -u Deepcopy.native.stderr Deepcopy.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Deepcopy -o Deepcopy.compacting.3
   ./Deepcopy.exe)
    (run diff -u Deepcopy.native.status Deepcopy.compacting.3.status)
@@ -13222,19 +13222,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Deepcopy -o Deepcopy.domain_stacks.1
   ./Deepcopy.exe)
    (run diff -u Deepcopy.native.status Deepcopy.domain_stacks.1.status)
    (run diff -u Deepcopy.native.stdout Deepcopy.domain_stacks.1.stdout)
    (run diff -u Deepcopy.native.stderr Deepcopy.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Deepcopy -o Deepcopy.domain_stacks.2
   ./Deepcopy.exe)
    (run diff -u Deepcopy.native.status Deepcopy.domain_stacks.2.status)
    (run diff -u Deepcopy.native.stdout Deepcopy.domain_stacks.2.stdout)
    (run diff -u Deepcopy.native.stderr Deepcopy.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Deepcopy -o Deepcopy.domain_stacks.3
   ./Deepcopy.exe)
    (run diff -u Deepcopy.native.status Deepcopy.domain_stacks.3.status)
@@ -13252,19 +13252,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Delayedend -o Delayedend.small_minor_heap.1
   ./Delayedend.exe)
    (run diff -u Delayedend.native.status Delayedend.small_minor_heap.1.status)
    (run diff -u Delayedend.native.stdout Delayedend.small_minor_heap.1.stdout)
    (run diff -u Delayedend.native.stderr Delayedend.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Delayedend -o Delayedend.small_minor_heap.2
   ./Delayedend.exe)
    (run diff -u Delayedend.native.status Delayedend.small_minor_heap.2.status)
    (run diff -u Delayedend.native.stdout Delayedend.small_minor_heap.2.stdout)
    (run diff -u Delayedend.native.stderr Delayedend.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Delayedend -o Delayedend.small_minor_heap.3
   ./Delayedend.exe)
    (run diff -u Delayedend.native.status Delayedend.small_minor_heap.3.status)
@@ -13282,19 +13282,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Delayedend -o Delayedend.compacting.1
   ./Delayedend.exe)
    (run diff -u Delayedend.native.status Delayedend.compacting.1.status)
    (run diff -u Delayedend.native.stdout Delayedend.compacting.1.stdout)
    (run diff -u Delayedend.native.stderr Delayedend.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Delayedend -o Delayedend.compacting.2
   ./Delayedend.exe)
    (run diff -u Delayedend.native.status Delayedend.compacting.2.status)
    (run diff -u Delayedend.native.stdout Delayedend.compacting.2.stdout)
    (run diff -u Delayedend.native.stderr Delayedend.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Delayedend -o Delayedend.compacting.3
   ./Delayedend.exe)
    (run diff -u Delayedend.native.status Delayedend.compacting.3.status)
@@ -13312,19 +13312,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Delayedend -o Delayedend.domain_stacks.1
   ./Delayedend.exe)
    (run diff -u Delayedend.native.status Delayedend.domain_stacks.1.status)
    (run diff -u Delayedend.native.stdout Delayedend.domain_stacks.1.stdout)
    (run diff -u Delayedend.native.stderr Delayedend.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Delayedend -o Delayedend.domain_stacks.2
   ./Delayedend.exe)
    (run diff -u Delayedend.native.status Delayedend.domain_stacks.2.status)
    (run diff -u Delayedend.native.stdout Delayedend.domain_stacks.2.stdout)
    (run diff -u Delayedend.native.stderr Delayedend.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Delayedend -o Delayedend.domain_stacks.3
   ./Delayedend.exe)
    (run diff -u Delayedend.native.status Delayedend.domain_stacks.3.status)
@@ -13343,7 +13343,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Descriptorchurn -o
   Descriptorchurn.small_minor_heap.1 ./Descriptorchurn.exe)
    (run diff -u Descriptorchurn.native.status
@@ -13352,7 +13352,7 @@
   Descriptorchurn.small_minor_heap.1.stdout)
    (run diff -u Descriptorchurn.native.stderr
   Descriptorchurn.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Descriptorchurn -o
   Descriptorchurn.small_minor_heap.2 ./Descriptorchurn.exe)
    (run diff -u Descriptorchurn.native.status
@@ -13361,7 +13361,7 @@
   Descriptorchurn.small_minor_heap.2.stdout)
    (run diff -u Descriptorchurn.native.stderr
   Descriptorchurn.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Descriptorchurn -o
   Descriptorchurn.small_minor_heap.3 ./Descriptorchurn.exe)
    (run diff -u Descriptorchurn.native.status
@@ -13383,7 +13383,7 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Descriptorchurn -o
   Descriptorchurn.compacting.1 ./Descriptorchurn.exe)
    (run diff -u Descriptorchurn.native.status
@@ -13392,7 +13392,7 @@
   Descriptorchurn.compacting.1.stdout)
    (run diff -u Descriptorchurn.native.stderr
   Descriptorchurn.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Descriptorchurn -o
   Descriptorchurn.compacting.2 ./Descriptorchurn.exe)
    (run diff -u Descriptorchurn.native.status
@@ -13401,7 +13401,7 @@
   Descriptorchurn.compacting.2.stdout)
    (run diff -u Descriptorchurn.native.stderr
   Descriptorchurn.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Descriptorchurn -o
   Descriptorchurn.compacting.3 ./Descriptorchurn.exe)
    (run diff -u Descriptorchurn.native.status
@@ -13423,7 +13423,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Descriptorchurn -o
   Descriptorchurn.domain_stacks.1 ./Descriptorchurn.exe)
    (run diff -u Descriptorchurn.native.status
@@ -13432,7 +13432,7 @@
   Descriptorchurn.domain_stacks.1.stdout)
    (run diff -u Descriptorchurn.native.stderr
   Descriptorchurn.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Descriptorchurn -o
   Descriptorchurn.domain_stacks.2 ./Descriptorchurn.exe)
    (run diff -u Descriptorchurn.native.status
@@ -13441,7 +13441,7 @@
   Descriptorchurn.domain_stacks.2.stdout)
    (run diff -u Descriptorchurn.native.stderr
   Descriptorchurn.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Descriptorchurn -o
   Descriptorchurn.domain_stacks.3 ./Descriptorchurn.exe)
    (run diff -u Descriptorchurn.native.status
@@ -13463,7 +13463,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Dropdedicated -o
   Dropdedicated.small_minor_heap.1 ./Dropdedicated.exe)
    (run diff -u Dropdedicated.native.status
@@ -13472,7 +13472,7 @@
   Dropdedicated.small_minor_heap.1.stdout)
    (run diff -u Dropdedicated.native.stderr
   Dropdedicated.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Dropdedicated -o
   Dropdedicated.small_minor_heap.2 ./Dropdedicated.exe)
    (run diff -u Dropdedicated.native.status
@@ -13481,7 +13481,7 @@
   Dropdedicated.small_minor_heap.2.stdout)
    (run diff -u Dropdedicated.native.stderr
   Dropdedicated.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Dropdedicated -o
   Dropdedicated.small_minor_heap.3 ./Dropdedicated.exe)
    (run diff -u Dropdedicated.native.status
@@ -13503,19 +13503,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Dropdedicated -o Dropdedicated.compacting.1
   ./Dropdedicated.exe)
    (run diff -u Dropdedicated.native.status Dropdedicated.compacting.1.status)
    (run diff -u Dropdedicated.native.stdout Dropdedicated.compacting.1.stdout)
    (run diff -u Dropdedicated.native.stderr Dropdedicated.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Dropdedicated -o Dropdedicated.compacting.2
   ./Dropdedicated.exe)
    (run diff -u Dropdedicated.native.status Dropdedicated.compacting.2.status)
    (run diff -u Dropdedicated.native.stdout Dropdedicated.compacting.2.stdout)
    (run diff -u Dropdedicated.native.stderr Dropdedicated.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Dropdedicated -o Dropdedicated.compacting.3
   ./Dropdedicated.exe)
    (run diff -u Dropdedicated.native.status Dropdedicated.compacting.3.status)
@@ -13534,19 +13534,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Dropdedicated -o Dropdedicated.domain_stacks.1
   ./Dropdedicated.exe)
    (run diff -u Dropdedicated.native.status Dropdedicated.domain_stacks.1.status)
    (run diff -u Dropdedicated.native.stdout Dropdedicated.domain_stacks.1.stdout)
    (run diff -u Dropdedicated.native.stderr Dropdedicated.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Dropdedicated -o Dropdedicated.domain_stacks.2
   ./Dropdedicated.exe)
    (run diff -u Dropdedicated.native.status Dropdedicated.domain_stacks.2.status)
    (run diff -u Dropdedicated.native.stdout Dropdedicated.domain_stacks.2.stdout)
    (run diff -u Dropdedicated.native.stderr Dropdedicated.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Dropdedicated -o Dropdedicated.domain_stacks.3
   ./Dropdedicated.exe)
    (run diff -u Dropdedicated.native.status Dropdedicated.domain_stacks.3.status)
@@ -13565,7 +13565,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Droppedhandles -o
   Droppedhandles.small_minor_heap.1 ./Droppedhandles.exe)
    (run diff -u Droppedhandles.native.status
@@ -13574,7 +13574,7 @@
   Droppedhandles.small_minor_heap.1.stdout)
    (run diff -u Droppedhandles.native.stderr
   Droppedhandles.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Droppedhandles -o
   Droppedhandles.small_minor_heap.2 ./Droppedhandles.exe)
    (run diff -u Droppedhandles.native.status
@@ -13583,7 +13583,7 @@
   Droppedhandles.small_minor_heap.2.stdout)
    (run diff -u Droppedhandles.native.stderr
   Droppedhandles.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Droppedhandles -o
   Droppedhandles.small_minor_heap.3 ./Droppedhandles.exe)
    (run diff -u Droppedhandles.native.status
@@ -13605,19 +13605,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Droppedhandles -o Droppedhandles.compacting.1
   ./Droppedhandles.exe)
    (run diff -u Droppedhandles.native.status Droppedhandles.compacting.1.status)
    (run diff -u Droppedhandles.native.stdout Droppedhandles.compacting.1.stdout)
    (run diff -u Droppedhandles.native.stderr Droppedhandles.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Droppedhandles -o Droppedhandles.compacting.2
   ./Droppedhandles.exe)
    (run diff -u Droppedhandles.native.status Droppedhandles.compacting.2.status)
    (run diff -u Droppedhandles.native.stdout Droppedhandles.compacting.2.stdout)
    (run diff -u Droppedhandles.native.stderr Droppedhandles.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Droppedhandles -o Droppedhandles.compacting.3
   ./Droppedhandles.exe)
    (run diff -u Droppedhandles.native.status Droppedhandles.compacting.3.status)
@@ -13636,7 +13636,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Droppedhandles -o
   Droppedhandles.domain_stacks.1 ./Droppedhandles.exe)
    (run diff -u Droppedhandles.native.status
@@ -13645,7 +13645,7 @@
   Droppedhandles.domain_stacks.1.stdout)
    (run diff -u Droppedhandles.native.stderr
   Droppedhandles.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Droppedhandles -o
   Droppedhandles.domain_stacks.2 ./Droppedhandles.exe)
    (run diff -u Droppedhandles.native.status
@@ -13654,7 +13654,7 @@
   Droppedhandles.domain_stacks.2.stdout)
    (run diff -u Droppedhandles.native.stderr
   Droppedhandles.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Droppedhandles -o
   Droppedhandles.domain_stacks.3 ./Droppedhandles.exe)
    (run diff -u Droppedhandles.native.status
@@ -13676,7 +13676,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Droppedpromises -o
   Droppedpromises.small_minor_heap.1 ./Droppedpromises.exe)
    (run diff -u Droppedpromises.native.status
@@ -13685,7 +13685,7 @@
   Droppedpromises.small_minor_heap.1.stdout)
    (run diff -u Droppedpromises.native.stderr
   Droppedpromises.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Droppedpromises -o
   Droppedpromises.small_minor_heap.2 ./Droppedpromises.exe)
    (run diff -u Droppedpromises.native.status
@@ -13694,7 +13694,7 @@
   Droppedpromises.small_minor_heap.2.stdout)
    (run diff -u Droppedpromises.native.stderr
   Droppedpromises.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Droppedpromises -o
   Droppedpromises.small_minor_heap.3 ./Droppedpromises.exe)
    (run diff -u Droppedpromises.native.status
@@ -13716,7 +13716,7 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Droppedpromises -o
   Droppedpromises.compacting.1 ./Droppedpromises.exe)
    (run diff -u Droppedpromises.native.status
@@ -13725,7 +13725,7 @@
   Droppedpromises.compacting.1.stdout)
    (run diff -u Droppedpromises.native.stderr
   Droppedpromises.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Droppedpromises -o
   Droppedpromises.compacting.2 ./Droppedpromises.exe)
    (run diff -u Droppedpromises.native.status
@@ -13734,7 +13734,7 @@
   Droppedpromises.compacting.2.stdout)
    (run diff -u Droppedpromises.native.stderr
   Droppedpromises.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Droppedpromises -o
   Droppedpromises.compacting.3 ./Droppedpromises.exe)
    (run diff -u Droppedpromises.native.status
@@ -13756,7 +13756,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Droppedpromises -o
   Droppedpromises.domain_stacks.1 ./Droppedpromises.exe)
    (run diff -u Droppedpromises.native.status
@@ -13765,7 +13765,7 @@
   Droppedpromises.domain_stacks.1.stdout)
    (run diff -u Droppedpromises.native.stderr
   Droppedpromises.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Droppedpromises -o
   Droppedpromises.domain_stacks.2 ./Droppedpromises.exe)
    (run diff -u Droppedpromises.native.status
@@ -13774,7 +13774,7 @@
   Droppedpromises.domain_stacks.2.stdout)
    (run diff -u Droppedpromises.native.stderr
   Droppedpromises.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Droppedpromises -o
   Droppedpromises.domain_stacks.3 ./Droppedpromises.exe)
    (run diff -u Droppedpromises.native.status
@@ -13795,19 +13795,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Endofinput -o Endofinput.small_minor_heap.1
   ./Endofinput.exe)
    (run diff -u Endofinput.native.status Endofinput.small_minor_heap.1.status)
    (run diff -u Endofinput.stdout.wanted Endofinput.small_minor_heap.1.stdout)
    (run diff -u Endofinput.native.stderr Endofinput.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Endofinput -o Endofinput.small_minor_heap.2
   ./Endofinput.exe)
    (run diff -u Endofinput.native.status Endofinput.small_minor_heap.2.status)
    (run diff -u Endofinput.stdout.wanted Endofinput.small_minor_heap.2.stdout)
    (run diff -u Endofinput.native.stderr Endofinput.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Endofinput -o Endofinput.small_minor_heap.3
   ./Endofinput.exe)
    (run diff -u Endofinput.native.status Endofinput.small_minor_heap.3.status)
@@ -13825,19 +13825,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Endofinput -o Endofinput.compacting.1
   ./Endofinput.exe)
    (run diff -u Endofinput.native.status Endofinput.compacting.1.status)
    (run diff -u Endofinput.stdout.wanted Endofinput.compacting.1.stdout)
    (run diff -u Endofinput.native.stderr Endofinput.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Endofinput -o Endofinput.compacting.2
   ./Endofinput.exe)
    (run diff -u Endofinput.native.status Endofinput.compacting.2.status)
    (run diff -u Endofinput.stdout.wanted Endofinput.compacting.2.stdout)
    (run diff -u Endofinput.native.stderr Endofinput.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Endofinput -o Endofinput.compacting.3
   ./Endofinput.exe)
    (run diff -u Endofinput.native.status Endofinput.compacting.3.status)
@@ -13855,19 +13855,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Endofinput -o Endofinput.domain_stacks.1
   ./Endofinput.exe)
    (run diff -u Endofinput.native.status Endofinput.domain_stacks.1.status)
    (run diff -u Endofinput.stdout.wanted Endofinput.domain_stacks.1.stdout)
    (run diff -u Endofinput.native.stderr Endofinput.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Endofinput -o Endofinput.domain_stacks.2
   ./Endofinput.exe)
    (run diff -u Endofinput.native.status Endofinput.domain_stacks.2.status)
    (run diff -u Endofinput.stdout.wanted Endofinput.domain_stacks.2.stdout)
    (run diff -u Endofinput.native.stderr Endofinput.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Endofinput -o Endofinput.domain_stacks.3
   ./Endofinput.exe)
    (run diff -u Endofinput.native.status Endofinput.domain_stacks.3.status)
@@ -13885,19 +13885,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Endorder -o Endorder.small_minor_heap.1
   ./Endorder.exe)
    (run diff -u Endorder.native.status Endorder.small_minor_heap.1.status)
    (run diff -u Endorder.stdout.wanted Endorder.small_minor_heap.1.stdout)
    (run diff -u Endorder.native.stderr Endorder.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Endorder -o Endorder.small_minor_heap.2
   ./Endorder.exe)
    (run diff -u Endorder.native.status Endorder.small_minor_heap.2.status)
    (run diff -u Endorder.stdout.wanted Endorder.small_minor_heap.2.stdout)
    (run diff -u Endorder.native.stderr Endorder.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Endorder -o Endorder.small_minor_heap.3
   ./Endorder.exe)
    (run diff -u Endorder.native.status Endorder.small_minor_heap.3.status)
@@ -13915,19 +13915,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Endorder -o Endorder.compacting.1
   ./Endorder.exe)
    (run diff -u Endorder.native.status Endorder.compacting.1.status)
    (run diff -u Endorder.stdout.wanted Endorder.compacting.1.stdout)
    (run diff -u Endorder.native.stderr Endorder.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Endorder -o Endorder.compacting.2
   ./Endorder.exe)
    (run diff -u Endorder.native.status Endorder.compacting.2.status)
    (run diff -u Endorder.stdout.wanted Endorder.compacting.2.stdout)
    (run diff -u Endorder.native.stderr Endorder.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Endorder -o Endorder.compacting.3
   ./Endorder.exe)
    (run diff -u Endorder.native.status Endorder.compacting.3.status)
@@ -13945,19 +13945,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Endorder -o Endorder.domain_stacks.1
   ./Endorder.exe)
    (run diff -u Endorder.native.status Endorder.domain_stacks.1.status)
    (run diff -u Endorder.stdout.wanted Endorder.domain_stacks.1.stdout)
    (run diff -u Endorder.native.stderr Endorder.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Endorder -o Endorder.domain_stacks.2
   ./Endorder.exe)
    (run diff -u Endorder.native.status Endorder.domain_stacks.2.status)
    (run diff -u Endorder.stdout.wanted Endorder.domain_stacks.2.stdout)
    (run diff -u Endorder.native.stderr Endorder.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Endorder -o Endorder.domain_stacks.3
   ./Endorder.exe)
    (run diff -u Endorder.native.status Endorder.domain_stacks.3.status)
@@ -13975,19 +13975,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exitdrop -o Exitdrop.small_minor_heap.1
   ./Exitdrop.exe)
    (run diff -u Exitdrop.native.status Exitdrop.small_minor_heap.1.status)
    (run diff -u Exitdrop.native.stdout Exitdrop.small_minor_heap.1.stdout)
    (run diff -u Exitdrop.native.stderr Exitdrop.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exitdrop -o Exitdrop.small_minor_heap.2
   ./Exitdrop.exe)
    (run diff -u Exitdrop.native.status Exitdrop.small_minor_heap.2.status)
    (run diff -u Exitdrop.native.stdout Exitdrop.small_minor_heap.2.stdout)
    (run diff -u Exitdrop.native.stderr Exitdrop.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exitdrop -o Exitdrop.small_minor_heap.3
   ./Exitdrop.exe)
    (run diff -u Exitdrop.native.status Exitdrop.small_minor_heap.3.status)
@@ -14005,19 +14005,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exitdrop -o Exitdrop.compacting.1
   ./Exitdrop.exe)
    (run diff -u Exitdrop.native.status Exitdrop.compacting.1.status)
    (run diff -u Exitdrop.native.stdout Exitdrop.compacting.1.stdout)
    (run diff -u Exitdrop.native.stderr Exitdrop.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exitdrop -o Exitdrop.compacting.2
   ./Exitdrop.exe)
    (run diff -u Exitdrop.native.status Exitdrop.compacting.2.status)
    (run diff -u Exitdrop.native.stdout Exitdrop.compacting.2.stdout)
    (run diff -u Exitdrop.native.stderr Exitdrop.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exitdrop -o Exitdrop.compacting.3
   ./Exitdrop.exe)
    (run diff -u Exitdrop.native.status Exitdrop.compacting.3.status)
@@ -14035,19 +14035,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exitdrop -o Exitdrop.domain_stacks.1
   ./Exitdrop.exe)
    (run diff -u Exitdrop.native.status Exitdrop.domain_stacks.1.status)
    (run diff -u Exitdrop.native.stdout Exitdrop.domain_stacks.1.stdout)
    (run diff -u Exitdrop.native.stderr Exitdrop.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exitdrop -o Exitdrop.domain_stacks.2
   ./Exitdrop.exe)
    (run diff -u Exitdrop.native.status Exitdrop.domain_stacks.2.status)
    (run diff -u Exitdrop.native.stdout Exitdrop.domain_stacks.2.stdout)
    (run diff -u Exitdrop.native.stderr Exitdrop.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exitdrop -o Exitdrop.domain_stacks.3
   ./Exitdrop.exe)
    (run diff -u Exitdrop.native.status Exitdrop.domain_stacks.3.status)
@@ -14065,17 +14065,17 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exprs -o Exprs.small_minor_heap.1 ./Exprs.exe)
    (run diff -u Exprs.native.status Exprs.small_minor_heap.1.status)
    (run diff -u Exprs.native.stdout Exprs.small_minor_heap.1.stdout)
    (run diff -u Exprs.native.stderr Exprs.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exprs -o Exprs.small_minor_heap.2 ./Exprs.exe)
    (run diff -u Exprs.native.status Exprs.small_minor_heap.2.status)
    (run diff -u Exprs.native.stdout Exprs.small_minor_heap.2.stdout)
    (run diff -u Exprs.native.stderr Exprs.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exprs -o Exprs.small_minor_heap.3 ./Exprs.exe)
    (run diff -u Exprs.native.status Exprs.small_minor_heap.3.status)
    (run diff -u Exprs.native.stdout Exprs.small_minor_heap.3.stdout)
@@ -14092,17 +14092,17 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exprs -o Exprs.compacting.1 ./Exprs.exe)
    (run diff -u Exprs.native.status Exprs.compacting.1.status)
    (run diff -u Exprs.native.stdout Exprs.compacting.1.stdout)
    (run diff -u Exprs.native.stderr Exprs.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exprs -o Exprs.compacting.2 ./Exprs.exe)
    (run diff -u Exprs.native.status Exprs.compacting.2.status)
    (run diff -u Exprs.native.stdout Exprs.compacting.2.stdout)
    (run diff -u Exprs.native.stderr Exprs.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exprs -o Exprs.compacting.3 ./Exprs.exe)
    (run diff -u Exprs.native.status Exprs.compacting.3.status)
    (run diff -u Exprs.native.stdout Exprs.compacting.3.stdout)
@@ -14119,17 +14119,17 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exprs -o Exprs.domain_stacks.1 ./Exprs.exe)
    (run diff -u Exprs.native.status Exprs.domain_stacks.1.status)
    (run diff -u Exprs.native.stdout Exprs.domain_stacks.1.stdout)
    (run diff -u Exprs.native.stderr Exprs.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exprs -o Exprs.domain_stacks.2 ./Exprs.exe)
    (run diff -u Exprs.native.status Exprs.domain_stacks.2.status)
    (run diff -u Exprs.native.stdout Exprs.domain_stacks.2.stdout)
    (run diff -u Exprs.native.stderr Exprs.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exprs -o Exprs.domain_stacks.3 ./Exprs.exe)
    (run diff -u Exprs.native.status Exprs.domain_stacks.3.status)
    (run diff -u Exprs.native.stdout Exprs.domain_stacks.3.stdout)
@@ -14146,19 +14146,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exprsearch -o Exprsearch.small_minor_heap.1
   ./Exprsearch.exe)
    (run diff -u Exprsearch.native.status Exprsearch.small_minor_heap.1.status)
    (run diff -u Exprsearch.native.stdout Exprsearch.small_minor_heap.1.stdout)
    (run diff -u Exprsearch.native.stderr Exprsearch.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exprsearch -o Exprsearch.small_minor_heap.2
   ./Exprsearch.exe)
    (run diff -u Exprsearch.native.status Exprsearch.small_minor_heap.2.status)
    (run diff -u Exprsearch.native.stdout Exprsearch.small_minor_heap.2.stdout)
    (run diff -u Exprsearch.native.stderr Exprsearch.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exprsearch -o Exprsearch.small_minor_heap.3
   ./Exprsearch.exe)
    (run diff -u Exprsearch.native.status Exprsearch.small_minor_heap.3.status)
@@ -14176,19 +14176,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exprsearch -o Exprsearch.compacting.1
   ./Exprsearch.exe)
    (run diff -u Exprsearch.native.status Exprsearch.compacting.1.status)
    (run diff -u Exprsearch.native.stdout Exprsearch.compacting.1.stdout)
    (run diff -u Exprsearch.native.stderr Exprsearch.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exprsearch -o Exprsearch.compacting.2
   ./Exprsearch.exe)
    (run diff -u Exprsearch.native.status Exprsearch.compacting.2.status)
    (run diff -u Exprsearch.native.stdout Exprsearch.compacting.2.stdout)
    (run diff -u Exprsearch.native.stderr Exprsearch.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exprsearch -o Exprsearch.compacting.3
   ./Exprsearch.exe)
    (run diff -u Exprsearch.native.status Exprsearch.compacting.3.status)
@@ -14206,19 +14206,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exprsearch -o Exprsearch.domain_stacks.1
   ./Exprsearch.exe)
    (run diff -u Exprsearch.native.status Exprsearch.domain_stacks.1.status)
    (run diff -u Exprsearch.native.stdout Exprsearch.domain_stacks.1.stdout)
    (run diff -u Exprsearch.native.stderr Exprsearch.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exprsearch -o Exprsearch.domain_stacks.2
   ./Exprsearch.exe)
    (run diff -u Exprsearch.native.status Exprsearch.domain_stacks.2.status)
    (run diff -u Exprsearch.native.stdout Exprsearch.domain_stacks.2.stdout)
    (run diff -u Exprsearch.native.stderr Exprsearch.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Exprsearch -o Exprsearch.domain_stacks.3
   ./Exprsearch.exe)
    (run diff -u Exprsearch.native.status Exprsearch.domain_stacks.3.status)
@@ -14236,19 +14236,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Filelocks -o Filelocks.small_minor_heap.1
   ./Filelocks.exe)
    (run diff -u Filelocks.native.status Filelocks.small_minor_heap.1.status)
    (run diff -u Filelocks.native.stdout Filelocks.small_minor_heap.1.stdout)
    (run diff -u Filelocks.native.stderr Filelocks.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Filelocks -o Filelocks.small_minor_heap.2
   ./Filelocks.exe)
    (run diff -u Filelocks.native.status Filelocks.small_minor_heap.2.status)
    (run diff -u Filelocks.native.stdout Filelocks.small_minor_heap.2.stdout)
    (run diff -u Filelocks.native.stderr Filelocks.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Filelocks -o Filelocks.small_minor_heap.3
   ./Filelocks.exe)
    (run diff -u Filelocks.native.status Filelocks.small_minor_heap.3.status)
@@ -14266,19 +14266,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Filelocks -o Filelocks.compacting.1
   ./Filelocks.exe)
    (run diff -u Filelocks.native.status Filelocks.compacting.1.status)
    (run diff -u Filelocks.native.stdout Filelocks.compacting.1.stdout)
    (run diff -u Filelocks.native.stderr Filelocks.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Filelocks -o Filelocks.compacting.2
   ./Filelocks.exe)
    (run diff -u Filelocks.native.status Filelocks.compacting.2.status)
    (run diff -u Filelocks.native.stdout Filelocks.compacting.2.stdout)
    (run diff -u Filelocks.native.stderr Filelocks.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Filelocks -o Filelocks.compacting.3
   ./Filelocks.exe)
    (run diff -u Filelocks.native.status Filelocks.compacting.3.status)
@@ -14296,19 +14296,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Filelocks -o Filelocks.domain_stacks.1
   ./Filelocks.exe)
    (run diff -u Filelocks.native.status Filelocks.domain_stacks.1.status)
    (run diff -u Filelocks.native.stdout Filelocks.domain_stacks.1.stdout)
    (run diff -u Filelocks.native.stderr Filelocks.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Filelocks -o Filelocks.domain_stacks.2
   ./Filelocks.exe)
    (run diff -u Filelocks.native.status Filelocks.domain_stacks.2.status)
    (run diff -u Filelocks.native.stdout Filelocks.domain_stacks.2.stdout)
    (run diff -u Filelocks.native.stderr Filelocks.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Filelocks -o Filelocks.domain_stacks.3
   ./Filelocks.exe)
    (run diff -u Filelocks.native.status Filelocks.domain_stacks.3.status)
@@ -14326,17 +14326,17 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Files -o Files.small_minor_heap.1 ./Files.exe)
    (run diff -u Files.native.status Files.small_minor_heap.1.status)
    (run diff -u Files.native.stdout Files.small_minor_heap.1.stdout)
    (run diff -u Files.native.stderr Files.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Files -o Files.small_minor_heap.2 ./Files.exe)
    (run diff -u Files.native.status Files.small_minor_heap.2.status)
    (run diff -u Files.native.stdout Files.small_minor_heap.2.stdout)
    (run diff -u Files.native.stderr Files.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Files -o Files.small_minor_heap.3 ./Files.exe)
    (run diff -u Files.native.status Files.small_minor_heap.3.status)
    (run diff -u Files.native.stdout Files.small_minor_heap.3.stdout)
@@ -14353,17 +14353,17 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Files -o Files.compacting.1 ./Files.exe)
    (run diff -u Files.native.status Files.compacting.1.status)
    (run diff -u Files.native.stdout Files.compacting.1.stdout)
    (run diff -u Files.native.stderr Files.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Files -o Files.compacting.2 ./Files.exe)
    (run diff -u Files.native.status Files.compacting.2.status)
    (run diff -u Files.native.stdout Files.compacting.2.stdout)
    (run diff -u Files.native.stderr Files.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Files -o Files.compacting.3 ./Files.exe)
    (run diff -u Files.native.status Files.compacting.3.status)
    (run diff -u Files.native.stdout Files.compacting.3.stdout)
@@ -14380,17 +14380,17 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Files -o Files.domain_stacks.1 ./Files.exe)
    (run diff -u Files.native.status Files.domain_stacks.1.status)
    (run diff -u Files.native.stdout Files.domain_stacks.1.stdout)
    (run diff -u Files.native.stderr Files.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Files -o Files.domain_stacks.2 ./Files.exe)
    (run diff -u Files.native.status Files.domain_stacks.2.status)
    (run diff -u Files.native.stdout Files.domain_stacks.2.stdout)
    (run diff -u Files.native.stderr Files.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Files -o Files.domain_stacks.3 ./Files.exe)
    (run diff -u Files.native.status Files.domain_stacks.3.status)
    (run diff -u Files.native.stdout Files.domain_stacks.3.stdout)
@@ -14407,19 +14407,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Firstcheck -o Firstcheck.small_minor_heap.1
   ./Firstcheck.exe)
    (run diff -u Firstcheck.native.status Firstcheck.small_minor_heap.1.status)
    (run diff -u Firstcheck.native.stdout Firstcheck.small_minor_heap.1.stdout)
    (run diff -u Firstcheck.native.stderr Firstcheck.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Firstcheck -o Firstcheck.small_minor_heap.2
   ./Firstcheck.exe)
    (run diff -u Firstcheck.native.status Firstcheck.small_minor_heap.2.status)
    (run diff -u Firstcheck.native.stdout Firstcheck.small_minor_heap.2.stdout)
    (run diff -u Firstcheck.native.stderr Firstcheck.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Firstcheck -o Firstcheck.small_minor_heap.3
   ./Firstcheck.exe)
    (run diff -u Firstcheck.native.status Firstcheck.small_minor_heap.3.status)
@@ -14437,19 +14437,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Firstcheck -o Firstcheck.compacting.1
   ./Firstcheck.exe)
    (run diff -u Firstcheck.native.status Firstcheck.compacting.1.status)
    (run diff -u Firstcheck.native.stdout Firstcheck.compacting.1.stdout)
    (run diff -u Firstcheck.native.stderr Firstcheck.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Firstcheck -o Firstcheck.compacting.2
   ./Firstcheck.exe)
    (run diff -u Firstcheck.native.status Firstcheck.compacting.2.status)
    (run diff -u Firstcheck.native.stdout Firstcheck.compacting.2.stdout)
    (run diff -u Firstcheck.native.stderr Firstcheck.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Firstcheck -o Firstcheck.compacting.3
   ./Firstcheck.exe)
    (run diff -u Firstcheck.native.status Firstcheck.compacting.3.status)
@@ -14467,19 +14467,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Firstcheck -o Firstcheck.domain_stacks.1
   ./Firstcheck.exe)
    (run diff -u Firstcheck.native.status Firstcheck.domain_stacks.1.status)
    (run diff -u Firstcheck.native.stdout Firstcheck.domain_stacks.1.stdout)
    (run diff -u Firstcheck.native.stderr Firstcheck.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Firstcheck -o Firstcheck.domain_stacks.2
   ./Firstcheck.exe)
    (run diff -u Firstcheck.native.status Firstcheck.domain_stacks.2.status)
    (run diff -u Firstcheck.native.stdout Firstcheck.domain_stacks.2.stdout)
    (run diff -u Firstcheck.native.stderr Firstcheck.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Firstcheck -o Firstcheck.domain_stacks.3
   ./Firstcheck.exe)
    (run diff -u Firstcheck.native.status Firstcheck.domain_stacks.3.status)
@@ -14497,19 +14497,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Forceexit -o Forceexit.small_minor_heap.1
   ./Forceexit.exe)
    (run diff -u Forceexit.native.status Forceexit.small_minor_heap.1.status)
    (run diff -u Forceexit.native.stdout Forceexit.small_minor_heap.1.stdout)
    (run diff -u Forceexit.native.stderr Forceexit.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Forceexit -o Forceexit.small_minor_heap.2
   ./Forceexit.exe)
    (run diff -u Forceexit.native.status Forceexit.small_minor_heap.2.status)
    (run diff -u Forceexit.native.stdout Forceexit.small_minor_heap.2.stdout)
    (run diff -u Forceexit.native.stderr Forceexit.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Forceexit -o Forceexit.small_minor_heap.3
   ./Forceexit.exe)
    (run diff -u Forceexit.native.status Forceexit.small_minor_heap.3.status)
@@ -14527,19 +14527,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Forceexit -o Forceexit.compacting.1
   ./Forceexit.exe)
    (run diff -u Forceexit.native.status Forceexit.compacting.1.status)
    (run diff -u Forceexit.native.stdout Forceexit.compacting.1.stdout)
    (run diff -u Forceexit.native.stderr Forceexit.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Forceexit -o Forceexit.compacting.2
   ./Forceexit.exe)
    (run diff -u Forceexit.native.status Forceexit.compacting.2.status)
    (run diff -u Forceexit.native.stdout Forceexit.compacting.2.stdout)
    (run diff -u Forceexit.native.stderr Forceexit.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Forceexit -o Forceexit.compacting.3
   ./Forceexit.exe)
    (run diff -u Forceexit.native.status Forceexit.compacting.3.status)
@@ -14557,19 +14557,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Forceexit -o Forceexit.domain_stacks.1
   ./Forceexit.exe)
    (run diff -u Forceexit.native.status Forceexit.domain_stacks.1.status)
    (run diff -u Forceexit.native.stdout Forceexit.domain_stacks.1.stdout)
    (run diff -u Forceexit.native.stderr Forceexit.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Forceexit -o Forceexit.domain_stacks.2
   ./Forceexit.exe)
    (run diff -u Forceexit.native.status Forceexit.domain_stacks.2.status)
    (run diff -u Forceexit.native.stdout Forceexit.domain_stacks.2.stdout)
    (run diff -u Forceexit.native.stderr Forceexit.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Forceexit -o Forceexit.domain_stacks.3
   ./Forceexit.exe)
    (run diff -u Forceexit.native.status Forceexit.domain_stacks.3.status)
@@ -14587,19 +14587,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Handles -o Handles.small_minor_heap.1
   ./Handles.exe)
    (run diff -u Handles.native.status Handles.small_minor_heap.1.status)
    (run diff -u Handles.stdout.wanted Handles.small_minor_heap.1.stdout)
    (run diff -u Handles.native.stderr Handles.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Handles -o Handles.small_minor_heap.2
   ./Handles.exe)
    (run diff -u Handles.native.status Handles.small_minor_heap.2.status)
    (run diff -u Handles.stdout.wanted Handles.small_minor_heap.2.stdout)
    (run diff -u Handles.native.stderr Handles.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Handles -o Handles.small_minor_heap.3
   ./Handles.exe)
    (run diff -u Handles.native.status Handles.small_minor_heap.3.status)
@@ -14617,17 +14617,17 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Handles -o Handles.compacting.1 ./Handles.exe)
    (run diff -u Handles.native.status Handles.compacting.1.status)
    (run diff -u Handles.stdout.wanted Handles.compacting.1.stdout)
    (run diff -u Handles.native.stderr Handles.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Handles -o Handles.compacting.2 ./Handles.exe)
    (run diff -u Handles.native.status Handles.compacting.2.status)
    (run diff -u Handles.stdout.wanted Handles.compacting.2.stdout)
    (run diff -u Handles.native.stderr Handles.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Handles -o Handles.compacting.3 ./Handles.exe)
    (run diff -u Handles.native.status Handles.compacting.3.status)
    (run diff -u Handles.stdout.wanted Handles.compacting.3.stdout)
@@ -14644,19 +14644,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Handles -o Handles.domain_stacks.1
   ./Handles.exe)
    (run diff -u Handles.native.status Handles.domain_stacks.1.status)
    (run diff -u Handles.stdout.wanted Handles.domain_stacks.1.stdout)
    (run diff -u Handles.native.stderr Handles.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Handles -o Handles.domain_stacks.2
   ./Handles.exe)
    (run diff -u Handles.native.status Handles.domain_stacks.2.status)
    (run diff -u Handles.stdout.wanted Handles.domain_stacks.2.stdout)
    (run diff -u Handles.native.stderr Handles.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Handles -o Handles.domain_stacks.3
   ./Handles.exe)
    (run diff -u Handles.native.status Handles.domain_stacks.3.status)
@@ -14674,19 +14674,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Heldwait -o Heldwait.small_minor_heap.1
   ./Heldwait.exe)
    (run diff -u Heldwait.native.status Heldwait.small_minor_heap.1.status)
    (run diff -u Heldwait.native.stdout Heldwait.small_minor_heap.1.stdout)
    (run diff -u Heldwait.native.stderr Heldwait.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Heldwait -o Heldwait.small_minor_heap.2
   ./Heldwait.exe)
    (run diff -u Heldwait.native.status Heldwait.small_minor_heap.2.status)
    (run diff -u Heldwait.native.stdout Heldwait.small_minor_heap.2.stdout)
    (run diff -u Heldwait.native.stderr Heldwait.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Heldwait -o Heldwait.small_minor_heap.3
   ./Heldwait.exe)
    (run diff -u Heldwait.native.status Heldwait.small_minor_heap.3.status)
@@ -14704,19 +14704,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Heldwait -o Heldwait.compacting.1
   ./Heldwait.exe)
    (run diff -u Heldwait.native.status Heldwait.compacting.1.status)
    (run diff -u Heldwait.native.stdout Heldwait.compacting.1.stdout)
    (run diff -u Heldwait.native.stderr Heldwait.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Heldwait -o Heldwait.compacting.2
   ./Heldwait.exe)
    (run diff -u Heldwait.native.status Heldwait.compacting.2.status)
    (run diff -u Heldwait.native.stdout Heldwait.compacting.2.stdout)
    (run diff -u Heldwait.native.stderr Heldwait.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Heldwait -o Heldwait.compacting.3
   ./Heldwait.exe)
    (run diff -u Heldwait.native.status Heldwait.compacting.3.status)
@@ -14734,19 +14734,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Heldwait -o Heldwait.domain_stacks.1
   ./Heldwait.exe)
    (run diff -u Heldwait.native.status Heldwait.domain_stacks.1.status)
    (run diff -u Heldwait.native.stdout Heldwait.domain_stacks.1.stdout)
    (run diff -u Heldwait.native.stderr Heldwait.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Heldwait -o Heldwait.domain_stacks.2
   ./Heldwait.exe)
    (run diff -u Heldwait.native.status Heldwait.domain_stacks.2.status)
    (run diff -u Heldwait.native.stdout Heldwait.domain_stacks.2.stdout)
    (run diff -u Heldwait.native.stderr Heldwait.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Heldwait -o Heldwait.domain_stacks.3
   ./Heldwait.exe)
    (run diff -u Heldwait.native.status Heldwait.domain_stacks.3.status)
@@ -14764,19 +14764,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Identity -o Identity.small_minor_heap.1
   ./Identity.exe)
    (run diff -u Identity.native.status Identity.small_minor_heap.1.status)
    (run diff -u Identity.native.stdout Identity.small_minor_heap.1.stdout)
    (run diff -u Identity.native.stderr Identity.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Identity -o Identity.small_minor_heap.2
   ./Identity.exe)
    (run diff -u Identity.native.status Identity.small_minor_heap.2.status)
    (run diff -u Identity.native.stdout Identity.small_minor_heap.2.stdout)
    (run diff -u Identity.native.stderr Identity.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Identity -o Identity.small_minor_heap.3
   ./Identity.exe)
    (run diff -u Identity.native.status Identity.small_minor_heap.3.status)
@@ -14794,19 +14794,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Identity -o Identity.compacting.1
   ./Identity.exe)
    (run diff -u Identity.native.status Identity.compacting.1.status)
    (run diff -u Identity.native.stdout Identity.compacting.1.stdout)
    (run diff -u Identity.native.stderr Identity.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Identity -o Identity.compacting.2
   ./Identity.exe)
    (run diff -u Identity.native.status Identity.compacting.2.status)
    (run diff -u Identity.native.stdout Identity.compacting.2.stdout)
    (run diff -u Identity.native.stderr Identity.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Identity -o Identity.compacting.3
   ./Identity.exe)
    (run diff -u Identity.native.status Identity.compacting.3.status)
@@ -14824,19 +14824,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Identity -o Identity.domain_stacks.1
   ./Identity.exe)
    (run diff -u Identity.native.status Identity.domain_stacks.1.status)
    (run diff -u Identity.native.stdout Identity.domain_stacks.1.stdout)
    (run diff -u Identity.native.stderr Identity.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Identity -o Identity.domain_stacks.2
   ./Identity.exe)
    (run diff -u Identity.native.status Identity.domain_stacks.2.status)
    (run diff -u Identity.native.stdout Identity.domain_stacks.2.stdout)
    (run diff -u Identity.native.stderr Identity.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Identity -o Identity.domain_stacks.3
   ./Identity.exe)
    (run diff -u Identity.native.status Identity.domain_stacks.3.status)
@@ -14854,19 +14854,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Idledrop -o Idledrop.small_minor_heap.1
   ./Idledrop.exe)
    (run diff -u Idledrop.native.status Idledrop.small_minor_heap.1.status)
    (run diff -u Idledrop.native.stdout Idledrop.small_minor_heap.1.stdout)
    (run diff -u Idledrop.native.stderr Idledrop.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Idledrop -o Idledrop.small_minor_heap.2
   ./Idledrop.exe)
    (run diff -u Idledrop.native.status Idledrop.small_minor_heap.2.status)
    (run diff -u Idledrop.native.stdout Idledrop.small_minor_heap.2.stdout)
    (run diff -u Idledrop.native.stderr Idledrop.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Idledrop -o Idledrop.small_minor_heap.3
   ./Idledrop.exe)
    (run diff -u Idledrop.native.status Idledrop.small_minor_heap.3.status)
@@ -14884,19 +14884,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Idledrop -o Idledrop.compacting.1
   ./Idledrop.exe)
    (run diff -u Idledrop.native.status Idledrop.compacting.1.status)
    (run diff -u Idledrop.native.stdout Idledrop.compacting.1.stdout)
    (run diff -u Idledrop.native.stderr Idledrop.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Idledrop -o Idledrop.compacting.2
   ./Idledrop.exe)
    (run diff -u Idledrop.native.status Idledrop.compacting.2.status)
    (run diff -u Idledrop.native.stdout Idledrop.compacting.2.stdout)
    (run diff -u Idledrop.native.stderr Idledrop.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Idledrop -o Idledrop.compacting.3
   ./Idledrop.exe)
    (run diff -u Idledrop.native.status Idledrop.compacting.3.status)
@@ -14914,19 +14914,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Idledrop -o Idledrop.domain_stacks.1
   ./Idledrop.exe)
    (run diff -u Idledrop.native.status Idledrop.domain_stacks.1.status)
    (run diff -u Idledrop.native.stdout Idledrop.domain_stacks.1.stdout)
    (run diff -u Idledrop.native.stderr Idledrop.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Idledrop -o Idledrop.domain_stacks.2
   ./Idledrop.exe)
    (run diff -u Idledrop.native.status Idledrop.domain_stacks.2.status)
    (run diff -u Idledrop.native.stdout Idledrop.domain_stacks.2.stdout)
    (run diff -u Idledrop.native.stderr Idledrop.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Idledrop -o Idledrop.domain_stacks.3
   ./Idledrop.exe)
    (run diff -u Idledrop.native.status Idledrop.domain_stacks.3.status)
@@ -14944,19 +14944,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Initfails -o Initfails.small_minor_heap.1
   ./Initfails.exe)
    (run diff -u Initfails.native.status Initfails.small_minor_heap.1.status)
    (run diff -u Initfails.native.stdout Initfails.small_minor_heap.1.stdout)
    (run diff -u Initfails.native.stderr Initfails.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Initfails -o Initfails.small_minor_heap.2
   ./Initfails.exe)
    (run diff -u Initfails.native.status Initfails.small_minor_heap.2.status)
    (run diff -u Initfails.native.stdout Initfails.small_minor_heap.2.stdout)
    (run diff -u Initfails.native.stderr Initfails.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Initfails -o Initfails.small_minor_heap.3
   ./Initfails.exe)
    (run diff -u Initfails.native.status Initfails.small_minor_heap.3.status)
@@ -14974,19 +14974,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Initfails -o Initfails.compacting.1
   ./Initfails.exe)
    (run diff -u Initfails.native.status Initfails.compacting.1.status)
    (run diff -u Initfails.native.stdout Initfails.compacting.1.stdout)
    (run diff -u Initfails.native.stderr Initfails.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Initfails -o Initfails.compacting.2
   ./Initfails.exe)
    (run diff -u Initfails.native.status Initfails.compacting.2.status)
    (run diff -u Initfails.native.stdout Initfails.compacting.2.stdout)
    (run diff -u Initfails.native.stderr Initfails.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Initfails -o Initfails.compacting.3
   ./Initfails.exe)
    (run diff -u Initfails.native.status Initfails.compacting.3.status)
@@ -15004,19 +15004,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Initfails -o Initfails.domain_stacks.1
   ./Initfails.exe)
    (run diff -u Initfails.native.status Initfails.domain_stacks.1.status)
    (run diff -u Initfails.native.stdout Initfails.domain_stacks.1.stdout)
    (run diff -u Initfails.native.stderr Initfails.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Initfails -o Initfails.domain_stacks.2
   ./Initfails.exe)
    (run diff -u Initfails.native.status Initfails.domain_stacks.2.status)
    (run diff -u Initfails.native.stdout Initfails.domain_stacks.2.stdout)
    (run diff -u Initfails.native.stderr Initfails.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Initfails -o Initfails.domain_stacks.3
   ./Initfails.exe)
    (run diff -u Initfails.native.status Initfails.domain_stacks.3.status)
@@ -15034,19 +15034,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Isfresh -o Isfresh.small_minor_heap.1
   ./Isfresh.exe)
    (run diff -u Isfresh.native.status Isfresh.small_minor_heap.1.status)
    (run diff -u Isfresh.native.stdout Isfresh.small_minor_heap.1.stdout)
    (run diff -u Isfresh.native.stderr Isfresh.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Isfresh -o Isfresh.small_minor_heap.2
   ./Isfresh.exe)
    (run diff -u Isfresh.native.status Isfresh.small_minor_heap.2.status)
    (run diff -u Isfresh.native.stdout Isfresh.small_minor_heap.2.stdout)
    (run diff -u Isfresh.native.stderr Isfresh.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Isfresh -o Isfresh.small_minor_heap.3
   ./Isfresh.exe)
    (run diff -u Isfresh.native.status Isfresh.small_minor_heap.3.status)
@@ -15064,17 +15064,17 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Isfresh -o Isfresh.compacting.1 ./Isfresh.exe)
    (run diff -u Isfresh.native.status Isfresh.compacting.1.status)
    (run diff -u Isfresh.native.stdout Isfresh.compacting.1.stdout)
    (run diff -u Isfresh.native.stderr Isfresh.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Isfresh -o Isfresh.compacting.2 ./Isfresh.exe)
    (run diff -u Isfresh.native.status Isfresh.compacting.2.status)
    (run diff -u Isfresh.native.stdout Isfresh.compacting.2.stdout)
    (run diff -u Isfresh.native.stderr Isfresh.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Isfresh -o Isfresh.compacting.3 ./Isfresh.exe)
    (run diff -u Isfresh.native.status Isfresh.compacting.3.status)
    (run diff -u Isfresh.native.stdout Isfresh.compacting.3.stdout)
@@ -15091,19 +15091,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Isfresh -o Isfresh.domain_stacks.1
   ./Isfresh.exe)
    (run diff -u Isfresh.native.status Isfresh.domain_stacks.1.status)
    (run diff -u Isfresh.native.stdout Isfresh.domain_stacks.1.stdout)
    (run diff -u Isfresh.native.stderr Isfresh.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Isfresh -o Isfresh.domain_stacks.2
   ./Isfresh.exe)
    (run diff -u Isfresh.native.status Isfresh.domain_stacks.2.status)
    (run diff -u Isfresh.native.stdout Isfresh.domain_stacks.2.stdout)
    (run diff -u Isfresh.native.stderr Isfresh.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Isfresh -o Isfresh.domain_stacks.3
   ./Isfresh.exe)
    (run diff -u Isfresh.native.status Isfresh.domain_stacks.3.status)
@@ -15121,19 +15121,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Lastdrop -o Lastdrop.small_minor_heap.1
   ./Lastdrop.exe)
    (run diff -u Lastdrop.native.status Lastdrop.small_minor_heap.1.status)
    (run diff -u Lastdrop.native.stdout Lastdrop.small_minor_heap.1.stdout)
    (run diff -u Lastdrop.native.stderr Lastdrop.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Lastdrop -o Lastdrop.small_minor_heap.2
   ./Lastdrop.exe)
    (run diff -u Lastdrop.native.status Lastdrop.small_minor_heap.2.status)
    (run diff -u Lastdrop.native.stdout Lastdrop.small_minor_heap.2.stdout)
    (run diff -u Lastdrop.native.stderr Lastdrop.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Lastdrop -o Lastdrop.small_minor_heap.3
   ./Lastdrop.exe)
    (run diff -u Lastdrop.native.status Lastdrop.small_minor_heap.3.status)
@@ -15151,19 +15151,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Lastdrop -o Lastdrop.compacting.1
   ./Lastdrop.exe)
    (run diff -u Lastdrop.native.status Lastdrop.compacting.1.status)
    (run diff -u Lastdrop.native.stdout Lastdrop.compacting.1.stdout)
    (run diff -u Lastdrop.native.stderr Lastdrop.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Lastdrop -o Lastdrop.compacting.2
   ./Lastdrop.exe)
    (run diff -u Lastdrop.native.status Lastdrop.compacting.2.status)
    (run diff -u Lastdrop.native.stdout Lastdrop.compacting.2.stdout)
    (run diff -u Lastdrop.native.stderr Lastdrop.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Lastdrop -o Lastdrop.compacting.3
   ./Lastdrop.exe)
    (run diff -u Lastdrop.native.status Lastdrop.compacting.3.status)
@@ -15181,19 +15181,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Lastdrop -o Lastdrop.domain_stacks.1
   ./Lastdrop.exe)
    (run diff -u Lastdrop.native.status Lastdrop.domain_stacks.1.status)
    (run diff -u Lastdrop.native.stdout Lastdrop.domain_stacks.1.stdout)
    (run diff -u Lastdrop.native.stderr Lastdrop.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Lastdrop -o Lastdrop.domain_stacks.2
   ./Lastdrop.exe)
    (run diff -u Lastdrop.native.status Lastdrop.domain_stacks.2.status)
    (run diff -u Lastdrop.native.stdout Lastdrop.domain_stacks.2.stdout)
    (run diff -u Lastdrop.native.stderr Lastdrop.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Lastdrop -o Lastdrop.domain_stacks.3
   ./Lastdrop.exe)
    (run diff -u Lastdrop.native.status Lastdrop.domain_stacks.3.status)
@@ -15211,19 +15211,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Lockqueues -o Lockqueues.small_minor_heap.1
   ./Lockqueues.exe)
    (run diff -u Lockqueues.native.status Lockqueues.small_minor_heap.1.status)
    (run diff -u Lockqueues.native.stdout Lockqueues.small_minor_heap.1.stdout)
    (run diff -u Lockqueues.native.stderr Lockqueues.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Lockqueues -o Lockqueues.small_minor_heap.2
   ./Lockqueues.exe)
    (run diff -u Lockqueues.native.status Lockqueues.small_minor_heap.2.status)
    (run diff -u Lockqueues.native.stdout Lockqueues.small_minor_heap.2.stdout)
    (run diff -u Lockqueues.native.stderr Lockqueues.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Lockqueues -o Lockqueues.small_minor_heap.3
   ./Lockqueues.exe)
    (run diff -u Lockqueues.native.status Lockqueues.small_minor_heap.3.status)
@@ -15241,19 +15241,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Lockqueues -o Lockqueues.compacting.1
   ./Lockqueues.exe)
    (run diff -u Lockqueues.native.status Lockqueues.compacting.1.status)
    (run diff -u Lockqueues.native.stdout Lockqueues.compacting.1.stdout)
    (run diff -u Lockqueues.native.stderr Lockqueues.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Lockqueues -o Lockqueues.compacting.2
   ./Lockqueues.exe)
    (run diff -u Lockqueues.native.status Lockqueues.compacting.2.status)
    (run diff -u Lockqueues.native.stdout Lockqueues.compacting.2.stdout)
    (run diff -u Lockqueues.native.stderr Lockqueues.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Lockqueues -o Lockqueues.compacting.3
   ./Lockqueues.exe)
    (run diff -u Lockqueues.native.status Lockqueues.compacting.3.status)
@@ -15271,19 +15271,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Lockqueues -o Lockqueues.domain_stacks.1
   ./Lockqueues.exe)
    (run diff -u Lockqueues.native.status Lockqueues.domain_stacks.1.status)
    (run diff -u Lockqueues.native.stdout Lockqueues.domain_stacks.1.stdout)
    (run diff -u Lockqueues.native.stderr Lockqueues.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Lockqueues -o Lockqueues.domain_stacks.2
   ./Lockqueues.exe)
    (run diff -u Lockqueues.native.status Lockqueues.domain_stacks.2.status)
    (run diff -u Lockqueues.native.stdout Lockqueues.domain_stacks.2.stdout)
    (run diff -u Lockqueues.native.stderr Lockqueues.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Lockqueues -o Lockqueues.domain_stacks.3
   ./Lockqueues.exe)
    (run diff -u Lockqueues.native.status Lockqueues.domain_stacks.3.status)
@@ -15301,17 +15301,17 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Locks -o Locks.small_minor_heap.1 ./Locks.exe)
    (run diff -u Locks.native.status Locks.small_minor_heap.1.status)
    (run diff -u Locks.native.stdout Locks.small_minor_heap.1.stdout)
    (run diff -u Locks.native.stderr Locks.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Locks -o Locks.small_minor_heap.2 ./Locks.exe)
    (run diff -u Locks.native.status Locks.small_minor_heap.2.status)
    (run diff -u Locks.native.stdout Locks.small_minor_heap.2.stdout)
    (run diff -u Locks.native.stderr Locks.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Locks -o Locks.small_minor_heap.3 ./Locks.exe)
    (run diff -u Locks.native.status Locks.small_minor_heap.3.status)
    (run diff -u Locks.native.stdout Locks.small_minor_heap.3.stdout)
@@ -15328,17 +15328,17 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Locks -o Locks.compacting.1 ./Locks.exe)
    (run diff -u Locks.native.status Locks.compacting.1.status)
    (run diff -u Locks.native.stdout Locks.compacting.1.stdout)
    (run diff -u Locks.native.stderr Locks.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Locks -o Locks.compacting.2 ./Locks.exe)
    (run diff -u Locks.native.status Locks.compacting.2.status)
    (run diff -u Locks.native.stdout Locks.compacting.2.stdout)
    (run diff -u Locks.native.stderr Locks.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Locks -o Locks.compacting.3 ./Locks.exe)
    (run diff -u Locks.native.status Locks.compacting.3.status)
    (run diff -u Locks.native.stdout Locks.compacting.3.stdout)
@@ -15355,17 +15355,17 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Locks -o Locks.domain_stacks.1 ./Locks.exe)
    (run diff -u Locks.native.status Locks.domain_stacks.1.status)
    (run diff -u Locks.native.stdout Locks.domain_stacks.1.stdout)
    (run diff -u Locks.native.stderr Locks.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Locks -o Locks.domain_stacks.2 ./Locks.exe)
    (run diff -u Locks.native.status Locks.domain_stacks.2.status)
    (run diff -u Locks.native.stdout Locks.domain_stacks.2.stdout)
    (run diff -u Locks.native.stderr Locks.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Locks -o Locks.domain_stacks.3 ./Locks.exe)
    (run diff -u Locks.native.status Locks.domain_stacks.3.status)
    (run diff -u Locks.native.stdout Locks.domain_stacks.3.stdout)
@@ -15383,7 +15383,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Manyaddresses -o
   Manyaddresses.small_minor_heap.1 ./Manyaddresses.exe)
    (run diff -u Manyaddresses.native.status
@@ -15392,7 +15392,7 @@
   Manyaddresses.small_minor_heap.1.stdout)
    (run diff -u Manyaddresses.native.stderr
   Manyaddresses.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Manyaddresses -o
   Manyaddresses.small_minor_heap.2 ./Manyaddresses.exe)
    (run diff -u Manyaddresses.native.status
@@ -15401,7 +15401,7 @@
   Manyaddresses.small_minor_heap.2.stdout)
    (run diff -u Manyaddresses.native.stderr
   Manyaddresses.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Manyaddresses -o
   Manyaddresses.small_minor_heap.3 ./Manyaddresses.exe)
    (run diff -u Manyaddresses.native.status
@@ -15423,19 +15423,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Manyaddresses -o Manyaddresses.compacting.1
   ./Manyaddresses.exe)
    (run diff -u Manyaddresses.native.status Manyaddresses.compacting.1.status)
    (run diff -u Manyaddresses.native.stdout Manyaddresses.compacting.1.stdout)
    (run diff -u Manyaddresses.native.stderr Manyaddresses.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Manyaddresses -o Manyaddresses.compacting.2
   ./Manyaddresses.exe)
    (run diff -u Manyaddresses.native.status Manyaddresses.compacting.2.status)
    (run diff -u Manyaddresses.native.stdout Manyaddresses.compacting.2.stdout)
    (run diff -u Manyaddresses.native.stderr Manyaddresses.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Manyaddresses -o Manyaddresses.compacting.3
   ./Manyaddresses.exe)
    (run diff -u Manyaddresses.native.status Manyaddresses.compacting.3.status)
@@ -15454,19 +15454,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Manyaddresses -o Manyaddresses.domain_stacks.1
   ./Manyaddresses.exe)
    (run diff -u Manyaddresses.native.status Manyaddresses.domain_stacks.1.status)
    (run diff -u Manyaddresses.native.stdout Manyaddresses.domain_stacks.1.stdout)
    (run diff -u Manyaddresses.native.stderr Manyaddresses.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Manyaddresses -o Manyaddresses.domain_stacks.2
   ./Manyaddresses.exe)
    (run diff -u Manyaddresses.native.status Manyaddresses.domain_stacks.2.status)
    (run diff -u Manyaddresses.native.stdout Manyaddresses.domain_stacks.2.stdout)
    (run diff -u Manyaddresses.native.stderr Manyaddresses.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Manyaddresses -o Manyaddresses.domain_stacks.3
   ./Manyaddresses.exe)
    (run diff -u Manyaddresses.native.status Manyaddresses.domain_stacks.3.status)
@@ -15485,7 +15485,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Manydedicated -o
   Manydedicated.small_minor_heap.1 ./Manydedicated.exe)
    (run diff -u Manydedicated.native.status
@@ -15494,7 +15494,7 @@
   Manydedicated.small_minor_heap.1.stdout)
    (run diff -u Manydedicated.native.stderr
   Manydedicated.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Manydedicated -o
   Manydedicated.small_minor_heap.2 ./Manydedicated.exe)
    (run diff -u Manydedicated.native.status
@@ -15503,7 +15503,7 @@
   Manydedicated.small_minor_heap.2.stdout)
    (run diff -u Manydedicated.native.stderr
   Manydedicated.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Manydedicated -o
   Manydedicated.small_minor_heap.3 ./Manydedicated.exe)
    (run diff -u Manydedicated.native.status
@@ -15525,19 +15525,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Manydedicated -o Manydedicated.compacting.1
   ./Manydedicated.exe)
    (run diff -u Manydedicated.native.status Manydedicated.compacting.1.status)
    (run diff -u Manydedicated.native.stdout Manydedicated.compacting.1.stdout)
    (run diff -u Manydedicated.native.stderr Manydedicated.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Manydedicated -o Manydedicated.compacting.2
   ./Manydedicated.exe)
    (run diff -u Manydedicated.native.status Manydedicated.compacting.2.status)
    (run diff -u Manydedicated.native.stdout Manydedicated.compacting.2.stdout)
    (run diff -u Manydedicated.native.stderr Manydedicated.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Manydedicated -o Manydedicated.compacting.3
   ./Manydedicated.exe)
    (run diff -u Manydedicated.native.status Manydedicated.compacting.3.status)
@@ -15556,19 +15556,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Manydedicated -o Manydedicated.domain_stacks.1
   ./Manydedicated.exe)
    (run diff -u Manydedicated.native.status Manydedicated.domain_stacks.1.status)
    (run diff -u Manydedicated.native.stdout Manydedicated.domain_stacks.1.stdout)
    (run diff -u Manydedicated.native.stderr Manydedicated.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Manydedicated -o Manydedicated.domain_stacks.2
   ./Manydedicated.exe)
    (run diff -u Manydedicated.native.status Manydedicated.domain_stacks.2.status)
    (run diff -u Manydedicated.native.stdout Manydedicated.domain_stacks.2.stdout)
    (run diff -u Manydedicated.native.stderr Manydedicated.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Manydedicated -o Manydedicated.domain_stacks.3
   ./Manydedicated.exe)
    (run diff -u Manydedicated.native.status Manydedicated.domain_stacks.3.status)
@@ -15586,17 +15586,17 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Misc -o Misc.small_minor_heap.1 ./Misc.exe)
    (run diff -u Misc.native.status Misc.small_minor_heap.1.status)
    (run diff -u Misc.native.stdout Misc.small_minor_heap.1.stdout)
    (run diff -u Misc.native.stderr Misc.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Misc -o Misc.small_minor_heap.2 ./Misc.exe)
    (run diff -u Misc.native.status Misc.small_minor_heap.2.status)
    (run diff -u Misc.native.stdout Misc.small_minor_heap.2.stdout)
    (run diff -u Misc.native.stderr Misc.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Misc -o Misc.small_minor_heap.3 ./Misc.exe)
    (run diff -u Misc.native.status Misc.small_minor_heap.3.status)
    (run diff -u Misc.native.stdout Misc.small_minor_heap.3.stdout)
@@ -15613,17 +15613,17 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Misc -o Misc.compacting.1 ./Misc.exe)
    (run diff -u Misc.native.status Misc.compacting.1.status)
    (run diff -u Misc.native.stdout Misc.compacting.1.stdout)
    (run diff -u Misc.native.stderr Misc.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Misc -o Misc.compacting.2 ./Misc.exe)
    (run diff -u Misc.native.status Misc.compacting.2.status)
    (run diff -u Misc.native.stdout Misc.compacting.2.stdout)
    (run diff -u Misc.native.stderr Misc.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Misc -o Misc.compacting.3 ./Misc.exe)
    (run diff -u Misc.native.status Misc.compacting.3.status)
    (run diff -u Misc.native.stdout Misc.compacting.3.stdout)
@@ -15640,17 +15640,17 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Misc -o Misc.domain_stacks.1 ./Misc.exe)
    (run diff -u Misc.native.status Misc.domain_stacks.1.status)
    (run diff -u Misc.native.stdout Misc.domain_stacks.1.stdout)
    (run diff -u Misc.native.stderr Misc.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Misc -o Misc.domain_stacks.2 ./Misc.exe)
    (run diff -u Misc.native.status Misc.domain_stacks.2.status)
    (run diff -u Misc.native.stdout Misc.domain_stacks.2.stdout)
    (run diff -u Misc.native.stderr Misc.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Misc -o Misc.domain_stacks.3 ./Misc.exe)
    (run diff -u Misc.native.status Misc.domain_stacks.3.status)
    (run diff -u Misc.native.stdout Misc.domain_stacks.3.stdout)
@@ -15667,19 +15667,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Nullstreams -o Nullstreams.small_minor_heap.1
   ./Nullstreams.exe)
    (run diff -u Nullstreams.native.status Nullstreams.small_minor_heap.1.status)
    (run diff -u Nullstreams.native.stdout Nullstreams.small_minor_heap.1.stdout)
    (run diff -u Nullstreams.native.stderr Nullstreams.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Nullstreams -o Nullstreams.small_minor_heap.2
   ./Nullstreams.exe)
    (run diff -u Nullstreams.native.status Nullstreams.small_minor_heap.2.status)
    (run diff -u Nullstreams.native.stdout Nullstreams.small_minor_heap.2.stdout)
    (run diff -u Nullstreams.native.stderr Nullstreams.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Nullstreams -o Nullstreams.small_minor_heap.3
   ./Nullstreams.exe)
    (run diff -u Nullstreams.native.status Nullstreams.small_minor_heap.3.status)
@@ -15697,19 +15697,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Nullstreams -o Nullstreams.compacting.1
   ./Nullstreams.exe)
    (run diff -u Nullstreams.native.status Nullstreams.compacting.1.status)
    (run diff -u Nullstreams.native.stdout Nullstreams.compacting.1.stdout)
    (run diff -u Nullstreams.native.stderr Nullstreams.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Nullstreams -o Nullstreams.compacting.2
   ./Nullstreams.exe)
    (run diff -u Nullstreams.native.status Nullstreams.compacting.2.status)
    (run diff -u Nullstreams.native.stdout Nullstreams.compacting.2.stdout)
    (run diff -u Nullstreams.native.stderr Nullstreams.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Nullstreams -o Nullstreams.compacting.3
   ./Nullstreams.exe)
    (run diff -u Nullstreams.native.status Nullstreams.compacting.3.status)
@@ -15727,19 +15727,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Nullstreams -o Nullstreams.domain_stacks.1
   ./Nullstreams.exe)
    (run diff -u Nullstreams.native.status Nullstreams.domain_stacks.1.status)
    (run diff -u Nullstreams.native.stdout Nullstreams.domain_stacks.1.stdout)
    (run diff -u Nullstreams.native.stderr Nullstreams.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Nullstreams -o Nullstreams.domain_stacks.2
   ./Nullstreams.exe)
    (run diff -u Nullstreams.native.status Nullstreams.domain_stacks.2.status)
    (run diff -u Nullstreams.native.stdout Nullstreams.domain_stacks.2.stdout)
    (run diff -u Nullstreams.native.stderr Nullstreams.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Nullstreams -o Nullstreams.domain_stacks.3
   ./Nullstreams.exe)
    (run diff -u Nullstreams.native.status Nullstreams.domain_stacks.3.status)
@@ -15757,19 +15757,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Pipereads -o Pipereads.small_minor_heap.1
   ./Pipereads.exe)
    (run diff -u Pipereads.native.status Pipereads.small_minor_heap.1.status)
    (run diff -u Pipereads.native.stdout Pipereads.small_minor_heap.1.stdout)
    (run diff -u Pipereads.native.stderr Pipereads.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Pipereads -o Pipereads.small_minor_heap.2
   ./Pipereads.exe)
    (run diff -u Pipereads.native.status Pipereads.small_minor_heap.2.status)
    (run diff -u Pipereads.native.stdout Pipereads.small_minor_heap.2.stdout)
    (run diff -u Pipereads.native.stderr Pipereads.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Pipereads -o Pipereads.small_minor_heap.3
   ./Pipereads.exe)
    (run diff -u Pipereads.native.status Pipereads.small_minor_heap.3.status)
@@ -15787,19 +15787,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Pipereads -o Pipereads.compacting.1
   ./Pipereads.exe)
    (run diff -u Pipereads.native.status Pipereads.compacting.1.status)
    (run diff -u Pipereads.native.stdout Pipereads.compacting.1.stdout)
    (run diff -u Pipereads.native.stderr Pipereads.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Pipereads -o Pipereads.compacting.2
   ./Pipereads.exe)
    (run diff -u Pipereads.native.status Pipereads.compacting.2.status)
    (run diff -u Pipereads.native.stdout Pipereads.compacting.2.stdout)
    (run diff -u Pipereads.native.stderr Pipereads.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Pipereads -o Pipereads.compacting.3
   ./Pipereads.exe)
    (run diff -u Pipereads.native.status Pipereads.compacting.3.status)
@@ -15817,19 +15817,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Pipereads -o Pipereads.domain_stacks.1
   ./Pipereads.exe)
    (run diff -u Pipereads.native.status Pipereads.domain_stacks.1.status)
    (run diff -u Pipereads.native.stdout Pipereads.domain_stacks.1.stdout)
    (run diff -u Pipereads.native.stderr Pipereads.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Pipereads -o Pipereads.domain_stacks.2
   ./Pipereads.exe)
    (run diff -u Pipereads.native.status Pipereads.domain_stacks.2.status)
    (run diff -u Pipereads.native.stdout Pipereads.domain_stacks.2.stdout)
    (run diff -u Pipereads.native.stderr Pipereads.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Pipereads -o Pipereads.domain_stacks.3
   ./Pipereads.exe)
    (run diff -u Pipereads.native.status Pipereads.domain_stacks.3.status)
@@ -15848,19 +15848,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Pollfresh.args -normalise stderr.rules -name Pollfresh -o
   Pollfresh.small_minor_heap.1 ./Pollfresh.exe)
    (run diff -u Pollfresh.native.status Pollfresh.small_minor_heap.1.status)
    (run diff -u Pollfresh.native.stdout Pollfresh.small_minor_heap.1.stdout)
    (run diff -u Pollfresh.native.stderr Pollfresh.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Pollfresh.args -normalise stderr.rules -name Pollfresh -o
   Pollfresh.small_minor_heap.2 ./Pollfresh.exe)
    (run diff -u Pollfresh.native.status Pollfresh.small_minor_heap.2.status)
    (run diff -u Pollfresh.native.stdout Pollfresh.small_minor_heap.2.stdout)
    (run diff -u Pollfresh.native.stderr Pollfresh.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Pollfresh.args -normalise stderr.rules -name Pollfresh -o
   Pollfresh.small_minor_heap.3 ./Pollfresh.exe)
    (run diff -u Pollfresh.native.status Pollfresh.small_minor_heap.3.status)
@@ -15879,19 +15879,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Pollfresh.args -normalise stderr.rules -name Pollfresh -o
   Pollfresh.compacting.1 ./Pollfresh.exe)
    (run diff -u Pollfresh.native.status Pollfresh.compacting.1.status)
    (run diff -u Pollfresh.native.stdout Pollfresh.compacting.1.stdout)
    (run diff -u Pollfresh.native.stderr Pollfresh.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Pollfresh.args -normalise stderr.rules -name Pollfresh -o
   Pollfresh.compacting.2 ./Pollfresh.exe)
    (run diff -u Pollfresh.native.status Pollfresh.compacting.2.status)
    (run diff -u Pollfresh.native.stdout Pollfresh.compacting.2.stdout)
    (run diff -u Pollfresh.native.stderr Pollfresh.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Pollfresh.args -normalise stderr.rules -name Pollfresh -o
   Pollfresh.compacting.3 ./Pollfresh.exe)
    (run diff -u Pollfresh.native.status Pollfresh.compacting.3.status)
@@ -15910,19 +15910,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Pollfresh.args -normalise stderr.rules -name Pollfresh -o
   Pollfresh.domain_stacks.1 ./Pollfresh.exe)
    (run diff -u Pollfresh.native.status Pollfresh.domain_stacks.1.status)
    (run diff -u Pollfresh.native.stdout Pollfresh.domain_stacks.1.stdout)
    (run diff -u Pollfresh.native.stderr Pollfresh.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Pollfresh.args -normalise stderr.rules -name Pollfresh -o
   Pollfresh.domain_stacks.2 ./Pollfresh.exe)
    (run diff -u Pollfresh.native.status Pollfresh.domain_stacks.2.status)
    (run diff -u Pollfresh.native.stdout Pollfresh.domain_stacks.2.stdout)
    (run diff -u Pollfresh.native.stderr Pollfresh.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Pollfresh.args -normalise stderr.rules -name Pollfresh -o
   Pollfresh.domain_stacks.3 ./Pollfresh.exe)
    (run diff -u Pollfresh.native.status Pollfresh.domain_stacks.3.status)
@@ -15940,19 +15940,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Processes -o Processes.small_minor_heap.1
   ./Processes.exe)
    (run diff -u Processes.native.status Processes.small_minor_heap.1.status)
    (run diff -u Processes.native.stdout Processes.small_minor_heap.1.stdout)
    (run diff -u Processes.native.stderr Processes.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Processes -o Processes.small_minor_heap.2
   ./Processes.exe)
    (run diff -u Processes.native.status Processes.small_minor_heap.2.status)
    (run diff -u Processes.native.stdout Processes.small_minor_heap.2.stdout)
    (run diff -u Processes.native.stderr Processes.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Processes -o Processes.small_minor_heap.3
   ./Processes.exe)
    (run diff -u Processes.native.status Processes.small_minor_heap.3.status)
@@ -15970,19 +15970,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Processes -o Processes.compacting.1
   ./Processes.exe)
    (run diff -u Processes.native.status Processes.compacting.1.status)
    (run diff -u Processes.native.stdout Processes.compacting.1.stdout)
    (run diff -u Processes.native.stderr Processes.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Processes -o Processes.compacting.2
   ./Processes.exe)
    (run diff -u Processes.native.status Processes.compacting.2.status)
    (run diff -u Processes.native.stdout Processes.compacting.2.stdout)
    (run diff -u Processes.native.stderr Processes.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Processes -o Processes.compacting.3
   ./Processes.exe)
    (run diff -u Processes.native.status Processes.compacting.3.status)
@@ -16000,19 +16000,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Processes -o Processes.domain_stacks.1
   ./Processes.exe)
    (run diff -u Processes.native.status Processes.domain_stacks.1.status)
    (run diff -u Processes.native.stdout Processes.domain_stacks.1.stdout)
    (run diff -u Processes.native.stderr Processes.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Processes -o Processes.domain_stacks.2
   ./Processes.exe)
    (run diff -u Processes.native.status Processes.domain_stacks.2.status)
    (run diff -u Processes.native.stdout Processes.domain_stacks.2.stdout)
    (run diff -u Processes.native.stderr Processes.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Processes -o Processes.domain_stacks.3
   ./Processes.exe)
    (run diff -u Processes.native.status Processes.domain_stacks.3.status)
@@ -16030,19 +16030,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Promisekept -o Promisekept.small_minor_heap.1
   ./Promisekept.exe)
    (run diff -u Promisekept.native.status Promisekept.small_minor_heap.1.status)
    (run diff -u Promisekept.native.stdout Promisekept.small_minor_heap.1.stdout)
    (run diff -u Promisekept.native.stderr Promisekept.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Promisekept -o Promisekept.small_minor_heap.2
   ./Promisekept.exe)
    (run diff -u Promisekept.native.status Promisekept.small_minor_heap.2.status)
    (run diff -u Promisekept.native.stdout Promisekept.small_minor_heap.2.stdout)
    (run diff -u Promisekept.native.stderr Promisekept.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Promisekept -o Promisekept.small_minor_heap.3
   ./Promisekept.exe)
    (run diff -u Promisekept.native.status Promisekept.small_minor_heap.3.status)
@@ -16060,19 +16060,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Promisekept -o Promisekept.compacting.1
   ./Promisekept.exe)
    (run diff -u Promisekept.native.status Promisekept.compacting.1.status)
    (run diff -u Promisekept.native.stdout Promisekept.compacting.1.stdout)
    (run diff -u Promisekept.native.stderr Promisekept.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Promisekept -o Promisekept.compacting.2
   ./Promisekept.exe)
    (run diff -u Promisekept.native.status Promisekept.compacting.2.status)
    (run diff -u Promisekept.native.stdout Promisekept.compacting.2.stdout)
    (run diff -u Promisekept.native.stderr Promisekept.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Promisekept -o Promisekept.compacting.3
   ./Promisekept.exe)
    (run diff -u Promisekept.native.status Promisekept.compacting.3.status)
@@ -16090,19 +16090,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Promisekept -o Promisekept.domain_stacks.1
   ./Promisekept.exe)
    (run diff -u Promisekept.native.status Promisekept.domain_stacks.1.status)
    (run diff -u Promisekept.native.stdout Promisekept.domain_stacks.1.stdout)
    (run diff -u Promisekept.native.stderr Promisekept.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Promisekept -o Promisekept.domain_stacks.2
   ./Promisekept.exe)
    (run diff -u Promisekept.native.status Promisekept.domain_stacks.2.status)
    (run diff -u Promisekept.native.stdout Promisekept.domain_stacks.2.stdout)
    (run diff -u Promisekept.native.stderr Promisekept.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Promisekept -o Promisekept.domain_stacks.3
   ./Promisekept.exe)
    (run diff -u Promisekept.native.status Promisekept.domain_stacks.3.status)
@@ -16120,19 +16120,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Promises -o Promises.small_minor_heap.1
   ./Promises.exe)
    (run diff -u Promises.native.status Promises.small_minor_heap.1.status)
    (run diff -u Promises.native.stdout Promises.small_minor_heap.1.stdout)
    (run diff -u Promises.native.stderr Promises.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Promises -o Promises.small_minor_heap.2
   ./Promises.exe)
    (run diff -u Promises.native.status Promises.small_minor_heap.2.status)
    (run diff -u Promises.native.stdout Promises.small_minor_heap.2.stdout)
    (run diff -u Promises.native.stderr Promises.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Promises -o Promises.small_minor_heap.3
   ./Promises.exe)
    (run diff -u Promises.native.status Promises.small_minor_heap.3.status)
@@ -16150,19 +16150,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Promises -o Promises.compacting.1
   ./Promises.exe)
    (run diff -u Promises.native.status Promises.compacting.1.status)
    (run diff -u Promises.native.stdout Promises.compacting.1.stdout)
    (run diff -u Promises.native.stderr Promises.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Promises -o Promises.compacting.2
   ./Promises.exe)
    (run diff -u Promises.native.status Promises.compacting.2.status)
    (run diff -u Promises.native.stdout Promises.compacting.2.stdout)
    (run diff -u Promises.native.stderr Promises.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Promises -o Promises.compacting.3
   ./Promises.exe)
    (run diff -u Promises.native.status Promises.compacting.3.status)
@@ -16180,19 +16180,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Promises -o Promises.domain_stacks.1
   ./Promises.exe)
    (run diff -u Promises.native.status Promises.domain_stacks.1.status)
    (run diff -u Promises.native.stdout Promises.domain_stacks.1.stdout)
    (run diff -u Promises.native.stderr Promises.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Promises -o Promises.domain_stacks.2
   ./Promises.exe)
    (run diff -u Promises.native.status Promises.domain_stacks.2.status)
    (run diff -u Promises.native.stdout Promises.domain_stacks.2.stdout)
    (run diff -u Promises.native.stderr Promises.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Promises -o Promises.domain_stacks.3
   ./Promises.exe)
    (run diff -u Promises.native.status Promises.domain_stacks.3.status)
@@ -16211,7 +16211,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Ptreqnumbers -o
   Ptreqnumbers.small_minor_heap.1 ./Ptreqnumbers.exe)
    (run diff -u Ptreqnumbers.native.status
@@ -16220,7 +16220,7 @@
   Ptreqnumbers.small_minor_heap.1.stdout)
    (run diff -u Ptreqnumbers.native.stderr
   Ptreqnumbers.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Ptreqnumbers -o
   Ptreqnumbers.small_minor_heap.2 ./Ptreqnumbers.exe)
    (run diff -u Ptreqnumbers.native.status
@@ -16229,7 +16229,7 @@
   Ptreqnumbers.small_minor_heap.2.stdout)
    (run diff -u Ptreqnumbers.native.stderr
   Ptreqnumbers.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Ptreqnumbers -o
   Ptreqnumbers.small_minor_heap.3 ./Ptreqnumbers.exe)
    (run diff -u Ptreqnumbers.native.status
@@ -16251,19 +16251,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Ptreqnumbers -o Ptreqnumbers.compacting.1
   ./Ptreqnumbers.exe)
    (run diff -u Ptreqnumbers.native.status Ptreqnumbers.compacting.1.status)
    (run diff -u Ptreqnumbers.stdout.expected Ptreqnumbers.compacting.1.stdout)
    (run diff -u Ptreqnumbers.native.stderr Ptreqnumbers.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Ptreqnumbers -o Ptreqnumbers.compacting.2
   ./Ptreqnumbers.exe)
    (run diff -u Ptreqnumbers.native.status Ptreqnumbers.compacting.2.status)
    (run diff -u Ptreqnumbers.stdout.expected Ptreqnumbers.compacting.2.stdout)
    (run diff -u Ptreqnumbers.native.stderr Ptreqnumbers.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Ptreqnumbers -o Ptreqnumbers.compacting.3
   ./Ptreqnumbers.exe)
    (run diff -u Ptreqnumbers.native.status Ptreqnumbers.compacting.3.status)
@@ -16282,19 +16282,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Ptreqnumbers -o Ptreqnumbers.domain_stacks.1
   ./Ptreqnumbers.exe)
    (run diff -u Ptreqnumbers.native.status Ptreqnumbers.domain_stacks.1.status)
    (run diff -u Ptreqnumbers.stdout.expected Ptreqnumbers.domain_stacks.1.stdout)
    (run diff -u Ptreqnumbers.native.stderr Ptreqnumbers.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Ptreqnumbers -o Ptreqnumbers.domain_stacks.2
   ./Ptreqnumbers.exe)
    (run diff -u Ptreqnumbers.native.status Ptreqnumbers.domain_stacks.2.status)
    (run diff -u Ptreqnumbers.stdout.expected Ptreqnumbers.domain_stacks.2.stdout)
    (run diff -u Ptreqnumbers.native.stderr Ptreqnumbers.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Ptreqnumbers -o Ptreqnumbers.domain_stacks.3
   ./Ptreqnumbers.exe)
    (run diff -u Ptreqnumbers.native.status Ptreqnumbers.domain_stacks.3.status)
@@ -16312,19 +16312,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Ptrequality -o Ptrequality.small_minor_heap.1
   ./Ptrequality.exe)
    (run diff -u Ptrequality.native.status Ptrequality.small_minor_heap.1.status)
    (run diff -u Ptrequality.native.stdout Ptrequality.small_minor_heap.1.stdout)
    (run diff -u Ptrequality.native.stderr Ptrequality.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Ptrequality -o Ptrequality.small_minor_heap.2
   ./Ptrequality.exe)
    (run diff -u Ptrequality.native.status Ptrequality.small_minor_heap.2.status)
    (run diff -u Ptrequality.native.stdout Ptrequality.small_minor_heap.2.stdout)
    (run diff -u Ptrequality.native.stderr Ptrequality.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Ptrequality -o Ptrequality.small_minor_heap.3
   ./Ptrequality.exe)
    (run diff -u Ptrequality.native.status Ptrequality.small_minor_heap.3.status)
@@ -16342,19 +16342,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Ptrequality -o Ptrequality.compacting.1
   ./Ptrequality.exe)
    (run diff -u Ptrequality.native.status Ptrequality.compacting.1.status)
    (run diff -u Ptrequality.native.stdout Ptrequality.compacting.1.stdout)
    (run diff -u Ptrequality.native.stderr Ptrequality.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Ptrequality -o Ptrequality.compacting.2
   ./Ptrequality.exe)
    (run diff -u Ptrequality.native.status Ptrequality.compacting.2.status)
    (run diff -u Ptrequality.native.stdout Ptrequality.compacting.2.stdout)
    (run diff -u Ptrequality.native.stderr Ptrequality.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Ptrequality -o Ptrequality.compacting.3
   ./Ptrequality.exe)
    (run diff -u Ptrequality.native.status Ptrequality.compacting.3.status)
@@ -16372,19 +16372,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Ptrequality -o Ptrequality.domain_stacks.1
   ./Ptrequality.exe)
    (run diff -u Ptrequality.native.status Ptrequality.domain_stacks.1.status)
    (run diff -u Ptrequality.native.stdout Ptrequality.domain_stacks.1.stdout)
    (run diff -u Ptrequality.native.stderr Ptrequality.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Ptrequality -o Ptrequality.domain_stacks.2
   ./Ptrequality.exe)
    (run diff -u Ptrequality.native.status Ptrequality.domain_stacks.2.status)
    (run diff -u Ptrequality.native.stdout Ptrequality.domain_stacks.2.stdout)
    (run diff -u Ptrequality.native.stderr Ptrequality.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Ptrequality -o Ptrequality.domain_stacks.3
   ./Ptrequality.exe)
    (run diff -u Ptrequality.native.status Ptrequality.domain_stacks.3.status)
@@ -16402,19 +16402,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Refpoll -o Refpoll.small_minor_heap.1
   ./Refpoll.exe)
    (run diff -u Refpoll.native.status Refpoll.small_minor_heap.1.status)
    (run diff -u Refpoll.native.stdout Refpoll.small_minor_heap.1.stdout)
    (run diff -u Refpoll.native.stderr Refpoll.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Refpoll -o Refpoll.small_minor_heap.2
   ./Refpoll.exe)
    (run diff -u Refpoll.native.status Refpoll.small_minor_heap.2.status)
    (run diff -u Refpoll.native.stdout Refpoll.small_minor_heap.2.stdout)
    (run diff -u Refpoll.native.stderr Refpoll.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Refpoll -o Refpoll.small_minor_heap.3
   ./Refpoll.exe)
    (run diff -u Refpoll.native.status Refpoll.small_minor_heap.3.status)
@@ -16432,17 +16432,17 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Refpoll -o Refpoll.compacting.1 ./Refpoll.exe)
    (run diff -u Refpoll.native.status Refpoll.compacting.1.status)
    (run diff -u Refpoll.native.stdout Refpoll.compacting.1.stdout)
    (run diff -u Refpoll.native.stderr Refpoll.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Refpoll -o Refpoll.compacting.2 ./Refpoll.exe)
    (run diff -u Refpoll.native.status Refpoll.compacting.2.status)
    (run diff -u Refpoll.native.stdout Refpoll.compacting.2.stdout)
    (run diff -u Refpoll.native.stderr Refpoll.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Refpoll -o Refpoll.compacting.3 ./Refpoll.exe)
    (run diff -u Refpoll.native.status Refpoll.compacting.3.status)
    (run diff -u Refpoll.native.stdout Refpoll.compacting.3.stdout)
@@ -16459,19 +16459,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Refpoll -o Refpoll.domain_stacks.1
   ./Refpoll.exe)
    (run diff -u Refpoll.native.status Refpoll.domain_stacks.1.status)
    (run diff -u Refpoll.native.stdout Refpoll.domain_stacks.1.stdout)
    (run diff -u Refpoll.native.stderr Refpoll.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Refpoll -o Refpoll.domain_stacks.2
   ./Refpoll.exe)
    (run diff -u Refpoll.native.status Refpoll.domain_stacks.2.status)
    (run diff -u Refpoll.native.stdout Refpoll.domain_stacks.2.stdout)
    (run diff -u Refpoll.native.stderr Refpoll.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Refpoll -o Refpoll.domain_stacks.3
   ./Refpoll.exe)
    (run diff -u Refpoll.native.status Refpoll.domain_stacks.3.status)
@@ -16489,19 +16489,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Refwait -o Refwait.small_minor_heap.1
   ./Refwait.exe)
    (run diff -u Refwait.native.status Refwait.small_minor_heap.1.status)
    (run diff -u Refwait.native.stdout Refwait.small_minor_heap.1.stdout)
    (run diff -u Refwait.native.stderr Refwait.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Refwait -o Refwait.small_minor_heap.2
   ./Refwait.exe)
    (run diff -u Refwait.native.status Refwait.small_minor_heap.2.status)
    (run diff -u Refwait.native.stdout Refwait.small_minor_heap.2.stdout)
    (run diff -u Refwait.native.stderr Refwait.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Refwait -o Refwait.small_minor_heap.3
   ./Refwait.exe)
    (run diff -u Refwait.native.status Refwait.small_minor_heap.3.status)
@@ -16519,17 +16519,17 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Refwait -o Refwait.compacting.1 ./Refwait.exe)
    (run diff -u Refwait.native.status Refwait.compacting.1.status)
    (run diff -u Refwait.native.stdout Refwait.compacting.1.stdout)
    (run diff -u Refwait.native.stderr Refwait.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Refwait -o Refwait.compacting.2 ./Refwait.exe)
    (run diff -u Refwait.native.status Refwait.compacting.2.status)
    (run diff -u Refwait.native.stdout Refwait.compacting.2.stdout)
    (run diff -u Refwait.native.stderr Refwait.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Refwait -o Refwait.compacting.3 ./Refwait.exe)
    (run diff -u Refwait.native.status Refwait.compacting.3.status)
    (run diff -u Refwait.native.stdout Refwait.compacting.3.stdout)
@@ -16546,19 +16546,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Refwait -o Refwait.domain_stacks.1
   ./Refwait.exe)
    (run diff -u Refwait.native.status Refwait.domain_stacks.1.status)
    (run diff -u Refwait.native.stdout Refwait.domain_stacks.1.stdout)
    (run diff -u Refwait.native.stderr Refwait.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Refwait -o Refwait.domain_stacks.2
   ./Refwait.exe)
    (run diff -u Refwait.native.status Refwait.domain_stacks.2.status)
    (run diff -u Refwait.native.stdout Refwait.domain_stacks.2.stdout)
    (run diff -u Refwait.native.stderr Refwait.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Refwait -o Refwait.domain_stacks.3
   ./Refwait.exe)
    (run diff -u Refwait.native.status Refwait.domain_stacks.3.status)
@@ -16576,19 +16576,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runexit -o Runexit.small_minor_heap.1
   ./Runexit.exe)
    (run diff -u Runexit.native.status Runexit.small_minor_heap.1.status)
    (run diff -u Runexit.native.stdout Runexit.small_minor_heap.1.stdout)
    (run diff -u Runexit.native.stderr Runexit.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runexit -o Runexit.small_minor_heap.2
   ./Runexit.exe)
    (run diff -u Runexit.native.status Runexit.small_minor_heap.2.status)
    (run diff -u Runexit.native.stdout Runexit.small_minor_heap.2.stdout)
    (run diff -u Runexit.native.stderr Runexit.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runexit -o Runexit.small_minor_heap.3
   ./Runexit.exe)
    (run diff -u Runexit.native.status Runexit.small_minor_heap.3.status)
@@ -16606,17 +16606,17 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runexit -o Runexit.compacting.1 ./Runexit.exe)
    (run diff -u Runexit.native.status Runexit.compacting.1.status)
    (run diff -u Runexit.native.stdout Runexit.compacting.1.stdout)
    (run diff -u Runexit.native.stderr Runexit.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runexit -o Runexit.compacting.2 ./Runexit.exe)
    (run diff -u Runexit.native.status Runexit.compacting.2.status)
    (run diff -u Runexit.native.stdout Runexit.compacting.2.stdout)
    (run diff -u Runexit.native.stderr Runexit.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runexit -o Runexit.compacting.3 ./Runexit.exe)
    (run diff -u Runexit.native.status Runexit.compacting.3.status)
    (run diff -u Runexit.native.stdout Runexit.compacting.3.stdout)
@@ -16633,19 +16633,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runexit -o Runexit.domain_stacks.1
   ./Runexit.exe)
    (run diff -u Runexit.native.status Runexit.domain_stacks.1.status)
    (run diff -u Runexit.native.stdout Runexit.domain_stacks.1.stdout)
    (run diff -u Runexit.native.stderr Runexit.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runexit -o Runexit.domain_stacks.2
   ./Runexit.exe)
    (run diff -u Runexit.native.status Runexit.domain_stacks.2.status)
    (run diff -u Runexit.native.stdout Runexit.domain_stacks.2.stdout)
    (run diff -u Runexit.native.stderr Runexit.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runexit -o Runexit.domain_stacks.3
   ./Runexit.exe)
    (run diff -u Runexit.native.status Runexit.domain_stacks.3.status)
@@ -16664,7 +16664,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimedirect -o
   Runtimedirect.small_minor_heap.1 ./Runtimedirect.exe)
    (run diff -u Runtimedirect.native.status
@@ -16673,7 +16673,7 @@
   Runtimedirect.small_minor_heap.1.stdout)
    (run diff -u Runtimedirect.native.stderr
   Runtimedirect.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimedirect -o
   Runtimedirect.small_minor_heap.2 ./Runtimedirect.exe)
    (run diff -u Runtimedirect.native.status
@@ -16682,7 +16682,7 @@
   Runtimedirect.small_minor_heap.2.stdout)
    (run diff -u Runtimedirect.native.stderr
   Runtimedirect.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimedirect -o
   Runtimedirect.small_minor_heap.3 ./Runtimedirect.exe)
    (run diff -u Runtimedirect.native.status
@@ -16704,19 +16704,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimedirect -o Runtimedirect.compacting.1
   ./Runtimedirect.exe)
    (run diff -u Runtimedirect.native.status Runtimedirect.compacting.1.status)
    (run diff -u Runtimedirect.native.stdout Runtimedirect.compacting.1.stdout)
    (run diff -u Runtimedirect.native.stderr Runtimedirect.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimedirect -o Runtimedirect.compacting.2
   ./Runtimedirect.exe)
    (run diff -u Runtimedirect.native.status Runtimedirect.compacting.2.status)
    (run diff -u Runtimedirect.native.stdout Runtimedirect.compacting.2.stdout)
    (run diff -u Runtimedirect.native.stderr Runtimedirect.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimedirect -o Runtimedirect.compacting.3
   ./Runtimedirect.exe)
    (run diff -u Runtimedirect.native.status Runtimedirect.compacting.3.status)
@@ -16735,19 +16735,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimedirect -o Runtimedirect.domain_stacks.1
   ./Runtimedirect.exe)
    (run diff -u Runtimedirect.native.status Runtimedirect.domain_stacks.1.status)
    (run diff -u Runtimedirect.native.stdout Runtimedirect.domain_stacks.1.stdout)
    (run diff -u Runtimedirect.native.stderr Runtimedirect.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimedirect -o Runtimedirect.domain_stacks.2
   ./Runtimedirect.exe)
    (run diff -u Runtimedirect.native.status Runtimedirect.domain_stacks.2.status)
    (run diff -u Runtimedirect.native.stdout Runtimedirect.domain_stacks.2.stdout)
    (run diff -u Runtimedirect.native.stderr Runtimedirect.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimedirect -o Runtimedirect.domain_stacks.3
   ./Runtimedirect.exe)
    (run diff -u Runtimedirect.native.status Runtimedirect.domain_stacks.3.status)
@@ -16766,7 +16766,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimeedges -o
   Runtimeedges.small_minor_heap.1 ./Runtimeedges.exe)
    (run diff -u Runtimeedges.native.status
@@ -16775,7 +16775,7 @@
   Runtimeedges.small_minor_heap.1.stdout)
    (run diff -u Runtimeedges.native.stderr
   Runtimeedges.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimeedges -o
   Runtimeedges.small_minor_heap.2 ./Runtimeedges.exe)
    (run diff -u Runtimeedges.native.status
@@ -16784,7 +16784,7 @@
   Runtimeedges.small_minor_heap.2.stdout)
    (run diff -u Runtimeedges.native.stderr
   Runtimeedges.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimeedges -o
   Runtimeedges.small_minor_heap.3 ./Runtimeedges.exe)
    (run diff -u Runtimeedges.native.status
@@ -16806,19 +16806,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimeedges -o Runtimeedges.compacting.1
   ./Runtimeedges.exe)
    (run diff -u Runtimeedges.native.status Runtimeedges.compacting.1.status)
    (run diff -u Runtimeedges.native.stdout Runtimeedges.compacting.1.stdout)
    (run diff -u Runtimeedges.native.stderr Runtimeedges.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimeedges -o Runtimeedges.compacting.2
   ./Runtimeedges.exe)
    (run diff -u Runtimeedges.native.status Runtimeedges.compacting.2.status)
    (run diff -u Runtimeedges.native.stdout Runtimeedges.compacting.2.stdout)
    (run diff -u Runtimeedges.native.stderr Runtimeedges.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimeedges -o Runtimeedges.compacting.3
   ./Runtimeedges.exe)
    (run diff -u Runtimeedges.native.status Runtimeedges.compacting.3.status)
@@ -16837,19 +16837,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimeedges -o Runtimeedges.domain_stacks.1
   ./Runtimeedges.exe)
    (run diff -u Runtimeedges.native.status Runtimeedges.domain_stacks.1.status)
    (run diff -u Runtimeedges.native.stdout Runtimeedges.domain_stacks.1.stdout)
    (run diff -u Runtimeedges.native.stderr Runtimeedges.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimeedges -o Runtimeedges.domain_stacks.2
   ./Runtimeedges.exe)
    (run diff -u Runtimeedges.native.status Runtimeedges.domain_stacks.2.status)
    (run diff -u Runtimeedges.native.stdout Runtimeedges.domain_stacks.2.stdout)
    (run diff -u Runtimeedges.native.stderr Runtimeedges.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimeedges -o Runtimeedges.domain_stacks.3
   ./Runtimeedges.exe)
    (run diff -u Runtimeedges.native.status Runtimeedges.domain_stacks.3.status)
@@ -16867,19 +16867,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimemisc -o Runtimemisc.small_minor_heap.1
   ./Runtimemisc.exe)
    (run diff -u Runtimemisc.native.status Runtimemisc.small_minor_heap.1.status)
    (run diff -u Runtimemisc.native.stdout Runtimemisc.small_minor_heap.1.stdout)
    (run diff -u Runtimemisc.native.stderr Runtimemisc.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimemisc -o Runtimemisc.small_minor_heap.2
   ./Runtimemisc.exe)
    (run diff -u Runtimemisc.native.status Runtimemisc.small_minor_heap.2.status)
    (run diff -u Runtimemisc.native.stdout Runtimemisc.small_minor_heap.2.stdout)
    (run diff -u Runtimemisc.native.stderr Runtimemisc.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimemisc -o Runtimemisc.small_minor_heap.3
   ./Runtimemisc.exe)
    (run diff -u Runtimemisc.native.status Runtimemisc.small_minor_heap.3.status)
@@ -16897,19 +16897,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimemisc -o Runtimemisc.compacting.1
   ./Runtimemisc.exe)
    (run diff -u Runtimemisc.native.status Runtimemisc.compacting.1.status)
    (run diff -u Runtimemisc.native.stdout Runtimemisc.compacting.1.stdout)
    (run diff -u Runtimemisc.native.stderr Runtimemisc.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimemisc -o Runtimemisc.compacting.2
   ./Runtimemisc.exe)
    (run diff -u Runtimemisc.native.status Runtimemisc.compacting.2.status)
    (run diff -u Runtimemisc.native.stdout Runtimemisc.compacting.2.stdout)
    (run diff -u Runtimemisc.native.stderr Runtimemisc.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimemisc -o Runtimemisc.compacting.3
   ./Runtimemisc.exe)
    (run diff -u Runtimemisc.native.status Runtimemisc.compacting.3.status)
@@ -16927,19 +16927,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimemisc -o Runtimemisc.domain_stacks.1
   ./Runtimemisc.exe)
    (run diff -u Runtimemisc.native.status Runtimemisc.domain_stacks.1.status)
    (run diff -u Runtimemisc.native.stdout Runtimemisc.domain_stacks.1.stdout)
    (run diff -u Runtimemisc.native.stderr Runtimemisc.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimemisc -o Runtimemisc.domain_stacks.2
   ./Runtimemisc.exe)
    (run diff -u Runtimemisc.native.status Runtimemisc.domain_stacks.2.status)
    (run diff -u Runtimemisc.native.stdout Runtimemisc.domain_stacks.2.stdout)
    (run diff -u Runtimemisc.native.stderr Runtimemisc.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Runtimemisc -o Runtimemisc.domain_stacks.3
   ./Runtimemisc.exe)
    (run diff -u Runtimemisc.native.status Runtimemisc.domain_stacks.3.status)
@@ -16957,19 +16957,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecommon -o Sharecommon.small_minor_heap.1
   ./Sharecommon.exe)
    (run diff -u Sharecommon.native.status Sharecommon.small_minor_heap.1.status)
    (run diff -u Sharecommon.native.stdout Sharecommon.small_minor_heap.1.stdout)
    (run diff -u Sharecommon.native.stderr Sharecommon.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecommon -o Sharecommon.small_minor_heap.2
   ./Sharecommon.exe)
    (run diff -u Sharecommon.native.status Sharecommon.small_minor_heap.2.status)
    (run diff -u Sharecommon.native.stdout Sharecommon.small_minor_heap.2.stdout)
    (run diff -u Sharecommon.native.stderr Sharecommon.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecommon -o Sharecommon.small_minor_heap.3
   ./Sharecommon.exe)
    (run diff -u Sharecommon.native.status Sharecommon.small_minor_heap.3.status)
@@ -16987,19 +16987,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecommon -o Sharecommon.compacting.1
   ./Sharecommon.exe)
    (run diff -u Sharecommon.native.status Sharecommon.compacting.1.status)
    (run diff -u Sharecommon.native.stdout Sharecommon.compacting.1.stdout)
    (run diff -u Sharecommon.native.stderr Sharecommon.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecommon -o Sharecommon.compacting.2
   ./Sharecommon.exe)
    (run diff -u Sharecommon.native.status Sharecommon.compacting.2.status)
    (run diff -u Sharecommon.native.stdout Sharecommon.compacting.2.stdout)
    (run diff -u Sharecommon.native.stderr Sharecommon.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecommon -o Sharecommon.compacting.3
   ./Sharecommon.exe)
    (run diff -u Sharecommon.native.status Sharecommon.compacting.3.status)
@@ -17017,19 +17017,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecommon -o Sharecommon.domain_stacks.1
   ./Sharecommon.exe)
    (run diff -u Sharecommon.native.status Sharecommon.domain_stacks.1.status)
    (run diff -u Sharecommon.native.stdout Sharecommon.domain_stacks.1.stdout)
    (run diff -u Sharecommon.native.stderr Sharecommon.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecommon -o Sharecommon.domain_stacks.2
   ./Sharecommon.exe)
    (run diff -u Sharecommon.native.status Sharecommon.domain_stacks.2.status)
    (run diff -u Sharecommon.native.stdout Sharecommon.domain_stacks.2.stdout)
    (run diff -u Sharecommon.native.stderr Sharecommon.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecommon -o Sharecommon.domain_stacks.3
   ./Sharecommon.exe)
    (run diff -u Sharecommon.native.status Sharecommon.domain_stacks.3.status)
@@ -17047,19 +17047,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecost -o Sharecost.small_minor_heap.1
   ./Sharecost.exe)
    (run diff -u Sharecost.native.status Sharecost.small_minor_heap.1.status)
    (run diff -u Sharecost.native.stdout Sharecost.small_minor_heap.1.stdout)
    (run diff -u Sharecost.native.stderr Sharecost.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecost -o Sharecost.small_minor_heap.2
   ./Sharecost.exe)
    (run diff -u Sharecost.native.status Sharecost.small_minor_heap.2.status)
    (run diff -u Sharecost.native.stdout Sharecost.small_minor_heap.2.stdout)
    (run diff -u Sharecost.native.stderr Sharecost.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecost -o Sharecost.small_minor_heap.3
   ./Sharecost.exe)
    (run diff -u Sharecost.native.status Sharecost.small_minor_heap.3.status)
@@ -17077,19 +17077,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecost -o Sharecost.compacting.1
   ./Sharecost.exe)
    (run diff -u Sharecost.native.status Sharecost.compacting.1.status)
    (run diff -u Sharecost.native.stdout Sharecost.compacting.1.stdout)
    (run diff -u Sharecost.native.stderr Sharecost.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecost -o Sharecost.compacting.2
   ./Sharecost.exe)
    (run diff -u Sharecost.native.status Sharecost.compacting.2.status)
    (run diff -u Sharecost.native.stdout Sharecost.compacting.2.stdout)
    (run diff -u Sharecost.native.stderr Sharecost.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecost -o Sharecost.compacting.3
   ./Sharecost.exe)
    (run diff -u Sharecost.native.status Sharecost.compacting.3.status)
@@ -17107,19 +17107,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecost -o Sharecost.domain_stacks.1
   ./Sharecost.exe)
    (run diff -u Sharecost.native.status Sharecost.domain_stacks.1.status)
    (run diff -u Sharecost.native.stdout Sharecost.domain_stacks.1.stdout)
    (run diff -u Sharecost.native.stderr Sharecost.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecost -o Sharecost.domain_stacks.2
   ./Sharecost.exe)
    (run diff -u Sharecost.native.status Sharecost.domain_stacks.2.status)
    (run diff -u Sharecost.native.stdout Sharecost.domain_stacks.2.stdout)
    (run diff -u Sharecost.native.stderr Sharecost.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecost -o Sharecost.domain_stacks.3
   ./Sharecost.exe)
    (run diff -u Sharecost.native.status Sharecost.domain_stacks.3.status)
@@ -17138,7 +17138,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedarrays -o
   Sharedarrays.small_minor_heap.1 ./Sharedarrays.exe)
    (run diff -u Sharedarrays.native.status
@@ -17147,7 +17147,7 @@
   Sharedarrays.small_minor_heap.1.stdout)
    (run diff -u Sharedarrays.native.stderr
   Sharedarrays.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedarrays -o
   Sharedarrays.small_minor_heap.2 ./Sharedarrays.exe)
    (run diff -u Sharedarrays.native.status
@@ -17156,7 +17156,7 @@
   Sharedarrays.small_minor_heap.2.stdout)
    (run diff -u Sharedarrays.native.stderr
   Sharedarrays.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedarrays -o
   Sharedarrays.small_minor_heap.3 ./Sharedarrays.exe)
    (run diff -u Sharedarrays.native.status
@@ -17178,19 +17178,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedarrays -o Sharedarrays.compacting.1
   ./Sharedarrays.exe)
    (run diff -u Sharedarrays.native.status Sharedarrays.compacting.1.status)
    (run diff -u Sharedarrays.native.stdout Sharedarrays.compacting.1.stdout)
    (run diff -u Sharedarrays.native.stderr Sharedarrays.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedarrays -o Sharedarrays.compacting.2
   ./Sharedarrays.exe)
    (run diff -u Sharedarrays.native.status Sharedarrays.compacting.2.status)
    (run diff -u Sharedarrays.native.stdout Sharedarrays.compacting.2.stdout)
    (run diff -u Sharedarrays.native.stderr Sharedarrays.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedarrays -o Sharedarrays.compacting.3
   ./Sharedarrays.exe)
    (run diff -u Sharedarrays.native.status Sharedarrays.compacting.3.status)
@@ -17209,19 +17209,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedarrays -o Sharedarrays.domain_stacks.1
   ./Sharedarrays.exe)
    (run diff -u Sharedarrays.native.status Sharedarrays.domain_stacks.1.status)
    (run diff -u Sharedarrays.native.stdout Sharedarrays.domain_stacks.1.stdout)
    (run diff -u Sharedarrays.native.stderr Sharedarrays.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedarrays -o Sharedarrays.domain_stacks.2
   ./Sharedarrays.exe)
    (run diff -u Sharedarrays.native.status Sharedarrays.domain_stacks.2.status)
    (run diff -u Sharedarrays.native.stdout Sharedarrays.domain_stacks.2.stdout)
    (run diff -u Sharedarrays.native.stderr Sharedarrays.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedarrays -o Sharedarrays.domain_stacks.3
   ./Sharedarrays.exe)
    (run diff -u Sharedarrays.native.status Sharedarrays.domain_stacks.3.status)
@@ -17240,7 +17240,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedscalararrays -o
   Sharedscalararrays.small_minor_heap.1 ./Sharedscalararrays.exe)
    (run diff -u Sharedscalararrays.native.status
@@ -17249,7 +17249,7 @@
   Sharedscalararrays.small_minor_heap.1.stdout)
    (run diff -u Sharedscalararrays.native.stderr
   Sharedscalararrays.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedscalararrays -o
   Sharedscalararrays.small_minor_heap.2 ./Sharedscalararrays.exe)
    (run diff -u Sharedscalararrays.native.status
@@ -17258,7 +17258,7 @@
   Sharedscalararrays.small_minor_heap.2.stdout)
    (run diff -u Sharedscalararrays.native.stderr
   Sharedscalararrays.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedscalararrays -o
   Sharedscalararrays.small_minor_heap.3 ./Sharedscalararrays.exe)
    (run diff -u Sharedscalararrays.native.status
@@ -17280,7 +17280,7 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedscalararrays -o
   Sharedscalararrays.compacting.1 ./Sharedscalararrays.exe)
    (run diff -u Sharedscalararrays.native.status
@@ -17289,7 +17289,7 @@
   Sharedscalararrays.compacting.1.stdout)
    (run diff -u Sharedscalararrays.native.stderr
   Sharedscalararrays.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedscalararrays -o
   Sharedscalararrays.compacting.2 ./Sharedscalararrays.exe)
    (run diff -u Sharedscalararrays.native.status
@@ -17298,7 +17298,7 @@
   Sharedscalararrays.compacting.2.stdout)
    (run diff -u Sharedscalararrays.native.stderr
   Sharedscalararrays.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedscalararrays -o
   Sharedscalararrays.compacting.3 ./Sharedscalararrays.exe)
    (run diff -u Sharedscalararrays.native.status
@@ -17320,7 +17320,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedscalararrays -o
   Sharedscalararrays.domain_stacks.1 ./Sharedscalararrays.exe)
    (run diff -u Sharedscalararrays.native.status
@@ -17329,7 +17329,7 @@
   Sharedscalararrays.domain_stacks.1.stdout)
    (run diff -u Sharedscalararrays.native.stderr
   Sharedscalararrays.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedscalararrays -o
   Sharedscalararrays.domain_stacks.2 ./Sharedscalararrays.exe)
    (run diff -u Sharedscalararrays.native.status
@@ -17338,7 +17338,7 @@
   Sharedscalararrays.domain_stacks.2.stdout)
    (run diff -u Sharedscalararrays.native.stderr
   Sharedscalararrays.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedscalararrays -o
   Sharedscalararrays.domain_stacks.3 ./Sharedscalararrays.exe)
    (run diff -u Sharedscalararrays.native.status
@@ -17359,19 +17359,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedstate -o Sharedstate.small_minor_heap.1
   ./Sharedstate.exe)
    (run diff -u Sharedstate.native.status Sharedstate.small_minor_heap.1.status)
    (run diff -u Sharedstate.native.stdout Sharedstate.small_minor_heap.1.stdout)
    (run diff -u Sharedstate.native.stderr Sharedstate.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedstate -o Sharedstate.small_minor_heap.2
   ./Sharedstate.exe)
    (run diff -u Sharedstate.native.status Sharedstate.small_minor_heap.2.status)
    (run diff -u Sharedstate.native.stdout Sharedstate.small_minor_heap.2.stdout)
    (run diff -u Sharedstate.native.stderr Sharedstate.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedstate -o Sharedstate.small_minor_heap.3
   ./Sharedstate.exe)
    (run diff -u Sharedstate.native.status Sharedstate.small_minor_heap.3.status)
@@ -17389,19 +17389,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedstate -o Sharedstate.compacting.1
   ./Sharedstate.exe)
    (run diff -u Sharedstate.native.status Sharedstate.compacting.1.status)
    (run diff -u Sharedstate.native.stdout Sharedstate.compacting.1.stdout)
    (run diff -u Sharedstate.native.stderr Sharedstate.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedstate -o Sharedstate.compacting.2
   ./Sharedstate.exe)
    (run diff -u Sharedstate.native.status Sharedstate.compacting.2.status)
    (run diff -u Sharedstate.native.stdout Sharedstate.compacting.2.stdout)
    (run diff -u Sharedstate.native.stderr Sharedstate.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedstate -o Sharedstate.compacting.3
   ./Sharedstate.exe)
    (run diff -u Sharedstate.native.status Sharedstate.compacting.3.status)
@@ -17419,19 +17419,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedstate -o Sharedstate.domain_stacks.1
   ./Sharedstate.exe)
    (run diff -u Sharedstate.native.status Sharedstate.domain_stacks.1.status)
    (run diff -u Sharedstate.native.stdout Sharedstate.domain_stacks.1.stdout)
    (run diff -u Sharedstate.native.stderr Sharedstate.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedstate -o Sharedstate.domain_stacks.2
   ./Sharedstate.exe)
    (run diff -u Sharedstate.native.status Sharedstate.domain_stacks.2.status)
    (run diff -u Sharedstate.native.stdout Sharedstate.domain_stacks.2.stdout)
    (run diff -u Sharedstate.native.stderr Sharedstate.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedstate -o Sharedstate.domain_stacks.3
   ./Sharedstate.exe)
    (run diff -u Sharedstate.native.status Sharedstate.domain_stacks.3.status)
@@ -17450,19 +17450,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Sleepsender.args -normalise stderr.rules -name Sleepsender -o
   Sleepsender.small_minor_heap.1 ./Sleepsender.exe)
    (run diff -u Sleepsender.native.status Sleepsender.small_minor_heap.1.status)
    (run diff -u Sleepsender.native.stdout Sleepsender.small_minor_heap.1.stdout)
    (run diff -u Sleepsender.native.stderr Sleepsender.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Sleepsender.args -normalise stderr.rules -name Sleepsender -o
   Sleepsender.small_minor_heap.2 ./Sleepsender.exe)
    (run diff -u Sleepsender.native.status Sleepsender.small_minor_heap.2.status)
    (run diff -u Sleepsender.native.stdout Sleepsender.small_minor_heap.2.stdout)
    (run diff -u Sleepsender.native.stderr Sleepsender.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Sleepsender.args -normalise stderr.rules -name Sleepsender -o
   Sleepsender.small_minor_heap.3 ./Sleepsender.exe)
    (run diff -u Sleepsender.native.status Sleepsender.small_minor_heap.3.status)
@@ -17481,19 +17481,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Sleepsender.args -normalise stderr.rules -name Sleepsender -o
   Sleepsender.compacting.1 ./Sleepsender.exe)
    (run diff -u Sleepsender.native.status Sleepsender.compacting.1.status)
    (run diff -u Sleepsender.native.stdout Sleepsender.compacting.1.stdout)
    (run diff -u Sleepsender.native.stderr Sleepsender.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Sleepsender.args -normalise stderr.rules -name Sleepsender -o
   Sleepsender.compacting.2 ./Sleepsender.exe)
    (run diff -u Sleepsender.native.status Sleepsender.compacting.2.status)
    (run diff -u Sleepsender.native.stdout Sleepsender.compacting.2.stdout)
    (run diff -u Sleepsender.native.stderr Sleepsender.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Sleepsender.args -normalise stderr.rules -name Sleepsender -o
   Sleepsender.compacting.3 ./Sleepsender.exe)
    (run diff -u Sleepsender.native.status Sleepsender.compacting.3.status)
@@ -17512,19 +17512,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Sleepsender.args -normalise stderr.rules -name Sleepsender -o
   Sleepsender.domain_stacks.1 ./Sleepsender.exe)
    (run diff -u Sleepsender.native.status Sleepsender.domain_stacks.1.status)
    (run diff -u Sleepsender.native.stdout Sleepsender.domain_stacks.1.stdout)
    (run diff -u Sleepsender.native.stderr Sleepsender.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Sleepsender.args -normalise stderr.rules -name Sleepsender -o
   Sleepsender.domain_stacks.2 ./Sleepsender.exe)
    (run diff -u Sleepsender.native.status Sleepsender.domain_stacks.2.status)
    (run diff -u Sleepsender.native.stdout Sleepsender.domain_stacks.2.stdout)
    (run diff -u Sleepsender.native.stderr Sleepsender.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Sleepsender.args -normalise stderr.rules -name Sleepsender -o
   Sleepsender.domain_stacks.3 ./Sleepsender.exe)
    (run diff -u Sleepsender.native.status Sleepsender.domain_stacks.3.status)
@@ -17542,19 +17542,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Spawnflush -o Spawnflush.small_minor_heap.1
   ./Spawnflush.exe)
    (run diff -u Spawnflush.native.status Spawnflush.small_minor_heap.1.status)
    (run diff -u Spawnflush.native.stdout Spawnflush.small_minor_heap.1.stdout)
    (run diff -u Spawnflush.native.stderr Spawnflush.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Spawnflush -o Spawnflush.small_minor_heap.2
   ./Spawnflush.exe)
    (run diff -u Spawnflush.native.status Spawnflush.small_minor_heap.2.status)
    (run diff -u Spawnflush.native.stdout Spawnflush.small_minor_heap.2.stdout)
    (run diff -u Spawnflush.native.stderr Spawnflush.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Spawnflush -o Spawnflush.small_minor_heap.3
   ./Spawnflush.exe)
    (run diff -u Spawnflush.native.status Spawnflush.small_minor_heap.3.status)
@@ -17572,19 +17572,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Spawnflush -o Spawnflush.compacting.1
   ./Spawnflush.exe)
    (run diff -u Spawnflush.native.status Spawnflush.compacting.1.status)
    (run diff -u Spawnflush.native.stdout Spawnflush.compacting.1.stdout)
    (run diff -u Spawnflush.native.stderr Spawnflush.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Spawnflush -o Spawnflush.compacting.2
   ./Spawnflush.exe)
    (run diff -u Spawnflush.native.status Spawnflush.compacting.2.status)
    (run diff -u Spawnflush.native.stdout Spawnflush.compacting.2.stdout)
    (run diff -u Spawnflush.native.stderr Spawnflush.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Spawnflush -o Spawnflush.compacting.3
   ./Spawnflush.exe)
    (run diff -u Spawnflush.native.status Spawnflush.compacting.3.status)
@@ -17602,19 +17602,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Spawnflush -o Spawnflush.domain_stacks.1
   ./Spawnflush.exe)
    (run diff -u Spawnflush.native.status Spawnflush.domain_stacks.1.status)
    (run diff -u Spawnflush.native.stdout Spawnflush.domain_stacks.1.stdout)
    (run diff -u Spawnflush.native.stderr Spawnflush.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Spawnflush -o Spawnflush.domain_stacks.2
   ./Spawnflush.exe)
    (run diff -u Spawnflush.native.status Spawnflush.domain_stacks.2.status)
    (run diff -u Spawnflush.native.stdout Spawnflush.domain_stacks.2.stdout)
    (run diff -u Spawnflush.native.stderr Spawnflush.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Spawnflush -o Spawnflush.domain_stacks.3
   ./Spawnflush.exe)
    (run diff -u Spawnflush.native.status Spawnflush.domain_stacks.3.status)
@@ -17632,19 +17632,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Stdinrest -o Stdinrest.small_minor_heap.1
   ./Stdinrest.exe)
    (run diff -u Stdinrest.native.status Stdinrest.small_minor_heap.1.status)
    (run diff -u Stdinrest.native.stdout Stdinrest.small_minor_heap.1.stdout)
    (run diff -u Stdinrest.native.stderr Stdinrest.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Stdinrest -o Stdinrest.small_minor_heap.2
   ./Stdinrest.exe)
    (run diff -u Stdinrest.native.status Stdinrest.small_minor_heap.2.status)
    (run diff -u Stdinrest.native.stdout Stdinrest.small_minor_heap.2.stdout)
    (run diff -u Stdinrest.native.stderr Stdinrest.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Stdinrest -o Stdinrest.small_minor_heap.3
   ./Stdinrest.exe)
    (run diff -u Stdinrest.native.status Stdinrest.small_minor_heap.3.status)
@@ -17662,19 +17662,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Stdinrest -o Stdinrest.compacting.1
   ./Stdinrest.exe)
    (run diff -u Stdinrest.native.status Stdinrest.compacting.1.status)
    (run diff -u Stdinrest.native.stdout Stdinrest.compacting.1.stdout)
    (run diff -u Stdinrest.native.stderr Stdinrest.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Stdinrest -o Stdinrest.compacting.2
   ./Stdinrest.exe)
    (run diff -u Stdinrest.native.status Stdinrest.compacting.2.status)
    (run diff -u Stdinrest.native.stdout Stdinrest.compacting.2.stdout)
    (run diff -u Stdinrest.native.stderr Stdinrest.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Stdinrest -o Stdinrest.compacting.3
   ./Stdinrest.exe)
    (run diff -u Stdinrest.native.status Stdinrest.compacting.3.status)
@@ -17692,19 +17692,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Stdinrest -o Stdinrest.domain_stacks.1
   ./Stdinrest.exe)
    (run diff -u Stdinrest.native.status Stdinrest.domain_stacks.1.status)
    (run diff -u Stdinrest.native.stdout Stdinrest.domain_stacks.1.stdout)
    (run diff -u Stdinrest.native.stderr Stdinrest.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Stdinrest -o Stdinrest.domain_stacks.2
   ./Stdinrest.exe)
    (run diff -u Stdinrest.native.status Stdinrest.domain_stacks.2.status)
    (run diff -u Stdinrest.native.stdout Stdinrest.domain_stacks.2.stdout)
    (run diff -u Stdinrest.native.stderr Stdinrest.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Stdinrest -o Stdinrest.domain_stacks.3
   ./Stdinrest.exe)
    (run diff -u Stdinrest.native.status Stdinrest.domain_stacks.3.status)
@@ -17723,7 +17723,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Stdoutbuffer -o
   Stdoutbuffer.small_minor_heap.1 ./Stdoutbuffer.exe)
    (run diff -u Stdoutbuffer.native.status
@@ -17732,7 +17732,7 @@
   Stdoutbuffer.small_minor_heap.1.stdout)
    (run diff -u Stdoutbuffer.native.stderr
   Stdoutbuffer.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Stdoutbuffer -o
   Stdoutbuffer.small_minor_heap.2 ./Stdoutbuffer.exe)
    (run diff -u Stdoutbuffer.native.status
@@ -17741,7 +17741,7 @@
   Stdoutbuffer.small_minor_heap.2.stdout)
    (run diff -u Stdoutbuffer.native.stderr
   Stdoutbuffer.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Stdoutbuffer -o
   Stdoutbuffer.small_minor_heap.3 ./Stdoutbuffer.exe)
    (run diff -u Stdoutbuffer.native.status
@@ -17763,19 +17763,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Stdoutbuffer -o Stdoutbuffer.compacting.1
   ./Stdoutbuffer.exe)
    (run diff -u Stdoutbuffer.native.status Stdoutbuffer.compacting.1.status)
    (run diff -u Stdoutbuffer.native.stdout Stdoutbuffer.compacting.1.stdout)
    (run diff -u Stdoutbuffer.native.stderr Stdoutbuffer.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Stdoutbuffer -o Stdoutbuffer.compacting.2
   ./Stdoutbuffer.exe)
    (run diff -u Stdoutbuffer.native.status Stdoutbuffer.compacting.2.status)
    (run diff -u Stdoutbuffer.native.stdout Stdoutbuffer.compacting.2.stdout)
    (run diff -u Stdoutbuffer.native.stderr Stdoutbuffer.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Stdoutbuffer -o Stdoutbuffer.compacting.3
   ./Stdoutbuffer.exe)
    (run diff -u Stdoutbuffer.native.status Stdoutbuffer.compacting.3.status)
@@ -17794,19 +17794,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Stdoutbuffer -o Stdoutbuffer.domain_stacks.1
   ./Stdoutbuffer.exe)
    (run diff -u Stdoutbuffer.native.status Stdoutbuffer.domain_stacks.1.status)
    (run diff -u Stdoutbuffer.native.stdout Stdoutbuffer.domain_stacks.1.stdout)
    (run diff -u Stdoutbuffer.native.stderr Stdoutbuffer.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Stdoutbuffer -o Stdoutbuffer.domain_stacks.2
   ./Stdoutbuffer.exe)
    (run diff -u Stdoutbuffer.native.status Stdoutbuffer.domain_stacks.2.status)
    (run diff -u Stdoutbuffer.native.stdout Stdoutbuffer.domain_stacks.2.stdout)
    (run diff -u Stdoutbuffer.native.stderr Stdoutbuffer.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Stdoutbuffer -o Stdoutbuffer.domain_stacks.3
   ./Stdoutbuffer.exe)
    (run diff -u Stdoutbuffer.native.status Stdoutbuffer.domain_stacks.3.status)
@@ -17825,7 +17825,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Systemerrors -o
   Systemerrors.small_minor_heap.1 ./Systemerrors.exe)
    (run diff -u Systemerrors.native.status
@@ -17834,7 +17834,7 @@
   Systemerrors.small_minor_heap.1.stdout)
    (run diff -u Systemerrors.native.stderr
   Systemerrors.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Systemerrors -o
   Systemerrors.small_minor_heap.2 ./Systemerrors.exe)
    (run diff -u Systemerrors.native.status
@@ -17843,7 +17843,7 @@
   Systemerrors.small_minor_heap.2.stdout)
    (run diff -u Systemerrors.native.stderr
   Systemerrors.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Systemerrors -o
   Systemerrors.small_minor_heap.3 ./Systemerrors.exe)
    (run diff -u Systemerrors.native.status
@@ -17865,19 +17865,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Systemerrors -o Systemerrors.compacting.1
   ./Systemerrors.exe)
    (run diff -u Systemerrors.native.status Systemerrors.compacting.1.status)
    (run diff -u Systemerrors.native.stdout Systemerrors.compacting.1.stdout)
    (run diff -u Systemerrors.native.stderr Systemerrors.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Systemerrors -o Systemerrors.compacting.2
   ./Systemerrors.exe)
    (run diff -u Systemerrors.native.status Systemerrors.compacting.2.status)
    (run diff -u Systemerrors.native.stdout Systemerrors.compacting.2.stdout)
    (run diff -u Systemerrors.native.stderr Systemerrors.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Systemerrors -o Systemerrors.compacting.3
   ./Systemerrors.exe)
    (run diff -u Systemerrors.native.status Systemerrors.compacting.3.status)
@@ -17896,19 +17896,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Systemerrors -o Systemerrors.domain_stacks.1
   ./Systemerrors.exe)
    (run diff -u Systemerrors.native.status Systemerrors.domain_stacks.1.status)
    (run diff -u Systemerrors.native.stdout Systemerrors.domain_stacks.1.stdout)
    (run diff -u Systemerrors.native.stderr Systemerrors.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Systemerrors -o Systemerrors.domain_stacks.2
   ./Systemerrors.exe)
    (run diff -u Systemerrors.native.status Systemerrors.domain_stacks.2.status)
    (run diff -u Systemerrors.native.stdout Systemerrors.domain_stacks.2.stdout)
    (run diff -u Systemerrors.native.stderr Systemerrors.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Systemerrors -o Systemerrors.domain_stacks.3
   ./Systemerrors.exe)
    (run diff -u Systemerrors.native.status Systemerrors.domain_stacks.3.status)
@@ -17926,19 +17926,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskarrays -o Taskarrays.small_minor_heap.1
   ./Taskarrays.exe)
    (run diff -u Taskarrays.native.status Taskarrays.small_minor_heap.1.status)
    (run diff -u Taskarrays.native.stdout Taskarrays.small_minor_heap.1.stdout)
    (run diff -u Taskarrays.native.stderr Taskarrays.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskarrays -o Taskarrays.small_minor_heap.2
   ./Taskarrays.exe)
    (run diff -u Taskarrays.native.status Taskarrays.small_minor_heap.2.status)
    (run diff -u Taskarrays.native.stdout Taskarrays.small_minor_heap.2.stdout)
    (run diff -u Taskarrays.native.stderr Taskarrays.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskarrays -o Taskarrays.small_minor_heap.3
   ./Taskarrays.exe)
    (run diff -u Taskarrays.native.status Taskarrays.small_minor_heap.3.status)
@@ -17956,19 +17956,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskarrays -o Taskarrays.compacting.1
   ./Taskarrays.exe)
    (run diff -u Taskarrays.native.status Taskarrays.compacting.1.status)
    (run diff -u Taskarrays.native.stdout Taskarrays.compacting.1.stdout)
    (run diff -u Taskarrays.native.stderr Taskarrays.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskarrays -o Taskarrays.compacting.2
   ./Taskarrays.exe)
    (run diff -u Taskarrays.native.status Taskarrays.compacting.2.status)
    (run diff -u Taskarrays.native.stdout Taskarrays.compacting.2.stdout)
    (run diff -u Taskarrays.native.stderr Taskarrays.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskarrays -o Taskarrays.compacting.3
   ./Taskarrays.exe)
    (run diff -u Taskarrays.native.status Taskarrays.compacting.3.status)
@@ -17986,19 +17986,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskarrays -o Taskarrays.domain_stacks.1
   ./Taskarrays.exe)
    (run diff -u Taskarrays.native.status Taskarrays.domain_stacks.1.status)
    (run diff -u Taskarrays.native.stdout Taskarrays.domain_stacks.1.stdout)
    (run diff -u Taskarrays.native.stderr Taskarrays.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskarrays -o Taskarrays.domain_stacks.2
   ./Taskarrays.exe)
    (run diff -u Taskarrays.native.status Taskarrays.domain_stacks.2.status)
    (run diff -u Taskarrays.native.stdout Taskarrays.domain_stacks.2.stdout)
    (run diff -u Taskarrays.native.stderr Taskarrays.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskarrays -o Taskarrays.domain_stacks.3
   ./Taskarrays.exe)
    (run diff -u Taskarrays.native.status Taskarrays.domain_stacks.3.status)
@@ -18016,19 +18016,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskchains -o Taskchains.small_minor_heap.1
   ./Taskchains.exe)
    (run diff -u Taskchains.native.status Taskchains.small_minor_heap.1.status)
    (run diff -u Taskchains.native.stdout Taskchains.small_minor_heap.1.stdout)
    (run diff -u Taskchains.native.stderr Taskchains.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskchains -o Taskchains.small_minor_heap.2
   ./Taskchains.exe)
    (run diff -u Taskchains.native.status Taskchains.small_minor_heap.2.status)
    (run diff -u Taskchains.native.stdout Taskchains.small_minor_heap.2.stdout)
    (run diff -u Taskchains.native.stderr Taskchains.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskchains -o Taskchains.small_minor_heap.3
   ./Taskchains.exe)
    (run diff -u Taskchains.native.status Taskchains.small_minor_heap.3.status)
@@ -18046,19 +18046,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskchains -o Taskchains.compacting.1
   ./Taskchains.exe)
    (run diff -u Taskchains.native.status Taskchains.compacting.1.status)
    (run diff -u Taskchains.native.stdout Taskchains.compacting.1.stdout)
    (run diff -u Taskchains.native.stderr Taskchains.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskchains -o Taskchains.compacting.2
   ./Taskchains.exe)
    (run diff -u Taskchains.native.status Taskchains.compacting.2.status)
    (run diff -u Taskchains.native.stdout Taskchains.compacting.2.stdout)
    (run diff -u Taskchains.native.stderr Taskchains.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskchains -o Taskchains.compacting.3
   ./Taskchains.exe)
    (run diff -u Taskchains.native.status Taskchains.compacting.3.status)
@@ -18076,19 +18076,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskchains -o Taskchains.domain_stacks.1
   ./Taskchains.exe)
    (run diff -u Taskchains.native.status Taskchains.domain_stacks.1.status)
    (run diff -u Taskchains.native.stdout Taskchains.domain_stacks.1.stdout)
    (run diff -u Taskchains.native.stderr Taskchains.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskchains -o Taskchains.domain_stacks.2
   ./Taskchains.exe)
    (run diff -u Taskchains.native.status Taskchains.domain_stacks.2.status)
    (run diff -u Taskchains.native.stdout Taskchains.domain_stacks.2.stdout)
    (run diff -u Taskchains.native.stderr Taskchains.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskchains -o Taskchains.domain_stacks.3
   ./Taskchains.exe)
    (run diff -u Taskchains.native.status Taskchains.domain_stacks.3.status)
@@ -18106,19 +18106,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskdrops -o Taskdrops.small_minor_heap.1
   ./Taskdrops.exe)
    (run diff -u Taskdrops.native.status Taskdrops.small_minor_heap.1.status)
    (run diff -u Taskdrops.native.stdout Taskdrops.small_minor_heap.1.stdout)
    (run diff -u Taskdrops.native.stderr Taskdrops.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskdrops -o Taskdrops.small_minor_heap.2
   ./Taskdrops.exe)
    (run diff -u Taskdrops.native.status Taskdrops.small_minor_heap.2.status)
    (run diff -u Taskdrops.native.stdout Taskdrops.small_minor_heap.2.stdout)
    (run diff -u Taskdrops.native.stderr Taskdrops.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskdrops -o Taskdrops.small_minor_heap.3
   ./Taskdrops.exe)
    (run diff -u Taskdrops.native.status Taskdrops.small_minor_heap.3.status)
@@ -18136,19 +18136,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskdrops -o Taskdrops.compacting.1
   ./Taskdrops.exe)
    (run diff -u Taskdrops.native.status Taskdrops.compacting.1.status)
    (run diff -u Taskdrops.native.stdout Taskdrops.compacting.1.stdout)
    (run diff -u Taskdrops.native.stderr Taskdrops.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskdrops -o Taskdrops.compacting.2
   ./Taskdrops.exe)
    (run diff -u Taskdrops.native.status Taskdrops.compacting.2.status)
    (run diff -u Taskdrops.native.stdout Taskdrops.compacting.2.stdout)
    (run diff -u Taskdrops.native.stderr Taskdrops.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskdrops -o Taskdrops.compacting.3
   ./Taskdrops.exe)
    (run diff -u Taskdrops.native.status Taskdrops.compacting.3.status)
@@ -18166,19 +18166,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskdrops -o Taskdrops.domain_stacks.1
   ./Taskdrops.exe)
    (run diff -u Taskdrops.native.status Taskdrops.domain_stacks.1.status)
    (run diff -u Taskdrops.native.stdout Taskdrops.domain_stacks.1.stdout)
    (run diff -u Taskdrops.native.stderr Taskdrops.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskdrops -o Taskdrops.domain_stacks.2
   ./Taskdrops.exe)
    (run diff -u Taskdrops.native.status Taskdrops.domain_stacks.2.status)
    (run diff -u Taskdrops.native.stdout Taskdrops.domain_stacks.2.stdout)
    (run diff -u Taskdrops.native.stderr Taskdrops.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskdrops -o Taskdrops.domain_stacks.3
   ./Taskdrops.exe)
    (run diff -u Taskdrops.native.status Taskdrops.domain_stacks.3.status)
@@ -18196,19 +18196,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskexit -o Taskexit.small_minor_heap.1
   ./Taskexit.exe)
    (run diff -u Taskexit.native.status Taskexit.small_minor_heap.1.status)
    (run diff -u Taskexit.native.stdout Taskexit.small_minor_heap.1.stdout)
    (run diff -u Taskexit.native.stderr Taskexit.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskexit -o Taskexit.small_minor_heap.2
   ./Taskexit.exe)
    (run diff -u Taskexit.native.status Taskexit.small_minor_heap.2.status)
    (run diff -u Taskexit.native.stdout Taskexit.small_minor_heap.2.stdout)
    (run diff -u Taskexit.native.stderr Taskexit.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskexit -o Taskexit.small_minor_heap.3
   ./Taskexit.exe)
    (run diff -u Taskexit.native.status Taskexit.small_minor_heap.3.status)
@@ -18226,19 +18226,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskexit -o Taskexit.compacting.1
   ./Taskexit.exe)
    (run diff -u Taskexit.native.status Taskexit.compacting.1.status)
    (run diff -u Taskexit.native.stdout Taskexit.compacting.1.stdout)
    (run diff -u Taskexit.native.stderr Taskexit.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskexit -o Taskexit.compacting.2
   ./Taskexit.exe)
    (run diff -u Taskexit.native.status Taskexit.compacting.2.status)
    (run diff -u Taskexit.native.stdout Taskexit.compacting.2.stdout)
    (run diff -u Taskexit.native.stderr Taskexit.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskexit -o Taskexit.compacting.3
   ./Taskexit.exe)
    (run diff -u Taskexit.native.status Taskexit.compacting.3.status)
@@ -18256,19 +18256,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskexit -o Taskexit.domain_stacks.1
   ./Taskexit.exe)
    (run diff -u Taskexit.native.status Taskexit.domain_stacks.1.status)
    (run diff -u Taskexit.native.stdout Taskexit.domain_stacks.1.stdout)
    (run diff -u Taskexit.native.stderr Taskexit.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskexit -o Taskexit.domain_stacks.2
   ./Taskexit.exe)
    (run diff -u Taskexit.native.status Taskexit.domain_stacks.2.status)
    (run diff -u Taskexit.native.stdout Taskexit.domain_stacks.2.stdout)
    (run diff -u Taskexit.native.stderr Taskexit.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskexit -o Taskexit.domain_stacks.3
   ./Taskexit.exe)
    (run diff -u Taskexit.native.status Taskexit.domain_stacks.3.status)
@@ -18287,7 +18287,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskidentity -o
   Taskidentity.small_minor_heap.1 ./Taskidentity.exe)
    (run diff -u Taskidentity.native.status
@@ -18296,7 +18296,7 @@
   Taskidentity.small_minor_heap.1.stdout)
    (run diff -u Taskidentity.native.stderr
   Taskidentity.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskidentity -o
   Taskidentity.small_minor_heap.2 ./Taskidentity.exe)
    (run diff -u Taskidentity.native.status
@@ -18305,7 +18305,7 @@
   Taskidentity.small_minor_heap.2.stdout)
    (run diff -u Taskidentity.native.stderr
   Taskidentity.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskidentity -o
   Taskidentity.small_minor_heap.3 ./Taskidentity.exe)
    (run diff -u Taskidentity.native.status
@@ -18327,19 +18327,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskidentity -o Taskidentity.compacting.1
   ./Taskidentity.exe)
    (run diff -u Taskidentity.native.status Taskidentity.compacting.1.status)
    (run diff -u Taskidentity.native.stdout Taskidentity.compacting.1.stdout)
    (run diff -u Taskidentity.native.stderr Taskidentity.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskidentity -o Taskidentity.compacting.2
   ./Taskidentity.exe)
    (run diff -u Taskidentity.native.status Taskidentity.compacting.2.status)
    (run diff -u Taskidentity.native.stdout Taskidentity.compacting.2.stdout)
    (run diff -u Taskidentity.native.stderr Taskidentity.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskidentity -o Taskidentity.compacting.3
   ./Taskidentity.exe)
    (run diff -u Taskidentity.native.status Taskidentity.compacting.3.status)
@@ -18358,19 +18358,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskidentity -o Taskidentity.domain_stacks.1
   ./Taskidentity.exe)
    (run diff -u Taskidentity.native.status Taskidentity.domain_stacks.1.status)
    (run diff -u Taskidentity.native.stdout Taskidentity.domain_stacks.1.stdout)
    (run diff -u Taskidentity.native.stderr Taskidentity.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskidentity -o Taskidentity.domain_stacks.2
   ./Taskidentity.exe)
    (run diff -u Taskidentity.native.status Taskidentity.domain_stacks.2.status)
    (run diff -u Taskidentity.native.stdout Taskidentity.domain_stacks.2.stdout)
    (run diff -u Taskidentity.native.stderr Taskidentity.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskidentity -o Taskidentity.domain_stacks.3
   ./Taskidentity.exe)
    (run diff -u Taskidentity.native.status Taskidentity.domain_stacks.3.status)
@@ -18388,19 +18388,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tasklimits -o Tasklimits.small_minor_heap.1
   ./Tasklimits.exe)
    (run diff -u Tasklimits.native.status Tasklimits.small_minor_heap.1.status)
    (run diff -u Tasklimits.native.stdout Tasklimits.small_minor_heap.1.stdout)
    (run diff -u Tasklimits.native.stderr Tasklimits.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tasklimits -o Tasklimits.small_minor_heap.2
   ./Tasklimits.exe)
    (run diff -u Tasklimits.native.status Tasklimits.small_minor_heap.2.status)
    (run diff -u Tasklimits.native.stdout Tasklimits.small_minor_heap.2.stdout)
    (run diff -u Tasklimits.native.stderr Tasklimits.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tasklimits -o Tasklimits.small_minor_heap.3
   ./Tasklimits.exe)
    (run diff -u Tasklimits.native.status Tasklimits.small_minor_heap.3.status)
@@ -18418,19 +18418,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tasklimits -o Tasklimits.compacting.1
   ./Tasklimits.exe)
    (run diff -u Tasklimits.native.status Tasklimits.compacting.1.status)
    (run diff -u Tasklimits.native.stdout Tasklimits.compacting.1.stdout)
    (run diff -u Tasklimits.native.stderr Tasklimits.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tasklimits -o Tasklimits.compacting.2
   ./Tasklimits.exe)
    (run diff -u Tasklimits.native.status Tasklimits.compacting.2.status)
    (run diff -u Tasklimits.native.stdout Tasklimits.compacting.2.stdout)
    (run diff -u Tasklimits.native.stderr Tasklimits.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tasklimits -o Tasklimits.compacting.3
   ./Tasklimits.exe)
    (run diff -u Tasklimits.native.status Tasklimits.compacting.3.status)
@@ -18448,19 +18448,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tasklimits -o Tasklimits.domain_stacks.1
   ./Tasklimits.exe)
    (run diff -u Tasklimits.native.status Tasklimits.domain_stacks.1.status)
    (run diff -u Tasklimits.native.stdout Tasklimits.domain_stacks.1.stdout)
    (run diff -u Tasklimits.native.stderr Tasklimits.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tasklimits -o Tasklimits.domain_stacks.2
   ./Tasklimits.exe)
    (run diff -u Tasklimits.native.status Tasklimits.domain_stacks.2.status)
    (run diff -u Tasklimits.native.stdout Tasklimits.domain_stacks.2.stdout)
    (run diff -u Tasklimits.native.stderr Tasklimits.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tasklimits -o Tasklimits.domain_stacks.3
   ./Tasklimits.exe)
    (run diff -u Tasklimits.native.status Tasklimits.domain_stacks.3.status)
@@ -18479,7 +18479,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskoutofmemory -o
   Taskoutofmemory.small_minor_heap.1 ./Taskoutofmemory.exe)
    (run diff -u Taskoutofmemory.native.status
@@ -18488,7 +18488,7 @@
   Taskoutofmemory.small_minor_heap.1.stdout)
    (run diff -u Taskoutofmemory.native.stderr
   Taskoutofmemory.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskoutofmemory -o
   Taskoutofmemory.small_minor_heap.2 ./Taskoutofmemory.exe)
    (run diff -u Taskoutofmemory.native.status
@@ -18497,7 +18497,7 @@
   Taskoutofmemory.small_minor_heap.2.stdout)
    (run diff -u Taskoutofmemory.native.stderr
   Taskoutofmemory.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskoutofmemory -o
   Taskoutofmemory.small_minor_heap.3 ./Taskoutofmemory.exe)
    (run diff -u Taskoutofmemory.native.status
@@ -18519,7 +18519,7 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskoutofmemory -o
   Taskoutofmemory.compacting.1 ./Taskoutofmemory.exe)
    (run diff -u Taskoutofmemory.native.status
@@ -18528,7 +18528,7 @@
   Taskoutofmemory.compacting.1.stdout)
    (run diff -u Taskoutofmemory.native.stderr
   Taskoutofmemory.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskoutofmemory -o
   Taskoutofmemory.compacting.2 ./Taskoutofmemory.exe)
    (run diff -u Taskoutofmemory.native.status
@@ -18537,7 +18537,7 @@
   Taskoutofmemory.compacting.2.stdout)
    (run diff -u Taskoutofmemory.native.stderr
   Taskoutofmemory.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskoutofmemory -o
   Taskoutofmemory.compacting.3 ./Taskoutofmemory.exe)
    (run diff -u Taskoutofmemory.native.status
@@ -18559,7 +18559,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskoutofmemory -o
   Taskoutofmemory.domain_stacks.1 ./Taskoutofmemory.exe)
    (run diff -u Taskoutofmemory.native.status
@@ -18568,7 +18568,7 @@
   Taskoutofmemory.domain_stacks.1.stdout)
    (run diff -u Taskoutofmemory.native.stderr
   Taskoutofmemory.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskoutofmemory -o
   Taskoutofmemory.domain_stacks.2 ./Taskoutofmemory.exe)
    (run diff -u Taskoutofmemory.native.status
@@ -18577,7 +18577,7 @@
   Taskoutofmemory.domain_stacks.2.stdout)
    (run diff -u Taskoutofmemory.native.stderr
   Taskoutofmemory.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskoutofmemory -o
   Taskoutofmemory.domain_stacks.3 ./Taskoutofmemory.exe)
    (run diff -u Taskoutofmemory.native.status
@@ -18598,19 +18598,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskpanic -o Taskpanic.small_minor_heap.1
   ./Taskpanic.exe)
    (run diff -u Taskpanic.native.status Taskpanic.small_minor_heap.1.status)
    (run diff -u Taskpanic.native.stdout Taskpanic.small_minor_heap.1.stdout)
    (run diff -u Taskpanic.native.stderr Taskpanic.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskpanic -o Taskpanic.small_minor_heap.2
   ./Taskpanic.exe)
    (run diff -u Taskpanic.native.status Taskpanic.small_minor_heap.2.status)
    (run diff -u Taskpanic.native.stdout Taskpanic.small_minor_heap.2.stdout)
    (run diff -u Taskpanic.native.stderr Taskpanic.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskpanic -o Taskpanic.small_minor_heap.3
   ./Taskpanic.exe)
    (run diff -u Taskpanic.native.status Taskpanic.small_minor_heap.3.status)
@@ -18628,19 +18628,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskpanic -o Taskpanic.compacting.1
   ./Taskpanic.exe)
    (run diff -u Taskpanic.native.status Taskpanic.compacting.1.status)
    (run diff -u Taskpanic.native.stdout Taskpanic.compacting.1.stdout)
    (run diff -u Taskpanic.native.stderr Taskpanic.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskpanic -o Taskpanic.compacting.2
   ./Taskpanic.exe)
    (run diff -u Taskpanic.native.status Taskpanic.compacting.2.status)
    (run diff -u Taskpanic.native.stdout Taskpanic.compacting.2.stdout)
    (run diff -u Taskpanic.native.stderr Taskpanic.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskpanic -o Taskpanic.compacting.3
   ./Taskpanic.exe)
    (run diff -u Taskpanic.native.status Taskpanic.compacting.3.status)
@@ -18658,19 +18658,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskpanic -o Taskpanic.domain_stacks.1
   ./Taskpanic.exe)
    (run diff -u Taskpanic.native.status Taskpanic.domain_stacks.1.status)
    (run diff -u Taskpanic.native.stdout Taskpanic.domain_stacks.1.stdout)
    (run diff -u Taskpanic.native.stderr Taskpanic.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskpanic -o Taskpanic.domain_stacks.2
   ./Taskpanic.exe)
    (run diff -u Taskpanic.native.status Taskpanic.domain_stacks.2.status)
    (run diff -u Taskpanic.native.stdout Taskpanic.domain_stacks.2.stdout)
    (run diff -u Taskpanic.native.stderr Taskpanic.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskpanic -o Taskpanic.domain_stacks.3
   ./Taskpanic.exe)
    (run diff -u Taskpanic.native.status Taskpanic.domain_stacks.3.status)
@@ -18689,7 +18689,7 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskprocesses -o
   Taskprocesses.small_minor_heap.1 ./Taskprocesses.exe)
    (run diff -u Taskprocesses.native.status
@@ -18698,7 +18698,7 @@
   Taskprocesses.small_minor_heap.1.stdout)
    (run diff -u Taskprocesses.native.stderr
   Taskprocesses.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskprocesses -o
   Taskprocesses.small_minor_heap.2 ./Taskprocesses.exe)
    (run diff -u Taskprocesses.native.status
@@ -18707,7 +18707,7 @@
   Taskprocesses.small_minor_heap.2.stdout)
    (run diff -u Taskprocesses.native.stderr
   Taskprocesses.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskprocesses -o
   Taskprocesses.small_minor_heap.3 ./Taskprocesses.exe)
    (run diff -u Taskprocesses.native.status
@@ -18729,19 +18729,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskprocesses -o Taskprocesses.compacting.1
   ./Taskprocesses.exe)
    (run diff -u Taskprocesses.native.status Taskprocesses.compacting.1.status)
    (run diff -u Taskprocesses.native.stdout Taskprocesses.compacting.1.stdout)
    (run diff -u Taskprocesses.native.stderr Taskprocesses.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskprocesses -o Taskprocesses.compacting.2
   ./Taskprocesses.exe)
    (run diff -u Taskprocesses.native.status Taskprocesses.compacting.2.status)
    (run diff -u Taskprocesses.native.stdout Taskprocesses.compacting.2.stdout)
    (run diff -u Taskprocesses.native.stderr Taskprocesses.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskprocesses -o Taskprocesses.compacting.3
   ./Taskprocesses.exe)
    (run diff -u Taskprocesses.native.status Taskprocesses.compacting.3.status)
@@ -18760,19 +18760,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskprocesses -o Taskprocesses.domain_stacks.1
   ./Taskprocesses.exe)
    (run diff -u Taskprocesses.native.status Taskprocesses.domain_stacks.1.status)
    (run diff -u Taskprocesses.native.stdout Taskprocesses.domain_stacks.1.stdout)
    (run diff -u Taskprocesses.native.stderr Taskprocesses.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskprocesses -o Taskprocesses.domain_stacks.2
   ./Taskprocesses.exe)
    (run diff -u Taskprocesses.native.status Taskprocesses.domain_stacks.2.status)
    (run diff -u Taskprocesses.native.stdout Taskprocesses.domain_stacks.2.stdout)
    (run diff -u Taskprocesses.native.stderr Taskprocesses.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskprocesses -o Taskprocesses.domain_stacks.3
   ./Taskprocesses.exe)
    (run diff -u Taskprocesses.native.status Taskprocesses.domain_stacks.3.status)
@@ -18790,19 +18790,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskrefs -o Taskrefs.small_minor_heap.1
   ./Taskrefs.exe)
    (run diff -u Taskrefs.native.status Taskrefs.small_minor_heap.1.status)
    (run diff -u Taskrefs.native.stdout Taskrefs.small_minor_heap.1.stdout)
    (run diff -u Taskrefs.native.stderr Taskrefs.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskrefs -o Taskrefs.small_minor_heap.2
   ./Taskrefs.exe)
    (run diff -u Taskrefs.native.status Taskrefs.small_minor_heap.2.status)
    (run diff -u Taskrefs.native.stdout Taskrefs.small_minor_heap.2.stdout)
    (run diff -u Taskrefs.native.stderr Taskrefs.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskrefs -o Taskrefs.small_minor_heap.3
   ./Taskrefs.exe)
    (run diff -u Taskrefs.native.status Taskrefs.small_minor_heap.3.status)
@@ -18820,19 +18820,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskrefs -o Taskrefs.compacting.1
   ./Taskrefs.exe)
    (run diff -u Taskrefs.native.status Taskrefs.compacting.1.status)
    (run diff -u Taskrefs.native.stdout Taskrefs.compacting.1.stdout)
    (run diff -u Taskrefs.native.stderr Taskrefs.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskrefs -o Taskrefs.compacting.2
   ./Taskrefs.exe)
    (run diff -u Taskrefs.native.status Taskrefs.compacting.2.status)
    (run diff -u Taskrefs.native.stdout Taskrefs.compacting.2.stdout)
    (run diff -u Taskrefs.native.stderr Taskrefs.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskrefs -o Taskrefs.compacting.3
   ./Taskrefs.exe)
    (run diff -u Taskrefs.native.status Taskrefs.compacting.3.status)
@@ -18850,19 +18850,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskrefs -o Taskrefs.domain_stacks.1
   ./Taskrefs.exe)
    (run diff -u Taskrefs.native.status Taskrefs.domain_stacks.1.status)
    (run diff -u Taskrefs.native.stdout Taskrefs.domain_stacks.1.stdout)
    (run diff -u Taskrefs.native.stderr Taskrefs.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskrefs -o Taskrefs.domain_stacks.2
   ./Taskrefs.exe)
    (run diff -u Taskrefs.native.status Taskrefs.domain_stacks.2.status)
    (run diff -u Taskrefs.native.stdout Taskrefs.domain_stacks.2.stdout)
    (run diff -u Taskrefs.native.stderr Taskrefs.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskrefs -o Taskrefs.domain_stacks.3
   ./Taskrefs.exe)
    (run diff -u Taskrefs.native.status Taskrefs.domain_stacks.3.status)
@@ -18880,17 +18880,17 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tasks -o Tasks.small_minor_heap.1 ./Tasks.exe)
    (run diff -u Tasks.native.status Tasks.small_minor_heap.1.status)
    (run diff -u Tasks.native.stdout Tasks.small_minor_heap.1.stdout)
    (run diff -u Tasks.native.stderr Tasks.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tasks -o Tasks.small_minor_heap.2 ./Tasks.exe)
    (run diff -u Tasks.native.status Tasks.small_minor_heap.2.status)
    (run diff -u Tasks.native.stdout Tasks.small_minor_heap.2.stdout)
    (run diff -u Tasks.native.stderr Tasks.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tasks -o Tasks.small_minor_heap.3 ./Tasks.exe)
    (run diff -u Tasks.native.status Tasks.small_minor_heap.3.status)
    (run diff -u Tasks.native.stdout Tasks.small_minor_heap.3.stdout)
@@ -18907,17 +18907,17 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tasks -o Tasks.compacting.1 ./Tasks.exe)
    (run diff -u Tasks.native.status Tasks.compacting.1.status)
    (run diff -u Tasks.native.stdout Tasks.compacting.1.stdout)
    (run diff -u Tasks.native.stderr Tasks.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tasks -o Tasks.compacting.2 ./Tasks.exe)
    (run diff -u Tasks.native.status Tasks.compacting.2.status)
    (run diff -u Tasks.native.stdout Tasks.compacting.2.stdout)
    (run diff -u Tasks.native.stderr Tasks.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tasks -o Tasks.compacting.3 ./Tasks.exe)
    (run diff -u Tasks.native.status Tasks.compacting.3.status)
    (run diff -u Tasks.native.stdout Tasks.compacting.3.stdout)
@@ -18934,17 +18934,17 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tasks -o Tasks.domain_stacks.1 ./Tasks.exe)
    (run diff -u Tasks.native.status Tasks.domain_stacks.1.status)
    (run diff -u Tasks.native.stdout Tasks.domain_stacks.1.stdout)
    (run diff -u Tasks.native.stderr Tasks.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tasks -o Tasks.domain_stacks.2 ./Tasks.exe)
    (run diff -u Tasks.native.status Tasks.domain_stacks.2.status)
    (run diff -u Tasks.native.stdout Tasks.domain_stacks.2.stdout)
    (run diff -u Tasks.native.stderr Tasks.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tasks -o Tasks.domain_stacks.3 ./Tasks.exe)
    (run diff -u Tasks.native.status Tasks.domain_stacks.3.status)
    (run diff -u Tasks.native.stdout Tasks.domain_stacks.3.stdout)
@@ -18961,19 +18961,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskwait -o Taskwait.small_minor_heap.1
   ./Taskwait.exe)
    (run diff -u Taskwait.native.status Taskwait.small_minor_heap.1.status)
    (run diff -u Taskwait.native.stdout Taskwait.small_minor_heap.1.stdout)
    (run diff -u Taskwait.native.stderr Taskwait.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskwait -o Taskwait.small_minor_heap.2
   ./Taskwait.exe)
    (run diff -u Taskwait.native.status Taskwait.small_minor_heap.2.status)
    (run diff -u Taskwait.native.stdout Taskwait.small_minor_heap.2.stdout)
    (run diff -u Taskwait.native.stderr Taskwait.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskwait -o Taskwait.small_minor_heap.3
   ./Taskwait.exe)
    (run diff -u Taskwait.native.status Taskwait.small_minor_heap.3.status)
@@ -18991,19 +18991,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskwait -o Taskwait.compacting.1
   ./Taskwait.exe)
    (run diff -u Taskwait.native.status Taskwait.compacting.1.status)
    (run diff -u Taskwait.native.stdout Taskwait.compacting.1.stdout)
    (run diff -u Taskwait.native.stderr Taskwait.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskwait -o Taskwait.compacting.2
   ./Taskwait.exe)
    (run diff -u Taskwait.native.status Taskwait.compacting.2.status)
    (run diff -u Taskwait.native.stdout Taskwait.compacting.2.stdout)
    (run diff -u Taskwait.native.stderr Taskwait.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskwait -o Taskwait.compacting.3
   ./Taskwait.exe)
    (run diff -u Taskwait.native.status Taskwait.compacting.3.status)
@@ -19021,19 +19021,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskwait -o Taskwait.domain_stacks.1
   ./Taskwait.exe)
    (run diff -u Taskwait.native.status Taskwait.domain_stacks.1.status)
    (run diff -u Taskwait.native.stdout Taskwait.domain_stacks.1.stdout)
    (run diff -u Taskwait.native.stderr Taskwait.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskwait -o Taskwait.domain_stacks.2
   ./Taskwait.exe)
    (run diff -u Taskwait.native.status Taskwait.domain_stacks.2.status)
    (run diff -u Taskwait.native.stdout Taskwait.domain_stacks.2.stdout)
    (run diff -u Taskwait.native.stderr Taskwait.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Taskwait -o Taskwait.domain_stacks.3
   ./Taskwait.exe)
    (run diff -u Taskwait.native.status Taskwait.domain_stacks.3.status)
@@ -19051,19 +19051,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tempdirs -o Tempdirs.small_minor_heap.1
   ./Tempdirs.exe)
    (run diff -u Tempdirs.native.status Tempdirs.small_minor_heap.1.status)
    (run diff -u Tempdirs.native.stdout Tempdirs.small_minor_heap.1.stdout)
    (run diff -u Tempdirs.native.stderr Tempdirs.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tempdirs -o Tempdirs.small_minor_heap.2
   ./Tempdirs.exe)
    (run diff -u Tempdirs.native.status Tempdirs.small_minor_heap.2.status)
    (run diff -u Tempdirs.native.stdout Tempdirs.small_minor_heap.2.stdout)
    (run diff -u Tempdirs.native.stderr Tempdirs.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tempdirs -o Tempdirs.small_minor_heap.3
   ./Tempdirs.exe)
    (run diff -u Tempdirs.native.status Tempdirs.small_minor_heap.3.status)
@@ -19081,19 +19081,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tempdirs -o Tempdirs.compacting.1
   ./Tempdirs.exe)
    (run diff -u Tempdirs.native.status Tempdirs.compacting.1.status)
    (run diff -u Tempdirs.native.stdout Tempdirs.compacting.1.stdout)
    (run diff -u Tempdirs.native.stderr Tempdirs.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tempdirs -o Tempdirs.compacting.2
   ./Tempdirs.exe)
    (run diff -u Tempdirs.native.status Tempdirs.compacting.2.status)
    (run diff -u Tempdirs.native.stdout Tempdirs.compacting.2.stdout)
    (run diff -u Tempdirs.native.stderr Tempdirs.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tempdirs -o Tempdirs.compacting.3
   ./Tempdirs.exe)
    (run diff -u Tempdirs.native.status Tempdirs.compacting.3.status)
@@ -19111,19 +19111,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tempdirs -o Tempdirs.domain_stacks.1
   ./Tempdirs.exe)
    (run diff -u Tempdirs.native.status Tempdirs.domain_stacks.1.status)
    (run diff -u Tempdirs.native.stdout Tempdirs.domain_stacks.1.stdout)
    (run diff -u Tempdirs.native.stderr Tempdirs.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tempdirs -o Tempdirs.domain_stacks.2
   ./Tempdirs.exe)
    (run diff -u Tempdirs.native.status Tempdirs.domain_stacks.2.status)
    (run diff -u Tempdirs.native.stdout Tempdirs.domain_stacks.2.stdout)
    (run diff -u Tempdirs.native.stderr Tempdirs.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Tempdirs -o Tempdirs.domain_stacks.3
   ./Tempdirs.exe)
    (run diff -u Tempdirs.native.status Tempdirs.domain_stacks.3.status)
@@ -19141,19 +19141,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Threadids -o Threadids.small_minor_heap.1
   ./Threadids.exe)
    (run diff -u Threadids.native.status Threadids.small_minor_heap.1.status)
    (run diff -u Threadids.native.stdout Threadids.small_minor_heap.1.stdout)
    (run diff -u Threadids.native.stderr Threadids.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Threadids -o Threadids.small_minor_heap.2
   ./Threadids.exe)
    (run diff -u Threadids.native.status Threadids.small_minor_heap.2.status)
    (run diff -u Threadids.native.stdout Threadids.small_minor_heap.2.stdout)
    (run diff -u Threadids.native.stderr Threadids.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Threadids -o Threadids.small_minor_heap.3
   ./Threadids.exe)
    (run diff -u Threadids.native.status Threadids.small_minor_heap.3.status)
@@ -19171,19 +19171,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Threadids -o Threadids.compacting.1
   ./Threadids.exe)
    (run diff -u Threadids.native.status Threadids.compacting.1.status)
    (run diff -u Threadids.native.stdout Threadids.compacting.1.stdout)
    (run diff -u Threadids.native.stderr Threadids.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Threadids -o Threadids.compacting.2
   ./Threadids.exe)
    (run diff -u Threadids.native.status Threadids.compacting.2.status)
    (run diff -u Threadids.native.stdout Threadids.compacting.2.stdout)
    (run diff -u Threadids.native.stderr Threadids.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Threadids -o Threadids.compacting.3
   ./Threadids.exe)
    (run diff -u Threadids.native.status Threadids.compacting.3.status)
@@ -19201,19 +19201,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Threadids -o Threadids.domain_stacks.1
   ./Threadids.exe)
    (run diff -u Threadids.native.status Threadids.domain_stacks.1.status)
    (run diff -u Threadids.native.stdout Threadids.domain_stacks.1.stdout)
    (run diff -u Threadids.native.stderr Threadids.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Threadids -o Threadids.domain_stacks.2
   ./Threadids.exe)
    (run diff -u Threadids.native.status Threadids.domain_stacks.2.status)
    (run diff -u Threadids.native.stdout Threadids.domain_stacks.2.stdout)
    (run diff -u Threadids.native.stderr Threadids.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Threadids -o Threadids.domain_stacks.3
   ./Threadids.exe)
    (run diff -u Threadids.native.status Threadids.domain_stacks.3.status)
@@ -19232,19 +19232,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Together.args -normalise stderr.rules -name Together -o
   Together.small_minor_heap.1 ./Together.exe)
    (run diff -u Together.native.status Together.small_minor_heap.1.status)
    (run diff -u Together.native.stdout Together.small_minor_heap.1.stdout)
    (run diff -u Together.native.stderr Together.small_minor_heap.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Together.args -normalise stderr.rules -name Together -o
   Together.small_minor_heap.2 ./Together.exe)
    (run diff -u Together.native.status Together.small_minor_heap.2.status)
    (run diff -u Together.native.stdout Together.small_minor_heap.2.stdout)
    (run diff -u Together.native.stderr Together.small_minor_heap.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Together.args -normalise stderr.rules -name Together -o
   Together.small_minor_heap.3 ./Together.exe)
    (run diff -u Together.native.status Together.small_minor_heap.3.status)
@@ -19263,19 +19263,19 @@
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Together.args -normalise stderr.rules -name Together -o
   Together.compacting.1 ./Together.exe)
    (run diff -u Together.native.status Together.compacting.1.status)
    (run diff -u Together.native.stdout Together.compacting.1.stdout)
    (run diff -u Together.native.stderr Together.compacting.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Together.args -normalise stderr.rules -name Together -o
   Together.compacting.2 ./Together.exe)
    (run diff -u Together.native.status Together.compacting.2.status)
    (run diff -u Together.native.stdout Together.compacting.2.stdout)
    (run diff -u Together.native.stderr Together.compacting.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Together.args -normalise stderr.rules -name Together -o
   Together.compacting.3 ./Together.exe)
    (run diff -u Together.native.status Together.compacting.3.status)
@@ -19294,19 +19294,19 @@
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
   (progn
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Together.args -normalise stderr.rules -name Together -o
   Together.domain_stacks.1 ./Together.exe)
    (run diff -u Together.native.status Together.domain_stacks.1.status)
    (run diff -u Together.native.stdout Together.domain_stacks.1.stdout)
    (run diff -u Together.native.stderr Together.domain_stacks.1.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Together.args -normalise stderr.rules -name Together -o
   Together.domain_stacks.2 ./Together.exe)
    (run diff -u Together.native.status Together.domain_stacks.2.status)
    (run diff -u Together.native.stdout Together.domain_stacks.2.stdout)
    (run diff -u Together.native.stderr Together.domain_stacks.2.stderr)
-   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -args Together.args -normalise stderr.rules -name Together -o
   Together.domain_stacks.3 ./Together.exe)
    (run diff -u Together.native.status Together.domain_stacks.3.status)

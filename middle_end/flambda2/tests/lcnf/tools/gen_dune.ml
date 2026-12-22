@@ -437,8 +437,10 @@ let one_at_a_time variant = field "locks" [source variant "test_program"]
 (* The files that a program of the test [m] reads when it runs from the
    directory of [variant], and the action that runs it. The program reads
    NAME.stdin and receives the arguments of NAME.args, if these files exist. The
-   action writes [outputs prefix]. *)
-let run variant m ~program ~prefix ~must_exit =
+   action writes [outputs prefix]. [timeout] is the time limit of the run in
+   seconds, as dune reads it from the environment. *)
+let run ?(timeout = "%{env:LEAN_TEST_TIMEOUT=300}") variant m ~program ~prefix
+    ~must_exit =
   let source = source variant in
   let input flag extension =
     if exists (m.name ^ extension)
@@ -451,7 +453,7 @@ let run variant m ~program ~prefix ~must_exit =
     field "run"
       (["%{exe:" ^ source "tools/lean_test.exe" ^ "}"; "run"]
       @ (if must_exit then ["-must-exit"] else [])
-      @ ["-timeout"; "%{env:LEAN_TEST_TIMEOUT=300}"]
+      @ ["-timeout"; timeout]
       @ List.concat_map (fun (flag, file) -> [flag; file]) inputs
       @ ["-normalise"; rules; "-name"; m.name; "-o"; prefix; "./" ^ program]) )
 
@@ -570,6 +572,14 @@ let stress_settings =
 (* How many times each program runs with each setting. *)
 let stress_runs = 3
 
+(* The time limit of a stress run, in seconds. Every minor collection stops all
+   the domains. With a small minor heap, a program that starts tasks on every
+   processor therefore runs many times more slowly, and more slowly still while
+   other programs occupy the processors. Runs that take a few seconds with the
+   default settings have taken more than 300 s on a loaded machine. The limit is
+   therefore larger than that of the tests, and has a variable of its own. *)
+let stress_timeout = "%{env:LEAN_STRESS_TIMEOUT=1200}"
+
 (* The stress runs of [m] with one setting. The program that [test] checks with
    the default settings runs again, [stress_runs] times. Each run must end as
    [test] requires, with the same output. A run that is killed by a signal or
@@ -588,7 +598,10 @@ let stress variant m (setting, ocamlrunparam) =
     List.concat_map
       (fun number ->
         let prefix = Printf.sprintf "%s.%s.%d" m.name setting number in
-        let _, action = run variant m ~program ~prefix ~must_exit:false in
+        let _, action =
+          run ~timeout:stress_timeout variant m ~program ~prefix
+            ~must_exit:false
+        in
         action
         :: List.map
              (fun (wanted, stream) ->

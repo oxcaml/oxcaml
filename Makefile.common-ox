@@ -187,7 +187,9 @@ runtest-sancov: compiler
 # the checks of the driver are dune rules, under the alias runtest-lean. They
 # use the compiler, the runtime and the exporter of the build. LEAN_TEST_SEED
 # is the seed of the randomised checks of runtime_checks.ml. A failure of
-# these checks reports the seed.
+# these checks reports the seed. LEAN_TEST_TIMEOUT and LEAN_STRESS_TIMEOUT are
+# the time limits in seconds of a run of a test program (by default 300) and
+# of a stress run (by default 1200).
 #
 # Nothing of these tests is attached to the alias runtest, so that make runtest
 # needs no Lean. The recipe checks this first: it builds the alias runtest of
