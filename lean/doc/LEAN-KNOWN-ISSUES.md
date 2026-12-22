@@ -209,14 +209,14 @@ def main : IO Unit := do
   IO.println s!"{← r.get}"
 ```
 
-Native Lean prints `101`: it resolves `p` when `schedule` returns, and
-runs both callbacks there. Here a collection finds `p` dropped later,
-while `main` is inside its `modify` and waits for `gate` (see "No
-reference counts" in `LEAN-SEMANTIC-DIFFERENCES.md`). The synchronous
-callbacks of the dropped promises that have been found run in sequence.
-The callback that modifies `r` runs first, and waits for the reference,
-which `main` holds. The callback that resolves `gate` is behind it and
-never runs.
+Native Lean prints `101`: it drops `p` as soon as `p.result?` has been
+evaluated, before either callback is registered, so each `mapTask` runs
+its function at once. Here a collection finds `p` dropped later, while
+`main` is inside its `modify` and waits for `gate` (see "No reference
+counts" in `LEAN-SEMANTIC-DIFFERENCES.md`). The synchronous callbacks of
+the dropped promises that have been found run in sequence. The callback
+that modifies `r` runs first, and waits for the reference, which `main`
+holds. The callback that resolves `gate` is behind it and never runs.
 
 A second form needs `unsafe` code. A task that puts (`ST.Ref.put`) a
 reference that another task took, while it holds one that it took itself,

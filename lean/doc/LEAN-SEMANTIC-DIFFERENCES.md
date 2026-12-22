@@ -38,7 +38,13 @@ later.
   nor waits for a lock of `Std.Sync`. A wait for the promise does not end
   if no such domain comes (see also D7 in `LEAN-KNOWN-ISSUES.md`). A
   program that polls (`IO.hasFinished`, `IO.Promise.isResolved`) or
-  sleeps instead of waiting may never see the promise resolved.
+  sleeps instead of waiting may never see the promise resolved. The order
+  of the callbacks can differ too. Lean drops a promise where the
+  compiled code last uses it, and runs a synchronous callback that is
+  registered on its result after that point at once. Here the promise is
+  found dropped some time later, and its callbacks then run with the most
+  recently registered first: three such callbacks that append `1`, `2`
+  and `3` to a string give `123` with Lean and `321` here.
 - **Array updates.** An `Array`, `ByteArray` or `FloatArray` is an
   immutable tree. `set`, `push`, `pop`, `swap` and `ByteArray.shrink`
   take time proportional to the logarithm of the size, and allocate,
