@@ -182,9 +182,7 @@ inductive Ty where
   contains this one (see `toTy`). -/
   | proof
   /-- The token of the state of `IO` as the parameter of an action (see
-  `toTy`), which is passed as `()` and never stored. The value of a
-  declaration also takes the token of any other state of `ST` at this type
-  (see `fixParams`). -/
+  `toTy`), which is passed as `()` and never stored. -/
   | void
   | obj
   deriving Inhabited
@@ -199,8 +197,8 @@ or of a function that returns one once it has its parameters, as `α → IO β`
 does. The parameters are those that precede the token of the state of `IO`.
 A function type that is not of this form is the type of a pure function. So
 is a function type that takes a type, such as `∀ σ, ST σ α`, and an action
-of `ST σ` for a state other than that of `IO`, whose token is not
-`Ty.void` (see `toTy`): pure Lean code can run such an action. So is a
+of `ST σ` for a state other than that of `IO`, whose token is a
+`Lean_value.t` (see `toTy`): pure Lean code can run such an action. So is a
 function that takes the token of the state of `IO` and does not return the
 result of an action for that state, whose token is not `Ty.void` either. -/
 def Ty.action? : Ty → Option (List Ty × Ty)
@@ -343,19 +341,17 @@ partial def Ty.settleAll (lost : Std.HashSet Nat) (tys : Array Ty) :
   if lost'.size == lost.size then (settled, lost) else settleAll lost' tys
 
 /-- The only relevant field of a structure that OxCaml code may build from
-that field (see `keepsParams`). -/
+that field (see `keepsParams`). The type of the field has no token of a
+state of `ST` that mentions a type parameter: such a token is a
+`Lean_value.t` (see `toTy`). The type of the field for given arguments is
+therefore its type with the translations of the arguments in place of the
+parameters, also where an argument is the state of `IO`. -/
 structure TrivialField where
   /-- The type of the field, in terms of the type variables of the
   parameters of the structure. -/
   ty : Ty
   /-- The modules of the units that `ty` names. -/
   modules : Std.HashSet Nat
-  /-- Whether `ty` has the token of a state of `ST` that mentions a type
-  parameter, or names a structure of which this holds. Such a token is that
-  of an action only where the state is that of `IO` (see `toTy`), so `ty`
-  with types in place of the parameters is not the type of the field for
-  these types. -/
-  stateful : Bool
 
 /-- A type with the given types in place of its type variables, in the
 order of their indices. `kept` has the field of each structure that OxCaml
@@ -376,7 +372,6 @@ partial def Ty.subst (kept : Std.HashMap Name (Option TrivialField))
   | .declared m n as => do
     let as ← as.mapM (subst kept tys)
     let some (some field) := kept[n]? | return .declared m n as
-    if field.stateful then return .declared m n as
     unless as.any fun a => a.hasObj || a.hasPure do return .declared m n as
     let named ← get
     modify fun modules => field.modules.fold (·.insert ·) modules
@@ -414,12 +409,6 @@ structure MliState where
   /-- Whether a parameter on the spine of the type of the declaration being
   translated is a proof (see `toTy`). -/
   takesProof : Bool := false
-  /-- Whether the translation in progress encountered the token of a state
-  of `ST` that is not that of `IO` and that mentions a variable, or a
-  structure whose field it translated for its arguments (see
-  `TrivialField.stateful`). The examination of a structure does not change
-  this for the translation that names the structure (see `keepsParams`). -/
-  stateToken : Bool := false
 
 structure MliContext where
   modIdx : ModuleIdx
@@ -725,13 +714,14 @@ partial def toTy (type : Expr) : TyM Ty := do
   -- an action of `ST σ` for any other state `σ`, with a token that
   -- `ST.Internal.Void.mk` creates from a value of `σ`, as `runST` does. A
   -- function that takes such a token is therefore a pure function (see
-  -- `Ty.action?`).
+  -- `Ty.action?`). Pure Lean code also relies on nothing else running the
+  -- action, so OxCaml code must not have a token of such a state. `unit`
+  -- for it would let OxCaml code run, from an action of `IO`, an action
+  -- that Lean code supplies for the state `Unit`, or for a type variable
+  -- that the client makes `unit`. The token is therefore a `Lean_value.t`.
+  -- It is erased at run time, so its state is not lost (see `lose`).
   | .proj ``Subtype 0 (.app (.const ``ST.Internal.Void.nonemptyType _) σ) =>
-    match ← whnfEta σ with
-    | .proj ``Subtype 0 (.const ``IO.RealWorld.nonemptyType _) => return .void
-    | σ =>
-      if σ.hasFVar then modify fun s => { s with stateToken := true }
-      return .erased
+    return if ← isStateOfIO σ then .void else .obj
   -- `IO.RealWorld`, which only occurs as the type of the state of `IO`. No
   -- value has this type at run time. It is a type of its own, so that a
   -- type that has the state of `ST` as a parameter is a different OxCaml
@@ -868,23 +858,9 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
       -- same way for its arguments after the substitution (see `Ty.subst`).
       if !props && !tys.any (·.isErased) then
         if let some field ← keepsParams c info trivial then
-          let (body, modules) ←
-            if field.stateful then
-              -- The type of the field depends on whether a parameter is
-              -- the state of `IO`, so the field is translated for these
-              -- arguments. The same holds for a structure whose field
-              -- names this one, whether or not this one was examined
-              -- before.
-              let named := (← get).foreignModules
-              modify fun s =>
-                { s with foreignModules := {}, stateToken := true }
-              let body ← trivialTy trivial us args
-              let modules := (← get).foreignModules
-              modify fun s => { s with foreignModules := named }
-              pure (body, modules)
-            else
-              let kept := (← get).kept
-              pure ((field.ty.subst kept tys.toArray).run field.modules)
+          let kept := (← get).kept
+          let (body, modules) :=
+            (field.ty.subst kept tys.toArray).run field.modules
           if body.hasObj || body.hasPure then
             modify fun s =>
               { s with
@@ -944,20 +920,15 @@ partial def keepsParams (c : Name) (info : InductiveVal)
   -- The interface only names the units of the type of the field where it
   -- has that type (see `constTy` and `trivialFields`).
   let named := (← get).foreignModules
-  let outer := (← get).stateToken
-  modify fun s => { s with foreignModules := {}, stateToken := false }
+  modify fun s => { s with foreignModules := {} }
   let (ty, lost) ← trivialBody info trivial
   let modules := (← get).foreignModules
-  let stateful := (← get).stateToken
   let kept := (← isConstructible info) && !ty.isErased && !ty.hasObj
     && (List.range info.numParams).all fun v =>
       ty.hasVar v && !lost.contains v
-  let field := if kept then some { ty, modules, stateful } else none
+  let field := if kept then some { ty, modules } else none
   modify fun s =>
-    { s with
-      kept := s.kept.insert c field
-      foreignModules := named
-      stateToken := outer }
+    { s with kept := s.kept.insert c field, foreignModules := named }
   return field
 
 /-- Whether OxCaml code may store any number of the type `storage` in an
@@ -1189,9 +1160,11 @@ def fixParams (ty : Ty) (ps : List (Param .impure)) : Option Ty :=
     -- A parameter that LCNF erases is `unit` only where the translation of
     -- its type has also found it to be a type or a family. Otherwise it
     -- could stand for a proof, and it keeps the type of the translation.
+    -- A token is passed as `()` only where it is that of the state of
+    -- `IO` (see `toTy`).
     let dom :=
       if p.type.isErased && dom.isErased then .erased
-      else if p.type.isVoid then .void
+      else if p.type.isVoid && dom.isErased then dom
       else if dom.isErased then .obj
       else dom
     (fixParams cod ps).map (.arrow dom ·)

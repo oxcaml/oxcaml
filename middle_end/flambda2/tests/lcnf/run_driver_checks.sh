@@ -1466,21 +1466,22 @@ END
 # that Lean code supplies are OxCaml functions. An action of [ST] for every
 # state is a pure function, since [runST] runs it as one. So is an action
 # of [ST] for a state other than that of [IO], which pure Lean code can run
-# with a token of its own. A type with a field that is a pure function is
-# private, and a declared type applied to the type of a pure function is
-# [Lean_value.t]. This holds in a field too, and for the types of Lean's
-# libraries whose values can be written: OxCaml code that reads a reference
-# to a function, or a promise of one, from a record cannot write a function
-# that is not pure to it through a polymorphic Lean function. An array of
-# functions is read as it is, since an update returns another array.
+# with a token of its own. It takes that token as a [Lean_value.t] (see
+# check_tokens_of_other_states). A type with a field that is a pure
+# function is private, and a declared type applied to the type of a pure
+# function is [Lean_value.t]. This holds in a field too, and for the types
+# of Lean's libraries whose values can be written: OxCaml code that reads a
+# reference to a function, or a promise of one, from a record cannot write
+# a function that is not pure to it through a polymorphic Lean function. An
+# array of functions is read as it is, since an update returns another
+# array.
 # The state of [IO] is a type of its own as a type argument. A structure
 # that contains an action of [IO] therefore does not pass where pure Lean
 # code expects the same structure for the state [Unit], whose action it
 # runs with a token of its own. A structure whose only field is an action
-# of [ST] for a state that is a parameter is named where that state is the
-# state of [IO], and is the type of a pure function for another state.
-# OxCaml code then passes the value that Lean code supplies for the state of
-# [IO] without asserting that an action is pure.
+# of [ST] for a state that is a parameter is abstract. OxCaml code passes
+# the value that Lean code supplies for the state of [IO] without asserting
+# that an action is pure.
 check_pure_functions() {
   local kind use line
   cat > Purefns.lean <<'END'
@@ -1640,7 +1641,7 @@ let counter _ =
   incr calls;
   nat (if !calls <= 3 then 0 else 1_000_000)
 
-let st_counter i () = counter i
+let st_counter i _ = counter i
 END
   cat purefns_values.ml - > purefns_client.ml <<'END'
 
@@ -1668,7 +1669,7 @@ let () =
   in
   ok (P.each add (nat 4) ());
   Printf.printf "%d\n" !seen;
-  print_endline (P.run_twice (pure (fun () () -> nat 1)) P.names);
+  print_endline (P.run_twice (pure (fun () _ -> nat 1)) P.names);
   Printf.printf "%d\n" (int (P.with_adder (pure (fun add -> add (nat 41)))));
   Printf.printf "%d\n"
     (int (ok (P.from_io (fun () -> Ok (pure (P.adder (nat 2)))) ())));
@@ -1686,21 +1687,20 @@ let () =
     (int (P.named_apply (Lean_value.unchecked P.named_fn) (nat 1)));
   print_endline
     (String.concat ","
-       (P.gather_st (pure (fun i () -> nat (int i mod 4))) P.names (nat 2)));
+       (P.gather_st (pure (fun i _ -> nat (int i mod 4))) P.names (nat 2)));
   let slot = ok (P.mk_slot ()) in
   Printf.printf "%s %d\n" slot.name (int (ok (P.slot_apply slot (nat 1) ())));
   ignore (P.set_at () P.table.cells (nat 0) counter);
   Printf.printf "%d\n" (int (P.table_apply P.table (nat 1)));
   Printf.printf "%d\n" (int (P.supply_first (P.io_supply (fun i () -> i)) ()));
   Printf.printf "%d\n" (int (P.source_first (P.io_source (fun i () -> i)) ()));
-  Printf.printf "%d\n" (int (P.use_writer P.writer ()));
-  Printf.printf "%d\n" (int (P.use_field P.writer.write ()))
+  Printf.printf "%d\n" (int (P.use_writer P.writer ()))
 END
   compile -c Purefns.lean
   link Purefns.cmx purefns_client.ml -o purefns.exe
   runs purefns.exe 0 \
     "a,b,c,d,a,b\n1\n2\n3\n11\n6\nb\n42\n3\n11,12\nfive 6\n7\n15\n2\n\
-a,b\nslot 2\n2\n5\n3\n42\n42\n"
+a,b\nslot 2\n2\n5\n3\n42\n"
   while IFS='|' read -r kind use; do
     { cat purefns_values.ml; echo "let _ = $use"; } > purefns_ill_typed.ml
     fails_with "$(error_text "$kind")" \
@@ -1721,7 +1721,7 @@ type|P.set_ref () (ok (P.fn_ref ())) counter
 type|P.gather_st st_counter P.names (nat 3)
 type|P.gather_supply (P.io_supply st_counter) P.names (nat 3)
 type|P.gather_source (P.io_source st_counter) P.names (nat 3)
-private|P.use_writer { P.write = (fun _ _ () -> ()) } ()
+field|P.use_writer { P.write = (fun _ _ () -> ()) } ()
 type|P.set_ref () (ok (P.mk_slot ())).P.cell counter
 type|P.resolve () (P.mk_pending ()).P.promise counter ()
 private|{ P.table with cells = P.set_at () P.table.cells (nat 0) counter }
@@ -8611,6 +8611,118 @@ val next : Lean_types.Nat.t -> unit -> Lean_types.Nat.t
 END
 }
 
+# OxCaml code runs an action of [IO], [BaseIO] or [EIO] with [()] for the
+# token of the state of [IO]. It has no token of another state of [ST]: pure
+# Lean code runs an action for such a state with a token of its own, and
+# relies on nothing else running it. The interface gave the token of every
+# state the type [unit] in a function that Lean code supplies. OxCaml code
+# then wrote a reference of the state [Unit] from an action of [IO], between
+# two reads of it by pure Lean code, which read outside an array. The token
+# of a state other than that of [IO] is now a [Lean_value.t], also where the
+# state is a type variable. OxCaml code uses a reference of [IO] through
+# Lean functions that are written for the state of [IO]. A structure whose
+# field takes such a token is abstract, and is one OxCaml type for a
+# function that is written for the state of [IO] and for one that is
+# polymorphic in the state.
+check_tokens_of_other_states() {
+  local kind use line
+  cat > Statetable.lean <<'END'
+def runUnit {α : Type} (act : ST Unit α) : α :=
+  (act (ST.Internal.Void.mk ())).val
+
+def fresh (n : Nat) : ST.Ref Unit Nat := runUnit (ST.mkRef n)
+
+def peek (r : ST.Ref Unit Nat) : Nat := runUnit r.get
+
+@[noinline] def pick (r : ST.Ref Unit Nat) (xs : Array String)
+    (h : peek r < xs.size) : String :=
+  xs[peek r]
+
+def lookup (r : ST.Ref Unit Nat) (xs : Array String) (tick : BaseIO Unit) :
+    BaseIO String := do
+  if h : peek r < xs.size then
+    tick
+    return pick r xs h
+  else return "none"
+
+def names : Array String := #["a", "b", "c", "d"]
+
+def bump {σ : Type} (r : ST.Ref σ Nat) : ST σ Unit := r.modify (· + 1)
+
+def three : ST Unit Nat := pure 3
+
+def newRef : BaseIO (IO.Ref Nat) := IO.mkRef 0
+
+def ioBump (r : IO.Ref Nat) : BaseIO Unit := bump r
+
+def ioGet (r : IO.Ref Nat) : BaseIO Nat := r.get
+
+structure Writer (σ : Type) where
+  write : ST.Ref σ Nat → Nat → ST σ Unit
+
+def writer : Writer IO.RealWorld := ⟨fun r n => r.set (n + 1)⟩
+
+def polyWriter {σ : Type} : Writer σ := ⟨fun r n => r.set n⟩
+
+def useWriter (w : Writer IO.RealWorld) : BaseIO Nat := do
+  let r ← IO.mkRef 0
+  w.write r 42
+  r.get
+
+def ioWrite (w : Writer IO.RealWorld) (r : IO.Ref Nat) : BaseIO Unit :=
+  w.write r 7
+END
+  cat > statetable_values.ml <<'END'
+module T = Statetable
+
+let nat = Lean_types.Nat.of_int
+
+let cell = T.fresh (nat 1)
+END
+  cat statetable_values.ml - > statetable_client.ml <<'END'
+
+let show n = print_endline (Lean_types.Nat.to_string n)
+
+let () =
+  Lean_program.start ();
+  print_endline (T.lookup cell T.names (fun () -> ()) ());
+  let r = T.new_ref () in
+  T.io_bump r ();
+  show (T.io_get r ());
+  show (T.use_writer T.writer ());
+  show (T.use_writer (T.poly_writer ()) ());
+  T.io_write (T.poly_writer ()) r ();
+  show (T.io_get r ())
+END
+  compile -c Statetable.lean
+  link Statetable.cmx statetable_client.ml -o statetable.exe
+  runs statetable.exe 0 'b\n1\n43\n42\n7\n'
+  while IFS='|' read -r kind use; do
+    { cat statetable_values.ml; echo "let _ = $use"; } \
+      > statetable_ill_typed.ml
+    fails_with "$(error_text "$kind")" \
+      "${ocamlopt[@]}" "${flags[@]}" -c statetable_ill_typed.ml
+  done <<'END'
+type|Init__System__ST.st_prim_ref_set () () cell (nat 9) ()
+type|T.bump () cell ()
+type|T.bump () (T.new_ref ()) ()
+type|T.three ()
+field|T.use_writer { T.write = (fun _ _ () -> ()) } ()
+END
+  while IFS= read -r line; do
+    if ! grep -q -x -F -e "$line" ../_lean/Statetable.mli; then
+      echo "  $check: ../_lean/Statetable.mli does not have the line: $line"
+      return 1
+    fi
+  done <<'END'
+type 's writer
+val three : Lean_value.unchecked -> Lean_types.Nat.t
+val writer : Lean_types.Real_world.t writer
+val poly_writer : unit -> 's writer
+val use_writer : Lean_types.Real_world.t writer -> unit -> Lean_types.Nat.t
+END
+}
+
 # The checks, in the order in which they run. Some use files that an earlier
 # check has left.
 checks=(
@@ -8662,6 +8774,7 @@ checks=(
   shared_mutable_values
   examination_order
   functions_of_the_token
+  tokens_of_other_states
 )
 
 # Runs the check NAME and reports how it ended. A failure sets [failed] to 1.

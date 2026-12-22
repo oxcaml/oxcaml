@@ -71,6 +71,18 @@ the inputs of the compiler. The last one stands alone.
     and does not return the result of an action for that state: it was an
     action for the interface, and a client's counter in its place made Lean
     code read outside an array.
+  - A client passes `()` for the token of the state of `IO` only. The
+    token of any other state of `ST`, also of a state that is a type
+    variable, is a `Lean_value.t`, so a client cannot run an action that
+    Lean code supplies for such a state. With `unit` for every token, a
+    client wrote a reference of the state `Unit` from an action of `IO`,
+    between two reads of it by pure Lean code, which then read outside an
+    array. A function that is polymorphic in the state, such as
+    `ST.Prim.Ref.set`, takes the token as a `Lean_value.unchecked` too, so
+    a client uses a reference of `IO` through Lean functions that are
+    written for `IO`. A type with a field that takes such a token is
+    abstract, and is one OxCaml type whether a function written for the
+    state of `IO` or one that is polymorphic in the state supplies it.
   - A declared type applied to a type of one of these two kinds is
     `Lean_value.t` as a whole, since the position of the argument does not
     show who supplies its values: a client reads and writes an
@@ -166,7 +178,11 @@ the inputs of the compiler. The last one stands alone.
   this list, as `unit`, and did make Lean code go wrong: a structure that
   contains an action of `IO` passed where pure Lean code runs an action of
   `ST` for the state `Unit`. `IO.RealWorld` is now
-  `Lean_types.Real_world.t`, a type that has no values.
+  `Lean_types.Real_world.t`, a type that has no values. That did not close
+  the class: a client still supplied the token of every state as `()`, and
+  a function of the token of `IO` that is not an action was an action for
+  the interface. Both made Lean code go wrong and are closed by the rules
+  on tokens above.
 - **Other ways in which a typed client makes a program go wrong.** A
   string that is not valid UTF-8 does not make a program hang or crash,
   but what Lean code computes from it is not specified (see "Strings that
@@ -179,7 +195,7 @@ the inputs of the compiler. The last one stands alone.
   let an exception escape is what protects a client.
 - **The rule is conservative on purpose.** It withholds types and values
   that are safe, so that a form that nobody has examined is not exported.
-  Three refinements would restore part of the interface, and each needs
+  Four refinements would restore part of the interface, and each needs
   an argument for its soundness. A type with a proof field could be
   private instead of abstract, so that a client reads its fields. OxCaml
   infers the variance of a private type from the fields that it sees, and
@@ -188,7 +204,12 @@ the inputs of the compiler. The last one stands alone.
   an interface distinguishes that position from the one where a client
   supplies the value. A declaration could be
   exported where its proof parameters are known not to matter to the
-  compiled code.
+  compiled code. The token of a state could have a type of its own that
+  has the state as an argument, of which a client has one value, for the
+  state of `IO`. A client could then call a function that is polymorphic
+  in the state, such as `ST.Prim.Ref.set`, for a reference of `IO`, and
+  for no other state. This needs a type of the runtime, and no Lean
+  function may return such a token to a client.
 - **Related, fixed.** Declarations marked `unsafe` are no longer
   exported, except a program's `main`. A type variable no longer survives
   where the translation drops or loses the part of a type that relates it

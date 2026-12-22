@@ -143,7 +143,7 @@ Each Lean module has a generated interface, which is written to
 | `IO α` | `unit -> ('a, io_error) result` |
 | a function `α → β` | `'a -> 'b` where Lean code supplies it, `('a -> 'b) Lean_value.unchecked_pure` where OxCaml code supplies it (see "Values that OxCaml code supplies" below) |
 | `Fin n`, `Vector α n`, `{ x // p x }`, `Std.HashMap α β` | `Lean_value.t` where Lean code supplies the value, `Lean_value.unchecked` where OxCaml code supplies it (see "What OxCaml code may build" and "Values that OxCaml code supplies" below) |
-| `IO.Ref α` | `(Lean_types.Real_world.t, 'a) Init__System__ST.st_ref`: the first argument is the state of `IO`, a type that has no values |
+| `IO.Ref α` | `(Lean_types.Real_world.t, 'a) Init__System__ST.st_ref`: the first argument is the state of `IO`, a type that has no values. OxCaml code reads and writes the reference through Lean functions written for `IO` (see "Values that OxCaml code supplies" below) |
 | a type OxCaml cannot express | an abstract type or `Lean_value.t` |
 
 **Fields.** A type that has a field that is a proof or a type is abstract
@@ -414,6 +414,27 @@ conversion of `Lean_value`, which states that the property holds.
   token of the state of `IO` and does not return the result of an action
   for that state, such as `ST.Internal.Void IO.RealWorld → Nat`, is a pure
   function as well: Lean code may call it twice with one token.
+
+  OxCaml code passes `()` for the token of the state of `IO`, and has the
+  token of no other state. The token of another state is a `Lean_value.t`,
+  also where the state is a type variable: an `ST Unit Nat` that OxCaml
+  code supplies is a
+  `(Lean_value.t -> Lean_types.Nat.t) Lean_value.unchecked_pure`, and one
+  that Lean code supplies is
+  `Lean_value.unchecked -> Lean_types.Nat.t`, which OxCaml code cannot
+  call with `()`. Pure Lean code that runs an action for a state such as
+  `Unit` relies on nothing else running it. A Lean function that is
+  polymorphic in the state takes the token in the same way:
+  `ST.Prim.Ref.set`, of type `ST.Ref σ α → α → ST σ Unit`, ends in
+  `('s, 'a) st_ref -> 'a -> Lean_value.unchecked -> unit`. OxCaml code
+  therefore uses a reference of `IO` through Lean functions that are
+  written for `IO`. `IO.mkRef` is one, and the Lean module exports the
+  others that its client needs, such as
+  `def get (r : IO.Ref Nat) : BaseIO Nat := r.get`. A type with a field
+  that takes such a token is abstract. With
+  `structure Writer (σ : Type) where write : ST.Ref σ Nat → Nat → ST σ Unit`,
+  a `Writer IO.RealWorld` is a `Lean_types.Real_world.t writer`, which
+  OxCaml code obtains from Lean code and passes back.
 
 To pass a list of such values, OxCaml code converts each of them:
 `List.map Lean_value.unchecked l`. It converts the elements of an array
