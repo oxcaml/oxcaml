@@ -6128,7 +6128,10 @@ and is_nonexpansive_prim_gen ~pure (prim : Primitive.description) args =
   | ("%raise" | "%reraise" | "%raise_notrace") ->
     via_first_non_elided ()
   | ("%identity" | "%obj_magic")
-    when not (Language_extension.erasable_extensions_only ()) ->
+    (* Upstream OCaml does not treat these as nonexpansive, so neither does
+       the value restriction when only erasable extensions are allowed. Purity
+       does not affect upstream compatibility. *)
+    when pure || not (Language_extension.erasable_extensions_only ()) ->
     via_first_non_elided ()
   | _ -> false
 
