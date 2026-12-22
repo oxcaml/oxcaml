@@ -389,6 +389,9 @@ is `lean/tools/LcnfExport`.
 - **The Lean directory** (`-lean-dir`) has no lock, and does not record
   the options of the units of Lean's libraries (see "The Lean directory is
   a cache for interactive use" in `LEAN-USER-GUIDE.md`).
+  - Two commands that run in it at the same time can both succeed and
+    leave a unit that has code of two compilations of a module. A later
+    link accepts it.
   - Without the record `U.lean-user`, the driver takes a user module for
     one of Lean's libraries. A compilation of an importer can then compile
     the unit again, into `lean_lib.cmxa`, and a later link without `U.cmx`

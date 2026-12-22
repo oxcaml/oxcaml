@@ -194,7 +194,7 @@ file starts with `module`. The command fails otherwise. It also fails:
 - if Lean writes only some of those four files, as it does where its
   option `compiler.postponeCompile` is true at the end of a file that
   starts with `module`. The command removes the files that Lean wrote for
-  the module;
+  the module, as it does whenever Lean fails;
 - if an output would be in `L`, or the path given with `-o` has a `..`
   component;
 - if the source is a symbolic link to a file that is not below the Lean
@@ -230,14 +230,15 @@ reads these files, and the rule must depend on all of them:
 | `U.lean-deps`, `U.lcnf` | the driver | `U.lean-deps` or `u.lean-deps`, `U.lcnf` or `u.lcnf` |
 | `U.cmi`, `U.cmx` | OxCaml | `U.cmi` or `u.cmi`, `U.cmx` or `u.cmx` |
 
-The command does not read `U.mli`, `U.lean-user` or `U.o` of such a
-module. The files read for a module must be those that one compilation of
-the module wrote, and each of these modules must have been compiled
-against the compilations of the others that the command reads. The driver
-compares the files with the digests of `U.lean-deps`, and rejects a
-`U.lean-deps` file that an earlier version of the compiler wrote. It does
-not check the units of `L`. A link applies the same rule to the `.cmx`
-files that it is given (see "Linking").
+The command does not read `U.mli` or `U.o` of such a module, and tests
+only whether `U.lean-user` exists (see "With directories"). The files
+read for a module must be those that one compilation of the module wrote,
+and each of these modules must have been compiled against the
+compilations of the others that the command reads. The driver compares
+the files with the digests of `U.lean-deps`, and rejects a `U.lean-deps`
+file that an earlier version of the compiler wrote. It does not check the
+units of `L`. A link applies the same rule to the `.cmx` files that it is
+given (see "Linking").
 
 ### With directories
 
@@ -257,6 +258,15 @@ in which `L` and `O` come after the directories of `-I`.
   `U.lcnf` and `u.lcnf`, of a unit that the compilation needs. OxCaml
   uses the first `.cmi` or `.cmx` file that it finds.
 - The name of a searched directory must not contain a colon.
+- No searched directory other than `L` may have a directory or an
+  `.olean` file named after a first component of the Lean toolchain (see
+  "Module names" in the guide), and no manifest may list the `.olean`
+  file of a module with such a name: Lean would take the modules of its
+  toolchain from there.
+- The command fails if a directory that Lean searches before the one in
+  which it finds a module has the record `U.lean-user` or `u.lean-user`
+  of the unit of that module, as after a failed compilation of the module
+  into that directory. Compile the module again, or remove the record.
 - The driver sets `LEAN_PATH` to these directories. A Lean package that
   is installed elsewhere can therefore be neither imported nor put in a
   library.

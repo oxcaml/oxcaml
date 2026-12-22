@@ -783,6 +783,8 @@ time: a build that runs commands in parallel uses `-lean-library`. Remove
 the directory, or name another with `-lean-dir`:
 
 - after an interrupted command, which can leave it inconsistent;
+- after two commands have run in it at the same time, even if both
+  succeeded;
 - if the record `.lean-user` of a user module has been lost. The driver
   then takes the module for one of Lean's libraries, and a later link can
   use the code of an earlier compilation of it;
@@ -803,7 +805,9 @@ importers, and the `.cmi` and `.cmx` files of its unit need not change
 when that code changes. A compilation or a link that finds another
 compilation of an imported user module than the one that a record names,
 an unfinished one, or a file that its compilation did not write, fails
-with an error that names the module to compile again.
+with an error that names the module to compile again. After a compilation
+of a module in which Lean fails, Lean rejects each module that imports it
+(`unknown module prefix`) until it is compiled again.
 
 Where the code of a module names the unit of an imported user module,
 OxCaml must find the `.cmx` file that the last compilation of that module
