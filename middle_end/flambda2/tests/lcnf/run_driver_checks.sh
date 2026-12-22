@@ -7002,6 +7002,8 @@ END
 # a type variable or is computed from a value, so that their representations
 # cannot be compared. An index of an inductive type that is a value is
 # compared as a whole, so two different indices cannot be compared either.
+# Neither can two applications of a type that is a field of an opaque
+# record, to different arguments.
 # A cast by a proof between two types that cannot be compared is rejected
 # if both types are closed.
 # Lean generates such a cast in the implementation of
@@ -7036,6 +7038,11 @@ structure Entry (mode : Bool) where
 inductive HList : List Type → Type 1 where
   | nil : HList []
   | cons {α : Type} {αs : List Type} : α → HList αs → HList (α :: αs)
+structure Store where
+  Cell : Type → Type
+  put : {α : Type} → α → Cell α
+  get : {α : Type} → Cell α → α
+opaque store : Store := { Cell := id, put := id, get := id }
 axiom sameLists : HList [Shape] = HList [Paint]
 axiom paintIsShape : Paint = Shape
 @[implemented_by unsafeCast]
@@ -7114,6 +7121,7 @@ unsafe def g {α β : Type} (a : α) : β := reinterpret a
 unsafe def g (f : (b : Bool) → Pick b) : (b : Bool) → Pick !b := unsafeCast f
 unsafe def g (x : HList [Shape]) : HList [Paint] := unsafeCast x
 def g (x : HList [Shape]) : HList [Paint] := cast sameLists x
+unsafe def g (x : store.Cell Shape) : store.Cell Paint := unsafeCast x
 END
   cat castprelude - > Castforged.lean <<'END'
 inductive Shape._impl where

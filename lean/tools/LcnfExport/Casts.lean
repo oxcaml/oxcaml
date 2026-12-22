@@ -133,15 +133,20 @@ partial def whnfEta (type : Expr) : MetaM Expr := do
   let type' := type.eta
   if type' != type then whnfEta type' else return type
 
-/-- The constant that makes a type in weak head normal form opaque, with
-its arguments, if Lean code cannot inspect the values of the type. The type
-is declared with `opaque` or `axiom`, or is a component of such a constant
-(as `Dynamic`, which is a component of `DynamicPointed`), or is one of the
-two types that Lean declares as placeholders for any boxed value. -/
+/-- The name and the arguments of the opaque type that a type in weak head
+normal form is, if Lean code cannot inspect the values of the type. The
+type is declared with `opaque` or `axiom`, or is a component of such a
+constant (as `Dynamic`, which is a component of `DynamicPointed`), or is one
+of the two types that Lean declares as placeholders for any boxed value.
+The name of a component is the name of the constant followed by the
+structure and the index of each projection. The arguments are those of the
+constant, then those of each projection. -/
 partial def opaque? (env : Environment) (type : Expr) :
     Option (Name × Array Expr) :=
   match type.getAppFn with
-  | .proj _ _ struct => opaque? env struct
+  | .proj record index value => do
+    let (name, args) ← opaque? env value
+    return ((name ++ record).num index, args ++ type.getAppArgs)
   | .const n _ =>
     if n == ``NonScalar || n == ``PNonScalar then some (n, #[])
     else if env.find? n matches some (.opaqueInfo _) | some (.axiomInfo _)
