@@ -583,20 +583,27 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
      with -lean-module. Without that option, an existing file of this kind is
      not touched. It may belong to the user, or have been left by a
      compilation of the file when the file was under [module], in which case
-     an importing module would read it. *)
+     an importing module would read it. A symbolic link is such a file, also
+     where its target does not exist: Lean would replace the link, and the
+     target can come to exist while the command runs. *)
   let olean = module_path ^ Lean_paths.ext_olean in
   let module_files =
     List.map (( ^ ) module_path) Lean_paths.module_extensions
   in
+  (* [Sys.file_exists] follows links. *)
+  let is_present path =
+    Sys.file_exists path || Option.is_some (readlink path)
+  in
   (if not !Oxcaml_flags.Lean.module_system then
-     match List.filter Sys.file_exists module_files with
+     match List.filter is_present module_files with
      | [] -> ()
      | there -> raise (Error (Module_files_exist { file; files = there })));
   (* Existing outputs are removed before anything is written, so that each
      output is a new file. Nothing is written through an existing name, which
-     could for example be a hard link to a file of the library. *)
+     could for example be a hard link to a file of the library, or a link to
+     a file that does not exist yet. *)
   List.iter
-    (fun file -> if Sys.file_exists file then Sys.remove file)
+    (fun file -> if is_present file then Sys.remove file)
     (unit_outputs
     @ (olean :: (if !Oxcaml_flags.Lean.module_system then module_files else []))
     );
