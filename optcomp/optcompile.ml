@@ -85,27 +85,23 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
     tlambda
     |> Profile.(record generate) (fun (program : Lambda.program) ->
         Builtin_attributes.warn_unused ();
-        let tlambda =
-          print_if i.ppf_dump Clflags.dump_tlambda Printlambda.lambda
-            program.code
+        let program =
+          print_if i.ppf_dump Clflags.dump_rawlambda Printlambda.program program
         in
         if Clflags.(should_stop_after Compiler_pass.Transl)
         then ()
         else
-          tlambda |> Slambda.eval ~cu_static_data:Compilenv.get_static_data
+          program |> Compiler_hooks.execute_and_pipe Compiler_hooks.Raw_lambda
+          |> fun program ->
+          Simplif.simplify_lambda program.Lambda.code
+            ~restrict_to_upstream_dwarf:!Clflags.restrict_to_upstream_dwarf
+            ~gdwarf_may_alter_codegen:!Dwarf_flags.gdwarf_may_alter_codegen
+          |> print_if i.ppf_dump Clflags.dump_tlambda Printlambda.lambda
+          |> Slambda.eval ~cu_static_data:Compilenv.get_static_data
           |> fun (static_data, lambda) ->
           { program with Lambda.code = lambda }
           |> print_if i.ppf_dump Clflags.dump_debug_uid_tables (fun ppf _ ->
               Type_shape.print_debug_uid_tables ppf)
-          |> print_if i.ppf_dump Clflags.dump_rawlambda Printlambda.program
-          |> Compiler_hooks.execute_and_pipe Compiler_hooks.Raw_lambda
-          |> fun program ->
-          let code =
-            Simplif.simplify_lambda program.Lambda.code
-              ~restrict_to_upstream_dwarf:!Clflags.restrict_to_upstream_dwarf
-              ~gdwarf_may_alter_codegen:!Dwarf_flags.gdwarf_may_alter_codegen
-          in
-          { program with Lambda.code }
           |> print_if i.ppf_dump Clflags.dump_lambda Printlambda.program
           |> Compiler_hooks.execute_and_pipe Compiler_hooks.Lambda
           |> fun (program : Lambda.program) ->
