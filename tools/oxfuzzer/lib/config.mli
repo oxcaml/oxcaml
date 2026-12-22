@@ -90,6 +90,12 @@ val max_array_copy_count : int
 
 val max_stack_data_count : int
 
+val max_specific_case_count : int
+
+val max_pattern_depth : int
+
+val max_record_pattern_fields : int
+
 val max_probability : int
 
 (* Probabilities out of [max_probability]. *)
@@ -179,6 +185,18 @@ val local_argument_probability : int
 
 val local_field_probability : int
 
+val merged_case_probability : int
+
+val pattern_leaf_probability : int
+
+val or_pattern_probability : int
+
+val guard_probability : int
+
+val exception_case_probability : int
+
+val general_match_probability : int
+
 type assertion_mode =
   | Disabled
   | Unreachable_only
@@ -229,7 +247,8 @@ module Swarm : sig
       polymorphic_comparisons : bool;
       array_operations : bool;
       unboxed_product_arrays : bool;
-      stack_data : bool
+      stack_data : bool;
+      patterns : bool
     }
 
   val create : Random.State.t -> t

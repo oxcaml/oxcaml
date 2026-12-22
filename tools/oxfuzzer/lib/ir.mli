@@ -368,9 +368,11 @@ module Expr : sig
           args : t list
         }
     | Match of
-        { sum : Sum.t;
+        { ty : Ty.t;
           scrutinee : t;
-          cases : case list
+          cases : case list;
+              (** Tried in order. They must match all the values of [ty]. *)
+          exception_cases : t Handler.t list
         }
     | Opaque of t
     | Un_op of
@@ -520,10 +522,20 @@ module Expr : sig
     }
 
   and case =
-    { constructor : Ty.constructor;
-      bindings : Binding.t list;
+    { pattern : pattern;
+      guard : t option;
       body : t
     }
+
+  and pattern =
+    | P_any
+    | P_var of Name.t
+    | P_literal of t  (** An integer, boolean or string constant. *)
+    | P_construct of Sum.t * Ty.constructor * pattern list
+    | P_tuple of pattern list  (** For an unboxed tuple. *)
+    | P_record of Ty.record * (Ty.field * pattern) list
+        (** For some fields of a record, of which there is at least one. *)
+    | P_or of pattern * pattern  (** Neither pattern binds variables. *)
 
   and place =
     | Variable of Name.t

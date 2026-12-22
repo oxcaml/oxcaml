@@ -2319,13 +2319,20 @@ and gen_local_use (st : State.t) (env : Env.t) (local : Binding.t) ty =
           st.matches_remaining <- st.matches_remaining - 1;
           let sum = Sum.Variant variant in
           (* The arguments of the constructors are local too. *)
-          let scrutinee = Expr.Read (Place.Variable local.name) in
-          gen_match_cases st env sum scrutinee
-            ~extend:(fun env (binding : Binding.t) ->
-              if crosses_locality binding.ty
-              then Env.extend env binding
-              else Env.extend_locals env binding)
-            ~branch:(fun env _ -> gen_value st env ty))
+          let cases =
+            gen_match_cases st env sum ~merge:false
+              ~extend:(fun env (binding : Binding.t) ->
+                if crosses_locality binding.ty
+                then Env.extend env binding
+                else Env.extend_locals env binding)
+              ~branch:(fun env _ -> gen_value st env ty)
+          in
+          Expr.Match
+            { ty = local.ty;
+              scrutinee = Expr.Read (Place.Variable local.name);
+              cases;
+              exception_cases = []
+            })
     | _ -> Gen.unavailable
   in
   Gen.weighted st.random_state
@@ -2596,84 +2603,328 @@ and gen_sum (st : State.t) env sum =
          1, gen_fun_call st env ty;
          1, gen_closure_call st env ty ])
 
-and gen_match_expr st env sum scrutinee ~branch =
-  gen_match_cases st env sum scrutinee ~extend:Env.extend ~branch
-
-(* [extend] adds the variable of an argument of a constructor to the environment
-   of its branch. *)
-and gen_match_cases st env sum scrutinee ~extend ~branch =
-  let cases =
-    List.map
-      (fun (constructor : Ty.constructor) ->
-        let bindings =
-          List.map
-            (fun ty ->
-              { Binding.name = State.fresh st; ty; is_mutable = false })
-            constructor.args
-        in
-        let branch_env = List.fold_left extend env bindings in
-        { Expr.constructor; bindings; body = branch branch_env constructor })
-      (Sum.constructors sum)
+(* Cases for the constructors of [sum], which together match all its values.
+   [extend] adds the variable of an argument of a constructor to the environment
+   of its branch, and [branch] generates the body of the case of some
+   constructors. With [merge], some constructors can share a case, which comes
+   last and ignores their arguments. *)
+and gen_match_cases (st : State.t) env sum ~merge ~extend ~branch =
+  let constructors = Sum.constructors sum in
+  let merged =
+    if
+      merge && st.swarm.patterns
+      && with_probability st ~probability:Config.merged_case_probability
+    then
+      match
+        List.filter (fun _ -> Random.State.bool st.random_state) constructors
+      with
+      | _ :: _ :: _ as merged -> merged
+      | [_] | [] -> []
+    else []
   in
-  Expr.Match { sum; scrutinee; cases }
+  let is_merged (constructor : Ty.constructor) =
+    List.exists
+      (fun (merged : Ty.constructor) ->
+        Int.equal merged.constructor_index constructor.constructor_index)
+      merged
+  in
+  let cases =
+    List.filter_map
+      (fun (constructor : Ty.constructor) ->
+        if is_merged constructor
+        then None
+        else
+          let bindings =
+            List.map
+              (fun ty ->
+                { Binding.name = State.fresh st; ty; is_mutable = false })
+              constructor.args
+          in
+          let pattern =
+            Expr.P_construct
+              ( sum,
+                constructor,
+                List.map
+                  (fun (binding : Binding.t) -> Expr.P_var binding.name)
+                  bindings )
+          in
+          let branch_env = List.fold_left extend env bindings in
+          Some
+            { Expr.pattern;
+              guard = None;
+              body = branch branch_env [constructor]
+            })
+      constructors
+  in
+  match merged with
+  | [] -> cases
+  | first :: rest ->
+    let pattern (constructor : Ty.constructor) =
+      Expr.P_construct
+        (sum, constructor, List.map (fun _ -> Expr.P_any) constructor.args)
+    in
+    let pattern =
+      if Random.State.bool st.random_state
+      then Expr.P_any
+      else
+        List.fold_left
+          (fun left constructor -> Expr.P_or (left, pattern constructor))
+          (pattern first) rest
+    in
+    cases @ [{ Expr.pattern; guard = None; body = branch env merged }]
+
+and gen_pattern (st : State.t) (ty : Ty.t) ~depth ~bind =
+  let leaf () =
+    if bind && Random.State.bool st.random_state
+    then
+      let binding = { Binding.name = State.fresh st; ty; is_mutable = false } in
+      Expr.P_var binding.name, [binding]
+    else Expr.P_any, []
+  in
+  let literal () =
+    match Gen.run_exn (gen_scalar_const st ty) with
+    | Expr.Opaque expr | expr -> Expr.P_literal expr
+  in
+  let literals () =
+    let pattern = literal () in
+    if with_probability st ~probability:Config.or_pattern_probability
+    then Expr.P_or (pattern, literal ()), []
+    else pattern, []
+  in
+  let gen_patterns types =
+    let patterns =
+      List.map (fun ty -> gen_pattern st ty ~depth:(depth - 1) ~bind) types
+    in
+    List.map fst patterns, List.concat_map snd patterns
+  in
+  let construct sum =
+    let gen_constructor () : Ty.constructor =
+      random_element st (Sum.constructors sum)
+    in
+    if with_probability st ~probability:Config.or_pattern_probability
+    then
+      (* The alternatives ignore the arguments, as or-patterns over unboxed
+         records are compiled wrongly
+         (https://github.com/oxcaml/oxcaml/issues/8118). *)
+      let gen_alternative () =
+        let constructor = gen_constructor () in
+        Expr.P_construct
+          (sum, constructor, List.map (fun _ -> Expr.P_any) constructor.args)
+      in
+      let left = gen_alternative () in
+      let right = gen_alternative () in
+      Expr.P_or (left, right), []
+    else
+      let constructor = gen_constructor () in
+      let args, bindings = gen_patterns constructor.args in
+      Expr.P_construct (sum, constructor, args), bindings
+  in
+  if
+    depth = 0
+    || with_probability st ~probability:Config.pattern_leaf_probability
+  then leaf ()
+  else
+    match ty with
+    | Number { base = Int | Nativeint | Int64 | Int32; unboxed = false }
+    | Bool | String ->
+      literals ()
+    | Unboxed_tuple components ->
+      let patterns, bindings = gen_patterns components in
+      Expr.P_tuple patterns, bindings
+    | Record record ->
+      let count =
+        random_int_in_range st ~min:1 ~max:Config.max_record_pattern_fields
+      in
+      let fields =
+        List.filter_map
+          (fun (field : Ty.field) ->
+            if
+              Random.State.int st.random_state (List.length record.fields)
+              < count
+            then Some field
+            else None)
+          record.fields
+      in
+      let fields =
+        if List.is_empty fields
+        then [random_element st record.fields]
+        else fields
+      in
+      let patterns, bindings =
+        gen_patterns (List.map (fun (field : Ty.field) -> field.ty) fields)
+      in
+      Expr.P_record (record, List.combine fields patterns), bindings
+    | Variant variant -> construct (Sum.Variant variant)
+    | Or_null payload -> construct (Sum.Or_null payload)
+    | Number _ | Array _ | Arrow _ | Unit_u -> leaf ()
+
+(* A condition without calls, so that it does not write to what is being
+   matched. *)
+and gen_guard (st : State.t) (env : Env.t) =
+  let variables =
+    List.filter_map
+      (fun (binding : Binding.t) ->
+        match binding.ty with
+        | Number nty -> Some (binding.name, nty)
+        | _ -> None)
+      env.bindings
+  in
+  match variables with
+  | [] -> Gen.run_exn (gen_scalar_const st Ty.Bool)
+  | _ :: _ ->
+    let nty = random_number_ty st in
+    let gen_operand () =
+      gen_simple_number st variables nty
+        ~depth:Config.max_simple_expression_depth
+    in
+    let lhs = gen_operand () in
+    let rhs = gen_operand () in
+    Expr.Bin_op
+      { ty = Ty.Number nty;
+        op = random_element st Bin_op.[Eq; Ne; Lt; Le; Gt; Ge];
+        lhs;
+        rhs
+      }
+
+(* Cases for some values of [ty], which come before the cases that match all the
+   values. *)
+and gen_specific_cases (st : State.t) env ty ~min ~gen_body =
+  if not st.swarm.patterns
+  then []
+  else
+    List.init (random_int_in_range st ~min ~max:Config.max_specific_case_count)
+      (fun _ ->
+        let pattern, bindings =
+          gen_pattern st ty ~depth:Config.max_pattern_depth ~bind:true
+        in
+        let env = List.fold_left Env.extend env bindings in
+        let guard =
+          if with_probability st ~probability:Config.guard_probability
+          then Some (gen_guard st env)
+          else None
+        in
+        { Expr.pattern; guard; body = gen_body env })
+
+and gen_general_match (st : State.t) env result_ty =
+  let ty = gen_type ~arrows:false st in
+  let scrutinee =
+    maybe_opaque st ~enabled:true
+      ~probability:Config.opaque_initializer_probability (gen_value st env ty)
+  in
+  let gen_body env = gen_value st env result_ty in
+  let cases = gen_specific_cases st env ty ~min:1 ~gen_body in
+  let default = { Expr.pattern = P_any; guard = None; body = gen_body env } in
+  Expr.Match { ty; scrutinee; cases = cases @ [default]; exception_cases = [] }
 
 and gen_match (st : State.t) env result_ty =
+  let can_match_sum =
+    st.swarm.or_null || not (List.is_empty st.variant_types)
+  in
   Gen.when_
     (st.swarm.matches && st.matches_remaining > 0
-    && (st.swarm.or_null || not (List.is_empty st.variant_types)))
+    && (can_match_sum || st.swarm.patterns))
     (fun () ->
       (* A global budget bounds the extra branching added to expression
          generation. *)
       st.matches_remaining <- st.matches_remaining - 1;
-      let sum = gen_sum_type st in
-      let nested =
-        st.matches_remaining > 0
-        && with_probability st ~probability:Config.match_in_match_probability
+      if
+        st.swarm.patterns
+        && ((not can_match_sum)
+           || with_probability st ~probability:Config.general_match_probability
+           )
+      then gen_general_match st env result_ty
+      else gen_sum_match st env result_ty)
+
+and gen_sum_match (st : State.t) env result_ty =
+  let sum = gen_sum_type st in
+  let scrutinee_env, exception_cases =
+    if
+      st.swarm.patterns && can_gen_try st
+      && with_probability st ~probability:Config.exception_case_probability
+    then (
+      st.tries_remaining <- st.tries_remaining - 1;
+      let gen_body env =
+        Gen.run_exn
+          (Gen.weighted st.random_state
+             [ 4, Gen.create (fun () -> gen_value st env result_ty);
+               1, gen_raise_expr st env result_ty ])
       in
-      let scrutinee, reachable_constructors =
-        if nested
-        then (
-          st.matches_remaining <- st.matches_remaining - 1;
-          let input_sum = gen_sum_type st in
-          let constructors = Sum.constructors sum in
-          let count = List.length constructors in
-          let offset = Random.State.int st.random_state count in
-          let output_constructor (input_constructor : Ty.constructor) =
-            List.nth constructors
-              ((input_constructor.constructor_index + offset) mod count)
-          in
-          let reachable_constructors =
-            List.map output_constructor (Sum.constructors input_sum)
-          in
-          let input =
-            Expr.Opaque
-              (maybe_assert st ~f:(fun () -> gen_sum st env input_sum))
-          in
-          (* Hide the input tag, but preserve the produced tags so that the
-             outer match can be specialized at the producer's branch exits. *)
-          let scrutinee =
-            gen_match_expr st env input_sum input
-              ~branch:(fun env constructor ->
-                gen_constructor st env sum (output_constructor constructor))
-          in
-          scrutinee, reachable_constructors)
-        else
-          ( Expr.Opaque (maybe_assert st ~f:(fun () -> gen_sum st env sum)),
-            Sum.constructors sum )
+      gen_handlers st env ~gen_body ~can_reraise:(is_value result_ty))
+    else env, []
+  in
+  let nested =
+    st.matches_remaining > 0
+    && with_probability st ~probability:Config.match_in_match_probability
+  in
+  let scrutinee, reachable_constructors =
+    if nested
+    then (
+      st.matches_remaining <- st.matches_remaining - 1;
+      let input_sum = gen_sum_type st in
+      let constructors = Sum.constructors sum in
+      let count = List.length constructors in
+      let offset = Random.State.int st.random_state count in
+      let output_constructor (input_constructor : Ty.constructor) =
+        List.nth constructors
+          ((input_constructor.constructor_index + offset) mod count)
       in
-      gen_match_expr st env sum scrutinee
-        ~branch:(fun env (constructor : Ty.constructor) ->
-          let reachable =
-            List.exists
-              (fun (reachable : Ty.constructor) ->
-                Int.equal reachable.constructor_index
-                  constructor.constructor_index)
-              reachable_constructors
-          in
-          match st.swarm.assertions, reachable with
-          | (Unreachable_only | May_raise), false -> Expr.Assert_false
-          | Disabled, _ | (Unreachable_only | May_raise), true ->
-            gen_value st env result_ty))
+      let reachable_constructors =
+        List.map output_constructor (Sum.constructors input_sum)
+      in
+      let input =
+        Expr.Opaque
+          (maybe_assert st ~f:(fun () -> gen_sum st scrutinee_env input_sum))
+      in
+      (* Hide the input tag, but preserve the produced tags so that the outer
+         match can be specialized at the producer's branch exits. *)
+      let cases =
+        gen_match_cases st scrutinee_env input_sum ~merge:false
+          ~extend:Env.extend ~branch:(fun env constructors ->
+            gen_constructor st env sum
+              (output_constructor (List.hd constructors)))
+      in
+      let scrutinee =
+        Expr.Match
+          { ty = Sum.ty input_sum;
+            scrutinee = input;
+            cases;
+            exception_cases = []
+          }
+      in
+      scrutinee, reachable_constructors)
+    else
+      ( Expr.Opaque (maybe_assert st ~f:(fun () -> gen_sum st scrutinee_env sum)),
+        Sum.constructors sum )
+  in
+  let specific_cases =
+    gen_specific_cases st env (Sum.ty sum) ~min:0 ~gen_body:(fun env ->
+        gen_value st env result_ty)
+  in
+  let cases =
+    gen_match_cases st env sum ~merge:true ~extend:Env.extend
+      ~branch:(fun env constructors ->
+        (* A case is reachable if one of its constructors is. *)
+        let reachable =
+          List.exists
+            (fun (constructor : Ty.constructor) ->
+              List.exists
+                (fun (reachable : Ty.constructor) ->
+                  Int.equal reachable.constructor_index
+                    constructor.constructor_index)
+                reachable_constructors)
+            constructors
+        in
+        match st.swarm.assertions, reachable with
+        | (Unreachable_only | May_raise), false -> Expr.Assert_false
+        | Disabled, _ | (Unreachable_only | May_raise), true ->
+          gen_value st env result_ty)
+  in
+  Expr.Match
+    { ty = Sum.ty sum;
+      scrutinee;
+      cases = specific_cases @ cases;
+      exception_cases
+    }
 
 and gen_decl (st : State.t) env =
   let binding =
