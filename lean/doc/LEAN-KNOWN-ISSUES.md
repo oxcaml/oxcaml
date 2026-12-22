@@ -429,6 +429,10 @@ is `lean/tools/LcnfExport`.
   same process compiled before**, as for OxCaml files. The driver
   therefore compiles again the units that depend on a unit of the Lean
   directory that it compiles again.
+- **A copy of a `.cmi` file of the Lean directory, in an `-I` directory
+  or the current directory,** is found first. It is stale once the driver
+  compiles the unit again: commands then fail ("inconsistent assumptions
+  over interface") until the Lean directory is removed.
 - **A link of a program reads each `.cmx` file of its command line once
   more than the linker does**, and twice more if it finds a unit compiled
   from Lean.

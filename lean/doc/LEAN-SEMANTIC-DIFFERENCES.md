@@ -408,11 +408,12 @@ The result of each of these is undefined, as with
   name, so the code of one declaration could run in place of another.
   `-lean-allow-unsafe-casts` does not accept such a name.
 - **A name with two declarations.** A module is rejected where a name
-  that it declares or uses has two declarations, in the module or among
-  the modules loaded with it, and where an `@[extern]` function is a
-  Lean function exported with `@[export]` whose Lean name another module
-  has for another declaration. Lean builds such a program where the two
-  declarations have different C names.
+  that it declares or uses has two compiled declarations, whatever their
+  code, in the module or among the modules loaded with it, and where an
+  `@[extern]` function is a Lean function exported with `@[export]` whose
+  Lean name another module has for another declaration. Lean builds such
+  a program where the two declarations have different C names. Two
+  modules can each prove a theorem of one name.
 - **Erased values.** In a generated interface, the token of the state of
   `IO` has the type `Lean_value.token`, as a parameter and as the result
   of a function. A parameter that is a type or a family of types has the
