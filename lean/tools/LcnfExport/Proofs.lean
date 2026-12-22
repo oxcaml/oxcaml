@@ -379,10 +379,11 @@ def proofError (modName root : Name) (unproved : Unproved) : CoreM α := do
   let info? := env.find? root
   let rootModule? :=
     (env.getModuleIdxFor? root).map (env.header.moduleNames[·]!)
-  -- A theorem is a start only because of the form of its statement.
+  -- A declaration with the statement of a csimp theorem has no code, and
+  -- is a start because of the form of its statement.
   let (why, subject) :=
-    match info?.bind (csimpSides? ·.type), info? with
-    | some (f, g), some (.thmInfo _) | some (f, g), some (.axiomInfo _) =>
+    match info?.bind (csimpSides? ·.type) with
+    | some (f, g) =>
       let place :=
         match rootModule? with
         | some m => if m == modName then m!"" else m!" of the module {m}"
@@ -392,7 +393,7 @@ def proofError (modName root : Name) (unproved : Unproved) : CoreM α := do
         replaces the first by the second in compiled code, and the \
         compiled file of a module does not record that attribute where it \
         is local. The declaration is therefore examined, and ", "it")
-    | _, _ => (m!"", "the declaration")
+    | none => (m!"", "the declaration")
   inDecl modName root <| throwError "{why}{unproved.inWords root subject} \
     Otherwise pass {allowCastsOption} to ocamlopt, which does not check \
     the module: the behaviour of the program is then undefined where it \

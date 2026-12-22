@@ -397,6 +397,21 @@ examined with or without the attribute.
   >   proofcsimplocal.log
   The declaration is therefore examined, and it uses `sorry`
 
+Lean accepts the attribute on a definition with such a statement, as on a
+theorem. The definition is examined although nothing uses it, and the
+message gives the same reason.
+
+  $ cat > Proofcsimpdef.lean <<'END'
+  > def slow (n : Nat) : Nat := n + 0
+  > def quick (n : Nat) : Nat := n
+  > def slow_eq_quick : @slow = @quick := sorry
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Proofcsimpdef.lean > proofcsimpdef.log 2>&1
+  [2]
+  $ grep -o -F 'The declaration is therefore examined, and it uses `sorry`' \
+  >   proofcsimpdef.log
+  The declaration is therefore examined, and it uses `sorry`
+
 A csimp theorem replaces a constant in the code of every module that
 imports its module, also where the code names the constant only after
 Lean's compiler has replaced a function of Lean's libraries by its value.
