@@ -345,9 +345,21 @@ let ( let$ ) expr k uacc ~shareable_constants ~typing_env_before_switch
       create_lookup_table None
     | Some (Deleted_code | Code _) -> Misc.fatal_error "Cannot bind code"
     | Some (Static_const const) -> (
+      let can_reuse symbol =
+        match UA.lifted_constants uacc with
+        | In_a_closure _ ->
+          (* The toplevel flow analysis will see this use in the free names of
+             the code. *)
+          true
+        | At_toplevel _ ->
+          (* The flow analysis has already run. Only reuse a symbol it requires
+             or one we added with [UA.add_required_lifted_constant] above. *)
+          Name.Set.mem (Name.symbol symbol) (UA.required_names uacc)
+      in
       match Static_const.Map.find_opt const shareable_constants with
-      | None -> create_lookup_table (Some const)
-      | Some symbol -> already_bound (Simple.symbol symbol)))
+      | Some symbol when can_reuse symbol ->
+        already_bound (Simple.symbol symbol)
+      | None | Some _ -> create_lookup_table (Some const)))
   | Prim (name, kind, prim, dbg) -> (
     match
       find_cse_simple ~required:false cse_before_switch typing_env_before_switch
