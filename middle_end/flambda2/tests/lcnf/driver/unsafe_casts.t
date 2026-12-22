@@ -25,6 +25,13 @@ in the implementation of casesOn for a type with computed fields, which is
 accepted. A declaration that the program writes in the same form is
 rejected.
 
+The proof of a cast is examined where a local function takes it as a
+parameter and is applied: a fun written in front of its argument, also
+under show or no_index, and a fun that a let or a have names. The check
+copies such a function to the places where its name is applied. A
+declaration that needs more than 10000 copies is rejected. A cast without
+its proof that a let names is examined where the name is applied.
+
 A cast whose types Lean cannot reduce within its limit on the depth of
 recursion is rejected with a message that names the declaration and the two
 types.
@@ -229,7 +236,43 @@ The program then prints what the program that Lean builds prints.
   > have h : SameLists := sorry; h ▸ x
   > def g (x : HList [Shape]) : HList [Paint] := (fun h => cast h x) sameLists
   > unsafe def g (x : HList [Shape]) : HList [Paint] := cast forged x
+  > def g (x : HList [Shape]) : HList [Paint] := \
+  > let f := fun (h : SameLists) => cast h x; f sameLists
+  > def g (x : HList [Shape]) : HList [Paint] := \
+  > have f : SameLists → HList [Paint] := fun h => cast h x; f sameLists
+  > def g (x : HList [Shape]) : HList [Paint] := \
+  > (show SameLists → HList [Paint] from fun h => cast h x) sameLists
+  > def g (x : HList [Shape]) : HList [Paint] := \
+  > (no_index (fun (h : SameLists) => cast h x)) sameLists
+  > def g (x : HList [Shape]) : HList [Paint] := \
+  > let f := fun (h : SameLists) => cast h x; let f' := f; f' sameLists
+  > def g (x : HList [Shape]) : HList [Paint] := \
+  > let f := fun (k : SameLists → HList [Paint]) => k sameLists; \
+  > f (fun h => cast h x)
+  > def g (x : HList [Shape]) : HList [Paint] := \
+  > let f := @cast (HList [Shape]) (HList [Paint]); f sameLists x
   > END
+  exit 2
+  1
+  OxCaml cannot check that it represents these two types
+  exit 2
+  1
+  OxCaml cannot check that it represents these two types
+  exit 2
+  1
+  OxCaml cannot check that it represents these two types
+  exit 2
+  1
+  OxCaml cannot check that it represents these two types
+  exit 2
+  1
+  OxCaml cannot check that it represents these two types
+  exit 2
+  1
+  OxCaml cannot check that it represents these two types
+  exit 2
+  1
+  OxCaml cannot check that it represents these two types
   exit 2
   1
   OxCaml cannot check that it represents these two types
@@ -323,6 +366,20 @@ The program then prints what the program that Lean builds prints.
   $ grep -o -F 'g: c9 changes the type of a value from Shape to Paint' \
   >   castchain.log
   g: c9 changes the type of a value from Shape to Paint
+  $ {
+  >   cat castprelude
+  >   echo 'def g (x : HList [Shape]) : HList [Paint] :='
+  >   echo '  let f0 := fun (_ : Nat) (h : SameLists) => cast h x'
+  >   for link in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do
+  >     echo "  let f$link := fun (n : Nat) (h : SameLists) =>" \
+  >       "(f$((link - 1)) (n + 1) h, f$((link - 1)) (n + 2) h).1"
+  >   done
+  >   echo '  f14 0 sameLists'
+  > } > Castcopies.lean
+  $ ocamlopt_lean -O3 -I _lean -c Castcopies.lean > castcopies.log 2>&1
+  [2]
+  $ grep -o -F 'g: the check of casts stops after 10000 copies' castcopies.log
+  g: the check of casts stops after 10000 copies
   $ cat castprelude - > Castforged.lean <<'END'
   > inductive Shape._impl where
   >   | dot | circle (size r : Nat) | square | rect (size w h : Nat)
@@ -463,6 +520,14 @@ The program then prints what the program that Lean builds prints.
   >   h ▸ v
   > def HList.counted (h : αs = βs) (xs : HList αs) : HList βs × Nat :=
   >   (h ▸ xs, 2)
+  > /- A local function that takes the proof of a cast, named by a `let` and
+  > by a `have`, and applied to a proof that depends on no axiom. -/
+  > def Vec.turned (v : Vec α (n + m)) : Vec α (m + n) :=
+  >   let turn := fun (h : n + m = m + n) => h ▸ v
+  >   turn (Nat.add_comm n m)
+  > def Vec.turnedBack (v : Vec α (m + n)) : Vec α (n + m) :=
+  >   have turn : m + n = n + m → Vec α (n + m) := fun h => h ▸ v
+  >   turn (Nat.add_comm m n)
   > /- A relation that is a test or a proposition. A type of functions whose
   > result is not known can be a type that Lean erases. -/
   > abbrev RelTable (executable : Bool) :=
@@ -520,6 +585,8 @@ The program then prints what the program that Lean builds prints.
   >   IO.println (HList.counted rfl (HList.cons 5 .nil)).1.first
   >   IO.println ltTable.fst
   >   IO.println ((forget #[⟨4, 3⟩, ⟨8, 2⟩]).map fun x => (x.fst, x.snd))
+  >   IO.println (v.turned : Vec Nat (3 + 2)).sum
+  >   IO.println ((v.turned : Vec Nat (3 + 2)).turnedBack : Vec Nat (2 + 3)).sum
   > END
   $ ocamlopt_lean -O3 -I _lean -c Castsafe.lean > castsafe.log 2>&1
   $ ocamlopt_lean -O3 -I _lean Castsafe.cmx -o castsafe.exe
@@ -543,3 +610,5 @@ The program then prints what the program that Lean builds prints.
   5
   10
   #[(4, 3), (8, 2)]
+  35
+  35

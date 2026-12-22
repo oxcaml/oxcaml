@@ -335,8 +335,42 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   is the proof. A definition that only casts can make the proof from any
   of its arguments other than the value and the types, and from what it
   uses itself. The value of a variable of a `let` or of a `have` replaces
-  the variable in the proof, and a local function that is applied to its
-  arguments is replaced by its body before the proof is examined.
+  the variable in the proof.
+
+  A local function that takes the proof as a parameter is replaced by its
+  body, so that the proof is examined, in these forms only:
+  - a `fun` that is written in front of its arguments, as in
+    `(fun h => cast h x) ax`, also under an annotation (`no_index`), under
+    a `let` or under `show`:
+    `(show A = B → B from fun h => cast h x) ax`;
+  - a `fun` that a `let` or a `have` names, where the name is applied, as
+    in `let f := fun h => cast h x; f ax`. The name can be applied
+    anywhere in the body of the `let`: in an alternative of a `match`, in
+    another local function, or through another name (`let g := f; g ax`).
+    The proof must be, or be made from, a parameter that the `fun` binds
+    before its body: the proof is not examined for
+    `fun n => let y := n; fun h => cast h x`, where a `let` separates the
+    parameters;
+  - a `fun` with a cast that is an argument of a local function of one of
+    these two forms, which applies it:
+    `let f := fun g => g ax; f (fun h => cast h x)`.
+
+  A cast without its proof that a `let` or a `have` names is examined
+  where the name is applied: `let f := @cast A B; f ax x`.
+
+  The parameter of a local function in any other place is a hypothesis.
+  That is so for a local function that is passed to a constant (`id f ax`,
+  `Function.comp f id ax`, `apply f` for a definition `apply` that applies
+  its argument to `ax`), that is stored in a structure (`(f, 1).1 ax`), or
+  that a `match` or an `if` returns before it is applied.
+
+  For the second form, the check writes a copy of the function in place
+  of its name, if a cast in the function was accepted because of a proof
+  and that cast mentions a parameter of the function. A function that
+  applies another one twice doubles the number of copies. A declaration
+  that needs more than 10,000 copies is an error, and the message states
+  the limit. No declaration of `Init`, `Std`, `Lean` and `Lake` needs a
+  copy.
 
   A hypothesis is trusted. The proof is not examined where it is, or
   uses, a variable that a function, a `match` or the declaration binds:
@@ -539,6 +573,11 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
       such a proof;
     - the hypothesis of an `if h : A = B then`, where the instance of
       `Decidable` holds an axiom (`.isTrue ax`);
+    - the parameter of a local function that is not applied in one of
+      the forms that the first entry lists: `id (fun h => cast h x) ax`;
+    - a cast without its proof that is passed to a function, which
+      applies it to the proof: `apply (@cast A B) ax x`, for a definition
+      `apply` such that `apply f h a` is `f h a`;
     - a `match` on a proof of equality, a method of an instance that
       casts and is called through its class, and the eliminator of a
       proposition that the program declares with indices, as `Eq` is.

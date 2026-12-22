@@ -591,33 +591,149 @@ def castFn? (env : Environment) (e : Expr) : Option (Name × CastFn) :=
   | .const n _ => (castFnOf env n).map (n, ·)
   | _ => none
 
+/-- A term in which each variable of a `let` or of a `have` is replaced by
+its value, repeatedly. -/
+partial def withLetValues (e : Expr) : MetaM Expr := do
+  for fvarId in (collectFVars {} e).fvarIds do
+    if let some value := (← fvarId.getDecl).value? (allowNondep := true) then
+      return ← withLetValues (e.replaceFVar (.fvar fvarId) value)
+  return e
+
+/-- The option of `ocamlopt` that accepts the casts that the check
+rejects, and the argument by which the driver passes it to the exporter. -/
+def allowCastsOption : String := "-lean-allow-unsafe-casts"
+def allowCastsArg : String := "--allow-unsafe-casts"
+
+/-- The term `e` without the annotations of its head, and with a `let` that
+is the head of an application moved outside the application:
+`(let x := v; b) a` becomes `let x := v; b a`. The arguments must have no
+loose bound variable. -/
+partial def exposeHead (e : Expr) : Expr :=
+  match e.getAppFn with
+  | .mdata _ f => exposeHead (mkAppN f e.getAppArgs)
+  | .letE n type value body nondep =>
+    if e.isApp then .letE n type value (mkAppN body e.getAppArgs) nondep
+    else e
+  | _ => e
+
+/-- Whether a term is a local function: a `fun`, also under an annotation,
+under a `let` or applied to some of its arguments, or the name that a
+`let` gives to such a function. -/
+partial def isLocalFn (e : Expr) : Bool :=
+  match (exposeHead e).headBeta with
+  | .lam .. => true
+  | .letE _ _ value body _ =>
+    isLocalFn (if isLocalFn value then body.instantiate1 value else body)
+  | _ => false
+
+/-- The term `e`, in which a variable of a `let` at the head is replaced by
+its value, repeatedly. -/
+partial def withHeadValue (e : Expr) : MetaM Expr := do
+  let e := exposeHead e
+  let .fvar x := e.getAppFn | return e
+  let some value := (← x.getDecl).value? (allowNondep := true) | return e
+  withHeadValue (mkAppN value e.getAppArgs)
+
+/-- The annotation of a copy of a local function that `forEachCast` writes
+in place of the name of the function. -/
+def copyKey : Name := `lcnfExport.copyOfLocalFunction
+
+/-- A copy of a local function, with its annotation. -/
+def markCopy (e : Expr) : Expr :=
+  .mdata (MData.empty.setBool copyKey true) e
+
+/-- The number of annotations of a copy at the head of a term. -/
+partial def copiesAtHead (e : Expr) : Nat :=
+  match e.getAppFn with
+  | .mdata data f => copiesAtHead f + if data.contains copyKey then 1 else 0
+  | _ => 0
+
+/-- The number of copies of local functions that `forEachCast` visits in
+one declaration, at most. A function that applies another one twice
+doubles the number of copies, so a declaration can need any number of
+them. A declaration that needs more is an error. -/
+def maxCastCopies : Nat := 10000
+
+/-- The state of `forEachCast`. -/
+structure CastVisit where
+  /-- The applications that were visited. -/
+  seen : Std.HashSet Expr := {}
+  /-- The number of copies of local functions that were visited. -/
+  copies : Nat := 0
+  /-- The variables of the arguments, other than the value, of the casts
+  that were accepted because of their proof. -/
+  trusted : FVarIdSet := {}
+
 /-- Calls `k` for each application of a cast (see `castFnOf`) in the term
 `e`, with the name and the description of the function, its arguments, the
 type of the value and its type after the cast. An application with fewer
 arguments than `arity` is examined as if it were applied to variables.
-Types are not visited, because they are erased. -/
+Types are not visited, because they are erased. `k` returns whether it
+accepts the cast only because of the proof.
+
+A local function that is applied is replaced by its body, so that a proof
+that it takes as an argument is seen where it is used. The function is
+applied where it is written in front of its arguments, also under an
+annotation or under a `let`, or where a `let` or a `have` names it and the
+name is applied. A function that a `let` names is first visited with its
+parameters as variables, as any other local function. It is then copied to
+each place where its name is written only if that can change an answer of
+`k`: a cast in the function was accepted because of its proof, and an
+argument of that cast other than the value mentions a parameter of the
+function. A function that a `let` names and that is not copied is still
+replaced by its body where it is applied to a local function with a cast.
+A cast without all its arguments that a `let` names is written in place
+of its name where the name is applied. The parameter of any other local
+function is a hypothesis. -/
 partial def forEachCast (e : Expr)
-    (k : Name → CastFn → Array Expr → Expr → Expr → MetaM Unit) :
+    (k : Name → CastFn → Array Expr → Expr → Expr → MetaM Bool) :
     MetaM Unit := do
   let env ← getEnv
-  if (e.find? (castFn? env · |>.isSome)).isNone then return
-  let rec visit (e : Expr) : StateRefT (Std.HashSet Expr) MetaM Unit := do
-    match e with
-    | .app .. | .const .. =>
+  -- The replacements below add no constant to the term.
+  let casts : NameSet := e.getUsedConstants.foldl (init := {}) fun casts n =>
+    if (castFnOf env n).isSome then casts.insert n else casts
+  if casts.isEmpty then return
+  let hasCast (e : Expr) : Bool :=
+    (e.find? fun c => c.isConst && casts.contains c.constName!).isSome
+  let rec visit (e : Expr) : StateRefT CastVisit MetaM Unit := do
+    let copies := copiesAtHead e
+    if copies > 0 then
+      modify fun state => { state with copies := state.copies + copies }
+      if (← get).copies > maxCastCopies then
+        throwError "the check of casts stops after {maxCastCopies} copies \
+          of the local functions of this declaration: it copies a local \
+          function that takes the proof of a cast to each place where the \
+          function is applied. Write these local functions as definitions, \
+          or pass {allowCastsOption} to ocamlopt, which does not check the \
+          casts."
+    match exposeHead e with
+    | e@(.app ..) | e@(.const ..) =>
       -- A term that elaboration shares is visited once.
-      if (← get).contains e then return
-      modify (·.insert e)
+      if (← get).seen.contains e then return
+      modify fun state => { state with seen := state.seen.insert e }
       let f := e.getAppFn
-      -- A local function that is applied is replaced by its body, so that
-      -- a proof that it takes as an argument is seen where it is used.
       if f.isLambda then return ← visit e.headBeta
       let args := e.getAppArgs
+      -- The name of a cast without all its arguments, or of a local
+      -- function that was not copied.
+      if f.isFVar then
+        let value ← withHeadValue f
+        if (castFn? env value.getAppFn).isSome || (isLocalFn value
+            && args.any fun arg => isLocalFn arg && hasCast arg) then
+          visit (mkAppN (markCopy value) args)
       match castFn? env f with
       | some (name, fn) =>
-        let applied (args : Array Expr) : MetaM Unit := do
+        let applied (args : Array Expr) : StateRefT CastVisit MetaM Unit := do
           let args := args[*...fn.arity].toArray
-          k name fn args (← inferType args[fn.value]!)
+          let byProof ← k name fn args (← inferType args[fn.value]!)
             (← inferType (mkAppN f args))
+          if byProof then
+            let mut vars : CollectFVars.State := {}
+            for arg in args, position in [0:args.size] do
+              if position != fn.value then
+                vars := collectFVars vars (← withLetValues arg)
+            modify fun state => { state with
+              trusted := vars.fvarIds.foldl (·.insert ·) state.trusted }
         if args.size >= fn.arity then applied args
         else
           let missing := fn.arity - args.size
@@ -628,18 +744,24 @@ partial def forEachCast (e : Expr)
             applied (args ++ xs)
       | none => if !f.isConst then visit f
       args.forM visit
-    | .lam .. => lambdaTelescope e fun _ body => visit body
+    | e@(.lam ..) => lambdaTelescope e fun _ body => visit body
     | .letE n type value body _ =>
-      visit value
-      withLetDecl n type value fun x => visit (body.instantiate1 x)
-    | .mdata _ e | .proj _ _ e => visit e
+      let fn := (exposeHead value).headBeta
+      let copied ←
+        if fn.isLambda then
+          lambdaTelescope fn fun xs body => do
+            visit body
+            let trusted := (← get).trusted
+            return xs.any fun x => trusted.contains x.fvarId!
+        else
+          visit value
+          -- A function under a `let` is copied if it has a cast.
+          pure (isLocalFn value && hasCast value)
+      if copied then visit (body.instantiate1 (markCopy value))
+      else withLetDecl n type value fun x => visit (body.instantiate1 x)
+    | .proj _ _ e => visit e
     | _ => return
   (visit e).run' {}
-
-/-- The option of `ocamlopt` that accepts the casts that the check
-rejects, and the argument by which the driver passes it to the exporter. -/
-def allowCastsOption : String := "-lean-allow-unsafe-casts"
-def allowCastsArg : String := "--allow-unsafe-casts"
 
 /-- The option of Lean's `Core.Context` that records that `allowCastsArg`
 was given. -/
@@ -768,14 +890,6 @@ partial def constUsesOtherAxiom (cache : Axioms) (env : Environment)
 
 end
 
-/-- A term in which each variable of a `let` or of a `have` is replaced by
-its value, repeatedly. -/
-partial def withLetValues (e : Expr) : MetaM Expr := do
-  for fvarId in (collectFVars {} e).fvarIds do
-    if let some value := (← fvarId.getDecl).value? (allowNondep := true) then
-      return ← withLetValues (e.replaceFVar (.fvar fvarId) value)
-  return e
-
 /-- Whether Lean finds within a limit that two types are equal by
 definition. The two then are one type. -/
 def sameType (src dst : Expr) : MetaM Bool :=
@@ -806,7 +920,7 @@ def rejectedCast? (parametric : Parametric) (axioms : Axioms) (n : Name) :
   let some value := info.value? (allowOpaque := true) | return none
   let rejected ← IO.mkRef none
   forEachCast value fun name fn args src dst => do
-    if (← rejected.get).isSome || src == dst then return
+    if (← rejected.get).isSome || src == dst then return false
     -- Each type is printed on one line.
     let printed (type : Expr) : MetaM String :=
       return (← ppExpr type).pretty (width := 100000)
@@ -817,9 +931,9 @@ def rejectedCast? (parametric : Parametric) (axioms : Axioms) (n : Name) :
         throwError "the check of casts cannot compare the types \
           {← printed src} and {← printed dst} of an application of \
           {.ofConstName name}: {e.toMessageData}"
-    if verdict == .same then return
+    if verdict == .same then return false
     if verdict == .unknown then
-      if ← sameType src dst then return
+      if ← sameType src dst then return false
     -- A function of `castFns` takes the proof as an argument. A
     -- definition that only casts can make the proof from any of its
     -- arguments other than the value and the types.
@@ -834,7 +948,10 @@ def rejectedCast? (parametric : Parametric) (axioms : Axioms) (n : Name) :
         -- A variable of a `let` stands for its value.
         usesOtherAxiom axioms env (← withLetValues arg.1))
     if verdict == .unknown then
-      if proved || (← isComputedFieldsCast n src dst) then return
+      -- The cast is accepted because of its proof, which can be a
+      -- hypothesis.
+      if proved then return true
+      if ← isComputedFieldsCast n src dst then return false
     let reason :=
       if verdict == .differ then
         "OxCaml does not represent these two types in the same way, so \
@@ -861,6 +978,7 @@ def rejectedCast? (parametric : Parametric) (axioms : Axioms) (n : Name) :
       Remove the cast, or pass {allowCastsOption} to ocamlopt, which \
       accepts such casts: the behaviour of the program is then undefined \
       where it reads the value."
+    return false
   rejected.get
 
 /-- Checks the casts of every declaration of a module (see `rejectedCast?`

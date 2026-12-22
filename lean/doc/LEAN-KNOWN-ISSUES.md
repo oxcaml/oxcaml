@@ -502,7 +502,10 @@ Small changes that were not made because each involves a choice:
   (see "Casts" in `LEAN-SEMANTIC-DIFFERENCES.md`). A proof by `sorry`, by
   an axiom or by `unsafe` code that reaches the cast through a hypothesis
   is not seen, and the program can then read a value at a type with
-  another representation. Rejecting every cast by a hypothesis is not
+  another representation. The parameter of a local function is such a
+  hypothesis, unless the function is applied where it is written or by
+  the name that a `let` gives it: `id (fun h => cast h x) ax` is accepted
+  for an axiom `ax`. Rejecting every cast by a hypothesis is not
   possible: 2,466 declarations of `Init`, `Std`, `Lean` and `Lake` have
   one between two types that cannot be compared (568 functions that Lean
   generates for a `match`, 1,108 `noConfusion` functions and 790 other
