@@ -59,10 +59,7 @@ Lines 1-3, characters 23-3:
 Error: Signature mismatch:
        Modules do not match: this module is not included in Const
        The value "const" does not match its expected declaration
-       The type
-         "... -> 'a @ 'm"
-       is not compatible with the type
-         "... -> unit @ 'n"
+       The type "... -> 'a" is not compatible with the type "... -> unit @ 'm"
        Type "'a" is not compatible with type "unit"
 |}]
 

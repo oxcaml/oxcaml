@@ -793,14 +793,10 @@ Lines 1-3, characters 63-3:
 Error: Signature mismatch:
        The value "g" does not match its expected declaration
        The type
-         "(... -> 'a @ 'm -> 'b @ [< 'n] -> 'b @ [> 'n]) @ [< many uncontended read_write] ->
-         ..."
+         "(... -> 'a -> 'b -> 'b) -> ..."
        is not compatible with the type
          "(... -> int) -> ..."
-       Type
-         "'a @ 'm -> 'b @ [< 'n] -> 'b @ [> 'n]"
-       is not compatible with type
-         "int"
+       Type "'a -> ('b -> 'b) @ local" is not compatible with type "int"
 |}]
 
 let call_and_return f x = f x, f

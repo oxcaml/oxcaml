@@ -607,22 +607,23 @@ let report_primitive_mismatch first second ppf err =
       pr "The two primitives have different [@@layout_poly] attributes"
 
 let with_relevant_modes ({trace} : Errortrace.moregen_error) f =
-  match Misc.last trace with
-  | Some (Errortrace.Mode_mismatch { got; expected; _ })
-    when List.exists Mode.With_locality.check_generic [got; expected] ->
-      let types_of side =
-        List.concat_map (function
-          | Errortrace.Diff diff ->
-            let ({ ty; expanded } : Errortrace.expanded_type) = side diff in
-            [ty; expanded]
-          | _ -> [])
-          trace
-      in
-      Out_type.with_relevant_modes ~relevant:[got; expected]
-        ~got:(types_of (fun (d : _ Errortrace.diff) -> d.got))
-        ~expected:(types_of (fun (d : _ Errortrace.diff) -> d.expected))
-        f
-  | _ -> f ()
+  let relevant =
+    match Misc.last trace with
+    | Some (Errortrace.Mode_mismatch { got; expected; _ }) -> [got; expected]
+    | _ -> []
+  in
+  let types_of side =
+    List.concat_map (function
+      | Errortrace.Diff diff ->
+        let ({ ty; expanded } : Errortrace.expanded_type) = side diff in
+        [ty; expanded]
+      | _ -> [])
+      trace
+  in
+  Out_type.with_relevant_modes ~relevant
+    ~got:(types_of (fun (d : _ Errortrace.diff) -> d.got))
+    ~expected:(types_of (fun (d : _ Errortrace.diff) -> d.expected))
+    f
 
 let report_value_mismatch ~pp first second env ppf err =
   let pr fmt = Fmt.fprintf ppf fmt in
