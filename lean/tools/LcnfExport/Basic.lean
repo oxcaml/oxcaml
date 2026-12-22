@@ -89,12 +89,19 @@ structure ProofSearch where
   /-- For the modules examined so far, by index, whether each belongs to
   Lean's libraries. -/
   libraries : Std.HashMap Nat Bool := {}
+  /-- For the first components of the names of the modules examined so far,
+  whether the modules with each belong to Lean's libraries (see
+  `rootOfLibrary`). -/
+  libraryRoots : Std.HashMap Name Bool := {}
   /-- The constants that were reached. Each was examined, and nothing was
   found against it. -/
   seen : Std.HashSet Name := {}
   /-- The names of each group of mutually recursive functions that was
   examined, under the first of them (see `inGroupOf`). -/
   groups : Std.HashMap Name (Std.HashSet Name) := {}
+  /-- The modules of the program, by index, whose theorems of the form of a
+  csimp theorem were examined for a module that imports them. -/
+  csimpModules : Std.HashSet Nat := {}
 
 /-- The data computed once for all the modules exported by one run. -/
 structure Shared where

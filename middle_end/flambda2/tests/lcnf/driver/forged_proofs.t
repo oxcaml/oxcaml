@@ -133,10 +133,12 @@ a theorem has such a proof, and a function uses the theorem.
 
 A theorem with sorry that nothing uses is not examined, so its module is
 accepted. A function of another module that uses the theorem is rejected,
-and the message names the theorem.
+and the message names the theorem. (A theorem that states that one
+constant is another is examined although nothing uses it: see the csimp
+theorems below.)
 
   $ cat proofprelude - > Proofsource.lean <<'END'
-  > theorem same : Shapes = Paints := sorry
+  > theorem same : Shapes = HList [Paint] := sorry
   > END
   $ ocamlopt_lean -O3 -I _lean -c Proofsource.lean > proofsource.log 2>&1
   $ cat > Proofuse.lean <<'END'
@@ -245,6 +247,31 @@ an unsafe declaration.
   refers to stream._unsafe_rec, which Lean made
   Refer to stream itself.
 
+A module that is compiled with -lean-allow-unsafe-casts is not checked. A
+module that uses it is: the search examines the declarations of the first
+module that the second uses, and the declarations from which Lean compiles
+their code. Here a partial function of the first module casts by sorry.
+Lean compiles it from the definition repaint._unsafe_rec, which the
+constant repaint does not name.
+
+  $ cat proofprelude - > Proofloop.lean <<'END'
+  > instance : Inhabited Paints := ⟨.cons .red .nil⟩
+  > partial def repaint (n : Nat) (x : Shapes) : Paints :=
+  >   if n = 0 then first sorry (x, 0) else repaint (n - 1) x
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c -lean-allow-unsafe-casts Proofloop.lean \
+  >   > proofloop.log 2>&1
+  $ cat > Proofloopuse.lean <<'END'
+  > import Proofloop
+  > def main (args : List String) : IO Unit :=
+  >   IO.println (repaint args.length shapes).index
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Proofloopuse.lean > proofloopuse.log 2>&1
+  [2]
+  $ grep -o -F 'depends on repaint._unsafe_rec, which uses `sorry`' \
+  >   proofloopuse.log
+  depends on repaint._unsafe_rec, which uses `sorry`
+
 Lean's compiler replaces a constant by the other side of a csimp theorem,
 so such a theorem is examined although nothing refers to it.
 
@@ -258,22 +285,72 @@ so such a theorem is examined although nothing refers to it.
   $ grep -o -F 'slow_eq_quick, which uses `sorry`' proofcsimp.log
   slow_eq_quick, which uses `sorry`
 
+The compiled file of a module does not record an attribute that is local.
+A theorem whose statement has the form of a csimp theorem is therefore
+examined with or without the attribute.
+
+  $ cat > Proofcsimplocal.lean <<'END'
+  > def slow (n : Nat) : Nat := n + 0
+  > def quick (n : Nat) : Nat := n
+  > theorem slow_eq_quick : @slow = @quick := sorry
+  > attribute [local csimp] slow_eq_quick
+  > def both (n : Nat) : Nat := slow n + slow n
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Proofcsimplocal.lean \
+  >   > proofcsimplocal.log 2>&1
+  [2]
+  $ grep -o -F 'declaration slow_eq_quick: the declaration states that' \
+  >   proofcsimplocal.log
+  declaration slow_eq_quick: the declaration states that
+  $ grep -o -F 'The declaration is therefore examined, and it uses `sorry`' \
+  >   proofcsimplocal.log
+  The declaration is therefore examined, and it uses `sorry`
+
+A csimp theorem replaces a constant in the code of every module that
+imports its module, also where the code names the constant only after
+Lean's compiler has replaced a function of Lean's libraries by its value.
+Here the theorem replaces Bool.decEq. The second module never names it: it
+uses the instance of DecidableEq Bool. The first module is compiled with
+-lean-allow-unsafe-casts, and the second is rejected.
+
+  $ cat > Proofswap.lean <<'END'
+  > def badDecEq (a b : Bool) : Decidable (a = b) := isTrue sorry
+  > @[csimp] theorem decEq_bad : @Bool.decEq = @badDecEq := sorry
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c -lean-allow-unsafe-casts Proofswap.lean \
+  >   > proofswap.log 2>&1
+  $ { echo 'import Proofswap'; cat proofprelude -; } > Proofswapuse.lean \
+  >   <<'END'
+  > def F : Bool → Type 1
+  >   | true => Shapes
+  >   | false => Paints
+  > def conv (a b : Bool) (x : F a) : Option (F b) :=
+  >   if h : a = b then some (h ▸ x) else none
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Proofswapuse.lean > proofswapuse.log 2>&1
+  [2]
+  $ grep -o -F 'decEq_bad: the declaration of the module Proofswap states' \
+  >   proofswapuse.log
+  decEq_bad: the declaration of the module Proofswap states
+
 With -lean-allow-unsafe-casts, the modules compile as they did before the
 rule.
 
   $ ocamlopt_lean -O3 -I _lean -c -lean-allow-unsafe-casts Proofform1.lean \
   >   Proofform3.lean Proofform14.lean Proofpartial.lean \
-  >   Proofconverted.lean > allowed.log 2>&1
+  >   Proofconverted.lean Proofcsimplocal.lean > allowed.log 2>&1
 
 The same programs with genuine proofs are accepted, and print what the
 program that Lean builds prints. The hypotheses are proofs by rfl, by a
 theorem of Lean's libraries and by a theorem of the program. The first
 module has partial functions, one of them with proofs that mention the
 function itself.
+It also has a csimp theorem that is proved.
 The second module uses the first. It has a recursive function whose
 proofs mention the function itself, an unsafe function with a proof from
 its hypotheses, and a partial function that calls another one and casts
 by a theorem.
+It has a csimp theorem that is proved and has the attribute locally.
 
   $ cat > Proofparts.lean <<'END'
   > partial def steps (n : Nat) : Nat := if n < 2 then 0 else steps (n - 2) + 1
@@ -283,6 +360,10 @@ by a theorem.
   >   else
   >     let r := halve (n - 2)
   >     ⟨r.1 + 1, by have := r.2; omega⟩
+  > def double (n : Nat) : Nat := n + n
+  > def twice (n : Nat) : Nat := 2 * n
+  > @[csimp] theorem double_eq_twice : @double = @twice := by
+  >   funext n; simp only [double, twice]; omega
   > END
   $ ocamlopt_lean -O3 -I _lean -c Proofparts.lean > proofparts.log 2>&1
   $ { echo 'import Proofparts'; cat proofprelude -; } > Proofgenuine.lean \
@@ -331,6 +412,10 @@ by a theorem.
   > instance : Inhabited (Vec Nat n) := ⟨Vec.replicate n 0⟩
   > partial def later (n : Nat) (x : Vec Nat (2 + 3)) : Vec Nat (3 + 2) :=
   >   if n = 0 then first (swapped 2 3) (x, steps 4) else later (n - 1) x
+  > def slow (n : Nat) : Nat := n + 0
+  > def quick (n : Nat) : Nat := n
+  > theorem slow_eq_quick : @slow = @quick := rfl
+  > attribute [local csimp] slow_eq_quick
   > def main (args : List String) : IO Unit := do
   >   let v : Vec Nat (2 + 3) := Vec.replicate 5 (args.length + 7)
   >   IO.println (first (swapped 2 3) (v, 0)).sum
@@ -345,6 +430,8 @@ by a theorem.
   >   IO.println (#[1, 2, 3].foldl (· + ·) args.length)
   >   IO.println (later 2 v).sum
   >   IO.println (halve 9).1
+  >   IO.println (double 21)
+  >   IO.println (slow 6)
   > END
   $ ocamlopt_lean -O3 -I _lean -c Proofgenuine.lean > proofgenuine.log 2>&1
   $ ocamlopt_lean -O3 -I _lean Proofparts.cmx Proofgenuine.cmx \
@@ -362,6 +449,8 @@ by a theorem.
   6
   35
   4
+  42
+  6
 
 Lean's libraries are trusted. Array.foldl, in the program above, is
 implemented by an unsafe function that uses lcProof. Many declarations of

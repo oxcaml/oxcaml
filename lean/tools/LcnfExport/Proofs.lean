@@ -64,15 +64,20 @@ and a theorem that nothing uses is not. The declarations of Lean's
 libraries are trusted: the search does not enter them, and only a reference
 from the program to one of their axioms is rejected.
 
-The start is not the set of the declarations with compiled code, because
-the code of a declaration is not always compiled from its own value: Lean
+The code of a declaration is not always compiled from its own value. Lean
 compiles `f._unsafe_rec` for a recursive function `f`, the implementation
-for a declaration with `@[implemented_by]`, and the other side of a
-`@[csimp]` theorem. Each of these is a declaration that is not a theorem,
-and is a start in its own module. A `@[csimp]` theorem is used by the
-compiler without a reference, so it is a start too. The search also
-follows an implementation and a csimp theorem from a declaration that it
-examines, as it follows a reference.
+for a declaration with `@[implemented_by]`, the action of `[init f]` for an
+opaque constant, and the other side of a `@[csimp]` theorem. The search
+follows the first three from the declaration, as it follows a reference.
+
+A csimp theorem replaces a constant in the code of every module that
+imports the module of the theorem, without a reference. The replaced
+constant can be one that the code names only after Lean's compiler has
+replaced a library function by its value. The compiled file of a module
+does not record the attribute where it is `local`. Every theorem whose
+statement has the form that the attribute accepts (`@f = @g`) is therefore
+a start of the search, with or without the attribute, if it belongs to the
+module or to a module of the program that the module imports.
 
 The search does not rely on the checks made when another module of the
 program was compiled: it examines the declarations of that module that this
@@ -137,6 +142,24 @@ partial def unsafeProof? (info : ConstantInfo) : MetaM (Option Name) := do
   (visit value).run' {}
   found.get
 
+/-- The two constants of a statement of the form that the attribute
+`csimp` accepts: `@f = @g`, with the same universe parameters on both
+sides. Lean's compiler replaces `f` by `g` if a theorem with this statement
+has the attribute. -/
+def csimpSides? (type : Expr) : Option (Name × Name) :=
+  match type.eq? with
+  | some (_, .const f us, .const g vs) =>
+    let params := Std.HashSet.ofList us
+    if params.size == us.length && params.all Level.isParam && us == vs then
+      some (f, g)
+    else none
+  | _ => none
+
+/-- The action with which the program computes a constant when it starts,
+if the constant has the attribute `[init f]` or `[builtin_init f]`. -/
+def initAction? (env : Environment) (n : Name) : Option Name :=
+  getInitFnNameFor? env n
+
 /-- The constants to which a declaration refers in its type and in its
 value, and the constructors of an inductive type, as for `#print axioms`. -/
 def references (info : ConstantInfo) : Array Name := Id.run do
@@ -146,10 +169,18 @@ def references (info : ConstantInfo) : Array Name := Id.run do
   if let .inductInfo type := info then found := found ++ type.ctors
   return found
 
-/-- The implementation from which Lean compiles the code of the declaration
-`n` of the program, if `n` has the attribute `@[implemented_by]`. -/
-def replacements (env : Environment) (n : Name) : Array Name :=
-  (Compiler.getImplementedBy? env n).toArray
+/-- The declarations from which Lean compiles the code of the declaration
+`n` of the program in place of its value: the implementation of a
+declaration with `@[implemented_by]`, the definition `n._unsafe_rec` of a
+recursive function, and the action of `[init f]`. -/
+def replacements (env : Environment) (n : Name) : Array Name := Id.run do
+  let mut found := #[]
+  if let some implementation := Compiler.getImplementedBy? env n then
+    found := found.push implementation
+  let unsafeRec := Compiler.mkUnsafeRecName n
+  if env.contains unsafeRec then found := found.push unsafeRec
+  if let some action := initAction? env n then found := found.push action
+  return found
 
 /-- The csimp theorem by which Lean's compiler replaces the constant `n`,
 and the constant that replaces it. -/
@@ -178,6 +209,21 @@ def moduleOfLibrary (library : Name → IO Bool) (idx : ModuleIdx) :
   if let some answer := (← get).libraries[idx.toNat]? then return answer
   let answer ← library (← getEnv).header.moduleNames[idx]!
   modify fun s => { s with libraries := s.libraries.insert idx.toNat answer }
+  return answer
+
+/-- Whether the modules whose names have the same first component as the
+module of index `idx` belong to Lean's libraries. Lean looks for all the
+modules with one first component in one directory (see `findOLean`). The
+answer for the first of them is therefore used for the others, and the
+file of each is not examined. The answer is wrong only for a file that is
+a symbolic link out of the directory of Lean's libraries or into it. -/
+def rootOfLibrary (library : Name → IO Bool) (idx : ModuleIdx) :
+    StateRefT ProofSearch CoreM Bool := do
+  let root := (← getEnv).header.moduleNames[idx]!.getRoot
+  if let some answer := (← get).libraryRoots[root]? then return answer
+  let answer ← moduleOfLibrary library idx
+  modify fun s =>
+    { s with libraryRoots := s.libraryRoots.insert root answer }
   return answer
 
 /-- Whether a constant belongs to a module of Lean's libraries. -/
@@ -309,18 +355,35 @@ def unprovedIn? (library : Name → IO Bool) (root : Name) :
   return none
 
 /-- Whether the search starts from the declaration `info` of the module
-being checked. A theorem is examined where a declaration refers to it. The
-compiler uses a csimp theorem without a reference. -/
-def isStart (info : ConstantInfo) : MetaM Bool := do
+being checked. A theorem is examined where a declaration refers to it. A
+theorem whose statement has the form of a csimp theorem is a start (see
+`csimpSides?`). -/
+def isStart (info : ConstantInfo) : MetaM Bool :=
   match info with
-  | .thmInfo _ | .axiomInfo _ =>
-    return Compiler.hasCSimpAttribute (← getEnv) info.name
+  | .thmInfo _ | .axiomInfo _ => return (csimpSides? info.type).isSome
   | _ => return true
 
 /-- Fails with the message of the check for the start `root` of the search
 of the module `modName`, for which `unproved` is the reason. -/
 def proofError (modName root : Name) (unproved : Unproved) : CoreM α := do
-  let (why, subject) := (m!"", "the declaration")
+  let env ← getEnv
+  let info? := env.find? root
+  let rootModule? :=
+    (env.getModuleIdxFor? root).map (env.header.moduleNames[·]!)
+  -- A theorem is a start only because of the form of its statement.
+  let (why, subject) :=
+    match info?.bind (csimpSides? ·.type), info? with
+    | some (f, g), some (.thmInfo _) | some (f, g), some (.axiomInfo _) =>
+      let place :=
+        match rootModule? with
+        | some m => if m == modName then m!"" else m!" of the module {m}"
+        | none => m!""
+      (m!"the declaration{place} states that {.ofConstName f} is \
+        {.ofConstName g}. With the attribute csimp, Lean's compiler \
+        replaces the first by the second in compiled code, and the \
+        compiled file of a module does not record that attribute where it \
+        is local. The declaration is therefore examined, and ", "it")
+    | _, _ => (m!"", "the declaration")
   inDecl modName root <| throwError "{why}{unproved.inWords root subject} \
     Otherwise pass {allowCastsOption} to ocamlopt, which does not check \
     the module: the behaviour of the program is then undefined where it \
@@ -351,6 +414,22 @@ def checkModuleProofs (modName : Name) (modIdx : ModuleIdx) :
     -- A declaration comes before those that Lean derives from it, so that
     -- the message names it.
     for root in starts.qsort Name.lt do examine root
+    -- The theorems of the form of a csimp theorem of the modules of the
+    -- program that this one imports. Most modules import no other module
+    -- of the program, and the imports are then not computed.
+    let mut imported? : Option (Std.HashSet Nat) := none
+    for idx in [0:env.header.moduleNames.size] do
+      if idx == modIdx.toNat || (← get).csimpModules.contains idx then
+        continue
+      if ← rootOfLibrary isToolchainModule idx then continue
+      let imported :=
+        imported?.getD (addImports env (withMeta := true) modIdx {})
+      imported? := some imported
+      if !imported.contains idx then continue
+      let some data := env.header.moduleData[idx]? | continue
+      for info in data.constants do
+        if (csimpSides? info.type).isSome then examine info.name
+      modify fun s => { s with csimpModules := s.csimpModules.insert idx }
   let examined ← modifyGet fun shared =>
     (shared.proofs, { shared with proofs := {} })
   let ((), proofs) ← search.run examined
