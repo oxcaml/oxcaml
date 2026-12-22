@@ -265,10 +265,11 @@ code where `emitC` does, and the final environment where `emitC` does.
 - `[extern]`: `emitC` reads the final environment at each call, and calls
   the external function. The exporter rejects a declaration whose stored
   form is not that of the final attribute (see `lower`): one that has
-  stored code, one that is stored with another external function, and a
-  constant with an initialiser. Calling the external function instead
-  would also change whether the declaration is a value of the unit, how
-  other units refer to it, and its boxed version.
+  stored code, and one that is stored with another external function.
+  Calling the external function instead would also change whether the
+  declaration is a value of the unit, how other units refer to it, and its
+  boxed version. A declaration that has both an external function and an
+  initialiser is rejected too (see `decl` in ToSexp.lean).
 - `[export]`: `emitC` reads the final environment to name the C function.
   The exporter reads it to find the declaration that an `[extern]`
   declaration names (`exportedAs?`).
@@ -321,9 +322,18 @@ have the types that the computation gives its indices (see
 `closedTermTypes`).
 
 A declaration that was marked `[extern]` after Lean compiled it is rejected
-(see "Attributes added after a declaration"). -/
+(see "Attributes added after a declaration"), as is one that has both an
+external function and an initialiser (see `decl` in ToSexp.lean). -/
 def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
   let env ← getEnv
+  let isExternal :=
+    (getExternAttrData? env d.name).any (!·.entries.isEmpty)
+  if isExternal && (hasInitAttr env d.name || isIOUnitInitFn env d.name) then
+    throwError "the declaration has the attribute [extern] and an \
+      initialiser ([init] or [builtin_init]). Lean runs the initialiser, \
+      but calls the external function at each use of the declaration, so \
+      a program that it builds does not use the result of the \
+      initialiser. Remove one of the two attributes."
   match d.value, getExternAttrData? env d.name with
   | .code _, some _ =>
     throwError "the attribute [extern] was added after the declaration. \
@@ -331,14 +341,11 @@ def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
       declaration, which a program compiled here would run. Give the \
       attribute in the declaration."
   | .extern stored, some final =>
-    -- A constant with an initialiser is stored as an external declaration
-    -- without a function.
     if stored != final then
       throwError "the attribute [extern] was added after the declaration, \
-        which was external already or has an initialiser. Lean calls the \
-        external function of the last attribute, but it stored the \
-        declaration as it was before. Give one attribute [extern], in the \
-        declaration."
+        which was external already. Lean calls the external function of \
+        the last attribute, but it stored the declaration as it was \
+        before. Give one attribute [extern], in the declaration."
   | _, none => pure ()
   let isClosed := isClosedTerm env d.name
   let (d, replaced) ← useStoredClosedTerms d

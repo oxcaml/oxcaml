@@ -4945,9 +4945,8 @@ initialize start : Float ← pure 3.25
 attribute [extern "lean_float_negate"] start
 def main : IO Unit := IO.println "main"
 END
-  fails_with "declaration start: the attribute [extern] was added after \
-the declaration, which was external already" \
-    "${ocamlopt[@]}" "${flags[@]}" -c Initextern.lean
+  fails_with "declaration start: the declaration has the attribute \
+[extern] and an initialiser" "${ocamlopt[@]}" "${flags[@]}" -c Initextern.lean
   # Lean stored the signature of the declaration before the attribute, and
   # prints 5.
   cat > Latetagged.lean <<'END'
@@ -4957,6 +4956,28 @@ def main : IO Unit := IO.println (sum 2 3)
 END
   fails_with "the attribute [tagged_return] was added after the \
 declaration of sum" "${ocamlopt[@]}" "${flags[@]}" -c Latetagged.lean
+}
+
+# Lean runs the initialiser of a constant that also has an external
+# function, and calls the external function at each use: it prints mk runs,
+# then 7. The result of the initialiser is not what a use reads, so the
+# declaration is rejected.
+check_external_initialiser() {
+  cat > Externinit.lean <<'END'
+def mk : IO Nat := do IO.println "mk runs"; pure 42
+@[extern c inline "lean_box(7)", init mk] opaque x : Nat
+def main : IO Unit := IO.println x
+END
+  fails_with "declaration x: the declaration has the attribute [extern] and \
+an initialiser" "${ocamlopt[@]}" "${flags[@]}" -c Externinit.lean
+  cat > Externlate.lean <<'END'
+def mk : IO Nat := do IO.println "mk runs"; pure 42
+@[extern c inline "lean_box(7)"] opaque x : Nat
+attribute [init mk] x
+def main : IO Unit := IO.println x
+END
+  fails_with "declaration x: the declaration has the attribute [extern] and \
+an initialiser" "${ocamlopt[@]}" "${flags[@]}" -c Externlate.lean
 }
 
 # A module imported with [meta import] is needed only to compile the
@@ -7279,6 +7300,7 @@ checks=(
   macro_initialisers initialiser_order attributes_added_later meta_imports
   runtime_exports unit_names
   externs_of_lean_libraries
+  external_initialiser
   export_runs_nothing module_files lookalike_interface missing_record
   library_duplicates undeclared_companions search_scope
   outputs_outside_library unit_versions failed_elaboration untyped_ctoridx

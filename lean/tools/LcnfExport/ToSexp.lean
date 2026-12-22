@@ -480,7 +480,34 @@ def targetArgs (d : Decl .impure) (target : Name) : M (Array Sexp) := do
 replaced by one (see `exportTarget?`). `isClosed` indicates that the
 declaration is a constant without effects, which is only computed if it is
 used: a closed term moved out of another declaration, or a constant scalar
-that Lean's `explicitBoxing` pass boxed (see `lower`). -/
+that Lean's `explicitBoxing` pass boxed (see `lower`).
+
+The body is what the C code that Lean writes for the module (`emitC`) runs
+for the declaration. `emitC` decides this from the attributes of the final
+environment and from the stored value, as follows.
+
+- A constant with an initialiser (`[builtin_init f]` or `[init f]`, the
+  first if it has both) and no external function: `emitC` writes no code for
+  the declaration, whatever its stored value, and each use reads the result
+  of the initialiser. The body is `(init f)`.
+- A declaration with an external function (`[extern]`) and no initialiser:
+  each use calls that function. The body names it, or calls the Lean
+  declaration that is exported under its name (`target`). `lower` has
+  rejected the declaration if its stored value is not that of the
+  attribute.
+- A declaration with both: `emitC` runs the initialiser, and each use calls
+  the external function, so the result of the initialiser is not used.
+  `lower` has rejected it. It has also rejected an action with `[init]` or
+  `[builtin_init]` (and no function) that is external, for which the C code
+  of Lean does not compile.
+- Any other declaration with stored code runs that code. This includes an
+  action with `[init]` or `[builtin_init]`: `exportModule` adds the constant
+  that runs it at initialisation. `[export]` only gives the declaration a
+  second name, by which an `[extern]` declaration finds it.
+
+Lean stores no value for a declaration that is marked `[implemented_by]` in
+its declaration, and compiles no code for it, so such a declaration does not
+reach this function, and has no initialiser (see `initialisers`). -/
 def decl (isRoot : Bool) (d : Decl .impure) (target : Option Name := none)
     (isClosed : Bool := false) : M Sexp := do
   let init ← if d.params.isEmpty then initFn? d.name else pure none

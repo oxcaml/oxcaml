@@ -488,14 +488,16 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   mark a declaration after Lean has compiled it. A declaration that is
   marked `[extern]` in this way is rejected: Lean calls the external
   function, but has stored the declaration as it was before, with its
-  code, with the external function of an earlier `[extern]`, or with its
-  initialiser. A declaration that is marked `[tagged_return]` in this way
-  is rejected too. A declaration is also rejected if Lean moved a constant
-  subterm out of it and the compiler does not find that subterm in the
-  code that Lean stored (no program is known to cause this). A function
-  marked `[never_extract]` after a declaration that calls it does not
-  cause it: the subterms that Lean had moved out of that declaration are
-  computed once, as in Lean.
+  code or with the external function of an earlier `[extern]`. A
+  declaration that has both `[extern]` and an initialiser is rejected
+  however the two were given: Lean runs the initialiser, and calls the
+  external function at each use. A declaration that is marked
+  `[tagged_return]` after it was compiled is rejected too. A declaration
+  is also rejected if Lean moved a constant subterm out of it and the
+  compiler does not find that subterm in the code that Lean stored (no
+  program is known to cause this). A function marked `[never_extract]`
+  after a declaration that calls it does not cause it: the subterms that
+  Lean had moved out of that declaration are computed once, as in Lean.
 - **Constants that depend on themselves.** Unsafe code can define a
   constant with a function that refers to the constant. As in Lean, such a
   constant is computed when its module is initialised. If the computation
