@@ -1537,7 +1537,9 @@ annotation.
   positions: after an `attribute` command that adds `[init]` to an earlier
   declaration, under a macro that reorders its arguments, and in a
   `mutual` block or a `where` clause. Two initialisers that refer to each
-  other are rejected too.
+  other are rejected too, as is a module with several initialisers if the
+  internal option `compiler.postponeCompile` postponed the compilation of
+  one of them.
 - **Lean packages with C code** (`@[extern]` to C written against `lean.h`)
   do not work, because Lean objects here are OxCaml values, not Lean's C
   objects. A name that starts with `lean_` is taken for a primitive of

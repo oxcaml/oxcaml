@@ -132,6 +132,13 @@ and then compiles the group together, in an order that it does not store.
 Each declaration of the environment lists the declarations of its group, and
 the module is rejected if two initialisers are in one group.
 
+Under the internal option `compiler.postponeCompile`, Lean gives a
+declaration its attributes and compiles it later: when it compiles a
+declaration that refers to it, or in another process. Lean stores the
+declarations whose compilation it postponed, and not when it compiled them.
+A module with several initialisers is rejected if the compilation of one of
+them was postponed.
+
 Nothing that Lean stores orders an initialiser of one kind and one of the
 other with certainty (see `InitEvidence.before?`). A module that has both
 kinds is rejected. The modules of Lean's libraries listed in
@@ -167,6 +174,15 @@ def initialisers (modIdx : ModuleIdx) (useExceptions : Bool := true) :
   let reject (a b : InitEvidence) (cause : String) : CoreM Unit :=
     throwError "module {modName}: cannot determine the order in which Lean \
       runs the initialisers {a.describe} and {b.describe}: {cause}"
+  let postponed := postponedCompileDeclsExt.getModuleEntries env modIdx
+  for e in builtinAt ++ regularAt do
+    if postponed.any (·.declNames.contains e.decl) then
+      throwError "module {modName}: cannot determine the order in which \
+        Lean runs the initialiser {e.describe} and the other initialisers \
+        of the module: Lean postponed the compilation of its declaration \
+        (the internal option compiler.postponeCompile), and runs \
+        initialisers in the order in which it compiled them, which it does \
+        not store. Remove the option."
   let inOneGroup (a b : Name) :=
     match env.find? a with
     | some info => info.all.contains b

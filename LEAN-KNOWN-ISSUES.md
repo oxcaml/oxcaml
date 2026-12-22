@@ -342,11 +342,14 @@ the inputs of the compiler. The last one stands alone.
   gives a declaration the attributes of its declaration when it has
   checked it, and then compiles it, so the order in which the attributes
   were given is the order of compilation unless an `attribute` command
-  gives one later, or Lean compiles several declarations together. It
+  gives one later, Lean compiles several declarations together, or the
+  internal option `compiler.postponeCompile` postpones a compilation. Lean
   compiles together the declarations of a group that refer to each other,
   which the environment records: a module with two initialisers in one
-  such group is rejected. No other case of a wrong order is known: a
-  module with initialisers of both attributes is rejected too.
+  such group is rejected. The environment also records the declarations
+  whose compilation was postponed: a module with several initialisers, one
+  of them postponed, is rejected. No other case of a wrong order is known:
+  a module with initialisers of both attributes is rejected too.
 - **Why deferred.** The rule that would close the case rejects every
   module that has an initialiser not declared with `initialize` (an
   `@[init] def`, or an `@[init f] opaque`) together with another

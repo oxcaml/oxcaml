@@ -5302,6 +5302,43 @@ END
 an initialiser" "${ocamlopt[@]}" "${flags[@]}" -c Externlate.lean
 }
 
+# Under the internal option compiler.postponeCompile, Lean gives a
+# declaration its attributes and compiles it later, here when it compiles
+# main, which refers to it. It runs the initialisers in the order in which
+# it compiled them, and prints #[second, first] for the first program. It
+# stores which declarations it postponed, and not when it compiled them, so
+# a module with several initialisers is rejected if one of them was
+# postponed. An only initialiser has no order: Lean prints first, then main,
+# for the second program.
+check_postponed_initialiser() {
+  cat > Postponed.lean <<'END'
+module
+public import Init
+initialize history : IO.Ref (Array String) ← IO.mkRef #[]
+set_option compiler.postponeCompile true in
+@[noinline, init] def first : IO Unit := history.modify (·.push "first")
+@[noinline, init] def second : IO Unit := history.modify (·.push "second")
+public def main (args : List String) : IO Unit := do
+  if args.length > 1 then first
+  IO.println (← history.get)
+END
+  fails_with "the initialiser first (at line 5, column 0) and the other \
+initialisers of the module: Lean postponed the compilation" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Postponed.lean
+  cat > Postponedone.lean <<'END'
+module
+public import Init
+set_option compiler.postponeCompile true in
+@[noinline, init] def first : IO Unit := IO.println "first"
+public def main (args : List String) : IO Unit := do
+  if args.length > 1 then first
+  IO.println "main"
+END
+  compile -c Postponedone.lean
+  link Postponedone.cmx -o postponedone.exe
+  runs postponedone.exe 0 'first\nmain\n'
+}
+
 # A module imported with [meta import] is needed only to compile the
 # importing module. A program built from the importing module does not
 # contain the imported one and does not run its initialisers, as in Lean
@@ -7912,7 +7949,7 @@ checks=(
   macro_initialisers initialiser_order attributes_added_later meta_imports
   runtime_exports unit_names
   externs_of_lean_libraries
-  external_initialiser
+  external_initialiser postponed_initialiser
   export_runs_nothing module_files lookalike_interface missing_record
   library_duplicates undeclared_companions search_scope
   outputs_outside_library unit_versions failed_elaboration untyped_ctoridx
