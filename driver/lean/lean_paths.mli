@@ -165,6 +165,11 @@ val has_root : dir:string -> string -> bool
     search path that contains a directory named after the root, or the [.olean]
     file of the root (see [findOLean] in Lean's Util/Path.lean). *)
 
+val toolchain_roots : string list
+(** The roots of the modules of the Lean toolchain: the first components of
+    their names, which are the names of the directories and of the [.olean]
+    files of the library directory of the toolchain. *)
+
 val has_reserved_root : string -> bool
 (** Whether a unit is that of a module whose name starts with a component
     reserved for the modules of the Lean toolchain and of the exporter: [Init],

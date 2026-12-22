@@ -73,6 +73,16 @@ type error =
   | Colon_in_search_path of { file : string; dir : string }
       (** With [-lean-library], the directory [dir], which is searched for the
           user's modules, has a colon in its name. *)
+  | Toolchain_root_in_search_path of {
+      file : string;
+      dir : string option;
+      root : string;
+    }
+      (** The directory [dir], which is searched for the user's modules with
+          [-lean-library], has a directory or an [.olean] file named [root], the
+          first component of the names of modules of the Lean toolchain. Without
+          [dir], the directory is that of the links to the files that the
+          manifests list. *)
   | Module_files_exist of { file : string; files : string list }
       (** With [-lean-library] and without [-lean-module], the files [files]
           exist. Lean writes files of these names for a file that starts with

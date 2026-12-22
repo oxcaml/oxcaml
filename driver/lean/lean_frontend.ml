@@ -44,6 +44,11 @@ type error =
   | Parent_in_output of { file : string; output : string }
   | Output_in_library of { file : string; output : string; library : string }
   | Colon_in_search_path of { file : string; dir : string }
+  | Toolchain_root_in_search_path of {
+      file : string;
+      dir : string option;
+      root : string;
+    }
   | Module_files_exist of { file : string; files : string list }
   | Undeclared_module of { file : string; files : string list }
   | Not_a_module of { file : string; files : string list }
@@ -557,6 +562,23 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
      manifest, an error names the listed file and not the link to it. *)
   let real dir = Option.value (realpath dir) ~default:dir in
   let is_library dir = String.equal (real dir) (real library) in
+  (* Lean takes all the modules of a root from the first directory of its
+     search path that has the root, and searches its toolchain last. A
+     directory of [known] that has a root of the toolchain would hide the
+     modules of the toolchain from Lean, or give Lean another build of them
+     than the one from which the units of the library were compiled. No
+     module of the user has such a root (see
+     [Lean_paths.check_module_name]). *)
+  List.iter
+    (fun dir ->
+      if not (is_library dir) then
+        List.iter
+          (fun root ->
+            if Lean_paths.has_root ~dir root then
+              let dir = if with_manifest then None else Some dir in
+              raise (Error (Toolchain_root_in_search_path { file; dir; root })))
+          Lean_paths.toolchain_roots)
+    known;
   (* The search path of Lean, for the elaboration and for the exporter. The
      modules that the exporter imports are compiled in the library. A
      directory of [known] can contain a directory or a file named after one
@@ -1289,6 +1311,21 @@ let report_error_doc ppf = function
          its name, which LEAN_PATH cannot hold: Lean would search other \
          directories than OxCaml. Rename it, or name it through a link."
         file dir
+  | Toolchain_root_in_search_path { file; dir = Some dir; root } ->
+      Format_doc.fprintf ppf
+        "%s: the directory %s, which is searched for Lean modules, has a \
+         directory or an .olean file named %s. Lean would look there, and not \
+         in its own toolchain, for the modules of the toolchain whose names \
+         start with %s. Rename it, or do not search that directory: the \
+         current directory is searched unless -nocwd is given."
+        file dir root root
+  | Toolchain_root_in_search_path { file; dir = None; root } ->
+      Format_doc.fprintf ppf
+        "%s: a manifest lists the .olean file of a module whose name starts \
+         with %s. Lean would look among the files that the manifests list, and \
+         not in its own toolchain, for the modules of the toolchain whose \
+         names start with %s. Remove the entry."
+        file root root
   | Module_files_exist { file; files } ->
       Format_doc.fprintf ppf
         "%s: %s already %s. Lean writes such files for a file that starts with \
