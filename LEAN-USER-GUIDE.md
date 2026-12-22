@@ -1809,11 +1809,16 @@ annotation.
   files, the driver therefore compiles it again, together with every unit
   of the directory that depends on it. The user's units that were compiled
   against the earlier files must then be compiled again too, and the link
-  rejects them until they are. Without `-lean-library`, a unit keeps no
-  trace of an import if Lean inlined everything that the module uses from
-  it. Linking that unit with a newer version of the import is then not
-  rejected, so compile again the modules that import a module that has
-  changed. Builds that must be exact should use `-lean-library`.
+  rejects them until they are. A unit depends on everything that Lean
+  reads of the modules that its module imports: the code that Lean
+  inlines, and facts such as the positions of the fields of a structure.
+  Neither the `.cmi` nor the `.cmx` file of an imported unit need change
+  when these change. After a module is compiled again, the modules that
+  import it, directly or indirectly, must therefore be compiled again.
+  Without `-lean-library`, nothing checks this: a link of a unit with a
+  newer compilation of a module that it imports is not rejected, and the
+  program can then read a field of a structure at the position of
+  another. Builds that must be exact should use `-lean-library`.
 - **Only programs are linked with what Lean code needs.** The driver adds
   the libraries needed by Lean code, and the entry point that runs a Lean
   `main`, when it links an executable, or an object file with
