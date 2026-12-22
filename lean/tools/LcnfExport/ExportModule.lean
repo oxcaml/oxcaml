@@ -231,8 +231,9 @@ def exportTarget? (modIdx : ModuleIdx) (imported : Std.HashSet Nat)
 
 /-- The first of `n.stem`, `n.stem_1`, `n.stem_2`, ... that is not `taken`.
 This gives a name, used by nothing else, for a declaration that the exporter
-creates for the declaration `n`. As with the names that the compiler derives,
-the new component comes before the macro scopes of a hygienic name. -/
+creates for the declaration `n`. As with most names that the compiler derives
+(not the boxed version, whose `_boxed` comes last), the new component comes
+before the macro scopes of a hygienic name. -/
 def freshUnder (taken : Name → Bool) (n : Name) (stem : String) : Name :=
   Id.run do
     let mut name := n ++ Name.mkSimple stem

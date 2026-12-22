@@ -441,6 +441,68 @@ the inputs of the compiler. The last one stands alone.
   the file. An exporter that runs in that process, or that is given the
   order by it, need not infer anything for a module of the program.
 
+### D7. A callback of a dropped promise can hold up another one
+
+- **What happens.** A program does not end, where the program that Lean
+  builds ends. Two forms are known. The first needs no `unsafe` code:
+
+  ```lean
+  @[noinline] def schedule (r : IO.Ref Nat) :
+      BaseIO (Task Nat × Task Unit) := do
+    let p ← IO.Promise.new (α := Unit)
+    let gate ← BaseIO.mapTask (sync := true) (fun _ => pure 100) p.result?
+    let job ← BaseIO.mapTask (sync := true) (fun _ => r.modify (· + 1))
+      p.result?
+    return (gate, job)
+
+  def main : IO Unit := do
+    let r ← IO.mkRef 0
+    let (gate, job) ← schedule r
+    r.modify fun n => n + gate.get
+    IO.wait job
+    IO.println s!"{← r.get}"
+  ```
+
+  The program that Lean builds prints `101`. The promise `p` is dropped
+  when `schedule` returns, and Lean runs its two callbacks there, before
+  the `modify` of `main`. Here a collection finds the promise dropped
+  later, when `main` is inside its `modify` and waits for `gate`. The
+  callbacks are then run one after the other by the same code. The
+  callback that modifies `r` is run first, and waits for the reference,
+  which `main` holds. The callback that gives `gate` its value is behind
+  it and is never run. With the two callbacks registered in the other
+  order, the program prints `101`. The same happens with two promises
+  that are found dropped together (the second with `gate.resultD 100`):
+  the callbacks of both are run by the same code.
+
+  The second form needs `unsafe` code. A task takes a reference
+  (`ST.Ref.take`) and ends. Another task puts that reference
+  (`ST.Ref.put`) while it holds a second reference that it took itself,
+  then waits for a task. The runtime counts the references and thunks
+  that the running code holds, and a `put` lowers the count of the code
+  that calls it, so the count of the second task is zero although it
+  holds a reference. Its wait then runs the callbacks of dropped
+  promises on its own stack. A callback that modifies the held
+  reference waits for code that is below it on the same stack.
+- **Why.** Lean counts references, and resolves a dropped promise where
+  the last reference to it goes away. This backend finds a dropped
+  promise by a collection, at a later point of the program (see "Dropped
+  promises" in `LEAN-SEMANTIC-DIFFERENCES.md`). The callbacks of the
+  promises that have been found are run in sequence, by a wait or by a
+  worker of the pool, so a callback that waits holds up those behind it.
+  A wait runs them on its own stack only where the count of what the
+  running code holds is zero, and that count is wrong where one task
+  takes a reference and another puts it.
+- **Why deferred.** Both forms were found by the last read of the
+  runtime, and both are as old as the callbacks of dropped promises:
+  the build of Monday evening behaves in the same way. The fix changes
+  how the scheduler runs callbacks.
+- **What would fix it.** Each synchronous callback of a dropped promise
+  runs as a task of its own, in a fiber of the pool, and never on the
+  stack of a wait. A callback that waits then holds up nothing else, and
+  the count of what the running code holds is no longer needed for the
+  callbacks.
+
 ## Decisions for the owner
 
 Small changes that were not made because each involves a choice:
@@ -873,3 +935,51 @@ Smaller:
   from its native backend: the check of programs built against a library in
   `tests/lcnf/driver/library/library_compile_link.t`, and the Mandelbrot
   test (`mandelbrot/dune`).
+- The search for the closed terms of a function that the rerun lifted
+  copies an expression once for each use of a variable, as Lean's
+  extraction does for a closed expression, before it finds that an open
+  expression cannot be a closed term. For a chain `let a1 := a0 + a0`,
+  `let a2 := a1 + a1`, ... in such a function the work doubles with each
+  binding: 14 bindings take five million heartbeats of Lean, where they
+  took about a thousand before the search existed. The search should stop
+  at a dependency on a parameter or on a field of a match, or at the size
+  of the longest closed term of the module.
+- A declaration `api` with `@[implemented_by impl]` and `@[export c]`,
+  where `impl` has `@[export c]` too: Lean defines the C function `c`
+  once, in `impl`, because `api` has no code. The exporter counts two
+  declarations for `c`, so a call of a declaration with `@[extern "c"]`
+  becomes a call of an external function, and the link fails with an
+  undefined reference to `c`. The exporter should count only the
+  declarations that have code.
+- Where the internal option `compiler.postponeCompile` is true at the end
+  of a file with `module`, Lean writes no `.ir` data for the module. The
+  export of the module then prints panics of Lean's compiler, and the
+  compilation fails with `Jump to join point 0, which is not bound here`.
+  The module is rejected, but the message does not name the option.
+- With the Lean directory, the record of a unit lists the files that Lean
+  can write beside the `.olean` file (`.olean.server`, `.olean.private`,
+  `.ir`, `.ir.sig`) as they are after the compilation. A compilation of a
+  file that no longer starts with `module` does not write them, and leaves
+  those of the earlier compilation in place. The record then names them
+  as files of the last compilation, and a compilation of an importer fails
+  if they are removed afterwards. The driver should remove these files
+  before Lean runs.
+- The error for a command that disables `layouts` or `small_numbers` says
+  that `-no-extension` or `-extension-universe` disables the extension,
+  also where `-disable-all-extensions`, or `disable-all-extensions=1` in
+  `OCAMLPARAM`, did. No test has these two cases.
+- The error for a file `N.lean-deps` that describes another module than
+  `N` says that the two modules have the same unit, and advises keeping
+  one of them. That is true only of two modules whose names differ in
+  the case of the first letter. For a file of another module that is
+  there by mistake, the right advice is that of the error for the
+  description of another unit: compile the module of the unit again.
+- The reader of a description (`lean/lcnf/lcnf_interface.ml`) checks the
+  syntax and the names, and not every form that the exporter writes. It
+  accepts atoms beside the sections, a number with leading zeros in a
+  name or an index, the escape `\xHH` of a printable byte, a value
+  before a type, and an arrow whose result is written as an arrow. A type
+  nested 300,000 deep ends the compiler with `Stack overflow`, without
+  the file and the place. None of these gives a wrong interface: two
+  texts that are read as one name are an error, because a repeated name
+  is one, and no Lean type is that deep.

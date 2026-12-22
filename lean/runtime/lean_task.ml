@@ -35,7 +35,7 @@
    - [Lean_task_cell]: a task and its states; - [Lean_task_scheduler]: the
    queues of the pool and the counts of its domains; - [Lean_task_sleep]: how
    the domains sleep and are woken; - [Lean_task_context]: what the code running
-   in each domain is doing; - [Lean_task_dropped]: finding the promises that the
+   in each thread is doing; - [Lean_task_dropped]: finding the promises that the
    program has dropped; - [Lean_task_pool]: starting, running and finishing
    tasks.
 
@@ -143,7 +143,7 @@ let hold = Context.hold
 
 let release = Context.release
 
-(* Calls [Pool.drain_dropped ()], unless the code running in this domain holds a
+(* Calls [Pool.drain_dropped ()], unless the code running in this thread holds a
    reference or a thunk ([Context.held]), for which a callback could wait
    indefinitely. In that case an idle worker, a wait that holds nothing or the
    end of the program resolves the dropped promises instead. *)
@@ -160,7 +160,7 @@ let drain_or_leave () =
   else if Dropped.has_dropped ()
   then Pool.leave_dropped_to_pool ()
 
-(* Whether there are dropped promises for a wait in this domain to resolve. *)
+(* Whether there are dropped promises for a wait in this thread to resolve. *)
 let drainable () = Context.held () = 0 && Dropped.has_dropped ()
 
 (* A worker sleeps inside a task until [finished ()]. Any task that it runs in
@@ -241,9 +241,9 @@ let rec outside_waits ~wait finished =
 
 (* The domain sleeps until [finished ()]. A task with a dedicated domain does
    not count as running while it sleeps, so the pool may be quiet then, as it
-   may be while the workers sleep. A domain outside the pool may already be
+   may be while the workers sleep. A thread outside the pool may already be
    asleep here, when the waiting code is a callback on a dropped promise that
-   the domain resolved during a wait. The domain is counted as asleep once, for
+   the thread resolved during a wait. The thread is counted as asleep once, for
    the outermost wait. *)
 let sleeps finished =
   asleep_until finished @@ fun () ->

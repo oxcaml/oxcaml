@@ -51,9 +51,9 @@ is not a closed term. The declarations that the compiler derives from a
 declaration, such as its closed terms, have code but are not constants of the
 environment.
 
-When the compiler derives a declaration from a hygienic one, such as the
-action of an `initialize`, it adds the suffix before the macro scopes of the
-name. -/
+When the compiler derives a closed term from a hygienic declaration, such as
+the action of an `initialize`, it adds the suffix before the macro scopes of
+the name. -/
 def isClosedTerm (env : Environment) (n : Name) : Bool :=
   !env.contains n
     && match n.eraseMacroScopes with

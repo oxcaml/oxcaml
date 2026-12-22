@@ -148,7 +148,7 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   polls for another dropped promise, if that promise is found after the
   callback's own promise has been resolved. The synchronous callbacks
   (`sync := true`) of a dropped promise run on the stack of the waiting
-  domain. A wait made inside `IO.Ref.modify`, while a thunk is being
+  thread. A wait made inside `IO.Ref.modify`, while a thunk is being
   forced or while a lock of `Std.Sync` is held therefore leaves them to a
   worker of the pool. A promise that is still reachable from something
   that is kept is not dropped.

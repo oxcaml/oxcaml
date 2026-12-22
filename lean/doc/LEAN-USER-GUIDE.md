@@ -529,6 +529,12 @@ out the following, and compiled Lean code does not check for it.
   cannot continue until the handler returns, so the program waits
   indefinitely. The same holds for a function registered with `at_exit`
   when such code calls `exit`.
+- **A mutex of OxCaml, or the state of a thread, kept across a call of
+  Lean code in a task.** A function or an action that Lean code runs in a
+  task can continue in another thread after a call of Lean code that can
+  wait (see "The thread of a task" below). It must not hold a `Mutex`
+  across such a call, and must not rely on `Domain.DLS`, on thread-local
+  state or on `Thread.self`.
 - **The unchecked features of OxCaml.** `Obj`, an `external` declaration
   and `Marshal` can produce a value of an abstract type of `Lean_types` or
   `Lean_value` that their conversions would not return. Such a value has
@@ -628,7 +634,7 @@ redirected, and the references and thunks that it holds. Lean functions may
 also be called before `Lean_program.start`, without it, and from a function
 registered with `at_exit`. Until `Lean_program.start`, Lean code runs as it
 does while the modules are initialised: `IO.initializing` is true, and a
-task runs in the domain that creates it, where it is created. Three things
+task runs in the domain that creates it, where it is created. Four things
 are obligations of the OxCaml code.
 
 - **Exceptions.** A function or an action that OxCaml code passes to Lean
@@ -663,11 +669,19 @@ are obligations of the OxCaml code.
 - **Effects.** An action that OxCaml code passes to Lean code may perform
   an effect whose handler is outside the Lean code, provided that the
   handler resumes the continuation once, with `continue` or `discontinue`,
-  in the same thread. Until it does, the Lean code is suspended and keeps
-  what it holds: a lock that it had locked stays locked, a thunk that it
-  was forcing cannot be forced, and every use of a reference that it was
-  modifying waits. A continuation that is never resumed leaves them in
-  that state. A function passed with `Lean_value.unchecked_pure` is pure,
+  in the same thread, and that the thread runs no other Lean code before
+  it does. The runtime keeps the state of the running Lean code for the
+  thread, and cannot see the fibers of the OxCaml code. A handler that
+  starts or resumes a second computation with Lean code in the same
+  thread, as a scheduler written with effects does, gives it the state of
+  the first: output that `IO.FS.withIsolatedStreams` captures goes to the
+  wrong computation, and the standard streams of the thread can stay
+  redirected after both have ended. Until the handler resumes the
+  continuation, the Lean code is suspended and keeps what it holds: a
+  lock that it had locked stays locked, a thunk that it was forcing
+  cannot be forced, and every use of a reference that it was modifying
+  waits. A continuation that is never resumed leaves them in that state.
+  A function passed with `Lean_value.unchecked_pure` is pure,
   so an effect that it performs, and what the handler does before it
   resumes, must not be observable by the program. The function that
   `modify` applies to the value of a reference is such a function. Neither
@@ -677,6 +691,21 @@ are obligations of the OxCaml code.
   runs in a task (`Task.spawn`, `Task.map`, `IO.asTask`) must not perform
   an effect that it does not handle itself: the handlers of the caller are
   not on the stack of a task, which then ends with `Effect.Unhandled`.
+- **The thread of a task.** A function or an action that Lean code runs
+  in a task can continue in another domain, and so in another thread,
+  after any call of Lean code that can wait: a wait for a task or a
+  promise, a lock of `Std.Sync`, and a use of a reference or of a thunk
+  that other code holds at that moment (`IO.Ref.modify` of a reference
+  that another task is modifying). A task is a fiber, and the worker that
+  continues it need not be the one that started it. Such a function must
+  therefore not hold a `Mutex` of OxCaml across a call of Lean code (the
+  `Mutex.unlock` fails with `Sys_error` in the other thread, and the mutex
+  stays locked), and must not rely on `Domain.DLS`, on thread-local state
+  or on `Thread.self` being the same before and after the call. A task
+  stays in one thread where tasks do not run in fibers, which is the case
+  when the main stack is larger than the stacks of fibers when the
+  program runs (see "Stack size" in `LEAN-SEMANTIC-DIFFERENCES.md`).
+  Linking with `-no-lean-task-fibers` does not by itself make it so.
 - **Asynchronous code.** Lean code must not be called from a signal
   handler, a finaliser, a function given to `Gc.create_alarm` or a
   memprof callback (see "What OxCaml code must not do"). A function
@@ -824,7 +853,9 @@ before Lean runs, with any of these options:
 
 - `-no-extension layouts` or `-no-extension small_numbers`;
 - `-extension-universe no_extensions` or
-  `-extension-universe upstream_compatible`.
+  `-extension-universe upstream_compatible`;
+- `-disable-all-extensions`, also as `disable-all-extensions=1` in
+  `OCAMLPARAM`.
 
 The error names the extension. The compiler cannot enable an extension for
 the generated files alone: the types of an extension are available to

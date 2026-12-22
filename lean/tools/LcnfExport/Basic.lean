@@ -127,8 +127,8 @@ partial def addImports (env : Environment) (withMeta : Bool)
           | some idx => addImports env withMeta idx seen
           | none => seen
 
-/-- A name without its last component. The compiler adds suffixes to hygienic
-names before their macro scopes. -/
+/-- A name without its last component. The compiler adds most suffixes to
+hygienic names before their macro scopes (`_boxed` comes after them). -/
 def parentName (n : Name) : Name :=
   if n.hasMacroScopes then
     let view := extractMacroScopes n
