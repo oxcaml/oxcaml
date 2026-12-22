@@ -127,12 +127,12 @@ let slice (resumed : suspended option) f =
     Atomic.Loc.set [%atomic.loc context.in_fiber] in_fiber;
     Atomic.Loc.set [%atomic.loc context.held] held
   in
-  Lean_exn.protect ~finally:restore f
+  Fun.protect ~finally:restore f
 
 let without_streams f =
   let streams = streams () in
   set_streams no_streams;
-  Lean_exn.protect ~finally:(fun () -> set_streams streams) f
+  Fun.protect ~finally:(fun () -> set_streams streams) f
 
 let suspended continuation ~priority =
   let context = get () in

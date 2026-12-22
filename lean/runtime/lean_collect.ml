@@ -103,7 +103,7 @@ let collecting = Atomic.make 0
    count when it is over, even if a finaliser raises an exception during the
    collection. *)
 let collect_claimed ~after =
-  Lean_exn.protect
+  Fun.protect
     ~finally:(fun () -> Atomic.decr collecting)
     (fun () ->
       Lean_exn.with_async_exns (fun () ->

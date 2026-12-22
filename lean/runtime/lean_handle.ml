@@ -179,7 +179,7 @@ let sweep () =
       else closing ()
   in
   Atomic.incr sweeps;
-  Lean_exn.protect
+  Fun.protect
     ~finally:(fun () -> Atomic.decr sweeps)
     (fun () -> Mutex.protect sweep_lock closing)
 

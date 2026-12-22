@@ -118,7 +118,7 @@ let rec change_sleepers f =
 let asleep_until (woken : unit -> bool) f =
   let sleeper = { woken } in
   change_sleepers (fun all -> sleeper :: all);
-  Lean_exn.protect
+  Fun.protect
     ~finally:(fun () ->
       change_sleepers (List.filter (fun other -> other != sleeper)))
     f

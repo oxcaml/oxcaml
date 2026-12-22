@@ -32,11 +32,6 @@
 
 (** Running code that may raise an exception. *)
 
-(** [protect ~finally f] runs [f ()] and then [finally ()], whether or not [f]
-    raises. An exception raised by [f] is raised again with its backtrace.
-    [finally] must not raise. *)
-val protect : finally:(unit -> unit) -> (unit -> 'a) -> 'a
-
 (** Runs the function. A stack overflow in it ends the program, as Lean does
     when the stack of any thread overflows ([Lean_exit.stack_overflow]). Any
     other asynchronous exception that the function raises, such as [Sys.Break]

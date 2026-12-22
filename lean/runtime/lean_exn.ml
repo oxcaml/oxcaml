@@ -28,17 +28,6 @@
 (*= OxCaml-Written-By: ai:fable-5.2
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
-external reraise : exn -> 'a @@ portable = "%reraise"
-
-let protect ~finally f =
-  match f () with
-  | result ->
-    finally ();
-    result
-  | exception exn ->
-    finally ();
-    reraise exn
-
 (* A stack overflow is an asynchronous exception, which can only be caught by a
    handler installed by [Sys.with_async_exns]. Such a handler covers the whole
    domain, whichever fiber it is running.
