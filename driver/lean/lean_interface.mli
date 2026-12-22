@@ -36,12 +36,15 @@
     An identifier is derived from a Lean name by converting it to snake case.
     Among the names of one kind in a unit (the types, the values, the fields of
     a record, the constructors of a variant), the names that would have the same
-    identifier have that identifier followed by [_Lean_] and their Lean name. An
-    identifier that is a keyword ({!Lexer.is_keyword}) is followed by an
-    underscore. So is the identifier of a type that is the name of a type of the
-    initial environment ({!Predef.build_initial_env}), or of a built-in type
-    that an interface names without a module. If the result is again such an
-    identifier, as [addr_] is for the type [addr], another underscore follows.
+    identifier have that identifier followed by [_Lean_] and their Lean name.
+    The exception is a type, a value or a field whose Lean name is spelt as the
+    identifier, which keeps it: of [aB] and [a_b], the second is [a_b]. A
+    constructor never keeps it. An identifier that is a keyword
+    ({!Lexer.is_keyword}) is followed by an underscore. So is the identifier of
+    a type that is the name of a type of the initial environment
+    ({!Predef.build_initial_env}), or of a built-in type that an interface names
+    without a module. If the result is again such an identifier, as [addr_] is
+    for the type [addr], another underscore follows.
 
     The name of a type therefore depends on all the types of its unit. The name
     of a type of another unit is computed from the description of that unit, as
