@@ -157,43 +157,6 @@ let run_limited ~timeout ~stdin ~stdout ~stderr program arguments =
       | Unix.WEXITED status -> Exited status
       | Unix.WSIGNALED signal | Unix.WSTOPPED signal -> Signalled signal)
 
-(* A rule of the file of -normalise, for the lines of the standard error of one
-   test. *)
-type rule =
-  | Replace of Str.regexp * string
-  | Drop of Str.regexp
-
-(* The rules for the test [name] in [file]. Each line of the file that is
-   neither empty nor a comment is
-
-   {v TEST replace "REGEXP" "TEXT" v}
-
-   or
-
-   {v TEST drop "REGEXP" v}
-
-   where the regular expression is in the syntax of [Str] and the strings are
-   written as in OCaml. *)
-let read_rules file name =
-  In_channel.with_open_text file In_channel.input_lines
-  |> List.filter_map (fun line ->
-      let line = String.trim line in
-      if String.equal line "" || line.[0] = '#'
-      then None
-      else
-        let rule test =
-          if String.equal test name then Option.some else fun _ -> None
-        in
-        try
-          Scanf.sscanf line "%s replace %S %S%!" (fun test regexp text ->
-              rule test (Replace (Str.regexp regexp, text)))
-        with Scanf.Scan_failure _ | End_of_file -> (
-          try
-            Scanf.sscanf line "%s drop %S%!" (fun test regexp ->
-                rule test (Drop (Str.regexp regexp)))
-          with Scanf.Scan_failure _ | End_of_file ->
-            fail "%s: cannot read the rule %S" file line))
-
 (* A frame of a backtrace: one that the OxCaml runtime prints, or one that Lean
    prints, which is a line of backtrace_symbols. With glibc such a line ends
    with the address in brackets. On macOS it is the number of the frame, the
@@ -205,11 +168,6 @@ let frame =
     ("^\\(Called from\\|Raised at\\|Re-raised at\\|Raised by primitive \
       operation at\\) \\|(.*) \\[0x[0-9a-f]+\\]$\\|^[0-9]+ +.*[^ \t] +0x"
    ^ address ^ " .* \\+ [0-9]+$")
-
-let matches regexp line =
-  match Str.search_forward regexp line 0 with
-  | (_ : int) -> true
-  | exception Not_found -> false
 
 (* The standard error of a program in the form used for comparison. The frames
    of a backtrace differ between the Lean and OxCaml runtimes, so each run of
@@ -228,28 +186,17 @@ let normalise rules text =
       let ending = if last then "" else "\n" in
       if last && String.equal line ""
       then ()
-      else if matches frame line
+      else if Line_rules.matches frame line
       then (
         if not !in_frames then Buffer.add_string buffer "(frames)\n";
         in_frames := true)
       else (
         in_frames := false;
-        let dropped =
-          List.exists
-            (function Drop regexp -> matches regexp line | Replace _ -> false)
-            rules
-        in
-        if not dropped
-        then (
-          let line =
-            List.fold_left
-              (fun line -> function
-                | Replace (regexp, text) -> Str.global_replace regexp text line
-                | Drop _ -> line)
-              line rules
-          in
+        match Line_rules.apply rules line with
+        | None -> ()
+        | Some line ->
           Buffer.add_string buffer line;
-          Buffer.add_string buffer ending)))
+          Buffer.add_string buffer ending))
     lines;
   Buffer.contents buffer
 
@@ -306,7 +253,7 @@ let run arguments =
     | None -> []
   in
   let rules =
-    match !rules with Some file -> read_rules file !name | None -> []
+    match !rules with Some file -> Line_rules.read file !name | None -> []
   in
   let stderr_file = prefix ^ ".stderr" in
   let ending =
@@ -376,7 +323,7 @@ let if_release toolchain name command =
   let is_release =
     List.exists
       (fun before ->
-        matches (Str.regexp_string (before ^ release ^ ",")) version)
+        Line_rules.matches (Str.regexp_string (before ^ release ^ ",")) version)
       [" "; "-"]
   in
   if is_release

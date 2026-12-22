@@ -55,56 +55,10 @@ let fail fmt =
 
 let read file = In_channel.with_open_bin file In_channel.input_all
 
-(* A rule of the file of -rules, for the lines of the output of one program. *)
-type rule =
-  | Replace of Str.regexp * string
-  | Drop of Str.regexp
-
-(* The rules for the program [name] in [file], which is in the format of
-   ../stderr.rules. *)
-let read_rules file name =
-  In_channel.with_open_text file In_channel.input_lines
-  |> List.filter_map (fun line ->
-      let line = String.trim line in
-      if String.equal line "" || line.[0] = '#'
-      then None
-      else
-        let rule program =
-          if String.equal program name then Option.some else fun _ -> None
-        in
-        try
-          Scanf.sscanf line "%s replace %S %S%!" (fun program regexp text ->
-              rule program (Replace (Str.regexp regexp, text)))
-        with Scanf.Scan_failure _ | End_of_file -> (
-          try
-            Scanf.sscanf line "%s drop %S%!" (fun program regexp ->
-                rule program (Drop (Str.regexp regexp)))
-          with Scanf.Scan_failure _ | End_of_file ->
-            fail "%s: cannot read the rule %S" file line))
-
-let matches regexp line =
-  match Str.search_forward regexp line 0 with
-  | (_ : int) -> true
-  | exception Not_found -> false
-
 (* The text with the rules applied to each of its lines. *)
 let apply rules text =
   String.split_on_char '\n' text
-  |> List.filter_map (fun line ->
-      let dropped =
-        List.exists
-          (function Drop regexp -> matches regexp line | Replace _ -> false)
-          rules
-      in
-      if dropped
-      then None
-      else
-        Some
-          (List.fold_left
-             (fun line -> function
-               | Replace (regexp, text) -> Str.global_replace regexp text line
-               | Drop _ -> line)
-             line rules))
+  |> List.filter_map (Line_rules.apply rules)
   |> String.concat "\n"
 
 (* Timings vary. Lean's test suite replaces the value and the unit of each
@@ -112,10 +66,10 @@ let apply rules text =
    Lean's repository). *)
 let measurement =
   let word = "[^ \t\n\011\012\r]+" in
-  Replace
-    ( Str.regexp
-        (Printf.sprintf "^measurement: \\(%s\\) %s\\( %s\\)?$" word word word),
-      "measurement: \\1 ..." )
+  Line_rules.replace
+    (Str.regexp
+       (Printf.sprintf "^measurement: \\(%s\\) %s\\( %s\\)?$" word word word))
+    "measurement: \\1 ..."
 
 (* Whether the two texts are the same, as diff finds with the given options.
    Prints their differences otherwise. *)
@@ -182,7 +136,7 @@ let check arguments =
   let prefix = options arguments in
   let name = match !name with Some name -> name | None -> fail "%s" usage in
   let rules =
-    match !rules with Some file -> read_rules file name | None -> []
+    match !rules with Some file -> Line_rules.read file name | None -> []
   in
   let passed = ref true in
   let wrong fmt =
