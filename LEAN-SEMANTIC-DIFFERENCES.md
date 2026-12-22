@@ -283,12 +283,12 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   and each application of `coerce` is checked as an application of `cast`.
   The body can leave out the last arguments of the cast, as in
   `def coerce {α β : Type} (h : α = β) : α → β := cast h` and in
-  `def coerce := @cast`.
-  A definition whose body only applies such a definition is a cast in the
-  same way, through any number of definitions.
-  The same holds for a declaration that Lean's compiler replaces by a
-  cast: one that a cast implements (`@[implemented_by unsafeCast]`), and
-  one that a `@[csimp]` theorem states to be equal to a cast.
+  `def coerce := @cast`. A definition whose body only applies such a
+  definition is a cast in the same way, through any number of
+  definitions. The same holds for a declaration that Lean's compiler
+  replaces by a cast: one that a cast implements
+  (`@[implemented_by unsafeCast]`), and one that a `@[csimp]` theorem
+  states to be equal to a cast.
 
   Lean's compiler also copies a definition into its callers (`@[inline]`,
   `@[macro_inline]`, and the inlining that it decides itself). The check
@@ -308,9 +308,8 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   types that Lean finds equal by definition, within a limit on its work,
   are one type, and a cast between them is accepted. An application of
   `unsafeCast` between two other types that are not comparable is an
-  error too.
-  `unsafe def coerce {α β : Type} (a : α) : β := unsafeCast a` is
-  therefore rejected, whatever its uses are.
+  error too. `unsafe def coerce {α β : Type} (a : α) : β := unsafeCast a`
+  is therefore rejected, whatever its uses are.
 
   A cast by a proof between two types that are not comparable is an error
   only if the proof depends on `sorry` or on an axiom other than Lean's
@@ -351,10 +350,10 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   every `unit`. The exception is a structure with a type parameter that
   only a proof mentions: `IO.Ref α` has a pointer of an opaque type and a
   proof of `Nonempty α`, and it is not replaced, since `Ref.get` reads an
-  `α`. A quotient (`Quot`, `Quotient`, `Squash`) is replaced by
-  the type that it divides. The type `T._impl` by which Lean implements a
-  type `T` with computed fields is replaced by `T`. Two types then have
-  the same representation in these cases only:
+  `α`. A quotient (`Quot`, `Quotient`, `Squash`) is replaced by the type
+  that it divides. The type `T._impl` by which Lean implements a type `T`
+  with computed fields is replaced by `T`. Two types then have the same
+  representation in these cases only:
   - both are types of types or of proofs, whose values Lean erases;
   - one of them is opaque: it is declared with `opaque` or `axiom`, or is
     a component of such a declaration (`Dynamic`), or is `NonScalar` or
@@ -513,8 +512,10 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     body is the cast of a parameter. A function that does more, such as
     `def first {α β : Type} (h : α = β) (p : α × Nat) : β := h ▸ p.1`, is
     accepted, and `first sorry (Shape.dot, 0)` then has any type. The same
-    holds for a `match` on a proof of equality, and for the eliminator of a
-    proposition that the program declares with indices, as `Eq` is.
+    holds for a `match` on a proof of equality, for a method of an
+    instance that casts and is called through its class, and for the
+    eliminator of a proposition that the program declares with indices, as
+    `Eq` is.
   - A declaration whose implementation has another type. The attribute
     `@[implemented_by]` requires the two declarations to have the same
     type, so it cannot change a type itself, but a metaprogram can call
