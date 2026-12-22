@@ -138,6 +138,19 @@ let () =
    only, so [exit_on_main_domain] is only called there. *)
 let exit_on_main_domain : int -> 'a = Obj.magic_portable Stdlib.exit
 
+(* Ends the process on any domain without running the functions registered with
+   [at_exit], which include those of a host program. The standard streams are
+   dealt with as C's [exit] does. A flush waits only for a write to the same
+   channel that another thread has started: it does not take the lock of the
+   writes of Lean code (see [Lean_stream]). Lean code buffers no other
+   output. *)
+let stop_now status =
+  ignore (claim_exit () : bool);
+  unread_stdin ();
+  flush Out_channel.stdout;
+  flush Out_channel.stderr;
+  sys_exit status
+
 let exit_now status =
   (* If this domain is already the owner, it is running the functions registered
      with [at_exit], one of which ends the process. Those functions belong to
@@ -145,10 +158,7 @@ let exit_now status =
      in either case. *)
   (if (not (claim_exit ())) && Domain.is_main_domain ()
    then try exit_on_main_domain status with _ -> ());
-  unread_stdin ();
-  flush Out_channel.stdout;
-  flush Out_channel.stderr;
-  sys_exit status
+  stop_now status
 
 (* The whole line is written in a single write, so that a domain that ends the
    process concurrently, and flushes, cannot leave the line without its
@@ -168,20 +178,28 @@ let[@inline never] stack_overflow () =
 (* Lean writes the message with C's [fprintf], which does not flush standard
    output. The output that standard output has buffered therefore follows the
    message when the process exits, and is lost when it aborts. *)
-let[@inline never] internal_panic message =
+let[@inline never] panic ~exit message =
   best_effort (fun () -> prerr_line ("INTERNAL PANIC: " ^ message));
   if Option.is_some (Sys.getenv_opt "LEAN_ABORT_ON_PANIC") then abort ();
-  exit_now 1
+  exit 1
+
+let[@inline never] internal_panic message = panic ~exit:exit_now message
 
 let uncaught_error message =
   flush_stdout ();
   best_effort (fun () -> prerr_line ("uncaught exception: " ^ message));
   exit_now 1
 
+(* The Lean code that called the function is abandoned part of the way through:
+   a reference can be taken, and a lock of Lean code locked. Code of the host
+   that used such a value would wait for it indefinitely, so none runs here. The
+   default printer is used, and not a printer that the host registered. The
+   process ends without the functions registered with [at_exit], on the main
+   domain too ([stop_now]). *)
 let[@inline never] uncaught_exception
     ?(where = "an OxCaml function called by Lean code") exn =
   match exn with
-  | Out_of_memory -> internal_panic "out of memory"
+  | Out_of_memory -> panic ~exit:stop_now "out of memory"
   | _ ->
     let backtrace =
       match Printexc.get_backtrace () with
@@ -192,5 +210,6 @@ let[@inline never] uncaught_exception
     best_effort (fun () ->
         prerr_line
           (Printf.sprintf "Lean runtime: %s raised %s%s" where
-             (Printexc.to_string exn) backtrace));
-    exit_now 2
+             (Printexc.to_string_default exn)
+             backtrace));
+    stop_now 2

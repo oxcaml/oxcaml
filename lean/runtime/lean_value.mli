@@ -154,8 +154,10 @@ type 'f action0
     exception, on standard error, and exits with status 2. Compiled Lean code
     has no exception handlers, so the exception would otherwise abandon the Lean
     code that called the function, with a reference still taken or a [finally]
-    not run. An action reports a failure to Lean code by returning an error. An
-    asynchronous exception, such as [Sys.Break], is not caught. *)
+    not run. No handler of the program runs, and neither does a function
+    registered with [at_exit] or an exception printer registered with
+    [Printexc]. An action reports a failure to Lean code by returning an error.
+    An asynchronous exception, such as [Sys.Break], is not caught. *)
 val action0 : (token -> 'r as 'f) -> 'f action0
 
 (** As {!type-action0}, for an action with 1 parameter before the token. *)

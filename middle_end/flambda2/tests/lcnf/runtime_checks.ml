@@ -4150,6 +4150,62 @@ let check_raising_tasks () =
           text)
     ["task", 0; "dedicated", 9; "unstarted pool", 0]
 
+(* The end of the program for a converted function that raises runs no code of
+   a host program: the Lean code that called the function is abandoned part of
+   the way through, and code of the host could wait indefinitely for a
+   reference or a lock of that code. The child, run with the arguments
+   [raising-in-host], the name of the exception and the place, registers a
+   function with [at_exit] and an exception printer, and writes a line to
+   standard error without flushing it. An action then raises an exception of
+   the host, or [Out_of_memory]. Neither the function nor the printer runs, and
+   the line is written. *)
+exception Of_host of string
+
+let raise_in_host case place =
+  at_exit (fun () -> prerr_endline "a function registered with at_exit runs");
+  Printexc.Safe.register_printer (function
+    | Of_host _ -> Some "an exception that the host prints"
+    | _ -> None);
+  Out_channel.output_string Out_channel.stderr "not flushed\n";
+  let action =
+    as_action0
+      (Lean_value.action0 (fun (_ : Lean_value.token) : unit ->
+           if String.equal case "Out_of_memory"
+           then raise Out_of_memory
+           else raise (Of_host case)))
+  in
+  let raise_now () = action Lean_value.token in
+  match place with
+  | "unstarted pool" ->
+    ignore (Lean_task.spawn raise_now ~priority:0 : unit Lean_task.t);
+    print_endline "the program goes on"
+  | place -> in_place place raise_now
+
+let check_host_code_at_the_stop () =
+  let check_case case place ~status ~line =
+    let wanted = "not flushed\n" ^ line ^ "\n" in
+    match run_again_for_a_while ["raising-in-host"; case; place] with
+    | Some ended, text ->
+      check
+        (ended = Unix.WEXITED status && String.equal text wanted)
+        "An action that raises %s in %s, in a host with a function for \
+         at_exit and a printer, %s and prints %S, not status %d and %S"
+        case place (describe_status ended) text status wanted
+    | None, text ->
+      fail "An action that raises %s in %s does not end the program (%S)" case
+        place text
+  in
+  let case = "an exception of the host" in
+  List.iter
+    (fun place ->
+      check_case case place ~status:2
+        ~line:
+          ("Lean runtime: an OxCaml function called by Lean code raised "
+          ^ Printexc.to_string_default (Of_host case)))
+    ["main"; "task"; "dedicated"; "unstarted pool"];
+  check_case "Out_of_memory" "main" ~status:1
+    ~line:"INTERNAL PANIC: out of memory"
+
 let checks =
   [ "exclusive", check_exclusive;
     "heartbeats", check_heartbeats;
@@ -4213,7 +4269,8 @@ let checks =
     "interrupted_collection", check_interrupted_collection;
     "conversion_results", check_conversion_results;
     "raising_conversions", check_raising_conversions;
-    "raising_tasks", check_raising_tasks ]
+    "raising_tasks", check_raising_tasks;
+    "host_code_at_the_stop", check_host_code_at_the_stop ]
 
 let run_checks () =
   running_checks := true;
@@ -4246,6 +4303,7 @@ let () =
   | [_; "exit-race"; case; priority] -> exit_race case priority
   | [_; "blocked-stdout"] -> end_with_blocked_stdout ()
   | [_; "raising"; case; place] -> raise_in_place case place
+  | [_; "raising-in-host"; case; place] -> raise_in_host case place
   | [_; "overflow"; place] ->
     in_place place (fun () -> ignore (deep (Sys.opaque_identity max_int) : int))
   | _ :: "uncaught" :: what :: _ ->

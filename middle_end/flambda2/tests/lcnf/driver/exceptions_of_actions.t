@@ -121,6 +121,62 @@ created before the pool starts. The handler of the client does not run.
   Lean runtime: an OxCaml function called by Lean code raised Failure("boom")
   value: status 2
 
+The end of the program runs no code of the client. The Lean code that ran
+the action is abandoned part of the way through: here the flag is still
+set, and in another program a reference could be taken or a lock locked. A
+function that the client registered with at_exit, or an exception printer
+that it registered, could wait indefinitely for such a value. The client
+below registers both, and each reads the flag through Lean code. When no
+action raises, the function registered with at_exit runs at the end of the
+program. When the action raises, neither runs, in any of the four places.
+The default printer prints the exception, after the output that the client
+had buffered.
+
+  $ cat guard_values.ml - > guard_host.ml <<'END'
+  > exception Refused
+  > let () =
+  >   let place = Sys.argv.(1) in
+  >   if place <> "unstarted pool" then Lean_program.start ();
+  >   let flag = G.new_flag token in
+  >   let state who =
+  >     Printf.sprintf "%s: the flag is set: %b" who (G.is_set flag token)
+  >   in
+  >   at_exit (fun () -> print_endline (state "at_exit"));
+  >   (Printexc.register_printer [@alert "-unsafe_multidomain"]) (function
+  >     | Refused -> Some (state "printer")
+  >     | _ -> None);
+  >   print_string "buffered output\n";
+  >   let refuse (_ : Lean_value.token) =
+  >     if place = "none" then Ok () else raise Refused
+  >   in
+  >   let guarded = G.guarded flag (action refuse) in
+  >   match place with
+  >   | "none" | "main" -> ignore (guarded token : (unit, _) result)
+  >   | "task" | "unstarted pool" -> G.in_task (action guarded) false token
+  >   | "dedicated task" -> G.in_task (action guarded) true token
+  >   | _ -> invalid_arg place
+  > END
+  $ ocamlopt_lean -O3 -I _lean Guard.cmx guard_host.ml -o guard_host.exe
+  $ for place in none main task "dedicated task" "unstarted pool"; do
+  >   ./guard_host.exe "$place" 2>&1
+  >   echo "$place: status $?"
+  > done
+  buffered output
+  at_exit: the flag is set: false
+  none: status 0
+  buffered output
+  Lean runtime: an OxCaml function called by Lean code raised Guard_host.Refused
+  main: status 2
+  buffered output
+  Lean runtime: an OxCaml function called by Lean code raised Guard_host.Refused
+  task: status 2
+  buffered output
+  Lean runtime: an OxCaml function called by Lean code raised Guard_host.Refused
+  dedicated task: status 2
+  buffered output
+  Lean runtime: an OxCaml function called by Lean code raised Guard_host.Refused
+  unstarted pool: status 2
+
 The type checker rejects an action without its conversion in each
 position: a function of the client, a function that Lean code supplied, an
 element of a list, of an option and of an array, the result of a function

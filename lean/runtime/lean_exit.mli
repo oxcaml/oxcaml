@@ -56,10 +56,21 @@ val uncaught_error : string -> 'a
     names the code that raised the exception. By default it is
     [an OxCaml function called by Lean code]. Flushes standard output, prints
     [Lean runtime: where raised exn] on the standard error of the process,
-    followed by the backtrace if one was recorded, and exits with status 2
-    ([exit_now]), as OxCaml does for an uncaught exception. The program does not
-    wait for its tasks. [Out_of_memory] is an internal panic instead, as in Lean
-    ([internal_panic]). *)
+    followed by the backtrace if one was recorded, and exits with status 2, as
+    OxCaml does for an uncaught exception. The program does not wait for its
+    tasks.
+
+    No code of a host program runs, on any domain. The exception is printed by
+    the default printer of [Printexc], and not by a printer that the host
+    registered. The functions registered with [at_exit] do not run. Such code
+    could use a reference or a lock that the abandoned Lean code still holds,
+    and would then wait indefinitely. Only the standard output and the standard
+    error of the process are flushed. Output that the host has buffered in
+    another channel, or in a formatter of [Format], is lost.
+
+    [Out_of_memory] prints the message of an internal panic instead, as in Lean
+    ([internal_panic]), and the process then aborts or exits with status 1, also
+    without running the functions registered with [at_exit]. *)
 val uncaught_exception : ?where:string -> exn -> 'a
 
 (** Flushes the standard output of the process, ignoring any failure. Lean does
