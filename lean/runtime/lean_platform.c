@@ -92,7 +92,7 @@ CAMLprim value lean_online_processors(value v_unit)
 /* The number that the runtime gave to the stack on which the calling OxCaml
    code runs. Each fiber has a stack, which keeps its number when the fiber
    continues in another domain and when the stack is enlarged. Code that
-   does not run in a fiber runs on the stack of its domain. No two stacks
+   does not run in a fiber runs on the stack of its thread. No two stacks
    have the same number, and no number is negative. */
 CAMLprim value lean_current_stack(value v_unit)
 {

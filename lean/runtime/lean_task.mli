@@ -162,7 +162,7 @@ val pause : int -> ready:(unit -> bool) -> unit
 
 (** The standard streams that the running task has redirected. They move with
     the task from one domain to another. [Lean_stream] creates and reads them,
-    and only one domain at a time uses them (see [lean_task.ml]). *)
+    and only one thread at a time uses them (see [lean_task.ml]). *)
 type streams =
   { input : Lean_task_cell.value option;
     output : Lean_task_cell.value option;

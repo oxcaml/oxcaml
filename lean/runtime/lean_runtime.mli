@@ -110,8 +110,9 @@ val lean_st_ref_put : Lean_ref.t -> Lean_value.t -> unit
     it again: [ST.Prim.Ref.take]. Lean's [modify] is a take followed by a put,
     and is therefore atomic. Until the put, reading, taking or swapping the
     reference waits. A task that does so on a reference that it has itself
-    emptied waits indefinitely, whereas Lean ends the program with the internal
-    panic "null reference read" if no other thread can reach the reference. *)
+    emptied waits until other code calls [lean_st_ref_put], whereas Lean ends
+    the program with the internal panic "null reference read" if no other
+    thread can reach the reference. *)
 val lean_st_ref_take : Lean_ref.t -> Lean_value.t
 
 (** Whether two references are the same reference, as 1 or 0:

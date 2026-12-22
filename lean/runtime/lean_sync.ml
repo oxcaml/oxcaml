@@ -50,7 +50,7 @@
     and [cell]). *)
 
 (** Identifies the stack on which the calling code runs: the stack of its fiber,
-    or of its domain if it does not run in a fiber. A recursive lock belongs to
+    or of its thread if it does not run in a fiber. A recursive lock belongs to
     a stack, as it belongs to a thread in Lean. A task keeps its stack when it
     continues in another domain. The synchronous tasks that it starts run on its
     stack, as they run on its thread in Lean. A task that [Lean_task] runs on
