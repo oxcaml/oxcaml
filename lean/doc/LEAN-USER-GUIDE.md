@@ -421,7 +421,8 @@ conversion of `Lean_value`, which states that the property holds.
 
   The result of an action, `ST.Out σ α` or `EST.Out ε σ α`, has the type
   of its value only as the result of a function that takes the token of
-  the same state, which is how an action returns it: `BaseIO Nat` is
+  the same state (the two states are written as one expression, or both
+  are the state of `IO`), which is how an action returns it: `BaseIO Nat` is
   `unit -> Lean_types.Nat.t`, and `EIO String Nat` is
   `unit -> (Lean_types.Nat.t, string) result`. Anywhere else it is a
   `Lean_value.t`: as the argument of a type, in an option, an array or a
@@ -1464,6 +1465,16 @@ links.
   compiles its unit into the Lean directory, and records no compilation
   of it (see "The Lean directory is a cache for interactive use" under
   "Limitations").
+- An option given with `-leanopt` that changes the files that Lean reads
+  or writes. `--setup=FILE` names the `.olean` file of each import, so
+  Lean can read a compilation of a module that is not the one of the Lean
+  directory or of the library. The record of the unit then names the
+  compilation that the directory has, and not the one whose code the unit
+  contains. `--deps` makes Lean print the imports and write no `.olean`
+  file, and the driver then records the files of an earlier compilation
+  as those of this one. In both cases a program can contain code of two
+  compilations of a module. Give `-leanopt` only options that set an
+  option of Lean (`-D...`).
 - A unit that a compiler without the sign compiled from Lean. Its `.cmx`
   file has no sign, so the link takes it for an OxCaml unit, and reads no
   record for it. The linker refuses it together with the Lean runtime of

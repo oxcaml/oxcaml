@@ -727,9 +727,11 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     that computes a large closed term and then allocates much can
     therefore be several times slower than if the value were not kept.
 - **Code marked `meta`.** In a file without `module`, the mark changes
-  nothing in the program: every initialiser of the file runs, in the order
-  of the declarations, as in Lean. The differences are those of a module
-  under `module`.
+  nothing in the program: the initialisers of the file for which Lean
+  generated code run, in the order of the declarations, as in Lean. (Lean
+  generates no code for a declaration with `[macro_inline]` or
+  `[implemented_by]`, and neither program runs such an initialiser.) The
+  differences are those of a module under `module`.
   - Code marked `meta` is still part of the program. A module that a
     `meta` declaration uses through `meta import` is linked and initialised
     when the program starts, and a named `meta initialize` (one that

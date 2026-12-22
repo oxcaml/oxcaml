@@ -73,7 +73,9 @@ the inputs of the compiler. The last one stands alone.
     code read outside an array.
   - The result of an action, `ST.Out σ α` or `EST.Out ε σ α`, has the
     OxCaml type of its value only as the result of a function that takes
-    the token of the same state, which is how an action returns it:
+    the token of the same state (the two states are written as one
+    expression, or both are the state of `IO`), which is how an action
+    returns it:
     `BaseIO Nat` is `unit -> Lean_types.Nat.t`. Anywhere else it is a
     `Lean_value.t`: as the argument of a type, in an option, an array or
     a pair, in a field, as a parameter, and as the result of a function
@@ -217,11 +219,15 @@ the inputs of the compiler. The last one stands alone.
 - **Lean types that are still one OxCaml type.** A client can pass a
   value of an abstract type applied to one of them where Lean code expects
   it applied to the other, as it could for two structures with one field.
-  Two kinds remain: types that differ only in universe levels
-  (`PUnit.{1}` and `PUnit.{2}`, `ULift.{1} Nat` and `ULift.{2} Nat`), and
-  a definition and the type that it abbreviates, where Lean hides the
-  body of the definition from other modules. No program is known to
-  depend on either, and nobody has shown that either is harmless. Two
+  Three kinds remain: types that differ only in universe levels
+  (`PUnit.{1}` and `PUnit.{2}`, `ULift.{1} Nat` and `ULift.{2} Nat`); a
+  definition and the type that it abbreviates, where Lean hides the body
+  of the definition from other modules; and `Unit` and the token of the
+  state of `IO` inside the type of an action, which are both `unit`
+  (`W (Unit → BaseIO Nat)` and `W (BaseIO (BaseIO Nat))` are one OxCaml
+  type, and so are `W (BaseIO Unit)` and `W (BaseIO Tok)` for the type
+  `Tok` of the token). No program is known to go wrong by any of the
+  three, and nobody has shown that any of them is harmless. Two
   other members of this list did make Lean code go wrong, and are no
   longer on it. The state of `IO` was `unit`: a client passed a structure
   that contains an action of `IO` where pure Lean code runs an action of
@@ -389,12 +395,18 @@ the inputs of the compiler. The last one stands alone.
   `attribute` command gives one of them its attribute after its
   declaration, and after the other has its own, although Lean compiled it
   before the other. The compiler rejects the module when the positions of
-  the two declarations show this. They do not show it in three cases:
+  the two declarations show this. They do not show it in four cases:
   - a macro, or another command that elaborates commands, made Lean
     compile the two declarations in the opposite order to that of their
     positions;
   - one use of a macro declares both, so that they have one position;
-  - one of the two has no recorded position.
+  - one of the two has no recorded position;
+  - one command declares both, alone or with other declarations: a
+    function of a `where` clause, or the declarations of a `mutual` block
+    that are not all one group. Lean compiles the declarations of such a
+    command in an order that follows the references between all of them,
+    also those of a declaration that is not an initialiser, and not in the
+    order of their positions.
 
   An example of the first case:
 
@@ -411,6 +423,28 @@ the inputs of the compiler. The last one stands alone.
   The program that Lean builds runs `second`, then `first`. The program
   built here runs `first`, then `second`. The test module `Initswapped`
   records this.
+
+  An example of the fourth case:
+
+  ```lean
+  initialize ready : IO.Ref Bool ← IO.mkRef false
+
+  @[init] def ensureReady : IO Unit := do
+    unless ← ready.get do
+      IO.println "fallback"
+      setup
+  where
+    setup : IO Unit := ready.set true
+
+  attribute [init] ensureReady.setup
+  ```
+
+  The program that Lean builds runs `ensureReady.setup` first, and prints
+  nothing. The program built here runs `ensureReady` first, which prints
+  `fallback`. No test records this case. A rule on the references between
+  the two initialisers does not close it: in a `mutual` block, a third
+  declaration that refers to one of two initialisers that do not refer to
+  each other changes their order in the same way.
 - **Why.** Lean runs the initialisers in the order in which it compiled
   their declarations, and does not store that order (it is the state of
   `declOrderExt`, which is not written to the `.olean` file). It stores
@@ -424,7 +458,8 @@ the inputs of the compiler. The last one stands alone.
   internal option `compiler.postponeCompile` postpones a compilation. Lean
   compiles together the declarations of a group that refer to each other,
   which the environment records: a module with two initialisers in one
-  such group is rejected. The environment also records the declarations
+  such group is rejected. A reference in one direction only does not make
+  such a group. The environment also records the declarations
   whose compilation was postponed: a module with several initialisers, one
   of them postponed, is rejected. No other case of a wrong order is known:
   a module with initialisers of both attributes is rejected too.
@@ -572,8 +607,10 @@ Small changes that were not made because each involves a choice:
   `do` block are such functions. A cast by a proof that mentions a
   variable of the block made the check copy each of them, three times
   for each `if` before the cast: a block of nine `if` statements needed
-  19,682 copies, and one of eight took 27 seconds. A check of this form
-  needs to share the copies. Rejecting every cast by a hypothesis is not
+  19,682 copies, and one of eight took 8 to 27 seconds where it took 2
+  before. A check of this form must examine each function once, and keep
+  for each use only which parameters the proofs of its casts mention.
+  Rejecting every cast by a hypothesis is not
   possible: 2,466 declarations of `Init`, `Std`, `Lean` and `Lake` have
   one between two types that cannot be compared (568 functions that Lean
   generates for a `match`, 1,108 `noConfusion` functions and 790 other
@@ -989,3 +1026,19 @@ Smaller:
   the file and the place. None of these gives a wrong interface: two
   texts that are read as one name are an error, because a repeated name
   is one, and no Lean type is that deep.
+- A link rejects an OxCaml unit that has the name of a unit that a unit
+  compiled from Lean needs. A unit needs every user module that Lean
+  loaded for it, also one that it only imports with `meta import`, and
+  one all of whose code Lean inlined, so that the program has no unit of
+  that module. An OxCaml unit of that name, in a program that linked
+  before, is then rejected, although no code reads its values as Lean
+  lays them out. The link could reject such a unit only where the `.cmx`
+  file of the Lean unit imports it.
+- With the Lean directory, an export that fails for a module `details`
+  leaves the `.olean` file of the module and an empty record of the unit
+  `Details`. A module `Details`, in another file, has the same unit. If
+  it is compiled then, it writes the record. A module that imports
+  `details` is then checked against that record, which is of the other
+  module, and a program can contain code of two compilations. The driver
+  should compare the name of each loaded module with the `.olean` file
+  that the record of its unit names.
