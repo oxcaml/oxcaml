@@ -72,6 +72,10 @@ type builtin =
   | Unchecked_pure
       (** A pure function that OxCaml code supplies. Its parameter is the type
           of the function. *)
+  | Action of int
+      (** An action that OxCaml code supplies, with the given number of
+          parameters before its token, from 0 to 15. Its parameter is the type
+          of the function. *)
   | Unit  (** Lean's [Unit]. *)
   | Token
       (** The token of the state of [IO], in every position: the parameter of an

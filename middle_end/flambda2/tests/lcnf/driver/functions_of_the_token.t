@@ -12,9 +12,9 @@ results_of_actions.t), so OxCaml code converts that result as well. The
 token of such a function has the type Lean_value.token, as that of an
 action has. A function of the token that Lean code supplies therefore has
 the type of an action, and OxCaml code can pass it where Lean code expects
-an action: twice runs zero as an action that has no effect. In the other
-direction OxCaml code names the conversion, as for next 1, which is an
-action.
+an action, through Lean_value.action0 as for any action: twice runs zero
+as an action that has no effect. In the other direction OxCaml code names
+Lean_value.unchecked_pure, as for next 1, which is an action.
 
   $ cat > Rawclock.lean <<'END'
   > structure Clock where
@@ -57,7 +57,7 @@ action.
   >   show (R.zero token);
   >   show (R.run_other (pure (fun w -> unchecked (R.other w))) token);
   >   show (R.next (nat 1) token);
-  >   show (R.twice R.zero token)
+  >   show (R.twice (Lean_value.action0 R.zero) token)
   > END
   $ ocamlopt_lean -O3 -I _lean -c Rawclock.lean
   $ ocamlopt_lean -O3 -I _lean Rawclock.cmx rawclock_client.ml -o rawclock.exe
@@ -83,6 +83,7 @@ action.
   > R.lookup_with now R.names token
   > R.run_other now token
   > R.lookup_with (R.next (nat 1)) R.names token
+  > R.twice R.zero token
   > END
   ignore ({ R.now } : R.clock): exit 2
   Cannot create values of the private type
@@ -95,6 +96,8 @@ action.
   R.run_other now token: exit 2
   but an expression was expected of type
   R.lookup_with (R.next (nat 1)) R.names token: exit 2
+  but an expression was expected of type
+  R.twice R.zero token: exit 2
   but an expression was expected of type
   $ while IFS= read -r line; do
   >   grep -x -F -e "$line" _lean/Rawclock.mli

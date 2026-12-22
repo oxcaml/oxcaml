@@ -81,7 +81,10 @@ polymorphic Lean function.
   >        (Lean_types.Array.of_list
   >           (List.map pass (Lean_types.Array.to_list U.small_array))));
   >   print_endline
-  >     (ok (U.pick_io (fun w -> Result.map pass (U.small_io w)) token));
+  >     (ok
+  >        (U.pick_io
+  >           (Lean_value.action0 (fun w -> Result.map pass (U.small_io w)))
+  >           token));
   >   print_endline
   >     (U.pick_thunk (U.map_thunk erased erased (pure pass) U.small_thunk));
   >   print_endline (U.named_pick (pass U.named_small));

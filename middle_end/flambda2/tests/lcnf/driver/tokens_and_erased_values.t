@@ -48,11 +48,13 @@ Lean itself prints the same.
   true
 
 The client that is well typed writes the outer action, which ignores its
-token and passes a Unit to send. It prints the same.
+token and passes a Unit to send. It converts both actions, and prints the
+same.
 
   $ cat > mail_values.ml <<'END'
   > module M = Mail
   > let token = Lean_value.token
+  > let action = Lean_value.action0
   > let check make =
   >   let r = M.fresh token in
   >   let n = M.deliver (make r) token in
@@ -62,7 +64,7 @@ token and passes a Unit to send. It prints the same.
   $ cat mail_values.ml - > mail_client.ml <<'END'
   > let () =
   >   Lean_program.start ();
-  >   check (fun r _ -> M.send r ())
+  >   check (fun r -> action (fun _ -> action (M.send r ())))
   > END
   $ ocamlopt_lean -O3 -I _lean Mail.cmx mail_client.ml -o mail_client.exe
   $ ./mail_client.exe
@@ -70,8 +72,8 @@ token and passes a Unit to send. It prints the same.
   true
 
 The type checker rejects the two clients that gave the wrong answer, which
-pass send r, or the structure that holds it, as the action. It also rejects
-an action that takes its token for a Unit.
+pass send r, or the structure that holds it, as the action, here through
+the conversion. It also rejects an action that takes its token for a Unit.
 
   $ ill_typed () {
   >   while IFS= read -r use; do
@@ -84,19 +86,19 @@ an action that takes its token for a Unit.
   >   done
   > }
   $ ill_typed mail_values.ml <<'END'
-  > check M.send
-  > check M.sender
-  > check (fun r () -> M.send r ())
+  > check (fun r -> action (M.send r))
+  > check (fun r -> action (M.sender r))
+  > check (fun r -> action (fun () -> action (M.send r ())))
   > END
-  check M.send: exit 2
+  check (fun r -> action (M.send r)): exit 2
   but an expression was expected of type
-  check M.sender: exit 2
+  check (fun r -> action (M.sender r)): exit 2
   but an expression was expected of type
-  check (fun r () -> M.send r ()): exit 2
+  check (fun r -> action (fun () -> action (M.send r ()))): exit 2
   but a pattern was expected which matches values of type
   $ grep -A 3 -x -e 'val deliver :' _lean/Mail.mli
   val deliver :
-    (Lean_value.token -> Lean_value.token -> Lean_types.Nat.t) ->
+    (Lean_value.token -> (Lean_value.token -> Lean_types.Nat.t) Lean_value.action0) Lean_value.action0 ->
     Lean_value.token ->
     Lean_types.Nat.t
   $ grep -A 4 -x -e 'val send :' _lean/Mail.mli
@@ -109,7 +111,9 @@ an action that takes its token for a Unit.
 The second program has a plan whose job returns the token, and a plan whose
 job returns a Unit. Both were (unit -> unit) plan. The function run stores
 the result of the job in a list of Unit. A client passed the first plan to
-run, and the list did not contain ().
+run, and the list did not contain (). A plan of a function is now a
+Lean_value.t, as every declared type applied to a function type is. The
+function runJob takes the job itself.
 
   $ cat > Collect.lean <<'END'
   > abbrev Tok := ST.Internal.Void IO.RealWorld
@@ -122,6 +126,7 @@ run, and the list did not contain ().
   > @[noinline] def run (p : Plan (BaseIO Unit)) : BaseIO (List Unit) := do
   >   let x ← p.job
   >   return [x]
+  > def runJob (job : BaseIO Unit) : BaseIO (List Unit) := run ⟨job, "job"⟩
   > def main : IO Unit := do
   >   IO.println ((← run units).contains ())
   > END
@@ -132,37 +137,52 @@ run, and the list did not contain ().
   $ LEAN_PATH=_lean "${LEAN:-lean}" --run Collect.lean
   true
 
-The client passes the plan of the right type, and a plan that it builds.
+The client passes the plan of the right type through
+Lean_value.unchecked, and a job that it writes through Lean_value.action0.
 
   $ cat > collect_values.ml <<'END'
   > module C = Collect
-  > let check plan =
-  >   let results = C.run plan Lean_value.token in
-  >   print_endline (string_of_bool (List.mem () results))
+  > let show results = print_endline (string_of_bool (List.mem () results))
+  > let check job =
+  >   show (C.run_job (Lean_value.action0 job) Lean_value.token)
   > END
   $ cat collect_values.ml - > collect_client.ml <<'END'
   > let () =
   >   Lean_program.start ();
-  >   check C.units;
-  >   check { C.job = (fun _ -> ()); label = "built" }
+  >   show (C.run (Lean_value.unchecked C.units) Lean_value.token);
+  >   check (fun _ -> ())
   > END
   $ ocamlopt_lean -O3 -I _lean Collect.cmx collect_client.ml \
   >   -o collect_client.exe
   $ ./collect_client.exe
   true
   true
+
+The type checker rejects the job that returns the token, a plan without
+the conversion, and a plan that the client builds.
+
   $ ill_typed collect_values.ml <<'END'
-  > check C.tokens
-  > check { C.job = C.token; label = "built" }
+  > check C.token
+  > show (C.run C.tokens Lean_value.token)
+  > show (C.run ({ C.job = C.token; label = "b" } : _ C.plan) Lean_value.token)
   > END
-  check C.tokens: exit 2
+  check C.token: exit 2
   but an expression was expected of type
-  check { C.job = C.token; label = "built" }: exit 2
+  show (C.run C.tokens Lean_value.token): exit 2
   but an expression was expected of type
-  $ grep -e '^val run ' -e '^val units ' -e '^val tokens ' _lean/Collect.mli
-  val run : (Lean_value.token -> unit) plan -> Lean_value.token -> unit list
-  val units : (Lean_value.token -> unit) plan
-  val tokens : (Lean_value.token -> Lean_value.token) plan
+  show (C.run ({ C.job = C.token; label = "b" } : _ C.plan) Lean_value.token): exit 2
+  but an expression was expected of type
+  $ grep -e '^val run ' -e '^val units ' -e '^val tokens ' \
+  >   -e '^val token ' _lean/Collect.mli
+  val run : Lean_value.unchecked -> Lean_value.token -> unit list
+  val units : Lean_value.t
+  val token : Lean_value.token -> Lean_value.token
+  val tokens : Lean_value.t
+  $ grep -A 3 -x -e 'val run_job :' _lean/Collect.mli
+  val run_job :
+    (Lean_value.token -> unit) Lean_value.action0 ->
+    Lean_value.token ->
+    unit list
 
 The third program has a field whose first parameter is a family of types.
 The field holds a partial application of a function that is polymorphic in
@@ -278,14 +298,15 @@ Lean_value.erased is a closure that Lean code can apply.
 
 A function of the token that is not an action and an action are one OxCaml
 type where Lean code supplies them. The client runs seven, which is such a
-function, as the action of twice: the result of an action is represented by
-its value. Where Lean code expects a function of the token that is not an
-action, the client names the conversion. The function has a conversion of
-its own where it follows other parameters, as in each. An action that the
-client supplies returns the token that it received, or Lean_value.token.
-The erased value that Lean code passes to a function of the client for a
-type or a family is a closure too: the client passes it for the family of
-the field, and Lean code applies it.
+function, as the action of twice, through the conversion of an action: the
+result of an action is represented by its value. Where Lean code expects a
+function of the token that is not an action, the client names the
+conversion. The function has a conversion of its own where it follows other
+parameters, as in each. An action that the client supplies returns the
+token that it received, or Lean_value.token. The erased value that Lean
+code passes to a function of the client for a type or a family is a closure
+too: the client passes it for the family of the field, and Lean code applies
+it.
 
   $ cat > relay_values.ml <<'END'
   > module R = Relay
@@ -293,17 +314,18 @@ the field, and Lean code applies it.
   > let show n = print_endline (Lean_types.Nat.to_string n)
   > let token = Lean_value.token
   > let pure = Lean_value.unchecked_pure
+  > let action = Lean_value.action0
   > let make (family : Lean_value.erased) = R.maker.make family (nat 0)
   > let first n (_ : Lean_value.token) = n
   > END
   $ cat relay_values.ml - > relay_client.ml <<'END'
   > let () =
   >   Lean_program.start ();
-  >   show (R.relay_io R.tok_of (pure R.seven) token);
-  >   show (R.relay_io (fun _ -> token) (pure (fun _ -> nat 7)) token);
+  >   show (R.relay_io (action R.tok_of) (pure R.seven) token);
+  >   show (R.relay_io (action (fun _ -> token)) (pure (fun _ -> nat 7)) token);
   >   show (R.relay_own (pure (fun _ -> nat 8)) token);
-  >   show (R.relay_task (fun t -> t) (pure (fun _ -> nat 9)) token);
-  >   show (R.twice R.seven token);
+  >   show (R.relay_task (action (fun t -> t)) (pure (fun _ -> nat 9)) token);
+  >   show (R.twice (action R.seven) token);
   >   show (R.each (pure (fun n -> pure (fun _ -> n))) token);
   >   show (R.with_type (pure (fun ty _ -> make ty)));
   >   show (R.with_family (pure make))
@@ -325,28 +347,28 @@ conversion: a function of the token that is not an action, an action, and a
 function whose function of the token has no conversion of its own.
 
   $ ill_typed relay_values.ml <<'END'
-  > show (R.relay_io (fun _ -> token) (pure make) token)
+  > show (R.relay_io (action (fun _ -> token)) (pure make) token)
   > show (R.relay_own (pure make) token)
   > show (make token)
-  > show (R.relay_io R.tok_of R.seven token)
-  > show (R.relay_io R.tok_of (R.twice R.seven) token)
+  > show (R.relay_io (action R.tok_of) R.seven token)
+  > show (R.relay_io (action R.tok_of) (R.twice (action R.seven)) token)
   > show (R.each (pure first) token)
   > END
-  show (R.relay_io (fun _ -> token) (pure make) token): exit 2
+  show (R.relay_io (action (fun _ -> token)) (pure make) token): exit 2
   but an expression was expected of type
   show (R.relay_own (pure make) token): exit 2
   but an expression was expected of type
   show (make token): exit 2
   but an expression was expected of type
-  show (R.relay_io R.tok_of R.seven token): exit 2
+  show (R.relay_io (action R.tok_of) R.seven token): exit 2
   but an expression was expected of type
-  show (R.relay_io R.tok_of (R.twice R.seven) token): exit 2
+  show (R.relay_io (action R.tok_of) (R.twice (action R.seven)) token): exit 2
   but an expression was expected of type
   show (R.each (pure first) token): exit 2
   but an expression was expected of type
   $ grep -A 4 -x -e 'val relay_io :' _lean/Relay.mli
   val relay_io :
-    (Lean_value.token -> Lean_value.token) ->
+    (Lean_value.token -> Lean_value.token) Lean_value.action0 ->
     (Lean_value.token -> Lean_types.Nat.t) Lean_value.unchecked_pure ->
     Lean_value.token ->
     Lean_types.Nat.t
@@ -360,6 +382,6 @@ function whose function of the token has no conversion of its own.
   val tok_of : Lean_value.token -> Lean_value.token
   $ grep -A 3 -x -e 'val twice :' _lean/Relay.mli
   val twice :
-    (Lean_value.token -> Lean_types.Nat.t) ->
+    (Lean_value.token -> Lean_types.Nat.t) Lean_value.action0 ->
     Lean_value.token ->
     Lean_types.Nat.t

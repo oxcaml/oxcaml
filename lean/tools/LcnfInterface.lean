@@ -72,12 +72,20 @@ explicit conversion (see `Ty.describe` and `Ty.settle`).
 Compiled Lean code relies in the same way on a function being pure. It may
 call the function once where the source calls it twice, and it uses a proof
 about the result of one call for the result of another. An OxCaml function
-can have effects, and an action of `IO` is an OxCaml function too. A
-function that OxCaml code supplies, and that is not an action, therefore
-has the type `Lean_value.unchecked_pure`, which also requires an explicit
-conversion. A function that returns an action, such as `α → IO β`, is such
-a function: only the application of the action to its token has effects
-(see `Ty.action?`). A type that has a field of such a type is private.
+can have effects. A pure function that OxCaml code supplies therefore has
+the type `Lean_value.unchecked_pure`, which also requires an explicit
+conversion.
+
+Compiled Lean code has no exception handlers. An exception of an OxCaml
+function that it calls would abandon it, with a reference still taken or a
+`finally` not run. An action that OxCaml code supplies, or a function that
+returns an action, such as `α → IO β`, therefore has a type
+`Lean_value.actionN`, where `N` is the number of the parameters before the
+token (see `Ty.describe`). The conversion to that type, like the conversion
+of a pure function, returns a function that ends the program if the
+function of OxCaml code raises. Every function that OxCaml code supplies
+has then been through a conversion. A type that has a field whose type
+contains a function type is private.
 
 The choices made here also determine the shape of the unit. The declarations
 that have values in the interface are the roots of the unit. The units whose
@@ -120,7 +128,9 @@ parameters of a function, then its result.
 
 A value that has no OxCaml type is `object` where Lean code supplies it and
 `unchecked` where OxCaml code supplies it. `(unchecked-pure (arrow ...))` is
-a pure function that OxCaml code supplies (see `Ty.describe`).
+a pure function that OxCaml code supplies. `(actionN (arrow ...))`, for `N`
+from 0 to 15, is an action that OxCaml code supplies, with `N` parameters
+before its token (see `Ty.describe`).
 
 `unit` is Lean's `Unit`. `token` is the token of the state of `IO`, in
 every position. `erased` is a type or a family of types (see `Ty.describe`).
@@ -204,14 +214,18 @@ def Ty.spine : Ty → List Ty
   | ty => [ty]
 
 /-- The type of the value of an action of `IO`, `BaseIO` or `EIO`. An action
-is a function whose own parameter is the token of the state of `IO`. Every
-other function type is the type of a pure function:
+is a function whose own parameter is the token of the state of `IO`.
 
-- A function that returns an action once it has its parameters, as
-  `α → IO β` does. For Lean, only the application of the action to the token
-  is an effect. `f a` is the application of a pure function, which compiled
-  code shares or repeats, and its result is an action. An OxCaml function
-  of that type can have an effect when it receives `a`.
+A function that returns an action once it has its parameters, as `α → IO β`
+does, is not an action. For Lean, only the application of the action to the
+token is an effect. `f a` is the application of a pure function, which
+compiled code shares or repeats, and its result is an action. An OxCaml
+function of that type can have an effect when it receives `a`. Where OxCaml
+code supplies such a function, its conversion therefore keeps `a` until the
+token arrives (see `Ty.describe`).
+
+Every other function type is the type of a pure function:
+
 - A function that takes a type, such as `∀ σ, ST σ α`.
 - An action of `ST σ` for a state other than that of `IO`, whose token is a
   `Lean_value.t` (see `toTy`). Pure Lean code can run such an action.
@@ -222,23 +236,29 @@ def Ty.action? : Ty → Option Ty
   | .arrow .void value => some value
   | _ => none
 
-/-- The parameter types and the result type of a pure function type (see
-`Ty.action?`). The result can be an action, which is not a part of the
-pure function: `α → β → IO γ` has the parameters `α` and `β` and the
-result `IO γ`. The result can also be a function of the token of the state
-of `IO` that is not an action, where the token is not the first parameter.
-With `Tok` for the type of the token, `α → Tok → γ` has the parameter `α`
-and the result `Tok → γ`, which `Ty.describe` describes as a pure function
-of its own. A function of the token that follows other parameters without
-a conversion of its own is then always an action. -/
-def Ty.pureParts : Ty → List Ty × Ty
+/-- The leading parameter types of a function type that OxCaml code
+supplies, and the rest of the type (see `Ty.describe`). The parameters end
+before an action: `α → β → IO γ` has the parameters `α` and `β` and the
+rest `IO γ`, and an action has no leading parameter. They also end before a
+function of the token of the state of `IO` that is not an action, where
+the token is not the first parameter. With `Tok` for the type of the token,
+`α → Tok → γ` has the parameter `α` and the rest `Tok → γ`, which
+`Ty.describe` describes as a pure function of its own. A token that follows
+other parameters without a conversion of its own is then always the token
+of an action. Otherwise the rest is the result of the function. -/
+def Ty.suppliedParts : Ty → List Ty × Ty
   | ty@(.arrow a b) =>
     if ty.action?.isSome then ([], ty)
     else if b matches .arrow .pureVoid _ then ([a], b)
     else
-      let (params, cod) := b.pureParts
-      (a :: params, cod)
+      let (params, rest) := b.suppliedParts
+      (a :: params, rest)
   | ty => ([], ty)
+
+/-- The largest number of parameters before the token that an action which
+OxCaml code supplies can have. `Lean_value` has a conversion for each
+number up to this one (see `Ty.describe`). -/
+def maxActionParams : Nat := 15
 
 /-- The description of a type (see the head of this file).
 
@@ -249,15 +269,29 @@ the function supplies its result, and the other side supplies its argument.
 The parts of a tuple, a list, an option, an array, a thunk, a task and a
 result of `IO` are supplied as the whole is. A value that has no OxCaml
 type is a `Lean_value.t` where Lean code supplies it, and a
-`Lean_value.unchecked` where OxCaml code does. A pure function that OxCaml
-code supplies is a `Lean_value.unchecked_pure` (see `Ty.action?`). An
-action that OxCaml code supplies, and any function that Lean code supplies,
-is an OxCaml function. Where the result of a pure function is an action,
-that action is an OxCaml function inside the `Lean_value.unchecked_pure`:
-the conversion states that the application to the parameters before the
-token is pure, and nothing about the action. The argument of a declared
-type never contains a `Lean_value.t` or the type of a pure function (see
-`Ty.settle`).
+`Lean_value.unchecked` where OxCaml code does.
+
+A function that Lean code supplies is an OxCaml function. Every function
+that OxCaml code supplies has a conversion, which returns a function that
+ends the program if the function of OxCaml code raises: compiled Lean code
+has no exception handlers.
+
+- A pure function is a `Lean_value.unchecked_pure` (see `Ty.action?`).
+- An action, or a function that returns an action once it has its
+  parameters, is a `Lean_value.actionN`, where `N` is the number of the
+  parameters before the token (see `Ty.suppliedParts`). The function that
+  the conversion returns takes these parameters and the token together.
+  No OxCaml code therefore runs where Lean code applies the function to
+  the parameters alone, which is pure for Lean. OxCaml code supplies the
+  value of the action, which is described on its own. A value that is a
+  function then has a conversion of its own, so that `BaseIO (BaseIO Nat)`
+  and `Unit → BaseIO Nat` are different types.
+- A function with more than `maxActionParams` parameters before the token
+  of an action has no conversion. It is a `Lean_value.unchecked`.
+
+The argument of a declared type never contains a `Lean_value.t` or a
+function type (see `Ty.settle`), and neither does a field of a type that
+OxCaml code can build (see `dataFields`).
 
 `unit` is Lean's `Unit` and nothing else. Compiled Lean code represents
 `Unit` by `()`, and an erased value that it creates by a closure that
@@ -294,16 +328,16 @@ Lean code applies.
 A function of the token that is not an action, such as
 `ST.Internal.Void IO.RealWorld → Nat`, and an action, such as `BaseIO Nat`,
 are one OxCaml type where Lean code supplies them. OxCaml code can then
-pass the first where Lean code expects the second. Lean code runs it as
-an action that has no effect, as it runs `fun w => ⟨f w, w⟩`: the result
-of an action is represented by its value. In the other direction OxCaml
-code names `Lean_value.unchecked_pure`, as for every pure function that
-it supplies, and a declared type applied to a pure function is a
-`Lean_value.t` (see `Ty.settle`). Where the function of the token follows
-other parameters, it has a conversion of its own inside that of the whole
-function (see `Ty.pureParts`). The type inside a conversion then shows
-whether its last part is an action, which may have effects, or a function
-of the token that must be pure.
+pass the first, through `Lean_value.action0`, where Lean code expects the
+second. Lean code runs it as an action that has no effect, as it runs
+`fun w => ⟨f w, w⟩`: the result of an action is represented by its value.
+In the other direction OxCaml code names `Lean_value.unchecked_pure`, as
+for every pure function that it supplies, and a declared type applied to a
+function type is a `Lean_value.t` (see `Ty.settle`). Where the function of
+the token follows other parameters, it has a conversion of its own inside
+that of the whole function (see `Ty.suppliedParts`). The type inside a
+conversion then shows whether its last part is an action, which may have
+effects, or a function of the token that must be pure.
 
 None of them is itself the argument of a type, an element or a field (see
 `toTy` and `ctorFields`): they occur as a parameter of a function, and the
@@ -322,22 +356,29 @@ partial def Ty.describe (ty : Ty) (supplied : Bool := false) : Sexp :=
   | .unboxedFloat => .atom "unboxed-float"
   | .result ok error => apply "result" [ok, error]
   | .arrow a b =>
-    -- The parameters of a function and its result are in one list, also
-    -- where the result is itself a function.
-    let arrow (params : Array Sexp) (cod : Sexp) : Sexp :=
-      match cod with
+    if supplied then
+      let (params, rest) := ty.suppliedParts
+      let params := params.toArray.map (·.describe false)
+      match rest.action? with
+      | some value =>
+        if params.size > maxActionParams then .atom "unchecked"
+        else
+          let parts := params ++ #[.atom "token", value.describe true]
+          Sexp.form s!"action{params.size}" #[Sexp.form "arrow" parts]
+      | none =>
+        let parts := params.push (rest.describe true)
+        Sexp.form "unchecked-pure" #[Sexp.form "arrow" parts]
+    else
+      -- The parameters of a function and its result are in one list, also
+      -- where the result is itself a function.
+      let param := a.describe true
+      match b.describe false with
       | .list items =>
         match items[0]? with
         | some (Sexp.atom "arrow") =>
-          Sexp.list
-            (#[Sexp.atom "arrow"] ++ params ++ items.extract 1 items.size)
-        | _ => Sexp.form "arrow" (params.push cod)
-      | cod => Sexp.form "arrow" (params.push cod)
-    if supplied && ty.action?.isNone then
-      let (params, cod) := ty.pureParts
-      let params := params.toArray.map (·.describe false)
-      Sexp.form "unchecked-pure" #[arrow params (cod.describe true)]
-    else arrow #[a.describe !supplied] (b.describe supplied)
+          Sexp.list (#[Sexp.atom "arrow", param] ++ items.extract 1 items.size)
+        | _ => Sexp.form "arrow" #[param, .list items]
+      | cod => Sexp.form "arrow" #[param, cod]
   | .tuple tys => apply "tuple" tys
   | .erased => .atom "erased"
   | .void | .pureVoid => .atom "token"
@@ -365,15 +406,12 @@ partial def Ty.hasVars : Ty → Bool
   | .arrow a b | .result a b => a.hasVars || b.hasVars
   | .unboxedFloat | .erased | .proof | .void | .pureVoid | .obj => false
 
-/-- Whether a type contains the type of a pure function (see
-`Ty.action?`). -/
-partial def Ty.hasPure : Ty → Bool
-  | ty@(.arrow ..) =>
-    match ty.action? with
-    | some value => value.hasPure
-    | none => true
-  | .con _ as | .declared _ _ as | .tuple as => as.any hasPure
-  | .result a b => a.hasPure || b.hasPure
+/-- Whether a type contains a function type. OxCaml code supplies a
+function only through a conversion (see `Ty.describe`). -/
+partial def Ty.hasFunction : Ty → Bool
+  | .arrow .. => true
+  | .con _ as | .declared _ _ as | .tuple as => as.any hasFunction
+  | .result a b => a.hasFunction || b.hasFunction
   | .var _ | .unboxedFloat | .erased | .proof | .void | .pureVoid | .obj =>
     false
 
@@ -391,7 +429,7 @@ partial def Ty.without : Ty → StateM (Std.HashSet Nat) Ty
   | .con n as => return .con n (← as.mapM without)
   | .declared m n as => do
     let as ← as.mapM without
-    unless as.any fun a => a.hasObj || a.hasPure do return .declared m n as
+    unless as.any fun a => a.hasObj || a.hasFunction do return .declared m n as
     modify fun lost => as.foldl addVars lost
     return .obj
   | .arrow a b => return .arrow (← a.without) (← b.without)
@@ -401,7 +439,7 @@ partial def Ty.without : Ty → StateM (Std.HashSet Nat) Ty
 
 /-- A type with `Lean_value.t` in place of the lost type variables, and in
 place of each application of a declared type to an argument that contains
-`Lean_value.t` or the type of a pure function.
+`Lean_value.t` or a function type.
 
 `Ty.describe` decides from the position of a `Lean_value.t` whether Lean code
 or OxCaml code supplies its values. Inside the argument of a declared type
@@ -413,7 +451,8 @@ it would accept a `Fin 9` from OxCaml code. Described as a reference to a
 Lean function accepts. The application is therefore `Lean_value.t` as a
 whole. OxCaml code can then only pass it back, through the explicit
 conversion. The same holds for an `IO.Ref (Nat → Nat)`, to which OxCaml
-code could write a function that is not pure.
+code could write a function that is not pure, and for an `IO.Ref (IO Unit)`,
+to which it could write an action that has not been through a conversion.
 
 The type variables that occur in a replaced application are lost in turn
 (see `lose`), so the replacement is repeated until no further variable is
@@ -451,8 +490,8 @@ order of their indices. `kept` has the field of each structure that OxCaml
 code may build from its only relevant field (see `MliState.kept`).
 
 An application of such a structure in the type was named because the type
-of its field had neither `Lean_value.t` nor the type of a pure function for
-its arguments (see `constTy`). Where its arguments have one of these after
+of its field had neither `Lean_value.t` nor a function type for its
+arguments (see `constTy`). Where its arguments have one of these after
 the substitution, the same choice is made again, from the inside outwards:
 the application is replaced by the type of the field for the new arguments
 if that type has one of them. The types that are substituted have been
@@ -465,11 +504,11 @@ partial def Ty.subst (kept : Std.HashMap Name (Option TrivialField))
   | .declared m n as => do
     let as ← as.mapM (subst kept tys)
     let some (some field) := kept[n]? | return .declared m n as
-    unless as.any fun a => a.hasObj || a.hasPure do return .declared m n as
+    unless as.any fun a => a.hasObj || a.hasFunction do return .declared m n as
     let named ← get
     modify fun modules => field.modules.fold (·.insert ·) modules
     let body ← field.ty.subst kept as.toArray
-    if body.hasObj || body.hasPure then return body
+    if body.hasObj || body.hasFunction then return body
     set named
     return .declared m n as
   | .arrow a b => return .arrow (← a.subst kept tys) (← b.subst kept tys)
@@ -544,7 +583,7 @@ def isTypeBinder (type : Expr) : MetaM Bool := do
 where every value that the client can build is a value of the Lean type.
 Anything else is abstract, private or `Lean_value.t`, and a declaration that
 takes a proof is not exported. A client names a conversion to pass a value
-that has no OxCaml type, or a pure function. What the typed interface may
+that has no OxCaml type, or a function. What the typed interface may
 export is the decision D1 of lean/doc/LEAN-KNOWN-ISSUES.md, which has the counts
 of the types and values of `Init`, `Std` and `Lean` that this changes. -/
 
@@ -983,7 +1022,7 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr)
     if let some trivial := trivial then
       -- A structure with one relevant field that OxCaml code may build is
       -- the type of that field where, for these arguments, that type
-      -- contains `Lean_value.t` or the type of a pure function. These are
+      -- contains `Lean_value.t` or a function type. These are
       -- described according to their positions (see `Ty.describe`), so OxCaml
       -- code names a conversion to supply them. No declared type has such
       -- a type as an argument (see `Ty.settle`), so it does not matter
@@ -1002,7 +1041,7 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr)
           let kept := (← get).kept
           let (body, modules) :=
             (field.ty.subst kept tys.toArray).run field.modules
-          if body.hasObj || body.hasPure then
+          if body.hasObj || body.hasFunction then
             modify fun s =>
               { s with
                 foreignModules := modules.fold (·.insert ·) s.foreignModules }
@@ -1095,7 +1134,7 @@ partial def storesAll (storage ty : Ty) (type : Expr) : TyM Bool := do
   let some (some trivial) ← trivialStructure? c | return false
   unless ← hasOnlyTypeParams info do return false
   let some field ← keepsParams c info trivial | return false
-  if field.ty.hasPure then return false
+  if field.ty.hasFunction then return false
   let some (.ctorInfo ctor) := env.find? trivial.ctorName | return false
   if us.length != ctor.levelParams.length then return false
   let ctorType := ctor.type.instantiateLevelParams ctor.levelParams us
@@ -1162,16 +1201,16 @@ A client could otherwise build a value of the type, from the fields of
 another one, with a type parameter that the value does not have.
 
 OxCaml code may not build the values of a type that has a field whose type
-contains the type of a pure function, since it could store a function that
-is not pure.
+contains a function type, since it could store a function that is not pure,
+or one that has not been through a conversion (see `Ty.describe`).
 
 The types of the fields are settled as the type of a value is (see
 `Ty.settle`), so that a Lean type is the same OxCaml type in a field and
-in a value. A declared type applied to the type of a pure function is then
+in a value. A declared type applied to a function type is then
 `Lean_value.t` in a field too. OxCaml code could otherwise read the field
-and write a function that is not pure into its value, through a Lean
-function that is polymorphic in the argument of the declared type. The
-type variables that this loses count as lost. -/
+and write such a function into its value, through a Lean function that is
+polymorphic in the argument of the declared type. The type variables that
+this loses count as lost. -/
 def dataFields (info : InductiveVal) :
     TyM (Option (Array (ConstructorVal × Array Ty) × Bool)) := do
   let env ← getEnv
@@ -1184,7 +1223,7 @@ def dataFields (info : InductiveVal) :
       let some (.ctorInfo ctor) := env.find? c | continue
       let (tys, all) ← ctorFields ctor
       ctors := ctors.push (ctor, tys)
-      writable := writable && all && !tys.any (·.hasPure)
+      writable := writable && all && !tys.any (·.hasFunction)
     return (ctors, writable)
   if ctors.any fun (_, tys) => tys.any (·.hasObj) then return none
   let (tys, lost) := Ty.settleAll lost (ctors.flatMap (·.2))
@@ -1211,13 +1250,12 @@ expects it applied to another.
 
 The structure is declared with its field only if OxCaml code may build it
 from that field (see `keepsParams`), in which case it has no other field.
-Where the type of the field contains the type of a pure function, as for a
-class with one method, the declaration is private, as for any type that has
-such a field (see `dataFields`). The type of a value is then the type of
-the field (see `constTy`), whatever the arguments: no argument makes a
-pure function an action. `Callback α` with the field `run : Nat → α` is
-the type of a pure function at `Callback (BaseIO Nat)` too, whose result
-is an action. -/
+Where the type of the field contains a function type, as for a class with
+one method, the declaration is private, as for any type that has such a
+field (see `dataFields`). The type of a value is then the type of the field
+(see `constTy`), whatever the arguments. `Callback α` with the field
+`run : Nat → α` is the type of a pure function at `Callback Nat`, and that
+of a function that returns an action at `Callback (BaseIO Nat)`. -/
 def trivialFields (info : InductiveVal) (trivial : TrivialStructureInfo) :
     TyM (Option (Array (ConstructorVal × Array Ty) × Bool)) := do
   let some field ← keepsParams info.name info trivial | return none
@@ -1225,7 +1263,7 @@ def trivialFields (info : InductiveVal) (trivial : TrivialStructureInfo) :
   modify fun s =>
     { s with
       foreignModules := field.modules.fold (·.insert ·) s.foreignModules }
-  return some (#[(ctor, #[field.ty])], !field.ty.hasPure)
+  return some (#[(ctor, #[field.ty])], !field.ty.hasFunction)
 
 /-- Whether a type with the given constructors is declared as a record. A
 structure whose fields are all floats is not, since OxCaml would store a
@@ -1271,11 +1309,12 @@ def declareTypes (modIdx : ModuleIdx) : TyM Unit := do
       | none => pure (Sexp.atom "abstract")
       | some (ctors, writable) =>
         -- OxCaml code could store, in an unboxed field, a number that is
-        -- not a value of the Lean type of the field, and a function that is
-        -- not pure in a field whose type is that of a pure function. A
-        -- type that has such a field is therefore private: OxCaml code
-        -- reads its values, and only Lean code builds them. Its fields are
-        -- described as Lean code supplies them.
+        -- not a value of the Lean type of the field. In a field whose type
+        -- contains a function type, it could store a function that is not
+        -- pure, or one that has not been through a conversion. A type that
+        -- has such a field is therefore private: OxCaml code reads its
+        -- values, and only Lean code builds them. Its fields are described
+        -- as Lean code supplies them.
         let marks :=
           #[Sexp.atom (if writable then "public" else "private")]
             ++ (if trivial.isSome then #[Sexp.atom "unboxed"] else #[])

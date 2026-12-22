@@ -1,20 +1,19 @@
 Compiled Lean code relies on a function being pure: it uses a proof about
-the result of one call for the result of another. A function that OxCaml
-code supplies, and that is not an action of IO, therefore has the type
-Lean_value.unchecked_pure, and OxCaml code names the conversion to pass
-one. Without it, an action of IO does not pass for a function, and neither
-does an OxCaml function with a counter, which made the Lean code read
-outside an array. An action does not pass for a function of a Unit with
-the conversion either, since its token is not a unit. An action that
-OxCaml code supplies and a function that Lean code supplies are OxCaml
-functions. A function that returns an action, such as Nat → IO Unit, is a
-pure function of the parameters before the token (see
-functions_that_return_actions.t). An action of ST for every
-state is a pure function, since runST runs it as one. So is an action of ST
-for a state other than that of IO, which pure Lean code can run with a
-token of its own. It takes that token as a Lean_value.t (see
-tokens_of_other_states.t). A type with a field that is a pure function is
-private, and a declared type applied to the type of a pure function is
+the result of one call for the result of another. A pure function that
+OxCaml code supplies therefore has the type Lean_value.unchecked_pure, and
+OxCaml code names the conversion to pass one. Without it, an action of IO
+does not pass for a function, and neither does an OxCaml function with a
+counter, which made the Lean code read outside an array. An action does not
+pass for a function of a Unit with the conversion either, since its token
+is not a unit. A function that Lean code supplies is an OxCaml function. An
+action that OxCaml code supplies, or a function that returns an action,
+such as Nat → IO Unit, has the type Lean_value.actionN, whose conversion
+asserts nothing (see functions_that_return_actions.t). An action of ST for
+every state is a pure function, since runST runs it as one. So is an action
+of ST for a state other than that of IO, which pure Lean code can run with
+a token of its own. It takes that token as a Lean_value.t (see
+tokens_of_other_states.t). A type with a field whose type contains a
+function type is private, and a declared type applied to a function type is
 Lean_value.t. This holds in a field too, and for the types of Lean's
 libraries whose values can be written: OxCaml code that reads a reference
 to a function, or a promise of one, from a record cannot write a function
@@ -63,6 +62,7 @@ pure.
   > structure Hook where
   >   act : IO Unit
   >   name : String
+  > def mkHook (act : IO Unit) (name : String) : Hook := ⟨act, name⟩
   > def Hook.fire (h : Hook) : IO Unit := h.act
   > structure Named (α : Type) where
   >   name : String
@@ -132,6 +132,8 @@ pure.
   >   nat (if !calls <= 3 then 0 else 1_000_000)
   > let st_counter i _ = counter i
   > let pure = Lean_value.unchecked_pure
+  > let action0 = Lean_value.action0
+  > let action1 = Lean_value.action1
   > let token = Lean_value.token
   > let erased = Lean_value.erased
   > END
@@ -156,13 +158,17 @@ pure.
   >     seen := !seen + int n;
   >     Ok ()
   >   in
-  >   ok (P.each (pure add) (nat 4) token);
+  >   ok (P.each (action1 add) (nat 4) token);
   >   Printf.printf "%d\n" !seen;
   >   print_endline (P.run_twice (pure (fun _ _ -> nat 1)) P.names);
   >   Printf.printf "%d\n"
   >     (int (P.with_adder (pure (fun add -> add (nat 41)))));
   >   Printf.printf "%d\n"
-  >     (int (ok (P.from_io (fun _ -> Ok (pure (P.adder (nat 2)))) token)));
+  >     (int
+  >        (ok
+  >           (P.from_io
+  >              (action0 (fun _ -> Ok (pure (P.adder (nat 2)))))
+  >              token)));
   >   print_endline
   >     (String.concat ","
   >        (List.map
@@ -171,7 +177,7 @@ pure.
   >   Printf.printf "%s %d\n" P.handler.name (int (P.handler.run (nat 1)));
   >   Printf.printf "%d\n"
   >     (int (P.handler_apply (P.mk_handler (pure (fun x -> x)) "id") (nat 7)));
-  >   ok (P.hook_fire { P.act = add (nat 9); name = "hook" } token);
+  >   ok (P.hook_fire (P.mk_hook (action0 (add (nat 9))) "hook") token);
   >   Printf.printf "%d\n" !seen;
   >   Printf.printf "%d\n"
   >     (int (P.named_apply (Lean_value.unchecked P.named_fn) (nat 1)));
@@ -184,9 +190,9 @@ pure.
   >   ignore (P.set_at erased P.table.cells (nat 0) counter);
   >   Printf.printf "%d\n" (int (P.table_apply P.table (nat 1)));
   >   Printf.printf "%d\n"
-  >     (int (P.supply_first (P.io_supply (pure (fun i _ -> i))) token));
+  >     (int (P.supply_first (P.io_supply (action1 (fun i _ -> i))) token));
   >   Printf.printf "%d\n"
-  >     (int (P.source_first (P.io_source (pure (fun i _ -> i))) token));
+  >     (int (P.source_first (P.io_source (action1 (fun i _ -> i))) token));
   >   Printf.printf "%d\n" (int (P.use_writer P.writer token))
   > END
   $ ocamlopt_lean -O3 -I _lean -c Purefns.lean
@@ -229,7 +235,9 @@ pure.
   > P.compose (P.adder (nat 1)) (P.adder (nat 2))
   > P.run_twice (fun _ -> counter) P.names
   > P.with_adder (fun add -> add (nat 1))
-  > P.from_io (fun _ -> Ok (P.adder (nat 2)))
+  > P.from_io (action0 (fun _ -> Ok (P.adder (nat 2))))
+  > P.each (pure st_counter) (nat 4) token
+  > P.hook_fire { P.act = (fun _ -> Ok ()); name = "hook" } token
   > P.apply_all P.fns (nat 1)
   > P.mk_handler counter "counter"
   > P.handler_apply { P.run = counter; name = "counter" } (nat 1)
@@ -237,8 +245,8 @@ pure.
   > P.named_apply P.named_fn (nat 1)
   > P.set_ref erased (ok (P.fn_ref token)) counter
   > P.gather_st st_counter P.names (nat 3)
-  > P.gather_supply (P.io_supply (pure st_counter)) P.names (nat 3)
-  > P.gather_source (P.io_source (pure st_counter)) P.names (nat 3)
+  > P.gather_supply (P.io_supply (action1 st_counter)) P.names (nat 3)
+  > P.gather_source (P.io_source (action1 st_counter)) P.names (nat 3)
   > P.use_writer { P.write = (fun _ _ _ -> ()) } token
   > P.set_ref erased (ok (P.mk_slot token)).P.cell counter
   > P.resolve erased (P.mk_pending token).P.promise counter token
@@ -256,8 +264,12 @@ pure.
   This expression should not be a function
   P.with_adder (fun add -> add (nat 1)): exit 2
   This expression should not be a function
-  P.from_io (fun _ -> Ok (P.adder (nat 2))): exit 2
+  P.from_io (action0 (fun _ -> Ok (P.adder (nat 2)))): exit 2
   but an expression was expected of type
+  P.each (pure st_counter) (nat 4) token: exit 2
+  but an expression was expected of type
+  P.hook_fire { P.act = (fun _ -> Ok ()); name = "hook" } token: exit 2
+  Cannot create values of the private type
   P.apply_all P.fns (nat 1): exit 2
   but an expression was expected of type
   P.mk_handler counter "counter": exit 2
@@ -272,9 +284,9 @@ pure.
   but an expression was expected of type
   P.gather_st st_counter P.names (nat 3): exit 2
   but an expression was expected of type
-  P.gather_supply (P.io_supply (pure st_counter)) P.names (nat 3): exit 2
+  P.gather_supply (P.io_supply (action1 st_counter)) P.names (nat 3): exit 2
   but an expression was expected of type
-  P.gather_source (P.io_source (pure st_counter)) P.names (nat 3): exit 2
+  P.gather_source (P.io_source (action1 st_counter)) P.names (nat 3): exit 2
   but an expression was expected of type
   P.use_writer { P.write = (fun _ _ _ -> ()) } token: exit 2
   Unbound record field

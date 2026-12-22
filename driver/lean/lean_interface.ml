@@ -321,6 +321,7 @@ let builtin_type : Lcnf_interface.builtin -> string = function
   | Object -> "Lean_value.t"
   | Unchecked -> "Lean_value.unchecked"
   | Unchecked_pure -> "Lean_value.unchecked_pure"
+  | Action n -> Printf.sprintf "Lean_value.action%d" n
   | Unit -> "unit"
   | Token -> "Lean_value.token"
   | Erased -> "Lean_value.erased"

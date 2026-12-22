@@ -39,6 +39,7 @@ type builtin =
   | Object
   | Unchecked
   | Unchecked_pure
+  | Action of int
   | Unit
   | Token
   | Erased
@@ -71,6 +72,12 @@ type builtin =
   | List
   | Option
   | Result
+
+(* The largest number of parameters before the token that an action which OxCaml
+   code supplies can have. [Lean_value] has a conversion for each number up to
+   this one, and the exporter describes no action with more ([maxActionParams]
+   in lean/tools/LcnfInterface.lean). *)
+let max_action_params = 15
 
 (* The tag and the number of parameters of each built-in type. *)
 let builtin_tags =
@@ -109,6 +116,8 @@ let builtin_tags =
     "list", List, 1;
     "option", Option, 1;
     "result", Result, 2 ]
+  @ List.init (max_action_params + 1) (fun n ->
+      Printf.sprintf "action%d" n, Action n, 1)
 
 let builtins = List.map (fun (_, builtin, _) -> builtin) builtin_tags
 

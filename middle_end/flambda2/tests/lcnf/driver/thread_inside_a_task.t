@@ -47,6 +47,7 @@ the archive of the library.
   >     Thread.join thread;
   >     print_endline "the action has finished"
   >   in
+  >   let action = Lean_value.action0 action in
   >   T.launch (String.equal Sys.argv.(1) "dedicated") action token;
   >   while not (Atomic.get ready) do
   >     Thread.delay 0.001

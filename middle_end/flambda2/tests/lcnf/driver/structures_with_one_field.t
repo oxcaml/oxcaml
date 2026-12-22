@@ -9,18 +9,17 @@ another module. A field that is an integer of at most 32 bits has the
 checked type of that integer. Where Lean stores such a structure unboxed in
 a field of another type, that type is private and the field contains the
 stored number. A structure that has a parameter that is not a type is
-Lean_value.t. Where the type of the field contains the type of a pure
-function or Lean_value.t, as for a class with one method, the structure is
-the type of the field in the type of a value. OxCaml code then names a
-conversion to supply it, its declaration is private, and an abstract type
-applied to it is Lean_value.t. This holds whatever the arguments: a field
-of type Nat → α is a pure function at the argument BaseIO Nat as well,
-where it returns an action (see functions_that_return_actions.t). The same
-holds for such a structure inside the field of another one: a structure of
-a structure of a function is a function, and a structure of a list of
-structures of a function is a list of functions. The translation of such
-structures nested in each other takes a time that is proportional to the
-depth.
+Lean_value.t. Where the type of the field contains a function type or
+Lean_value.t, as for a class with one method, the structure is the type of
+the field in the type of a value. OxCaml code then names a conversion to
+supply it, its declaration is private, and an abstract type applied to it
+is Lean_value.t. This holds whatever the arguments: a field of type Nat → α
+is a function at the argument BaseIO Nat as well, where it returns an
+action (see functions_that_return_actions.t). The same holds for such a
+structure inside the field of another one: a structure of a structure of a
+function is a function, and a structure of a list of structures of a
+function is a list of functions. The translation of such structures nested
+in each other takes a time that is proportional to the depth.
 
   $ cat > Onefield.lean <<'END'
   > structure Department where
@@ -123,7 +122,7 @@ depth.
   > let token = Lean_value.token
   > let erased = Lean_value.erased
   > let succ_io n (_ : Lean_value.token) = succ n
-  > let made = O.mk_callback (Lean_value.unchecked_pure succ_io)
+  > let made = O.mk_callback (Lean_value.action1 succ_io)
   > external tag : int# -> int = "%tag_int"
   > END
   $ cat onefield_values.ml - > onefield_client.ml <<'END'
@@ -150,9 +149,8 @@ depth.
   >   print_endline
   >     (show
   >        (O.callback_call
-  >           (Lean_value.unchecked_pure
-  >              (O.mk_callback
-  >                 (Lean_value.unchecked_pure (fun n _ -> succ n))))
+  >           (Lean_value.action1
+  >              (O.mk_callback (Lean_value.action1 (fun n _ -> succ n))))
   >           token));
   >   print_endline
   >     (show (O.apply_box (Lean_value.unchecked_pure succ) (nat 5)));

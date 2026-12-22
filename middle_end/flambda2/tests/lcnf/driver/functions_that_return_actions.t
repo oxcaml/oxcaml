@@ -2,19 +2,21 @@ For Lean, only the application of an action to the token of the state of
 IO is an effect. A function that returns an action, such as Nat → BaseIO
 Nat, is a pure function of the parameters before the token: compiled Lean
 code shares the application f a, or repeats it, as it does for any pure
-function. The interface gave such a function the type of an action, Nat.t
--> unit -> Nat.t, and OxCaml code supplied a function that has an effect
-when it receives the number. The interface also gave Unit → BaseIO Nat and
-BaseIO (BaseIO Nat) one type as the argument of Plan, and OxCaml code
-passed a plan of the second type, which Lean code supplied, where Lean code
-expects one of the first. In both cases the Lean function observe read two
-different counts between which it runs no action. Only a function whose own
-parameter is the token is now an action. A function that returns an action
-is a pure function: OxCaml code names Lean_value.unchecked_pure to supply
-one, which states that the application to the parameters before the token
-has no effect and returns the same action each time. A declared type
-applied to the type of such a function is a Lean_value.t, and a type that
-has a field of such a type is private.
+function. An OxCaml function of that type can have an effect when it
+receives the number. With such a function, the Lean function observe read
+two different counts between which it runs no action. Unit → BaseIO Nat
+and BaseIO (BaseIO Nat) were also one OxCaml type as the argument of Plan,
+and observe did the same with a plan of the second type, which Lean code
+supplied, where it expects one of the first.
+
+Where OxCaml code supplies an action, or a function that returns one, the
+interface has the type Lean_value.actionN, where N is the number of the
+parameters before the token. The conversion of that name returns a
+function that takes these parameters and the token together, so no code of
+the client runs before the token arrives. The value of an action is
+converted on its own, so the two types above differ. A declared type
+applied to a function type is a Lean_value.t, and a type that has a field
+whose type contains a function type is private.
 
 The program prints, for each of two plans, the count before and after the
 jobs are prepared, the results of the two jobs, and the final count.
@@ -85,25 +87,27 @@ Lean itself prints the same.
   0 0 0 1 2
   0 0 0 1 2
 
-A client that states that its functions are pure up to the token prints
-the same. It converts the plan that Lean code supplied, which is a
-Lean_value.t, and the function that it writes. It calls the function tick,
-which Lean code supplied, without a conversion. A function written as
-fun _ _ -> ... has no effect before it receives the token. The last line
-passes an action that returns the action tickOf r () where Lean code
-expects an action that returns an action. The function tickOf r is not
-such an action: it takes a Unit, and the token that Lean code passes when
-it runs an action is not one (see tokens_and_erased_values.t). The two Lean
-types were one OxCaml type where Lean code supplies them. They are now
-unit -> Lean_value.token -> Nat.t and Lean_value.token -> Lean_value.token
--> Nat.t.
+A client that converts its functions prints the same. It converts the plan
+that Lean code supplied, which is a Lean_value.t. The second function has
+no effect before it receives the token. The third, eager, ticks the counter
+when it receives the number: the function that Lean_value.action1 returns
+calls it when the token arrives, so the counts are those of Lean. The
+fourth returns an action that Lean code supplied. report passes the two
+jobs of a result back to Lean code, each through Lean_value.action0. The
+last line passes an action whose value is the action tickOf r (), with a
+conversion for each. The function tickOf r is not such an action: it
+takes a Unit, and the token that Lean code passes when it runs an action
+is not one (see tokens_and_erased_values.t).
 
   $ cat > jobs_values.ml <<'END'
   > module J = Jobs
   > let nat = Lean_types.Nat.to_string
   > let token = Lean_value.token
+  > let action0 = Lean_value.action0
+  > let action1 = Lean_value.action1
   > let report r (s : J.seen) =
-  >   let c, d = J.run s.jobs token in
+  >   let first, second = s.jobs in
+  >   let c, d = J.run (action0 first, action0 second) token in
   >   let counts = [ s.before; s.after; c; d; J.inspect r token ] in
   >   print_endline (String.concat " " (List.map nat counts))
   > let eager r _ =
@@ -111,19 +115,21 @@ unit -> Lean_value.token -> Nat.t and Lean_value.token -> Lean_value.token
   >   fun (_ : Lean_value.token) -> n
   > END
   $ cat jobs_values.ml - > jobs_client.ml <<'END'
-  > let pure = Lean_value.unchecked_pure
   > let () =
   >   Lean_program.start ();
   >   let r = J.fresh token in
   >   report r (J.observe r (Lean_value.unchecked (J.curried r)) token);
   >   let r = J.fresh token in
-  >   report r (J.observe_with r (pure (fun _ _ -> J.tick r token)) token);
+  >   report r (J.observe_with r (action1 (fun _ _ -> J.tick r token)) token);
   >   let r = J.fresh token in
-  >   report r (J.observe_with r (pure (fun _ -> J.tick r)) token);
+  >   report r (J.observe_with r (action1 (eager r)) token);
+  >   let r = J.fresh token in
+  >   report r (J.observe_with r (action1 (fun _ -> J.tick r)) token);
   >   let r = J.fresh token in
   >   report r (J.observe_step r (J.step r) token);
   >   let r = J.fresh token in
-  >   print_endline (nat (J.flatten (fun _ -> J.tick_of r ()) token))
+  >   let inner = action0 (J.tick_of r ()) in
+  >   print_endline (nat (J.flatten (action0 (fun _ -> inner)) token))
   > END
   $ ocamlopt_lean -O3 -I _lean Jobs.cmx jobs_client.ml -o jobs_client.exe
   $ ./jobs_client.exe
@@ -131,15 +137,16 @@ unit -> Lean_value.token -> Nat.t and Lean_value.token -> Lean_value.token
   0 0 0 1 2
   0 0 0 1 2
   0 0 0 1 2
+  0 0 0 1 2
   0
 
-The type checker rejects the clients that made observe read two different
-counts: the plan of the other type, and a function that ticks the counter
-when it receives the number. It also rejects that function in a field, the
-plan of the right type without the conversion, a plan that the client
-builds, and a function that has no effect before the token without the
-conversion. The last client passes tickOf r as an action that returns an
-action.
+The type checker rejects a client that passes a function without its
+conversion: the function eager, an action that returns an action, a pair
+of actions that Lean code supplied, and the value of an action. It rejects
+the conversion of a pure function and the conversion for another number
+of parameters. It also rejects the plan of the other type, the plan of the
+right type without its conversion, a plan that the client builds, and a
+function in a field of a type that only Lean code builds.
 
   $ while IFS= read -r use; do
   >   { cat jobs_values.ml; echo "let _ = fun r -> $use"; } \
@@ -150,34 +157,46 @@ action.
   >     -e 'This expression should not be a function' \
   >     -e 'Cannot create values of the private type' ill_typed.log
   > done <<'END'
-  > J.observe r (J.nested r) token
   > J.observe_with r (eager r) token
-  > J.observe_step r { J.act = eager r; label = "step" } token
-  > J.observe r (J.curried r) token
-  > J.observe r { J.job = (fun () -> eager r ()); label = "jobs" } token
   > J.observe_with r (fun _ -> J.tick r) token
   > J.flatten (J.tick_of r) token
+  > J.run (J.tick r, J.tick r) token
+  > J.flatten (action0 (fun _ -> J.tick_of r ())) token
+  > J.observe_with r (Lean_value.unchecked_pure (eager r)) token
+  > J.observe_with r (action0 (eager r)) token
+  > J.observe r (J.nested r) token
+  > J.observe r (J.curried r) token
+  > J.observe r { J.job = (fun () -> eager r ()); label = "jobs" } token
+  > J.observe_step r { J.act = eager r; label = "step" } token
   > END
-  J.observe r (J.nested r) token: exit 2
-  but an expression was expected of type
   J.observe_with r (eager r) token: exit 2
-  but an expression was expected of type
-  J.observe_step r { J.act = eager r; label = "step" } token: exit 2
-  Cannot create values of the private type
-  J.observe r (J.curried r) token: exit 2
-  but an expression was expected of type
-  J.observe r { J.job = (fun () -> eager r ()); label = "jobs" } token: exit 2
   but an expression was expected of type
   J.observe_with r (fun _ -> J.tick r) token: exit 2
   This expression should not be a function
   J.flatten (J.tick_of r) token: exit 2
   but an expression was expected of type
+  J.run (J.tick r, J.tick r) token: exit 2
+  but an expression was expected of type
+  J.flatten (action0 (fun _ -> J.tick_of r ())) token: exit 2
+  but an expression was expected of type
+  J.observe_with r (Lean_value.unchecked_pure (eager r)) token: exit 2
+  but an expression was expected of type
+  J.observe_with r (action0 (eager r)) token: exit 2
+  but an expression was expected of type
+  J.observe r (J.nested r) token: exit 2
+  but an expression was expected of type
+  J.observe r (J.curried r) token: exit 2
+  but an expression was expected of type
+  J.observe r { J.job = (fun () -> eager r ()); label = "jobs" } token: exit 2
+  but an expression was expected of type
+  J.observe_step r { J.act = eager r; label = "step" } token: exit 2
+  Cannot create values of the private type
   $ grep -v -e '^$' -e '^(\*' _lean/Jobs.mli
   type 'a plan = {
     job : 'a;
     label : string;
   }
-  and seen = {
+  and seen = private {
     before : Lean_types.Nat.t;
     after : Lean_types.Nat.t;
     jobs : (Lean_value.token -> Lean_types.Nat.t) * (Lean_value.token -> Lean_types.Nat.t);
@@ -194,7 +213,7 @@ action.
     Lean_value.token ->
     Lean_types.Nat.t
   val flatten :
-    (Lean_value.token -> Lean_value.token -> Lean_types.Nat.t) ->
+    (Lean_value.token -> (Lean_value.token -> Lean_types.Nat.t) Lean_value.action0) Lean_value.action0 ->
     Lean_value.token ->
     Lean_types.Nat.t
   val fresh :
@@ -211,12 +230,12 @@ action.
     Lean_value.token ->
     (unit, Init__System__IOError.io_error) result
   val run :
-    (Lean_value.token -> Lean_types.Nat.t) * (Lean_value.token -> Lean_types.Nat.t) ->
+    (Lean_value.token -> Lean_types.Nat.t) Lean_value.action0 * (Lean_value.token -> Lean_types.Nat.t) Lean_value.action0 ->
     Lean_value.token ->
     Lean_types.Nat.t * Lean_types.Nat.t
   val observe_with :
     (Lean_types.Real_world.t, Lean_types.Nat.t) Init__System__ST.st_ref ->
-    (Lean_types.Nat.t -> Lean_value.token -> Lean_types.Nat.t) Lean_value.unchecked_pure ->
+    (Lean_types.Nat.t -> Lean_value.token -> Lean_types.Nat.t) Lean_value.action1 ->
     Lean_value.token ->
     seen
   val observe :
@@ -229,7 +248,7 @@ action.
     (Lean_value.token -> Lean_types.Nat.t) * (Lean_value.token -> Lean_types.Nat.t)
   val nested :
     (Lean_types.Real_world.t, Lean_types.Nat.t) Init__System__ST.st_ref ->
-    (Lean_value.token -> Lean_value.token -> Lean_types.Nat.t) plan
+    Lean_value.t
   val observe_step :
     (Lean_types.Real_world.t, Lean_types.Nat.t) Init__System__ST.st_ref ->
     step ->

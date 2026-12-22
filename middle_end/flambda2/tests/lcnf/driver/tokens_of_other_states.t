@@ -53,7 +53,8 @@ state of IO and for one that is polymorphic in the state.
   > let show n = print_endline (Lean_types.Nat.to_string n)
   > let () =
   >   Lean_program.start ();
-  >   print_endline (T.lookup cell T.names (fun _ -> ()) token);
+  >   let tick = Lean_value.action0 (fun _ -> ()) in
+  >   print_endline (T.lookup cell T.names tick token);
   >   let r = T.new_ref token in
   >   T.io_bump r token;
   >   show (T.io_get r token);
