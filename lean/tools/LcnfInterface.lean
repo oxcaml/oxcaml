@@ -339,17 +339,6 @@ partial def Ty.settleAll (lost : Std.HashSet Nat) (tys : Array Ty) :
   let (settled, lost') := (tys.mapM Ty.without).run lost
   if lost'.size == lost.size then (settled, lost) else settleAll lost' tys
 
-/-- A type with the given types in place of its type variables, in the
-order of their indices. -/
-partial def Ty.subst (tys : Array Ty) : Ty → Ty
-  | .var v => tys[v]?.getD (.var v)
-  | .con tag as => .con tag (as.map (·.subst tys))
-  | .declared m n as => .declared m n (as.map (·.subst tys))
-  | .arrow a b => .arrow (a.subst tys) (b.subst tys)
-  | .result a b => .result (a.subst tys) (b.subst tys)
-  | .tuple ts => .tuple (ts.map (·.subst tys))
-  | ty => ty
-
 /-- The only relevant field of a structure that OxCaml code may build from
 that field (see `keepsParams`). -/
 structure TrivialField where
@@ -358,6 +347,37 @@ structure TrivialField where
   ty : Ty
   /-- The modules of the units that `ty` names. -/
   modules : Std.HashSet Nat
+
+/-- A type with the given types in place of its type variables, in the
+order of their indices. `kept` has the field of each structure that OxCaml
+code may build from its only relevant field (see `MliState.kept`).
+
+An application of such a structure in the type was named because the type
+of its field had neither `Lean_value.t` nor the type of a pure function for
+its arguments (see `constTy`). Where its arguments have one of these after
+the substitution, the same choice is made again, from the inside outwards:
+the application is replaced by the type of the field for the new arguments
+if that type has one of them. The types that are substituted have been
+through this already, and are not examined again. The state is the set of
+the modules of the units that the result names. -/
+partial def Ty.subst (kept : Std.HashMap Name (Option TrivialField))
+    (tys : Array Ty) : Ty → StateM (Std.HashSet Nat) Ty
+  | .var v => return tys[v]?.getD (.var v)
+  | .con tag as => return .con tag (← as.mapM (subst kept tys))
+  | .declared m n as => do
+    let as ← as.mapM (subst kept tys)
+    let some (some field) := kept[n]? | return .declared m n as
+    unless as.any fun a => a.hasObj || a.hasPure do return .declared m n as
+    let named ← get
+    modify fun modules => field.modules.fold (·.insert ·) modules
+    let body ← field.ty.subst kept as.toArray
+    if body.hasObj || body.hasPure then return body
+    set named
+    return .declared m n as
+  | .arrow a b => return .arrow (← a.subst kept tys) (← b.subst kept tys)
+  | .result a b => return .result (← a.subst kept tys) (← b.subst kept tys)
+  | .tuple ts => return .tuple (← ts.mapM (subst kept tys))
+  | ty => return ty
 
 structure MliState where
   /-- The types of the module that the interface declares. -/
@@ -804,14 +824,16 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
       -- field where an argument is a proposition, a sort or a family, so
       -- the structure is named there, and `Ty.settle` or `toTy` replaces
       -- the application.
+      -- A structure that the type of the field names is treated in the
+      -- same way for its arguments after the substitution (see `Ty.subst`).
       if !props && !tys.any (·.isErased) then
         if let some field ← keepsParams c info trivial then
-          let body := field.ty.subst tys.toArray
+          let (body, modules) :=
+            (field.ty.subst (← get).kept tys.toArray).run field.modules
           if body.hasObj || body.hasPure then
             modify fun s =>
               { s with
-                foreignModules :=
-                  field.modules.fold (·.insert ·) s.foreignModules }
+                foreignModules := modules.fold (·.insert ·) s.foreignModules }
             return body
     -- A structure with one relevant field is otherwise named as the other
     -- types are. Lean represents its values by those of the field, but it

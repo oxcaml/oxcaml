@@ -6889,6 +6889,9 @@ END
 # it is [Lean_value.t]. The type of a value names the private declaration
 # where the field is an action for the arguments given. OxCaml code then
 # obtains the value from a Lean function.
+# The same holds for such a structure inside the field of another one: a
+# structure of a structure of a function is a function, and a structure of
+# a list of structures of a function is a list of functions.
 # The translation of such structures nested in each other takes a time
 # that is proportional to the depth.
 check_structures_with_one_field() {
@@ -7012,6 +7015,23 @@ def Nested : Type :=
   (Box (Box (Box (Box (Box (Box (Box (Box (Box Nat)))))))))))))))))))))))
 
 def nested (x : Nested) : Nested := x
+
+structure Adapters (α : Type) where
+  handlers : List (Box α)
+
+abbrev Render := String → String
+
+def adapters : Adapters Render := ⟨[⟨fun s => s ++ "!"⟩]⟩
+
+def render (a : Adapters Render) : List String :=
+  a.handlers.map (fun b => b.item "hello")
+
+structure Wrap2 (α : Type) where
+  box : Box α
+
+def wrapFn : Wrap2 (Nat → Nat) := ⟨⟨Nat.succ⟩⟩
+
+def applyWrap (w : Wrap2 (Nat → Nat)) (n : Nat) : Nat := w.box.item n
 END
   cat > Onefielduser.lean <<'END'
 import Onefield
@@ -7073,12 +7093,20 @@ let () =
     (tag O.reading.level);
   Printf.printf "%Ld\n"
     (O.signed { Init__Data__SInt__Basic.to_uint64 = 5L })
-      .Init__Data__SInt__Basic.to_uint64
+      .Init__Data__SInt__Basic.to_uint64;
+  List.iter (fun f -> print_endline (f "hello")) O.adapters;
+  print_endline
+    (String.concat ","
+       (O.render (List.map Lean_value.unchecked_pure O.adapters)));
+  print_endline (show (O.wrap_fn (nat 41)));
+  print_endline
+    (show (O.apply_wrap (Lean_value.unchecked_pure O.wrap_fn) (nat 41)))
 END
   compile -c Onefield.lean Onefielduser.lean
   link Onefield.cmx Onefielduser.cmx onefield_client.ml -o onefield.exe
   runs onefield.exe 0 'London\nAccounts\nAccounts\nSales!\nHome!\n3\n2.5\n8\n'\
-'boxed\n2.5\n2.5\nwrapped\n4\n1, 2\n#7\n42\n6\n2\n0\n-2\nreading 254 9\n2\n'
+'boxed\n2.5\n2.5\nwrapped\n4\n1, 2\n#7\n42\n6\n2\n0\n-2\nreading 254 9\n2\n'\
+'hello!\nhello!\n42\n42\n'
   while IFS='|' read -r kind use; do
     { cat onefield_values.ml; echo "let _ = $use"; } > onefield_ill_typed.ml
     fails_with "$(error_text "$kind")" \
@@ -7107,6 +7135,8 @@ type|O.level_up { O.n = 3 }
 type|O.temp_colder { O.deg = Lean_types.Uint8.of_int 3 }
 private|{ O.reading with name = "other" }
 type|O.signed 5L
+type|O.render O.adapters
+type|O.apply_wrap O.wrap_fn (nat 41)
 type|(O.single : Lean_types.Nat.t)
 type|O.single_text "text"
 END
@@ -7117,6 +7147,15 @@ END
       return 1
     fi
   done
+  while IFS= read -r use; do
+    if ! grep -q -x -F -e "$use" ../_lean/Onefield.mli; then
+      echo "  $check: ../_lean/Onefield.mli does not have the line: $use"
+      return 1
+    fi
+  done <<'END'
+val adapters : (string -> string) list
+val wrap_fn : Lean_types.Nat.t -> Lean_types.Nat.t
+END
 }
 
 # A Lean type is the same OxCaml type in a field and in a value. A declared
