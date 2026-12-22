@@ -57,9 +57,11 @@ without indices, for a type parameter that its constructors only store
 only if their arguments are identical, and cannot be compared otherwise.
 The other heads are a type variable, a function that computes a type, a
 component of a record of types, an opaque constant and an inductive type
-with indices. The same holds for a parameter that is a value or a function
-to types, and for a type parameter that a constructor passes to one of
-these heads.
+with indices. The same holds for a type parameter that a constructor
+passes to one of these heads. A parameter that is a value is compared
+through the types of the fields of the constructors, and a parameter that
+is a family of types whose results the constructors store is compared
+through the results of the family (see `repOf`).
 
 Lean's compiler can replace a constant by another one. The check sees a
 cast behind each of these replacements as follows.
