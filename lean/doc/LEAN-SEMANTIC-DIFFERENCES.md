@@ -137,11 +137,12 @@ declaration:
 
 - It depends on these through the declarations that it uses, as for
   `#print axioms`, except through a safe declaration that is a type, a
-  function to types or a predicate. A proof by `native_decide` declares
-  an axiom, so it is not trusted.
+  function to types or a predicate. A proof by `native_decide` or
+  `bv_decide` declares an axiom, so it is not trusted.
 - A hypothesis is trusted: a variable of the proof that a function, a
   `match` or the declaration binds is not examined. The arguments that a
-  cast lacks where it is written are such variables.
+  cast lacks where it is written are such variables. The rule of "The
+  proofs of a program" justifies this trust.
 - In the proof, a variable of a `let` or a `have` stands for its value. A
   `fun` that is applied directly to its arguments is replaced by its
   body, repeatedly. A function that a `let` or a `have` names is not.
@@ -156,12 +157,60 @@ of Lean's libraries listed in
 one of its declarations, other than in the proof of a theorem, is
 rejected, with or without `-lean-allow-unsafe-casts`.
 
+### The proofs of a program
+
+A hypothesis is trusted at a cast, so every proof that the code of a
+program passes to a cast must be genuine, and true of the code that runs.
+When a module of the program is compiled, these declarations are
+examined:
+
+- each declaration of the module that has code, or that code can name:
+  every declaration except a theorem, an axiom and a safe definition or
+  opaque constant of a proposition;
+- each theorem or axiom whose statement is `@f = @g` for two constants,
+  in the module and in the modules of the program that it imports, even
+  if nothing uses it. With the attribute `@[csimp]`, which the compiled
+  file of a module does not record where it is `local`, Lean's compiler
+  replaces `f` by `g`;
+- every declaration of the program, of any module, to which the type or
+  the value of an examined declaration `d` refers, and those from which
+  Lean compiles the code of `d`: the implementation that
+  `@[implemented_by]` names, the definition `d._unsafe_rec` of a
+  recursive function, the action of `[init f]`, and the csimp theorem
+  that replaces `d`.
+
+Any other theorem that no examined declaration uses can contain `sorry`.
+The module is rejected if an examined declaration:
+
+- is, or refers to, an axiom other than `propext`, `Quot.sound` and
+  `Classical.choice`: `sorry`, an axiom of the program, the axiom that
+  `native_decide` or `bv_decide` declares for each proof, or an axiom of
+  Lean's libraries such as `lcProof`;
+- or refers, in its type or in its value, to the definition
+  `f._unsafe_rec` that Lean makes for the code of a recursive function
+  `f` of another group of mutually recursive functions. Lean's kernel
+  unfolds that definition without a check that it ends, so a term that
+  refers to it can pass for a proof of a false statement;
+- or has a definition and the attribute `[init f]` or `[builtin_init f]`.
+  The program computes such a constant with `f` when it starts, so a
+  theorem about the definition can be false of the program. A constant
+  that `initialize` declares is opaque, and is accepted.
+
+A proof in an `unsafe` declaration is not examined (see "Casts that are
+not detected"). Neither are the declarations of Lean's libraries, whose
+compiled files are in the directory of the toolchain: a program can call
+a library function that uses `lcProof`.
+
 ### `-lean-allow-unsafe-casts`
 
 The option accepts the rejected casts in the modules that the command
-compiles. The behaviour of the program is then undefined where it reads
-the value at the new type. A `match` on the value, a field and a
-constructor index can each give a wrong answer or stop the program.
+compiles, and does not apply the rule on proofs to them. The behaviour of
+the program is then undefined where it reads the value at the new type. A
+`match` on the value, a field and a constructor index can each give a
+wrong answer or stop the program. A module compiled without the option
+can use one compiled with it: the rule on proofs then examines the
+declarations that it uses, and nothing checks the casts of the other
+module.
 
 ### The same representation
 
@@ -236,42 +285,38 @@ The result of each of these is undefined, as with
 
 - A value that is cast to an opaque type and cast back to a type other
   than its own. The field of `NonScalar` can also be read as a `Nat`.
-- A forged proof (by `sorry`, by an axiom or by `unsafe` code) that
-  reaches, as a hypothesis, a cast between two types that are not
-  comparable:
-  - a proof passed to a function that does more than cast its parameter;
-  - a field of a `Subtype` or of another structure built with such a
-    proof;
-  - the hypothesis of an `if h : A = B then`, where the instance of
-    `Decidable` holds an axiom;
-  - the parameter of a local function that does not come to stand
-    directly in front of its arguments: one that a `let` or a `have`
-    names, one written with `show` or under an annotation such as
-    `no_index`, and one passed to a function that is not itself such a
-    `fun`, as in `id (fun h => cast h x) ax`;
-  - a proof given later to a cast that is written without it, as in
-    `let c := @cast A B; c ax x` and in `id (@cast A B) ax x`;
-  - a `match` on a proof of equality, a method of an instance that casts
-    and is called through its class, and the eliminator of a proposition
-    that the program declares with indices, as `Eq` is.
-- An `unsafeCast` between two types with the same representation, where
-  the type of the result states a fact that the value does not satisfy:
-  an array cast to `Vector α 5`, or `()` cast to `{ u : Unit // A = B }`.
-  A later cast by the proof that the value carries is a cast by a
-  hypothesis.
-- A declaration whose implementation has another type: through
-  `setImplementedBy`, which a metaprogram can call without the test of
-  `@[implemented_by]`, or through `@[extern]`, which has no test. A Lean
-  function exported with `@[export]` is called through an `@[extern]`
-  declaration of the same C name, whose type can differ wherever both are
-  boxed.
+- A proof or a value that unsafe code makes. Lean's kernel unfolds an
+  unsafe declaration without a check that it ends, so unsafe code can
+  prove any statement: `unsafe def forged : A = B := forged`,
+  `(unsafeCast () : A = B)`, or `(loop n).property` for an unsafe
+  function `loop` that does not end. The rule on proofs does not examine
+  such a proof. The check of casts does not trust it where the cast is
+  written, but it trusts a hypothesis, to which unsafe code can pass the
+  proof. Unsafe code can also make a value that its type does not
+  describe. An `unsafeCast` between two types with the same
+  representation makes one where the type of the result states a fact
+  that the value does not satisfy: an array cast to `Vector α 5`, or `()`
+  cast to `{ u : Unit // A = B }`. A proof taken from such a value is a
+  hypothesis (see "Decisions for the owner" in `LEAN-KNOWN-ISSUES.md`).
+- A declaration whose implementation has another type, or computes
+  another result. Lean asks for no proof that an implementation
+  (`@[implemented_by]`, `@[extern]`) computes what the definition states,
+  so a genuine proof about the definition can be false of the code that
+  runs. The type can differ through `setImplementedBy`, which a
+  metaprogram can call without the test of `@[implemented_by]`, or
+  through `@[extern]`, which has no test. A Lean function exported with
+  `@[export]` is called through an `@[extern]` declaration of the same C
+  name, whose type can differ wherever both are boxed.
+- A declaration that a metaprogram adds with the safety `partial`, as
+  Lean adds `f._unsafe_rec`, and whose value depends on the unfolding of
+  a declaration of its own group: the rule on proofs accepts a reference
+  within a group.
+- A theorem declared under `set_option debug.skipKernelTC true`: Lean's
+  kernel does not check it, and the compiled file of the module does not
+  record the option.
 - A cast in OxCaml code that uses a Lean module: a conversion of
   `Lean_value` whose assertion is false (see "What OxCaml code must not
   do" in `LEAN-USER-GUIDE.md`).
-
-The fix for the forged proofs is a rule for the whole program: see "A
-hypothesis is trusted at a cast" under "Decisions for the owner" in
-`LEAN-KNOWN-ISSUES.md`.
 
 ## Compilation
 

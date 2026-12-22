@@ -232,7 +232,8 @@ task, in a fiber of the pool, and never on the stack of a wait.
 
 ## Decisions for the owner
 
-Each entry is a choice, except the entry on casts, which is an open fault.
+Each entry is a choice, except the entry on unsafe code, which is a limit
+that is documented and not prevented.
 
 - **Arrays.** Copying full nodes without a C call would take about a
   quarter off `set` and `swap`, and is small but ugly. Updating in place
@@ -261,30 +262,17 @@ Each entry is a choice, except the entry on casts, which is an open fault.
   message. About 900 values of `Init`, `Std` and `Lean` would change:
   those to which OxCaml code supplies an action, as a parameter or as the
   result of a function.
-- **A hypothesis is trusted at a cast.** The check of casts accepts a cast
-  by a proof between two types that it cannot compare if the proof is a
-  hypothesis: a variable that a function, a `match` or a parameter binds
-  (see "Casts" in `LEAN-SEMANTIC-DIFFERENCES.md`). It does not examine a
-  proof by `sorry`, by an axiom or by `unsafe` code that reaches the cast
-  through a hypothesis. This program is accepted, and reads a string as a
-  `Nat`:
-
-  ```lean
-  def first {α β : Type} (h : α = β) (p : α × Nat) : β := h ▸ p.1
-
-  def main : IO Unit := IO.println (first sorry ("a", 0) : Nat)
-  ```
-
-  Not every cast by a hypothesis can be rejected: 2,466 declarations of
-  `Init`, `Std`, `Lean` and `Lake` have one between two types that cannot
-  be compared.
-
-  The fix is a rule for the whole program: a module is rejected if its
-  compiled code depends on `sorry`, on an axiom other than the three
-  standard ones, or on a proof that `unsafe` code makes. Lean's libraries
-  are exempt from the rule, and `-lean-allow-unsafe-casts` turns it off.
-  The rule does not cover an `unsafeCast` between two types with one
-  representation, which can create a value whose type states a false fact.
+- **Proofs and values that unsafe code forges.** A module of the program
+  is rejected if it depends on a proof that is not genuine, so a
+  hypothesis is trusted at a cast. That rule does not examine unsafe code,
+  which can prove any statement, and can make a value that its type does
+  not describe (see "Casts that are not detected" in
+  `LEAN-SEMANTIC-DIFFERENCES.md`). Rejecting every `unsafe` declaration of
+  a program would prevent this. A search for proofs in unsafe declarations
+  finds the direct forms only, and rejects genuine proofs about numbers
+  that unsafe code computes. The rule on proofs rejects 284 of the 4,558
+  files of Lean's tests that the check of casts accepts, 13 of them only
+  for a theorem or an axiom `@f = @g` that nothing uses.
 - **The pinned Lean installer in CI.** `.github/workflows/build.yml` pins
   elan 4.5.0, with a SHA-256 digest for x86_64 and for aarch64 Linux. Both
   digests came from the GitHub API: verify them before relying on them.

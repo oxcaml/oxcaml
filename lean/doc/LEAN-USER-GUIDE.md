@@ -488,7 +488,7 @@ fiber once the pool cannot grow (see "Tasks" in
 | `-lean-dir <dir>` | the Lean directory (default `_lean`) |
 | `-lean-root <dir>` | the directory relative to which modules are named |
 | `-lean-stub-missing-externs` | compile what the runtime or the translator lacks as code that fails when run (default: `-no-lean-stub-missing-externs`) |
-| `-lean-allow-unsafe-casts` | accept a cast that is otherwise rejected |
+| `-lean-allow-unsafe-casts` | accept a module that is otherwise rejected for a cast or for a proof |
 | `-lean-task-fibers`, `-no-lean-task-fibers` | set, or do not set, the size of fiber stacks at a link |
 | `-lean-version` | print the name of the Lean toolchain that the compiler needs, and do nothing else |
 | `-lean-library <dir>` | use a prebuilt library instead of the Lean directory |
@@ -536,11 +536,12 @@ program uses the constant.
 
 ### Unsafe casts
 
-`-lean-allow-unsafe-casts` accepts a module with a cast that is
-otherwise rejected (see "Rejected modules"). The behaviour of the program
-is undefined where it reads the value at the new type. The option
-applies to the Lean files of the command, and to the modules of a
-library that the command makes. The compiled files do not record it:
+`-lean-allow-unsafe-casts` accepts a module with a cast that is otherwise
+rejected, and a module that depends on a proof that is not genuine (see
+"Rejected modules"). The behaviour of the program is undefined where it
+reads the value at the new type, or a value after a cast by such a proof.
+The option applies to the Lean files of the command, and to the modules
+of a library that the command makes. The compiled files do not record it:
 other modules and OxCaml code can use a module whose casts were not
 checked, without a diagnostic.
 
@@ -675,6 +676,18 @@ the elaborator (`importModules`, `Environment.addDecl`, `Meta.isDefEq`).
     cast it to an opaque type such as `NonScalar`;
   - or compile the module with `-lean-allow-unsafe-casts`, if the two
     types are known to have the same representation in OxCaml.
+- **Proofs that are not genuine.** A cast by a hypothesis is accepted, so
+  every proof of a program must be genuine. A module is rejected if one
+  of its declarations that has code, or a declaration of the program
+  that it uses, depends on `sorry` or on an axiom other than Lean's three
+  standard axioms (a proof by `native_decide` or `bv_decide` declares
+  one), refers to the definition `f._unsafe_rec` of another function, or
+  is a definition with the attribute `[init f]`. A theorem that states
+  that one constant is another (`@f = @g`) is examined even if nothing
+  uses it. Lean's libraries and proofs in `unsafe` code are not examined.
+  See "The proofs of a program" in `LEAN-SEMANTIC-DIFFERENCES.md`. Each
+  message states the remedy, and `-lean-allow-unsafe-casts` accepts the
+  module.
 - **Initialisers.** A module is rejected if it has both an initialiser
   with `[init]` and one with `[builtin_init]`, or if the order in which
   Lean ran its initialisers cannot be recovered. Declare the initialisers
