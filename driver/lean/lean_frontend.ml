@@ -1314,8 +1314,10 @@ let report_error_doc ppf = function
         "%s: the module needs the Lean module of unit %s, and %s, which OxCaml \
          finds in its search path, is not the file produced by the last \
          compilation of that module (recorded in %s). Compile that module \
-         again, or name the directory of its %s first with -I."
-        file unit found record name
+         again, remove %s, or name the directory of its %s first with -I. The \
+         current directory is searched before the directories of -I, unless \
+         -nocwd is given."
+        file unit found record found name
   | Parent_in_output { file; output } ->
       Format_doc.fprintf ppf
         "%s: the output %s has a .. component, which is not allowed with \

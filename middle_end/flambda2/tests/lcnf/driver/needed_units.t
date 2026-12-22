@@ -47,13 +47,20 @@ that it needs.
   > Lean module" needsub.log
   Needsub.cmx was compiled against another compilation of the Lean module
 
-The current directory is searched before the directories of -I.
+The current directory is searched before the directories of -I. To name
+the directory of the unit first with -I does not help there, so the message
+also advises to remove the file, and names -nocwd.
 
   $ cp Neededsub.first.cmx Neededsub.cmx
   $ ocamlopt_lean -O3 -I _lean -I needed -c Needsub.lean > needsub.log 2>&1
   [2]
   $ grep -o 'is not the file produced by the last compilation' needsub.log
   is not the file produced by the last compilation
+  $ grep -o 'again, remove Neededsub.cmx, or name' needsub.log
+  again, remove Neededsub.cmx, or name
+  $ grep -o 'before the directories of -I, unless -nocwd is given' \
+  >   needsub.log
+  before the directories of -I, unless -nocwd is given
   $ rm Neededsub.cmx
 
 OxCaml takes the types of a unit from its .cmi file. The directory earlier
@@ -91,4 +98,6 @@ The current directory is searched first for the .cmi file too, unless
   $ grep -o 'Neededsub.cmi, which OxCaml finds in its search path' \
   >   needsub.log
   Neededsub.cmi, which OxCaml finds in its search path
+  $ grep -o 'again, remove Neededsub.cmi, or name' needsub.log
+  again, remove Neededsub.cmi, or name
   $ ocamlopt_lean -O3 -nocwd -I _lean -I needed -c Needsub.lean
