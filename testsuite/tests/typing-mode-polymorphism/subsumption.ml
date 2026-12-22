@@ -356,6 +356,68 @@ Error: Signature mismatch:
        The argument mode was expected to be "portable" but is "nonportable"
 |}]
 
+module Fail_irrelevant_modes_before : sig
+  val f : (int -> int) -> 'a @ [< 'm] -> 'a @ [> 'm]
+end = struct
+  let f g (x @ portable) = ignore (g 0); x
+end
+[%%expect{|
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f g (x @ portable) = ignore (g 0); x
+5 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig
+           val f :
+             (int @ 'm ->
+              'a @ [< global many uncontended forkable unyielding read_write]) @ 'n ->
+             'b @ [< 'o & portable] -> 'b @ [> 'o]
+         end
+       is not included in
+         sig val f : (int -> int) -> 'a @ [< 'm] -> 'a @ [> 'm] end
+       Values do not match:
+         val f :
+           (int @ 'm ->
+            'a @ [< global many uncontended forkable unyielding read_write]) @ 'n ->
+           'b @ [< 'o & portable] -> 'b @ [> 'o]
+       is not included in
+         val f : (int -> int) -> 'a @ [< 'm] -> 'a @ [> 'm]
+       The type
+         "(int @ 'm ->
+          int @ [< global many uncontended forkable unyielding read_write > dynamic]) @ 'n ->
+         'a @ [< 'o & portable] -> 'a @ [> 'o]"
+       is not compatible with the type
+         "(int -> int) -> 'a @ [< 'p] -> 'a @ [> 'p]"
+       Type "'a @ [< 'o & portable] -> 'a @ [> 'o]" is not compatible with type
+         "'a @ [< 'p] -> 'a @ [> 'p]"
+       The argument mode was expected to be "portable" but is "nonportable"
+|}]
+
+module Fail_irrelevant_modes_after : sig
+  val f : 'a @ [< 'm] -> int -> 'a @ [> 'm]
+end = struct
+  let f (x @ portable) _ = x
+end
+[%%expect{|
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f (x @ portable) _ = x
+5 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig val f : 'a @ [< 'm & portable] -> 'b @ 'n -> 'a @ [> 'm] end
+       is not included in
+         sig val f : 'a @ [< 'm] -> int -> 'a @ [> 'm] end
+       Values do not match:
+         val f : 'a @ [< 'm & portable] -> 'b @ 'n -> 'a @ [> 'm]
+       is not included in
+         val f : 'a @ [< 'm] -> int -> 'a @ [> 'm]
+       The type "'a @ [< 'm & portable] -> int @ [> dynamic] -> 'a @ [> 'm]"
+       is not compatible with the type "'a @ [< 'n] -> int -> 'a @ [> 'n]"
+       The argument mode was expected to be "portable" but is "nonportable"
+|}]
+
 module Producer = struct
   let f x y = y
 end
