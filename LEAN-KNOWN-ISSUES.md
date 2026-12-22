@@ -147,6 +147,20 @@ the inputs of the compiler. The last one stands alone.
   A user's module changes where it has a structure with one field, which
   the client now builds as a record, and where it uses `Int64` or `ISize`,
   which are such structures.
+- **What the rules on tokens cost.** Two of the 2,689 interfaces change,
+  that of `Init.System.ST` and that of one module of Lean's linter, and no
+  declaration of a type changes. 14 values change: the functions of `ST`
+  and `EST` that are polymorphic in the state (`ST.pure`, `ST.bind`,
+  `EST.pure`, `EST.bind`, `EST.throw`, `EST.tryCatch`, `runST`, `runEST`,
+  and `ST.Prim.Ref.set`, `modify` and `modifyGet`), and three functions of
+  the linter. Two instances, `instInhabitedST` and `instInhabitedEST`, are
+  no longer exported. The values whose type mentions `Lean_value.t` or
+  `Lean_value.unchecked` go from 7,631 to 7,642, and those that take a
+  `Lean_value.unchecked` from 6,859 to 6,868. The other functions of
+  references were `Lean_value.t` already, since they take an instance. A
+  user's module changes where it runs `ST` for a state of its own, or
+  exports a function that is polymorphic in the state: its client calls a
+  Lean function that is written for `IO` instead.
 - **What remains.** The obligations of the two conversions are not
   checked: a client that names `Lean_value.unchecked` or
   `Lean_value.unchecked_pure` answers for the Lean type of the value, or
