@@ -7,8 +7,9 @@ creates, is a closure that returns itself when applied. The types then let
 such a value reach Lean code that takes it for a Unit, and let OxCaml code
 pass () where Lean code applies the value. The token now has the type
 Lean_value.token, and a type or a family the type Lean_value.erased. OxCaml
-code passes the value of the same name for each. The three programs below
-gave a wrong answer or a fault with a client that names no conversion.
+code passes the value of the same name for each. The first three programs
+below gave a wrong answer or a fault with a client that names no conversion.
+The fourth gave a fault with a client whose conversions assert what is true.
 
 The first program has a function send r of type Unit → BaseIO Nat, which
 stores its Unit in a list, and a function deliver that runs a BaseIO (BaseIO
@@ -207,3 +208,142 @@ applied as the erased values of Lean code can.
   but an expression was expected of type
   $ grep -F -e 'make :' _lean/Family.mli
     make : Lean_value.erased -> Lean_types.Nat.t -> Lean_types.Nat.t;
+
+The fourth program has functions that pass a token to a function of the
+token that is not an action: the result of an action that returns the token,
+the token of the action that calls the function, and the result of an action
+that a task ran. Such a token can be (), which is the value
+Lean_value.token. The parameter of a function of the token that is not an
+action had the type Lean_value.erased, which is the type of a family. A
+client supplied a pure function that passed the token that it received to
+the field of the third program, which the module has too, and the program
+ended with a segmentation fault. The token has the type Lean_value.token in
+every position, so the client is rejected, and every value of type
+Lean_value.erased is a closure that Lean code can apply.
+
+  $ cat > Relay.lean <<'END'
+  > abbrev Tok := ST.Internal.Void IO.RealWorld
+  > @[noinline] def through {α : Type} {β : Type 1} (g : β → Nat)
+  >     (f : α → β) (a : α) : Nat := g (f a)
+  > structure Maker where
+  >   make : (Nat → Type) → Nat → Nat
+  >   name : String
+  > def maker : Maker := ⟨through (fun _ => 5), "maker"⟩
+  > @[noinline] def tokOf : BaseIO Tok := fun w => ⟨w, w⟩
+  > @[noinline] def relayIO (mk : BaseIO Tok) (f : Tok → Nat) : BaseIO Nat :=
+  >   fun w => match mk w with
+  >   | ⟨t, w⟩ => ⟨f t, w⟩
+  > @[noinline] def app {α β : Type} (f : α → β) (a : α) : β := f a
+  > @[noinline] def relayOwn (f : Tok → Nat) : BaseIO Nat :=
+  >   fun w => ⟨app f w, w⟩
+  > @[noinline] def relayTask (mk : BaseIO Tok) (f : Tok → Nat) :
+  >     BaseIO Nat := do
+  >   let t ← BaseIO.asTask mk
+  >   return f t.get
+  > @[noinline] def seven (_ : Tok) : Nat := 7
+  > @[noinline] def twice (act : BaseIO Nat) : BaseIO Nat := do
+  >   return (← act) + (← act)
+  > @[noinline] def each (f : Nat → Tok → Nat) : BaseIO Nat :=
+  >   fun w => ⟨f 1 w + f 2 w, w⟩
+  > def main : IO Unit := do
+  >   IO.println (← relayIO tokOf seven)
+  >   IO.println (← relayOwn (fun _ => 8))
+  >   IO.println (← relayTask tokOf (fun _ => 9))
+  >   IO.println (← twice (fun w => ⟨seven w, w⟩))
+  >   IO.println (← each (fun n _ => n))
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Relay.lean
+  $ ocamlopt_lean -O3 -I _lean Relay.cmx -o relay.exe
+  $ ./relay.exe
+  7
+  8
+  9
+  14
+  3
+  $ LEAN_PATH=_lean "${LEAN:-lean}" --run Relay.lean
+  7
+  8
+  9
+  14
+  3
+
+A function of the token that is not an action and an action are one OxCaml
+type where Lean code supplies them. The client runs seven, which is such a
+function, as the action of twice: the result of an action is represented by
+its value. Where Lean code expects a function of the token that is not an
+action, the client names the conversion. The function has a conversion of
+its own where it follows other parameters, as in each. An action that the
+client supplies returns the token that it received, or Lean_value.token.
+
+  $ cat > relay_values.ml <<'END'
+  > module R = Relay
+  > let nat = Lean_types.Nat.of_int
+  > let show n = print_endline (Lean_types.Nat.to_string n)
+  > let token = Lean_value.token
+  > let pure = Lean_value.unchecked_pure
+  > let make (family : Lean_value.erased) = R.maker.make family (nat 0)
+  > let first n (_ : Lean_value.token) = n
+  > END
+  $ cat relay_values.ml - > relay_client.ml <<'END'
+  > let () =
+  >   Lean_program.start ();
+  >   show (R.relay_io R.tok_of (pure R.seven) token);
+  >   show (R.relay_io (fun _ -> token) (pure (fun _ -> nat 7)) token);
+  >   show (R.relay_own (pure (fun _ -> nat 8)) token);
+  >   show (R.relay_task (fun t -> t) (pure (fun _ -> nat 9)) token);
+  >   show (R.twice R.seven token);
+  >   show (R.each (pure (fun n -> pure (fun _ -> n))) token)
+  > END
+  $ ocamlopt_lean -O3 -I _lean Relay.cmx relay_client.ml -o relay_client.exe
+  $ ./relay_client.exe
+  7
+  7
+  8
+  9
+  14
+  3
+
+The type checker rejects a function that takes its token for a family, the
+token itself for a family, and a function of Lean code without the
+conversion: a function of the token that is not an action, an action, and a
+function whose function of the token has no conversion of its own.
+
+  $ ill_typed relay_values.ml <<'END'
+  > show (R.relay_io (fun _ -> token) (pure make) token)
+  > show (R.relay_own (pure make) token)
+  > show (make token)
+  > show (R.relay_io R.tok_of R.seven token)
+  > show (R.relay_io R.tok_of (R.twice R.seven) token)
+  > show (R.each (pure first) token)
+  > END
+  show (R.relay_io (fun _ -> token) (pure make) token): exit 2
+  but an expression was expected of type
+  show (R.relay_own (pure make) token): exit 2
+  but an expression was expected of type
+  show (make token): exit 2
+  but an expression was expected of type
+  show (R.relay_io R.tok_of R.seven token): exit 2
+  but an expression was expected of type
+  show (R.relay_io R.tok_of (R.twice R.seven) token): exit 2
+  but an expression was expected of type
+  show (R.each (pure first) token): exit 2
+  but an expression was expected of type
+  $ grep -A 4 -x -e 'val relay_io :' _lean/Relay.mli
+  val relay_io :
+    (Lean_value.token -> Lean_value.token) ->
+    (Lean_value.token -> Lean_types.Nat.t) Lean_value.unchecked_pure ->
+    Lean_value.token ->
+    Lean_types.Nat.t
+  $ grep -A 1 -x -e 'val each :' _lean/Relay.mli | grep -o \
+  >   -e '(Lean_types.Nat.t -> (Lean_value.token -> Lean_types.Nat.t)' \
+  >   -e 'Lean_value.unchecked_pure) Lean_value.unchecked_pure ->'
+  (Lean_types.Nat.t -> (Lean_value.token -> Lean_types.Nat.t)
+  Lean_value.unchecked_pure) Lean_value.unchecked_pure ->
+  $ grep -e '^val seven ' -e '^val tok_of ' _lean/Relay.mli
+  val seven : Lean_value.token -> Lean_types.Nat.t
+  val tok_of : Lean_value.token -> Lean_value.token
+  $ grep -A 3 -x -e 'val twice :' _lean/Relay.mli
+  val twice :
+    (Lean_value.token -> Lean_types.Nat.t) ->
+    Lean_value.token ->
+    Lean_types.Nat.t

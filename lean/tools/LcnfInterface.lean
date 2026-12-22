@@ -122,9 +122,8 @@ A value that has no OxCaml type is `object` where Lean code supplies it and
 `unchecked` where OxCaml code supplies it. `(unchecked-pure (arrow ...))` is
 a pure function that OxCaml code supplies (see `Ty.describe`).
 
-`unit` is Lean's `Unit`. `token` is the token of the state of `IO`, and
-`erased` is a value that is erased at run time and that is not a proof (see
-`Ty.describe`).
+`unit` is Lean's `Unit`. `token` is the token of the state of `IO`, in
+every position. `erased` is a type or a family of types (see `Ty.describe`).
 -/
 
 open Lean Compiler LCNF
@@ -192,6 +191,10 @@ inductive Ty where
   the result of a function (see `toTy`). OxCaml code passes
   `Lean_value.token` for it. -/
   | void
+  /-- The token of the state of `IO`, as the parameter of a function that
+  is not an action (see `toTy`). It is described as `Ty.void` is. It is a
+  case of its own so that the function is not an action for `Ty.action?`. -/
+  | pureVoid
   | obj
   deriving Inhabited
 
@@ -213,7 +216,7 @@ other function type is the type of a pure function:
 - An action of `ST σ` for a state other than that of `IO`, whose token is a
   `Lean_value.t` (see `toTy`). Pure Lean code can run such an action.
 - A function that takes the token of the state of `IO` and does not return
-  the result of an action for that state. Its token is `Ty.erased` (see
+  the result of an action for that state. Its token is `Ty.pureVoid` (see
   `toTy`). -/
 def Ty.action? : Ty → Option Ty
   | .arrow .void value => some value
@@ -222,10 +225,16 @@ def Ty.action? : Ty → Option Ty
 /-- The parameter types and the result type of a pure function type (see
 `Ty.action?`). The result can be an action, which is not a part of the
 pure function: `α → β → IO γ` has the parameters `α` and `β` and the
-result `IO γ`. -/
+result `IO γ`. The result can also be a function of the token of the state
+of `IO` that is not an action, where the token is not the first parameter.
+With `Tok` for the type of the token, `α → Tok → γ` has the parameter `α`
+and the result `Tok → γ`, which `Ty.describe` describes as a pure function
+of its own. A function of the token that follows other parameters without
+a conversion of its own is then always an action. -/
 def Ty.pureParts : Ty → List Ty × Ty
   | ty@(.arrow a b) =>
     if ty.action?.isSome then ([], ty)
+    else if b matches .arrow .pureVoid _ then ([a], b)
     else
       let (params, cod) := b.pureParts
       (a :: params, cod)
@@ -257,18 +266,44 @@ a closure is such a value. A value of one of these types must therefore not
 reach Lean code that expects a `Unit`, which would store or return it as
 one. The values that are erased at run time have types of their own:
 
-- The token of the state of `IO` is `Lean_value.token`, where it is the
-  parameter of an action or the result of a function.
-- A type or a family of types is `Lean_value.erased`. So is the token of
-  the state of `IO` as the parameter of a function that is not an action
-  (see `toTy`). The type of such a function then differs from that of an
-  action, and from that of a function that takes a `Unit`. Lean code can
-  apply a family that OxCaml code supplies, where a function that is
-  polymorphic in the type of the family receives it. The value
-  `Lean_value.erased` is therefore a closure of the same kind.
+- The token of the state of `IO` is `Lean_value.token` in every position:
+  the parameter of an action, the parameter of a function that is not an
+  action (see `toTy`), and the result of a function. The value
+  `Lean_value.token` is `()`, and a token that Lean code supplies can also
+  be the closure of an erased value. Compiled code does not read a token,
+  and never applies one: the type of the token is not a function type.
+- A type or a family of types is `Lean_value.erased`, and nothing else is.
+  Lean code can apply a family that OxCaml code supplies, where a function
+  that is polymorphic in the type of the family receives it. The value
+  `Lean_value.erased` is therefore a closure of the same kind as the
+  erased values of Lean code. Every value of the type is such a closure:
+  OxCaml code has the value `Lean_value.erased`, and receives from Lean
+  code, as the argument of a function that it supplies, an erased value of
+  Lean code or a value that OxCaml code passed at this type.
 - A proof has no type that OxCaml code can supply. `toTy` and `selectRoots`
   keep proofs out of every description. A proof that remained would be
   described as a value that has no OxCaml type.
+
+No value moves between the first two types, since no Lean type is both
+the type of the token and a sort or a family. This is why the token of a
+function that is not an action is not a `Lean_value.erased`. Lean code can
+pass the result of an action that returns the token to such a function.
+That result can be `()`, which would then have the type of a value that
+Lean code applies.
+
+A function of the token that is not an action, such as
+`ST.Internal.Void IO.RealWorld → Nat`, and an action, such as `BaseIO Nat`,
+are one OxCaml type where Lean code supplies them. OxCaml code can then
+pass the first where Lean code expects the second. Lean code runs it as
+an action that has no effect, as it runs `fun w => ⟨f w, w⟩`: the result
+of an action is represented by its value. In the other direction OxCaml
+code names `Lean_value.unchecked_pure`, as for every pure function that
+it supplies, and a declared type applied to a pure function is a
+`Lean_value.t` (see `Ty.settle`). Where the function of the token follows
+other parameters, it has a conversion of its own inside that of the whole
+function (see `Ty.pureParts`). The type inside a conversion then shows
+whether its last part is an action, which may have effects, or a function
+of the token that must be pure.
 
 None of them is itself the argument of a type, an element or a field (see
 `toTy` and `ctorFields`): they occur as a parameter of a function, and the
@@ -305,30 +340,30 @@ partial def Ty.describe (ty : Ty) (supplied : Bool := false) : Sexp :=
     else arrow #[a.describe !supplied] (b.describe supplied)
   | .tuple tys => apply "tuple" tys
   | .erased => .atom "erased"
-  | .void => .atom "token"
+  | .void | .pureVoid => .atom "token"
   | .proof | .obj => .atom (if supplied then "unchecked" else "object")
 
 partial def Ty.hasObj : Ty → Bool
   | .obj => true
   | .con _ as | .declared _ _ as | .tuple as => as.any hasObj
   | .arrow a b | .result a b => a.hasObj || b.hasObj
-  | .var _ | .unboxedFloat | .erased | .proof | .void => false
+  | .var _ | .unboxedFloat | .erased | .proof | .void | .pureVoid => false
 
 def Ty.isErased : Ty → Bool
-  | .erased | .proof | .void => true
+  | .erased | .proof | .void | .pureVoid => true
   | _ => false
 
 partial def Ty.hasVar (v : Nat) : Ty → Bool
   | .var w => v == w
   | .con _ as | .declared _ _ as | .tuple as => as.any (hasVar v)
   | .arrow a b | .result a b => a.hasVar v || b.hasVar v
-  | .unboxedFloat | .erased | .proof | .void | .obj => false
+  | .unboxedFloat | .erased | .proof | .void | .pureVoid | .obj => false
 
 partial def Ty.hasVars : Ty → Bool
   | .var _ => true
   | .con _ as | .declared _ _ as | .tuple as => as.any hasVars
   | .arrow a b | .result a b => a.hasVars || b.hasVars
-  | .unboxedFloat | .erased | .proof | .void | .obj => false
+  | .unboxedFloat | .erased | .proof | .void | .pureVoid | .obj => false
 
 /-- Whether a type contains the type of a pure function (see
 `Ty.action?`). -/
@@ -339,14 +374,15 @@ partial def Ty.hasPure : Ty → Bool
     | none => true
   | .con _ as | .declared _ _ as | .tuple as => as.any hasPure
   | .result a b => a.hasPure || b.hasPure
-  | .var _ | .unboxedFloat | .erased | .proof | .void | .obj => false
+  | .var _ | .unboxedFloat | .erased | .proof | .void | .pureVoid | .obj =>
+    false
 
 /-- `vars`, with the type variables that occur in a type. -/
 partial def Ty.addVars (vars : Std.HashSet Nat) : Ty → Std.HashSet Nat
   | .var v => vars.insert v
   | .con _ as | .declared _ _ as | .tuple as => as.foldl addVars vars
   | .arrow a b | .result a b => b.addVars (a.addVars vars)
-  | .unboxedFloat | .erased | .proof | .void | .obj => vars
+  | .unboxedFloat | .erased | .proof | .void | .pureVoid | .obj => vars
 
 /-- One step of `Ty.settle`. The state is the set of lost type variables.
 The step adds the type variables of each application that it replaces. -/
@@ -777,11 +813,14 @@ partial def toTy (type : Expr) (token : Option Expr := none) : TyM Ty := do
         -- action only where it returns the result of an action for that
         -- state. Lean code treats any other function of the token as a
         -- pure function: it can call it twice with one token, and use a
-        -- proof about one result for the other. The token is then erased
-        -- as a type is, and the function is the type of a pure function
-        -- (see `Ty.action?`).
+        -- proof about one result for the other. The function is then the
+        -- type of a pure function (see `Ty.action?`). Its token keeps the
+        -- type of the token: as a `Lean_value.erased`, a token that is `()`
+        -- could reach Lean code that applies a family of types (see
+        -- `Ty.describe`).
         if dom matches .void then
-          unless ← isOutOfIO (b.instantiate1 x) do return .arrow .erased cod
+          unless ← isOutOfIO (b.instantiate1 x) do
+            return .arrow .pureVoid cod
         return .arrow dom cod
   -- The token of the state of `ST` and `EST`. A function that takes it is
   -- an action only where the state is that of `IO`. Pure Lean code can run
@@ -1258,17 +1297,17 @@ def fixParams (ty : Ty) (ps : List (Param .impure)) : Option Ty :=
   match ps, ty with
   | [], ty => some ty
   | p :: ps, .arrow dom cod =>
-    -- A parameter that LCNF erases is `Lean_value.erased` only where the
-    -- translation of its type has also found it to be erased, and not to be
-    -- a proof. Otherwise it could stand for a proof, and it keeps the type
-    -- of the translation. A token is `Lean_value.token` or
-    -- `Lean_value.erased` only where it is that of the state of `IO` (see
-    -- `toTy`).
+    -- A parameter whose type the translation has found to be a type, a
+    -- family or the token of the state of `IO` keeps that type only where
+    -- LCNF erases the parameter too, or has it as a token. It is a
+    -- `Lean_value.t` otherwise. A token stays a token, also where LCNF
+    -- erases the parameter: it is never a `Lean_value.erased` (see
+    -- `Ty.describe`). A parameter that LCNF erases and that the translation
+    -- has not found to be erased could stand for a proof. It keeps the type
+    -- of the translation, as a proof does.
     let dom :=
       if dom matches .proof then dom
-      else if p.type.isErased && dom.isErased then .erased
-      else if p.type.isVoid && dom.isErased then dom
-      else if dom.isErased then .obj
+      else if dom.isErased && !(p.type.isErased || p.type.isVoid) then .obj
       else dom
     (fixParams cod ps).map (.arrow dom ·)
   | _ :: _, _ => none

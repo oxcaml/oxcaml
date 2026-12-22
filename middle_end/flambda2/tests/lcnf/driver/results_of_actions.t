@@ -121,7 +121,7 @@ conversion to pass it on.
   but an expression was expected of type
   $ grep -v -e '^$' -e '^(\*' _lean/Outbox.mli
   type 'a w = private {
-    f : Lean_value.erased -> 'a;
+    f : Lean_value.token -> 'a;
     tag : Lean_types.Nat.t;
   }
   val constant : Lean_types.Nat.t w
@@ -209,7 +209,7 @@ of ST for another state, return the type of their value.
   type held
   and 'a only
   and 'a v = private {
-    f : Lean_value.erased -> 'a;
+    f : Lean_value.token -> 'a;
   } [@@unboxed]
   val action : Lean_value.token -> Lean_types.Nat.t
   val action_of_any_est :
@@ -227,7 +227,7 @@ of ST for another state, return the type of their value.
     Lean_value.token ->
     (string, Lean_types.Nat.t) Init__Prelude.except
   val action_of_st : Lean_value.unchecked -> Lean_types.Nat.t
-  val after_token : Lean_value.erased -> Lean_types.Nat.t -> Lean_value.t
+  val after_token : Lean_value.token -> Lean_types.Nat.t -> Lean_value.t
   val alone : Lean_value.unchecked -> Lean_types.Nat.t
   val counter_elsewhere : Lean_value.token -> Lean_value.t
   val held : held -> Lean_types.Nat.t
@@ -239,16 +239,16 @@ of ST for another state, return the type of their value.
   val no_token : Lean_types.Nat.t -> Lean_value.t
   val only : Lean_types.Nat.t only -> Lean_types.Nat.t
   val other_state : Lean_value.unchecked -> Lean_types.Nat.t
-  val other_token : Lean_value.erased -> Lean_value.t
+  val other_token : Lean_value.token -> Lean_value.t
   val polymorphic :
     Lean_value.erased ->
     Lean_value.unchecked ->
     Lean_value.token ->
     Lean_value.t
   val through_abbrev : Lean_value.unchecked -> Lean_types.Nat.t
-  val vcounter : Lean_value.token -> Lean_value.erased -> Lean_value.t
+  val vcounter : Lean_value.token -> Lean_value.token -> Lean_value.t
   val vlookup :
-    (Lean_value.erased -> Lean_types.Nat.t) Lean_value.unchecked_pure ->
+    (Lean_value.token -> Lean_types.Nat.t) Lean_value.unchecked_pure ->
     string Lean_types.Array.t ->
     Lean_value.token ->
     string

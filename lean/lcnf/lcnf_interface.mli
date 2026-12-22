@@ -74,12 +74,12 @@ type builtin =
           of the function. *)
   | Unit  (** Lean's [Unit]. *)
   | Token
-      (** The token of the state of [IO]: the parameter of an action, or the
+      (** The token of the state of [IO], in every position: the parameter of an
+          action, the parameter of a function that is not an action, or the
           result of a function. *)
   | Erased
-      (** A value that is erased at run time and is not a proof: a type or a
-          family of types, or the token of the state of [IO] as the parameter of
-          a function that is not an action. *)
+      (** A value that is erased at run time and is neither a proof nor a token:
+          a type or a family of types. *)
   | Real_world
       (** The state of [IO], as an argument of a type that has the state of [ST]
           as a parameter. No value has this type. *)

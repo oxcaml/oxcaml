@@ -9,8 +9,12 @@ is private, and OxCaml code names the conversion to supply one, also to
 pass back the one that Lean code supplied. The function other returns the
 result of an action for another state, which is a Lean_value.t (see
 results_of_actions.t), so OxCaml code converts that result as well. The
-token of such a function has the type Lean_value.erased. Only the token of
-an action has the type Lean_value.token.
+token of such a function has the type Lean_value.token, as that of an
+action has. A function of the token that Lean code supplies therefore has
+the type of an action, and OxCaml code can pass it where Lean code expects
+an action: twice runs zero as an action that has no effect. In the other
+direction OxCaml code names the conversion, as for next 1, which is an
+action.
 
   $ cat > Rawclock.lean <<'END'
   > structure Clock where
@@ -30,13 +34,15 @@ an action has the type Lean_value.token.
   > def runOther (act : ST.Internal.Void IO.RealWorld → ST.Out Unit Nat) :
   >     BaseIO Nat := fun w => ⟨(act w).val, w⟩
   > def next (n : Nat) : BaseIO Nat := pure (n + 1)
+  > @[noinline] def twice (act : BaseIO Nat) : BaseIO Nat := do
+  >   return (← act) + (← act) + 5
   > END
   $ cat > rawclock_values.ml <<'END'
   > module R = Rawclock
   > let nat = Lean_types.Nat.of_int
   > let token = Lean_value.token
   > let calls = ref 0
-  > let now (_ : Lean_value.erased) =
+  > let now (_ : Lean_value.token) =
   >   incr calls;
   >   nat (if !calls <= 1 then 0 else 1_000_000)
   > END
@@ -48,9 +54,10 @@ an action has the type Lean_value.token.
   >   Lean_program.start ();
   >   print_endline (R.lookup (pure R.zero) R.names token);
   >   print_endline (R.lookup_with (pure (fun _ -> nat 2)) R.names token);
-  >   show (R.zero Lean_value.erased);
+  >   show (R.zero token);
   >   show (R.run_other (pure (fun w -> unchecked (R.other w))) token);
-  >   show (R.next (nat 1) token)
+  >   show (R.next (nat 1) token);
+  >   show (R.twice R.zero token)
   > END
   $ ocamlopt_lean -O3 -I _lean -c Rawclock.lean
   $ ocamlopt_lean -O3 -I _lean Rawclock.cmx rawclock_client.ml -o rawclock.exe
@@ -60,6 +67,7 @@ an action has the type Lean_value.token.
   0
   0
   2
+  5
   $ while IFS= read -r use; do
   >   { cat rawclock_values.ml; echo "let _ = $use"; } \
   >     > rawclock_ill_typed.ml
@@ -74,6 +82,7 @@ an action has the type Lean_value.token.
   > R.lookup R.zero R.names token
   > R.lookup_with now R.names token
   > R.run_other now token
+  > R.lookup_with (R.next (nat 1)) R.names token
   > END
   ignore ({ R.now } : R.clock): exit 2
   Cannot create values of the private type
@@ -85,13 +94,17 @@ an action has the type Lean_value.token.
   but an expression was expected of type
   R.run_other now token: exit 2
   but an expression was expected of type
+  R.lookup_with (R.next (nat 1)) R.names token: exit 2
+  but an expression was expected of type
   $ while IFS= read -r line; do
   >   grep -x -F -e "$line" _lean/Rawclock.mli
   > done <<'END'
   > type clock = private {
-  >   now : Lean_value.erased -> Lean_types.Nat.t;
+  >   now : Lean_value.token -> Lean_types.Nat.t;
   > val next : Lean_types.Nat.t -> Lean_value.token -> Lean_types.Nat.t
+  > val zero : Lean_value.token -> Lean_types.Nat.t
   > END
   type clock = private {
-    now : Lean_value.erased -> Lean_types.Nat.t;
+    now : Lean_value.token -> Lean_types.Nat.t;
   val next : Lean_types.Nat.t -> Lean_value.token -> Lean_types.Nat.t
+  val zero : Lean_value.token -> Lean_types.Nat.t
