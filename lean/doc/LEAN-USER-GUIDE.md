@@ -1653,13 +1653,17 @@ annotation.
 - **No reference counts.** Lean code that relies on destructive updates of
   anything other than arrays (building a string in place, for instance)
   copies instead, and can take quadratic time where Lean takes linear
-  time. A string is an OxCaml string, which does not record its number of
-  characters. `String.length` therefore counts them at each call, in time
-  proportional to the size of the string, where Lean reads a stored
-  number. A loop that asks for the length of the same long string at each
-  iteration (`while i < s.length`) takes quadratic time. Compute the
-  length once before the loop, or use `String.utf8ByteSize`, which takes
-  constant time.
+  time.
+- **Lean's `String.length` takes linear time.** It returns the number of
+  characters (Unicode code points) of a string, not its number of bytes.
+  Lean stores this number in each string. Here a Lean string is an OxCaml
+  string, encoded in UTF-8, which stores only its number of bytes, so each
+  call of Lean's `String.length` goes through the whole string to count
+  the characters. A Lean loop that asks for the length of the same long
+  string at each iteration (`while i < s.length`) therefore takes
+  quadratic time. Compute the length once before the loop, or use
+  `String.utf8ByteSize`, which takes constant time. OxCaml's own
+  `String.length`, which returns the number of bytes, is not affected.
 - **`ShareCommon.shareCommon` does not share.** It returns its argument,
   which is a correct result, and so does `withShareCommon` in
   `ShareCommonM`. A program that relies on the sharing uses more memory,
