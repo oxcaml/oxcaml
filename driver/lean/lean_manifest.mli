@@ -86,5 +86,10 @@ val directory :
     The function fails if a manifest lists the [.olean] file of a module without
     the files [.lean-deps], [.lcnf] and [.cmi] of its unit. It also fails if no
     manifest lists the [.cmx] file of that unit, whose extension is [obj_ext],
-    and OxCaml finds one in a directory. OxCaml would otherwise read files of
-    the module that the manifests do not name. *)
+    and OxCaml finds one in a directory.
+
+    These checks concern the names that the manifests list. They do not show
+    that OxCaml reads the listed files: a visible directory of the load path
+    comes before a hidden entry of a manifest. The files that Lean, the driver
+    and OxCaml find for a module are compared afterwards with the record of the
+    compilation of the module (see {!Lean_records.check_imported_units}). *)
