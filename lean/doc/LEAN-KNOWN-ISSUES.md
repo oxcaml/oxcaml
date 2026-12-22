@@ -565,9 +565,15 @@ Small changes that were not made because each involves a choice:
   an axiom or by `unsafe` code that reaches the cast through a hypothesis
   is not seen, and the program can then read a value at a type with
   another representation. The parameter of a local function is such a
-  hypothesis, unless the function is applied where it is written or by
-  the name that a `let` gives it: `id (fun h => cast h x) ax` is accepted
-  for an axiom `ax`. Rejecting every cast by a hypothesis is not
+  hypothesis, unless the `fun` is written directly in front of its
+  arguments: `let f := fun h => cast h x; f ax` is accepted for an axiom
+  `ax`. A check that copied a function that a `let` names at each use of
+  the name was made and taken back on the same day. The join points of a
+  `do` block are such functions. A cast by a proof that mentions a
+  variable of the block made the check copy each of them, three times
+  for each `if` before the cast: a block of nine `if` statements needed
+  19,682 copies, and one of eight took 27 seconds. A check of this form
+  needs to share the copies. Rejecting every cast by a hypothesis is not
   possible: 2,466 declarations of `Init`, `Std`, `Lean` and `Lake` have
   one between two types that cannot be compared (568 functions that Lean
   generates for a `match`, 1,108 `noConfusion` functions and 790 other
