@@ -57,8 +57,30 @@ inductive Q where
 
 attribute [never_extract] build
 
+@[noinline] def fold (f : Nat → Nat) : Nat :=
+  dbgTrace "fold" fun _ => (List.range 100).foldl (· + f ·) 0
+
+@[noinline] def constantP : Nat × P := (0, .c)
+
+/-- Two functions with the same mono code and the indices of two types
+again. The exporter exports `merged` from the rerun. -/
+@[noinline] def merged (c : Nat × P) (d : Nat × Q) : Nat :=
+  let v := c.2
+  let w := d.2
+  run (fun j => v.ctorIdx + j) + 100 * run (fun j => w.ctorIdx + j)
+
+/-- Lean merged nothing here. The function passed to `fold` has the mono
+code of the two above, so Lean uses the function that it lifted out of
+`merged` for it. The exporter exports `table` from the code that Lean
+stored, with the closed term into which Lean moved the call of `fold`. -/
+@[noinline] def table (n : Nat) : Nat :=
+  let v := constantP.2
+  fold (fun j => v.ctorIdx + j) + n
+
 def main (args : List String) : IO Unit := do
   let mut sum := 0
   for i in [0:args.length + 3] do
     sum := sum + both (i, .b 1) (i, .b)
   IO.println sum
+  IO.println [merged (0, .a) (0, .a 1), merged (0, .b 1) (0, .b)]
+  IO.println [table 0, table 1, table 2]
