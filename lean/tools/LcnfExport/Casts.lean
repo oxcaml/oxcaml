@@ -448,6 +448,10 @@ parameters of the definition, as in
 
     def coerce {α β : Type} (h : α = β) (a : α) : β := h ▸ a
 
+or applies a cast without its last arguments, as in
+
+    def coerce {α β : Type} (h : α = β) : α → β := cast h
+
 A declaration that Lean's compiler replaces by such a constant
 (`@[implemented_by]`, `@[csimp]`) is a cast too, with the same description,
 since the two have the same type. An application of such a declaration is
@@ -472,10 +476,15 @@ partial def castFnOf (env : Environment) (n : Name)
     let .const f _ := body.getAppFn | failure
     let fn ← castFnOf env f visited
     let args := body.getAppArgs
-    if args.size != fn.arity then failure
-    let .bvar i := args[fn.value]! | failure
-    if i >= params then failure
-    return { fn with value := params - 1 - i, arity := params }
+    if args.size > fn.arity then failure
+    -- The body can lack the last arguments of the cast, which are then
+    -- the arguments of the definition after its parameters.
+    let arity := params + (fn.arity - args.size)
+    if h : fn.value < args.size then
+      let .bvar i := args[fn.value] | failure
+      if i >= params then failure
+      return { fn with value := params - 1 - i, arity }
+    else return { fn with value := params + (fn.value - args.size), arity }
 where
   /-- The number of parameters of a function, and its body. -/
   body (params : Nat) : Expr → Nat × Expr
@@ -516,8 +525,11 @@ partial def forEachCast (e : Expr)
         if args.size >= fn.arity then applied args
         else
           let missing := fn.arity - args.size
-          forallBoundedTelescope (← inferType e) (some missing) fun xs _ =>
-            if xs.size == missing then applied (args ++ xs) else pure ()
+          forallBoundedTelescope (← inferType e) (some missing) fun xs _ => do
+            if xs.size != missing then
+              throwError "the check of casts cannot find the arguments of \
+                an application of {.ofConstName name}"
+            applied (args ++ xs)
       | none => if !f.isConst then visit f
       args.forM visit
     | .lam .. => lambdaTelescope e fun _ body => visit body

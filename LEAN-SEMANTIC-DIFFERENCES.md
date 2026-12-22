@@ -281,6 +281,9 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   parameters is a cast too, in Lean's libraries and in the program:
   `def coerce {α β : Type} (h : α = β) (a : α) : β := h ▸ a` is accepted,
   and each application of `coerce` is checked as an application of `cast`.
+  The body can leave out the last arguments of the cast, as in
+  `def coerce {α β : Type} (h : α = β) : α → β := cast h` and in
+  `def coerce := @cast`.
   A definition whose body only applies such a definition is a cast in the
   same way, through any number of definitions.
   The same holds for a declaration that Lean's compiler replaces by a
