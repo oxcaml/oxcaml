@@ -353,7 +353,7 @@ end = struct
       match me.mod_desc with
       | Tmod_functor (param, body, _) -> loop (param :: acc) body
       | Tmod_ident _ | Tmod_structure _ | Tmod_apply _ | Tmod_apply_unit _
-      | Tmod_constraint _ | Tmod_unpack _ ->
+      | Tmod_constraint _ | Tmod_unpack _ | Tmod_typed_hole ->
         List.rev acc, me
     in
     loop [] me
@@ -402,7 +402,8 @@ end = struct
         params;
       let context, name = Context.enter_functor env context name params in
       visit_module_expr env laws name context body
-    | Tmod_ident _ | Tmod_apply _ | Tmod_apply_unit _ | Tmod_unpack _ ->
+    | Tmod_ident _ | Tmod_apply _ | Tmod_apply_unit _ | Tmod_unpack _
+    | Tmod_typed_hole ->
       default.module_expr it me
 
   let collect env ~unit str =
@@ -671,7 +672,7 @@ end = struct
       | law :: _ -> Some law
       | [] -> None)
     | Tmod_ident _ | Tmod_functor _ | Tmod_apply _ | Tmod_apply_unit _
-    | Tmod_constraint _ | Tmod_unpack _ ->
+    | Tmod_constraint _ | Tmod_unpack _ | Tmod_typed_hole ->
       None
 
   (* Map back the enclosing scopes to their outside paths. *)
