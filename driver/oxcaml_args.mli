@@ -107,6 +107,7 @@ module type Oxcaml_options = sig
   val lean_deps : unit -> unit
   val lean_module : unit -> unit
   val lean_allow_unsafe_casts : unit -> unit
+  val lean_allow_unsupported_options : unit -> unit
   val module_entry_functions_section : unit -> unit
   val dasm_comments : unit -> unit
   val dno_asm_comments : unit -> unit

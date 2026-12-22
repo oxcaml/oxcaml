@@ -72,7 +72,8 @@ val elaborate :
   unit
 (** [elaborate ~file ~components ~path ~root olean] elaborates the module of
     [file], whose name has the components [components], with Lean, which writes
-    the [.olean] file [olean]. The options of [-leanopt] are passed to Lean. *)
+    the [.olean] file [olean]. The arguments of [-leanopt] are passed to Lean.
+    {!Lean_frontend.check_flags} has checked them by then. *)
 
 val exporter_files : string list
 (** The source files of the exporter, which Lean runs: [LcnfExport.lean] and the

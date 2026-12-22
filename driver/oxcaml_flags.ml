@@ -243,6 +243,9 @@ module Lean = struct
   let deps = ref false (* -lean-deps *)
   let module_system = ref false (* -lean-module *)
   let allow_unsafe_casts = ref false (* -lean-allow-unsafe-casts *)
+
+  (* -lean-allow-unsupported-options *)
+  let allow_unsupported_options = ref false
 end
 
 module Flambda2 = struct

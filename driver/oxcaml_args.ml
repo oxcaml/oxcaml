@@ -369,7 +369,10 @@ let mk_lean f =
     "<command>  The Lean executable used to compile .lean files (default: lean)"
   )
 
-let mk_leanopt f = ("-leanopt", Arg.String f, "<opt>  Pass option <opt> to Lean")
+let mk_leanopt f =
+  ( "-leanopt",
+    Arg.String f,
+    "<opt>  Pass the option <opt>, of the form -Dname=value, to Lean" )
 
 let mk_lean_dir f =
   ( "-lean-dir",
@@ -435,6 +438,12 @@ let mk_lean_allow_unsafe_casts f =
     Arg.Unit f,
     " Accept a cast in Lean code between two types that OxCaml does not \
      represent in the same way, or cannot compare" )
+
+let mk_lean_allow_unsupported_options f =
+  ( "-lean-allow-unsupported-options",
+    Arg.Unit f,
+    " Pass every argument of -leanopt to Lean, and not only those of the form \
+     -Dname=value" )
 
 let mk_module_entry_functions_section f =
   if Config.function_sections then
@@ -1708,6 +1717,7 @@ module type Oxcaml_options = sig
   val lean_deps : unit -> unit
   val lean_module : unit -> unit
   val lean_allow_unsafe_casts : unit -> unit
+  val lean_allow_unsupported_options : unit -> unit
   val module_entry_functions_section : unit -> unit
   val dasm_comments : unit -> unit
   val dno_asm_comments : unit -> unit
@@ -1954,6 +1964,7 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_lean_deps F.lean_deps;
       mk_lean_module F.lean_module;
       mk_lean_allow_unsafe_casts F.lean_allow_unsafe_casts;
+      mk_lean_allow_unsupported_options F.lean_allow_unsupported_options;
       mk_module_entry_functions_section F.module_entry_functions_section;
       mk_dasm_comments F.dasm_comments;
       mk_dno_asm_comments F.dno_asm_comments;
@@ -2381,6 +2392,9 @@ module Oxcaml_options_impl = struct
   let lean_deps () = Oxcaml_flags.Lean.deps := true
   let lean_module () = Oxcaml_flags.Lean.module_system := true
   let lean_allow_unsafe_casts () = Oxcaml_flags.Lean.allow_unsafe_casts := true
+
+  let lean_allow_unsupported_options () =
+    Oxcaml_flags.Lean.allow_unsupported_options := true
 
   let reorder_blocks_random seed =
     Oxcaml_flags.reorder_blocks_random := Some seed

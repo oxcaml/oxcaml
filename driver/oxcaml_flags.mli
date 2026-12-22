@@ -191,6 +191,7 @@ module Lean : sig
   val deps : bool ref
   val module_system : bool ref
   val allow_unsafe_casts : bool ref
+  val allow_unsupported_options : bool ref
 end
 
 module Flambda2 : sig

@@ -921,6 +921,7 @@ let ocaml_ignored_flags =
     "-lean-version";
     "-lean-library-unit";
     "-lean-allow-unsafe-casts";
+    "-lean-allow-unsupported-options";
     "-jsir-inlined-frames"
   ]
 
