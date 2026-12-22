@@ -20,6 +20,7 @@ CLEAN_DUNE_WORKSPACES = \
 
 CLEAN_DIRS = \
   _build \
+  _bootinstall \
   external/ast-dependent-libs/_build \
   _build_upstream \
   _compare \
@@ -130,7 +131,7 @@ distclean: clean
 # With a relative libdir, the boot compiler's target bindir is its own
 # directory, so the bytecode executables it links in the main context (e.g. the
 # tests of js_of_ocaml) expect the runtime alongside it. On Linux, that is
-# _build/default, as the symlinks of _build/_bootinstall are resolved.
+# _build/default, as the symlinks of _bootinstall are resolved.
 $(ocamldir)/duneconf/ox-extra.inc: Makefile Makefile.build_config
 	echo '(rule (alias runtime_all)' \
 	     '(enabled_if (= %{context_name} "default"))' \
@@ -190,12 +191,12 @@ minimizer: boot-compiler
 	$(dune) build $(ws_main) @chamelon/all
 
 .PHONY: hacking-externals
-hacking-externals: _build/_bootinstall
+hacking-externals: _bootinstall
 	$(dune) build $(ws_boot) $(coverage_dune_flags) -w "extract_externals/extract_externals.exe"
 
 
 .PHONY: hacking-runtest
-hacking-runtest: _build/_bootinstall
+hacking-runtest: _bootinstall
 	$(dune) build $(ws_boot) $(coverage_dune_flags) -w $(boot_targets) $(runtest_targets)
 
 # Only needed for running the test tools by hand; runtest will take care of
@@ -210,7 +211,7 @@ boot-test-tools: boot-compiler
 
 ARCHES=amd64 arm64
 .PHONY: check_all_arches
-check_all_arches: _build/_bootinstall
+check_all_arches: _bootinstall
 	STATUS=0; \
 	for arch in $(ARCHES); do \
 	  ARCH=$$arch $(dune) build $(ws_boot) ocamloptcomp.cma || STATUS=1; \

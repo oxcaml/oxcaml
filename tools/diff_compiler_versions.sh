@@ -106,11 +106,9 @@ $AUTOCONF
 ./configure --enable-ocamltest --enable-warn-error --enable-keep-compiler-asm --prefix="$INSTALL_PATH"
 make boot-compiler
 # hack: we copy over the boot compiler from the revision compiler
-cp -L -R -f "$REVISION_DIR/_build/_bootinstall/bin/ocamlopt.opt" _build/_bootinstall/bin/
-cp -L -R -f "$REVISION_DIR/_build/_bootinstall/bin/ocamlopt" _build/_bootinstall/bin/
-# we update the make file to avoid rebuilding the boot compiler
-sed -i.bak "s/runtime-stdlib: boot-compiler/runtime-stdlib: _build\/_bootinstall/g" Makefile.common-ox && rm Makefile.common-ox.bak
-make _install
+cp -L -R -f "$REVISION_DIR/_bootinstall/bin/ocamlopt.opt" _bootinstall/bin/
+cp -L -R -f "$REVISION_DIR/_bootinstall/bin/ocamlopt" _bootinstall/bin/
+make -o boot-compiler _install
 cp -R -f _install/. "$TARGETDIR/base-compiler-revision/_install/"
 cp -R -f _build/. "$TARGETDIR/base-compiler-revision/_build/"
 
