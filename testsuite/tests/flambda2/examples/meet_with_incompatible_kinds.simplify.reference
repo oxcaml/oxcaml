@@ -21,7 +21,7 @@ let code loopify(never) size(10) newer_version_of(f_1)
         my_closure &my_alloc_region my_depth
         : [ 0 of float boxed * imm tagged ] =
   let Pfield = %block_load.[`0`] (x) in
-  let n = %block_load.[`0`] (Pfield) in
+  let n = %block_load.`imm`.[`0`] (Pfield) in
   let Pmakeblock = %block.[`0`].my_alloc_region ($float_0, n) in
   goto ret (Pmakeblock)
 in
