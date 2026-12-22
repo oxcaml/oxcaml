@@ -44,6 +44,7 @@ open Lean_task_cell
 (** The task being run, if any. *)
 val current : unit -> cell option
 
+(** Sets the task being run. [None] records that no task is being run. *)
 val set_current : cell option -> unit
 
 (** Sets the task being run and returns the previous one. *)
@@ -52,6 +53,7 @@ val exchange_current : cell option -> cell option
 (** The streams redirected by the code running in this thread. *)
 val streams : unit -> streams
 
+(** Sets the streams redirected by the code running in this thread. *)
 val set_streams : streams -> unit
 
 (** Whether the code running in the thread can be suspended when it waits. *)

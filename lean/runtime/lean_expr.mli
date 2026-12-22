@@ -41,6 +41,9 @@
     [Lean_expr_core], [Lean_expr_eq], [Lean_expr_order] and [Lean_expr_print],
     which define them. *)
 
+(** Lean's [Name]: see [Lean_name.name]. [hash] is the hash that Lean caches.
+    The type is private: OxCaml code creates a name with [anonymous], [mk_str]
+    and [mk_num], which compute the hash. *)
 type name = Lean_name.name = private
   | Anonymous
   | Str of
@@ -54,6 +57,9 @@ type name = Lean_name.name = private
         hash : int64_u
       }
 
+(** Lean's [Level]: see [Lean_level.level], which describes the bits of [data].
+    The type is private, and this interface has no function that makes a level
+    from its parts. *)
 type level = Lean_level.level = private
   | Zero
   | Succ of
@@ -79,21 +85,27 @@ type level = Lean_level.level = private
         data : int64_u
       }
 
+(** Lean's [Literal]: see [Lean_expr_core.literal]. *)
 type literal = Lean_expr_core.literal =
   | Nat_val of Lean_nat.nat
   | Str_val of string
   | Byte_array_val of Lean_sarray.Byte_array.t
 
+(** Lean's [Substring.Raw], a string and two byte positions in it: see
+    [Lean_expr_core.substring]. *)
 type substring = Lean_expr_core.substring =
   { str : string;
     start : Lean_nat.nat;
     stop : Lean_nat.nat
   }
 
+(** Lean's [Syntax.Preresolved]: see [Lean_expr_core.preresolved]. *)
 type preresolved = Lean_expr_core.preresolved =
   | Namespace of name
   | Decl of name * string list
 
+(** Lean's [SourceInfo]: see [Lean_expr_core.source_info]. [canonical] is a
+    [Bool]. *)
 type source_info = Lean_expr_core.source_info =
   | No_info
   | Original of
@@ -108,12 +120,16 @@ type source_info = Lean_expr_core.source_info =
         canonical : int#
       }
 
+(** Lean's [Syntax]: see [Lean_expr_core.syntax]. The arguments of a node are an
+    array of syntax. *)
 type syntax = Lean_expr_core.syntax =
   | Missing
   | Node of source_info * name * Lean_array.t
   | Atom of source_info * string
   | Ident of source_info * substring * name * preresolved list
 
+(** Lean's [DataValue], a metadata value: see [Lean_expr_core.data_value].
+    [Of_bool] contains a [Bool]. *)
 type data_value = Lean_expr_core.data_value =
   | Of_string of string
   | Of_bool of int#
@@ -122,8 +138,14 @@ type data_value = Lean_expr_core.data_value =
   | Of_int of Lean_nat.lean_int
   | Of_syntax of syntax
 
+(** Lean's [KVMap] (an [MData]), represented by its list of entries: see
+    [Lean_expr_core.kvmap]. *)
 type kvmap = (name * data_value) list
 
+(** Lean's [Expr]: see [Lean_expr_core.expr], which describes the bits of
+    [data]. [info] is a [BinderInfo] and [nondep] is a [Bool]. The type is
+    private: OxCaml code creates a term with [mk_bvar], [mk_fvar], [mk_app] and
+    [mk_mdata], which compute [data]. *)
 type expr = Lean_expr_core.expr = private
   | Bvar of
       { idx : Lean_nat.nat;
@@ -189,6 +211,10 @@ type expr = Lean_expr_core.expr = private
         data : int64_u
       }
 
+(** The step of a search, as returned by the function given to
+    [lean_find_ext_expr]: Lean's [Expr.FindStep]. [Found] ends the search with
+    the term. [Visit] continues the search in the subterms of the term, and
+    [Done] continues it elsewhere. *)
 type find_step = Lean_expr_core.find_step =
   | Found
   | Visit
@@ -196,83 +222,167 @@ type find_step = Lean_expr_core.find_step =
 
 (** {2 Names} *)
 
+(** The empty name: [Name.anonymous]. *)
 val anonymous : name
 
+(** A name with a string component appended, and its hash: [Name.str]. *)
 val mk_str : name -> String.t -> name
 
+(** A name with a numeric component appended, and its hash: [Name.num]. *)
 val mk_num : name -> Lean_nat.nat -> name
 
+(** Whether two names are equal. Their hashes are compared first, as in Lean. *)
 val name_eq : name -> name -> bool
 
 (** {2 Levels} *)
 
+(** The cached data of a level, computed from its hash, its depth and whether it
+    has metavariables and parameters: [Level.mkData]. A depth of 2^24 or more
+    causes an internal panic. *)
 val lean_level_mk_data : int64_u -> Lean_nat.nat -> int# -> int# -> int64_u
 
+(** Whether two levels are equal, comparing their hashes first: [Level.beq]. *)
 val lean_level_eq : level -> level -> int#
 
 (** {2 Terms} *)
 
+(** The cached data of a term: the computed field [Expr.data]. *)
 val lean_expr_data : expr -> int64_u
 
+(** The cached data of a term, computed from its hash, loose bound variable
+    range, approximate depth (capped at 255) and four flags: [Expr.mkData]. The
+    flags record, in this order, whether the term has free variables, expression
+    metavariables, level metavariables and level parameters. A range of 2^20 or
+    more causes an internal panic. *)
 val lean_expr_mk_data :
   int# -> Lean_nat.nat -> int# -> int# -> int# -> int# -> int# -> int64_u
 
+(** The cached data of an application, computed from those of its function and
+    argument: [Expr.mkAppData]. *)
 val lean_expr_mk_app_data : int64_u -> int64_u -> int64_u
 
+(** A bound variable: [Expr.bvar]. An index of 2^20 - 1 or more causes an
+    internal panic. *)
 val mk_bvar : Lean_nat.nat -> expr
 
+(** A free variable with the given name: [Expr.fvar]. *)
 val mk_fvar : name -> expr
 
+(** An application of a function to an argument: [Expr.app]. *)
 val mk_app : expr -> expr -> expr
 
+(** A term with metadata: [Expr.mdata]. *)
 val mk_mdata : kvmap -> expr -> expr
 
+(** Whether the loose bound variable of the given index occurs in a term:
+    [Expr.hasLooseBVar]. *)
 val lean_expr_has_loose_bvar : expr -> Lean_nat.nat -> int#
 
+(** [lean_expr_lift_loose_bvars e s d] is [e] with its loose bound variables of
+    index [s] or more lifted by [d]: [Expr.liftLooseBVars]. A lifted index of
+    2^20 - 1 or more causes an internal panic. As in Lean, [e] is returned
+    unchanged if [d] is 2^63 or more. *)
 val lean_expr_lift_loose_bvars : expr -> Lean_nat.nat -> Lean_nat.nat -> expr
 
+(** [lean_expr_lower_loose_bvars e s d] is [e] with its loose bound variables of
+    index [s] or more lowered by [d], or [e] itself if [s < d]:
+    [Expr.lowerLooseBVars]. *)
 val lean_expr_lower_loose_bvars : expr -> Lean_nat.nat -> Lean_nat.nat -> expr
 
+(** A term with its loose bound variable 0 replaced by the given term, and its
+    other loose bound variables lowered by one: [Expr.instantiate1]. *)
 val lean_expr_instantiate1 : expr -> expr -> expr
 
+(** A term with its loose bound variable [i] replaced by element [i] of the
+    array, for each index [i] of the array, and its other loose bound variables
+    lowered by the size of the array: [Expr.instantiate]. *)
 val lean_expr_instantiate : expr -> Lean_array.t -> expr
 
+(** As [lean_expr_instantiate] with the array reversed, so that loose bound
+    variable 0 is replaced by the last element of the array:
+    [Expr.instantiateRev]. *)
 val lean_expr_instantiate_rev : expr -> Lean_array.t -> expr
 
+(** As [lean_expr_instantiate], using the elements of the array from a start
+    index up to an exclusive stop index: [Expr.instantiateRange]. An invalid
+    range causes an internal panic. *)
 val lean_expr_instantiate_range :
   expr -> Lean_nat.nat -> Lean_nat.nat -> Lean_array.t -> expr
 
+(** As [lean_expr_instantiate_range], with the range reversed:
+    [Expr.instantiateRevRange]. *)
 val lean_expr_instantiate_rev_range :
   expr -> Lean_nat.nat -> Lean_nat.nat -> Lean_array.t -> expr
 
+(** A term with each free variable or metavariable that is an element of the
+    array replaced by a bound variable: [Expr.abstract]. The last element of the
+    array becomes the innermost bound variable. *)
 val lean_expr_abstract : expr -> Lean_array.t -> expr
 
+(** As [lean_expr_abstract], using only the given number of leading elements of
+    the array, or all of them if there are fewer: [Expr.abstractRange]. *)
 val lean_expr_abstract_range : expr -> Lean_nat.nat -> Lean_array.t -> expr
 
+(** A term with each subterm replaced by the result of the function for it,
+    where that result is not [None]: [Expr.replace]. A term is visited before
+    its subterms, and the subterms of a replaced term are not visited. A shared
+    subterm that is too shallow for the traversal to record it is visited at
+    each occurrence. A deeper one is visited again only if its entry has been
+    dropped from the cache, which keeps eight entries for each hash (see
+    [Lean_expr_core.Cache]). *)
 val lean_replace_expr : (expr -> expr option) -> expr -> expr
 
+(** The first subterm that satisfies the predicate, if there is one:
+    [Expr.find?]. A term is tested before its subterms, which are searched from
+    left to right. *)
 val lean_find_expr : (expr -> bool) -> expr -> expr option
 
+(** The first subterm for which the function returns [Found], if there is one:
+    [Expr.findExt?]. The order is that of [lean_find_expr]. The function is not
+    applied to the partial applications of an application, such as [f a] in
+    [f a b]. *)
 val lean_find_ext_expr : (expr -> find_step) -> expr -> expr option
 
+(** A term with each level parameter whose name is in the list of names replaced
+    by the level at the same position in the list of levels:
+    [Expr.instantiateLevelParams]. If one list is longer than the other, its
+    extra elements are ignored. *)
 val lean_expr_instantiate_level_params : expr -> name list -> level list -> expr
 
 (** {2 Equality} *)
 
+(** Whether two terms are equal up to the names and kinds of binders:
+    [Expr.eqv]. *)
 val lean_expr_eqv : expr -> expr -> int#
 
+(** Whether two terms are equal, including the names and kinds of binders:
+    [Expr.equal]. *)
 val lean_expr_equal : expr -> expr -> int#
 
+(** As [lean_expr_eqv], but the comparison stops once it has exhausted the
+    budget: [Expr.eqvBudgeted]. The result is an [LBool]: 0 for false, 1 for
+    true and 2 if undecided. Lean decides which subterms to cache from their
+    reference counts, whereas this function uses their depth. The result can
+    therefore be undecided where Lean's is not, and vice versa. *)
 val lean_expr_eqv_budgeted : expr -> expr -> nativeint_u -> int#
 
+(** As [lean_expr_equal], with a budget as for [lean_expr_eqv_budgeted]:
+    [Expr.equalBudgeted]. *)
 val lean_expr_equal_budgeted : expr -> expr -> nativeint_u -> int#
 
 (** {2 Orderings} *)
 
+(** A total order on terms that compares their hashes first: [Expr.quickLt].
+    Unlike Lean's order, it also orders the integers and syntax in metadata. *)
 val lean_expr_quick_lt : expr -> expr -> int#
 
+(** A total order on terms by structure: [Expr.lt]. Unlike Lean's order, it also
+    orders the integers and syntax in metadata. *)
 val lean_expr_lt : expr -> expr -> int#
 
 (** {2 Printing} *)
 
+(** A string representation of a term, for debugging: [Expr.dbgToString].
+    [panic] is called with the message of each panic that Lean reports while it
+    prints the term. *)
 val dbg_to_string : expr -> panic:(string -> unit) -> string

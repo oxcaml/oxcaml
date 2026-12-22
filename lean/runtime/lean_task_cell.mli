@@ -106,6 +106,8 @@ type streams =
     error : value option
   }
 
+(** The priority of a task, which decides where the task runs. It does not
+    change. *)
 type priority =
   | Queued of int
       (** The task waits in a queue of the pool. The priorities of the queues
@@ -115,6 +117,8 @@ type priority =
       (** The task runs in the domain where the task that it depends on
           finishes. *)
 
+(** What a waiting task does when it runs. [f] is a Lean closure. With [io], [f]
+    returns an [IO] action, and the job runs that action too. *)
 type job =
   | Run of value  (** A closure to apply to [()]. *)
   | Map of
@@ -129,12 +133,18 @@ type job =
       }  (** As [Map], where [f] returns a task to wait for. *)
   | Forward of cell  (** The value of a task that has finished. *)
 
+(** What a pending task is doing. A task goes from [Waiting] to [Running] when
+    it is claimed ([claim]). It goes back to [Waiting] if its job returns a task
+    for it to wait for ([forward]). *)
 and stage =
   | Waiting of job
       (** Queued, or waiting for the task that it depends on to finish. *)
   | Running
   | Promised  (** Finished by resolving a promise. *)
 
+(** The state of a task. [Done] contains the value of the task. [Done] and
+    [Failed] are final: a task in one of them has finished, and its state does
+    not change again. *)
 and state =
   | Done of value
   | Failed of value  (** The exception that the task raised. *)
@@ -185,6 +195,11 @@ and waiter =
     It refers to the task of the promise until that task has finished. *)
 and registration = { mutable pending : cell option [@atomic] }
 
+(** A task. [state] and [canceled] are read and written atomically. [canceled]
+    records that the task has been cancelled ([cancel], [conclude]). A cancelled
+    task still runs, and its code can detect the cancellation with
+    [IO.checkCanceled]. [priority] does not change. The type is private: a task
+    is created with [create]. *)
 and cell = private
   { mark : Lean_mark.t;
         (** The first field, where [Lean_block.classify] looks for the mark. *)
@@ -220,6 +235,9 @@ val result : cell -> Lean_value.t
 (** Whether a job can be run now. *)
 val ready : job -> bool
 
+(** The result of a job, for the task that ran it. [Value] is the value of that
+    task. [Task] is another task: the task that ran the job finishes in the same
+    way as it ([forward]). *)
 type outcome =
   | Value of Lean_value.t
   | Task of cell

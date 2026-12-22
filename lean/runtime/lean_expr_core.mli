@@ -204,14 +204,29 @@ val expr_kind : expr -> int
     search uses this, since it records terms only to avoid visiting them again,
     and recording a term costs much more than visiting a small term again. *)
 module Cache : sig
+  (** A cache of values of type ['a]. Each value is recorded for a term and a
+      number. A traversal whose result for a term depends on the binders around
+      the term uses the number of those binders. The other traversals use 0. *)
   type 'a t
 
+  (** An empty cache. With [~unrecorded:n], the first [n] calls of [add] record
+      nothing, and [find] returns [None] until they have been made. *)
   val create : ?unrecorded:int -> unit -> 'a t
 
+  (** Whether the term is deep enough to be recorded: its approximate depth is
+      more than 2. [find] and [add] do not test this. The caller does, and does
+      not use the cache for a shallower term. *)
   val is_cached : expr -> bool
 
+  (** [find t e n] is the value recorded for the term [e] and the number [n], if
+      there is one and its entry has not been dropped. Terms are compared by
+      physical equality. *)
   val find : 'a t -> expr -> int -> 'a option
 
+  (** [add t e n value] records [value] for the term [e] and the number [n]. It
+      replaces the value recorded for them, if there is one. If more than eight
+      entries then have the same key, which is computed from the hash of [e] and
+      from [n], the oldest is dropped. *)
   val add : 'a t -> expr -> int -> 'a -> unit
 end
 

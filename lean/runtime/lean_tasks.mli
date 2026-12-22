@@ -32,6 +32,8 @@
     those of [IO] that create and wait for tasks. This module is included in
     [Lean_runtime], which describes how its functions are called. *)
 
+(** A Lean [Nat]: see [Lean_nat.nat]. The name is local to this interface:
+    [Lean_runtime], which includes the module, has its own [nat]. *)
 type nat := Lean_nat.nat
 
 (** Allows tasks to run in parallel on a pool of domains. Until this is called,

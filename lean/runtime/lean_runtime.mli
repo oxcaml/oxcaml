@@ -169,72 +169,144 @@ val lean_name_eq : Lean_expr.name -> Lean_expr.name -> int#
     [lean_expr_lt] are documented in [Lean_level], [Lean_expr_core],
     [Lean_expr_eq] and [Lean_expr_order], which define them. *)
 
+(** The cached data of a level, computed from its hash, its depth and whether it
+    has metavariables and parameters: [Level.mkData]. A depth of 2^24 or more
+    causes an internal panic. *)
 val lean_level_mk_data : int64_u -> nat -> int# -> int# -> int64_u
 
+(** Whether two levels are equal, comparing their hashes first: [Level.beq]. *)
 val lean_level_eq : Lean_expr.level -> Lean_expr.level -> int#
 
+(** The cached data of a term: the computed field [Expr.data]. *)
 val lean_expr_data : Lean_expr.expr -> int64_u
 
+(** The cached data of a term, computed from its hash, loose bound variable
+    range, approximate depth (capped at 255) and four flags: [Expr.mkData]. The
+    flags record, in this order, whether the term has free variables, expression
+    metavariables, level metavariables and level parameters. A range of 2^20 or
+    more causes an internal panic. *)
 val lean_expr_mk_data :
   int# -> nat -> int# -> int# -> int# -> int# -> int# -> int64_u
 
+(** The cached data of an application, computed from those of its function and
+    argument: [Expr.mkAppData]. *)
 val lean_expr_mk_app_data : int64_u -> int64_u -> int64_u
 
+(** Whether the loose bound variable of the given index occurs in a term:
+    [Expr.hasLooseBVar]. *)
 val lean_expr_has_loose_bvar : Lean_expr.expr -> nat -> int#
 
+(** [lean_expr_lift_loose_bvars e s d] is [e] with its loose bound variables of
+    index [s] or more lifted by [d]: [Expr.liftLooseBVars]. A lifted index of
+    2^20 - 1 or more causes an internal panic. As in Lean, [e] is returned
+    unchanged if [d] is 2^63 or more. *)
 val lean_expr_lift_loose_bvars : Lean_expr.expr -> nat -> nat -> Lean_expr.expr
 
+(** [lean_expr_lower_loose_bvars e s d] is [e] with its loose bound variables of
+    index [s] or more lowered by [d], or [e] itself if [s < d]:
+    [Expr.lowerLooseBVars]. *)
 val lean_expr_lower_loose_bvars : Lean_expr.expr -> nat -> nat -> Lean_expr.expr
 
+(** A term with its loose bound variable 0 replaced by the given term, and its
+    other loose bound variables lowered by one: [Expr.instantiate1]. *)
 val lean_expr_instantiate1 : Lean_expr.expr -> Lean_expr.expr -> Lean_expr.expr
 
+(** A term with its loose bound variable [i] replaced by element [i] of the
+    array, for each index [i] of the array, and its other loose bound variables
+    lowered by the size of the array: [Expr.instantiate]. *)
 val lean_expr_instantiate :
   Lean_expr.expr -> Lean_expr.expr lean_array -> Lean_expr.expr
 
+(** As [lean_expr_instantiate] with the array reversed, so that loose bound
+    variable 0 is replaced by the last element of the array:
+    [Expr.instantiateRev]. *)
 val lean_expr_instantiate_rev :
   Lean_expr.expr -> Lean_expr.expr lean_array -> Lean_expr.expr
 
+(** As [lean_expr_instantiate], using the elements of the array from a start
+    index up to an exclusive stop index: [Expr.instantiateRange]. An invalid
+    range causes an internal panic. *)
 val lean_expr_instantiate_range :
   Lean_expr.expr -> nat -> nat -> Lean_expr.expr lean_array -> Lean_expr.expr
 
+(** As [lean_expr_instantiate_range], with the range reversed:
+    [Expr.instantiateRevRange]. *)
 val lean_expr_instantiate_rev_range :
   Lean_expr.expr -> nat -> nat -> Lean_expr.expr lean_array -> Lean_expr.expr
 
+(** A term with each free variable or metavariable that is an element of the
+    array replaced by a bound variable: [Expr.abstract]. The last element of the
+    array becomes the innermost bound variable. *)
 val lean_expr_abstract :
   Lean_expr.expr -> Lean_expr.expr lean_array -> Lean_expr.expr
 
+(** As [lean_expr_abstract], using only the given number of leading elements of
+    the array, or all of them if there are fewer: [Expr.abstractRange]. *)
 val lean_expr_abstract_range :
   Lean_expr.expr -> nat -> Lean_expr.expr lean_array -> Lean_expr.expr
 
+(** A term with each subterm replaced by the result of the function for it,
+    where that result is not [None]: [Expr.replace]. A term is visited before
+    its subterms, and the subterms of a replaced term are not visited. A shared
+    subterm that is too shallow for the traversal to record it is visited at
+    each occurrence. A deeper one is visited again only if its entry has been
+    dropped from the cache, which keeps eight entries for each hash (see
+    [Lean_expr_core.Cache]). *)
 val lean_replace_expr :
   (Lean_expr.expr -> Lean_expr.expr option) -> Lean_expr.expr -> Lean_expr.expr
 
+(** The first subterm that satisfies the predicate, if there is one:
+    [Expr.find?]. A term is tested before its subterms, which are searched from
+    left to right. *)
 val lean_find_expr :
   (Lean_expr.expr -> bool) -> Lean_expr.expr -> Lean_expr.expr option
 
+(** The first subterm for which the function returns [Lean_expr.Found], if there
+    is one: [Expr.findExt?]. The order is that of [lean_find_expr]. The function
+    is not applied to the partial applications of an application, such as [f a]
+    in [f a b]. *)
 val lean_find_ext_expr :
   (Lean_expr.expr -> Lean_expr.find_step) ->
   Lean_expr.expr ->
   Lean_expr.expr option
 
+(** A term with each level parameter whose name is in the list of names replaced
+    by the level at the same position in the list of levels:
+    [Expr.instantiateLevelParams]. If one list is longer than the other, its
+    extra elements are ignored. *)
 val lean_expr_instantiate_level_params :
   Lean_expr.expr ->
   Lean_expr.name list ->
   Lean_expr.level list ->
   Lean_expr.expr
 
+(** Whether two terms are equal up to the names and kinds of binders:
+    [Expr.eqv]. *)
 val lean_expr_eqv : Lean_expr.expr -> Lean_expr.expr -> int#
 
+(** Whether two terms are equal, including the names and kinds of binders:
+    [Expr.equal]. *)
 val lean_expr_equal : Lean_expr.expr -> Lean_expr.expr -> int#
 
+(** As [lean_expr_eqv], but the comparison stops once it has exhausted the
+    budget: [Expr.eqvBudgeted]. The result is an [LBool]: 0 for false, 1 for
+    true and 2 if undecided. Lean decides which subterms to cache from their
+    reference counts, whereas this function uses their depth. The result can
+    therefore be undecided where Lean's is not, and vice versa. *)
 val lean_expr_eqv_budgeted :
   Lean_expr.expr -> Lean_expr.expr -> nativeint_u -> int#
 
+(** As [lean_expr_equal], with a budget as for [lean_expr_eqv_budgeted]:
+    [Expr.equalBudgeted]. *)
 val lean_expr_equal_budgeted :
   Lean_expr.expr -> Lean_expr.expr -> nativeint_u -> int#
 
+(** A total order on terms that compares their hashes first: [Expr.quickLt].
+    Unlike Lean's order, it also orders the integers and syntax in metadata. *)
 val lean_expr_quick_lt : Lean_expr.expr -> Lean_expr.expr -> int#
 
+(** A total order on terms by structure: [Expr.lt]. Unlike Lean's order, it also
+    orders the integers and syntax in metadata. *)
 val lean_expr_lt : Lean_expr.expr -> Lean_expr.expr -> int#
 
 (** A string representation of a term, for debugging: [Expr.dbgToString]. As in
