@@ -180,7 +180,8 @@ let read_units dir =
       let file = dir / name in
       if not (Sys.file_exists file) then
         raise (Error (Missing_export_file { dir; unit = None; file })))
-    ([ Lean_records.version_file; order_file ] @ Lean_command.exporter_oleans);
+    ([ owner_marker; Lean_records.version_file; order_file ]
+    @ Lean_command.exporter_oleans);
   let units = units_in_order ~dir (Lean_paths.read_lines (dir / order_file)) in
   if
     not

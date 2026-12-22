@@ -3086,9 +3086,10 @@ END
   fails_with "The unit Init__Core was not compiled from the export fromother" \
     "${ocamlopt[@]}" -lean-make-library fromexport -lean "$lean" \
       -lean-from-export fromother -I steps/obj
-  # An export that was changed: it lacks a file of a unit or a compiled
-  # module of the exporter, its list of units lacks a unit or names a unit
-  # that the export does not have, or a unit has lost its dependencies.
+  # An export that was changed: it lacks a file of a unit, a compiled module
+  # of the exporter or the mark of the driver, its list of units lacks a
+  # unit or names a unit that the export does not have, or a unit has lost
+  # its dependencies.
   cp checks_lean_export/Init__Core.lcnf fromother
   rm fromother/Init__Core.lean-main
   fails_with "fromother/Init__Core.lean-main does not exist" \
@@ -3100,6 +3101,14 @@ END
     "${ocamlopt[@]}" -lean-make-library fromexport -lean "$lean" \
       -lean-from-export fromother -I steps/obj
   cp checks_lean_export/LcnfInterface.olean fromother
+  rm fromother/MADE-BY-OCAMLOPT
+  fails_with "fromother/MADE-BY-OCAMLOPT does not exist" \
+    "${ocamlopt[@]}" -lean-make-library fromexport -lean "$lean" \
+      -lean-from-export fromother -I steps/obj
+  fails_with "fromother/MADE-BY-OCAMLOPT does not exist" \
+    "${ocamlopt[@]}" -c -lean-library-unit -o fromstale/Init__Prelude.cmx \
+      fromother/Init__Prelude.lcnf
+  cp checks_lean_export/MADE-BY-OCAMLOPT fromother
   sed '/^Init__Data__Repr:/d' checks_lean_export/UNITS > fromother/UNITS
   fails_with "fromother/UNITS does not list the units of fromother/ORDER" \
     "${ocamlopt[@]}" -lean-make-library fromexport -lean "$lean" \

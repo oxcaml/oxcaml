@@ -105,10 +105,11 @@ val read_units : string -> (string * string list) list
 
     The export is checked against itself, since a library must not be built from
     an export that was changed. The function fails if the directory has no file
-    [UNITS], or lacks a file that [-lean-export-library] writes: the record of
-    the versions, the file [ORDER], a compiled module of the exporter, or a file
-    of the exporter for a unit of [ORDER]. It also fails if a unit depends on a
-    unit that [ORDER] does not list, or if [UNITS] is not the file that
+    [UNITS], or lacks a file that [-lean-export-library] writes: the file that
+    marks the directory as created by the driver, the record of the versions,
+    the file [ORDER], a compiled module of the exporter, or a file of the
+    exporter for a unit of [ORDER]. It also fails if a unit depends on a unit
+    that [ORDER] does not list, or if [UNITS] is not the file that
     {!write_units} writes for the units of [ORDER]. *)
 
 val copy_export : exported:string -> dir:string -> string list -> unit
