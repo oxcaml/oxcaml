@@ -143,8 +143,9 @@ declaration:
 
 - It depends on these through the declarations that it uses, as for
   `#print axioms`, except through a safe declaration that is a type, a
-  function to types or a predicate. A proof by `native_decide` or
-  `bv_decide` declares an axiom, so it is not trusted.
+  function to types or a predicate. A proof by `native_decide` declares
+  an axiom, so it is not trusted. Neither is a proof by `bv_decide`,
+  unless simplification alone proves the goal.
 - A hypothesis is trusted: a variable of the proof that a function, a
   `match` or the declaration binds is not examined. The arguments that a
   cast lacks where it is written are such variables. The rule of "The
@@ -171,32 +172,40 @@ When a module of the program is compiled, these declarations are
 examined:
 
 - each declaration of the module that has code, or that code can name:
-  every declaration except a theorem, an axiom and a safe definition or
-  opaque constant of a proposition;
-- each theorem or axiom whose statement is `@f = @g` for two constants,
-  in the module and in the modules of the program that it imports, even
-  if nothing uses it. With the attribute `@[csimp]`, which the compiled
-  file of a module does not record where it is `local`, Lean's compiler
-  replaces `f` by `g`;
+  every declaration except a theorem, an axiom, and a definition or
+  opaque constant of a proposition, unless it is `unsafe`;
+- each theorem, axiom, definition or opaque constant whose statement is
+  `@f = @g` for two constants, in the module and in the modules of the
+  program that it imports, even if nothing uses it. Lean accepts the
+  attribute `@[csimp]` on each of these. With the attribute, which the
+  compiled file of a module does not record where it is `local`, Lean's
+  compiler replaces `f` by `g`;
 - every declaration of the program, of any module, to which the type or
   the value of an examined declaration `d` refers, and those from which
   Lean compiles the code of `d`: the implementation that
-  `@[implemented_by]` names, the definition `d._unsafe_rec` of a
-  recursive function, the action of `[init f]`, and the csimp theorem
-  that replaces `d`.
+  `@[implemented_by]` names, the constant `d._unsafe_rec` if there is
+  one, the action of `[init f]`, and the csimp theorem that replaces `d`.
 
-Any other theorem that no examined declaration uses can contain `sorry`.
-The module is rejected if an examined declaration:
+Any other theorem, or definition of a proposition, that no examined
+declaration uses can contain `sorry`. The module is rejected if an
+examined declaration:
 
 - is, or refers to, an axiom other than `propext`, `Quot.sound` and
   `Classical.choice`: `sorry`, an axiom of the program, the axiom that
-  `native_decide` or `bv_decide` declares for each proof, or an axiom of
-  Lean's libraries such as `lcProof`;
+  `native_decide` or `bv_decide` declares for a proof that it makes by
+  running compiled code, or an axiom of Lean's libraries such as
+  `lcProof`;
 - or refers, in its type or in its value, to the definition
   `f._unsafe_rec` that Lean makes for the code of a recursive function
   `f` of another group of mutually recursive functions. Lean's kernel
   unfolds that definition without a check that it ends, so a term that
   refers to it can pass for a proof of a false statement;
+- or has a name of the form `f._unsafe_rec`, and is not the definition
+  that Lean makes under that name. Such a declaration of the module is
+  examined even if nothing uses it. Lean's compiler compiles `f` from
+  any constant of that name, and compiles a reference to the name as a
+  reference to `f`, so a theorem about either can be false of the code
+  that runs;
 - or has a definition and the attribute `[init f]` or `[builtin_init f]`.
   The program computes such a constant with `f` when it starts, so a
   theorem about the definition can be false of the program. A constant
@@ -213,10 +222,7 @@ The option accepts the rejected casts in the modules that the command
 compiles, and does not apply the rule on proofs to them. The behaviour of
 the program is then undefined where it reads the value at the new type. A
 `match` on the value, a field and a constructor index can each give a
-wrong answer or stop the program. A module compiled without the option
-can use one compiled with it: the rule on proofs then examines the
-declarations that it uses, and nothing checks the casts of the other
-module.
+wrong answer or stop the program.
 
 ### The same representation
 
@@ -312,11 +318,15 @@ The result of each of these is undefined, as with
   metaprogram can call without the test of `@[implemented_by]`, or
   through `@[extern]`, which has no test. A Lean function exported with
   `@[export]` is called through an `@[extern]` declaration of the same C
-  name, whose type can differ wherever both are boxed.
+  name, whose type can differ wherever both are boxed. A metaprogram can
+  also register a rewrite of Lean's compiler directly
+  (`Lean.Compiler.CSimp.ext.add`): its theorem need not state `@f = @g`,
+  and the compiled file of the module does not record a local entry.
 - A declaration that a metaprogram adds with the safety `partial`, as
-  Lean adds `f._unsafe_rec`, and whose value depends on the unfolding of
-  a declaration of its own group: the rule on proofs accepts a reference
-  within a group.
+  Lean adds `f._unsafe_rec`. The rule on proofs accepts a reference
+  within its group, and takes that safety as the mark of Lean's
+  definition: under the name `f._unsafe_rec`, the declaration supplies
+  the code of `f`.
 - A theorem declared under `set_option debug.skipKernelTC true`: Lean's
   kernel does not check it, and the compiled file of the module does not
   record the option.

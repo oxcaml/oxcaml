@@ -718,14 +718,16 @@ the elaborator (`importModules`, `Environment.addDecl`, `Meta.isDefEq`).
   every proof of a program must be genuine. A module is rejected if one
   of its declarations that has code, or a declaration of the program
   that it uses, depends on `sorry` or on an axiom other than Lean's three
-  standard axioms (a proof by `native_decide` or `bv_decide` declares
-  one), refers to the definition `f._unsafe_rec` of another function, or
-  is a definition with the attribute `[init f]`. A theorem that states
-  that one constant is another (`@f = @g`) is examined even if nothing
-  uses it. Lean's libraries and proofs in `unsafe` code are not examined.
-  See "The proofs of a program" in `LEAN-SEMANTIC-DIFFERENCES.md`. Each
-  message states the remedy, and `-lean-allow-unsafe-casts` accepts the
-  module.
+  standard axioms. A proof by `native_decide` declares one, and so does a
+  proof by `bv_decide` that simplification alone does not finish. A
+  module is also rejected for a reference to the definition
+  `f._unsafe_rec` of another function, for a declaration that takes a
+  name of that form, which is reserved for the definition that Lean
+  makes, and for a definition with the attribute `[init f]` or
+  `[builtin_init f]`. Lean's libraries and proofs in `unsafe` code are
+  not examined. See "The proofs of a program" in
+  `LEAN-SEMANTIC-DIFFERENCES.md`. Each message states the remedy, and
+  `-lean-allow-unsafe-casts` accepts the module.
 - **Initialisers.** A module is rejected if it has both an initialiser
   with `[init]` and one with `[builtin_init]`, or if the order in which
   Lean ran its initialisers cannot be recovered. Declare the initialisers

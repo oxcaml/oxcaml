@@ -256,11 +256,10 @@ that is documented and not prevented.
   which can prove any statement, and can make a value that its type does
   not describe (see "Casts that are not detected" in
   `LEAN-SEMANTIC-DIFFERENCES.md`). Rejecting every `unsafe` declaration of
-  a program would prevent this. A search for proofs in unsafe declarations
-  finds the direct forms only, and rejects genuine proofs about numbers
-  that unsafe code computes. The rule on proofs rejects 284 of the 4,558
-  files of Lean's tests that the check of casts accepts, 13 of them only
-  for a theorem or an axiom `@f = @g` that nothing uses.
+  a program would prevent this. The rule on proofs rejects at most 284 of
+  the 4,558 files of Lean's tests that the check of casts accepts. In the
+  census that gave that number, 13 were rejected only for a declaration
+  `@f = @g` that nothing uses.
 - **The pinned Lean installer in CI.** `.github/workflows/build.yml` pins
   elan 4.5.0, with a SHA-256 digest for x86_64 and for aarch64 Linux. Both
   digests came from the GitHub API: verify them before relying on them.
