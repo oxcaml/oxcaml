@@ -905,7 +905,7 @@ type lookup_error =
   | Abstract_used_as_structure of Longident.t * Path.t * structure_components_reason
   | Generative_used_as_applicative of Longident.t
   | Impure_functor_argument_in_type of Longident.t
-  | Generative_functor_in_type_path of Longident.t
+  | Generative_functor_in_type_path of Longident.t * string
   | Illegal_reference_to_recursive_module of
       { container: string option; unbound : string }
   | Illegal_reference_to_recursive_class_type of
@@ -4254,8 +4254,8 @@ let lookup_all_ident_constructors ~errors ~use ~loc usage s env =
            ((cda.cda_description, locks), use_fn))
         cstrs
 
-let is_generative_functor : (Path.t -> t -> bool) ref =
-  ref (fun _ _ -> false)
+let generative_functor_uid : (Path.t -> t -> string option) ref =
+  ref (fun _ _ -> None)
 
 let rec lookup_module_components ~errors ~use ~loc lid env =
   match lid with
@@ -4329,8 +4329,12 @@ and lookup_apply ~errors ~use ~loc lid0 env =
   let f0_path, _, f0_comp =
     lookup_module_components ~errors ~use ~loc f0_lid env
   in
-  if !is_generative_functor f0_path env then
-    may_lookup_error errors loc env (Generative_functor_in_type_path f0_lid);
+  begin match !generative_functor_uid f0_path env with
+  | Some uid ->
+      may_lookup_error errors loc env
+        (Generative_functor_in_type_path (f0_lid, uid))
+  | None -> ()
+  end;
   let check_one_apply ~errors ~loc ~f_lid ~f_comp ~arg_path ~arg_mty env =
     let f_comp, param_mty =
       let { txt = f_lid; loc } = f_lid in
@@ -5751,12 +5755,12 @@ let report_lookup_error_doc loc env = function
        "The functor %a is generative,@ it@ cannot@ be@ \
         applied@ in@ type@ expressions"
         quoted_longident lid
-  | Generative_functor_in_type_path lid ->
+  | Generative_functor_in_type_path (lid, uid) ->
      Location.errorf ~loc
        "The functor %a is treated as generative \
         (-pure-app-funct-generative),@ it@ cannot@ be@ applied@ in@ type@ \
-        expressions"
-        quoted_longident lid
+        expressions@ (GENERATIVE-UID %s)"
+        quoted_longident lid uid
   | Impure_functor_argument_in_type lid ->
      Location.errorf ~loc
        "The module %a contains a functor application,@ it@ cannot@ be@ \

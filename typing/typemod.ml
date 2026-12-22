@@ -406,19 +406,33 @@ let generative_uids =
           with End_of_file -> ());
         tbl)
 
-let is_generative_functor path env =
+let generative_functor_uid path env =
   match !Clflags.pure_applicative_functors_generative with
-  | None -> false
+  | None -> None
   | Some _ ->
       match
         Env.find_module_lazy (Env.normalize_module_path None env path) env
       with
       | md ->
-          Hashtbl.mem (Lazy.force generative_uids)
-            (uid_to_string md.Subst.Lazy.md_uid)
-      | exception Not_found -> false
+          let uid = uid_to_string md.Subst.Lazy.md_uid in
+          if Sys.getenv_opt "PURE_APP_FUNCT_DEBUG" <> None then
+            prerr_endline ("PAF-DEBUG " ^ Path.name path ^ " -> " ^ uid);
+          if Hashtbl.mem (Lazy.force generative_uids) uid then Some uid
+          else None
+      | exception Not_found -> None
 
-let () = Env.is_generative_functor := is_generative_functor
+let () = Env.generative_functor_uid := generative_functor_uid
+
+(* The generative applications made while typing this unit, reported if it
+   fails to type-check, to attribute the failure. *)
+let generative_uses = ref []
+let typing_succeeded = ref false
+
+let () =
+  at_exit (fun () ->
+    if not !typing_succeeded && !generative_uses <> [] then
+      prerr_endline
+        ("GENERATIVE-USES " ^ String.concat " " (List.rev !generative_uses)))
 
 let impure_functor_body ?(detail = "") loc reason =
   match !Clflags.pure_applicative_functors_log with
@@ -3964,7 +3978,14 @@ and type_application loc ~strengthen ~funct_body env smod =
     match sfunct.pmod_desc with
     | Pmod_ident lid -> begin
         match Env.lookup_module_path ~load:true ~loc lid.txt env with
-        | path, _ -> is_generative_functor path env
+        | path, _ -> begin
+            match generative_functor_uid path env with
+            | Some uid ->
+                if not (List.mem uid !generative_uses) then
+                  generative_uses := uid :: !generative_uses;
+                true
+            | None -> false
+          end
         | exception _ -> false
       end
     | _ -> false
@@ -5210,7 +5231,7 @@ let collect_recovery_errors unit exn_list =
     (Errors (Location.in_file
                (Unit_info.raw_source_file unit), error_list))
 
-let type_implementation target modulename initial_env ast =
+let type_implementation_ target modulename initial_env ast =
   let sourcefile = Unit_info.original_source_file target in
   let error e =
     Error.log_and_raise
@@ -5466,6 +5487,12 @@ let type_implementation target modulename initial_env ast =
           save_cmt_and_cms target annots initial_env None None)
       )
 
+
+let type_implementation target modulename initial_env ast =
+  let result = type_implementation_ target modulename initial_env ast in
+  typing_succeeded := true;
+  result
+
 let save_signature target modname tsg initial_env cmi =
   let decl_deps =
     (* This is cleared after saving the cmt so we have to save is before *)
@@ -5482,7 +5509,7 @@ let cms_register_toplevel_signature_attributes ~sourcefile ~uid ast =
         | { psig_desc = Psig_attribute attr; _ } -> Some attr
         | _ -> None)
 
-let type_interface target modulename env ast =
+let type_interface_ target modulename env ast =
   let sourcefile = Unit_info.original_source_file target in
   let error e =
     Error.log_and_raise Location.none Env.empty e
@@ -5546,6 +5573,12 @@ let type_interface target modulename env ast =
 
    where [P1..Pn] are the bundle's parameters and [M1..Mk] are the bundled
    modules. *)
+
+let type_interface target modulename env ast =
+  let result = type_interface_ target modulename env ast in
+  typing_succeeded := true;
+  result
+
 let functorize_signature ~params ~modules : Types.signature =
   let make_md md_type : Types.module_declaration =
     { md_type;
