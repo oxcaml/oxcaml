@@ -36,12 +36,44 @@ OxCaml does not represent a Lean value as Lean does. A value that is built
 at one type and read at a type with another representation is therefore read
 wrongly. A program can only obtain such a value from a function that changes
 the type of a value and that Lean's compiler erases (see `castFns`). The
-check rejects a declaration that applies such a function to two types whose
-representations differ. It also rejects an application of `unsafeCast` to
-two types whose representations cannot be compared. A cast by a proof of
-equality between two such types is rejected only if the proof depends on
-`sorry` or on an axiom other than Lean's three standard axioms: any other
-proof shows that the two types are equal.
+check compares the representations of the two types of each application of
+such a function, in the definitions of the module.
+
+The comparison has three results (see `Rep.compare`). A cast between two
+types whose representations are the same is accepted. A cast between two
+types whose representations differ is rejected. If the two types cannot be
+compared, an `unsafeCast` is rejected, and a cast by a proof of equality is
+rejected only if the proof depends on `sorry` or on an axiom other than
+Lean's three standard axioms: any other proof shows that the two types are
+equal.
+
+One rule governs the comparison. That two types have the same
+representation is concluded from the representations of their arguments
+only under a head whose representation depends on its arguments through
+their representations alone: a function type, and an inductive type
+without indices, for a type parameter that its constructors only store
+(see `isParametric`). Under any other head, two applications are the same
+only if their arguments are identical, and cannot be compared otherwise.
+The other heads are a type variable, a function that computes a type, a
+component of a record of types, an opaque constant and an inductive type
+with indices. The same holds for a parameter that is a value or a function
+to types, and for a type parameter that a constructor passes to one of
+these heads.
+
+Lean's compiler can replace a constant by another one. The check sees a
+cast behind each of these replacements as follows.
+- `@[implemented_by]`: the declaration that is implemented has the type of
+  its implementation, and is a cast if the implementation is one
+  (`castFnOf`).
+- `@[macro_inline]`, `@[inline]` and the other inlining of a definition:
+  the check examines the term of each definition where it is declared, and
+  not the code after inlining. A definition whose body only casts one of
+  its parameters is itself a cast (`castFnOf`).
+- An instance: its methods are definitions, and are examined where they
+  are declared. A cast that is only reached through a dictionary is not
+  followed to its uses.
+- `@[extern]`, also where the exporter replaces it by the declaration
+  that `@[export]` gives the same C name: not examined.
 
 LEAN-SEMANTIC-DIFFERENCES.md defines "the same representation", and lists
 the casts that the check accepts and those that it cannot detect.
@@ -57,23 +89,29 @@ inductive Rep where
   /-- The type of types or of proofs. Lean's compiler erases the value. -/
   | erased
   /-- A type whose values Lean code cannot inspect (see `opaque?`): the
-  constant that makes it opaque, and the arguments of that constant that
-  are not proofs. -/
+  name of the opaque type, and its arguments that are not proofs, each as
+  a `term`. -/
   | opaque (head : Name) (args : Array Rep)
   /-- A type of functions. -/
   | fn (dom cod : Rep)
-  /-- An inductive type or a type of the runtime, with those of its
-  parameters that are types and those of its indices that are not proofs.
-  A parameter that is a value can select the type of a field
+  /-- An inductive type or a type of the runtime. For a type without
+  indices, `args` has the type parameters: the representation of the
+  argument for a parameter that the constructors only store (see
+  `isParametric`), and the argument as a `term` for any other. A parameter
+  that is a value can select the type of a field
   (`structure Entry (b : Bool) where item : Pick b`). If the type has such
   a parameter, `fields` are the representations of the fields of its
-  constructors for the parameters of this application. -/
+  constructors for the parameters of this application. For a type with
+  indices, `args` has every argument that is not a proof, as a `term`. -/
   | data (type : Name) (args fields : Array Rep)
-  /-- A type that is not known where it is written: a type variable, or a
-  type computed from a value. `head` is the variable or the function, and
-  `args` are its arguments that are not proofs. An argument that is a value
-  is itself an `unknown` without arguments. -/
+  /-- A type whose representation is not known where it is written: an
+  application of a type variable, of a function that computes a type and
+  that Lean cannot reduce, or of a component of a record of types. `args`
+  are its arguments that are not proofs, each as a `term`. -/
   | unknown (head : Expr) (args : Array Rep)
+  /-- An argument that is compared as a whole. Two of them are the same
+  only if they are identical. -/
+  | term (value : Expr)
   deriving Inhabited
 
 /-- Replaces a variable in the terms of a representation. -/
@@ -85,10 +123,10 @@ partial def Rep.replace (x by_ : Expr) : Rep → Rep
     .data type (args.map (·.replace x by_)) (fields.map (·.replace x by_))
   | .unknown head args =>
     .unknown (head.replaceFVar x by_) (args.map (·.replace x by_))
+  | .term value => .term (value.replaceFVar x by_)
 
 /-- The result of the comparison of the representations of two types. The
-result is `unknown` if the comparison depends on a type that is not known
-where the cast is written. -/
+result is `unknown` if the two types cannot be compared. -/
 inductive Verdict where
   | same | unknown | differ
   deriving BEq, Inhabited
@@ -101,13 +139,13 @@ def Verdict.and : Verdict → Verdict → Verdict
 
 /-- Compares two representations. An opaque type has the representation of
 every other type, because its values are not inspected. Two applications of
-one opaque type are compared as two types that are not known, which are the
-same only if their heads and their arguments are. -/
+one opaque type, of one variable or of one function that computes a type
+are the same if their arguments are identical, and cannot be compared
+otherwise: such a type can depend on an argument by more than the
+representation of the argument, and can be the same for two arguments. -/
 partial def Rep.compare : Rep → Rep → Verdict
   | .opaque f as, .opaque g bs =>
-    if f != g then .same
-    else if as.size != bs.size || compareArgs as bs != .same then .unknown
-    else .same
+    if f != g || identical as bs then .same else .unknown
   | .opaque .., _ | _, .opaque .. => .same
   | .erased, .erased => .same
   | .fn d c, .fn d' c' => (d.compare d').and (c.compare c')
@@ -117,15 +155,15 @@ partial def Rep.compare : Rep → Rep → Verdict
     else if fs.size != gs.size then .unknown
     else (compareArgs as bs).and (compareArgs fs gs)
   | .unknown f as, .unknown g bs =>
-    -- A function that computes a type can give the same type for two
-    -- different arguments.
-    if f == g && as.size == bs.size && compareArgs as bs == .same then .same
-    else .unknown
-  | .unknown .., _ | _, .unknown .. => .unknown
+    if f == g && identical as bs then .same else .unknown
+  | .term a, .term b => if a == b then .same else .unknown
+  | .unknown .., _ | _, .unknown .. | .term _, _ | _, .term _ => .unknown
   | _, _ => .differ
 where
   compareArgs (as bs : Array Rep) : Verdict :=
     (as.zip bs).foldl (fun v (a, b) => v.and (a.compare b)) .same
+  identical (as bs : Array Rep) : Bool :=
+    as.size == bs.size && compareArgs as bs == .same
 
 /-- The weak head normal form of a type, as Lean's compiler computes it
 (`toLCNFType`): every definition is unfolded, including an irreducible
@@ -162,22 +200,123 @@ def implemented (n : Name) : CoreM Name := do
   let .str t "_impl" := n | return n
   return if ← hasComputedFields t then t else n
 
+/-- Whether an argument of a type is a value. A proof, a type and a
+function to types are not.
+
+The type of the argument is not reduced if it is a proposition or belongs
+to `Type`. Lean's compiler does not reduce the statement of a proof, and an
+argument whose type belongs to `Type` is a value, a proposition or a
+predicate, whatever its type reduces to. A proposition and a predicate are
+values here: a type can depend on them. -/
+def isValueArg (arg : Expr) : MetaM Bool := do
+  let type ← inferType arg
+  if ← isProp type then return false
+  if let .sort u ← inferType type then
+    if u.isEquiv Level.one then return true
+  if ← Compiler.LCNF.isPropFormerType type then return true
+  return !(← isTypeFormerType type)
+
+/-- Whether an argument of a type is a proof. -/
+def isProofArg (arg : Expr) : MetaM Bool := do
+  isProp (← inferType arg)
+
+/-- The answers of `isParametric`, by inductive type and by position of
+the parameter. -/
+abbrev Parametric := IO.Ref (Std.HashMap (Name × Nat) Bool)
+
+mutual
+
+/-- Whether the constructors of an inductive type without indices only
+store values of the type parameter at `position`, so that the
+representation of the type depends on the argument for that parameter
+through the representation of the argument alone. `List α` and
+`Option (α × Nat)` only store values of `α`. A structure with a field of
+type `f α`, for a parameter or a function `f` that computes a type, does
+not: `f` can give two types for two arguments that have one
+representation. The parameter can also be a family of types
+(`β : α → Type`), of which the constructors then only store values of the
+types `β a`. -/
+partial def isParametric (cache : Parametric) (ind : InductiveVal)
+    (position : Nat) : MetaM Bool := do
+  if let some answer := (← cache.get)[(ind.name, position)]? then
+    return answer
+  -- The answer is assumed while the fields are examined, for a type that
+  -- refers to itself.
+  cache.modify (·.insert (ind.name, position) true)
+  let mut answer := true
+  for ctorName in ind.ctors do
+    let ctor ← getConstInfoCtor ctorName
+    let stored ← forallTelescope ctor.type fun xs _ =>
+      xs[ind.numParams...*].allM fun field => do
+        let type ← inferType field
+        if ← isProp type then return true
+        storesOnly cache xs[position]! type
+    if !stored then
+      answer := false
+      break
+  if answer then cache.modify (·.insert (ind.name, position) true)
+  else
+    -- The answers that were given under the assumption are forgotten.
+    cache.modify fun answers =>
+      (answers.filter fun _ answer => !answer).insert
+        (ind.name, position) false
+  return answer
+
+/-- Whether a type mentions the variable `x`, which is a type or a family
+of types, only as the type of a value that is stored: `x` itself or an
+application of `x`, a function type between such types, or an application
+of an inductive type to such a type, or to a family of such types, at a
+parameter for which `isParametric` holds. -/
+partial def storesOnly (cache : Parametric) (x type : Expr) : MetaM Bool := do
+  if !type.containsFVar x.fvarId! then return true
+  let type ← whnfEta type
+  let args := type.getAppArgs
+  if type.getAppFn == x then
+    return !args.any (·.containsFVar x.fvarId!)
+  if let .forallE n d b bi := type then
+    if !(← storesOnly cache x d) then return false
+    return ← withLocalDecl n bi d fun y =>
+      storesOnly cache x (b.instantiate1 y)
+  let .const n _ := type.getAppFn | return false
+  if n == ``Quot && args.size == 2 then return ← storesOnly cache x args[0]!
+  let env ← getEnv
+  if (opaque? env type).isSome then return false
+  let some (.inductInfo ind) := env.find? n | return false
+  if ind.numIndices > 0 then return false
+  for arg in args, position in [0:args.size] do
+    if !arg.containsFVar x.fvarId! || (← isProofArg arg) then continue
+    if ← isValueArg arg then return false
+    if !(← isParametric cache ind position) then return false
+    -- The argument is a type, or a family of types.
+    let stored ← lambdaTelescope (← whnfEta arg) fun _ body =>
+      storesOnly cache x body
+    if !stored then return false
+  return true
+
+end
+
+/-- The arguments of a type that are not proofs, each compared as a
+whole. -/
+def terms (args : Array Expr) : MetaM (Array Rep) :=
+  args.filterMapM fun arg => do
+    return if ← isProofArg arg then none else some (.term arg)
+
 /-- The representation of a type. A structure that Lean's compiler
 represents as its only field (`hasTrivialStructure?`) has the representation
 of that field. -/
-partial def repOf (type : Expr) (visiting : List Expr := [])
-    (depth : Nat := 0) : MetaM Rep := do
+partial def repOf (cache : Parametric) (type : Expr)
+    (visiting : List Expr := []) (depth : Nat := 0) : MetaM Rep := do
   if ← isProp type then return .erased
   let type ← whnfEta type
   let env ← getEnv
   if let some (n, args) := opaque? env type then
-    return .opaque n (← allArgs args)
+    return .opaque n (← terms args)
   match type with
   | .sort _ => return .erased
   | .forallE n d b bi =>
-    let dom ← repOf d visiting depth
+    let dom ← repOf cache d visiting depth
     withLocalDecl n bi d fun x => do
-      match ← repOf (b.instantiate1 x) visiting (depth + 1) with
+      match ← repOf cache (b.instantiate1 x) visiting (depth + 1) with
       | .erased => return .erased
       -- The bound variable is named after the number of enclosing function
       -- types, so that two equal dependent function types are the same.
@@ -185,12 +324,12 @@ partial def repOf (type : Expr) (visiting : List Expr := [])
   | _ =>
     let head := type.getAppFn
     let args := type.getAppArgs
-    let .const n us := head | return .unknown head (← allArgs args)
+    let .const n us := head | return .unknown head (← terms args)
     -- A quotient is represented as a value of the type that it divides.
     if n == ``Quot && args.size == 2 then
-      return ← repOf args[0]! visiting depth
+      return ← repOf cache args[0]! visiting depth
     let some (.inductInfo _) := env.find? n
-      | return .unknown head (← allArgs args)
+      | return .unknown head (← terms args)
     let trivial? ← Compiler.LCNF.hasTrivialStructure? n
     -- A structure with a type parameter that the type of its field does
     -- not mention is not replaced by that field: `ST.Ref σ α` contains a
@@ -199,78 +338,61 @@ partial def repOf (type : Expr) (visiting : List Expr := [])
       let ctor ← getConstInfoCtor info.ctorName
       let field := binderType ctor.type (info.numParams + info.fieldIdx)
       (Array.range info.numParams).allM fun i => do
-        let mentioned :=
-          field.hasLooseBVar (info.fieldIdx + info.numParams - 1 - i)
-        return mentioned || (← typeArgs #[args[i]!]).isEmpty
+        if field.hasLooseBVar (info.fieldIdx + info.numParams - 1 - i) then
+          return true
+        return (← isProofArg args[i]!) || (← isValueArg args[i]!)
     match trivial? with
     | none =>
-      -- The fields are those of `T` for a type `T._impl`.
+      -- The constructors are those of `T` for a type `T._impl`.
       let n ← implemented n
       let some (.inductInfo ind) := env.find? n
-        | return .unknown head (← allArgs args)
-      let params := args[*...ind.numParams].toArray
+        | return .unknown head (← terms args)
+      -- The type of a constructor of a type with indices can compute with
+      -- any argument.
+      if ind.numIndices > 0 then return .data n (← terms args) #[]
+      let mut reps := #[]
+      for arg in args, position in [0:args.size] do
+        if (← isProofArg arg) || (← isValueArg arg) then continue
+        let arg ← whnfEta arg
+        if !(← isParametric cache ind position) then
+          reps := reps.push (.term arg)
+        else if (← whnfD (← inferType arg)).isSort then
+          reps := reps.push (← repOf cache arg visiting depth)
+        else
+          -- A family of types, of which the constructors store values:
+          -- the representation of its result, for named arguments.
+          reps := reps.push <| ← lambdaTelescope arg fun ys body => do
+            if ys.isEmpty then return .term arg
+            let mut result ← repOf cache body visiting (depth + ys.size)
+            for y in ys, i in [0:ys.size] do
+              result := result.replace y (mkConst (.num `_bound (depth + i)))
+            return result
       let fields ←
-        if ← params.anyM isValue then fieldReps ind us params
-        else pure #[]
-      -- An index that is a value can select the types of the fields too
-      -- (`HList [Shape]`). It is compared as a whole.
-      let indices ← allArgs args[ind.numParams...*]
-      return .data n ((← typeArgs params) ++ indices) fields
+        if ← args.anyM isValueArg then fieldReps ind us args else pure #[]
+      return .data n reps fields
     | some info =>
       let ctor ← getConstInfoCtor info.ctorName
       let fields ← instantiateForall (ctor.instantiateTypeLevelParams us)
         args[*...info.numParams]
       forallBoundedTelescope fields (some (info.fieldIdx + 1)) fun xs _ => do
-        repOf (← inferType xs[info.fieldIdx]!) visiting depth
+        repOf cache (← inferType xs[info.fieldIdx]!) visiting depth
 where
-  /-- Whether an argument of a type is a value. A proof, a proposition, a
-  predicate, a type and a function to types are not.
-
-  The type of the argument is not reduced if it is a proposition or belongs
-  to `Type`. Lean's compiler does not reduce the statement of a proof, and
-  an argument whose type belongs to `Type` is a value, a proposition or a
-  predicate, whatever its type reduces to. A proposition or a predicate is
-  then treated as a value. -/
-  isValue (arg : Expr) : MetaM Bool := do
-    let type ← inferType arg
-    if ← isProp type then return false
-    if let .sort u ← inferType type then
-      if u.isEquiv Level.one then return true
-    return !(← isTypeFormerType type)
-  /-- The representations of the arguments that are types. An argument that
-  is a function to types is compared as a whole. With `values`, an argument
-  that is a value is compared as a whole too. Proofs, propositions and
-  predicates are omitted. -/
-  typeArgs (args : Array Expr) (values := false) : MetaM (Array Rep) :=
-    args.filterMapM fun arg => do
-      let type ← inferType arg
-      if ← isProp type then return none
-      else if ← isValue arg then
-        return if values then some (.unknown arg #[]) else none
-      else if ← Compiler.LCNF.isPropFormerType type then return none
-      else if (← whnfD type).isSort then
-        return some (← repOf arg visiting depth)
-      else return some (.unknown (← whnfEta arg) #[])
   /-- The type of the binder at a position of a constructor's type. -/
   binderType (type : Expr) (position : Nat) : Expr :=
     match type, position with
     | .forallE _ d _ _, 0 => d
     | .forallE _ _ b _, position + 1 => binderType b position
     | _, _ => type
-  /-- The arguments of a variable, or of a function that computes a type
-  from a value. A value can select the representation of such a type. -/
-  allArgs (args : Array Expr) : MetaM (Array Rep) :=
-    typeArgs args (values := true)
   /-- The representations of the fields of the constructors of an inductive
   type that are values, for given parameters. Under a type that is being
   examined, the same type with the same parameters has no fields of its
-  own, and with other parameters it is not known. -/
+  own, and with other parameters it cannot be compared. -/
   fieldReps (ind : InductiveVal) (us : List Level) (params : Array Expr) :
       MetaM (Array Rep) := do
     let applied := mkAppN (.const ind.name us) params
     if visiting.contains applied then return #[]
     if visiting.any (·.getAppFn.isConstOf ind.name) then
-      return #[.unknown applied #[]]
+      return #[.term applied]
     let mut reps := #[]
     for ctorName in ind.ctors do
       let ctor ← getConstInfoCtor ctorName
@@ -278,9 +400,9 @@ where
       reps := reps ++ (← forallBoundedTelescope type (some ctor.numFields)
         fun xs _ => do
           let fields ← xs.filterMapM fun x => do
-            if ← isValue x then
+            if ← isValueArg x then
               let type ← inferType x
-              return some (← repOf type (applied :: visiting) depth)
+              return some (← repOf cache type (applied :: visiting) depth)
             else return none
           -- A field on which the type of a later field depends is named
           -- after its position.
@@ -537,7 +659,7 @@ or on an axiom that is not standard: a proof that does not, such as a
 hypothesis of a `match`, shows that the two types are equal. A hypothesis
 that is a parameter of the declaration is supplied by the caller, and is
 not examined here. -/
-def rejectedCast? (axioms : Axioms) (n : Name) :
+def rejectedCast? (parametric : Parametric) (axioms : Axioms) (n : Name) :
     MetaM (Option MessageData) := do
   let env ← getEnv
   let some info := env.find? n | return none
@@ -555,7 +677,8 @@ def rejectedCast? (axioms : Axioms) (n : Name) :
       return (← ppExpr type).pretty (width := 100000)
     -- A type that Lean cannot reduce within its limits cannot be compared.
     let verdict ← tryCatchRuntimeEx
-      (do return (← repOf src).compare (← repOf dst)) fun e => do
+      (do return (← repOf parametric src).compare (← repOf parametric dst))
+      fun e => do
         throwError "the check of casts cannot compare the types \
           {← printed src} and {← printed dst} of an application of \
           {.ofConstName name}: {e.toMessageData}"
@@ -609,6 +732,7 @@ def checkModuleCasts (modName : Name) (modIdx : ModuleIdx) : CoreM Bool := do
   let allowed := (← getOptions).getBool allowCastsName
   let exceptions := wrong ++ (← exceptionsIn harmlessCasts modName)
   let notCompiled ← declsNotCompiled modName
+  let parametric ← IO.mkRef {}
   let axioms ← IO.mkRef {}
   let mut unused := exceptions
   for n in data.constNames do
@@ -618,7 +742,7 @@ def checkModuleCasts (modName : Name) (modIdx : ModuleIdx) : CoreM Bool := do
     -- A failure of Lean while a declaration is examined is an error that
     -- names the declaration.
     let rejected? ← inDecl modName n <|
-      tryCatchRuntimeEx (rejectedCast? axioms n).run' fun e =>
+      tryCatchRuntimeEx (rejectedCast? parametric axioms n).run' fun e =>
         if e.isRuntime then
           throwError "the check of casts failed: {e.toMessageData}"
         else throw e

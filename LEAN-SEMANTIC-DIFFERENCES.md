@@ -351,26 +351,48 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     representation, and so have their result types. For two dependent
     function types, the result types are compared with one variable for
     the argument;
-  - both are applications of the same inductive type or of the same type
-    of the runtime (`Nat`, `Array`, `String`), and their arguments that
-    are types have the same representation, in order. A parameter that
-    is a value can select the type of a field, as in
+  - both are applications of the same inductive type without indices, or
+    of the same type of the runtime (`Nat`, `Array`, `String`), and their
+    arguments agree as the rule below requires. A parameter that is a
+    value can select the type of a field, as in
     `structure Entry (b : Bool) where item : Pick b`. If the type has such
     a parameter, the types of the fields of its constructors, for the
     parameters of each application, must also have the same
     representation, in order. `Entry true` and `Entry false` therefore
     differ, and `Vector α n` and `Vector α m` are the same, because no
-    field that is not a proof depends on the length. An index that is a
-    value must be identical in both types: `HList [Shape]` and
-    `HList [Paint]`, for a type indexed by the list of the types of its
-    elements, are not the same;
-  - both are applications of the same type variable, or of the same
-    function that computes a type from a value. Their arguments that are
-    types have the same representation, in order, and their arguments
-    that are values are identical. With
+    field that is not a proof depends on the length;
+  - both are the same application, with identical arguments, of a type
+    variable, of a function that computes a type and that Lean cannot
+    reduce, of a component of a record of types, or of an inductive type
+    with indices.
+
+  One rule governs the arguments of two applications of one head. That
+  the two applications have the same representation is concluded from the
+  representations of their arguments only where the head depends on an
+  argument through its representation alone. That is so for a function
+  type, and for a type parameter of an inductive type without indices
+  whose constructors only store values of the parameter, as in `Array α`,
+  `List α` and `Option (α × Nat)`. Two arguments for such a parameter must
+  have the same representation. The parameter can be a family of types of
+  which the constructors store values, as in `Sigma β`: the results of the
+  two families are then compared, with one variable for the argument.
+  Every other argument must be identical in the two types, and the two
+  types are not comparable otherwise:
+  - an argument of a type variable, of a function that computes a type or
+    of an opaque type. `f (Fin 0)` and `f (Fin 1)` are not comparable for
+    a variable `f : Type → Type`, although `Fin 0` and `Fin 1` have the
+    same representation: `f` can be a function that gives two different
+    types for them. With
     `def Pick : Bool → Type | true => Shape | false => Paint`, `Pick b`
-    and `Pick c` are not the same for two variables, since a value can
-    select the representation.
+    and `Pick c` are not comparable for two variables;
+  - any argument of an inductive type with indices, since the type of a
+    constructor can compute with it. `HList [Shape]` and `HList [Paint]`,
+    for a type indexed by the list of the types of its elements, are not
+    comparable;
+  - a type parameter that a constructor passes to one of these heads, as
+    `α` in `structure Wrap (f : Type → Type) (α : Type) where item : f α`,
+    and a parameter that is a function to types and that a constructor
+    uses in another way than to store its results.
 
   Two types are different if the comparison reaches two different
   inductive types or types of the runtime (even if their constructors have
@@ -380,12 +402,10 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   one of the following, with nothing different elsewhere:
   - a type variable, or an application of a variable, and a type that is
     not identical;
-  - two applications of one function that computes a type, of one opaque
-    type or of one variable, whose arguments are not identical;
+  - two applications of one head whose arguments must be identical, and
+    are not;
   - an application of a function that computes a type and that Lean
-    cannot reduce, and another type;
-  - two arguments that are functions to types and are not identical;
-  - two indices that are values and are not identical.
+    cannot reduce, and another type.
 - **Types with computed fields.** Lean implements a type `T` that has
   computed fields by a type `T._impl`, and generates casts between the
   two. One of them, in the implementation of `T.casesOn`, casts the

@@ -7411,6 +7411,15 @@ unsafe opaque reinterpret.{u, v} {α : Sort u} {β : Sort v} (a : α) : β
 abbrev Key := Quot (@Eq Shape)
 axiom keyIsPaint : Key = Paint
 def coerce {α β : Type} (h : α = β) (a : α) : β := h ▸ a
+def Selected (left : Bool) (α β : Type) : Type := if left then α else β
+inductive Pair (left : Bool) : Type → Type 1 where
+  | mk {α β : Type} (x : α) (y : β) : Pair left (Selected left α β)
+def Content : Nat → Type
+  | 2 => Shape
+  | _ => Paint
+inductive Packet : Type → Type 1 where
+  | mk {n : Nat} (key : Fin n) (value : Content n) : Packet (Fin n)
+axiom Grid : Type → Type
 END
   cat castprelude - > Castvalue.lean <<'END'
 unsafe def paintImpl (s : Shape) : Paint := unsafeCast s
@@ -7484,6 +7493,10 @@ unsafe def g (x : HList [Shape]) : HList [Paint] := unsafeCast x
 def g (x : HList [Shape]) : HList [Paint] := cast sameLists x
 unsafe def g (x : store.Cell Shape) : store.Cell Paint := unsafeCast x
 def g {α β : Type} (a : α) : β := cast sorry a
+unsafe def g (x : Pair true Paint) : Pair false Paint := unsafeCast x
+unsafe def g (x : Packet (Fin 2)) : Packet (Fin 3) := unsafeCast x
+unsafe def g (f : Type → Type) (x : f (Fin 0)) : f (Fin 1) := unsafeCast x
+unsafe def g (x : Grid (Fin 5)) : Grid Nat := unsafeCast x
 END
   cat castprelude - > Castlet.lean <<'END'
 structure Wrap (f : Type → Type) where
@@ -7611,6 +7624,10 @@ def settled : String :=
   match h : settle 3 with
   | true => Shape.name (h ▸ chosen (settle 3) : Pick true)
   | false => Paint.name (h ▸ chosen (settle 3) : Pick false)
+
+/- Two types of arrays whose elements have the same representation. -/
+unsafe def boundedImpl (xs : Array (Shape × Fin 5)) : Array (Shape × Nat) :=
+  unsafeCast xs
 
 /- A map that stores its results in the array of its arguments, through
 `NonScalar`. -/
