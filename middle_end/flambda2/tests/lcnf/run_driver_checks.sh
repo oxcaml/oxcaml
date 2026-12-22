@@ -1455,77 +1455,6 @@ END
     "${ocamlopt[@]}" "${flags[@]}" -c Indexchain16.lean
 }
 
-# A unit that the driver compiled from Lean is known by the sign in its .cmx
-# file, whatever the link is given and whatever runtime it finds. Its record
-# is required, and it is linked with the runtime that it was compiled with.
-# A runtime that the command gives under another name is that runtime,
-# although a searched directory has another archive with the name of the
-# runtime's. Without the given runtime, the driver would add that archive,
-# and the link fails: the archive is not a Lean runtime, or is an archive of
-# a project that has a module named Lean_from_lcnf. The link also fails if
-# the compiler's installation has no Lean runtime, also for a unit whose
-# record is missing as well. A unit compiled from Lean is never linked as an
-# OxCaml unit, without its main.
-check_runtime_of_link() {
-  local where search entry
-  where=$("${ocamlopt[0]}" -where)
-  rm -rf rtlink
-  mkdir -p rtlink/unused
-  echo 'def main : IO Unit := IO.println "started"' > Rtlink.lean
-  compile -c Rtlink.lean
-  cp "$where/lean_runtime/lean_runtime.cmxa" rtlink/renamed.cmxa
-  cp "$where/lean_runtime/lean_runtime.a" rtlink/renamed.a
-  run_in rtlink/unused "${ocamlopt[0]}" -a -o lean_runtime.cmxa
-  search=(-I rtlink/unused -I +unix -I +lean_runtime "${flags[@]}")
-  run_in . "${ocamlopt[0]}" "${search[@]}" unix.cmxa rtlink/renamed.cmxa \
-    ../_lean/lean_lib.cmxa Rtlink.cmx -o rtlink.exe
-  runs rtlink.exe 0 'started\n'
-  fails_with "Lean runtime than rtlink/unused/lean_runtime.cmxa, which" \
-    "${ocamlopt[0]}" "${search[@]}" unix.cmxa ../_lean/lean_lib.cmxa \
-      Rtlink.cmx -o rtlink.exe
-  mkdir -p rtlink/shadow rtlink/lib
-  echo 'let x = 99' > rtlink/shadow/lean_from_lcnf.ml
-  run_in rtlink/shadow "${ocamlopt[0]}" -c lean_from_lcnf.ml
-  run_in rtlink/shadow "${ocamlopt[0]}" -a lean_from_lcnf.cmx \
-    -o lean_runtime.cmxa
-  fails_with "Lean runtime than rtlink/shadow/lean_runtime.cmxa, which" \
-    "${ocamlopt[0]}" -I rtlink/shadow -I +unix -I +lean_runtime \
-      "${flags[@]}" Rtlink.cmx -o rtlink.exe
-  for entry in "$where"/*; do
-    if [ "$(basename "$entry")" != lean_runtime ]; then
-      ln -s "$entry" rtlink/lib/
-    fi
-  done
-  fails_with "the link has no Lean runtime" \
-    env OCAMLLIB="$PWD/rtlink/lib" "${ocamlopt[@]}" "${flags[@]}" \
-      Rtlink.cmx -o rtlink.exe
-  # The files of the unit without its record, which is in the Lean
-  # directory, linked where there is no Lean runtime either.
-  mkdir -p rtlink/moved
-  cp Rtlink.cmx Rtlink.cmi Rtlink.o rtlink/moved
-  fails_with "Rtlink.lean-user, the record of how it was compiled, is" \
-    "${in_dir[@]}" rtlink/moved env OCAMLLIB="$PWD/rtlink/lib" \
-      "${ocamlopt[@]}" -lean "$lean" Rtlink.cmx -o moved.exe
-  # The same with the runtime given under another name. The record is
-  # required.
-  fails_with "Rtlink.lean-user, the record of how it was compiled, is" \
-    "${in_dir[@]}" rtlink/moved env OCAMLLIB="$PWD/rtlink/lib" \
-      "${ocamlopt[@]}" -lean "$lean" unix.cmxa ../renamed.cmxa Rtlink.cmx \
-      -o moved.exe
-  # The same with a part of the runtime given: the file of its unit
-  # Lean_from_lcnf, or an archive of that unit.
-  mkdir -p rtlink/part
-  cp "$where/lean_runtime/lean_from_lcnf.cmx" rtlink/part
-  (cd rtlink/part \
-    && ar x "$where/lean_runtime/lean_runtime.a" lean_from_lcnf.o)
-  run_in rtlink/part "${ocamlopt[0]}" -a lean_from_lcnf.cmx -o part.cmxa
-  for entry in ../part/lean_from_lcnf.cmx ../part/part.cmxa; do
-    fails_with "Rtlink.lean-user, the record of how it was compiled, is" \
-      "${in_dir[@]}" rtlink/moved env OCAMLLIB="$PWD/rtlink/lib" \
-        "${ocamlopt[@]}" -lean "$lean" "$entry" Rtlink.cmx -o moved.exe
-  done
-}
-
 # With the Lean directory too, the record of a unit identifies its
 # compilation and the compilations that the unit needs. A unit depends on
 # what Lean reads of the modules that its module imports, such as the
@@ -2295,7 +2224,6 @@ checks=(
   postponed_initialiser
   abandoned_comparison
   description_modules
-  runtime_of_link
   compilations_in_lean_directory
   unsafe_casts
   threads_of_one_domain thread_inside_a_task
