@@ -298,10 +298,11 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   therefore rejected, whatever its uses are. A cast by a proof between two
   types that are not comparable is an error if neither type contains a
   variable, and is accepted otherwise (see "Casts that are not
-  detected"). A definition is also an
-  error if Lean cannot reduce a type of one of its casts within its limits,
-  such as the limit on the depth of recursion. The message names the
-  declaration and the two types.
+  detected").
+
+  A definition is also an error if Lean cannot reduce a type of one of
+  its casts within its limits, such as the limit on the depth of
+  recursion. The message names the declaration and the two types.
 - **`-lean-allow-unsafe-casts`** accepts these casts in the modules that
   the command compiles. The behaviour of the program is then undefined
   where it reads the value at the new type. A `match` on the value, a
@@ -415,9 +416,9 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   - A cast by a proof between two types that are not comparable, where
     one of them contains a variable. `cast`, `Eq.mp` and the recursors of
     `Eq` relate two type variables wherever they are used with a genuine
-    proof, so these are accepted. The check follows such a cast to its uses only through a
-    definition whose body is the cast of a parameter. A function that does
-    more, such as
+    proof, so these are accepted. The check follows such a cast to its
+    uses only through a definition whose body is the cast of a parameter.
+    A function that does more, such as
     `def first {α β : Type} (h : α = β) (p : α × Nat) : β := h ▸ p.1`, is
     accepted, and `first sorry (Shape.dot, 0)` then has any type. The same
     holds for a `match` on a proof of equality, and for the eliminator of a
