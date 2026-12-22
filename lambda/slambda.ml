@@ -2295,15 +2295,13 @@ let report_error_doc ppf = function
     Fmt.fprintf ppf
       "Types whose layout contains [void] are not yet supported in arrays."
   | Mixed_product_array { elt_layout; non_scannable } ->
-    let layout l =
-      Fmt.deprecated_printer (fun ppf -> Printlambda.layout ppf l)
-    in
+    let layout = Fmt.deprecated Printlambda.layout in
     Fmt.fprintf ppf
       "An unboxed product array element must be formed from all@ external \
        types (which are ignored by the gc) or all gc-scannable types.@ But \
-       this array operation is instantiated at element layout %t,@ which \
-       contains the non-scannable layout %t."
-      (layout elt_layout) (layout non_scannable)
+       this array operation is instantiated at element layout %a,@ which \
+       contains the non-scannable layout %a."
+      layout elt_layout layout non_scannable
 
 let () =
   Location.register_error_of_exn (function
