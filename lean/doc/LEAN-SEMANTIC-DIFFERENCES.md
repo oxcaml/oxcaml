@@ -206,10 +206,10 @@ examined declaration:
   any constant of that name, and compiles a reference to the name as a
   reference to `f`, so a theorem about either can be false of the code
   that runs;
-- or has a definition and the attribute `[init f]` or `[builtin_init f]`.
-  The program computes such a constant with `f` when it starts, so a
-  theorem about the definition can be false of the program. A constant
-  that `initialize` declares is opaque, and is accepted.
+- or has the attribute `[init f]` or `[builtin_init f]`, and is not an
+  opaque constant. The program computes a definition with `f` when it
+  starts, so a theorem about the definition can be false of the program.
+  A constant that `initialize` declares is opaque, and is accepted.
 
 A proof in an `unsafe` declaration is not examined (see "Casts that are
 not detected"). Neither are the declarations of Lean's libraries, whose
@@ -396,13 +396,17 @@ The result of each of these is undefined, as with
 - **`@[export]`.** A function exported under a C name is found only in the
   module that names it or in its imports. Lean's linker finds it anywhere.
 - **A name with two declarations.** A module is rejected where a name
-  that it declares or uses has two declarations among the modules loaded
-  with it. A program causes this by declaring a constant under a name
-  that Lean's compiler derives (`f._boxed`, `f._lam_0`, `f._redArg`). A
-  module is also rejected where an `@[extern]` function is a Lean
-  function exported with `@[export]` whose Lean name another module has
-  for another declaration. Lean builds such a program where the two
-  declarations have different C names.
+  that it declares or uses has two declarations, in the module or among
+  the modules loaded with it. A program causes this by declaring a
+  constant, of any kind, under a name that Lean's compiler derives from
+  another declaration (`f._boxed`, `f._lam_0`, `f._redArg`,
+  `f._closed_0`, `g._at_.f.spec_0`). Within a module Lean keeps one code
+  for the name, so one of the two would run in place of the other. A
+  constant with a name of such a form that the compiler did not derive
+  is accepted. A module is also rejected where an `@[extern]` function
+  is a Lean function exported with `@[export]` whose Lean name another
+  module has for another declaration. Lean builds such a program where
+  the two declarations have different C names.
 - **Erased values.** In a generated interface, the token of the state of
   `IO` has the type `Lean_value.token`, as a parameter and as the result
   of a function. A parameter that is a type or a family of types has the

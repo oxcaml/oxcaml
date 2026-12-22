@@ -735,11 +735,11 @@ the elaborator (`importModules`, `Environment.addDecl`, `Meta.isDefEq`).
   module is also rejected for a reference to the definition
   `f._unsafe_rec` of another function, for a declaration that takes a
   name of that form, which is reserved for the definition that Lean
-  makes, and for a definition with the attribute `[init f]` or
-  `[builtin_init f]`. Lean's libraries and proofs in `unsafe` code are
-  not examined. See "The proofs of a program" in
-  `LEAN-SEMANTIC-DIFFERENCES.md`. Each message states the remedy, and
-  `-lean-allow-unsafe-casts` accepts the module.
+  makes, and for a declaration with the attribute `[init f]` or
+  `[builtin_init f]` that is not an opaque constant. Lean's libraries
+  and proofs in `unsafe` code are not examined. See "The proofs of a
+  program" in `LEAN-SEMANTIC-DIFFERENCES.md`. Each message states the
+  remedy, and `-lean-allow-unsafe-casts` accepts the module.
 - **Initialisers.** A module is rejected if it has both an initialiser
   with `[init]` and one with `[builtin_init]`, or if the order in which
   Lean ran its initialisers cannot be recovered. Declare the initialisers
