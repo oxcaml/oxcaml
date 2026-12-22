@@ -269,6 +269,17 @@ module type Solver_mono = sig
       immutable hint on top of [m], which is not affected. *)
   val erase_hints : unit -> unit
 
+  (** Forget all vars created so far, so that a later [erase_hints] doesn't
+      affect them. The registry used by [erase_hints] keeps every var (and
+      everything reachable from it) alive, so long-running processes that type
+      many independent units should call this between them.
+
+      Only Merlin may call this (asserted via [Config.merlin]), as Merlin never
+      calls [erase_hints]. In the compiler, [erase_hints] after [forget_vars]
+      would silently skip the forgotten vars, leaving their hints in .cmi files.
+  *)
+  val forget_vars : unit -> unit
+
   (** Raw hint returned by failed [submode a b]. To consume it, see
       [populate_hint]. *)
   type ('a, 'd) hint_raw constraint 'd = 'l * 'r
