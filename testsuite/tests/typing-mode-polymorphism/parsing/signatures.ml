@@ -61,10 +61,7 @@ Error: Signature mismatch:
          sig val const : 'a @ [< 'm] -> 'a @ [> 'm] end
        is not included in
          Const
-       Values do not match:
-         val const : 'a @ [< 'm] -> 'a @ [> 'm]
-       is not included in
-         val const : 'a @ 'm -> unit @ 'n
+       The value "const" does not match its expected declaration
        The type "'a @ [< 'm] -> 'a @ [> 'm]" is not compatible with the type
          "'a @ 'n -> unit @ 'o"
        Type "'a" is not compatible with type "unit"
@@ -113,10 +110,7 @@ Error: Signature mismatch:
          sig val f : 'a @ [< 'm] -> 'a @ [> 'm] end
        is not included in
          No_variance
-       Values do not match:
-         val f : 'a @ [< 'm] -> 'a @ [> 'm]
-       is not included in
-         val f : 'a @ [> 'm] -> 'a @ [< 'm]
+       The value "f" does not match its expected declaration
        The type "'a @ [< 'm > past('n)] -> 'a @ [> 'm]"
        is not compatible with the type "'a @ [< past('n) > 'o] -> 'a @ [< 'o]"
        The return mode was expected to be "global" but is "local"
@@ -197,12 +191,7 @@ Error: Signature mismatch:
          end
        is not included in
          Combined_consts
-       Values do not match:
-         val f : 'a @ [< 'm & many uncontended] -> 'a @ [> 'm | aliased]
-       is not included in
-         val f :
-           'a @ [< 'm & many portable > contended] ->
-           'a @ [> 'm | aliased contended]
+       The value "f" does not match its expected declaration
        The type "'a @ [< 'm & many uncontended] -> 'a @ [> 'm | aliased]"
        is not compatible with the type
          "'a @ [< 'n & many portable > contended] ->

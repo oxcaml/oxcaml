@@ -38,11 +38,9 @@ Error: Signature mismatch:
          sig val poly_ map_or : ('a -> 'b) -> 'b -> 'a t -> 'b end
        is not included in
          sig val map_or : int end
-       Values do not match:
-         val poly_ map_or : ('a -> 'b) -> 'b -> 'a t -> 'b
-       is not included in
-         val map_or : int
-       The type "('a -> 'b) -> 'b -> 'a t -> 'b"
+       The value "map_or" does not match its expected declaration
+       The type
+         "layout_ l l0. ('a : l) ('b : l0). ('a -> 'b) -> 'b -> 'a t -> 'b"
        is not compatible with the type "int"
 |}]
 

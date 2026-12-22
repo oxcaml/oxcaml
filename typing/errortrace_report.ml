@@ -31,6 +31,11 @@ let incompatibility_phrase (type variety) : variety trace_format -> string =
   | Equality    -> "is not equal to type"
   | Moregen     -> "is not compatible with type"
 
+let is_moregen (type variety) : variety trace_format -> bool =
+  function
+  | Moregen -> true
+  | Unification | Equality -> false
+
 (* Print a unification error *)
 open Out_type
 open Format_doc
@@ -475,11 +480,12 @@ let prepare_expansion_head empty_tr = function
       Some (Errortrace.map_diff (may_prepare_expansion empty_tr) d)
   | _ -> None
 
-let head_error_printer ~var_jkinds mode txt_got txt_but = function
+let head_error_printer ~var_jkinds ~quantify mode txt_got txt_but = function
   | None -> Format_doc.Doc.empty
   | Some d ->
       let d =
-        Errortrace.map_diff (trees_of_type_expansion' ~var_jkinds mode) d
+        Errortrace.map_diff
+          (trees_of_type_expansion' ~quantify ~var_jkinds mode) d
       in
       doc_printf "%a@;<1 2>%a@ %a@;<1 2>%a"
         pp_doc txt_got pp_type_expansion d.Errortrace.got
@@ -519,8 +525,12 @@ let error trace_format mode subst env tr txt1 ppf txt2 ty_expect_explanation =
       let head = prepare_expansion_head (tr=[] && last=None) elt in
       let tr = List.map (Errortrace.map_diff prepare_expansion) tr in
       let last = Option.map (Errortrace.map_diff prepare_expansion) last in
+      let quantify =
+        is_moregen trace_format
+        && match mode with Type_scheme -> true | Type -> false
+      in
       let head_error =
-        head_error_printer ~var_jkinds:jkind_error mode txt1 txt2 head
+        head_error_printer ~var_jkinds:jkind_error ~quantify mode txt1 txt2 head
       in
       let tr = trees_of_trace mode tr in
       let last =

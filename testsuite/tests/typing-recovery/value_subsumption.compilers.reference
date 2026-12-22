@@ -1,0 +1,326 @@
+File "value_subsumption.ml", line 1:
+Error: Multiple errors were encountered
+File "value_subsumption.ml", line 10, characters 46-68:
+10 | module Plain : sig val f : int -> float end = struct let f x = x end
+                                                   ^^^^^^^^^^^^^^^^^^^^^^
+  Signature mismatch:
+  Modules do not match:
+    sig val f : 'a -> 'a end
+  is not included in
+    sig val f : int -> float end
+  The value f does not match its expected declaration
+  The type int -> int is not compatible with the type int -> float
+  Type int is not compatible with type float
+  File "value_subsumption.ml", line 10, characters 19-39:
+    Expected declaration
+  File "value_subsumption.ml", line 10, characters 57-58: Actual declaration
+File "value_subsumption.ml", line 13, characters 52-74:
+13 | module Any : sig val f : ('a : any). 'a -> 'a end = struct let f x = x end
+                                                         ^^^^^^^^^^^^^^^^^^^^^^
+  Signature mismatch:
+  Modules do not match:
+    sig val f : 'a -> 'a end
+  is not included in
+    sig val f : ('a : any). 'a -> 'a end
+  The value f does not match its expected declaration
+  The type 'a -> 'a is not compatible with the type ('b : any). 'b -> 'b
+  The layout of 'b is any
+    because of the definition of f at file "value_subsumption.ml", line 13, characters 17-45.
+  But the layout of 'b must be representable
+    because of the definition of f at file "value_subsumption.ml", line 13, characters 65-70.
+  File "value_subsumption.ml", line 13, characters 17-45:
+    Expected declaration
+  File "value_subsumption.ml", line 13, characters 63-64: Actual declaration
+File "value_subsumption.ml", line 18, characters 23-46:
+18 | module Not_poly : Id = struct let id x = x end
+                            ^^^^^^^^^^^^^^^^^^^^^^^
+  Signature mismatch:
+  Modules do not match: sig val id : 'a -> 'a end is not included in Id
+  The value id does not match its expected declaration
+  The type 'a -> 'a is not compatible with the type
+    layout_ l. ('b : l separable non_null). 'b -> 'b
+  The type 'b is layout polymorphic, 
+  but 'a is not layout polymorphic.
+  File "value_subsumption.ml", line 16, characters 21-44:
+    Expected declaration
+  File "value_subsumption.ml", line 18, characters 34-36: Actual declaration
+File "value_subsumption.ml", line 23, characters 6-7:
+23 | end = M
+           ^
+  Signature mismatch:
+  Modules do not match:
+    sig val f : ('a : bits64). 'a -> 'a end
+  is not included in
+    sig val poly_ f : 'a -> 'a end
+  The value f does not match its expected declaration
+  The type ('a : bits64). 'a -> 'a is not compatible with the type
+    layout_ l. ('b : l). 'b -> 'b
+  The kind of 'b is bits64
+    because of the definition of f at file "value_subsumption.ml", line 22, characters 2-39.
+  But the kind of 'b must be a subkind of bits64
+    because of the definition of f at file "value_subsumption.ml", line 21, characters 29-60.
+  File "value_subsumption.ml", line 22, characters 2-39: Expected declaration
+  File "value_subsumption.ml", line 21, characters 29-60: Actual declaration
+File "value_subsumption.ml", line 38, characters 24-47:
+38 | module Prod : Id_prod = struct let id x = x end
+                             ^^^^^^^^^^^^^^^^^^^^^^^
+  Signature mismatch:
+  Modules do not match: sig val id : 'a -> 'a end is not included in Id_prod
+  The value id does not match its expected declaration
+  The type 'a -> 'a is not compatible with the type
+    layout_ l l0. ('b : l & l0). 'b -> 'b
+  The type 'b is layout polymorphic, 
+  but 'a is not layout polymorphic.
+  File "value_subsumption.ml", line 33, characters 12-14:
+    Expected declaration
+  File "value_subsumption.ml", line 38, characters 35-37: Actual declaration
+File "value_subsumption.ml", lines 41-44, characters 61-3:
+41 | .............................................................struct
+42 |   let r = ref 0
+43 |   let f () = incr r
+44 | end
+  Signature mismatch:
+  Modules do not match:
+    sig val r : int ref val f : unit -> unit end @ nonportable
+  is not included in
+    sig val f : unit -> unit @@ portable end @ nonportable
+  Values do not match:
+    val f : unit -> unit (* in a structure at nonportable *)
+  is not included in
+    val f : unit -> unit @@ portable (* in a structure at nonportable *)
+  The first is nonportable
+    because it contains a usage (of the value r at file "value_subsumption.ml", line 43, characters 18-19)
+    which is expected to be uncontended.
+  However, the second is portable.
+  File "value_subsumption.ml", line 41, characters 22-54:
+    Expected declaration
+  File "value_subsumption.ml", line 43, characters 6-7: Actual declaration
+File "value_subsumption.ml", line 48, characters 17-53:
+48 | module Applied = Apply (struct let f x = x +. 1. end)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Modules do not match: sig val f : float -> float end is not included in
+  sig val f : int -> int end
+The value f does not match its expected declaration
+The type float -> float is not compatible with the type int -> int
+Type float is not compatible with type int
+File "value_subsumption.ml", line 47, characters 22-40: Expected declaration
+File "value_subsumption.ml", line 48, characters 35-36: Actual declaration
+File "value_subsumption.ml", line 52, characters 44-64:
+52 | module Weak : sig val x : 'a list ref end = struct let x = r end
+                                                 ^^^^^^^^^^^^^^^^^^^^
+  Signature mismatch:
+  Modules do not match:
+    sig val x : int list ref end
+  is not included in
+    sig val x : 'a list ref end
+  The value x does not match its expected declaration
+  The type int list ref is not compatible with the type 'a list ref
+  Type int is not compatible with type 'a
+  File "value_subsumption.ml", line 52, characters 18-37:
+    Expected declaration
+  File "value_subsumption.ml", line 52, characters 55-56: Actual declaration
+File "value_subsumption.ml", line 56, characters 22-43:
+56 |   let module M : Id = struct let id = y end in
+                           ^^^^^^^^^^^^^^^^^^^^^
+  Signature mismatch:
+  Modules do not match:
+    sig val id : float# -> float# end
+  is not included in
+    Id
+  The value id does not match its expected declaration
+  The type float# -> float# is not compatible with the type
+    layout_ l. ('a : l separable non_null). 'a -> 'a
+  File "value_subsumption.ml", line 16, characters 21-44:
+    Expected declaration
+  File "value_subsumption.ml", line 56, characters 33-35: Actual declaration
+File "value_subsumption.ml", line 60, characters 53-73:
+60 |   let module M : sig val f : 'a @ unique -> 'a end = struct let f = y end in
+                                                          ^^^^^^^^^^^^^^^^^^^^
+  Signature mismatch:
+  Modules do not match:
+    sig val f : 'a -> 'b end
+  is not included in
+    sig val f : 'a @ unique -> 'a end
+  The value f does not match its expected declaration
+  The type 'a -> 'b is not compatible with the type 'c @ unique -> 'c
+  File "value_subsumption.ml", line 60, characters 21-46:
+    Expected declaration
+  File "value_subsumption.ml", line 60, characters 64-65: Actual declaration
+File "value_subsumption.ml", lines 64-66, characters 59-5:
+64 | ...........................................................struct
+65 |     let f _ = x
+66 |   end...
+  Signature mismatch:
+  Modules do not match:
+    sig val f : ('a : bits64) ('b : <genvar>). 'a -> 'b end
+  is not included in
+    sig val f : ('a : bits64). 'a -> 'a end
+  The value f does not match its expected declaration
+  The type layout_ l. ('a : bits64) ('b : l). 'a -> 'b
+  is not compatible with the type ('a : bits64). 'a -> 'a
+  Type 'b is not compatible with type 'a
+  File "value_subsumption.ml", line 64, characters 21-52:
+    Expected declaration
+  File "value_subsumption.ml", line 65, characters 8-9: Actual declaration
+File "value_subsumption.ml", lines 71-73, characters 6-3:
+71 | ......struct
+72 |   let f (x : (_ : float64)) (_ : (_ : bits64)) = x
+73 | end
+  Signature mismatch:
+  Modules do not match:
+    sig val f : ('a : float64) ('b : bits64). 'a -> 'b -> 'a end
+  is not included in
+    sig val f : ('a : bits64) ('b : float64). 'a -> 'b -> 'a end
+  The value f does not match its expected declaration
+  The type ('a : float64) ('b : bits64). 'a -> 'b -> 'a
+  is not compatible with the type
+    ('c : bits64) ('d : float64). 'c -> 'd -> 'c
+  The layout of 'c is bits64
+    because of the definition of f at file "value_subsumption.ml", line 70, characters 2-54.
+  But the layout of 'c must be a sublayout of float64
+    because of the definition of f at file "value_subsumption.ml", line 72, characters 8-50.
+  File "value_subsumption.ml", line 70, characters 2-54: Expected declaration
+  File "value_subsumption.ml", line 72, characters 6-7: Actual declaration
+File "value_subsumption.ml", lines 78-81, characters 6-3:
+78 | ......struct
+79 |   let f (x : (_ : value mod portable))
+80 |         (_ : (_ : value mod portable contended)) = x
+81 | end
+  Signature mismatch:
+  Modules do not match:
+    sig
+      val f :
+        ('a : value mod portable) ('b : value mod portable contended).
+          'a -> 'b -> 'a
+    end
+  is not included in
+    sig
+      val f :
+        ('a : value mod portable) ('b : value mod contended). 'a -> 'b -> 'a
+    end
+  The value f does not match its expected declaration
+  The type
+    ('a : value mod portable) ('b : value mod portable contended).
+      'a -> 'b -> 'a
+  is not compatible with the type
+    ('a : value mod portable) ('c : value mod contended). 'a -> 'c -> 'a
+  The kind of 'c is value mod contended
+    because of the definition of f at file "value_subsumption.ml", line 77, characters 2-78.
+  But the kind of 'c must be a subkind of value mod portable contended
+    because of the definition of f at file "value_subsumption.ml", lines 79-80, characters 8-52.
+  File "value_subsumption.ml", line 77, characters 2-78: Expected declaration
+  File "value_subsumption.ml", line 79, characters 6-7: Actual declaration
+File "value_subsumption.ml", lines 86-88, characters 6-3:
+86 | ......struct
+87 |   let f (x : (_ : (value & bits64) & float64)) = x
+88 | end
+  Signature mismatch:
+  Modules do not match:
+    sig val f : ('a : (value & bits64) & float64). 'a -> 'a end
+  is not included in
+    sig val f : ('a : value & (bits64 & float64)). 'a -> 'a end
+  The value f does not match its expected declaration
+  The type ('a : (value & bits64) & float64). 'a -> 'a
+  is not compatible with the type ('b : value & (bits64 & float64)). 'b -> 'b
+  The layout of 'b is value & (bits64 & float64)
+    because of the definition of f at file "value_subsumption.ml", line 85, characters 2-53.
+  But the layout of 'b must be a sublayout of (value & bits64) & float64
+    because of the definition of f at file "value_subsumption.ml", line 87, characters 8-50.
+  File "value_subsumption.ml", line 85, characters 2-53: Expected declaration
+  File "value_subsumption.ml", line 87, characters 6-7: Actual declaration
+File "value_subsumption.ml", lines 94-97, characters 6-3:
+94 | ......struct
+95 |   type ('a : any) t
+96 |   let f (x : (_ : K.k mod portable) t) = x
+97 | end
+  Signature mismatch:
+  Modules do not match:
+    sig type ('a : any) t val f : ('a : K.k mod portable). 'a t -> 'a t end
+  is not included in
+    sig type ('a : any) t val f : ('a : K.k). 'a t -> 'a t end
+  The value f does not match its expected declaration
+  The type ('a : K.k mod portable). 'a t -> 'a t
+  is not compatible with the type ('b : K.k). 'b t -> 'b t
+  The kind of 'b is K.k
+    because of the definition of f at file "value_subsumption.ml", line 93, characters 2-34.
+  But the kind of 'b must be a subkind of K.k mod portable
+    because of the definition of f at file "value_subsumption.ml", line 96, characters 8-42.
+  File "value_subsumption.ml", line 93, characters 2-34: Expected declaration
+  File "value_subsumption.ml", line 96, characters 6-7: Actual declaration
+File "value_subsumption.ml", lines 101-103, characters 6-3:
+101 | ......struct
+102 |   let f (type b : bits64) (g : ('a : bits64). 'a -> b) : b = assert false
+103 | end
+  Signature mismatch:
+  Modules do not match:
+    sig val f : ('b : bits64). (('a : bits64). 'a -> 'b) -> 'b end
+  is not included in
+    sig val f : ('b : float64). (('a : bits64). 'a -> 'b) -> 'b end
+  The value f does not match its expected declaration
+  The type ('b : bits64). (('a : bits64). 'a -> 'b) -> 'b
+  is not compatible with the type
+    ('c : float64). (('a : bits64). 'a -> 'c) -> 'c
+  The layout of 'c is float64
+    because of the definition of f at file "value_subsumption.ml", line 100, characters 2-57.
+  But the layout of 'c must be a sublayout of bits64
+    because of the definition of f at file "value_subsumption.ml", line 102, characters 8-73.
+  File "value_subsumption.ml", line 100, characters 2-57:
+    Expected declaration
+  File "value_subsumption.ml", line 102, characters 6-7: Actual declaration
+File "value_subsumption.ml", line 110, characters 6-7:
+110 | end = M
+            ^
+  Signature mismatch:
+  Modules do not match:
+    sig val poly_ f : ('b : bits64). 'a -> 'b -> 'a end
+  is not included in
+    sig val poly_ f : ('b : bits64). 'a -> 'b -> 'a end
+  The value f does not match its expected declaration
+  The type layout_ l. ('a : l mod contended) ('b : bits64). 'a -> 'b -> 'a
+  is not compatible with the type
+    layout_ l. ('c : l) ('d : bits64). 'c -> 'd -> 'c
+  The kind of 'c is <genvar>
+    because of the definition of f at file "value_subsumption.ml", line 109, characters 2-59.
+  But the kind of 'c must be a subkind of <genvar> mod contended
+    because of the definition of f at file "value_subsumption.ml", line 107, characters 2-73.
+  File "value_subsumption.ml", line 109, characters 2-59:
+    Expected declaration
+  File "value_subsumption.ml", line 107, characters 2-73: Actual declaration
+File "value_subsumption.ml", line 116, characters 6-7:
+116 | end = M
+            ^
+  Signature mismatch:
+  Modules do not match:
+    sig val f : layout_ l. ('a : l) ('b : l). 'a -> 'b -> 'a end
+  is not included in
+    sig val poly_ f : 'a -> 'b -> 'a end
+  The value f does not match its expected declaration
+  The type layout_ l. ('a : l) ('b : l). 'a -> 'b -> 'a
+  is not compatible with the type
+    layout_ l l0. ('a : l) ('c : l0). 'a -> 'c -> 'a
+  The type 'c is layout polymorphic, 
+  but 'b is not layout polymorphic.
+  File "value_subsumption.ml", line 115, characters 2-58:
+    Expected declaration
+  File "value_subsumption.ml", line 113, characters 2-54: Actual declaration
+File "value_subsumption.ml", lines 120-122, characters 6-3:
+120 | ......struct
+121 |   let f (_ : (_ : bits64)) (_ : (_ : value & float64)) = "hello"
+122 | end
+  Signature mismatch:
+  Modules do not match:
+    sig val f : ('a : bits64) ('b : value & float64). 'a -> 'b -> string end
+  is not included in
+    sig val f : ('a : bits64) ('b : value & float64). 'a -> 'b -> int end
+  The value f does not match its expected declaration
+  The type ('a : bits64) ('b : value & float64). 'a -> 'b -> string
+  is not compatible with the type
+    ('a : bits64) ('b : value & float64). 'a -> 'b -> int
+  Type string is not compatible with type int
+  File "value_subsumption.ml", line 119, characters 2-63:
+    Expected declaration
+  File "value_subsumption.ml", line 121, characters 6-7: Actual declaration
+File "value_subsumption.ml", line 125, characters 17-19:
+125 | let t : string = 10
+                       ^^
+  The constant 10 has type int but an expression was expected of type string

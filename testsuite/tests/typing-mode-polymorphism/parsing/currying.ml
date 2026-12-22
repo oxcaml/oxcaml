@@ -160,10 +160,7 @@ Error: Signature mismatch:
          end
        is not included in
          Inner_local
-       Values do not match:
-         val f : (int @ 'm -> 'a @ [< global]) @ 'n -> unit @ [> dynamic]
-       is not included in
-         val f : (int -> int -> int) @ local -> unit
+       The value "f" does not match its expected declaration
        The type
          "(int @ 'm -> (int -> int) @ [< global]) @ 'n -> unit @ [> dynamic]"
        is not compatible with the type "(int -> int -> int) @ local -> unit"
@@ -207,10 +204,7 @@ Error: Signature mismatch:
          end
        is not included in
          Inner_local_poly
-       Values do not match:
-         val f : (int @ 'm -> 'a @ [< global]) @ 'n -> unit @ [> dynamic]
-       is not included in
-         val f : (int @ [> 'm] -> int @ 'n -> int @ [< 'm]) @ local -> unit
+       The value "f" does not match its expected declaration
        The type
          "(int @ 'm -> (int @ 'n -> int @ [< 'o]) @ [< global]) @ 'p ->
          unit @ [> dynamic]"
@@ -272,10 +266,7 @@ Error: Signature mismatch:
          sig val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm] end
        is not included in
          Explicit_curry_many
-       Values do not match:
-         val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
-       is not included in
-         val fst : 'a @ [< 'm] -> ('b @ 'n -> 'a @ [> 'm]) @ local
+       The value "fst" does not match its expected declaration
        The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
        is not compatible with the type
          "'a @ [< 'p & past('n)] -> ('b @ [< past('o)] -> 'a @ [> 'p]) @ local"
@@ -308,12 +299,7 @@ Error: Signature mismatch:
          sig val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm] end
        is not included in
          Explicit_curry_aliased
-       Values do not match:
-         val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
-       is not included in
-         val fst :
-           'a @ [< 'm > aliased] ->
-           ('b @ 'n -> 'a @ [> 'm | aliased]) @ local
+       The value "fst" does not match its expected declaration
        The type
          "'a @ [< 'm > past('n) | aliased] ->
          'b @ [> past('o)] -> 'a @ [> 'm | aliased]"
@@ -347,10 +333,7 @@ Error: Signature mismatch:
          sig val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm] end
        is not included in
          Explicit_curry_many_arg
-       Values do not match:
-         val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
-       is not included in
-         val fst : 'a @ [< 'm & many] -> ('b @ 'n -> 'a @ [> 'm]) @ local
+       The value "fst" does not match its expected declaration
        The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
        is not compatible with the type
          "'a @ [< 'p & past('n) & many] ->
@@ -404,10 +387,7 @@ Error: Signature mismatch:
          sig val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm] end
        is not included in
          Explicit_curry_global
-       Values do not match:
-         val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
-       is not included in
-         val fst : 'a @ [< 'm] -> ('b @ 'n -> 'a @ [> 'm]) @ once
+       The value "fst" does not match its expected declaration
        The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
        is not compatible with the type
          "'a @ [< 'p & past('n)] -> ('b @ [< past('o)] -> 'a @ [> 'p]) @ once"
@@ -437,10 +417,7 @@ Error: Signature mismatch:
          sig val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm] end
        is not included in
          Explicit_curry_global_arg
-       Values do not match:
-         val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
-       is not included in
-         val fst : 'a @ [< 'm & global] -> ('b @ 'n -> 'a @ [> 'm]) @ once
+       The value "fst" does not match its expected declaration
        The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
        is not compatible with the type
          "'a @ [< 'p & past('n) & global] ->
@@ -472,10 +449,7 @@ Error: Signature mismatch:
          sig val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm] end
        is not included in
          Explicit_curry_var
-       Values do not match:
-         val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
-       is not included in
-         val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
+       The value "fst" does not match its expected declaration
        The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
        is not compatible with the type
          "'a @ [< 'p & past('n)] -> 'b @ [< past('o)] -> 'a @ [> 'p]"
@@ -507,11 +481,7 @@ Error: Signature mismatch:
          sig val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm] end
        is not included in
          Explicit_curry_bound
-       Values do not match:
-         val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
-       is not included in
-         val fst :
-           'a @ [< 'm & 'n] -> ('b @ 'o -> 'a @ [> 'm]) @ [> 'n | local]
+       The value "fst" does not match its expected declaration
        The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
        is not compatible with the type
          "'a @ [< 'p & 'q & past('n)] ->

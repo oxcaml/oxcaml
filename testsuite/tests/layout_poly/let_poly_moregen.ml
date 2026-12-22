@@ -29,11 +29,9 @@ Lines 1-3, characters 8-3:
 3 | end......
 Error: Signature mismatch:
        Modules do not match: sig val id : 'a -> 'a end is not included in Id
-       Values do not match:
-         val id : 'a -> 'a
-       is not included in
-         val poly_ id : 'a -> 'a
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The value "id" does not match its expected declaration
+       The type "'a -> 'a" is not compatible with the type
+         "layout_ l. ('b : l separable non_null). 'b -> 'b"
        The type "'b" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;
@@ -48,11 +46,9 @@ Lines 1-3, characters 8-3:
 3 | end......
 Error: Signature mismatch:
        Modules do not match: sig val id : 'a -> 'a end is not included in Id
-       Values do not match:
-         val id : 'a -> 'a
-       is not included in
-         val poly_ id : 'a -> 'a
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The value "id" does not match its expected declaration
+       The type "'a -> 'a" is not compatible with the type
+         "layout_ l. ('b : l separable non_null). 'b -> 'b"
        The kind of 'b is value
          because of the definition of id at line 4, characters 2-25.
        But the kind of 'b must be a subkind of value
@@ -90,11 +86,12 @@ Error: Signature mismatch:
          sig val ignore : 'a -> unit val poly_ k : 'a. 'a -> 'b -> 'a end
        is not included in
          K
-       Values do not match:
-         val poly_ k : 'a. 'a -> 'b -> 'a
-       is not included in
-         val poly_ k : 'a -> 'b -> 'a
-       The type "'a -> 'b -> 'a" is not compatible with the type "'c -> 'd -> 'c"
+       The value "k" does not match its expected declaration
+       The type "layout_ l. 'a ('b : l). 'a -> 'b -> 'a"
+       is not compatible with the type
+         "layout_ l l0.
+           ('c : l separable non_null) ('d : l0 separable non_null).
+             'c -> 'd -> 'c"
        The type "'c" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;
@@ -114,11 +111,12 @@ Error: Signature mismatch:
          sig val ignore : 'a -> unit val poly_ k : 'b. 'a -> 'b -> 'a end
        is not included in
          K
-       Values do not match:
-         val poly_ k : 'b. 'a -> 'b -> 'a
-       is not included in
-         val poly_ k : 'a -> 'b -> 'a
-       The type "'a -> 'b -> 'a" is not compatible with the type "'a -> 'c -> 'a"
+       The value "k" does not match its expected declaration
+       The type "layout_ l. ('a : l separable non_null) 'b. 'a -> 'b -> 'a"
+       is not compatible with the type
+         "layout_ l l0.
+           ('a : l separable non_null) ('c : l0 separable non_null).
+             'a -> 'c -> 'a"
        The type "'c" is layout polymorphic,
        but "'b" is not layout polymorphic.
 |}];;
@@ -136,11 +134,11 @@ Error: Signature mismatch:
          sig val k : 'a -> 'b -> 'a end
        is not included in
          K
-       Values do not match:
-         val k : 'a -> 'b -> 'a
-       is not included in
-         val poly_ k : 'a -> 'b -> 'a
-       The type "'a -> 'b -> 'a" is not compatible with the type "'c -> 'd -> 'c"
+       The value "k" does not match its expected declaration
+       The type "'a -> 'b -> 'a" is not compatible with the type
+         "layout_ l l0.
+           ('c : l separable non_null) ('d : l0 separable non_null).
+             'c -> 'd -> 'c"
        The type "'c" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;
@@ -183,11 +181,9 @@ Error: Signature mismatch:
          sig val ignore : 'a -> unit val poly_ k : 'a. 'a -> 'b -> 'a end
        is not included in
          K
-       Values do not match:
-         val poly_ k : 'a. 'a -> 'b -> 'a
-       is not included in
-         val poly_ k : 'b. 'a -> 'b -> 'a
-       The type "'a -> 'b -> 'a" is not compatible with the type "'c -> 'd -> 'c"
+       The value "k" does not match its expected declaration
+       The type "layout_ l. 'a ('b : l). 'a -> 'b -> 'a"
+       is not compatible with the type "layout_ l. ('c : l) 'd. 'c -> 'd -> 'c"
        The type "'c" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;
@@ -213,11 +209,9 @@ Error: Signature mismatch:
          sig val k : 'a -> 'b -> 'a end
        is not included in
          K
-       Values do not match:
-         val k : 'a -> 'b -> 'a
-       is not included in
-         val poly_ k : 'b. 'a -> 'b -> 'a
-       The type "'a -> 'b -> 'a" is not compatible with the type "'c -> 'd -> 'c"
+       The value "k" does not match its expected declaration
+       The type "'a -> 'b -> 'a" is not compatible with the type
+         "layout_ l. ('c : l) 'd. 'c -> 'd -> 'c"
        The type "'c" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;
@@ -269,13 +263,11 @@ Error: Signature mismatch:
          end
        is not included in
          Id
-       Values do not match:
-         val id :
-           ('a : '_representable_layout_4 & '_representable_layout_5 inherit).
-             'a -> 'a
-       is not included in
-         val id : layout_ l l0. ('a : l & l0). 'a -> 'a @@ stateless
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The value "id" does not match its expected declaration
+       The type
+         "('a : '_representable_layout_4 & '_representable_layout_5 inherit).
+           'a -> 'a"
+       is not compatible with the type "layout_ l l0. ('b : l & l0). 'b -> 'b"
        The type "'b" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;
@@ -326,11 +318,9 @@ Lines 1-3, characters 8-3:
 3 | end......
 Error: Signature mismatch:
        Modules do not match: sig val id : 'a -> 'a end is not included in Id
-       Values do not match:
-         val id : 'a -> 'a
-       is not included in
-         val id : layout_ l l0. ('a : l & l0). 'a -> 'a @@ stateless
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The value "id" does not match its expected declaration
+       The type "'a -> 'a" is not compatible with the type
+         "layout_ l l0. ('b : l & l0). 'b -> 'b"
        The type "'b" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;
@@ -372,11 +362,9 @@ Error: Signature mismatch:
          sig val id : layout_ l. ('a : l & value). 'a -> 'a end
        is not included in
          Id
-       Values do not match:
-         val id : layout_ l. ('a : l & value). 'a -> 'a
-       is not included in
-         val id : layout_ l. ('a : value & l). 'a -> 'a @@ stateless
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The value "id" does not match its expected declaration
+       The type "('a : value_or_null & value). 'a -> 'a"
+       is not compatible with the type "layout_ l. ('b : value & l). 'b -> 'b"
        The layout of 'b is value & value_or_null
          because of the definition at line 4, characters 15-42.
        But the layout of 'b must be a sublayout of value_or_null & value
@@ -430,14 +418,12 @@ Error: Signature mismatch:
          end
        is not included in
          Id
-       Values do not match:
-         val id :
-           ('a : '_representable_layout_7 & '_representable_layout_8 inherit).
-             'a -> 'a
-       is not included in
-         val poly_ id : #('a * int) -> #('a * int)
-       The type "'a -> 'a" is not compatible with the type
-         "#('b * int) -> #('b * int)"
+       The value "id" does not match its expected declaration
+       The type
+         "('a : '_representable_layout_7 & '_representable_layout_8 inherit).
+           'a -> 'a"
+       is not compatible with the type
+         "layout_ l. ('b : l separable non_null). #('b * int) -> #('b * int)"
        The type "#('b * int)" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;
@@ -502,11 +488,9 @@ Line 4, characters 12-63:
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match: sig val id : 'a -> 'a end is not included in Id
-       Values do not match:
-         val id : 'a -> 'a
-       is not included in
-         val poly_ id : 'a -> 'a
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The value "id" does not match its expected declaration
+       The type "'a -> 'a" is not compatible with the type
+         "layout_ l. ('b : l separable non_null). 'b -> 'b"
        The type "'b" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;

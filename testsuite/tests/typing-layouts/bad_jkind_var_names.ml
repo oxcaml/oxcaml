@@ -17,11 +17,9 @@ Error: Signature mismatch:
          sig val f : 'a -> 'a end
        is not included in
          sig val f : ('a : bits64). 'a -> 'a end
-       Values do not match:
-         val f : 'a -> 'a
-       is not included in
-         val f : ('a : bits64). 'a -> 'a
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The value "f" does not match its expected declaration
+       The type "'a -> 'a" is not compatible with the type
+         "('b : bits64). 'b -> 'b"
        The layout of 'b is bits64
          because of the definition of f at line 2, characters 2-33.
        But the layout of 'b must be a value layout
@@ -43,11 +41,9 @@ Error: Signature mismatch:
          sig val g : 'a -> 'b -> 'a end
        is not included in
          sig val g : 'a ('b : bits64). 'a -> 'b -> 'a end
-       Values do not match:
-         val g : 'a -> 'b -> 'a
-       is not included in
-         val g : 'a ('b : bits64). 'a -> 'b -> 'a
-       The type "'a -> 'b -> 'a" is not compatible with the type "'a -> 'c -> 'a"
+       The value "g" does not match its expected declaration
+       The type "'a -> 'b -> 'a" is not compatible with the type
+         "'a ('c : bits64). 'a -> 'c -> 'a"
        The layout of 'c is bits64
          because of the definition of g at line 2, characters 2-39.
        But the layout of 'c must be a value layout
