@@ -49,10 +49,14 @@ type error =
   | Exporter_link_failed of { link : string; reason : string }
       (** The symbolic link [link] of {!exporter_modules_directory} cannot be
           created. [reason] is the system's description of the error. *)
+  | Unsupported_lean_option of { option : string }
+      (** [option], an argument of [-leanopt], is not of the form
+          [-Dname=value], and [-lean-allow-unsupported-options] is not given. *)
 
 exception Error of error
 (** Raised by the functions of this module when a command that runs Lean fails,
-    or when a file that they need is missing. *)
+    when a file that they need is missing, or when an argument of [-leanopt] is
+    refused. *)
 
 val report_error : Format.formatter -> error -> unit
 (** Prints the message of an error, for the user of the compiler. The driver
@@ -66,6 +70,14 @@ val run_lean :
     module in the directories of [path]. If Lean fails, the failure is reported
     after the output of Lean. *)
 
+val lean_options : unit -> string list
+(** The arguments of [-leanopt], in the order of the command line. The function
+    fails unless each is one argument of the form [-Dname=value], with a name
+    that is not empty, or [-lean-allow-unsupported-options] is given. Any other
+    argument can change the files that Lean reads and writes, on which the
+    records of the driver rely. This function is the only reader of the
+    arguments, so that none reaches Lean unchecked. *)
+
 val elaborate :
   file:string ->
   components:string list ->
@@ -75,8 +87,9 @@ val elaborate :
   unit
 (** [elaborate ~file ~components ~path ~root olean] elaborates the module of
     [file], whose name has the components [components], with Lean, which writes
-    the [.olean] file [olean]. The arguments of [-leanopt] are passed to Lean.
-    {!Lean_frontend.check_flags} has checked them by then. *)
+    the [.olean] file [olean]. The arguments of [-leanopt] are passed to Lean,
+    and to no other run of Lean. They are those of {!lean_options}, which checks
+    them. *)
 
 val exporter_files : string list
 (** The source files of the exporter, which Lean runs: [LcnfExport.lean] and the

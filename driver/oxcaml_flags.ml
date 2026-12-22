@@ -230,7 +230,11 @@ module Lean = struct
   let stub_missing_externs = ref false (* -[no-]lean-stub-missing-externs *)
   let task_fibers = ref Default (* -[no-]lean-task-fibers *)
   let executable = ref "lean" (* -lean *)
-  let options = ref [] (* -leanopt, last first *)
+
+  (* -leanopt, last first. Read them with [Lean_command.lean_options], which
+     checks them. *)
+  let options = ref []
+
   let default_dir = "_lean"
   let dir = ref None (* -lean-dir *)
   let root = ref None (* -lean-root *)

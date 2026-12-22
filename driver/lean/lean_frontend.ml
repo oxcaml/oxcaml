@@ -100,7 +100,6 @@ type error =
   | Modules_with_from_export
   | Module_without_library
   | Task_fibers_without_link
-  | Unsupported_lean_option of { option : string }
 
 exception Error of error
 
@@ -1100,15 +1099,6 @@ let print_dependencies files =
     files;
   Lean_command.print_imports files
 
-(* Whether [option] is one argument of the form -Dname=value, with a name that
-   is not empty. *)
-let sets_lean_option option =
-  String.starts_with ~prefix:"-D" option
-  &&
-  match String.index_from_opt option 2 '=' with
-  | Some equals -> equals > 2
-  | None -> false
-
 let check_flags ~inputs =
   let given flag = function Some (_ : string) -> [ flag ] | None -> [] in
   let fail_with_others flag ~why others =
@@ -1172,18 +1162,13 @@ let check_flags ~inputs =
     !Oxcaml_flags.Lean.module_system
     && Option.is_none !Oxcaml_flags.Lean.library
   then raise (Error Module_without_library);
-  (* The options of -leanopt are passed to Lean only when it elaborates a
+  (* The arguments of -leanopt are passed to Lean only when it elaborates a
      .lean file of the command. A command without such a file is therefore
-     not rejected for them. *)
-  if
-    (not !Oxcaml_flags.Lean.allow_unsupported_options)
-    && List.exists (fun input -> Filename.check_suffix input ".lean") inputs
-  then
-    List.iter
-      (fun option ->
-        if not (sets_lean_option option) then
-          raise (Error (Unsupported_lean_option { option })))
-      (List.rev !Oxcaml_flags.Lean.options);
+     not rejected for them. [Lean_command.elaborate] makes the same check
+     when it passes them. This one rejects the command before any file is
+     compiled. *)
+  if List.exists (fun input -> Filename.check_suffix input ".lean") inputs then
+    ignore (Lean_command.lean_options () : string list);
   (* Whether the command links a program, as the driver decides once it has
      compiled the files. *)
   let linking =
@@ -1455,15 +1440,6 @@ let report_error_doc ppf = function
       Format_doc.fprintf ppf
         "-lean-task-fibers and -no-lean-task-fibers only apply when a program \
          is linked"
-  | Unsupported_lean_option { option } ->
-      Format_doc.fprintf ppf
-        "-leanopt %s: -leanopt accepts only an argument of the form \
-         -Dname=value, which sets an option of Lean. \
-         -lean-allow-unsupported-options passes every argument to Lean. The \
-         driver can then no longer tell which compilation of a module a unit \
-         contains, and a program can have the code of two compilations of one \
-         module."
-        option
 
 let () =
   Location.register_error_of_exn (function

@@ -188,10 +188,6 @@ type error =
   | Task_fibers_without_link
       (** [-lean-task-fibers] or [-no-lean-task-fibers] is given to a command
           that does not link a program. *)
-  | Unsupported_lean_option of { option : string }
-      (** A [.lean] file is given, [option], an argument of [-leanopt], is not
-          of the form [-Dname=value], and [-lean-allow-unsupported-options] is
-          not given. *)
 
 exception Error of error
 (** Raised by the functions of this module, except {!compilers} and
@@ -365,11 +361,11 @@ val check_flags : inputs:string list -> unit
 (** Fails if incompatible Lean options are given, if [-lean-make-library] or
     [-lean-export-library] is given and [inputs] is not empty, or if an option
     that only applies to linking is given to a command that does not link a
-    program. It also fails if [inputs] has a [.lean] file and an argument of
-    [-leanopt] is not of the form [-Dname=value], unless
-    [-lean-allow-unsupported-options] is given. The arguments of [-leanopt] are
-    passed to Lean only for such a file, so a command without one is not
-    rejected for them. This is called before any file is compiled. *)
+    program. It also fails, with the error of {!Lean_command.lean_options}, if
+    [inputs] has a [.lean] file and that function refuses an argument of
+    [-leanopt]. The arguments of [-leanopt] are passed to Lean only for such a
+    file, so a command without one is not rejected for them. This is called
+    before any file is compiled. *)
 
 val start :
   realpath:(string -> string option) ->

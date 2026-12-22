@@ -37,6 +37,7 @@ type error =
   | Exporter_not_found of { files : string list; candidates : string list }
   | Missing_output of { file : string; what : string }
   | Exporter_link_failed of { link : string; reason : string }
+  | Unsupported_lean_option of { option : string }
 
 exception Error of error
 
@@ -179,12 +180,32 @@ let elaborating ~file components =
   Printf.sprintf "%s: Lean's elaboration of the module %s" file
     (String.concat "." components)
 
+(* Whether [option] is one argument of the form -Dname=value, with a name that
+   is not empty. *)
+let sets_lean_option option =
+  String.starts_with ~prefix:"-D" option
+  &&
+  match String.index_from_opt option 2 '=' with
+  | Some equals -> equals > 2
+  | None -> false
+
+(* No other code reads [Oxcaml_flags.Lean.options], so no argument reaches
+   Lean without this check. *)
+let lean_options () =
+  let options = List.rev !Oxcaml_flags.Lean.options in
+  if not !Oxcaml_flags.Lean.allow_unsupported_options then
+    List.iter
+      (fun option ->
+        if not (sets_lean_option option) then
+          raise (Error (Unsupported_lean_option { option })))
+      options;
+  options
+
 let elaborate ~file ~components ~path ~root olean =
   run_lean
     ~what:(elaborating ~file components)
     ~path
-    (List.rev !Oxcaml_flags.Lean.options
-    @ [ "--root=" ^ root; "-o"; olean; file ])
+    (lean_options () @ [ "--root=" ^ root; "-o"; olean; file ])
 
 let run_exporter ~what ~path ~export arguments =
   let allow_casts =
@@ -251,6 +272,15 @@ let report_error_doc ppf = function
          exporter are. The driver then creates links to the compiled modules \
          of the exporter in the Lean library, so that Lean finds these first."
         link reason
+  | Unsupported_lean_option { option } ->
+      Format_doc.fprintf ppf
+        "-leanopt %s: -leanopt accepts only an argument of the form \
+         -Dname=value, which sets an option of Lean. \
+         -lean-allow-unsupported-options passes every argument to Lean. The \
+         driver can then no longer tell which compilation of a module a unit \
+         contains, and a program can have the code of two compilations of one \
+         module."
+        option
 
 let () =
   Location.register_error_of_exn (function
