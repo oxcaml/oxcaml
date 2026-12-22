@@ -6,8 +6,11 @@ In the first case A is compiled again after Lean has read it for B and
 before the exporter reads it. In the second case, two commands compile A to
 one prefix, and the second runs between the export and the compilation of
 the first. A file of a module that the command does not need is never an
-error.
+error. Where the names of files ignore case, as on macOS, the first message
+names the file A.lean-deps. The exporter looks for lean beside interleave and
+then on the path.
 
+  $ case ${LEAN:-lean} in */*) PATH=$(dirname "$LEAN"):$PATH ;; esac
   $ rm -rf race
   $ mkdir -p race/src1 race/src2 race/out
   $ for i in 1 2; do
@@ -46,8 +49,8 @@ error.
   $ (cd race && ocamlopt_lean -O3 -lean-library ../small_library \
   >   -lean ./interleave -I out -c B.lean) > import.log 2>&1
   [2]
-  $ grep -o -F 'out/a.lean-deps changed while the command ran' import.log
-  out/a.lean-deps changed while the command ran
+  $ grep -c 'out/[aA]\.lean-deps changed while the command ran' import.log
+  1
   $ export BARRIER=--only
   $ (cd race && ocamlopt_lean -O3 -lean-library ../small_library \
   >   -lean ./interleave -o out/a.cmx -c src1/A.lean) > prefix.log 2>&1
