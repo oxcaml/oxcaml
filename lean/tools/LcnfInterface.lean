@@ -987,7 +987,17 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr)
     return .result (← arg 2) (← arg 0)
   | ``ST.Out, 2 =>
     unless ← ofToken args[0]! do return ← lost
-    arg 1
+    -- A value that is a type or a family is erased at run time, but an
+    -- action that returns one is not: `BaseIO Prop` can have effects. With
+    -- the result `Ty.erased`, `toTy` would take the action for a family
+    -- and erase it. OxCaml code would then receive the action as a
+    -- `Lean_value.erased`, and could pass it where Lean code applies a
+    -- family, which would run the action. The result is therefore a
+    -- `Lean_value.t`. It is erased at run time, so its type variables are
+    -- not lost (see `lose`).
+    match ← arg 1 with
+    | .erased => return .obj
+    | value => return value
   | _, _ =>
   if isRuntimeBuiltinType c then return ← lost
   let some (.inductInfo info) := (← getEnv).find? c | return ← lost
