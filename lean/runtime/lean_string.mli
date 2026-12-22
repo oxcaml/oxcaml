@@ -39,6 +39,7 @@
     read as ['A']. The functions that compare, hash or copy the bytes of a
     string use the bytes as they are. *)
 
+(** A Lean [Nat]: see [Lean_nat.nat]. *)
 type nat := Lean_nat.nat
 
 (** A Lean [String.Slice]. *)

@@ -32,6 +32,7 @@
     module is included in [Lean_runtime], which describes how its functions are
     called. *)
 
+(** A Lean [Int]: see [Lean_nat.lean_int]. *)
 type lean_int := Lean_nat.lean_int
 
 (** The sum of two [Float]s: [Float.add]. *)

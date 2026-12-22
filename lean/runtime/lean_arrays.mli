@@ -32,6 +32,7 @@
     network addresses of [Std.Net], which are arrays. This module is included in
     [Lean_runtime], which describes how its functions are called. *)
 
+(** A Lean [Nat]: see [Lean_nat.nat]. *)
 type nat := Lean_nat.nat
 
 (** A Lean [Array] of elements of the given type: a [Lean_array.t], whose type

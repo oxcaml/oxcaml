@@ -137,6 +137,7 @@ module Array : sig
   val to_list : 'a t -> 'a list
 end
 
+(** Immutable arrays of bytes. *)
 module Byte_array : sig
   (** A Lean [ByteArray] (see [Lean_sarray]). *)
   type t
@@ -154,6 +155,7 @@ module Byte_array : sig
   val of_bytes : bytes -> t
 end
 
+(** Immutable arrays of floats. *)
 module Float_array : sig
   (** A Lean [FloatArray] (see [Lean_sarray]). *)
   type t
@@ -178,11 +180,15 @@ module Real_world : sig
   type t
 end
 
+(** Thunks. This module has no function on them: OxCaml code passes them to Lean
+    code. *)
 module Thunk : sig
   (** A Lean [Thunk] whose value is of type ['a]. *)
   type 'a t
 end
 
+(** Tasks. This module has no function on them: OxCaml code passes them to Lean
+    code. *)
 module Task : sig
   (** A Lean [Task] whose result is of type ['a]. *)
   type 'a t

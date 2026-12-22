@@ -35,6 +35,7 @@
     number is the same in every domain. *)
 val id : Obj.t -> int
 
+(** For the tests of this module. *)
 module For_testing : sig
   (** Runs the function in a mode in which requests never bring the index of
       addresses up to date. A request that finds the index out of date searches

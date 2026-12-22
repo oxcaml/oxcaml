@@ -62,62 +62,99 @@ external box_float32 : float32_u -> float32 = "%box_float32"
 (** A boxed [float32] as a [float32_u]. *)
 external unbox_float32 : float32 -> float32_u = "%unbox_float32"
 
-(** A Lean value of type ['a] as a [Lean_value.t]. *)
+(** A [Lean_value.t] as a Lean value of type ['a]. *)
 val of_value : Lean_value.t -> 'a
 
-(** A [Lean_value.t] as a Lean value of type ['a]. *)
+(** A Lean value of type ['a] as a [Lean_value.t]. *)
 val to_value : 'a -> Lean_value.t
 
 (** Arithmetic on untagged integers. The divisions do not check for a zero
     divisor. *)
 module Int_u : sig
+  (** The sum of two untagged integers. It wraps around as [+] on [int] does. *)
   external add : int# -> int# -> int# = "%int#_add"
 
+  (** The difference of two untagged integers. It wraps around as [-] on [int]
+      does. *)
   external sub : int# -> int# -> int# = "%int#_sub"
 
+  (** The product of two untagged integers. It wraps around as [*] on [int]
+      does. *)
   external mul : int# -> int# -> int# = "%int#_mul"
 
+  (** The quotient of two untagged integers, rounded towards zero. The divisor
+      must not be zero. This is not checked. *)
   external unsafe_div : int# -> int# -> int# = "%int#_unsafe_div"
 
+  (** The remainder of the division of [unsafe_div], which has the sign of the
+      dividend. The divisor must not be zero. This is not checked. *)
   external unsafe_rem : int# -> int# -> int# = "%int#_unsafe_mod"
 
+  (** The bitwise and of two untagged integers. *)
   external logand : int# -> int# -> int# = "%int#_and"
 
+  (** The bitwise or of two untagged integers. *)
   external logor : int# -> int# -> int# = "%int#_or"
 
+  (** The bitwise exclusive or of two untagged integers. *)
   external logxor : int# -> int# -> int# = "%int#_xor"
 
+  (** An untagged integer shifted left by a number of bits, as [lsl] on [int]
+      does. The result is unspecified if the number of bits is negative or is at
+      least [Sys.int_size]. *)
   external shift_left : int# -> int -> int# = "%int#_lsl"
 
+  (** An untagged integer shifted right by a number of bits, as [asr] on [int]
+      does: the vacated bits are copies of the sign bit. The result is
+      unspecified if the number of bits is negative or is at least
+      [Sys.int_size]. *)
   external shift_right : int# -> int -> int# = "%int#_asr"
 
+  (** An untagged integer shifted right by a number of bits, as [lsr] on [int]
+      does: the vacated bits are zeros. The result is unspecified if the number
+      of bits is negative or is at least [Sys.int_size]. *)
   external shift_right_logical : int# -> int -> int# = "%int#_lsr"
 
+  (** Whether two untagged integers are equal. *)
   external equal : int# -> int# -> bool = "%int#_equal"
 
+  (** Whether one untagged integer is less than another, as signed integers. *)
   external lt : int# -> int# -> bool = "%int#_lessthan"
 
+  (** Whether one untagged integer is at most another, as signed integers. *)
   external le : int# -> int# -> bool = "%int#_lessequal"
 end
 
 (** Arithmetic on unboxed 64-bit integers. The divisions do not check for a zero
     divisor. *)
 module Int64_u : sig
+  (** Whether two integers are equal. *)
   external equal : int64_u -> int64_u -> bool = "%int64#_equal"
 
+  (** The quotient of two integers, as signed integers, rounded towards zero.
+      The quotient of [Int64.min_int] and -1 is [Int64.min_int]. The divisor
+      must not be zero. This is not checked. *)
   external unsafe_div : int64_u -> int64_u -> int64_u = "%int64#_unsafe_div"
 
+  (** The remainder of the division of [unsafe_div], which has the sign of the
+      dividend. The divisor must not be zero. This is not checked. *)
   external unsafe_rem : int64_u -> int64_u -> int64_u = "%int64#_unsafe_mod"
 
+  (** The quotient of two integers, as unsigned integers, rounded down. The
+      divisor must not be zero. This is not checked. *)
   external unsafe_unsigned_div : int64_u -> int64_u -> int64_u
     = "%int64#_unsafe_unsigned_div"
 
+  (** The remainder of the division of [unsafe_unsigned_div]. The divisor must
+      not be zero. This is not checked. *)
   external unsafe_unsigned_rem : int64_u -> int64_u -> int64_u
     = "%int64#_unsafe_unsigned_mod"
 
+  (** Whether one integer is less than another, as unsigned integers. *)
   external unsigned_lt : int64_u -> int64_u -> bool
     = "%int64#_unsigned_lessthan"
 
+  (** Whether one integer is at most another, as unsigned integers. *)
   external unsigned_le : int64_u -> int64_u -> bool
     = "%int64#_unsigned_lessequal"
 end
@@ -125,23 +162,35 @@ end
 (** Arithmetic on unboxed native integers. The divisions do not check for a zero
     divisor. *)
 module Nativeint_u : sig
+  (** Whether two integers are equal. *)
   external equal : nativeint_u -> nativeint_u -> bool = "%nativeint#_equal"
 
+  (** The quotient of two integers, as signed integers, rounded towards zero.
+      The quotient of [Nativeint.min_int] and -1 is [Nativeint.min_int]. The
+      divisor must not be zero. This is not checked. *)
   external unsafe_div : nativeint_u -> nativeint_u -> nativeint_u
     = "%nativeint#_unsafe_div"
 
+  (** The remainder of the division of [unsafe_div], which has the sign of the
+      dividend. The divisor must not be zero. This is not checked. *)
   external unsafe_rem : nativeint_u -> nativeint_u -> nativeint_u
     = "%nativeint#_unsafe_mod"
 
+  (** The quotient of two integers, as unsigned integers, rounded down. The
+      divisor must not be zero. This is not checked. *)
   external unsafe_unsigned_div : nativeint_u -> nativeint_u -> nativeint_u
     = "%nativeint#_unsafe_unsigned_div"
 
+  (** The remainder of the division of [unsafe_unsigned_div]. The divisor must
+      not be zero. This is not checked. *)
   external unsafe_unsigned_rem : nativeint_u -> nativeint_u -> nativeint_u
     = "%nativeint#_unsafe_unsigned_mod"
 
+  (** Whether one integer is less than another, as unsigned integers. *)
   external unsigned_lt : nativeint_u -> nativeint_u -> bool
     = "%nativeint#_unsigned_lessthan"
 
+  (** Whether one integer is at most another, as unsigned integers. *)
   external unsigned_le : nativeint_u -> nativeint_u -> bool
     = "%nativeint#_unsigned_lessequal"
 end
@@ -191,47 +240,66 @@ val sign_extend16_u : int# -> int#
 (** As [sign_extend32], untagged. *)
 val sign_extend32_u : int# -> int#
 
+(** An [int] as an [int64_u]. *)
 val int64_u_of_int : int -> int64_u
 
+(** An [int] as a [nativeint_u]. *)
 val nativeint_u_of_int : int -> nativeint_u
 
 (** A [USize] as an index, where any value above [max_int] is out of bounds. *)
 val usize_to_int : nativeint_u -> int
 
+(** A [float] rounded to a boxed [float32]. *)
 external float32_of_float : float -> float32 = "%float32offloat"
 
+(** A boxed [float32] as a [float], which is exact. *)
 external float_of_float32 : float32 -> float = "%floatoffloat32"
 
+(** An [int] rounded to a boxed [float32]. *)
 external float32_of_int : int -> float32 = "%float32ofint"
 
+(** A signed [int64] rounded to a boxed [float32]. *)
 external float32_of_int64_boxed : int64 -> float32
   = "caml_float32_of_int64_bytecode" "caml_float32_of_int64"
 [@@unboxed] [@@noalloc]
 
+(** The [float32] whose IEEE 754 representation is the bits of an [int32]. *)
 external float32_of_bits : int32 -> float32
   = "caml_float32_of_bits_bytecode" "caml_float32_of_bits"
 [@@unboxed] [@@noalloc]
 
+(** The bits of the IEEE 754 representation of a [float32]. *)
 external float32_to_bits : float32 -> int32
   = "caml_float32_to_bits_bytecode" "caml_float32_to_bits"
 [@@unboxed] [@@noalloc]
 
+(** The sum of two [float32]s. *)
 external f32_add : float32 -> float32 -> float32 = "%addfloat32"
 
+(** The difference of two [float32]s. *)
 external f32_sub : float32 -> float32 -> float32 = "%subfloat32"
 
+(** The product of two [float32]s. *)
 external f32_mul : float32 -> float32 -> float32 = "%mulfloat32"
 
+(** The quotient of two [float32]s. *)
 external f32_div : float32 -> float32 -> float32 = "%divfloat32"
 
+(** The negation of a [float32]. *)
 external f32_neg : float32 -> float32 = "%negfloat32"
 
+(** The absolute value of a [float32]. *)
 external f32_abs : float32 -> float32 = "%absfloat32"
 
+(** Whether two [float32]s are equal, where a NaN is equal to nothing. *)
 external f32_eq : float32 -> float32 -> bool = "%eqfloat32"
 
+(** Whether one [float32] is less than another. A NaN is less than nothing, and
+    nothing is less than a NaN. *)
 external f32_lt : float32 -> float32 -> bool = "%ltfloat32"
 
+(** Whether one [float32] is at most another. A NaN is at most nothing, and
+    nothing is at most a NaN. *)
 external f32_le : float32 -> float32 -> bool = "%lefloat32"
 
 (** A [Float32] as a [float], which is exact. *)
@@ -240,10 +308,13 @@ val f32 : float32_u -> float
 (** A [float] rounded to a [Float32]. *)
 val uf32 : float -> float32_u
 
+(** An [int] rounded to a [Float]. *)
 val float_of_int_u : int -> float#
 
+(** An [int] rounded to a [Float32]. *)
 val float32_of_int_u : int -> float32_u
 
+(** A signed [int64] rounded to a [Float32]. *)
 val float32_of_int64 : int64 -> float32_u
 
 (** A [UInt64], given as its bits, as a [float]. *)

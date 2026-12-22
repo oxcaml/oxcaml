@@ -39,6 +39,7 @@ type ('buffer, 'element) t
 (** The number of elements. *)
 val size : (_, _) t -> int @@ portable
 
+(** The operations on the scalar arrays of one type of element. *)
 module type S = sig
   @@ portable
 
@@ -111,6 +112,8 @@ module type S = sig
   val compare_leaves : t -> t -> (buffer -> buffer -> len:int -> int) -> int
 end
 
+(** Lean's [ByteArray]. A leaf holds at most 256 bytes. *)
 module Byte_array : S with type buffer = bytes and type element = char
 
+(** Lean's [FloatArray]. A leaf holds at most 32 floats, which are unboxed. *)
 module Float_array : S with type buffer = floatarray and type element = float

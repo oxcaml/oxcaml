@@ -32,6 +32,9 @@
 (** The functions of [Lean_nat] that Lean code calls. [Lean_nat] and
     [Lean_runtime] include this signature. *)
 
+(** The functions on [Nat] and [Int] that Lean code calls, which include the
+    conversions between these numbers and Lean's integers of a fixed size.
+    [Lean_runtime] describes how they are called. *)
 module type S = sig
   (** A Lean [Nat]: see [Lean_nat.nat]. *)
   type nat

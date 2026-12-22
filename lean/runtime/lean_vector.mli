@@ -91,6 +91,7 @@ module type Leaf = sig
   val blit : t -> int -> t -> int -> int -> unit
 end
 
+(** The operations on the arrays whose leaves are of one type. *)
 module type S = sig
   @@ portable
 
@@ -170,4 +171,5 @@ module type S = sig
   val compare_leaves : t -> t -> (leaf -> leaf -> len:int -> int) -> int
 end
 
+(** The operations on the arrays whose leaves are those of [L]. *)
 module Make (L : Leaf) : S with type leaf = L.t and type element = L.element
