@@ -51,6 +51,16 @@ program that it uses, is one of these:
   accepted: Lean elaborates the body of a recursive function with the
   functions of its group as variables, so the body is well typed for any
   functions of those types.
+- A declaration named `f._unsafe_rec` that Lean did not make. Lean's
+  compiler compiles `f` from a constant of that name if one exists, and
+  compiles a reference to that name as a reference to `f`. It does not
+  check that Lean made the constant, and a program can declare the name
+  with `def`. A theorem about `f`, or about that definition, can then be
+  false of the code that runs. The name is therefore reserved for the
+  definition that Lean makes, which is recognised by its safety, `partial`.
+  Lean's elaborator assigns that safety only where it elaborates a
+  recursive function, to a definition with that name and the body of the
+  function.
 - A declaration with a definition and the attribute `[init f]`. The program
   computes the constant with `f` when it starts, so a theorem about the
   definition can be false of the program.
@@ -100,6 +110,12 @@ namespace LcnfExport
 recursive function (`f._unsafe_rec`): its safety is `partial`. -/
 def isPartialConst (env : Environment) (n : Name) : Bool :=
   (env.find? n).any (·.isPartial)
+
+/-- For a declaration named `f._unsafe_rec` that is not the definition that
+Lean makes under that name for the code of a recursive function `f`,
+returns `f`. The name is reserved for that definition. -/
+def reservedFor? (info : ConstantInfo) : Option Name :=
+  if info.isPartial then none else Compiler.isUnsafeRecName? info.name
 
 /-- The two constants of a statement of the form that the attribute
 `csimp` accepts: `@f = @g`, with the same universe parameters on both
@@ -223,6 +239,10 @@ inductive Unproved where
   /-- The declaration `user` has a definition, and the program computes it
   with the action `action`. -/
   | initialised (user action : Name)
+  /-- The declaration `c` has the name that is reserved for the definition
+  that Lean makes for the code of a recursive function `f`, and is not that
+  definition. -/
+  | reserved (c f : Name)
 
 /-- The message for the reason for which the declaration `root`, or a
 declaration on which it depends, is rejected. `subject` is the phrase that
@@ -268,6 +288,18 @@ def Unproved.inWords (root : Name) (subject : String) :
       have the value of its definition, and a theorem about the \
       definition can be false of the program. Declare the constant with \
       `initialize`, or as an opaque constant."
+  | .reserved c f =>
+    let through :=
+      if c == root then m!"{subject} has"
+      else m!"{subject} depends on {.ofConstName c}, which has"
+    m!"{through} a reserved name. Lean reserves the name \
+      {.ofConstName c} for the definition from which it compiles a \
+      recursive function {.ofConstName f}. Lean's compiler compiles \
+      {.ofConstName f} from any constant with that name, and compiles a \
+      reference to the name as a reference to {.ofConstName f}. The code \
+      that runs can therefore differ from the definition, and a theorem \
+      about the definition can be false of the program. Rename \
+      {.ofConstName c}."
 
 /-- Examines the declaration `n`, to which the declaration `user` refers,
 in the search from `root`. Returns the reason for which `n` is rejected, if
@@ -284,6 +316,8 @@ def examine (library : Name → IO Bool) (root n user : Name) :
     return (some (if n == root then .isAxiom else .usesAxiom user n), #[])
   let replaced := csimpReplacement env n
   if ← ofLibrary library n then return (none, replaced)
+  if let some f := reservedFor? info then
+    return (some (.reserved n f), #[])
   let referred := references info
   let used := replaced ++ replacements env n ++ referred
   for c in referred do
@@ -321,9 +355,11 @@ being checked. A theorem has no code. Neither has a safe definition of a
 proposition, such as the definition that Lean makes for a theorem proved by
 recursion. Each is examined where a declaration refers to it. A
 declaration whose statement has the form of a csimp theorem is a start
-(see `csimpSides?`). -/
+(see `csimpSides?`). A declaration of any kind with a reserved name is a
+start too (see `reservedFor?`). -/
 def isStart (info : ConstantInfo) : MetaM Bool := do
-  if (csimpSides? info.type).isSome then return true
+  if (csimpSides? info.type).isSome || (reservedFor? info).isSome then
+    return true
   match info with
   | .thmInfo _ | .axiomInfo _ => return false
   | .defnInfo _ | .opaqueInfo _ =>
@@ -380,9 +416,13 @@ def checkModuleProofs (modName : Name) (modIdx : ModuleIdx) :
         else throw e
     if let some unproved := unproved? then proofError modName root unproved
   let search : StateRefT ProofSearch CoreM Unit := do
+    -- A declaration with a reserved name comes first, so that the message
+    -- is at that declaration and not at one that uses it.
+    let (reserved, others) := starts.partition fun n =>
+      (env.find? n).any (reservedFor? · |>.isSome)
     -- A declaration comes before those that Lean derives from it, so that
     -- the message names it.
-    for root in starts.qsort Name.lt do examine root
+    for root in reserved ++ others.qsort Name.lt do examine root
     -- The theorems of the form of a csimp theorem of the modules of the
     -- program that this one imports. Most modules import no other module
     -- of the program, and the imports are then not computed.

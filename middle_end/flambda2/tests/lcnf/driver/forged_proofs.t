@@ -230,6 +230,68 @@ an unsafe declaration.
   refers to stream._unsafe_rec, which Lean made
   Refer to stream itself.
 
+Lean's compiler takes the code of a function f from a constant
+f._unsafe_rec whenever one exists, and compiles a reference to that name as
+a reference to f. It does not test that Lean made the constant, and a
+program can declare the name with def. The name is therefore reserved: a
+declaration of the program that has it, and that Lean did not make, is
+rejected. In the first program the theorem is about the definition of
+three, which is 3, and the code of three is the body of three._unsafe_rec,
+which is 5. In the second the theorem and the function name
+three._unsafe_rec, which is 3, and the code calls three, which is 5. The
+attribute stops Lean compiling three._unsafe_rec under the name three.
+Neither program has sorry, an axiom, a partial function or an unsafe
+declaration.
+
+  $ check 'three._unsafe_rec: the declaration has a reserved name.' <<END
+  > @[macro_inline] def three._unsafe_rec (n : Nat) : Nat := 5 + n * 0; \
+  > def three (n : Nat) : Nat := 3 + n * 0; \
+  > theorem three3 (n : Nat) : three n = 3 := by simp [three]; \
+  > def g (n : Nat) (x : Shapes) : Paints := \
+  > match Nat.decEq (three n) 3 with | isTrue _ => .cons .red .nil \
+  > | isFalse h => first (absurd (three3 n) h) (x, 0)
+  > def three (n : Nat) : Nat := 5 + n * 0; \
+  > @[macro_inline] def three._unsafe_rec (n : Nat) : Nat := 3 + n * 0; \
+  > theorem three3 (n : Nat) : three._unsafe_rec n = 3 := by \
+  > simp [three._unsafe_rec]; \
+  > def g (n : Nat) (x : Shapes) : Paints := \
+  > match Nat.decEq (three._unsafe_rec n) 3 with \
+  > | isTrue _ => .cons .red .nil \
+  > | isFalse h => first (absurd (three3 n) h) (x, 0)
+  > END
+  exit 2
+  three._unsafe_rec: the declaration has a reserved name.
+  exit 2
+  three._unsafe_rec: the declaration has a reserved name.
+  $ nameform=$module
+  $ grep -o -F 'Rename three._unsafe_rec.' proofform$nameform.log
+  Rename three._unsafe_rec.
+
+The declaration is rejected too where the search reaches it in another
+module of the program. Here the first module declares the name and is
+compiled with -lean-allow-unsafe-casts. Lean compiles the function three of
+the second module from it.
+
+  $ cat > Proofname.lean <<'END'
+  > @[macro_inline] def three._unsafe_rec (n : Nat) : Nat := 5 + n * 0
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c -lean-allow-unsafe-casts Proofname.lean \
+  >   > proofname.log 2>&1
+  $ { echo 'import Proofname'; cat proofprelude -; } > Proofnameuse.lean \
+  >   <<'END'
+  > def three (n : Nat) : Nat := 3 + n * 0
+  > theorem three3 (n : Nat) : three n = 3 := by simp [three]
+  > def g (n : Nat) (x : Shapes) : Paints :=
+  >   match Nat.decEq (three n) 3 with
+  >   | isTrue _ => .cons .red .nil
+  >   | isFalse h => first (absurd (three3 n) h) (x, 0)
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Proofnameuse.lean > proofnameuse.log 2>&1
+  [2]
+  $ grep -o -F 'depends on three._unsafe_rec, which has a reserved name.' \
+  >   proofnameuse.log
+  depends on three._unsafe_rec, which has a reserved name.
+
 A module that is compiled with -lean-allow-unsafe-casts is not checked. A
 module that uses it is: the search examines the declarations of the first
 module that the second uses, and the declarations from which Lean compiles
@@ -341,8 +403,8 @@ rule.
 
   $ ocamlopt_lean -O3 -I _lean -c -lean-allow-unsafe-casts Proofform1.lean \
   >   Proofform3.lean Proofform14.lean Proofform$initform.lean \
-  >   Proofpartial.lean Proofconverted.lean Proofcsimplocal.lean \
-  >   > allowed.log 2>&1
+  >   Proofform$nameform.lean Proofpartial.lean Proofconverted.lean \
+  >   Proofcsimplocal.lean > allowed.log 2>&1
 
 The same programs with genuine proofs are accepted, and print what the
 program that Lean builds prints. The hypotheses are proofs by rfl, by a
