@@ -591,9 +591,11 @@ looks for lean on the path.
   $ grep -c 'decl "configs" root' Proofslake.lcnf
   1
 
-bv_decide declares an axiom for a proof that it makes by running compiled
-code, as native_decide does, and needs no option. The message names the
-tactic.
+bv_decide proves some goals by simplification alone. For any other goal it
+calls a SAT solver, checks the answer by running compiled code, and
+declares an axiom for that check, as native_decide does. It needs no
+option. A proof with such an axiom is rejected, and the message names the
+tactic. A proof without one is accepted.
 
   $ cat > Proofsbv.lean <<'END'
   > import Std.Tactic.BVDecide
@@ -610,3 +612,15 @@ tactic.
   [1]
   $ grep -o 'which `[a-z_]*` declares for a proof that it makes' proofsbv.log
   which `bv_decide` declares for a proof that it makes
+  $ cat > Proofsbvsimp.lean <<'END'
+  > import Std.Tactic.BVDecide
+  > theorem clear (x : BitVec 8) : x &&& 0 = 0 := by bv_decide
+  > def cleared (x : BitVec 8) : { y : BitVec 8 // y &&& 0 = 0 } :=
+  >   ⟨x, clear x⟩
+  > END
+  $ LEAN_PATH=_lean "${LEAN:-lean}" -o Proofsbvsimp.olean Proofsbvsimp.lean
+  $ LEAN_PATH=_lean:. "${LEAN:-lean}" --run \
+  >   ../../../../../lean/tools/LcnfExport.lean Proofsbvsimp \
+  >   Proofsbvsimp.lcnf
+  $ grep -c 'decl "cleared" root' Proofsbvsimp.lcnf
+  1
