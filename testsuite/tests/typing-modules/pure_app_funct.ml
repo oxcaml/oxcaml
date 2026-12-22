@@ -333,3 +333,40 @@ Warning 32 [unused-value-declaration]: unused value "r".
 
 module F : functor (X : S) -> sig val y : int end
 |}]
+
+(* Arithmetic and other stateless stdlib functions are allowed *)
+module F (X : sig val n : int val x : float val s : string end) = struct
+  let a = X.n + 1
+  let b = (X.n * 2) mod 7 lsl 1 land 0xff
+  let c = max a b - abs (min X.n 0)
+  let d = float_of_int X.n *. X.x +. 1.
+  let e = X.s ^ string_of_int a
+  let f = X.n = 3 && not (X.n < 0) || X.n >= 10
+  let g = fst (a, b) + snd (c, a) + succ (pred X.n)
+end
+[%%expect{|
+module F :
+  functor (X : sig val n : int val x : float val s : string end) ->
+    sig
+      val a : int @@ immutable uncontended
+      val b : int @@ immutable uncontended
+      val c : int @@ immutable uncontended
+      val d : float @@ immutable uncontended
+      val e : string @@ immutable uncontended
+      val f : bool @@ immutable uncontended
+      val g : int @@ immutable uncontended
+    end
+|}]
+
+module F (X : sig val n : int end) = struct
+  let bad = X.n + Random.int 10
+end
+[%%expect{|
+Line 2, characters 12-31:
+2 |   let bad = X.n + Random.int 10
+                ^^^^^^^^^^^^^^^^^^^
+Warning 223 [impure-applicative-functor-body]: This expression is neither a pure value nor stateless.
+  The bodies of applicative functors must be pure (-pure-app-funct).
+
+module F : functor (X : sig val n : int end) -> sig val bad : int end
+|}]
