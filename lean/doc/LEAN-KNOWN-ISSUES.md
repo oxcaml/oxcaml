@@ -332,8 +332,9 @@ is `lean/tools/LcnfExport`.
   external function, and the link fails with an undefined reference to
   `c`.
 - **`compiler.postponeCompile` true at the end of a file with `module`.**
-  Lean writes no `.ir` data, and the compilation fails with
-  `Jump to join point N, which is not bound here`.
+  Lean writes no `.ir` data for the module. The file is rejected, although
+  Lean compiles it. The message names the files that Lean did not write,
+  and the option.
 
 ### Reader and translator
 
@@ -401,10 +402,6 @@ is `lean/tools/LcnfExport`.
     empty record of the unit `Details`. A module `Details` compiled
     afterwards writes that record, an importer of `details` is checked
     against it, and a program can contain code of two compilations.
-  - The record of a unit lists the files that Lean can write beside the
-    `.olean` file, such as `.ir`. A file that is compiled again without
-    its `module` line leaves the earlier ones, and the compilation of an
-    importer fails if they are removed later.
 - **A link compares the compilations of the loose `.cmx` files compiled
   from Lean, and of no other unit** (see "What is not checked" in
   `LEAN-USER-GUIDE.md`).

@@ -59,3 +59,38 @@ the check starts as a copy of lean_seed.
   [2]
   $ grep -o 'the file does not start with module' ../plain.log
   the file does not start with module
+
+Lean writes only two of the four files for a file under module in which
+the option compiler.postponeCompile is true at the end. The file is
+rejected with and without -lean-module. The message names the files and
+does not name -lean-module, and the files that Lean wrote for the module
+are removed.
+
+  $ printf '%s\n' module prelude 'public import Init.Data.Repr' \
+  >   'public def postponed (n : Nat) : Nat := n' \
+  >   'set_option compiler.postponeCompile true' > Postponed.lean
+  $ for option in -lean-module -g; do
+  >   ocamlopt_lean -O3 -lean-library ../small_library $option \
+  >     -c Postponed.lean > ../postponed.log 2>&1
+  >   echo "status $?"
+  >   grep -o 'Lean wrote [^ ]* [^ ]* but not' ../postponed.log
+  >   grep -o 'but not [^ ]* [^ ]*ir.sig' ../postponed.log
+  >   grep -o 'check that neither the file nor an option of -leanopt sets it' \
+  >     ../postponed.log
+  >   grep -c -e '-lean-module' ../postponed.log
+  >   ls | grep '^Postponed\.'
+  > done
+  status 2
+  Lean wrote ./Postponed.olean.server, ./Postponed.olean.private but not
+  but not ./Postponed.ir, ./Postponed.ir.sig
+  check that neither the file nor an option of -leanopt sets it
+  0
+  Postponed.lean
+  Postponed.lean-user
+  status 2
+  Lean wrote ./Postponed.olean.server, ./Postponed.olean.private but not
+  but not ./Postponed.ir, ./Postponed.ir.sig
+  check that neither the file nor an option of -leanopt sets it
+  0
+  Postponed.lean
+  Postponed.lean-user

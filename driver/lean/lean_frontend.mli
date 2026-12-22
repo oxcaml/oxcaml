@@ -81,8 +81,16 @@ type error =
       (** [file] starts with [module], so Lean wrote [files], and [-lean-module]
           is not given. *)
   | Not_a_module of { file : string; files : string list }
-      (** [-lean-module] is given, and Lean did not write all of [files], as it
-          does for a file that starts with [module]. *)
+      (** [-lean-module] is given, and Lean wrote none of [files], which it
+          writes for a file that starts with [module]. *)
+  | Incomplete_module_files of {
+      file : string;
+      written : string list;
+      missing : string list;
+    }
+      (** Lean wrote the files [written] and not the files [missing]. For a file
+          that starts with [module], Lean writes all of them unless its option
+          [compiler.postponeCompile] is true at the end of the file. *)
   | Classic_mode of string
       (** Flambda 2 is in classic mode, in which Lean code cannot be compiled.
       *)
@@ -253,8 +261,12 @@ val compile :
     [.olean] file. With [-lean-library], these files are outputs only if
     [-lean-module] is given, and the compilation fails if that option is given
     for a file that does not start with [module] or is missing for one that
-    does. The record of the unit ([.lean-user]) is in the Lean directory without
-    [-lean-library], and beside the [.cmx] file with it.
+    does. With or without [-lean-library], the [.olean] file and these four
+    files are removed before Lean runs, so that none is left from an earlier
+    compilation, and the compilation fails if Lean writes only some of the four
+    files. The files that Lean wrote for the module are then removed. The record
+    of the unit ([.lean-user]) is in the Lean directory without [-lean-library],
+    and beside the [.cmx] file with it.
 
     Without [-lean-library], Lean finds the user's modules that the file imports
     in the Lean directory. The compilation fails unless OxCaml finds, in its
