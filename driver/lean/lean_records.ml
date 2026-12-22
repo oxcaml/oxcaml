@@ -416,7 +416,13 @@ let module_path ~search components =
     (fun dir -> List.fold_left ( / ) dir components)
     (List.find_opt has_root search)
 
-type stamps = (string, string) Hashtbl.t
+type stamps = (string * string, string) Hashtbl.t
+
+(* The key of a [.lean-deps] file in the table: its directory, and its name
+   with a lower-case first letter. A file system that ignores case lists a
+   file under one spelling, and [Lean_paths.unit_file] can return the
+   other. *)
+let stamp_key ~dir name = (dir, String.uncapitalize_ascii name)
 
 (* The command does not know, before Lean runs, which of these files it will
    rely on. A file that cannot be read has no digest. This is only an error
@@ -434,7 +440,7 @@ let dependency_stamps ~search ~is_library =
             let path = dir / name in
             if Filename.check_suffix name ext_deps then
               match digest path with
-              | stamp -> Hashtbl.replace stamps path stamp
+              | stamp -> Hashtbl.replace stamps (stamp_key ~dir name) stamp
               | exception Sys_error _ -> ())
           (try Sys.readdir dir with Sys_error _ -> [||]))
     (List.sort_uniq String.compare search);
@@ -470,13 +476,14 @@ let check_imported_units ~file ~search ~is_library ~obj_ext ~shown ~stamps
       match deps with
       | None -> missing_unit_file ~search unit ext_deps
       | Some (dir, _) when is_library dir -> ()
-      | Some (_, deps) ->
+      | Some (dir, deps) ->
           (* The [.lean-deps] file of a unit is removed when a compilation of
              its module starts, and written again when it ends. A file that
              is as it was before Lean ran shows that the module was not
              compiled in the meantime. *)
           let stamp =
-            match Hashtbl.find_opt stamps deps with
+            let key = stamp_key ~dir (Filename.basename deps) in
+            match Hashtbl.find_opt stamps key with
             | Some stamp when String.equal stamp (digest_if_exists deps) ->
                 stamp
             | Some _ | None ->
