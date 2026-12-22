@@ -155,7 +155,8 @@ of `main` has them, and the code stored for a closed term already refers to
 the closed terms that Lean moved out of it. A function that the rerun
 lifted out of a declaration refers to the closed terms of the stored
 functions in whose place it is called, which `partners` gives (see
-`liftedClosedTerms`).
+`liftedClosedTerms`). Where two closed terms of the module have the same
+code, the declaration refers to the one that Lean used for it.
 
 With `check`, it is an error if a closed term that Lean created for `d` is
 not found in the stored code of `d`. A caller that reports no place for an
@@ -182,8 +183,16 @@ def useStoredClosedTerms (partners : Array (Name × Name)) (d : Decl .pure)
     -- account. The closed terms stored for the module determine the rest.
     let context := { baseName := d.name, sccDecls := #[d] }
     let own ← ownClosedTerms d.name
-    let certain ←
-      withClosedTermsUsed ((← liftedClosedTerms partners d.name).getD own)
+    let named := (← liftedClosedTerms partners d.name).getD own
+    -- Lean can store two closed terms of a module that have the same code
+    -- (see `withClosedTermsUsed`), and the cache returns one of them. The
+    -- closed terms that Lean used for `d` are made the ones returned: those
+    -- that it created for `d`, and those to which its code for `d` refers.
+    -- Otherwise a computation of `d` could be replaced by the other closed
+    -- term. A closed term whose code refers to the one that Lean used
+    -- would then not be found in the code of `d`.
+    preferClosedTerms (named ++ (← usedClosedTerms d.name))
+    let certain ← withClosedTermsUsed named
     let (value, uses) ← (d.value.mapCodeM useClosedTerms).run { certain }
       |>.run context |>.run' {}
     -- Lean computes each closed term that it created for the declaration
@@ -209,7 +218,11 @@ def useStoredClosedTerms (partners : Array (Name × Name)) (d : Decl .pure)
     -- As `Decl.extractClosed` does.
     if uses.replaced.isEmpty then return (d, #[])
     return (← Decl.elimDeadVars { d with value }, uses.replaced)
-  extract.run (phase := .mono)
+  -- The cache is restored, so that the closed terms found for a declaration
+  -- do not depend on the declarations that were visited before it.
+  let cache := closedTermCacheExt.getState env
+  try extract.run (phase := .mono)
+  finally modifyEnv (closedTermCacheExt.setState · cache)
 
 /-- The closed term `name` with the types of the constructor indices of
 `computation`, which it replaces in a declaration (see `closedTermOf?`), if

@@ -118,6 +118,24 @@ def ownClosedTerms (n : Name) : CoreM (Array Name) := do
     names := names.push name
   return names
 
+/-- Makes Lean's cache of closed terms return the closed terms `names`, and
+those to which their stored code refers, directly or indirectly, each for
+its code. Another closed term of the module can have the same code as one
+of them (see `withClosedTermsUsed`), and the cache has one closed term for
+each code. -/
+def preferClosedTerms (names : Array Name) : CoreM Unit := do
+  let env ← getEnv
+  let mut seen : NameSet := {}
+  let mut stack := names
+  while !stack.isEmpty do
+    let name := stack.back!
+    stack := stack.pop
+    if seen.contains name then continue
+    seen := seen.insert name
+    if let some { value := .code c, .. } ← getMonoDecl? name then
+      modifyEnv (cacheClosedTermName · c.toExpr name)
+      stack := stack ++ closedTerms env c
+
 /-- The closed terms `names`, and those to which their stored code refers,
 directly or indirectly. Lean can store two closed terms that have the same
 code (it compiles some declarations, such as the auxiliary declarations of

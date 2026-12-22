@@ -857,6 +857,40 @@
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Childwaits -o
   Childwaits.native ./Childwaits.native)))
 
+; Closedcopies: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Closedcopies.olean Closedcopies.c)
+ (deps ../Closedcopies.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Closedcopies.olean -c Closedcopies.c
+  ../Closedcopies.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Closedcopies.native)
+ (deps native/Closedcopies.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Closedcopies.native native/Closedcopies.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Closedcopies.native.status Closedcopies.native.stdout
+  Closedcopies.native.stderr)
+ (deps Closedcopies.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Closedcopies -o
+  Closedcopies.native ./Closedcopies.native)))
+
 ; Closedinplace: Lean's native backend
 
 (subdir
@@ -7189,6 +7223,45 @@
    (run diff -u Childwaits.native.status Childwaits.status)
    (run diff -u Childwaits.native.stdout Childwaits.stdout)
    (run diff -u Childwaits.native.stderr Childwaits.stderr))))
+
+; Closedcopies: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Closedcopies.cmi Closedcopies.cmx Closedcopies.o Closedcopies.olean
+  Closedcopies.lcnf Closedcopies.mli Closedcopies.lean-deps
+  Closedcopies.lean-user)
+ (deps Closedcopies.lean lean_lib lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Closedcopies.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Closedcopies.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Closedcopies.cmi
+  Closedcopies.cmx Closedcopies.o Closedcopies.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Closedcopies.exe Closedcopies.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Closedcopies.status Closedcopies.stdout Closedcopies.stderr)
+ (deps Closedcopies.exe stderr.rules (sandbox always)
+  Closedcopies.native.status Closedcopies.native.stdout
+  Closedcopies.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Closedcopies -o Closedcopies
+  ./Closedcopies.exe)
+   (run diff -u Closedcopies.native.status Closedcopies.status)
+   (run diff -u Closedcopies.native.stdout Closedcopies.stdout)
+   (run diff -u Closedcopies.native.stderr Closedcopies.stderr))))
 
 ; Closedinplace: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
 
