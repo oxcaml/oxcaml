@@ -716,6 +716,108 @@ module Gc_call = struct
     | Compact -> call "compact" unit_
 end
 
+module Byte_access = struct
+  type width =
+    | W8
+    | W16
+    | W32
+    | W64
+
+  type endianness =
+    | Little
+    | Big
+    | Native
+
+  type t =
+    { width : width;
+      signed : bool;
+      endianness : endianness
+    }
+
+  let all =
+    let endiannesses = [Little; Big; Native] in
+    let with_endianness width signed =
+      List.map (fun endianness -> { width; signed; endianness }) endiannesses
+    in
+    [ { width = W8; signed = false; endianness = Native };
+      { width = W8; signed = true; endianness = Native } ]
+    @ with_endianness W16 false @ with_endianness W16 true
+    @ with_endianness W32 true @ with_endianness W64 true
+
+  let size t = match t.width with W8 -> 1 | W16 -> 2 | W32 -> 4 | W64 -> 8
+
+  let ty t =
+    match t.width with
+    | W8 | W16 -> NumberTy.boxed Int
+    | W32 -> NumberTy.boxed Int32
+    | W64 -> NumberTy.boxed Int64
+
+  (* The name of the function of [String] or [Bytes] for [prefix], which is
+     ["get"] or ["set"]. *)
+  let function_name t ~prefix =
+    let sign = if t.signed then "int" else "uint" in
+    let endianness =
+      match t.endianness with Little -> "le" | Big -> "be" | Native -> "ne"
+    in
+    match t.width with
+    | W8 -> Format.sprintf "%s_%s8" prefix sign
+    | W16 -> Format.sprintf "%s_%s16_%s" prefix sign endianness
+    | W32 -> Format.sprintf "%s_int32_%s" prefix endianness
+    | W64 -> Format.sprintf "%s_int64_%s" prefix endianness
+
+  let zero t =
+    Number.to_code ~unboxed:false (Number.of_integral_bits (ty t).base 0L)
+
+  (* [access (index')] if the access fits in [length] bytes, where [index'] is
+     [index] brought into range, and [otherwise] if not. [limit] is the name of
+     a variable. *)
+  let checked t ~limit ~length ~index ~access ~otherwise =
+    let in_range =
+      op "mod" [op "land" [index; ident "max_int"]; op "+" [ident limit; int 1]]
+    in
+    Ast_helper.Exp.let_ Immutable Nonrecursive
+      [ Ast_helper.Vb.mk
+          (Ast_helper.Pat.var (loc limit))
+          (op "-" [length; int (size t)]) ]
+      (Ast_helper.Exp.ifthenelse
+         (op ">=" [ident limit; int 0])
+         (access in_range) otherwise)
+end
+
+module Poly_op = struct
+  type t =
+    | Compare
+    | Equal
+    | Less_than
+    | Less_equal
+
+  (* The function that applies the comparison without being inlined. *)
+  let opaque_name = function
+    | Compare -> "poly_compare"
+    | Equal -> "poly_equal"
+    | Less_than -> "poly_less_than"
+    | Less_equal -> "poly_less_equal"
+
+  let name = function
+    | Compare -> "compare"
+    | Equal -> "="
+    | Less_than -> "<"
+    | Less_equal -> "<="
+
+  let opaque_definitions =
+    List.map
+      (fun op ->
+        let param name = value_param (Ast_helper.Pat.var (loc name)) in
+        Ast_helper.Str.value Nonrecursive
+          [ Ast_helper.Vb.mk
+              ~attrs:(Inline.to_attributes Never)
+              (Ast_helper.Pat.var (loc (opaque_name op)))
+              (function_
+                 [param "x"; param "y"]
+                 (apply (ident (name op)) [ident "x"; ident "y"])) ])
+      [Compare; Equal; Less_than; Less_equal]
+end
+
 let typed_param ({ name; ty; _ } : Binding.t) =
   value_param
     (Ast_helper.Pat.constraint_
@@ -844,6 +946,60 @@ module Expr = struct
         { call : Gc_call.t;
           body : t
         }
+    | String_load of
+        { access : Byte_access.t;
+          string : t;
+          index : t;
+          name : Name.t
+        }
+    | Bytes_store of
+        { access : Byte_access.t;
+          string : t;
+          index : t;
+          value : t;
+          load : Byte_access.t option;
+          name : Name.t
+        }
+    | Atomic_ops of
+        { init : t;
+          ops : atomic_op list;
+          name : Name.t
+        }
+    | Poly_compare of
+        { ty : Ty.t;
+          op : Poly_op.t;
+          lhs : t;
+          rhs : t;
+          opaque : bool
+        }
+    | Array_copy of t
+    | Array_split of
+        { array : t;
+          length : int;
+          split : int;
+          name : Name.t
+        }
+
+  and atomic_op =
+    | Atomic_get
+    | Atomic_set of t
+    | Atomic_exchange of t
+    | Atomic_compare_and_set of
+        { expected : t;
+          desired : t
+        }
+    | Atomic_compare_exchange of
+        { expected : t;
+          desired : t
+        }
+    | Atomic_fetch_and_add of t
+    | Atomic_add of t
+    | Atomic_sub of t
+    | Atomic_logand of t
+    | Atomic_logor of t
+    | Atomic_logxor of t
+    | Atomic_incr
+    | Atomic_decr
 
   and raise =
     { exn : Exn.t;
@@ -878,6 +1034,9 @@ module Expr = struct
     Ast_helper.Exp.let_ Immutable Nonrecursive
       [Ast_helper.Vb.mk (Ast_helper.Pat.var (loc name)) expr]
       (body (ident name))
+
+  let bind_suffixed name suffix expr body =
+    bind (Name.of_string (Name.to_string name ^ suffix)) expr body
 
   (* CR-soon xclerc for xclerc: the constraint always sends the expression
      through the type checker's expected-type path. Consider sometimes omitting
@@ -1072,6 +1231,122 @@ module Expr = struct
       }
     | Gc { call; body } ->
       Ast_helper.Exp.sequence (Gc_call.to_code call) (to_code body)
+    | String_load { access; string; index; name } ->
+      bind_suffixed name "_index" (to_code index) (fun index ->
+          bind_suffixed name "_string" (to_code string) (fun string ->
+              Byte_access.checked access
+                ~limit:(Name.to_string name ^ "_limit")
+                ~length:(apply (qualified_ident "String" "length") [string])
+                ~index
+                ~access:(fun index ->
+                  apply
+                    (qualified_ident "String"
+                       (Byte_access.function_name access ~prefix:"get"))
+                    [string; index])
+                ~otherwise:(Some (Byte_access.zero access))))
+    | Bytes_store { access; string; index; value; load; name } ->
+      let length bytes = apply (qualified_ident "Bytes" "length") [bytes] in
+      bind_suffixed name "_value" (to_code value) (fun value ->
+          bind_suffixed name "_index" (to_code index) (fun index ->
+              bind_suffixed name "_bytes"
+                (apply (qualified_ident "Bytes" "of_string") [to_code string])
+                (fun bytes ->
+                  let store =
+                    Byte_access.checked access
+                      ~limit:(Name.to_string name ^ "_limit")
+                      ~length:(length bytes) ~index
+                      ~access:(fun index ->
+                        apply
+                          (qualified_ident "Bytes"
+                             (Byte_access.function_name access ~prefix:"set"))
+                          [bytes; index; value])
+                      ~otherwise:None
+                  in
+                  let result =
+                    match load with
+                    | None ->
+                      (* The bytes are not written to after this. *)
+                      apply (qualified_ident "Bytes" "unsafe_to_string") [bytes]
+                    | Some load ->
+                      Byte_access.checked load
+                        ~limit:(Name.to_string name ^ "_load_limit")
+                        ~length:(length bytes) ~index
+                        ~access:(fun index ->
+                          apply
+                            (qualified_ident "Bytes"
+                               (Byte_access.function_name load ~prefix:"get"))
+                            [bytes; index])
+                        ~otherwise:(Some (Byte_access.zero load))
+                  in
+                  Ast_helper.Exp.sequence store result)))
+    | Atomic_ops { init; ops; name } ->
+      bind_suffixed name "_atomic"
+        (apply (qualified_ident "Atomic" "make") [to_code init])
+        (fun atomic ->
+          let call name args =
+            apply (qualified_ident "Atomic" name) (atomic :: args)
+          in
+          (* A result is combined with the ones before it, in [result]. *)
+          let result_name = Name.to_string name ^ "_result" in
+          let result = ident result_name in
+          let bind_result expr body =
+            Ast_helper.Exp.let_ Immutable Nonrecursive
+              [Ast_helper.Vb.mk (Ast_helper.Pat.var (loc result_name)) expr]
+              body
+          in
+          let combine expr =
+            apply
+              (qualified_ident "Int" "add")
+              [apply (qualified_ident "Int" "mul") [result; int 31]; expr]
+          in
+          let int_result expr body = bind_result (combine expr) body in
+          let bool_result expr body =
+            int_result (apply (qualified_ident "Bool" "to_int") [expr]) body
+          in
+          let op_to_code op body =
+            match op with
+            | Atomic_get -> int_result (call "get" []) body
+            | Atomic_set value ->
+              Ast_helper.Exp.sequence (call "set" [to_code value]) body
+            | Atomic_exchange value ->
+              int_result (call "exchange" [to_code value]) body
+            | Atomic_compare_and_set { expected; desired } ->
+              bool_result
+                (call "compare_and_set" [to_code expected; to_code desired])
+                body
+            | Atomic_compare_exchange { expected; desired } ->
+              int_result
+                (call "compare_exchange" [to_code expected; to_code desired])
+                body
+            | Atomic_fetch_and_add value ->
+              int_result (call "fetch_and_add" [to_code value]) body
+            | Atomic_add value ->
+              Ast_helper.Exp.sequence (call "add" [to_code value]) body
+            | Atomic_sub value ->
+              Ast_helper.Exp.sequence (call "sub" [to_code value]) body
+            | Atomic_logand value ->
+              Ast_helper.Exp.sequence (call "logand" [to_code value]) body
+            | Atomic_logor value ->
+              Ast_helper.Exp.sequence (call "logor" [to_code value]) body
+            | Atomic_logxor value ->
+              Ast_helper.Exp.sequence (call "logxor" [to_code value]) body
+            | Atomic_incr -> Ast_helper.Exp.sequence (call "incr" []) body
+            | Atomic_decr -> Ast_helper.Exp.sequence (call "decr" []) body
+          in
+          bind_result (int 0)
+            (List.fold_right op_to_code ops (combine (call "get" []))))
+    | Poly_compare { ty; op; lhs; rhs; opaque } ->
+      let name = if opaque then Poly_op.opaque_name op else Poly_op.name op in
+      apply (ident name) [constrain ty (to_code lhs); to_code rhs]
+    | Array_copy array -> apply (qualified_ident "Array" "copy") [to_code array]
+    | Array_split { array; length; split; name } ->
+      bind name (to_code array) (fun array ->
+          let sub pos length =
+            apply (qualified_ident "Array" "sub") [array; int pos; int length]
+          in
+          apply
+            (qualified_ident "Array" "append")
+            [sub 0 split; sub split (length - split)])
 
   and raise_to_code { exn; payload; notrace } =
     let payload =
@@ -1170,6 +1445,20 @@ module Statement = struct
           handlers : t Handler.t list
         }
     | Gc of Gc_call.t
+    | Array_blit of
+        { src : Expr.t;
+          src_pos : int;
+          dst : Place.t;
+          dst_pos : int;
+          length : int;
+          stdlib : bool
+        }
+    | Array_fill of
+        { array : Place.t;
+          pos : int;
+          length : int;
+          value : Expr.t
+        }
 
   let let_binding ({ name; ty; is_mutable } : Binding.t) expr body =
     let mutability = if is_mutable then Mutable else Immutable in
@@ -1233,6 +1522,18 @@ module Statement = struct
       Ast_helper.Exp.try_ (to_code body)
         (List.map (Handler.to_case to_code) handlers)
     | Gc call -> Gc_call.to_code call
+    | Array_blit { src; src_pos; dst; dst_pos; length; stdlib } ->
+      apply
+        (if stdlib then qualified_ident "Array" "blit" else ident "array_blit")
+        [ Expr.to_code src;
+          int src_pos;
+          Place.to_code dst;
+          int dst_pos;
+          int length ]
+    | Array_fill { array; pos; length; value } ->
+      apply
+        (qualified_ident "Array" "fill")
+        [Place.to_code array; int pos; int length; Expr.to_code value]
 end
 
 module Function = struct

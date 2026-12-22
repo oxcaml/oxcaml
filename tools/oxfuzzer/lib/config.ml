@@ -82,6 +82,16 @@ let deep_recursion_max_depth = 10_000
 
 let max_simple_expression_depth = 3
 
+let max_byte_access_count = 16
+
+let max_atomic_count = 8
+
+let max_atomic_op_count = 6
+
+let max_polymorphic_comparison_count = 16
+
+let max_array_copy_count = 8
+
 let max_probability = 10_000
 
 (* Probabilities out of [max_probability], conditional on reaching each
@@ -158,6 +168,10 @@ let fuelless_recursive_function_probability = 5_000
 
 let recursive_function_result_probability = 2_500
 
+let small_atomic_operand_probability = 8_000
+
+let product_array_probability = 2_000
+
 type assertion_mode =
   | Disabled
   | Unreachable_only
@@ -202,7 +216,12 @@ module Swarm = struct
       deep_recursion : bool;
       for_loops : bool;
       unboxed_unit : bool;
-      let_rec_shapes : bool
+      let_rec_shapes : bool;
+      byte_accesses : bool;
+      atomics : bool;
+      polymorphic_comparisons : bool;
+      array_operations : bool;
+      unboxed_product_arrays : bool
     }
 
   let create random_state =
@@ -247,7 +266,12 @@ module Swarm = struct
       deep_recursion = Random.State.bool random_state;
       for_loops = Random.State.bool random_state;
       unboxed_unit = Random.State.bool random_state;
-      let_rec_shapes = Random.State.bool random_state
+      let_rec_shapes = Random.State.bool random_state;
+      byte_accesses = Random.State.bool random_state;
+      atomics = Random.State.bool random_state;
+      polymorphic_comparisons = Random.State.bool random_state;
+      array_operations = Random.State.bool random_state;
+      unboxed_product_arrays = Random.State.bool random_state
     }
 
   let to_string t =
@@ -287,7 +311,12 @@ module Swarm = struct
       "deep_recursion", t.deep_recursion;
       "for_loops", t.for_loops;
       "unboxed_unit", t.unboxed_unit;
-      "let_rec_shapes", t.let_rec_shapes ]
+      "let_rec_shapes", t.let_rec_shapes;
+      "byte_accesses", t.byte_accesses;
+      "atomics", t.atomics;
+      "polymorphic_comparisons", t.polymorphic_comparisons;
+      "array_operations", t.array_operations;
+      "unboxed_product_arrays", t.unboxed_product_arrays ]
     |> List.map (fun (name, enabled) -> Format.sprintf "  %s = %b" name enabled)
     |> List.cons
          (Format.sprintf "  assertions = %s"
