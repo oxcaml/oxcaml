@@ -48,6 +48,36 @@ A copy of the file of the Lean directory is that file.
   $ cp _lean/Init__Prelude.cmi copy
   $ ocamlopt_lean -O3 -I copy -c -o obj/Uses.cmx Uses.lean
 
+A build can keep, in a directory that -I names, a symbolic link to the
+file of the Lean directory. The link has no target until the unit is
+compiled for the first time, and has none again once the file is removed.
+The compilation accepts such a link, and compiles the unit.
+
+  $ mkdir links
+  $ ln -s ../_lean/Init__Data__Queue.cmi links/Init__Data__Queue.cmi
+  $ test -e links/Init__Data__Queue.cmi
+  [1]
+  $ cat > Waits.lean <<END
+  > prelude
+  > import Init.Data.Queue
+  > def waiting : Std.Queue Nat := .empty
+  > END
+  $ ocamlopt_lean -O3 -I links -c -o obj/Waits.cmx Waits.lean
+  $ test -e links/Init__Data__Queue.cmi
+  $ rm _lean/Init__Data__Queue.cmi
+  $ ocamlopt_lean -O3 -I links -c -o obj/Waits.cmx Waits.lean
+  $ test -e links/Init__Data__Queue.cmi
+
+A link without a target that leads to another directory is rejected.
+
+  $ rm _lean/Init__Data__Queue.cmi
+  $ ln -sf ../project/Init__Data__Queue.cmi links/Init__Data__Queue.cmi
+  $ ocamlopt_lean -O3 -I links -c -o obj/Waits.cmx Waits.lean \
+  >   > waits.log 2>&1
+  [2]
+  $ grep -o 'and links/Init__Data__Queue.cmi, which OxCaml finds' waits.log
+  and links/Init__Data__Queue.cmi, which OxCaml finds
+
 The unit is compiled against the interface of the Lean directory, so OxCaml
 rejects a client that is compiled against the other one. The client that
 is compiled against the same interface, linked with an archive of the user
