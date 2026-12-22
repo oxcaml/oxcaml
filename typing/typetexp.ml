@@ -1056,6 +1056,17 @@ let transl_modepoly_var { txt; loc } =
     TyVarEnv.remember_used_mode txt v loc;
     v
 
+let split_elem_mod elem_mod =
+  let { monadic; _ } =
+    elem_mod
+    |> With_locality.Const.Option.value ~default:With_locality.Const.min
+    |> With_locality.Const.split in
+  let { comonadic; _ } =
+    elem_mod
+    |> With_locality.Const.Option.value ~default:With_locality.Const.max
+    |> With_locality.Const.split in
+  monadic, comonadic
+
 let transl_modepoly_morph_r
     (elem : (Allowance.disallowed * Allowance.allowed) Typemode.modepoly_elem)
     : With_locality.r =
@@ -1068,14 +1079,7 @@ let transl_modepoly_morph_r
         comonadic = With_locality.Comonadic.disallow_left v.comonadic
       }
   in
-  let { monadic; _ } =
-    elem.elem_mod
-    |> With_locality.Const.Option.value ~default:With_locality.Const.min
-    |> With_locality.Const.split in
-  let { comonadic; _ } =
-    elem.elem_mod
-    |> With_locality.Const.Option.value ~default:With_locality.Const.max
-    |> With_locality.Const.split in
+  let monadic, comonadic = split_elem_mod elem.elem_mod in
   With_locality.join_const monadic (With_locality.imply_const comonadic base)
 
 let transl_modepoly_morph_l
@@ -1092,14 +1096,7 @@ let transl_modepoly_morph_l
       }
     | Some Typemode.Close -> With_locality.close_over v
   in
-  let { comonadic; _ } =
-    elem.elem_mod
-    |> With_locality.Const.Option.value ~default:With_locality.Const.max
-    |> With_locality.Const.split in
-  let { monadic; _ } =
-    elem.elem_mod
-    |> With_locality.Const.Option.value ~default:With_locality.Const.min
-    |> With_locality.Const.split in
+  let monadic, comonadic = split_elem_mod elem.elem_mod in
   With_locality.meet_const comonadic (With_locality.subtract_const monadic base)
 
 let transl_modepoly_annot env ~policy (annot : Typemode.modepoly_annot)
