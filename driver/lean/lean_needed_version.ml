@@ -82,7 +82,7 @@ let is_needed found =
 
 let check found =
   if not (is_needed found) then
-    let executable = !Oxcaml_flags.lean_executable in
+    let executable = !Oxcaml_flags.Lean.executable in
     raise (Error (Other_version { executable; found }))
 
 let report_error_doc ppf = function

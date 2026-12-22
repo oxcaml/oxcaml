@@ -377,7 +377,7 @@ let mk_lean_dir f =
     Printf.sprintf
       "<dir>  Directory of the compiled modules of Lean's libraries (default: \
        %s)"
-      Oxcaml_flags.default_lean_dir )
+      Oxcaml_flags.Lean.default_dir )
 
 let mk_lean_root f =
   ( "-lean-root",
@@ -2351,36 +2351,36 @@ module Oxcaml_options_impl = struct
   let no_cfg_copy_propagation = clear' Oxcaml_flags.cfg_copy_propagation
   let align_loops = set' Oxcaml_flags.align_loops
   let no_align_loops = clear' Oxcaml_flags.align_loops
-  let lean_stub_missing_externs = set' Oxcaml_flags.lean_stub_missing_externs
+  let lean_stub_missing_externs = set' Oxcaml_flags.Lean.stub_missing_externs
 
   let no_lean_stub_missing_externs =
-    clear' Oxcaml_flags.lean_stub_missing_externs
+    clear' Oxcaml_flags.Lean.stub_missing_externs
 
-  let lean_task_fibers = set Oxcaml_flags.lean_task_fibers
-  let no_lean_task_fibers = clear Oxcaml_flags.lean_task_fibers
-  let lean command = Oxcaml_flags.lean_executable := command
+  let lean_task_fibers = set Oxcaml_flags.Lean.task_fibers
+  let no_lean_task_fibers = clear Oxcaml_flags.Lean.task_fibers
+  let lean command = Oxcaml_flags.Lean.executable := command
 
   let leanopt option =
-    Oxcaml_flags.lean_options := option :: !Oxcaml_flags.lean_options
+    Oxcaml_flags.Lean.options := option :: !Oxcaml_flags.Lean.options
 
-  let lean_dir dir = Oxcaml_flags.lean_dir := Some dir
-  let lean_root dir = Oxcaml_flags.lean_root := Some dir
-  let lean_library dir = Oxcaml_flags.lean_library := Some dir
-  let lean_make_library dir = Oxcaml_flags.lean_make_library := Some dir
+  let lean_dir dir = Oxcaml_flags.Lean.dir := Some dir
+  let lean_root dir = Oxcaml_flags.Lean.root := Some dir
+  let lean_library dir = Oxcaml_flags.Lean.library := Some dir
+  let lean_make_library dir = Oxcaml_flags.Lean.make_library := Some dir
 
   let lean_modules modules =
-    Oxcaml_flags.lean_modules :=
-      !Oxcaml_flags.lean_modules
+    Oxcaml_flags.Lean.modules :=
+      !Oxcaml_flags.Lean.modules
       @ List.filter
           (fun m -> not (String.equal m ""))
           (List.map String.trim (String.split_on_char ',' modules))
 
-  let lean_export_library dir = Oxcaml_flags.lean_export_library := Some dir
-  let lean_library_unit () = Oxcaml_flags.lean_library_unit := true
-  let lean_from_export dir = Oxcaml_flags.lean_from_export := Some dir
-  let lean_deps () = Oxcaml_flags.lean_deps := true
-  let lean_module () = Oxcaml_flags.lean_module := true
-  let lean_allow_unsafe_casts () = Oxcaml_flags.lean_allow_unsafe_casts := true
+  let lean_export_library dir = Oxcaml_flags.Lean.export_library := Some dir
+  let lean_library_unit () = Oxcaml_flags.Lean.library_unit := true
+  let lean_from_export dir = Oxcaml_flags.Lean.from_export := Some dir
+  let lean_deps () = Oxcaml_flags.Lean.deps := true
+  let lean_module () = Oxcaml_flags.Lean.module_system := true
+  let lean_allow_unsafe_casts () = Oxcaml_flags.Lean.allow_unsafe_casts := true
 
   let reorder_blocks_random seed =
     Oxcaml_flags.reorder_blocks_random := Some seed
@@ -3021,7 +3021,7 @@ module Extra_params = struct
     | "reorder-blocks-random" ->
         set_int_option' Oxcaml_flags.reorder_blocks_random
     | "align-loops" -> set' Oxcaml_flags.align_loops
-    | "lean-stub-missing-externs" -> set' Oxcaml_flags.lean_stub_missing_externs
+    | "lean-stub-missing-externs" -> set' Oxcaml_flags.Lean.stub_missing_externs
     | "module-entry-functions-section" ->
         set' Oxcaml_flags.module_entry_functions_section
     | "heap-reduction-threshold" ->

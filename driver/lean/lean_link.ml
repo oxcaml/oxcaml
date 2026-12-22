@@ -289,7 +289,7 @@ let lean_unit ~record_of ~obj_ext requested
                   file;
                   unit;
                   record;
-                  with_library = Option.is_some !Oxcaml_flags.lean_library;
+                  with_library = Option.is_some !Oxcaml_flags.Lean.library;
                 }))
     | [] -> raise (Error (Unfinished_record { file; record; unit }))
     | [ "cmx"; cmx ] :: [ "object"; obj ] :: ("main" :: main) :: compilation ->
@@ -438,7 +438,7 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
      archive of the units of Lean's libraries. With -lean-library, the record
      of a unit is beside its [.cmx] file. *)
   let record_of, lean_lib =
-    match !Oxcaml_flags.lean_library with
+    match !Oxcaml_flags.Lean.library with
     | None ->
         let dir = Lean_directory.lean_dir () in
         ((fun unit -> Some (dir / (unit ^ Lean_records.ext_record))), dir)
@@ -457,7 +457,7 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
           (Lean_paths.resolved_path ~realpath ~readlink target)
           ~dir:(Lean_paths.real_path_components ~realpath ~readlink library)
       then raise (Error (Output_in_library { output = target; library })))
-    !Oxcaml_flags.lean_library;
+    !Oxcaml_flags.Lean.library;
   (* The files are looked up in the load path of the linker, which the caller
      has initialised. A link without Lean code therefore looks up each file
      once, reads each manifest once and reports each alert once, as the linker
@@ -497,7 +497,7 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
       (* The Lean code of a program can be in a pack, where the driver does
          not look for it. -lean-task-fibers then requests what is otherwise
          the default. *)
-      (match !Oxcaml_flags.lean_task_fibers with
+      (match !Oxcaml_flags.Lean.task_fibers with
       | Set true -> set_task_fibers ()
       | Set false | Default -> ());
       objects
@@ -543,13 +543,13 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
           (position lean_lib_archive ~is_unit:(fun (unit, compiled_from_lean) ->
                compiled_from_lean && Lean_paths.has_reserved_root unit))
         && (has_lean_file
-           || Option.is_some !Oxcaml_flags.lean_library
-           || Option.is_some !Oxcaml_flags.lean_dir
+           || Option.is_some !Oxcaml_flags.Lean.library
+           || Option.is_some !Oxcaml_flags.Lean.dir
            || Sys.file_exists lean_lib)
       in
       let reads_lean_lib = has_lean_file || adds_lean_lib in
       let check_lean_lib () =
-        match !Oxcaml_flags.lean_library with
+        match !Oxcaml_flags.Lean.library with
         | None -> Lean_directory.check_owned lean_lib
         | Some library ->
             Lean_directory.check_library library;
@@ -639,7 +639,7 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
         ((if reads_lean_lib then [ lean_lib ] else [])
         @ Lean_paths.runtime_include_dirs);
       check_unit_versions ~obj_ext objects;
-      (match !Oxcaml_flags.lean_task_fibers with
+      (match !Oxcaml_flags.Lean.task_fibers with
       | Set true | Default -> set_task_fibers ()
       | Set false -> ());
       warn_about_mains_not_run found;

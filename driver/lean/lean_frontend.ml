@@ -515,7 +515,7 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
   let module_files =
     List.map (( ^ ) module_path) Lean_paths.module_extensions
   in
-  (if not !Oxcaml_flags.lean_module then
+  (if not !Oxcaml_flags.Lean.module_system then
      match List.filter Sys.file_exists module_files with
      | [] -> ()
      | there -> raise (Error (Module_files_exist { file; files = there })));
@@ -525,7 +525,8 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
   List.iter
     (fun file -> if Sys.file_exists file then Sys.remove file)
     (unit_outputs
-    @ (olean :: (if !Oxcaml_flags.lean_module then module_files else [])));
+    @ (olean :: (if !Oxcaml_flags.Lean.module_system then module_files else []))
+    );
   let record = output_prefix ^ Lean_records.ext_record in
   Lean_records.clear_record record;
   Lean_paths.make_directory (Filename.dirname olean);
@@ -546,11 +547,11 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
      file under [module] makes Lean write more files, so -lean-module states
      whether the file is under [module], and this is checked here. *)
   let is_module = List.for_all Sys.file_exists module_files in
-  if is_module && not !Oxcaml_flags.lean_module then (
+  if is_module && not !Oxcaml_flags.Lean.module_system then (
     (* These files did not exist before Lean wrote them. *)
     List.iter Sys.remove module_files;
     raise (Error (Undeclared_module { file; files = module_files })))
-  else if !Oxcaml_flags.lean_module && not is_module then
+  else if !Oxcaml_flags.Lean.module_system && not is_module then
     raise (Error (Not_a_module { file; files = module_files }));
   (* The record of the files of the unit has the digests of the files that
      this command wrote. Another command that compiles the same module could
@@ -715,7 +716,7 @@ let compile_lean ~realpath ~readlink ~symlink compilers file =
         !Clflags.include_dirs
   in
   (Clflags.include_dirs :=
-     match !Oxcaml_flags.lean_library with
+     match !Oxcaml_flags.Lean.library with
      | None -> !added_include_dirs @ given
      | Some _ -> given);
   Misc.try_finally
@@ -741,7 +742,7 @@ let compile_lean ~realpath ~readlink ~symlink compilers file =
       Clflags.include_dirs := !added_include_dirs @ given)
     (fun () ->
       try
-        match !Oxcaml_flags.lean_library with
+        match !Oxcaml_flags.Lean.library with
         | None ->
             compile_with_cache compilers ~export ~file ~root ~components ~unit
               ~output_prefix
@@ -848,7 +849,7 @@ let compile_library_unit compilers file =
   with Sys_error message -> raise (Error (System_error { file; message }))
 
 let compile ~realpath ~readlink ~symlink compilers file =
-  if !Oxcaml_flags.lean_library_unit then compile_library_unit compilers file
+  if !Oxcaml_flags.Lean.library_unit then compile_library_unit compilers file
   else if Filename.check_suffix file Lean_records.ext_lcnf then (
     let output_prefix = Compenv.output_prefix file in
     compilers.lcnf_implementation ~required_units:[] ~library_unit:false
@@ -871,7 +872,7 @@ let check_new_library ~option dir =
    that lists the units is written last. *)
 let export_library ~option dir =
   let modules =
-    match !Oxcaml_flags.lean_modules with
+    match !Oxcaml_flags.Lean.modules with
     | [] -> raise (Error (Library_without_modules { option; dir }))
     | modules -> modules
   in
@@ -1040,19 +1041,19 @@ let check_flags ~inputs =
   in
   let flag name set = if set then [ name ] else [] in
   let other_modes =
-    given "-lean-dir" !Oxcaml_flags.lean_dir
-    @ given "-lean-library" !Oxcaml_flags.lean_library
-    @ flag "-lean-deps" !Oxcaml_flags.lean_deps
+    given "-lean-dir" !Oxcaml_flags.Lean.dir
+    @ given "-lean-library" !Oxcaml_flags.Lean.library
+    @ flag "-lean-deps" !Oxcaml_flags.Lean.deps
   in
   let only_makes option ~why =
     fail_with_others option ~why
-      (other_modes @ flag "-lean-library-unit" !Oxcaml_flags.lean_library_unit);
+      (other_modes @ flag "-lean-library-unit" !Oxcaml_flags.Lean.library_unit);
     match inputs with
     | [] -> ()
     | _ :: _ -> raise (Error (Files_with_make_library { option; inputs }))
   in
   (match
-     (!Oxcaml_flags.lean_make_library, !Oxcaml_flags.lean_export_library)
+     (!Oxcaml_flags.Lean.make_library, !Oxcaml_flags.Lean.export_library)
    with
   | Some _, Some _ ->
       fail_with_others "-lean-make-library"
@@ -1066,18 +1067,18 @@ let check_flags ~inputs =
       only_makes "-lean-export-library"
         ~why:"it only exports the units of a Lean library"
   | None, None -> (
-      match !Oxcaml_flags.lean_modules with
+      match !Oxcaml_flags.Lean.modules with
       | [] -> ()
       | _ :: _ -> raise (Error Modules_without_library)));
-  (match !Oxcaml_flags.lean_from_export with
+  (match !Oxcaml_flags.Lean.from_export with
   | None -> ()
   | Some _ -> (
-      if Option.is_none !Oxcaml_flags.lean_make_library then
+      if Option.is_none !Oxcaml_flags.Lean.make_library then
         raise (Error From_export_without_make_library);
-      match !Oxcaml_flags.lean_modules with
+      match !Oxcaml_flags.Lean.modules with
       | [] -> ()
       | _ :: _ -> raise (Error Modules_with_from_export)));
-  if !Oxcaml_flags.lean_library_unit then (
+  if !Oxcaml_flags.Lean.library_unit then (
     fail_with_others "-lean-library-unit"
       ~why:"it compiles a unit of an export, which needs neither" other_modes;
     if not !Clflags.compile_only then
@@ -1087,26 +1088,28 @@ let check_flags ~inputs =
       "they are alternative ways of compiling Lean files, against a library \
        built beforehand or with a Lean directory used as a cache. Give only \
        one"
-    (match !Oxcaml_flags.lean_library with
-    | Some _ -> given "-lean-dir" !Oxcaml_flags.lean_dir
+    (match !Oxcaml_flags.Lean.library with
+    | Some _ -> given "-lean-dir" !Oxcaml_flags.Lean.dir
     | None -> []);
-  if !Oxcaml_flags.lean_module && Option.is_none !Oxcaml_flags.lean_library then
-    raise (Error Module_without_library);
+  if
+    !Oxcaml_flags.Lean.module_system
+    && Option.is_none !Oxcaml_flags.Lean.library
+  then raise (Error Module_without_library);
   (* Whether the command links a program, as the driver decides once it has
      compiled the files. *)
   let linking =
     not
       (!Clflags.compile_only || !Clflags.print_types || !Clflags.make_archive
      || !Clflags.make_package || !Clflags.instantiate || !Clflags.functorize
-     || !Clflags.shared || !Oxcaml_flags.lean_deps
-      || Option.is_some !Oxcaml_flags.lean_make_library
-      || Option.is_some !Oxcaml_flags.lean_export_library
+     || !Clflags.shared || !Oxcaml_flags.Lean.deps
+      || Option.is_some !Oxcaml_flags.Lean.make_library
+      || Option.is_some !Oxcaml_flags.Lean.export_library
       ||
       match !Clflags.stop_after with
       | Some pass -> Clflags.Compiler_pass.is_compilation_pass pass
       | None -> false)
   in
-  match !Oxcaml_flags.lean_task_fibers with
+  match !Oxcaml_flags.Lean.task_fibers with
   | Set (_ : bool) when not linking -> raise (Error Task_fibers_without_link)
   | Set _ | Default -> ()
 
@@ -1114,18 +1117,18 @@ let start ~realpath ~readlink ~symlink compilers ~inputs =
   Compenv.compile_lean_file :=
     Some (compile ~realpath ~readlink ~symlink compilers);
   check_flags ~inputs;
-  if !Oxcaml_flags.lean_deps then (
+  if !Oxcaml_flags.Lean.deps then (
     print_dependencies inputs;
     raise (Compenv.Exit_with_status 0));
-  (match !Oxcaml_flags.lean_export_library with
+  (match !Oxcaml_flags.Lean.export_library with
   | None -> ()
   | Some dir ->
       ignore (export_library ~option:"-lean-export-library" dir : string list);
       raise (Compenv.Exit_with_status 0));
-  match !Oxcaml_flags.lean_make_library with
+  match !Oxcaml_flags.Lean.make_library with
   | None -> ()
   | Some dir ->
-      (match !Oxcaml_flags.lean_from_export with
+      (match !Oxcaml_flags.Lean.from_export with
       | None -> make_library compilers dir
       | Some exported -> make_library_from_export compilers ~exported dir);
       raise (Compenv.Exit_with_status 0)

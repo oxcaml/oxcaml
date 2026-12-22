@@ -226,23 +226,24 @@ let llvm_flags = ref "" (* -llvm-flags *)
 
 let fdo_counters = ref false (* -fdo-counters *)
 
-(* -[no-]lean-stub-missing-externs *)
-let lean_stub_missing_externs = ref false
-let lean_task_fibers = ref Default      (* -[no-]lean-task-fibers *)
-let lean_executable = ref "lean"        (* -lean *)
-let lean_options = ref []               (* -leanopt, last first *)
-let default_lean_dir = "_lean"
-let lean_dir = ref None                 (* -lean-dir *)
-let lean_root = ref None                (* -lean-root *)
-let lean_library = ref None             (* -lean-library *)
-let lean_make_library = ref None        (* -lean-make-library *)
-let lean_modules = ref []               (* -lean-modules *)
-let lean_export_library = ref None      (* -lean-export-library *)
-let lean_library_unit = ref false       (* -lean-library-unit *)
-let lean_from_export = ref None         (* -lean-from-export *)
-let lean_deps = ref false               (* -lean-deps *)
-let lean_module = ref false             (* -lean-module *)
-let lean_allow_unsafe_casts = ref false (* -lean-allow-unsafe-casts *)
+module Lean = struct
+  let stub_missing_externs = ref false (* -[no-]lean-stub-missing-externs *)
+  let task_fibers = ref Default (* -[no-]lean-task-fibers *)
+  let executable = ref "lean" (* -lean *)
+  let options = ref [] (* -leanopt, last first *)
+  let default_dir = "_lean"
+  let dir = ref None (* -lean-dir *)
+  let root = ref None (* -lean-root *)
+  let library = ref None (* -lean-library *)
+  let make_library = ref None (* -lean-make-library *)
+  let modules = ref [] (* -lean-modules *)
+  let export_library = ref None (* -lean-export-library *)
+  let library_unit = ref false (* -lean-library-unit *)
+  let from_export = ref None (* -lean-from-export *)
+  let deps = ref false (* -lean-deps *)
+  let module_system = ref false (* -lean-module *)
+  let allow_unsafe_casts = ref false (* -lean-allow-unsafe-casts *)
+end
 
 module Flambda2 = struct
   let debug = ref false (* -flambda2-debug *)

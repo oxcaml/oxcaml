@@ -136,7 +136,7 @@ let compile unix ~lcnf_to_cmm ~required_units ~library_unit ~source_file
              lcnf_to_cmm ~ppf_dump ~prefixname ~machine_width ~compilation_unit
                ~runtime_field:(Lean_lookup.runtime_field ~source_file)
                ~imported_unit
-               ~stub_missing_externs:!Oxcaml_flags.lean_stub_missing_externs
+               ~stub_missing_externs:!Oxcaml_flags.Lean.stub_missing_externs
                ~library_unit source_file
            in
            Compilation_unit.Set.iter Compilenv.require_global required_globals;

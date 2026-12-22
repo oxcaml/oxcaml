@@ -174,22 +174,24 @@ val llvm_flags : string ref
 
 val fdo_counters : bool ref
 
-val lean_stub_missing_externs : bool ref
-val lean_task_fibers : bool or_default ref
-val lean_executable : string ref
-val lean_options : string list ref
-val default_lean_dir : string
-val lean_dir : string option ref
-val lean_root : string option ref
-val lean_library : string option ref
-val lean_make_library : string option ref
-val lean_modules : string list ref
-val lean_export_library : string option ref
-val lean_library_unit : bool ref
-val lean_from_export : string option ref
-val lean_deps : bool ref
-val lean_module : bool ref
-val lean_allow_unsafe_casts : bool ref
+module Lean : sig
+  val stub_missing_externs : bool ref
+  val task_fibers : bool or_default ref
+  val executable : string ref
+  val options : string list ref
+  val default_dir : string
+  val dir : string option ref
+  val root : string option ref
+  val library : string option ref
+  val make_library : string option ref
+  val modules : string list ref
+  val export_library : string option ref
+  val library_unit : bool ref
+  val from_export : string option ref
+  val deps : bool ref
+  val module_system : bool ref
+  val allow_unsafe_casts : bool ref
+end
 
 module Flambda2 : sig
   val debug : bool ref

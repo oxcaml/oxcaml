@@ -49,7 +49,7 @@ let command_status command =
 
 (* Every command that the driver runs is a call to Lean. *)
 let lean_not_found ~what =
-  let executable = !Oxcaml_flags.lean_executable in
+  let executable = !Oxcaml_flags.Lean.executable in
   raise (Error (Lean_not_found { what; executable }))
 
 (* The command that runs Lean with [arguments], and with its standard output
@@ -57,7 +57,7 @@ let lean_not_found ~what =
    module in the directories of [path]. The exporter locates Lean's libraries
    by running [lean], so the directory of the executable must be in PATH. *)
 let lean_command ~path ?stdout arguments =
-  let executable = !Oxcaml_flags.lean_executable in
+  let executable = !Oxcaml_flags.Lean.executable in
   let search =
     if
       Filename.is_implicit executable
@@ -138,12 +138,12 @@ let elaborate ~file ~components ~path ~root olean =
   run_lean
     ~what:(elaborating ~file components)
     ~path
-    (List.rev !Oxcaml_flags.lean_options
+    (List.rev !Oxcaml_flags.Lean.options
     @ [ "--root=" ^ root; "-o"; olean; file ])
 
 let run_exporter ~what ~path ~export arguments =
   let allow_casts =
-    if !Oxcaml_flags.lean_allow_unsafe_casts then [ "--allow-unsafe-casts" ]
+    if !Oxcaml_flags.Lean.allow_unsafe_casts then [ "--allow-unsafe-casts" ]
     else []
   in
   run_lean ~what ~path

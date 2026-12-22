@@ -148,7 +148,7 @@ let is_below path ~dir =
 
 let module_components file =
   let base = Filename.remove_extension (Filename.basename file) in
-  match !Oxcaml_flags.lean_root with
+  match !Oxcaml_flags.Lean.root with
   | None -> (Filename.dirname file, [ base ])
   | Some root -> (
       let rec below root_components file_components =

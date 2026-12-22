@@ -45,7 +45,7 @@ type error =
 exception Error of error
 
 let lean_dir () =
-  Option.value !Oxcaml_flags.lean_dir ~default:Oxcaml_flags.default_lean_dir
+  Option.value !Oxcaml_flags.Lean.dir ~default:Oxcaml_flags.Lean.default_dir
 
 (* The file that marks the directory of [-lean-dir] as one that the driver
    created, or found empty, to hold the files that it generates from Lean.
