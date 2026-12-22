@@ -194,10 +194,12 @@ val compile :
     files, a file whose path does not form the name of a module, a module named
     after a root of Lean's own libraries, a hand-written interface, an output
     that is not named after the unit and a file outside [-lean-root]. If a
-    compilation fails later, the [.lean-user] record of the unit is left empty,
-    so that the files of an earlier compilation are not linked. A failure raises
-    [Error], or the exception [Error] of another module of [driver/lean]. The
-    driver reports these exceptions as errors. *)
+    compilation fails later, the [.lean-user] record at the output prefix is
+    left empty, so that the files that an earlier compilation wrote at that
+    prefix are not linked. With [-lean-library], the record of a compilation at
+    another prefix, such as the other spelling of the unit, is not changed. A
+    failure raises [Error], or the exception [Error] of another module of
+    [driver/lean]. The driver reports these exceptions as errors. *)
 
 val export_library : option:string -> string -> string list
 (** [export_library ~option dir] exports into [dir] the modules named by
