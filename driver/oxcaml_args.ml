@@ -438,7 +438,8 @@ let mk_lean_allow_unsafe_casts f =
   ( "-lean-allow-unsafe-casts",
     Arg.Unit f,
     " Accept a cast in Lean code between two types that OxCaml does not \
-     represent in the same way, or cannot compare" )
+     represent in the same way, or cannot compare, and a declaration that \
+     depends on sorry, on an axiom or on a proof that unsafe code makes" )
 
 let mk_lean_allow_unsupported_options f =
   ( "-lean-allow-unsupported-options",

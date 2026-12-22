@@ -41,7 +41,18 @@ def count : Nat → Nat → Nat
 
 def Counted (n : Nat) : Prop := if count n 0 = 0 then False else True
 
-axiom counted : Counted 12
+theorem count_ne_zero : ∀ n acc, count n acc ≠ 0
+  | 0, _ => Nat.succ_ne_zero _
+  | n + 1, acc => count_ne_zero n (count n acc)
+
+/-- The proof does not evaluate `count 12 0`. It is a theorem and not an
+axiom, because a module whose declarations depend on an axiom of the program
+is rejected. -/
+theorem counted : Counted 12 := by
+  unfold Counted
+  split
+  · exact absurd ‹count 12 0 = 0› (count_ne_zero 12 0)
+  · trivial
 
 /-- The statement is the type of a parameter of a function. -/
 def checked (n : Nat) (_ : Counted 12) : Nat := n

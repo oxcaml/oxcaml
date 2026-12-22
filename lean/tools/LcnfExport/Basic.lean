@@ -84,6 +84,15 @@ structure State where
 
 abbrev M := StateRefT State CoreM
 
+/-- The state of the search of the check of proofs (see Proofs.lean). -/
+structure ProofSearch where
+  /-- For the modules examined so far, by index, whether each belongs to
+  Lean's libraries. -/
+  libraries : Std.HashMap Nat Bool := {}
+  /-- The constants that were reached. Each was examined, and nothing was
+  found against it. -/
+  seen : Std.HashSet Name := {}
+
 /-- The data computed once for all the modules exported by one run. -/
 structure Shared where
   /-- See `initImports`. -/
@@ -105,6 +114,9 @@ structure Shared where
   constructor indices, each with the outcome of the rerun of Lean's mono
   passes (see Rerun.lean). Computed when first needed. -/
   tracked : Option (NameMap Tracked) := none
+  /-- The declarations that the check of proofs has examined. A declaration
+  that several modules use is examined for the first of them only. -/
+  proofs : ProofSearch := {}
 
 abbrev ExportM := StateRefT Shared CoreM
 

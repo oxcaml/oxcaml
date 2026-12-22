@@ -29,6 +29,7 @@ import LcnfInterface
 import LcnfExport.Casts
 import LcnfExport.InitOrder
 import LcnfExport.Lower
+import LcnfExport.Proofs
 import LcnfExport.ToSexp
 import Lean
 
@@ -428,6 +429,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
       is in LEAN_PATH"
   let (roots, mliState) ← selectRoots modIdx
   let notCompiled ← checkModuleCasts modName modIdx
+  checkModuleProofs modName modIdx
   let types : NameMap Root :=
     roots.foldl (fun m root => m.insert root.decl root) {}
   let h ← IO.FS.Handle.mk out .write

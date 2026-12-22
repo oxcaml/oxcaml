@@ -46,7 +46,9 @@ compared, an `unsafeCast` is rejected, and a cast by a proof of equality is
 rejected only if the proof depends on `sorry`, on an axiom other than
 Lean's three standard axioms or on an unsafe declaration: any other proof
 that is written at the cast shows that the two types are equal. A
-hypothesis is trusted (see `rejectedCast?`).
+hypothesis is trusted (see `rejectedCast?`): the check of proofs (see
+Proofs.lean) makes sure that every proof that the code of the program can
+pass is genuine.
 
 One rule governs the comparison. That two types have the same
 representation is concluded from the representations of their arguments
@@ -793,7 +795,9 @@ definition. In the second case, a cast by a proof is only rejected if the
 proof depends on `sorry`, on an axiom that is not standard or on an unsafe
 declaration: a proof that does not shows that the two types are equal. A
 hypothesis is trusted: a variable of the proof that a function, a match or
-the declaration binds is supplied elsewhere, and is not examined here. -/
+the declaration binds is supplied elsewhere, and is not examined here. In a
+module of the program, what supplies it is examined by the check of proofs
+(see Proofs.lean). -/
 def rejectedCast? (parametric : Parametric) (axioms : Axioms) (n : Name) :
     MetaM (Option MessageData) := do
   let env ← getEnv

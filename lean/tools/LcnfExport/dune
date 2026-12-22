@@ -16,6 +16,7 @@
    lean_export/LcnfExport/InitOrderExceptions.lean)
   (CastExceptions.lean as lean_export/LcnfExport/CastExceptions.lean)
   (Casts.lean as lean_export/LcnfExport/Casts.lean)
+  (Proofs.lean as lean_export/LcnfExport/Proofs.lean)
   (InitOrder.lean as lean_export/LcnfExport/InitOrder.lean)
   (ExportModule.lean as lean_export/LcnfExport/ExportModule.lean)
   (ImportClosure.lean as lean_export/LcnfExport/ImportClosure.lean))

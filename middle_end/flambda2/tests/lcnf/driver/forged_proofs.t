@@ -1,0 +1,331 @@
+The check of casts trusts a proof that a function, a match or a parameter
+binds. A module of the program is therefore rejected if one of its
+declarations, or a declaration of the program that it uses, depends on
+sorry, on an axiom other than Lean's three standard axioms, or on a proof
+that unchecked code makes. The message names the declaration, what it
+depends on, the declaration that uses it if that is another one, and the
+option that accepts the module.
+
+Each program below passes such a proof to a function that does more than
+cast its parameter, between two types that the check of casts cannot
+compare, so the check of casts accepts it. The proof reaches the cast as
+the argument of a function, of a local function that a let names or that
+is passed to another function, as a field of a structure or of a value
+that a match takes apart, through a match on the proof, through a method
+of an instance, as the hypothesis of an if, and through the eliminator of
+a proposition of the program. A definition that only casts was already
+rejected by the check of casts, with its own message.
+
+  $ module=0
+  $ cat > proofprelude <<'END'
+  > inductive Shape where
+  >   | dot | circle (r : Nat) | square | rect (w h : Nat)
+  > inductive Paint where | red | green | blue
+  > inductive HList : List Type → Type 1 where
+  >   | nil : HList []
+  >   | cons {α : Type} {αs : List Type} : α → HList αs → HList (α :: αs)
+  > abbrev Shapes := HList [Shape]
+  > abbrev Paints := HList [Paint]
+  > def Paints.index : Paints → Nat
+  >   | .cons p _ => p.ctorIdx
+  > def shapes : Shapes := .cons .square .nil
+  > def first {α β : Type 1} (h : α = β) (p : α × Nat) : β := h ▸ p.1
+  > END
+  $ check () {
+  >   while IFS= read -r form; do
+  >     module=$((module + 1))
+  >     { cat proofprelude
+  >       printf '%s\n' "$form" | awk '{ gsub(/; /, "\n"); print }'
+  >     } > "Proofform$module.lean"
+  >     ocamlopt_lean -O3 -I _lean -c "Proofform$module.lean" \
+  >       > "proofform$module.log" 2>&1
+  >     echo "exit $?"
+  >     grep -o -F -e "$1" "proofform$module.log"
+  >   done
+  > }
+  $ check 'declaration g: the declaration uses `sorry`.' <<'END'
+  > def g (x : Shapes) : Paints := first sorry (x, 0)
+  > END
+  exit 2
+  declaration g: the declaration uses `sorry`.
+  $ check 'declaration g: coerce changes the type of a value' <<END
+  > def coerce {α β : Type 1} (h : α = β) (a : α) : β := h ▸ a; \
+  > def g (x : Shapes) : Paints := coerce sorry x
+  > END
+  exit 2
+  declaration g: coerce changes the type of a value
+  $ check 'declaration g: the declaration uses the axiom allEqual.' <<END
+  > axiom allEqual (α β : Type 1) : α = β; \
+  > def g (x : Shapes) : Paints := first (allEqual _ _) (x, 0)
+  > END
+  exit 2
+  declaration g: the declaration uses the axiom allEqual.
+  $ check 'declaration g: the declaration uses the axiom same.' <<END
+  > axiom same : Shapes = Paints; def g (x : Shapes) : Paints := \
+  > let f := fun (_ : Unit) => @cast Shapes Paints; f () same x
+  > axiom same : Shapes = Paints; def g (x : Shapes) : Paints := \
+  > let f := fun h => cast h x; f same
+  > axiom same : Shapes = Paints; def g (x : Shapes) : Paints := \
+  > id (fun h => cast h x) same
+  > axiom same : Shapes = Paints; \
+  > def convert {α β : Type 1} (h : α = β) (a : α) : β := \
+  > match β, h with | _, rfl => a; \
+  > def g (x : Shapes) : Paints := convert same x
+  > axiom same : Shapes = Paints; \
+  > class Caster (α β : Type 1) where run : α = β → α → β; \
+  > instance {α β : Type 1} : Caster α β := ⟨fun h a => h ▸ a⟩; \
+  > def g (x : Shapes) : Paints := Caster.run same x
+  > inductive Same : Type 1 → Type 1 → Prop where \
+  > | refl {α : Type 1} : Same α α; \
+  > axiom same : Same Shapes Paints; def g (x : Shapes) : Paints := \
+  > match Paints, same with | _, .refl => x
+  > END
+  exit 2
+  declaration g: the declaration uses the axiom same.
+  exit 2
+  declaration g: the declaration uses the axiom same.
+  exit 2
+  declaration g: the declaration uses the axiom same.
+  exit 2
+  declaration g: the declaration uses the axiom same.
+  exit 2
+  declaration g: the declaration uses the axiom same.
+  exit 2
+  declaration g: the declaration uses the axiom same.
+  $ check ', which uses the axiom same.' <<END
+  > axiom same : Shapes = Paints; \
+  > structure Proved where mk :: (tag : Nat) (h : Shapes = Paints); \
+  > def proved : Proved := ⟨1, same⟩; \
+  > def g (x : Shapes) : Paints := first proved.h (x, 0)
+  > axiom same : Shapes = Paints; \
+  > def packed : { _u : Unit // Shapes = Paints } := ⟨(), same⟩; \
+  > def g (x : Shapes) : Paints := match packed with \
+  > | ⟨_, h⟩ => first h (x, 0)
+  > axiom same : Shapes = Paints; \
+  > instance known : Decidable (Shapes = Paints) := .isTrue same; \
+  > def g (x : Shapes) : Paints := \
+  > if h : Shapes = Paints then first h (x, 0) else .cons .red .nil
+  > END
+  exit 2
+  , which uses the axiom same.
+  exit 2
+  , which uses the axiom same.
+  exit 2
+  , which uses the axiom same.
+  $ grep -o -F 'declaration g: the declaration depends on proved' \
+  >   proofform10.log
+  declaration g: the declaration depends on proved
+  $ grep -o -F -e "-lean-allow-unsafe-casts" proofform10.log
+  -lean-allow-unsafe-casts
+
+A proof by native_decide is an axiom that Lean declares for the proof. Here
+a theorem has such a proof, and a function uses the theorem.
+
+  $ check 'declaration g: the declaration depends on big, which uses' <<END
+  > set_option trustEvalAsAxioms true; \
+  > theorem big : 2 ^ 10 = 1024 := by native_decide; \
+  > def g (x : Vector Nat (2 ^ 10)) : Vector Nat 1024 := big ▸ x
+  > END
+  exit 2
+  declaration g: the declaration depends on big, which uses
+  $ grep -o -F 'which `native_decide` declares for a proof' proofform13.log
+  which `native_decide` declares for a proof
+
+A theorem with sorry that nothing uses is not examined, so its module is
+accepted. A function of another module that uses the theorem is rejected,
+and the message names the theorem.
+
+  $ cat proofprelude - > Proofsource.lean <<'END'
+  > theorem same : Shapes = Paints := sorry
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Proofsource.lean > proofsource.log 2>&1
+  $ cat > Proofuse.lean <<'END'
+  > import Proofsource
+  > def g (x : Shapes) : Paints := first same (x, 0)
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Proofuse.lean > proofuse.log 2>&1
+  [2]
+  $ grep -o -F 'declaration g: the declaration depends on same, which uses' \
+  >   proofuse.log
+  declaration g: the declaration depends on same, which uses
+
+Lean's kernel does not check that an unsafe declaration ends, so a proof
+that uses one shows nothing. Such a proof is rejected in an unsafe
+declaration: an unsafe definition of a proposition, a cast of a value to a
+proof, a function that does not end and returns a proof or a value with a
+proof, also where a let names that value, and lcProof.
+
+  $ check 'a proof in the declaration uses forged, which is unsafe.' <<END
+  > unsafe def forged : Shapes = Paints := forged; \
+  > unsafe def g (x : Shapes) : Paints := first forged (x, 0)
+  > END
+  exit 2
+  a proof in the declaration uses forged, which is unsafe.
+  $ check 'declaration g: a proof in the declaration uses' <<END
+  > unsafe def g (x : Shapes) : Paints := first (unsafeCast ()) (x, 0)
+  > unsafe def anything {α : Sort u} : α := anything; \
+  > unsafe def g (x : Shapes) : Paints := first anything (x, 0)
+  > unsafe def loop (n : Nat) : { _u : Unit // Shapes = Paints } := \
+  > loop (n + 1); \
+  > unsafe def g (x : Shapes) : Paints := first (loop 0).property (x, 0)
+  > unsafe def loop (n : Nat) : { _u : Unit // Shapes = Paints } := \
+  > loop (n + 1); unsafe def g (x : Shapes) : Paints := \
+  > let r := loop 0; first r.property (x, 0)
+  > unsafe def g (x : Shapes) : Paints := first lcProof (x, 0)
+  > END
+  exit 2
+  declaration g: a proof in the declaration uses
+  exit 2
+  declaration g: a proof in the declaration uses
+  exit 2
+  declaration g: a proof in the declaration uses
+  exit 2
+  declaration g: a proof in the declaration uses
+  exit 2
+  declaration g: a proof in the declaration uses
+  $ for m in 15 16 17 18 19; do
+  >   grep -o 'declaration uses [A-Za-z]*, which is unsafe' proofform$m.log
+  > done
+  declaration uses unsafeCast, which is unsafe
+  declaration uses anything, which is unsafe
+  declaration uses loop, which is unsafe
+  declaration uses loop, which is unsafe
+  declaration uses lcProof, which is unsafe
+
+Lean compiles a recursive function f from an auxiliary definition
+f._unsafe_rec, which its kernel does not check either, and which a program
+can name. A proof that unfolds the one of a function that does not end is
+rejected. The program has no sorry, no axiom and no unsafe declaration.
+
+  $ cat proofprelude - > Proofpartial.lean <<'END'
+  > instance : Inhabited Paints := ⟨.cons .red .nil⟩
+  > partial def stream (n : Nat) : List Nat := 0 :: stream n
+  > theorem noFix (l : List Nat) : l ≠ 0 :: l := by
+  >   intro h
+  >   have := congrArg List.length h
+  >   simp at this
+  > partial def repaint (n : Nat) (x : Shapes) : Paints :=
+  >   if n = 0 then
+  >     first (absurd (show stream._unsafe_rec 0 = 0 :: stream._unsafe_rec 0
+  >       from rfl) (noFix _)) (x, 0)
+  >   else repaint (n - 1) x
+  > def main (args : List String) : IO Unit :=
+  >   IO.println (repaint args.length shapes).index
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Proofpartial.lean > proofpartial.log 2>&1
+  [2]
+  $ grep -o -F 'a proof in the declaration uses stream._unsafe_rec' \
+  >   proofpartial.log
+  a proof in the declaration uses stream._unsafe_rec
+
+Lean's compiler replaces a constant by the other side of a csimp theorem,
+so such a theorem is examined although nothing refers to it.
+
+  $ cat > Proofcsimp.lean <<'END'
+  > def slow (n : Nat) : Nat := n + 0
+  > def quick (n : Nat) : Nat := n
+  > @[csimp] theorem slow_eq_quick : @slow = @quick := sorry
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Proofcsimp.lean > proofcsimp.log 2>&1
+  [2]
+  $ grep -o -F 'slow_eq_quick, which uses `sorry`' proofcsimp.log
+  slow_eq_quick, which uses `sorry`
+
+With -lean-allow-unsafe-casts, the modules compile as they did before the
+rule.
+
+  $ ocamlopt_lean -O3 -I _lean -c -lean-allow-unsafe-casts Proofform1.lean \
+  >   Proofform3.lean Proofform14.lean Proofpartial.lean > allowed.log 2>&1
+
+The same programs with genuine proofs are accepted, and print what the
+program that Lean builds prints. The hypotheses are proofs by rfl, by a
+theorem of Lean's libraries and by a theorem of the program. The module
+also has a recursive function whose proofs mention the function itself,
+and an unsafe function with a proof from its hypotheses.
+
+  $ cat proofprelude - > Proofgenuine.lean <<'END'
+  > inductive Vec (α : Type) : Nat → Type 1 where
+  >   | nil : Vec α 0
+  >   | cons {n : Nat} : α → Vec α n → Vec α (n + 1)
+  > def Vec.replicate (n : Nat) (x : α) : Vec α n :=
+  >   match n with
+  >   | 0 => .nil
+  >   | n + 1 => .cons x (replicate n x)
+  > def Vec.sum : Vec Nat n → Nat
+  >   | .nil => 0
+  >   | .cons x xs => x + xs.sum
+  > theorem swapped (n m : Nat) : Vec Nat (n + m) = Vec Nat (m + n) := by
+  >   rw [Nat.add_comm]
+  > def viaLet (x : Vec Nat (2 + 3)) : Vec Nat (3 + 2) :=
+  >   let f := fun h => cast h x
+  >   f (swapped 2 3)
+  > structure Proved (n m : Nat) where
+  >   tag : Nat
+  >   h : Vec Nat (n + m) = Vec Nat (m + n)
+  > def proved : Proved 2 3 := ⟨1, swapped 2 3⟩
+  > def convert {α β : Type 1} (h : α = β) (a : α) : β :=
+  >   match β, h with
+  >   | _, rfl => a
+  > class Caster (α β : Type 1) where
+  >   run : α = β → α → β
+  > instance {α β : Type 1} : Caster α β := ⟨fun h a => h ▸ a⟩
+  > instance (n m : Nat) : Decidable (Vec Nat (n + m) = Vec Nat (m + n)) :=
+  >   .isTrue (swapped n m)
+  > def checked (n : Nat) (x : Vec Nat (n + 3)) : Vec Nat (3 + n) :=
+  >   if h : Vec Nat (n + 3) = Vec Nat (3 + n) then first h (x, 0)
+  >   else Vec.replicate (3 + n) 0
+  > def positive : Nat → { n : Nat // n > 0 }
+  >   | 0 => ⟨1, by decide⟩
+  >   | k + 1 => ⟨(positive k).1 + 1, Nat.add_pos_left (positive k).2 1⟩
+  > def Shapes.index : Shapes → Nat
+  >   | .cons s _ => s.ctorIdx
+  > unsafe def addressImpl (xs : Array Nat) (i : Nat) (h : i < xs.size) :
+  >     Nat :=
+  >   xs[i]'(Nat.lt_of_lt_of_le h (Nat.le_refl _))
+  >     + (ptrAddrUnsafe xs).toNat * 0
+  > @[implemented_by addressImpl]
+  > def address (xs : Array Nat) (i : Nat) (h : i < xs.size) : Nat := xs[i]
+  > def main (args : List String) : IO Unit := do
+  >   let v : Vec Nat (2 + 3) := Vec.replicate 5 (args.length + 7)
+  >   IO.println (first (swapped 2 3) (v, 0)).sum
+  >   IO.println (viaLet v).sum
+  >   IO.println (first proved.h (v, 0)).sum
+  >   IO.println (convert (swapped 2 3) v).sum
+  >   IO.println (Caster.run (swapped 2 3) v : Vec Nat (3 + 2)).sum
+  >   IO.println (checked 2 v).sum
+  >   IO.println (first rfl (shapes, 0)).index
+  >   IO.println (positive 4).1
+  >   IO.println (address #[4, 5, 6] 1 (by decide))
+  >   IO.println (#[1, 2, 3].foldl (· + ·) args.length)
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Proofgenuine.lean > proofgenuine.log 2>&1
+  $ ocamlopt_lean -O3 -I _lean Proofgenuine.cmx -o proofgenuine.exe
+  $ ./proofgenuine.exe
+  35
+  35
+  35
+  35
+  35
+  35
+  2
+  5
+  5
+  6
+
+Lean's libraries are trusted. Array.foldl, in the program above, is
+implemented by an unsafe function that uses lcProof. Many declarations of
+Lake depend on axioms that Lake declares. A module that uses one is
+accepted. The exporter is run on the compiled files of its modules, which a
+compilation leaves in the Lean directory, and exports this module alone. It
+looks for lean on the path.
+
+  $ case ${LEAN:-lean} in */*) PATH=$(dirname "$LEAN"):$PATH ;; esac
+  $ cat > Proofslake.lean <<'END'
+  > import Lake
+  > def configs : Lake.FacetConfigMap := Lake.initFacetConfigs
+  > END
+  $ LEAN_PATH=_lean "${LEAN:-lean}" -o Proofslake.olean Proofslake.lean
+  $ LEAN_PATH=_lean:. "${LEAN:-lean}" --run \
+  >   ../../../../../lean/tools/LcnfExport.lean Proofslake Proofslake.lcnf
+  $ grep -c 'decl "configs" root' Proofslake.lcnf
+  1

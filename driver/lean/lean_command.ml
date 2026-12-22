@@ -95,6 +95,7 @@ let exporter_modules =
     "LcnfExport.InitOrderExceptions";
     "LcnfExport.CastExceptions";
     "LcnfExport.Casts";
+    "LcnfExport.Proofs";
     "LcnfExport.InitOrder";
     "LcnfExport.ExportModule";
     "LcnfExport.ImportClosure";

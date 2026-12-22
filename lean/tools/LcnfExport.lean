@@ -63,8 +63,9 @@ Usage: lean --run LcnfExport.lean MODULE OUTPUT.lcnf
          --library DIR [--known DIR]... MODULE
        lean --run LcnfExport.lean --check-index-types [--verbose] MODULE...
 
-Each form can start with --allow-unsafe-casts, with which the casts of the
-exported modules are not checked (see LcnfExport/Casts.lean).
+Each form can start with --allow-unsafe-casts, with which neither the casts
+nor the proofs of the exported modules are checked (see LcnfExport/Casts.lean
+and LcnfExport/Proofs.lean).
 
 LEAN_PATH must contain the directory of MODULE.olean and the directory in
 which the modules that this file imports (`LcnfInterface` and `LcnfExport.*`)

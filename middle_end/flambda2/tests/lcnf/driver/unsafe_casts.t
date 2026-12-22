@@ -38,7 +38,7 @@ The program then prints what the program that Lean builds prints.
   $ module=0
   $ different="does not represent these two types"
   $ unknown="OxCaml cannot check that it represents these two types"
-  $ cat > castprelude <<'END'
+  $ cat > casttypes <<'END'
   > inductive Shape where
   >   | dot | circle (r : Nat) | square | rect (w h : Nat)
   >   deriving Inhabited, TypeName
@@ -60,12 +60,7 @@ The program then prints what the program that Lean builds prints.
   >   put : {α : Type} → α → Cell α
   >   get : {α : Type} → Cell α → α
   > opaque store : Store := { Cell := id, put := id, get := id }
-  > axiom sameLists : HList [Shape] = HList [Paint]
-  > axiom paintIsShape : Paint = Shape
-  > @[implemented_by unsafeCast]
-  > unsafe opaque reinterpret.{u, v} {α : Sort u} {β : Sort v} (a : α) : β
   > abbrev Key := Quot (@Eq Shape)
-  > axiom keyIsPaint : Key = Paint
   > def coerce {α β : Type} (h : α = β) (a : α) : β := h ▸ a
   > def Selected (left : Bool) (α β : Type) : Type := if left then α else β
   > inductive Pair (left : Bool) : Type → Type 1 where
@@ -75,9 +70,6 @@ The program then prints what the program that Lean builds prints.
   >   | _ => Paint
   > inductive Packet : Type → Type 1 where
   >   | mk {n : Nat} (key : Fin n) (value : Content n) : Packet (Fin n)
-  > axiom Grid : Type → Type
-  > axiom transport.{u} {α β : Sort u} (h : α = β) (x : α) : β
-  > @[csimp] axiom transport_eq : @transport = @cast
   > def coerceTo {α β : Type} (h : α = β) : α → β := cast h
   > def recast := @cast
   > def linkedImpl : Store := { Cell := id, put := id, get := id }
@@ -85,6 +77,16 @@ The program then prints what the program that Lean builds prints.
   > @[implemented_by linkedImpl] opaque linked : Store
   > opaque packed : (T : Type) × T := ⟨Shape, .square⟩
   > abbrev SameLists : Prop := HList [Shape] = HList [Paint]
+  > END
+  $ cat casttypes - > castprelude <<'END'
+  > axiom sameLists : HList [Shape] = HList [Paint]
+  > axiom paintIsShape : Paint = Shape
+  > @[implemented_by unsafeCast]
+  > unsafe opaque reinterpret.{u, v} {α : Sort u} {β : Sort v} (a : α) : β
+  > axiom keyIsPaint : Key = Paint
+  > axiom Grid : Type → Type
+  > axiom transport.{u} {α β : Sort u} (h : α = β) (x : α) : β
+  > @[csimp] axiom transport_eq : @transport = @cast
   > unsafe def forged : SameLists := forged
   > END
   $ cat castprelude - > Castvalue.lean <<'END'
@@ -354,7 +356,7 @@ The program then prints what the program that Lean builds prints.
   g: the check of casts cannot compare the types Payload 12 and
   $ ocamlopt_lean -O3 -I _lean -c -lean-allow-unsafe-casts Castvalue.lean \
   >   > allowed.log 2>&1
-  $ cat castprelude - > Castsafe.lean <<'END'
+  $ cat casttypes - > Castsafe.lean <<'END'
   > def Shape.name : Shape → String
   >   | .dot => "dot" | .circle r => s!"circle {r}" | .square => "square"
   >   | .rect w h => s!"rect {w} {h}"
@@ -375,9 +377,11 @@ The program then prints what the program that Lean builds prints.
   > unsafe def unwrapImpl (ws : Array Wrapped) : Array Shape := unsafeCast ws
   > @[implemented_by unwrapImpl]
   > def unwrap (ws : Array Wrapped) : Array Shape := ws.map (·.shape)
-  > axiom sameSize (n m : Nat) : n = m
-  > def resize (m : Nat) (v : Vector Shape n) : Vector Shape m :=
-  >   sameSize n m ▸ v
+  > unsafe def resizeImpl (m : Nat) (v : Vector Shape n) : Vector Shape m :=
+  >   unsafeCast v
+  > @[implemented_by resizeImpl]
+  > def resize (m : Nat) (_v : Vector Shape n) : Vector Shape m :=
+  >   Vector.replicate m default
   > /- A structure with one field that is a dependent function, and that
   > function. -/
   > structure Reader where
@@ -435,13 +439,6 @@ The program then prints what the program that Lean builds prints.
   >   match h : settle 3 with
   >   | true => Shape.name (h ▸ chosen (settle 3) : Pick true)
   >   | false => Paint.name (h ▸ chosen (settle 3) : Pick false)
-  > /- The function `noConfusion` that Lean generates for a type rewrites along
-  > a proof that names the type. The type gives no proof, although its
-  > declaration depends on an axiom. -/
-  > axiom Step : Nat → Nat
-  > inductive Reach : Nat → Type where
-  >   | start : Reach 0
-  >   | next : Reach n → Reach (Step n)
   > /- Two types of arrays whose elements have the same representation. -/
   > unsafe def boundedImpl (xs : Array (Shape × Fin 5)) : Array (Shape × Nat) :=
   >   unsafeCast xs
@@ -545,3 +542,23 @@ The program then prints what the program that Lean builds prints.
   5
   10
   #[(4, 3), (8, 2)]
+
+The function noConfusion that Lean generates for a type rewrites along a
+proof that names the type. The type gives no proof, although its
+declaration depends on an axiom, so the check of casts accepts the
+function. The module is then rejected for the axiom, by the check of proofs
+(see forged_proofs.t).
+
+  $ cat > Castreach.lean <<'END'
+  > axiom Step : Nat → Nat
+  > inductive Reach : Nat → Type where
+  >   | start : Reach 0
+  >   | next : Reach n → Reach (Step n)
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Castreach.lean > castreach.log 2>&1
+  [2]
+  $ grep -c -F 'changes the type of a value' castreach.log
+  0
+  [1]
+  $ grep -o -F 'uses the axiom Step' castreach.log
+  uses the axiom Step
