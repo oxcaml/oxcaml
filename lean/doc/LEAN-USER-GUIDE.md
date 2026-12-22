@@ -809,6 +809,13 @@ no other universe, affects a generated file. In `OCAMLPARAM`, the settings
 `no-extension` and `extension-universe` have no effect: the compiler
 discards them with warning 46.
 
+The compiler also accepts `-experimental-lean-driver`,
+`-experimental-lean-from-lcnf`, `-experimental-lean-lcnf` and
+`-experimental-lean-runtime`, and their `-no-` forms, because the
+directories of the Lean backend are registered for review tracking (see
+`scrutiny/README.md`). These options have no effect: Lean files are
+compiled in the same way with or without them.
+
 ## Compiling under a build system
 
 The Lean directory is a cache: the files that a command writes there

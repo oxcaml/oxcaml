@@ -1,3 +1,6 @@
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+    OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
+
 (******************************************************************************
  *                                   OxCaml                                   *
  *                                Jane Street                                 *

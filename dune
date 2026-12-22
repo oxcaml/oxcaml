@@ -923,6 +923,7 @@
    (glob_files_rec fdo/SCRUTINY)
    (glob_files_rec file_formats/SCRUTINY)
    (glob_files_rec lambda/SCRUTINY)
+   (glob_files_rec lean/SCRUTINY)
    (glob_files_rec middle_end/SCRUTINY)
    (glob_files_rec optcomp/SCRUTINY)
    (glob_files_rec parsing/SCRUTINY)
