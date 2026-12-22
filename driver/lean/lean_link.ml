@@ -47,6 +47,7 @@ type error =
   | Output_in_library of { output : string; library : string }
   | Unlisted_companion of { file : string; found : string; name : string }
   | Other_compilation of { file : string; other_file : string; unit : string }
+  | Two_compilations of { file : string; other_file : string; unit : string }
   | No_compilation of { file : string; record : string; unit : string }
   | No_runtime of string
   | Other_runtime of { file : string; runtime : string }
@@ -352,35 +353,50 @@ let lean_unit ~record_of ~markers ~obj_ext requested
    compilations of a module with different code have the same [.cmx] file.
 
    [units] are the units compiled from Lean that the link is given as files,
-   each with the lines of its record. A unit that another needs, and that is
-   not among them, is not checked: no record is read for a unit of an
-   archive. *)
+   each with the lines of its record. The link has one compilation of each
+   unit that they need:
+
+   - Two of them must not need two compilations of one unit. This holds
+     wherever that unit is: given as a file, in an archive, or not given at
+     all, as when Lean inlined all of its code that is used.
+   - A unit that is needed and is given as a file must be the compilation
+     that is needed. No record is read for a unit of an archive, so a unit
+     that is given only in an archive is not compared in this way.
+
+   A unit of the library is not concerned: a record names no unit of the
+   library, which is checked as a whole. *)
 let check_compilations ~with_library units =
   let compilation lines =
     List.find_map
       (function [ "compilation"; digest ] -> Some digest | _ -> None)
       lines
   in
+  (* For each unit that is needed, the first file that needs it and the
+     compilation that this file needs. *)
+  let first_needs = Hashtbl.create 16 in
   List.iter
     (fun ((file, unit, _), (record, lines)) ->
       if with_library && Option.is_none (compilation lines) then
         raise (Error (No_compilation { file; record; unit }));
       List.iter
         (function
-          | [ "needs"; needed; expected ] -> (
-              match
-                List.find_opt
-                  (fun ((_, unit, _), _) -> String.equal unit needed)
-                  units
-              with
+          | [ "needs"; unit; expected ] -> (
+              (match
+                 List.find_opt
+                   (fun ((_, given, _), _) -> String.equal given unit)
+                   units
+               with
               | Some ((other_file, _, _), (_, other))
                 when not
                        (Option.equal String.equal (compilation other)
                           (Some expected)) ->
-                  raise
-                    (Error
-                       (Other_compilation { file; other_file; unit = needed }))
-              | Some _ | None -> ())
+                  raise (Error (Other_compilation { file; other_file; unit }))
+              | Some _ | None -> ());
+              match Hashtbl.find_opt first_needs unit with
+              | None -> Hashtbl.add first_needs unit (file, expected)
+              | Some (other_file, other) ->
+                  if not (String.equal other expected) then
+                    raise (Error (Two_compilations { file; other_file; unit })))
           | _ -> ())
         lines)
     units
@@ -771,6 +787,13 @@ let report_error_doc ppf = function
          program. Link the files of the compilation that %s was compiled \
          against, or compile %s again."
         file other_file file unit other_file file file
+  | Two_compilations { file; other_file; unit } ->
+      Format_doc.fprintf ppf
+        "Cannot link %s with %s: they were compiled against two compilations \
+         of the Lean module of unit %s. Lean inlined code of the module into \
+         them, so the two do not form one program. Compile again the one that \
+         was compiled against the earlier compilation of the module."
+        other_file file unit
   | No_compilation { file; record; unit } ->
       Format_doc.fprintf ppf
         "Cannot link %s: %s, the record of the Lean module of unit %s, does \

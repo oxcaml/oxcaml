@@ -981,9 +981,11 @@ directory. Give `-lean-module` if, and only if, the file starts with
 Lean writes the files of the first two rows, and looks for a module at
 that path, so their names do not depend on the name given with `-o`.
 `P.mli` is the generated interface. `P.lean-deps` lists the modules on
-which the unit depends, then describes the interface of the unit, and ends
-with the digests of `O/A/B.olean`, of the files beside it, and of `P.lcnf`,
-`P.mli`, `P.cmi` and `P.cmx`. An output that exists is replaced.
+which the unit depends, then describes the interface of the unit. It ends
+with the compilation of each user module against which the unit was
+compiled, and with the digests of `O/A/B.olean`, of the files beside it,
+and of `P.lcnf`, `P.mli`, `P.cmi` and `P.cmx`. An output that exists is
+replaced.
 Any other file is written to a temporary directory, which is removed
 when the command exits. A command that a signal ends does not remove it,
 nor the directory of links that is created for manifests. A build system
@@ -1091,6 +1093,18 @@ finish, or was made by another version of the compiler. The modules
 checked are the user modules that Lean loaded for the file, which are
 those that it imports directly or indirectly, and those that their
 `.lean-deps` files name. The units of `L` are not checked.
+
+Lean inlines code of a module into the modules that import it, and that
+code can contain code of a third module. Each of these modules must
+therefore also have been compiled against the compilation of every other
+one that the command reads. `U.lean-deps` names the compilations against
+which `U` was compiled, each by the digest of its `.lean-deps` file. The
+command fails if one of them is not the file that the command reads, with
+an error that names the module to compile again. A compilation and a link
+thus keep one rule. For every command, each user module that Lean loads,
+directly or through others, is one compilation. Every `.cmx` file that a
+link is given was compiled against the same compilation of each user
+module.
 
 A compilation also **fails** in these cases:
 
@@ -1224,7 +1238,10 @@ or if `prog` would be in `L`. With `-lean-library`, the record of a unit
 names the compilation of each user module that Lean loaded for the unit,
 by the digest of its `U.lean-deps` file. The link fails if a `.cmx` file that it is
 given comes from another compilation of that unit, also under `-opaque`,
-where the `.cmi` and `.cmx` files of two compilations can be equal. A
+where the `.cmi` and `.cmx` files of two compilations can be equal. It
+also fails if two `.cmx` files that it is given name two compilations of
+one unit, whether that unit is given as a file, is in an archive, or is
+not given because Lean inlined all of its code that is used. A
 command without `-c` that is given Lean files compiles them as above, then
 links.
 
@@ -1236,9 +1253,11 @@ links.
 - That the units of an archive are the files that the compilations
   wrote. No record is read for them, and only OxCaml's own consistency
   checks apply. In particular, the link does not compare a unit of an
-  archive with the compilation that another unit needs. The rule for a
-  module must therefore run again when a file of any module that it
-  imports, directly or indirectly, changes.
+  archive with the compilation that another unit needs, nor two units of
+  archives with each other. It only checks that the `.cmx` files that it
+  is given need one compilation of it. The rule for a module must
+  therefore run again when a file of any module that it imports, directly
+  or indirectly, changes.
 
 **Rules for Dune.** A Dune project with one module `Foo.lean`, which
 defines `main`, can use these rules, with

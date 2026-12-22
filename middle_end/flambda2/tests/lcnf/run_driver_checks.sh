@@ -2661,7 +2661,10 @@ END
 # compares the compilation that a unit needs of another with the record of
 # the unit that it is given. The check also covers a module that Lean
 # loaded and that no .lean-deps file names, because Lean inlined all of its
-# code that is used.
+# code that is used. Two units that need two compilations of one module are
+# not linked together, also when the unit of that module is not given. A
+# module is not compiled against a module that was itself compiled against
+# another compilation of a third than the one found.
 check_files_of_imports() {
   local lflags=(-O3 -lean "$lean" -lean-library ../checks_lean_library)
   local report=(-lean-root src -o obj/models__Report.cmx
@@ -2770,10 +2773,75 @@ END
   rm imports/inl/obj/Fast.olean
   compile_in imports/inl -nocwd "${lflags[@]/..\//../../}" -I lib \
     -o lib/inl.cmx -c src/Inl.lean
-  if grep -q Fast imports/inl/lib/inl.lean-deps \
+  if sed '/^(/,$d' imports/inl/lib/inl.lean-deps | grep -q Fast \
       || ! grep -q '^needs Fast ' imports/inl/lib/inl.lean-user; then
     echo "  $check: Inl names Fast in $PWD/imports/inl/lib/inl.lean-deps," \
       "or its record does not name the compilation of Fast"
+    return 1
+  fi
+  # Two modules are compiled against two compilations of Fast, all of whose
+  # code Lean inlines into each. The link is not given the unit of Fast,
+  # which no code refers to.
+  mkdir -p imports/two/obj
+  printf '%s\n' prelude 'import Init.Data.Repr' \
+    '@[inline] def fast (n : Nat) : Nat := n + 1' > imports/two/Fast.lean
+  printf '%s\n' prelude 'import Fast' 'import Init.Data.Repr' \
+    'def first (n : Nat) : Nat := fast n' > imports/two/First.lean
+  printf '%s\n' prelude 'import Fast' 'import Init.Data.Repr' \
+    'def second (n : Nat) : Nat := fast n' > imports/two/Second.lean
+  compile_in imports/two -nocwd "${lflags[@]/..\//../../}" -o obj/fast.cmx \
+    -c Fast.lean
+  compile_in imports/two -nocwd "${lflags[@]/..\//../../}" -I obj \
+    -o obj/first.cmx -c First.lean
+  sed -i.orig 's/n + 1/n + 2/' imports/two/Fast.lean
+  compile_in imports/two -nocwd "${lflags[@]/..\//../../}" -o obj/fast.cmx \
+    -c Fast.lean
+  compile_in imports/two -nocwd "${lflags[@]/..\//../../}" -I obj \
+    -o obj/second.cmx -c Second.lean
+  fails_with "two compilations of the Lean module of unit Fast" \
+    "${in_dir[@]}" imports/two "${ocamlopt[@]}" -nocwd \
+      "${lflags[@]/..\//../../}" ${libs[@]+"${libs[@]}"} ./obj/first.cmx \
+      ./obj/second.cmx -o two.exe
+  compile_in imports/two -nocwd "${lflags[@]/..\//../../}" -I obj \
+    -o obj/first.cmx -c First.lean
+  compile_in imports/two -nocwd "${lflags[@]/..\//../../}" \
+    ${libs[@]+"${libs[@]}"} ./obj/first.cmx ./obj/second.cmx -o two.exe
+  # Mid is compiled against a first compilation of Fast, whose code Lean
+  # inlines into Mid. Fast is compiled again. A module that imports both
+  # would contain the first code of Fast, inlined through Mid, and call the
+  # second.
+  mkdir -p imports/stale/obj
+  printf '%s\n' prelude 'import Init.Data.Repr' \
+    '@[inline] def fast (n : Nat) : Nat := n + 1' \
+    '@[noinline] def slow (n : Nat) : Nat := n + 1' > imports/stale/Fast.lean
+  printf '%s\n' prelude 'import Fast' 'import Init.Data.Repr' \
+    '@[inline] def mid (n : Nat) : Nat := fast n' > imports/stale/Mid.lean
+  printf '%s\n' prelude 'import Mid' 'import Fast' 'import Init.Data.Repr' \
+    'def use (n : Nat) : Nat := mid n + slow n' > imports/stale/Use.lean
+  compile_in imports/stale -nocwd "${lflags[@]/..\//../../}" \
+    -o obj/fast.cmx -c Fast.lean
+  compile_in imports/stale -nocwd "${lflags[@]/..\//../../}" -I obj \
+    -o obj/mid.cmx -c Mid.lean
+  sed -i.orig 's/n + 1/n + 2/' imports/stale/Fast.lean
+  compile_in imports/stale -nocwd "${lflags[@]/..\//../../}" \
+    -o obj/fast.cmx -c Fast.lean
+  fails_with "the Lean unit Mid was compiled against another compilation" \
+    "${in_dir[@]}" imports/stale "${ocamlopt[@]}" -nocwd \
+      "${lflags[@]/..\//../../}" -I obj -o obj/use.cmx -c Use.lean
+  compile_in imports/stale -nocwd "${lflags[@]/..\//../../}" -I obj \
+    -o obj/mid.cmx -c Mid.lean
+  compile_in imports/stale -nocwd "${lflags[@]/..\//../../}" -I obj \
+    -o obj/use.cmx -c Use.lean
+  # A compilation with the same inputs writes the same .lean-deps file,
+  # which names the compilations that it needs and has the digests of its
+  # files.
+  cp imports/stale/obj/use.lean-deps imports/stale/use.lean-deps.first
+  compile_in imports/stale -nocwd "${lflags[@]/..\//../../}" -I obj \
+    -o obj/use.cmx -c Use.lean
+  if ! cmp -s imports/stale/obj/use.lean-deps \
+      imports/stale/use.lean-deps.first; then
+    echo "  $check: a second compilation of Use wrote another" \
+      "$PWD/imports/stale/obj/use.lean-deps"
     return 1
   fi
 }

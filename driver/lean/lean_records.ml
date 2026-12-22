@@ -72,6 +72,12 @@ type error =
       deps : string;
     }
   | Changed_during_command of { file : string; changed : string }
+  | Stale_needed of {
+      file : string;
+      unit : string;
+      needed : string;
+      deps : string;
+    }
 
 exception Error of error
 
@@ -300,6 +306,20 @@ let module_extensions = ".olean" :: Lean_paths.module_extensions
    of that file, or [none] for a file that the compilation did not write. *)
 let digests_section = "digests"
 
+(* The section [needs] is added by the driver too. Each of its elements is a
+   list of the name of a unit of the user's modules and of the digest of the
+   [.lean-deps] file of that unit, for the compilation against which the unit
+   of the file was compiled. *)
+let needs_section = "needs"
+
+let section_text name entries =
+  String.concat "\n"
+    (("(" ^ name)
+    :: List.map
+         (fun (key, value) -> Printf.sprintf " (%s %s)" key value)
+         entries)
+  ^ ")\n"
+
 let module_digests ~components ~output_prefix =
   let module_path =
     List.fold_left ( / ) (Filename.dirname output_prefix) components
@@ -309,7 +329,7 @@ let module_digests ~components ~output_prefix =
     module_extensions
 
 let record_files ~file ~components ~output_prefix ~obj_ext ~exported_deps
-    ~written =
+    ~written ~needed =
   let module_path =
     List.fold_left ( / ) (Filename.dirname output_prefix) components
   in
@@ -333,26 +353,18 @@ let record_files ~file ~components ~output_prefix ~obj_ext ~exported_deps
         [ ".cmi"; obj_ext ]
   in
   let contents = In_channel.with_open_bin exported_deps In_channel.input_all in
-  let section =
-    String.concat "\n"
-      (("(" ^ digests_section)
-      :: List.map
-           (fun (extension, digest) ->
-             Printf.sprintf " (%s %s)" extension digest)
-           digests)
-  in
   let contents =
     contents
     ^ (if String.ends_with ~suffix:"\n" contents then "" else "\n")
-    ^ section ^ ")\n"
+    ^ section_text needs_section needed
+    ^ section_text digests_section digests
   in
   Misc.output_to_file_via_temporary (output_prefix ^ ext_deps) (fun _ out ->
       Out_channel.output_string out contents);
   Digest.to_hex (Digest.string contents)
 
-(* The section [digests] of a [.lean-deps] file, as pairs of an extension and
-   a digest. The other sections are skipped. *)
-let recorded_digests deps =
+(* The sections of a [.lean-deps] file. *)
+let sections deps =
   let contents = In_channel.with_open_bin deps In_channel.input_all in
   let rec sections_from position =
     if position >= String.length contents then None
@@ -361,27 +373,27 @@ let recorded_digests deps =
       Option.bind (String.index_from_opt contents position '\n') (fun newline ->
           sections_from (newline + 1))
   in
-  let sections =
-    match sections_from 0 with
-    | None -> []
-    | Some start -> (
-        let length = String.length contents - start in
-        try Lcnf_sexp.parse (String.sub contents start length)
-        with Lcnf_sexp.Error _ -> [])
-  in
+  match sections_from 0 with
+  | None -> []
+  | Some start -> (
+      let length = String.length contents - start in
+      try Lcnf_sexp.parse (String.sub contents start length)
+      with Lcnf_sexp.Error _ -> [])
+
+(* The section named [name] among [sections], as the pairs of atoms that are
+   its elements. The other sections are skipped. *)
+let section_pairs name sections =
   List.find_map
     (fun (section : Lcnf_sexp.t) ->
       match section.form with
-      | List ({ form = Atom name; _ } :: entries)
-        when String.equal name digests_section ->
+      | List ({ form = Atom found; _ } :: entries) when String.equal found name
+        ->
           Some
             (List.filter_map
                (fun (entry : Lcnf_sexp.t) ->
                  match entry.form with
-                 | List
-                     [ { form = Atom extension; _ }; { form = Atom digest; _ } ]
-                   ->
-                     Some (extension, digest)
+                 | List [ { form = Atom key; _ }; { form = Atom value; _ } ] ->
+                     Some (key, value)
                  | Atom _ | String _ | List _ -> None)
                entries)
       | Atom _ | String _ | List _ -> None)
@@ -433,6 +445,7 @@ let check_imported_units ~file ~search ~is_library ~obj_ext ~shown ~stamps
   let seen = Hashtbl.create 16 in
   let checked = ref [] in
   let inputs = ref [] in
+  let expectations = ref [] in
   let rec visit name =
     let components = Lean_paths.components_of_module name in
     let unit = Lean_paths.unit_of_components components in
@@ -465,11 +478,14 @@ let check_imported_units ~file ~search ~is_library ~obj_ext ~shown ~stamps
           let no_record () =
             raise (Error (No_files_record { file; unit; deps = shown deps }))
           in
-          let record =
-            match recorded_digests deps with
-            | Some record -> record
+          let sections = sections deps in
+          let section name =
+            match section_pairs name sections with
+            | Some pairs -> pairs
             | None -> no_record ()
           in
+          let record = section digests_section in
+          expectations := (unit, deps, section needs_section) :: !expectations;
           let check extension found =
             match List.assoc_opt extension record with
             | None -> no_record ()
@@ -519,6 +535,30 @@ let check_imported_units ~file ~search ~is_library ~obj_ext ~shown ~stamps
      [.lean-deps] file then names the module, although the unit contains
      code of the [.olean] file that Lean read. *)
   List.iter visit (module_names loaded);
+  (* Lean inlines code of a module into the modules that import it, and
+     that code can itself contain code of a third module. Each unit that the
+     command reads must therefore have been compiled against the compilation
+     that the command reads of every other unit. A unit that such a unit
+     needs, and that the command does not read itself, is needed by the unit
+     being compiled as well. *)
+  let compilations = Hashtbl.create 16 in
+  List.iter
+    (fun (unit, compilation) -> Hashtbl.replace compilations unit compilation)
+    !checked;
+  List.iter
+    (fun (unit, deps, needs) ->
+      List.iter
+        (fun (needed, compilation) ->
+          match Hashtbl.find_opt compilations needed with
+          | Some read ->
+              if not (String.equal read compilation) then
+                let deps = shown deps in
+                raise (Error (Stale_needed { file; unit; needed; deps }))
+          | None ->
+              Hashtbl.replace compilations needed compilation;
+              checked := (needed, compilation) :: !checked)
+        needs)
+    (List.rev !expectations);
   (List.rev !checked, !inputs)
 
 let clear_record file = Lean_paths.write_lines file []
@@ -805,6 +845,15 @@ let report_error_doc ppf = function
          else if String.equal extension ext_lcnf then "the driver"
          else "OxCaml")
         found deps
+  | Stale_needed { file; unit; needed; deps } ->
+      Format_doc.fprintf ppf
+        "%s: the Lean unit %s was compiled against another compilation of the \
+         Lean module of unit %s than the one that this compilation uses (see \
+         %s). Lean inlines code of a module into the modules that import it, \
+         so the modules that a compilation reads must all have been compiled \
+         against one compilation of each module. Compile the module of unit %s \
+         again."
+        file unit needed deps unit
   | Changed_during_command { file; changed } ->
       Format_doc.fprintf ppf
         "%s: %s changed while the command ran. Another command wrote it: a \

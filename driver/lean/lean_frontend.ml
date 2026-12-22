@@ -540,7 +540,7 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
         Lean_records.record_files ~file ~components ~output_prefix
           ~obj_ext:compilers.obj_ext
           ~exported_deps:(exported ^ Lean_records.ext_deps)
-          ~written
+          ~written ~needed
       in
       Lean_records.compilation_lines ~compilation needed)
     unit main

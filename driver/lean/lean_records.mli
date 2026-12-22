@@ -75,6 +75,12 @@ type error =
       deps : string;
     }
   | Changed_during_command of { file : string; changed : string }
+  | Stale_needed of {
+      file : string;
+      unit : string;
+      needed : string;
+      deps : string;
+    }
 
 exception Error of error
 
@@ -236,7 +242,21 @@ val read_main : string -> main option
     dependencies of that file are followed by sections, each an s-expression: a
     list whose first element is an atom that names the section. The section
     [digests] is the record. The file that lists the dependencies of a unit
-    therefore identifies the other files of the unit.
+    therefore identifies the other files of the unit, and its digest identifies
+    the compilation of the unit.
+
+    Lean inlines code of a module into the modules that import it, and that code
+    can contain code of a third module. The section [needs] of the file
+    therefore names the compilation of each unit of the user's modules against
+    which the unit was compiled. The invariant that the driver maintains is
+    this. For every command, each of the user's modules that Lean loads,
+    directly or through other modules, is one compilation: its files are those
+    of one record, and every other module that the command reads was compiled
+    against that compilation. Every unit that a link is given as a file was
+    compiled against the same compilation of each module, and is that
+    compilation where the module itself is given as a file. The record of a unit
+    ({!write_record}) repeats the section [needs] for the link. A unit of an
+    archive has no record, and is outside the invariant.
 
     The driver cannot prevent another command from writing the files of a module
     while a command runs. It rejects what it can observe. The digest of a file
@@ -259,15 +279,18 @@ val record_files :
   obj_ext:string ->
   exported_deps:string ->
   written:(string * string) list ->
+  needed:(string * string) list ->
   string
 (** [record_files ~file ~components ~output_prefix ~obj_ext ~exported_deps
-     ~written] writes the [.lean-deps] file at [output_prefix]: the contents of
-    [exported_deps], which the exporter wrote for this command alone, followed
-    by the section [digests]. The section has the digests of the files that the
-    compilation of the module named [components] wrote: the [.olean] file and
-    the files that Lean writes beside it, and the files [.lcnf], [.mli], [.cmi]
-    and [.cmx] of the unit. A unit whose compilation did not finish has no
-    record.
+     ~written ~needed] writes the [.lean-deps] file at [output_prefix]: the
+    contents of [exported_deps], which the exporter wrote for this command
+    alone, followed by the sections [needs] and [digests]. The section [needs]
+    has [needed], the units that {!check_imported_units} returns, each with the
+    digest that identifies its compilation. The section [digests] has the
+    digests of the files that the compilation of the module named [components]
+    wrote: the [.olean] file and the files that Lean writes beside it, and the
+    files [.lcnf], [.mli], [.cmi] and [.cmx] of the unit. A unit whose
+    compilation did not finish has no record.
 
     [written] has the digests of the files that the command wrote before it
     compiled the unit, each taken when the file was written: the result of
@@ -324,9 +347,17 @@ val check_imported_units :
     describes it. A compilation removes that file when it starts and writes it
     when it ends, so the module was then not compiled again while Lean read it.
 
-    The function returns the units that it checked, each with the digest of its
-    [.lean-deps] file. That digest identifies the compilation of the unit, since
-    the file has the digests of the other files of that compilation. It also
+    Each of these units must also have been compiled against the compilation
+    that the command reads of every other one: the section [needs] of its
+    [.lean-deps] file must name, for each unit that the command reads, the
+    [.lean-deps] file that the command reads. The function fails otherwise, and
+    names the unit to compile again.
+
+    The function returns the units that the unit being compiled needs, each with
+    the digest of its [.lean-deps] file. That digest identifies the compilation
+    of the unit, since the file has the digests of the other files of that
+    compilation. These are the units that the function checked, and the units
+    that they need in turn and that the command does not read itself. It also
     returns the files that it compared, each with its digest, for
     {!check_unchanged}. *)
 
