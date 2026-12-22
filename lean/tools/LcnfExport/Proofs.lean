@@ -59,13 +59,15 @@ program that it uses, is one of these:
   ends either: `unsafe def forged : A = B := forged` is accepted for every
   `A` and `B`.
 
-The search starts from every declaration of the module that is not a
-theorem. It follows each reference, in a type or in a value, to a
-declaration of the program, of any module, and examines that declaration in
-the same way. A theorem is therefore examined where a declaration uses it,
-and a theorem that nothing uses is not. The declarations of Lean's
-libraries are trusted: the search does not enter them, and only a reference
-from the program to one of their axioms is rejected.
+The search starts from every declaration of the module that has code or
+that code can name. A theorem, an axiom and a safe definition of a
+proposition have no code. Each is examined where a declaration refers to
+it, so a theorem that nothing uses can contain `sorry`. The search follows
+each reference, in a type or in a value, to a declaration of the program,
+of any module, and examines that declaration in the same way. The
+declarations of Lean's libraries are trusted: the search does not enter
+them, and only a reference from the program to one of their axioms is
+rejected.
 
 The code of a declaration is not always compiled from its own value. Lean
 compiles `f._unsafe_rec` for a recursive function `f`, the implementation
@@ -235,12 +237,23 @@ def ofLibrary (library : Name → IO Bool) (n : Name) :
   let some idx := (← getEnv).getModuleIdxFor? n | return false
   moduleOfLibrary library idx
 
+/-- The tactic that declared an axiom for a proof that it made by running
+compiled code (`native_decide`, `bv_decide`), from the name that Lean gives
+such an axiom (see `nativeComputationAxiomPrefix?`). -/
+def nativeTactic? (a : Name) : Option String :=
+  match a.eraseMacroScopes with
+  | .str (.str (.str _ "_native") tactic) s =>
+    if s.startsWith "ax" then some tactic else none
+  | _ => none
+
 /-- The description of an axiom in a message. -/
 def axiomInWords (a : Name) : MessageData :=
   if a == ``sorryAx then m!"`sorry`"
-  else if isNativeComputationAxiomName a then
-    m!"the axiom {.ofConstName a}, which `native_decide` declares for a proof"
-  else m!"the axiom {.ofConstName a}"
+  else match nativeTactic? a with
+    | some tactic =>
+      m!"the axiom {.ofConstName a}, which `{tactic}` declares for a \
+        proof that it makes by running compiled code"
+    | none => m!"the axiom {.ofConstName a}"
 
 /-- The reason for which the check of proofs rejects a declaration of the
 program. -/
@@ -374,12 +387,19 @@ def unprovedIn? (library : Name → IO Bool) (root : Name) :
   return none
 
 /-- Whether the search starts from the declaration `info` of the module
-being checked. A theorem is examined where a declaration refers to it. A
-theorem whose statement has the form of a csimp theorem is a start (see
-`csimpSides?`). -/
-def isStart (info : ConstantInfo) : MetaM Bool :=
+being checked. A theorem has no code. Neither has a safe definition of a
+proposition, such as the definition that Lean makes for a theorem proved by
+recursion. Each is examined where a declaration refers to it. A
+declaration whose statement has the form of a csimp theorem is a start
+(see `csimpSides?`). -/
+def isStart (info : ConstantInfo) : MetaM Bool := do
+  if (csimpSides? info.type).isSome then return true
   match info with
-  | .thmInfo _ | .axiomInfo _ => return (csimpSides? info.type).isSome
+  | .thmInfo _ | .axiomInfo _ => return false
+  | .defnInfo _ | .opaqueInfo _ =>
+    if info.isUnsafe || info.isPartial then return true
+    -- If Lean fails here, the declaration is a start.
+    try return !(← isProp info.type) catch _ => return true
   | _ => return true
 
 /-- Fails with the message of the check for the start `root` of the search

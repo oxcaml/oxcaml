@@ -132,13 +132,17 @@ a theorem has such a proof, and a function uses the theorem.
   which `native_decide` declares for a proof
 
 A theorem with sorry that nothing uses is not examined, so its module is
-accepted. A function of another module that uses the theorem is rejected,
-and the message names the theorem. (A theorem that states that one
-constant is another is examined although nothing uses it: see the csimp
-theorems below.)
+accepted. Neither is the definition of a proposition that Lean makes for a
+theorem by recursion. A function of another module that uses the theorem
+is rejected, and the message names the theorem. (A theorem that states
+that one constant is another is examined although nothing uses it: see the
+csimp theorems below.)
 
   $ cat proofprelude - > Proofsource.lean <<'END'
   > theorem same : Shapes = HList [Paint] := sorry
+  > theorem unfinished : ∀ n : Nat, n = n
+  >   | 0 => by sorry
+  >   | n + 1 => congrArg Nat.succ (unfinished n)
   > END
   $ ocamlopt_lean -O3 -I _lean -c Proofsource.lean > proofsource.log 2>&1
   $ cat > Proofuse.lean <<'END'
@@ -373,6 +377,8 @@ proofs mention the function itself, an unsafe function with a proof from
 its hypotheses, and a partial function that calls another one and casts
 by a theorem.
 It has a csimp theorem that is proved and has the attribute locally.
+It has an unsafe function that passes a number to a function that is not
+unsafe, where the proof about the number is.
 
   $ cat > Proofparts.lean <<'END'
   > partial def steps (n : Nat) : Nat := if n < 2 then 0 else steps (n - 2) + 1
@@ -433,6 +439,12 @@ It has a csimp theorem that is proved and has the attribute locally.
   >     + (ptrAddrUnsafe xs).toNat * 0
   > @[implemented_by addressImpl]
   > def address (xs : Array Nat) (i : Nat) (h : i < xs.size) : Nat := xs[i]
+  > def element (xs : Array Nat) (h : 0 < xs.size) (i : Nat) : Nat :=
+  >   xs[i % xs.size]'(Nat.mod_lt _ h)
+  > unsafe def firstImpl (xs : Array Nat) (h : 0 < xs.size) : Nat :=
+  >   element xs h ((ptrAddrUnsafe xs).toNat * 0)
+  > @[implemented_by firstImpl]
+  > def firstOf (xs : Array Nat) (h : 0 < xs.size) : Nat := xs[0]
   > instance : Inhabited (Vec Nat n) := ⟨Vec.replicate n 0⟩
   > partial def later (n : Nat) (x : Vec Nat (2 + 3)) : Vec Nat (3 + 2) :=
   >   if n = 0 then first (swapped 2 3) (x, steps 4) else later (n - 1) x
@@ -452,6 +464,7 @@ It has a csimp theorem that is proved and has the attribute locally.
   >   IO.println (positive 4).1
   >   IO.println (address #[4, 5, 6] 1 (by decide))
   >   IO.println (#[1, 2, 3].foldl (· + ·) args.length)
+  >   IO.println (firstOf #[7, 8, 9] (by decide))
   >   IO.println (later 2 v).sum
   >   IO.println (halve 9).1
   >   IO.println (double 21)
@@ -472,6 +485,7 @@ It has a csimp theorem that is proved and has the attribute locally.
   5
   5
   6
+  7
   35
   4
   42
@@ -495,3 +509,23 @@ looks for lean on the path.
   >   ../../../../../lean/tools/LcnfExport.lean Proofslake Proofslake.lcnf
   $ grep -c 'decl "configs" root' Proofslake.lcnf
   1
+
+bv_decide declares an axiom for a proof that it makes by running compiled
+code, as native_decide does, and needs no option. The message names the
+tactic.
+
+  $ cat > Proofsbv.lean <<'END'
+  > import Std.Tactic.BVDecide
+  > theorem split (x y : BitVec 8) : (x &&& y) + (x ^^^ y) = x ||| y := by
+  >   bv_decide
+  > def witness (x : BitVec 8) :
+  >     { y : BitVec 8 // ∀ z, (y &&& z) + (y ^^^ z) = y ||| z } :=
+  >   ⟨x, split x⟩
+  > END
+  $ LEAN_PATH=_lean "${LEAN:-lean}" -o Proofsbv.olean Proofsbv.lean
+  $ LEAN_PATH=_lean:. "${LEAN:-lean}" --run \
+  >   ../../../../../lean/tools/LcnfExport.lean Proofsbv Proofsbv.lcnf \
+  >   > proofsbv.log 2>&1
+  [1]
+  $ grep -o 'which `[a-z_]*` declares for a proof that it makes' proofsbv.log
+  which `bv_decide` declares for a proof that it makes
