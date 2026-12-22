@@ -361,7 +361,8 @@ static void generic_final_register (struct finalisable *final, value f, value v)
       || Tag_val(v) == Double_tag
 #endif
       || Tag_val(v) == Forcing_tag
-      || Tag_val(v) == Forward_tag) {
+      || Tag_val(v) == Forward_tag
+      || Hd_val(v) == Embedded_cont_hd) {
     caml_invalid_argument ("Gc.finalise");
   }
   CAMLassert (final->old <= final->young);

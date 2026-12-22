@@ -46,10 +46,28 @@ struct stack_handler {
  *  - storing information about the OCaml stack allowing it to be switched
  *  - accessing the stack_handler for the stack to handle effects
  *  - handling a freelist of OCaml stacks in a stack_cache
+ *
+ * Members of [stack_info] with similar access patterns are stored in groups of
+ * 64 bytes, the minimum cache line size on 64-bit systems, so common,
+ * performance-sensitive operations such as perform and resume touch as few
+ * cache lines as possible.
  */
 struct cached_stack;
 
 struct stack_info {
+  /* First group of 64 bytes: members read by [perform] and [resume]. */
+
+  /* Header ([Embedded_cont_hd]) of the continuation embedded at
+     [&cont_last_fiber]. */
+  header_t cont_header;
+
+  /* Tail of the suspended stack chain as a tagged pointer ([Val_ptr]),
+     or [Val_ptr(NULL)] when the stack is running or consumed. */
+  value cont_last_fiber;
+
+  /* Saved register buffer for a preemption continuation, or NULL. */
+  value* cont_gc_regs;
+
   union {
     /* While the stack is in use. */
     struct {
@@ -71,20 +89,17 @@ struct stack_info {
   };
   struct stack_handler* handler; /* effect handling state for the fiber */
 
-  /* [cache_bucket] is an index into the [Caml_state->stack_cache] array if
-   * this size is pooled. If unpooled, it is [-1].
-   *
-   * Stacks may be unpooled if either the stack size is not 2**N multiple of
-   * [caml_fiber_wsz] or the stack is bigger than pooled sizes. */
-  int cache_bucket;
-  size_t size; /* size in bytes of this stack's memory */
-  uintnat magic;
-  int64_t id;
+  /* NULL for a stack whose data is in ordinary stack memory. For an
+     "idle" stack -- one whose data has been copied into a malloced
+     buffer while its continuation sits on the major heap (see the
+     design comment in fiber.c) -- the [Stack_high] address of the
+     guarded stack the data last occupied, used to relocate
+     stack-internal pointers when the stack is woken. */
+  void* idled_from_high;
 
-  /* Local allocations.
-     Note: [local_arenas] should always be read via [caml_refresh_locals]. */
-  struct caml_local_arenas* local_arenas;
   intnat local_sp;
+
+  /* Second group of 64 bytes: members read when switching stacks. */
   void* local_top;
   intnat local_limit;
 
@@ -93,30 +108,76 @@ struct stack_info {
      [tls_state = This state]. */
   value tls_state;
 
+  atomic_uintnat dirty_minor_cycle;
+  int64_t id;
+
   /* The current dynamic binding node. Either [Val_null], or a block with three
      fields: dynamic key, bound value, and nullable parent node. */
   value dynamic;
+
+  /* Local allocations.
+     Note: [local_arenas] should always be read via [caml_refresh_locals]. */
+  struct caml_local_arenas* local_arenas;
+
+  /* Major marking state; bit 0 is 1 while a domain is scanning the
+     stack (see [Cont_mark_done] and [Cont_mark_in_progress]). Kept on
+     cache line 1 so [DO_RESUME_SWITCH] and [caml_darken] do not pull in
+     cache line 2 during major GC marking. */
+  atomic_uintnat mark_cycle;
+
+  /* Third group of 64 bytes: members read by allocation and GC. */
+  uintnat magic;
+
+  size_t size; /* size in bytes of this stack's memory */
+
+  /* Monotonic GC cycle stamps. Because [cont_header] is immutable,
+     each collector phase claims a stack by advancing its own stamp. */
+
+  /* Compaction epoch in which this stack's pointers were last updated. */
+  atomic_uintnat compact_cycle;
+
+  /* Minor-collection count in which this stack was last scanned. */
+  atomic_uintnat minor_scan_cycle;
+
+  /* Intrusive link for the owning domain's [dirty_suspended_stacks] list. */
+  struct stack_info* dirty_next;
+
+  /* Intrusive link for the global lock-free [pending_free_stacks] list. */
+  struct stack_info* pending_free_next;
+
+  /* Serializes [caml_scan_stack] and stack idling against opportunistic
+     major marking performed by other domains during minor GC. */
+  atomic_uintnat scan_lock;
+
+  /* [cache_bucket] is an index into the [Caml_state->stack_cache] array if
+   * this size is pooled. If unpooled, it is [-1].
+   *
+   * Stacks may be unpooled if either the stack size is not 2**N multiple of
+   * [caml_fiber_wsz] or the stack is bigger than pooled sizes. */
+  int cache_bucket;
   int domain_idx; /* domain that made this fiber */
   bool is_task;
 
   /* Whether the fiber was allocated by [caml_alloc_stack_preemptible]. */
   bool is_preemptible;
 
-  /* NULL for a stack whose data is in ordinary stack memory. For an
-     "idle" stack -- one whose data has been copied into a malloced
-     buffer while its continuation sits on the major heap (see the
-     design comment in fiber.c) -- the [Stack_high] address of the
-     guarded stack the data last occupied, used to relocate
-     stack-internal pointers when the stack is woken. Last, so that the
-     assembly code's field offsets are unaffected. */
-  void* idled_from_high;
+#ifdef STACK_GUARD_PAGES
+  /* The base address of ordinary stack region for a non-idled stack or malloced
+     buffer for an idled stack. */
+  void* base;
+
+  /* The pointer returned by [caml_stat_alloc_noexc] and that we later pass to
+     [caml_stat_free]. */
+  void* alloc;
+#endif
 };
 
 #ifdef STACK_GUARD_PAGES
-// The OCaml stack starts after the stack_info and guard pages
-#define Stack_base(stk) ((value*)(((char*) (stk)) + 2 * caml_plat_pagesize))
+// The OCaml stack starts after the guard page
+#define Stack_base(stk) \
+  ((value*)(((char*) (stk)->base) + caml_plat_pagesize))
 // We can assume that mmap returns page-aligned addresses.
-#define Protected_stack_page(block) (((char*) (block)) + caml_plat_pagesize)
+#define Protected_stack_page(stack) ((char*) (stack)->base)
 #else
 #define Stack_base(stk) ((value*)(stk + 1))
 #endif
@@ -464,19 +525,41 @@ caml_rewrite_exception_stack(struct stack_info *old_stack,
                              struct stack_info *new_stack);
 #endif
 
-/* The fields of a continuation object (a [Cont_tag] block; the
-   assembly ports define the same names as byte offsets). [Cont_fiber]
-   is the head of the captured stack chain, as a tagged pointer
-   ([Val_ptr]; NULL once the continuation has been taken).
-   [Cont_last_fiber] is the chain's tail, kept for reperform to append
-   to; treat it as a cache. effect.ml's preemptible handlers store a
-   raw pointer there ([cont_set_last_fiber]) which idling the stacks
-   invalidates, so it is only sound to read immediately after a
-   wake. [Cont_gc_regs], present only in three-field continuations
-   (preemptions), is the suspended register buffer. */
-#define Cont_fiber(cont)      Field(cont, 0)
-#define Cont_last_fiber(cont) Field(cont, 1)
-#define Cont_gc_regs(cont)    Field(cont, 2)
+/* Fields of an embedded continuation at the start of [struct stack_info].
+   Assembly ports define the same names as byte offsets. [Cont_last_fiber]
+   holds the chain's tail as a tagged pointer ([Val_ptr]), or [Val_ptr(NULL)]
+   once consumed; [Stack_of_embedded_cont] recovers the head. [Cont_gc_regs]
+   holds the suspended register buffer for preemptions, and 0 otherwise. */
+#define Cont_last_fiber(cont) Field(cont, 0)
+#define Cont_gc_regs(cont)    Field(cont, 1)
+
+#define Is_embedded_cont(v) (Hd_val(v) == Embedded_cont_hd)
+
+/* Bit-packed [mark_cycle] states for major cycle [cycle]: bit 0 is 0
+   when marking of the stack has completed and 1 while a domain is
+   actively scanning it. */
+#define Cont_mark_done(cycle)        ((uintnat)(cycle) << 1)
+#define Cont_mark_in_progress(cycle) (Cont_mark_done(cycle) | 1)
+#define Stack_of_embedded_cont(cont) \
+  ((struct stack_info *)((char *)(cont) - offsetof(struct stack_info, cont_last_fiber)))
+#define Embedded_cont_of_stack(stk) ((value)&(stk)->cont_last_fiber)
+
+void caml_sweep_stacks_from_stw(void);
+
+Caml_inline void caml_stack_scan_lock(struct stack_info* stk)
+{
+  SPIN_WAIT {
+    if (!atomic_exchange_explicit(&stk->scan_lock, 1,
+                                  memory_order_acquire)) {
+      break;
+    }
+  }
+}
+
+Caml_inline void caml_stack_scan_unlock(struct stack_info* stk)
+{
+  atomic_store_explicit(&stk->scan_lock, 0, memory_order_release);
+}
 
 /* Consume a continuation, returning Val_ptr(stack)
 

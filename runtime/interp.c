@@ -1397,14 +1397,16 @@ do_resume: {
         caml_fatal_error("do_resume: invalid resume_action");
       }
     }
-    Instruct(CONTINUE):
+    Instruct(CONTINUE): {
       /* accu = continuation, sp[0] = value */
+      struct stack_info* head = Stack_of_embedded_cont(accu);
       resume_action = Resume_return;
       resume_arg = sp[0];
-      resume_tail = Ptr_val(Field(accu, 1));
       Setup_for_c_call;
-      accu = caml_continuation_use_noexc(accu);
+      value last = caml_continuation_use_noexc(accu);
       Restore_after_c_call;
+      resume_tail = Ptr_val(last);
+      accu = (resume_tail == NULL) ? Val_ptr(NULL) : Val_ptr(head);
       sp -= 4;
       sp[0] = Val_long(domain_state->trap_sp_off);
       sp[1] = Val_long(0);
@@ -1412,15 +1414,18 @@ do_resume: {
       sp[3] = env;
       sp[4] = Val_long(extra_args);
       goto do_resume;
+    }
 
-    Instruct(DISCONTINUE):
+    Instruct(DISCONTINUE): {
       /* accu = continuation, sp[0] = exn */
+      struct stack_info* head = Stack_of_embedded_cont(accu);
       resume_action = Resume_raise;
       resume_arg = sp[0];
-      resume_tail = Ptr_val(Field(accu, 1));
       Setup_for_c_call;
-      accu = caml_continuation_use_noexc(accu);
+      value last = caml_continuation_use_noexc(accu);
       Restore_after_c_call;
+      resume_tail = Ptr_val(last);
+      accu = (resume_tail == NULL) ? Val_ptr(NULL) : Val_ptr(head);
       sp -= 4;
       sp[0] = Val_long(domain_state->trap_sp_off);
       sp[1] = Val_long(0);
@@ -1428,17 +1433,20 @@ do_resume: {
       sp[3] = env;
       sp[4] = Val_long(extra_args);
       goto do_resume;
+    }
 
     Instruct(DISCONTINUE_WITH_BACKTRACE): {
       /* accu = continuation, sp[0] = exn, sp[1] = backtrace */
+      struct stack_info* head = Stack_of_embedded_cont(accu);
       value bt = sp[1];
       resume_action = Resume_reraise;
       resume_arg = sp[0];
-      resume_tail = Ptr_val(Field(accu, 1));
       Setup_for_c_call;
       caml_restore_raw_backtrace(resume_arg, bt);
-      accu = caml_continuation_use_noexc(accu);
+      value last = caml_continuation_use_noexc(accu);
       Restore_after_c_call;
+      resume_tail = Ptr_val(last);
+      accu = (resume_tail == NULL) ? Val_ptr(NULL) : Val_ptr(head);
       sp -= 3;
       sp[0] = Val_long(domain_state->trap_sp_off);
       sp[1] = Val_long(0);
@@ -1448,42 +1456,50 @@ do_resume: {
       goto do_resume;
     }
 
-    Instruct(CONTINUETERM):
+    Instruct(CONTINUETERM): {
       /* accu = continuation, sp[0] = value */
+      struct stack_info* head = Stack_of_embedded_cont(accu);
       resume_action = Resume_return;
       resume_arg = sp[0];
-      resume_tail = Ptr_val(Field(accu, 1));
       Setup_for_c_call;
-      accu = caml_continuation_use_noexc(accu);
+      value last = caml_continuation_use_noexc(accu);
       Restore_after_c_call;
+      resume_tail = Ptr_val(last);
+      accu = (resume_tail == NULL) ? Val_ptr(NULL) : Val_ptr(head);
       sp = sp + *pc - 2;
       sp[0] = Val_long(domain_state->trap_sp_off);
       sp[1] = Val_long(extra_args);
       goto do_resume;
+    }
 
-    Instruct(DISCONTINUETERM):
+    Instruct(DISCONTINUETERM): {
       /* accu = continuation, sp[0] = exn */
+      struct stack_info* head = Stack_of_embedded_cont(accu);
       resume_action = Resume_raise;
       resume_arg = sp[0];
-      resume_tail = Ptr_val(Field(accu, 1));
       Setup_for_c_call;
-      accu = caml_continuation_use_noexc(accu);
+      value last = caml_continuation_use_noexc(accu);
       Restore_after_c_call;
+      resume_tail = Ptr_val(last);
+      accu = (resume_tail == NULL) ? Val_ptr(NULL) : Val_ptr(head);
       sp = sp + *pc - 2;
       sp[0] = Val_long(domain_state->trap_sp_off);
       sp[1] = Val_long(extra_args);
       goto do_resume;
+    }
 
     Instruct(DISCONTINUE_WITH_BACKTRACETERM): {
       /* accu = continuation, sp[0] = exn, sp[1] = backtrace */
+      struct stack_info* head = Stack_of_embedded_cont(accu);
       value bt = sp[1];
       resume_action = Resume_reraise;
       resume_arg = sp[0];
-      resume_tail = Ptr_val(Field(accu, 1));
       Setup_for_c_call;
       caml_restore_raw_backtrace(resume_arg, bt);
-      accu = caml_continuation_use_noexc(accu);
+      value last = caml_continuation_use_noexc(accu);
       Restore_after_c_call;
+      resume_tail = Ptr_val(last);
+      accu = (resume_tail == NULL) ? Val_ptr(NULL) : Val_ptr(head);
       sp = sp + *pc - 2;
       sp[0] = Val_long(domain_state->trap_sp_off);
       sp[1] = Val_long(extra_args);
@@ -1503,9 +1519,9 @@ do_resume: {
         goto raise_exception;
       }
 
-      Alloc_small(cont, 2, Cont_tag, Enter_gc);
-      /* Callbacks run by the allocation may have reallocated the stack */
       struct stack_info* old_stack = domain_state->current_stack;
+      cont = Embedded_cont_of_stack(old_stack);
+      caml_record_dirty_suspended_stack(old_stack);
 
       sp -= 4;
       sp[0] = Val_long(domain_state->trap_sp_off);
@@ -1518,7 +1534,6 @@ do_resume: {
       caml_fiber_switched();
       sp = parent_stack->sp;
       Stack_parent(old_stack) = NULL;
-      Cont_fiber(cont) = Val_ptr(old_stack);
       Cont_last_fiber(cont) = Val_ptr(old_stack);
 
       domain_state->trap_sp_off = Long_val(sp[0]);
@@ -1556,10 +1571,11 @@ do_resume: {
         cont = sp[0];
         sp += 1;
         Setup_for_c_call;
-        accu = caml_continuation_use(cont);
+        (void)caml_continuation_use(cont);
         Restore_after_c_call;
         /* Deliver Effect.Unhandled by raising it at the perform site on
            the continuation's stack. */
+        accu = Val_ptr(Stack_of_embedded_cont(cont));
         resume_action = Resume_raise;
         resume_tail = cont_tail;
 
@@ -1574,7 +1590,9 @@ do_resume: {
       CAMLassert(Stack_parent(cont_tail) == NULL);
       Stack_parent(self) = NULL;
       Stack_parent(cont_tail) = self;
-      Field(cont, 1) = Val_ptr(self);
+      CAMLassert(Is_embedded_cont(cont));
+      Cont_last_fiber(cont) = Val_ptr(self);
+      caml_record_dirty_suspended_stack(Stack_of_embedded_cont(cont));
 
       domain_state->trap_sp_off = Long_val(sp[0]);
       extra_args = Long_val(sp[1]);
