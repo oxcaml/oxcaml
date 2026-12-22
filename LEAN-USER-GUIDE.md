@@ -1655,12 +1655,14 @@ annotation.
       computation added, in these forms: Lean takes the fields of a
       second value before the first index and the separate code after it
       (the sum of two such indices); the index is used after an `if`
-      that follows the match; the match has three alternatives of which
-      Lean merged two; an alternative that cannot run does not have
-      Lean's code. The comparison is abandoned after 100,000 steps (the
-      message says so): its work doubles with each match of a chain of
-      such matches of which each takes the result of the one before, so
-      a chain of more than about twelve is rejected;
+      that follows the match; the match is in a local function with a
+      second parameter that the code after the match uses; the match has
+      three alternatives of which Lean merged two; an alternative that
+      cannot run does not have Lean's code. The comparison is abandoned
+      after 100,000 steps (the message says so): its work doubles with
+      each match of a chain of such matches of which each takes the
+      result of the one before, so a chain of more than about twelve is
+      rejected;
     - the merged index does not depend on the parameters, and Lean has
       moved it into a constant that is computed once (the message is
       then "Lean shares the closed term ... between two computations
