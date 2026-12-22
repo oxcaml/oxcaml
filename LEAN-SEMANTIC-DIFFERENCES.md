@@ -281,8 +281,16 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   parameters is a cast too, in Lean's libraries and in the program:
   `def coerce {α β : Type} (h : α = β) (a : α) : β := h ▸ a` is accepted,
   and each application of `coerce` is checked as an application of `cast`.
-  The same holds for a declaration that a cast implements
-  (`@[implemented_by unsafeCast]`).
+  The same holds for a declaration that Lean's compiler replaces by a
+  cast: one that a cast implements (`@[implemented_by unsafeCast]`), and
+  one that a `@[csimp]` theorem states to be equal to a cast.
+
+  Lean's compiler also copies a definition into its callers (`@[inline]`,
+  `@[macro_inline]`, and the inlining that it decides itself). The check
+  examines the term of each definition where it is declared, and not the
+  code after inlining, so a cast in a definition that is copied is
+  examined once, in that definition. A method of an instance is a
+  definition, and is examined in the same way.
 
   When a module is compiled, every application of one of these functions
   in its definitions is examined, with the two types that Lean's

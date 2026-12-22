@@ -62,8 +62,8 @@ these heads.
 
 Lean's compiler can replace a constant by another one. The check sees a
 cast behind each of these replacements as follows.
-- `@[implemented_by]`: the declaration that is implemented has the type of
-  its implementation, and is a cast if the implementation is one
+- `@[implemented_by]` and `@[csimp]`: the declaration that is replaced has
+  the type of its replacement, and is a cast if the replacement is one
   (`castFnOf`).
 - `@[macro_inline]`, `@[inline]` and the other inlining of a definition:
   the check examines the term of each definition where it is declared, and
@@ -448,19 +448,22 @@ parameters of the definition, as in
 
     def coerce {α β : Type} (h : α = β) (a : α) : β := h ▸ a
 
-A declaration that such a constant implements (`@[implemented_by]`) is a
-cast too. An application of such a declaration is then checked as an
-application of the cast. `fuel` bounds the number of declarations that are
-followed. -/
+A declaration that Lean's compiler replaces by such a constant
+(`@[implemented_by]`, `@[csimp]`) is a cast too, with the same description,
+since the two have the same type. An application of such a declaration is
+then checked as an application of the cast. `fuel` bounds the number of
+declarations that are followed. -/
 def castFnOf (env : Environment) (n : Name) (fuel : Nat := 8) :
     Option CastFn :=
   match castFns.lookup n, fuel with
   | some fn, _ => some fn
   | none, 0 => none
   | none, fuel + 1 => do
-    -- The implementation has the type of the declaration.
-    if let some impl := Compiler.getImplementedBy? env n then
-      if let some fn := castFnOf env impl fuel then return fn
+    let replaced := (Compiler.getImplementedBy? env n).bind
+        (castFnOf env · fuel)
+      <|> ((Compiler.CSimp.ext.getState env).map.find? n).bind
+        (castFnOf env ·.toDeclName fuel)
+    if let some fn := replaced then return fn
     let info ← env.find? n
     -- The value of a theorem is a proof.
     if info matches .thmInfo _ then failure

@@ -7420,6 +7420,8 @@ def Content : Nat → Type
 inductive Packet : Type → Type 1 where
   | mk {n : Nat} (key : Fin n) (value : Content n) : Packet (Fin n)
 axiom Grid : Type → Type
+axiom transport.{u} {α β : Sort u} (h : α = β) (x : α) : β
+@[csimp] axiom transport_eq : @transport = @cast
 END
   cat castprelude - > Castvalue.lean <<'END'
 unsafe def paintImpl (s : Shape) : Paint := unsafeCast s
@@ -7471,6 +7473,7 @@ def g (s : Shape) : Paint := Eq.ndrec_symm (motive := id) s paintIsShape
 def g (s : Shape) : Paint := coerce sorry s
 def g (x : Key) : Paint := cast keyIsPaint x
 unsafe def g (s : Shape) : Paint := reinterpret s
+def g (s : Shape) : Paint := transport paintIsShape.symm s
 END
   while IFS= read -r form; do
     module=$((module + 1))
