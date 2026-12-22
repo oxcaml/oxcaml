@@ -185,6 +185,12 @@ def checkOneDeclaration (modName n : Name) : ExportM Unit := do
       {names[found[1]!]!}. {oneNameOnly}"
   modify fun s => { s with inOneOnly := s.inOneOnly.insert n }
 
+/-- Whether `s` is the component `stem_N`, as `Name.appendIndexAfter` writes
+it (`stem` ends with the underscore). -/
+def indexed (stem s : String) : Bool :=
+  s.length > stem.length && s.startsWith stem
+    && (s.drop stem.length).all Char.isDigit
+
 /-- Fails if a constant of the module `modIdx` has a name of a form that
 Lean's compiler makes. The option that accepts unsafe casts does not waive
 this check.
@@ -195,8 +201,13 @@ a name. A program that declares a constant under such a name can therefore
 run the code of one declaration in place of the code of another, and a
 theorem about the definition is then false of the code that runs. Nobody
 writes such a name by accident, so the constant is rejected whether or not
-another declaration has its name. `checkDerivedNames`, which compares the
-stored code, accepts some programs in which one has.
+another declaration has its name. `checkDerivedNames`, which reads the
+stored code, does not detect every program in which one has.
+
+A constant with such a name is not the only cause. The compiler can also
+make two declarations under one name where the name of a constant ends with
+`spec_N`, which is not one of the rejected forms (see `specNamesIn`).
+`checkDerivedNames` rejects a module in which it did.
 
 A name of the compiler is recognised by one component. Every component of
 the name of the constant is tested, not only the last. The compiler puts
@@ -221,10 +232,6 @@ These names are not tested:
 def checkNameForms (modName : Name) (modIdx : ModuleIdx) : CoreM Unit := do
   let env ← getEnv
   let some data := env.header.moduleData[modIdx.toNat]? | return
-  -- The component `stem_N`, as `Name.appendIndexAfter` writes it.
-  let indexed (stem s : String) :=
-    s.length > stem.length && s.startsWith stem
-      && (s.drop stem.length).all Char.isDigit
   let isDerived (c : Name) :=
     match c with
     | .str _ s =>
@@ -256,9 +263,32 @@ def checkNameForms (modName : Name) (modIdx : ModuleIdx) : CoreM Unit := do
       of the code of another, and a theorem about the definition can be \
       false of the program. Rename {name}."
 
-/-- Fails if a declaration of the module `modIdx` has the name of a
-declaration that Lean's compiler made from another declaration of the
-module. `stored` contains the names of the mono declarations of the module.
+/-- The constants whose names end with a component `spec_N` and are part of
+the name `n`, which Lean's compiler made. The compiler names
+`g._at_.f.spec_N` the version of `g` that it specialises for the code of
+`f`, and `g` and `f` can themselves be specialisations. Where the name of a
+constant ends with `spec_N`, two specialisations can therefore have one
+name: `f._at_.g.spec_0._at_.h.spec_0.spec_0` is `f` specialised for the
+specialisation of the constant `g.spec_0` for `h`, and it is the
+specialisation of `f` for `g`, specialised for the constant `h.spec_0`. -/
+def specNamesIn (env : Environment) (n : Name) : Array Name := Id.run do
+  let parts := n.components.toArray
+  let mut found := #[]
+  for i in [0:parts.size] do
+    let mut c := Name.anonymous
+    for part in parts[i:] do
+      c := c.appendCore part
+      let isSpec := match part with
+        | .str _ s => indexed "spec_" s
+        | _ => false
+      if isSpec && env.contains c && !found.contains c then
+        found := found.push c
+  return found
+
+/-- Fails if the module `modIdx` has two compiled declarations of one name,
+or a constant that Lean did not compile under the name of a declaration
+that Lean's compiler made. `stored` contains the names of the mono
+declarations of the module.
 
 Lean's compiler makes declarations that are not constants, under names that
 it derives from the name of a declaration `f`:
@@ -281,9 +311,14 @@ Lean stores:
 
 - The stored IR has one declaration for each declaration that Lean
   compiled, in the order of their names. A name under which Lean compiled
-  two declarations is there twice. Two declarations with the same code are
-  accepted: a metaprogram can make Lean compile a declaration again
-  (`Lean.Compiler.compile`).
+  two declarations is there twice, and is rejected whatever the code of
+  the two: declarations with the same printed code can differ in the types
+  of their constructor indices. Such a name has one of three causes:
+  - a constant of the program has a name that the compiler also made;
+  - the compiler made two declarations under one name (see `specNamesIn`);
+  - a metaprogram made Lean compile a declaration a second time
+    (`Lean.Compiler.compile`). The exporter does not compare the code of
+    the two compilations.
 - Lean compiles definitions and opaque constants only, and stores base code
   for each constant that it compiles. A constant of another kind that has
   mono code, and a constant that has mono code and no base code, were not
@@ -293,15 +328,13 @@ Lean stores:
   and the exporter would take the declaration for the constant (see
   `isClosedTerm`).
 
-Three cases are not detected here. `checkNameForms` rejects the constant in
+Two cases are not detected here. `checkNameForms` rejects the constant in
 each:
 
 - A definition that Lean did not compile, under the name of a
   specialisation or of a function `f._elam_N`, which Lean creates in the
   base phase. Compiled code can refer to such a definition as an
   implementation (`@[implemented_by]`).
-- Two declarations with the same printed code. They can differ in the
-  types of their constructor indices.
 - A declaration that Lean derives from a constant that it creates and
   compiles on demand, such as the splitter of a matcher. The stored IR
   then has one declaration for the name, that of the constant of the
@@ -320,21 +353,33 @@ def checkDerivedNames (modName : Name) (modIdx : ModuleIdx)
   for decls in #[IR.declMapExt.getModuleIREntries env modIdx,
       IR.declMapExt.getModuleEntries env modIdx] do
     for i in [1:decls.size] do
-      if decls[i]!.name == decls[i - 1]!.name
-          && toString decls[i]! != toString decls[i - 1]! then
+      if decls[i]!.name == decls[i - 1]!.name then
         twice := twice.push decls[i]!.name
   -- The message names a constant, which the program can rename, in
-  -- preference to a declaration derived from it.
-  if let some n := twice.find? env.contains <|> twice[0]? then
-    if !env.contains n then
-      throwError "module {modName}: Lean compiled two declarations with \
-        different code under the name {n}, and keeps the code of one of \
-        them. {oneNameOnly}"
-    inDecl modName n <| throwError "the name {n} has two declarations in \
-      this module: this one, {derived} Lean compiled both, and keeps one \
-      code for a name. One of the two therefore runs in place of the \
-      other, and a theorem about the definition can be false of the \
-      program. Rename {n}."
+  -- preference to a declaration derived from it, and a declaration in
+  -- preference to its boxed version.
+  if let some n := twice.find? env.contains
+      <|> twice.find? (!isBoxedName ·) <|> twice[0]? then
+    let two := s!"Lean compiled two declarations under the name {n} in \
+      this module, and keeps one code for a name. The code of one can \
+      therefore run in place of the code of the other, and a theorem about \
+      a definition can be false of the program."
+    if env.contains n then
+      inDecl modName n <| throwError "{two} Either Lean's compiler made a \
+        declaration under this name from another declaration (to the name \
+        of that declaration it adds _redArg, _lam_0, _closed_0, _boxed or \
+        another component), or a metaprogram compiled this declaration a \
+        second time (Lean.Compiler.compile). The exporter does not compare \
+        the code of the two. Rename {n}, or remove the second compilation."
+    let specs := (specNamesIn env n).map privateToUserName
+    if specs.isEmpty then
+      inDecl modName n <| throwError "{two} Lean's compiler made both \
+        from other declarations. {oneNameOnly}."
+    inDecl modName n <| throwError "{two} Lean's compiler made both from \
+      other declarations. It ends the name of a specialisation with a \
+      component spec_N, and can give one name to two specialisations where \
+      the name of a declaration of the program ends with such a component. \
+      Rename {" and ".intercalate (specs.map toString).toList}."
   for n in stored do
     let some info := env.find? n | continue
     let some d ← getMonoDecl? n | continue

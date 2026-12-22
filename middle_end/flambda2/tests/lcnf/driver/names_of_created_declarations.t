@@ -174,3 +174,50 @@ the constructor index of a type (Tree.ctorIdx._impl).
   $ ocamlopt_lean -O3 -I _lean Formsnear.lean -o formsnear.exe
   $ ./formsnear.exe
   [1, 2, 3, 4, 5, 3, 2, 1]
+
+Lean's compiler ends the name of a specialisation with the component
+spec_N, which the name of a constant can have. With the constants g.spec_0
+and h.spec_0, it makes two declarations under the name
+f._at_.g.spec_0._at_.h.spec_0.spec_0. One is f, specialised for the
+specialisation of g.spec_0 for h. It takes an A. The other is the
+specialisation of f for g, specialised for h.spec_0. It takes a B. Lean
+prints the same code for the two, and OxCaml numbers the constructor z of A
+and that of B differently. A module in which Lean compiled two declarations
+under one name is rejected, whatever the code of the two. The message names
+the constants to rename. The option that accepts unsafe casts does not
+accept the module.
+
+  $ cat > Formtwice.lean <<'END'
+  > inductive A where
+  >   | x
+  >   | y (n : Nat)
+  >   | z
+  > inductive B where
+  >   | x
+  >   | y
+  >   | z
+  >   | more (n : Nat)
+  > @[specialize, noinline]
+  > def f {α : Type} (k : α → Nat) (x : α) : Nat := k x + k x
+  > @[nospecialize] def g (k : B → Nat) (x : B) : Nat := f k x
+  > @[specialize, noinline]
+  > def g.spec_0 (k : A → Nat) (x : A) : Nat := f k x + 1
+  > @[noinline] def h (x : A) := g.spec_0 (fun m => m.ctorIdx) x
+  > @[noinline] def h.spec_0 (x : B) := g (fun m => m.ctorIdx) x
+  > def main (args : List String) : IO Unit := do
+  >   IO.println (h (if args.isEmpty then .z else .x))
+  >   IO.println (h.spec_0 (if args.isEmpty then .z else .x))
+  > END
+  $ reject Formtwice 'Lean compiled two declarations under the name'
+  exit 2
+  Lean compiled two declarations under the name
+  $ grep -o -F 'Formtwice.lean:16:0: module Formtwice, declaration f._at_' \
+  >   Formtwice.log
+  Formtwice.lean:16:0: module Formtwice, declaration f._at_
+  $ grep -o -F 'the name f._at_.g.spec_0._at_.h.spec_0.spec_0 in' Formtwice.log
+  the name f._at_.g.spec_0._at_.h.spec_0.spec_0 in
+  $ grep -o -F 'Rename g.spec_0 and h.spec_0.' Formtwice.log
+  Rename g.spec_0 and h.spec_0.
+  $ reject Formtwice 'Rename g.spec_0 and h.spec_0.' -lean-allow-unsafe-casts
+  exit 2
+  Rename g.spec_0 and h.spec_0.
