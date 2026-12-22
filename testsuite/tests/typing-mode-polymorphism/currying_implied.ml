@@ -206,9 +206,9 @@ Error: Signature mismatch:
        is not included in
          val f : (< m : 'c -> 'd -> 'a > as 'a) @ contended -> 'c -> 'd -> 'a
        The type
-         "(< m : 'c @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] ->
-                ('d @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] ->
-                 'a @ [< global uncontended read_write > 'm mod global many forkable unyielding | nonportable stateful dynamic]) @ [< global many forkable unyielding > nonportable stateful dynamic]
+         "(< m : 'c ->
+                'd ->
+                'a @ [< global uncontended read_write > 'm mod global many forkable unyielding | nonportable stateful dynamic]
                 as 'b >
           as 'a) @ [< 'm mod aliased & uncontended read_write] ->
          'b @ [> close('m) mod many | nonportable stateful]"
@@ -248,9 +248,9 @@ Error: Signature mismatch:
            (< m : 'c -> 'd -> 'a > as 'a) @ contended ->
            'c -> 'd -> (< m : 'c -> 'd -> 'b > as 'b)
        The type
-         "< m : 'b @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] ->
-               ('c @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] ->
-                < m : 'a > @ [< global uncontended read_write > 'm mod global many forkable unyielding | nonportable stateful dynamic]) @ [< global many forkable unyielding > nonportable stateful dynamic]
+         "< m : 'b ->
+               'c ->
+               < m : 'a > @ [< global uncontended read_write > 'm mod global many forkable unyielding | nonportable stateful dynamic]
                as 'a > @ [< 'm mod aliased & uncontended read_write] ->
          'a @ [> close('m) mod many | nonportable stateful]"
        is not compatible with the type

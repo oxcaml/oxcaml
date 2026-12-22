@@ -656,10 +656,8 @@ Error: Signature mismatch:
          val f :
            get:(int -> 'a) @ local -> compare:('a -> int) @ local -> int list
        The type
-         "get:(int @ 'm ->
-              'a @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic]) @ [> local] ->
-         compare:('a @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] ->
-                  int @ [< 'n & global > dynamic]) @ [> local] ->
+         "get:(int @ 'm -> 'a) @ [> local] ->
+         compare:('a -> int @ [< 'n & global > dynamic]) @ [> local] ->
          int @ [> 'n | dynamic]"
        is not compatible with the type
          "get:(int -> 'a) @ local -> compare:('a -> int) @ local -> int list"
