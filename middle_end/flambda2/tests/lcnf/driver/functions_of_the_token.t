@@ -1,0 +1,89 @@
+A function that takes the token of the state of IO is an action only where
+it returns the result of an action for that state, as BaseIO Nat does. Lean
+code treats any other function of the token as a pure function: it can use
+a proof about the result of one call for the result of another. The
+interface gave such a function the type of an action. OxCaml code then
+supplied a counter for the field of Clock, and Lean code read outside an
+array. The function is now a pure function: a structure with such a field
+is private, and OxCaml code names the conversion to supply one, also to
+pass back the one that Lean code supplied.
+
+  $ cat > Rawclock.lean <<'END'
+  > structure Clock where
+  >   now : ST.Internal.Void IO.RealWorld → Nat
+  > @[noinline] def pick (c : Clock) (w : ST.Internal.Void IO.RealWorld)
+  >     (xs : Array String) (h : c.now w < xs.size) : String :=
+  >   xs[c.now w]
+  > def lookup (c : Clock) (xs : Array String) : BaseIO String := fun w =>
+  >   if h : c.now w < xs.size then ⟨pick c w xs h, w⟩ else ⟨"none", w⟩
+  > def lookupWith (now : ST.Internal.Void IO.RealWorld → Nat)
+  >     (xs : Array String) : BaseIO String :=
+  >   lookup ⟨now⟩ xs
+  > def names : Array String := #["a", "b", "c", "d"]
+  > def zero : Clock := ⟨fun _ => 0⟩
+  > def other (w : ST.Internal.Void IO.RealWorld) : ST.Out Unit Nat :=
+  >   ⟨zero.now w, ST.Internal.Void.mk ()⟩
+  > def runOther (act : ST.Internal.Void IO.RealWorld → ST.Out Unit Nat) :
+  >     BaseIO Nat := fun w => ⟨(act w).val, w⟩
+  > def next (n : Nat) : BaseIO Nat := pure (n + 1)
+  > END
+  $ cat > rawclock_values.ml <<'END'
+  > module R = Rawclock
+  > let nat = Lean_types.Nat.of_int
+  > let calls = ref 0
+  > let now () =
+  >   incr calls;
+  >   nat (if !calls <= 1 then 0 else 1_000_000)
+  > END
+  $ cat rawclock_values.ml - > rawclock_client.ml <<'END'
+  > let pure = Lean_value.unchecked_pure
+  > let show n = print_endline (Lean_types.Nat.to_string n)
+  > let () =
+  >   Lean_program.start ();
+  >   print_endline (R.lookup (pure R.zero) R.names ());
+  >   print_endline (R.lookup_with (pure (fun () -> nat 2)) R.names ());
+  >   show (R.zero ());
+  >   show (R.run_other (pure R.other) ());
+  >   show (R.next (nat 1) ())
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Rawclock.lean
+  $ ocamlopt_lean -O3 -I _lean Rawclock.cmx rawclock_client.ml -o rawclock.exe
+  $ ./rawclock.exe
+  a
+  c
+  0
+  0
+  2
+  $ while IFS= read -r use; do
+  >   { cat rawclock_values.ml; echo "let _ = $use"; } \
+  >     > rawclock_ill_typed.ml
+  >   ocamlopt_lean -O3 -I _lean -c rawclock_ill_typed.ml \
+  >     > ill_typed.log 2>&1
+  >   echo "$use: exit $?"
+  >   grep -o -e 'Cannot create values of the private type' \
+  >     -e 'but an expression was expected of type' ill_typed.log
+  > done <<'END'
+  > ignore ({ R.now } : R.clock)
+  > R.lookup now R.names ()
+  > R.lookup R.zero R.names ()
+  > R.lookup_with now R.names ()
+  > R.run_other now ()
+  > END
+  ignore ({ R.now } : R.clock): exit 2
+  Cannot create values of the private type
+  R.lookup now R.names (): exit 2
+  but an expression was expected of type
+  R.lookup R.zero R.names (): exit 2
+  but an expression was expected of type
+  R.lookup_with now R.names (): exit 2
+  but an expression was expected of type
+  R.run_other now (): exit 2
+  but an expression was expected of type
+  $ while IFS= read -r line; do
+  >   grep -x -F -e "$line" _lean/Rawclock.mli
+  > done <<'END'
+  > type clock = private {
+  > val next : Lean_types.Nat.t -> unit -> Lean_types.Nat.t
+  > END
+  type clock = private {
+  val next : Lean_types.Nat.t -> unit -> Lean_types.Nat.t

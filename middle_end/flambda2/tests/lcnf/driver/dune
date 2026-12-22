@@ -34,6 +34,14 @@
   ; reserved_names takes the keywords from the source of the lexer.
   reserved_names.exe
   %{project_root}/parsing/lexer.mll
+  ; description_modules calls the renderer of interfaces of the compiler.
+  render_description.exe
+  ; threads_of_one_domain and thread_inside_a_task link the threads library.
+  (glob_files %{project_root}/otherlibs/systhreads/native/*.{cmxa,a})
+  (glob_files
+   %{project_root}/otherlibs/systhreads/byte/.threads.objs/byte/*.cmi)
+  (glob_files
+   %{project_root}/otherlibs/systhreads/native/.threadsnat.objs/native/*.cmx)
   ; lean_version compares what the compiler prints with the file.
   %{project_root}/lean/VERSION))
 
@@ -80,7 +88,19 @@
 
 (executable
  (name reserved_names)
+ (modules reserved_names)
  (enabled_if
   (= %{context_name} main))
  (modes native)
  (libraries ocamlcommon ocamlfrontend))
+
+; The program of description_modules.t, which renders an interface from a
+; description as the compiler does.
+
+(executable
+ (name render_description)
+ (modules render_description)
+ (enabled_if
+  (= %{context_name} main))
+ (modes native)
+ (libraries ocamlcommon ocamlfrontend ocamloptcomp))
