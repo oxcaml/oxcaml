@@ -191,9 +191,6 @@ val runtime_dir : string
 val runtime_archive : string
 (** The name of the archive of the Lean runtime, without its extension. *)
 
-val runtime_include_dirs : string list
-(** The directories of the libraries that code compiled from Lean needs. *)
-
 val check_no_colon : what:string -> string -> unit
 (** [check_no_colon ~what dir] fails if [dir], described by [what], has a colon
     in its name. Lean reads the directories that it searches from LEAN_PATH,
@@ -208,6 +205,13 @@ val include_directories : unit -> string list
 val add_include_directory : string -> unit
 (** Adds a directory to the front of [Clflags.include_dirs], unless it is there
     already. *)
+
+val add_runtime_directories : unit -> unit
+(** Adds the directories of the libraries that code compiled from Lean needs,
+    [+unix] and [+lean_runtime], as {!add_include_directory} does. A directory
+    that does not exist is not added: the standard library of the build has
+    neither, and the linker of macOS warns about each missing directory that it
+    is given. *)
 
 val check_no_manifest : string -> unit
 (** Rejects -I-manifest and -H-manifest for the command that makes a Lean

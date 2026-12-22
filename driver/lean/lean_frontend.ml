@@ -351,7 +351,7 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
   Lean_directory.claim_directory dir;
   Lean_records.check_versions ~dir ~export ~record:true;
   Lean_paths.add_include_directory dir;
-  List.iter Lean_paths.add_include_directory Lean_paths.runtime_include_dirs;
+  Lean_paths.add_runtime_directories ();
   Lean_command.compile_exporter_modules ~dir ~export;
   let olean = List.fold_left ( / ) dir components ^ Lean_paths.ext_olean in
   Compmisc.make_directory (Filename.dirname olean);
@@ -505,8 +505,8 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
     known;
   let search = known @ [ library ] in
   List.iter Lean_paths.add_include_directory
-    ((library :: (if with_manifest then [] else [ output_dir ]))
-    @ Lean_paths.runtime_include_dirs);
+    (library :: (if with_manifest then [] else [ output_dir ]));
+  Lean_paths.add_runtime_directories ();
   (* The files that Lean writes for a file under [module] are outputs only
      with -lean-module. Without that option, an existing file of this kind is
      not touched. It may belong to the user, or have been left by a
@@ -819,9 +819,8 @@ let compile_library_unit compilers file =
     ~lean:false;
   try
     List.iter Lean_paths.add_include_directory
-      ((if Lean_manifest.given () then []
-        else [ Filename.dirname output_prefix ])
-      @ Lean_paths.runtime_include_dirs);
+      (if Lean_manifest.given () then [] else [ Filename.dirname output_prefix ]);
+    Lean_paths.add_runtime_directories ();
     Compmisc.init_path ();
     List.iter
       (fun needed ->
@@ -899,8 +898,8 @@ let export_library ~option dir =
 
 let make_library compilers dir =
   let units = export_library ~option:"-lean-make-library" dir in
-  List.iter Lean_paths.add_include_directory
-    (dir :: Lean_paths.runtime_include_dirs);
+  Lean_paths.add_include_directory dir;
+  Lean_paths.add_runtime_directories ();
   compile_library_units compilers ~dir units;
   Lean_directory.mark_complete dir
 

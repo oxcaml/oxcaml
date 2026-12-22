@@ -96,7 +96,6 @@ let explicit file =
 
 let runtime_dir = "+lean_runtime"
 let runtime_archive = "lean_runtime"
-let runtime_include_dirs = [ "+unix"; runtime_dir ]
 
 (* The greatest number of symbolic links followed when resolving a path.
    Linux has the same limit. *)
@@ -257,6 +256,13 @@ let add_include_directory path =
   then
     let dir : Clflags.include_dir = { path; cmx_guaranteed = false } in
     Clflags.include_dirs := dir :: !Clflags.include_dirs
+
+let add_runtime_directories () =
+  List.iter
+    (fun dir ->
+      if Sys.file_exists (Misc.expand_directory Config.standard_library dir)
+      then add_include_directory dir)
+    [ "+unix"; runtime_dir ]
 
 (* Lean writes a component of a name that is not an identifier, such as one
    that starts with a digit, between French quotation marks. A component of

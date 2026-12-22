@@ -618,9 +618,8 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
           | Some _ | None -> ())
         (List.combine (List.combine objects libraries) archives)
         given_runtimes;
-      List.iter Lean_paths.add_include_directory
-        ((if reads_lean_lib then [ lean_lib ] else [])
-        @ Lean_paths.runtime_include_dirs);
+      if reads_lean_lib then Lean_paths.add_include_directory lean_lib;
+      Lean_paths.add_runtime_directories ();
       check_unit_versions ~obj_ext objects;
       (match !Oxcaml_flags.Lean.task_fibers with
       | Set true | Default -> set_task_fibers ()
