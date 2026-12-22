@@ -92,6 +92,9 @@ structure ProofSearch where
   /-- The constants that were reached. Each was examined, and nothing was
   found against it. -/
   seen : Std.HashSet Name := {}
+  /-- The names of each group of mutually recursive functions that was
+  examined, under the first of them (see `inGroupOf`). -/
+  groups : Std.HashMap Name (Std.HashSet Name) := {}
 
 /-- The data computed once for all the modules exported by one run. -/
 structure Shared where

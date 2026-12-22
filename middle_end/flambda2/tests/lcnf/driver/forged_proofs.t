@@ -1,10 +1,10 @@
 The check of casts trusts a proof that a function, a match or a parameter
 binds. A module of the program is therefore rejected if one of its
-declarations, or a declaration of the program that it uses, depends on
-sorry, on an axiom other than Lean's three standard axioms, or on a proof
-that unchecked code makes. The message names the declaration, what it
-depends on, the declaration that uses it if that is another one, and the
-option that accepts the module.
+declarations, or a declaration of the program that it uses, depends on a
+proof that is not genuine: on sorry, on an axiom other than Lean's three
+standard axioms, or on one of the other forms below. The message names the
+declaration, what it depends on, the declaration that uses it if that is
+another one, and the option that accepts the module.
 
 Each program below passes such a proof to a function that does more than
 cast its parameter, between two types that the check of casts cannot
@@ -193,17 +193,24 @@ proof, also where a let names that value, and lcProof.
   declaration uses lcProof, which is unsafe
 
 Lean compiles a recursive function f from an auxiliary definition
-f._unsafe_rec, which its kernel does not check either, and which a program
-can name. A proof that unfolds the one of a function that does not end is
-rejected. The program has no sorry, no axiom and no unsafe declaration.
+f._unsafe_rec, which its kernel unfolds without a check that it ends, and
+which a program can name. A declaration that refers to the one of a
+function of another group is rejected, wherever the reference is. In the
+first program a proof unfolds it. In the second no proof names it: a
+function that is not partial builds a value with a proof, and the kernel
+unfolds the definition where it compares the type of that value with the
+type that another function expects. Neither program has sorry, an axiom or
+an unsafe declaration.
 
-  $ cat proofprelude - > Proofpartial.lean <<'END'
+  $ cat proofprelude - > partialprelude <<'END'
   > instance : Inhabited Paints := ⟨.cons .red .nil⟩
   > partial def stream (n : Nat) : List Nat := 0 :: stream n
   > theorem noFix (l : List Nat) : l ≠ 0 :: l := by
   >   intro h
   >   have := congrArg List.length h
   >   simp at this
+  > END
+  $ cat partialprelude - > Proofpartial.lean <<'END'
   > partial def repaint (n : Nat) (x : Shapes) : Paints :=
   >   if n = 0 then
   >     first (absurd (show stream._unsafe_rec 0 = 0 :: stream._unsafe_rec 0
@@ -212,11 +219,31 @@ rejected. The program has no sorry, no axiom and no unsafe declaration.
   > def main (args : List String) : IO Unit :=
   >   IO.println (repaint args.length shapes).index
   > END
-  $ ocamlopt_lean -O3 -I _lean -c Proofpartial.lean > proofpartial.log 2>&1
-  [2]
-  $ grep -o -F 'a proof in the declaration uses stream._unsafe_rec' \
-  >   proofpartial.log
-  a proof in the declaration uses stream._unsafe_rec
+  $ cat partialprelude - > Proofconverted.lean <<'END'
+  > def witness (s : List Nat) : { _u : Unit // s = s } := ⟨(), rfl⟩
+  > def use (s : List Nat) (w : { _u : Unit // s = 0 :: s }) (x : Shapes) :
+  >     Paints :=
+  >   first (absurd w.property (noFix s)) (x, 0)
+  > partial def repaint (n : Nat) (x : Shapes) : Paints :=
+  >   if n = 0 then
+  >     use (stream._unsafe_rec 0) (witness (stream._unsafe_rec 0)) x
+  >   else repaint (n - 1) x
+  > def main (args : List String) : IO Unit :=
+  >   IO.println (repaint args.length shapes).index
+  > END
+  $ for m in partial converted; do
+  >   ocamlopt_lean -O3 -I _lean -c Proof$m.lean > proof$m.log 2>&1
+  >   echo "exit $?"
+  >   grep -o -F 'refers to stream._unsafe_rec, which Lean made' \
+  >     proof$m.log
+  >   grep -o -F 'Refer to stream itself.' proof$m.log
+  > done
+  exit 2
+  refers to stream._unsafe_rec, which Lean made
+  Refer to stream itself.
+  exit 2
+  refers to stream._unsafe_rec, which Lean made
+  Refer to stream itself.
 
 Lean's compiler replaces a constant by the other side of a csimp theorem,
 so such a theorem is examined although nothing refers to it.
@@ -235,15 +262,31 @@ With -lean-allow-unsafe-casts, the modules compile as they did before the
 rule.
 
   $ ocamlopt_lean -O3 -I _lean -c -lean-allow-unsafe-casts Proofform1.lean \
-  >   Proofform3.lean Proofform14.lean Proofpartial.lean > allowed.log 2>&1
+  >   Proofform3.lean Proofform14.lean Proofpartial.lean \
+  >   Proofconverted.lean > allowed.log 2>&1
 
 The same programs with genuine proofs are accepted, and print what the
 program that Lean builds prints. The hypotheses are proofs by rfl, by a
-theorem of Lean's libraries and by a theorem of the program. The module
-also has a recursive function whose proofs mention the function itself,
-and an unsafe function with a proof from its hypotheses.
+theorem of Lean's libraries and by a theorem of the program. The first
+module has partial functions, one of them with proofs that mention the
+function itself.
+The second module uses the first. It has a recursive function whose
+proofs mention the function itself, an unsafe function with a proof from
+its hypotheses, and a partial function that calls another one and casts
+by a theorem.
 
-  $ cat proofprelude - > Proofgenuine.lean <<'END'
+  $ cat > Proofparts.lean <<'END'
+  > partial def steps (n : Nat) : Nat := if n < 2 then 0 else steps (n - 2) + 1
+  > instance : Inhabited { m : Nat // m ≤ n } := ⟨⟨0, Nat.zero_le n⟩⟩
+  > partial def halve (n : Nat) : { m : Nat // m ≤ n } :=
+  >   if h : n < 2 then ⟨0, Nat.zero_le n⟩
+  >   else
+  >     let r := halve (n - 2)
+  >     ⟨r.1 + 1, by have := r.2; omega⟩
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Proofparts.lean > proofparts.log 2>&1
+  $ { echo 'import Proofparts'; cat proofprelude -; } > Proofgenuine.lean \
+  >   <<'END'
   > inductive Vec (α : Type) : Nat → Type 1 where
   >   | nil : Vec α 0
   >   | cons {n : Nat} : α → Vec α n → Vec α (n + 1)
@@ -285,6 +328,9 @@ and an unsafe function with a proof from its hypotheses.
   >     + (ptrAddrUnsafe xs).toNat * 0
   > @[implemented_by addressImpl]
   > def address (xs : Array Nat) (i : Nat) (h : i < xs.size) : Nat := xs[i]
+  > instance : Inhabited (Vec Nat n) := ⟨Vec.replicate n 0⟩
+  > partial def later (n : Nat) (x : Vec Nat (2 + 3)) : Vec Nat (3 + 2) :=
+  >   if n = 0 then first (swapped 2 3) (x, steps 4) else later (n - 1) x
   > def main (args : List String) : IO Unit := do
   >   let v : Vec Nat (2 + 3) := Vec.replicate 5 (args.length + 7)
   >   IO.println (first (swapped 2 3) (v, 0)).sum
@@ -297,9 +343,12 @@ and an unsafe function with a proof from its hypotheses.
   >   IO.println (positive 4).1
   >   IO.println (address #[4, 5, 6] 1 (by decide))
   >   IO.println (#[1, 2, 3].foldl (· + ·) args.length)
+  >   IO.println (later 2 v).sum
+  >   IO.println (halve 9).1
   > END
   $ ocamlopt_lean -O3 -I _lean -c Proofgenuine.lean > proofgenuine.log 2>&1
-  $ ocamlopt_lean -O3 -I _lean Proofgenuine.cmx -o proofgenuine.exe
+  $ ocamlopt_lean -O3 -I _lean Proofparts.cmx Proofgenuine.cmx \
+  >   -o proofgenuine.exe
   $ ./proofgenuine.exe
   35
   35
@@ -311,6 +360,8 @@ and an unsafe function with a proof from its hypotheses.
   5
   5
   6
+  35
+  4
 
 Lean's libraries are trusted. Array.foldl, in the program above, is
 implemented by an unsafe function that uses lcProof. Many declarations of
