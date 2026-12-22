@@ -450,6 +450,7 @@ end = struct
       | Ojkind_var _ -> raise (Unsupported Kind_variable)
       | Ojkind_addressable _ -> raise (Unsupported Addressable_kind)
       | Ojkind_box _ -> raise (Unsupported Boxed_kind)
+      | Ojkind_inherit k -> mk (Pjk_inherit (jkind k))
 
     and jkind_const : out_jkind_const -> Parsetree.jkind_annotation = function
       | Ojkind_const_default -> mk Pjk_default
