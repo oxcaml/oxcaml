@@ -186,10 +186,15 @@ val ext_deps : string
     {!record_files}). *)
 
 val ext_loaded : string
-(** The extension of the file in which the exporter lists, for a module compiled
-    with [-lean-library], the user's modules that Lean loaded for it (see
-    [exportOnly] in LcnfExport/ImportClosure.lean). The file is written in the
-    temporary directory of the command. *)
+(** The extension of the file in which the exporter lists, for the module that a
+    command compiles, the user's modules that Lean loaded for it (see
+    [exportOnly] and [writeLoaded] in LcnfExport/ImportClosure.lean). Lean can
+    inline all the code of such a module that the unit uses, in which case the
+    export names the module nowhere else. With [-lean-library], the file is
+    written in the temporary directory of the command. Without it, the file is
+    written in the Lean directory, and lists the modules that Lean found there:
+    those that have a record in that directory are the user's. The command that
+    wrote the file reads it, and no other does. *)
 
 val ext_main : string
 (** The extension of the file in which the exporter describes how to run the
@@ -489,7 +494,8 @@ val directory_lines :
     [.cmx] files at [output_prefix]. It therefore changes when any file changes
     that Lean, the exporter, the driver or OxCaml reads for a module that
     imports the module. [needed] is the result of {!check_directory_unit} for
-    each unit that the unit needs. *)
+    each unit that the unit needs: the unit of each of the user's modules that
+    Lean loaded for the module of the unit. *)
 
 val check_directory_unit : file:string -> dir:string -> string -> string
 (** [check_directory_unit ~file ~dir unit] checks a unit of the user's modules

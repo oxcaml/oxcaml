@@ -158,14 +158,14 @@ val compile :
     Without [-lean-library], the function writes the [.cmi], [.cmx] and object
     files of the unit at its output prefix. In the Lean directory, it writes the
     module's [.olean] file and the unit's [.lcnf], [.mli], [.lean-main],
-    [.lean-deps] and [.lean-user] files. The [.lean-user] file records the
-    digests of the [.cmx] and object files. Whether other files are written to
-    the Lean directory (the units of Lean's libraries, their archive and their
-    records) depends on its existing contents. With [-lean-library], the units
-    of Lean's libraries are taken from that library. The module's [.olean] file
-    and the unit's [.lcnf], [.mli], [.lean-deps], [.lean-user], [.cmi], [.cmx]
-    and object files are written beside the output, and nothing else is written
-    except in a temporary directory.
+    [.lean-deps], [.lean-loaded] and [.lean-user] files. The [.lean-user] file
+    records the digests of the [.cmx] and object files. Whether other files are
+    written to the Lean directory (the units of Lean's libraries, their archive
+    and their records) depends on its existing contents. With [-lean-library],
+    the units of Lean's libraries are taken from that library. The module's
+    [.olean] file and the unit's [.lcnf], [.mli], [.lean-deps], [.lean-user],
+    [.cmi], [.cmx] and object files are written beside the output, and nothing
+    else is written except in a temporary directory.
 
     For a file that starts with [module], Lean writes four more files beside the
     [.olean] file. With [-lean-library], these files are outputs only if
@@ -179,6 +179,14 @@ val compile :
     search path, the [.cmx] file that the last compilation of each of them
     produced. The unit then records the versions of the units that it was
     compiled against, and {!link_inputs} rejects a link with another version.
+    The record of the unit names the compilation of each of the user's modules
+    that Lean loaded for the file: those that the file imports, directly or
+    through other modules, also when Lean inlined all of their code that is
+    used. The user's modules are those that have a record in the Lean directory.
+    The compilation fails if the record of one of them is empty, if one of its
+    files in the Lean directory is not the file that its compilation wrote, or
+    if it was compiled against another compilation of a module than the one that
+    the directory has now (see {!Lean_records.check_directory_unit}).
 
     With [-lean-library], if the load path has files named by a manifest, Lean,
     the exporter and the driver find the user's modules that the file imports

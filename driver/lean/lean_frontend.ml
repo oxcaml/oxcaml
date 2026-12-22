@@ -310,6 +310,20 @@ let check_needed_units ~file ~dir ~obj_ext units =
           raise (Error (Needed_unit_stale { file; unit; found; record; cmx })))
     units
 
+(* Checks the unit of a user's module that Lean loaded for the module of
+   [file], and that the export names nowhere else: Lean inlined all the code
+   of the module that is used. OxCaml reads no file of such a unit, so its
+   [.cmx] file is not looked up as [check_needed_units] does. The compilation
+   of the module must have finished, and the rest is as for the other units
+   (see [Lean_records.check_directory_unit]). The function returns the unit
+   with the digest that identifies its compilation. *)
+let check_loaded_unit ~file ~dir unit =
+  let record = dir / (unit ^ Lean_records.ext_record) in
+  (match Lean_paths.read_lines record with
+  | [] -> raise (Error (Needed_unit_unfinished { file; unit; record }))
+  | _ :: _ -> ());
+  (unit, Lean_records.check_directory_unit ~file ~dir unit)
+
 (* Compiles the user's unit [unit] from the files that the exporter wrote at
    [source_prefix], checks that it imports the runtime's [Lean_from_lcnf], and
    writes its record [record], which describes how to run [main].
@@ -353,6 +367,9 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
   if Sys.file_exists deps then Sys.remove deps;
   let main_file = dir / (unit ^ Lean_records.ext_main) in
   if Sys.file_exists main_file then Sys.remove main_file;
+  (* The file must be the one that this export writes. *)
+  let loaded_file = dir / (unit ^ Lean_records.ext_loaded) in
+  if Sys.file_exists loaded_file then Sys.remove loaded_file;
   let export_what = Lean_command.exporting ~file components in
   Lean_command.run_exporter ~what:export_what ~path:[ dir ] ~export
     [ "--closure"; dir; String.concat "." components ];
@@ -379,10 +396,25 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
     libraries;
   write_interface ~search:[ dir ] ~unit ~source_prefix:(dir / unit);
   compile_library_units compilers ~dir libraries;
-  let needed =
-    check_needed_units ~file ~dir ~obj_ext:compilers.obj_ext
-      (List.filter (fun needed -> not (String.equal needed unit)) users)
+  let users =
+    List.filter (fun needed -> not (String.equal needed unit)) users
   in
+  let needed = check_needed_units ~file ~dir ~obj_ext:compilers.obj_ext users in
+  (* Lean can inline all the code of a module that the unit uses. The export
+     then names the module nowhere else than among the modules that Lean
+     loaded and found in the Lean directory, although the unit contains code
+     of the [.olean] file that Lean read. The unit needs the compilation of
+     each of these modules too. As above, those with a record are the user's
+     modules. *)
+  let inlined =
+    Lean_command.read_made ~what:export_what loaded_file
+    |> List.filter (fun name -> not (String.equal name ""))
+    |> List.map Lean_paths.unit_of_module
+    |> List.filter (fun loaded ->
+        Sys.file_exists (dir / (loaded ^ Lean_records.ext_record))
+        && not (String.equal loaded unit || List.mem loaded users))
+  in
+  let needed = needed @ List.map (check_loaded_unit ~file ~dir) inlined in
   finish_unit compilers ~file ~search:[ dir ] ~source_prefix:(dir / unit)
     ~output_prefix ~record
     ~compilation:(fun () ->

@@ -224,4 +224,29 @@ def exportOnly (out library : System.FilePath) (known : List System.FilePath)
       loaded := loaded.push d
   writeModules (out.withExtension "lean-loaded") loaded
 
+/-- Writes `UNIT.lean-loaded` in `dir` for the module `m`, which has been
+exported into `dir`: the modules that Lean loaded for `m` and found in `dir`,
+other than the exporter's own modules, which are compiled into `dir` too. The
+driver compiles the user's modules into `dir`, and gives Lean no other
+directory to search, so the user's modules that Lean loaded are among these.
+The driver tells them from a module that Lean alone compiled into `dir`: it
+has a record of each of them. As for `exportOnly`, Lean can have inlined all
+the code of such a module that `m` uses, in which case the export names it
+nowhere else. Fails if `dir` has an `.olean` file for a module that Lean
+found elsewhere: the file that the driver would check would not be the one
+that Lean read. -/
+def writeLoaded (dir : System.FilePath) (m : Name) : ExportM Unit := do
+  let env ← getEnv
+  let mut loaded : Array Name := #[]
+  for d in env.header.moduleNames do
+    if d == m || d.getRoot == `LcnfInterface || d.getRoot == `LcnfExport then
+      continue
+    let inDir := modToFilePath dir d "olean"
+    let olean ← try some <$> findOLean d catch _ => pure none
+    if olean == some inDir then loaded := loaded.push d
+    else if ← inDir.pathExists then
+      throwError "module {m} imports the module {d}, which Lean found at \
+        {olean.getD ""} although {inDir} exists: remove one of the two."
+  writeModules (dir / s!"{unitName m}.lean-loaded") loaded
+
 end LcnfExport

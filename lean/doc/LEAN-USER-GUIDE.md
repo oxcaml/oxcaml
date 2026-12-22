@@ -77,7 +77,11 @@ directory given with `-I`, or the directory of a Lean file compiled earlier
 by the same command. The compilation fails if OxCaml does not find the
 file, or finds a file other than the one produced by the last compilation
 of the imported module. The unit records the version of each unit against
-which it was compiled, and the link rejects any other version.
+which it was compiled, and the link rejects any other version. Lean can
+inline all the code of an imported module that is used. OxCaml then reads
+no file of that module, and its `.cmx` file is not looked up. The record
+of the unit names the compilation of that module all the same (see "The
+Lean directory is a cache for interactive use" under "Limitations").
 
 ## What you need
 
@@ -548,13 +552,17 @@ successful invocation writes:
 - `D/A/B.olean`, written by Lean, together with `D/A/B.olean.server`,
   `D/A/B.olean.private`, `D/A/B.ir` and `D/A/B.ir.sig` for a file that
   starts with `module`;
-- `D/U.lcnf`, `D/U.lean-main` and `D/U.lean-deps`, written by the exporter;
+- `D/U.lcnf`, `D/U.lean-main`, `D/U.lean-deps` and `D/U.lean-loaded`,
+  written by the exporter. `D/U.lean-loaded` lists the user modules that
+  Lean loaded for the module, and only this command reads it;
 - `D/U.mli`, the interface, which the compiler writes from the description
   of the interface that the exporter puts in `D/U.lean-deps`;
 - `D/U.lean-user`, which records the digests of `P.cmx` and `P.o`, and how to
   run the module's `main`. It also identifies the compilation of the unit,
-  by a digest of the files above except `P.o` and `D/U.lean-main`, and the
-  compilation of each user module that the module needs.
+  by a digest of the files above except `P.o`, `D/U.lean-main` and
+  `D/U.lean-loaded`, and the compilation of each user module that Lean
+  loaded for the module: the user modules that it imports, directly or
+  through other modules.
 
 The command never writes an `.mli` file anywhere else. The other files that
 it writes in `D` (the units of Lean's library modules, `ORDER`, `LIBRARY`,
@@ -1358,8 +1366,8 @@ file given was compiled against another version of the unit of another,
 or if `prog` would be in `L`. With `-lean-library`, the record of a unit
 names the compilation of each user module that Lean loaded for the unit,
 by the digest of its `U.lean-deps` file. Without it, the record names
-the compilation of each user module that the module needs, by a digest of
-the files that the compilation wrote. A record that another version of
+the same modules, each by a digest of the files that its compilation
+wrote. A record that another version of
 the compiler wrote in another form is rejected. The link fails if a `.cmx`
 file that it is
 given comes from another compilation of that unit, also under `-opaque`,
@@ -1881,12 +1889,19 @@ annotation.
   when these change. After a module is compiled again, the modules that
   import it, directly or indirectly, must therefore be compiled again.
   The record `D/U.lean-user` names the compilation of each user module
-  that the module of `U` needs. A compilation fails if a user module that
-  it needs was compiled against another compilation of a module than the
-  one that the directory has now, or if a file of that module in the
+  that Lean loaded for the module of `U`: the user modules that it
+  imports, directly or through other modules. A module all of whose code
+  Lean inlined into its importers is among them, as with `-lean-library`.
+  A compilation fails if one of these modules was compiled against another
+  compilation of a module than the one that the directory has now, if its
+  last compilation did not finish, or if a file of that module in the
   directory is not the file that its compilation wrote. A link fails if a
   unit was compiled against another compilation of a unit than the one
-  that the link is given. Each error names the module to compile again.
+  that the link is given, or if two units were compiled against two
+  compilations of one unit. Each error names the module to compile again.
+  The `.cmx` file of a module is compared with the one that its last
+  compilation produced only if the code of the importer names the unit of
+  the module, since OxCaml reads it only then.
   The directory is not protected against commands that run at the same
   time: builds that run commands in parallel should use `-lean-library`.
 - **Only programs are linked with what Lean code needs.** The driver adds

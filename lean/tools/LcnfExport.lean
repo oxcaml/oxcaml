@@ -72,7 +72,10 @@ are compiled. The first form also writes OUTPUT.lean-deps and
 OUTPUT.lean-main. The second form writes UNIT.lcnf, UNIT.lean-main and
 UNIT.lean-deps for each module needed, and DIR/ORDER. With --imports, the
 modules needed include all those that the named modules import at run time
-(not with meta import), directly or indirectly. The third form writes
+(not with meta import), directly or indirectly. With one MODULE and without
+--imports, the second form also writes DIR/UNIT.lean-loaded for MODULE: the
+modules that Lean loaded for it and found in DIR, other than the exporter's
+own. The third form writes
 OUTPUT.lean-main and OUTPUT.lean-deps for MODULE only. It fails
 unless every module that MODULE needs has its UNIT.lean-deps in the library
 or in one of the known directories. The fourth form exports nothing. It
@@ -176,6 +179,9 @@ def main (args : List String) : IO UInt32 := do
       let order ← LcnfExport.exportClosure dir roots
       IO.FS.writeFile (System.FilePath.mk dir / "ORDER")
         ("\n".intercalate order.toList ++ "\n")
+      match imports, modNames with
+      | false, [m] => LcnfExport.writeLoaded dir m
+      | _, _ => pure ()
     | .only out library known m =>
       LcnfExport.exportOnly out library (known.map System.FilePath.mk) m
     | .single m out => do
