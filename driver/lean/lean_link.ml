@@ -290,20 +290,25 @@ let unit_file ~obj_ext requested =
                     | _ -> false)
                 | [] -> false
               in
+              let runtime = lean_from_lcnf_crc info.ui_imports_cmi in
+              (* Every unit compiled from Lean imports Lean_from_lcnf. No
+                 record is looked for, and nothing else is read, for a unit
+                 that does not: a link without Lean code reads the files
+                 that the linker reads. With -lean-library the record is
+                 beside the unit, and the Lean directory is not read. *)
               let recorded =
-                List.exists names_file
-                  (Lean_directory.lean_dir ()
-                   / (unit ^ Lean_records.ext_record)
-                  :: Option.to_list (beside Lean_records.ext_record))
+                Option.is_some runtime
+                && List.exists names_file
+                     ((match !Oxcaml_flags.lean_library with
+                        | Some _ -> []
+                        | None ->
+                            [
+                              Lean_directory.lean_dir ()
+                              / (unit ^ Lean_records.ext_record);
+                            ])
+                     @ Option.to_list (beside Lean_records.ext_record))
               in
-              Some
-                {
-                  file;
-                  unit;
-                  runtime = lean_from_lcnf_crc info.ui_imports_cmi;
-                  recorded;
-                  beside;
-                }))
+              Some { file; unit; runtime; recorded; beside }))
 
 (* For a [.cmx] file that this compiler produced from a Lean module, returns
    the [.cmx] file as the linker finds it, the unit, and how to run the

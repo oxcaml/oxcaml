@@ -6519,7 +6519,8 @@ check_runtime_of_link() {
 # has a unit of a project named Lean_from_lcnf. A client of such a unit is
 # an OxCaml unit, also when the archive has a unit named Lean_runtime. A
 # hidden manifest that the lookup of an archive reaches and that cannot be
-# read is an error, as it is for the linker.
+# read is an error, as it is for the linker. No record of a unit is looked
+# for unless the unit imports a module named Lean_from_lcnf.
 check_ordinary_link() {
   local where entry
   where=$("${ocamlopt[0]}" -where)
@@ -6555,6 +6556,18 @@ check_ordinary_link() {
   run_in ordinary "${ocamlopt[0]}" -H-manifest absent project.cmxa \
     first.cmx second.cmx -o hidden.exe
   (cd ordinary && runs hidden.exe 0 '42')
+  # No record is looked for beside a unit that does not import
+  # Lean_from_lcnf. Here the name of the record is that of a directory, and
+  # a lookup of the record of a unit that a manifest lists would reach a
+  # hidden manifest that does not exist.
+  mkdir -p ordinary/second.lean-user ordinary/store
+  cp ordinary/first.cmx ordinary/store/1
+  cp ordinary/first.o ordinary/store/2
+  printf '%s\n' 'f first.cmx store/1' 'f first.o store/2' \
+    > ordinary/units.manifest
+  run_in ordinary "${ocamlopt[0]}" -nocwd -I-manifest units.manifest \
+    -H-manifest absent.manifest first.cmx ./second.cmx -o records.exe
+  (cd ordinary && runs records.exe 0 '42')
   # A hidden manifest that cannot be read is reported when the lookup of an
   # archive reaches it, whether or not another manifest lists the archive.
   echo 'f inlib.cmxa first.cmxa' > ordinary/lib.manifest
