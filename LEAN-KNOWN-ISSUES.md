@@ -67,7 +67,10 @@ the inputs of the compiler. The last one stands alone.
     longer passes for a pure function. Actions of `IO` are OxCaml
     functions in both directions. An action of `ST σ` for another state is
     a pure function where OxCaml code supplies it, since pure Lean code
-    can run it.
+    can run it. So is a function that takes the token of the state of `IO`
+    and does not return the result of an action for that state: it was an
+    action for the interface, and a client's counter in its place made Lean
+    code read outside an array.
   - A declared type applied to a type of one of these two kinds is
     `Lean_value.t` as a whole, since the position of the argument does not
     show who supplies its values: a client reads and writes an

@@ -181,9 +181,10 @@ inductive Ty where
   supply one would pass `()`, so no type that OxCaml code can supply
   contains this one (see `toTy`). -/
   | proof
-  /-- The token of the state of `IO`, which is passed as `()` and never
-  stored. The value of a declaration also takes the token of any other
-  state of `ST` at this type (see `fixParams`). -/
+  /-- The token of the state of `IO` as the parameter of an action (see
+  `toTy`), which is passed as `()` and never stored. The value of a
+  declaration also takes the token of any other state of `ST` at this type
+  (see `fixParams`). -/
   | void
   | obj
   deriving Inhabited
@@ -199,7 +200,9 @@ does. The parameters are those that precede the token of the state of `IO`.
 A function type that is not of this form is the type of a pure function. So
 is a function type that takes a type, such as `∀ σ, ST σ α`, and an action
 of `ST σ` for a state other than that of `IO`, whose token is not
-`Ty.void` (see `toTy`): pure Lean code can run such an action. -/
+`Ty.void` (see `toTy`): pure Lean code can run such an action. So is a
+function that takes the token of the state of `IO` and does not return the
+result of an action for that state, whose token is not `Ty.void` either. -/
 def Ty.action? : Ty → Option (List Ty × Ty)
   | .arrow .erased _ => none
   | .arrow .void value => some ([], value)
@@ -660,6 +663,19 @@ def withLost (act : TyM α) : TyM (α × Std.HashSet Nat) := do
   modify fun s => { s with lost := outer }
   return (result, lost)
 
+/-- Whether a type is the state of `IO`. -/
+def isStateOfIO (type : Expr) : MetaM Bool := do
+  return (← whnfEta type) matches
+    .proj ``Subtype 0 (.const ``IO.RealWorld.nonemptyType _)
+
+/-- Whether a type is that of the result of an action of `ST` or `EST` for
+the state of `IO`: the result of an action of `IO`, `BaseIO` or `EIO`. -/
+def isOutOfIO (type : Expr) : MetaM Bool := do
+  match ← whnfEta type with
+  | .app (.app (.const ``ST.Out _) σ) _ => isStateOfIO σ
+  | .app (.app (.app (.const ``EST.Out _) _) σ) _ => isStateOfIO σ
+  | _ => return false
+
 mutual
 
 /-- The OxCaml type of the values of a Lean type. -/
@@ -694,6 +710,15 @@ partial def toTy (type : Expr) : TyM Ty := do
           else
             lose type
             return .obj
+        -- A function that takes the token of the state of `IO` is an
+        -- action only where it returns the result of an action for that
+        -- state. Lean code treats any other function of the token as a
+        -- pure function: it can call it twice with one token, and use a
+        -- proof about one result for the other. The token is then erased
+        -- as a type is, and the function is the type of a pure function
+        -- (see `Ty.action?`).
+        if dom matches .void then
+          unless ← isOutOfIO (b.instantiate1 x) do return .arrow .erased cod
         return .arrow dom cod
   -- The token of the state of `ST` and `EST`. A function that takes it is
   -- an action only where the state is that of `IO`. Pure Lean code can run

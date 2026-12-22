@@ -8523,6 +8523,94 @@ END
   compile -c order_client.ml
 }
 
+# A function that takes the token of the state of [IO] is an action only
+# where it returns the result of an action for that state, as [BaseIO Nat]
+# does. Lean code treats any other function of the token as a pure function:
+# it can use a proof about the result of one call for the result of another.
+# The interface gave such a function the type of an action. OxCaml code then
+# supplied a counter for the field of [Clock], and Lean code read outside an
+# array. The function is now a pure function: a structure with such a field
+# is private, and OxCaml code names the conversion to supply one, also to
+# pass back the one that Lean code supplied.
+check_functions_of_the_token() {
+  local kind use line
+  cat > Rawclock.lean <<'END'
+structure Clock where
+  now : ST.Internal.Void IO.RealWorld → Nat
+
+@[noinline] def pick (c : Clock) (w : ST.Internal.Void IO.RealWorld)
+    (xs : Array String) (h : c.now w < xs.size) : String :=
+  xs[c.now w]
+
+def lookup (c : Clock) (xs : Array String) : BaseIO String := fun w =>
+  if h : c.now w < xs.size then ⟨pick c w xs h, w⟩ else ⟨"none", w⟩
+
+def lookupWith (now : ST.Internal.Void IO.RealWorld → Nat)
+    (xs : Array String) : BaseIO String :=
+  lookup ⟨now⟩ xs
+
+def names : Array String := #["a", "b", "c", "d"]
+
+def zero : Clock := ⟨fun _ => 0⟩
+
+def other (w : ST.Internal.Void IO.RealWorld) : ST.Out Unit Nat :=
+  ⟨zero.now w, ST.Internal.Void.mk ()⟩
+
+def runOther (act : ST.Internal.Void IO.RealWorld → ST.Out Unit Nat) :
+    BaseIO Nat := fun w => ⟨(act w).val, w⟩
+
+def next (n : Nat) : BaseIO Nat := pure (n + 1)
+END
+  cat > rawclock_values.ml <<'END'
+module R = Rawclock
+
+let nat = Lean_types.Nat.of_int
+
+let calls = ref 0
+
+let now () =
+  incr calls;
+  nat (if !calls <= 1 then 0 else 1_000_000)
+END
+  cat rawclock_values.ml - > rawclock_client.ml <<'END'
+
+let pure = Lean_value.unchecked_pure
+
+let show n = print_endline (Lean_types.Nat.to_string n)
+
+let () =
+  Lean_program.start ();
+  print_endline (R.lookup (pure R.zero) R.names ());
+  print_endline (R.lookup_with (pure (fun () -> nat 2)) R.names ());
+  show (R.zero ());
+  show (R.run_other (pure R.other) ());
+  show (R.next (nat 1) ())
+END
+  compile -c Rawclock.lean
+  link Rawclock.cmx rawclock_client.ml -o rawclock.exe
+  runs rawclock.exe 0 'a\nc\n0\n0\n2\n'
+  while IFS='|' read -r kind use; do
+    { cat rawclock_values.ml; echo "let _ = $use"; } > rawclock_ill_typed.ml
+    fails_with "$(error_text "$kind")" \
+      "${ocamlopt[@]}" "${flags[@]}" -c rawclock_ill_typed.ml
+  done <<'END'
+private|ignore ({ R.now } : R.clock)
+type|R.lookup now R.names ()
+type|R.lookup R.zero R.names ()
+type|R.lookup_with now R.names ()
+type|R.run_other now ()
+END
+  while IFS= read -r line; do
+    if ! grep -q -x -F -e "$line" ../_lean/Rawclock.mli; then
+      echo "  $check: ../_lean/Rawclock.mli does not have the line: $line"
+      return 1
+    fi
+  done <<'END'
+type clock = private {
+val next : Lean_types.Nat.t -> unit -> Lean_types.Nat.t
+END
+}
+
 # The checks, in the order in which they run. Some use files that an earlier
 # check has left.
 checks=(
@@ -8573,6 +8661,7 @@ checks=(
   invalid_strings
   shared_mutable_values
   examination_order
+  functions_of_the_token
 )
 
 # Runs the check NAME and reports how it ended. A failure sets [failed] to 1.

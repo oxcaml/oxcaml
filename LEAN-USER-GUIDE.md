@@ -410,7 +410,10 @@ conversion of `Lean_value`, which states that the property holds.
   action of `ST σ` or `EST ε σ` for a state `σ` other than that of `IO`:
   pure Lean code can run it with a token that `ST.Internal.Void.mk`
   creates. Only the actions of `IO`, `BaseIO` and `EIO` are OxCaml
-  functions where OxCaml code supplies them.
+  functions where OxCaml code supplies them. A function that takes the
+  token of the state of `IO` and does not return the result of an action
+  for that state, such as `ST.Internal.Void IO.RealWorld → Nat`, is a pure
+  function as well: Lean code may call it twice with one token.
 
 To pass a list of such values, OxCaml code converts each of them:
 `List.map Lean_value.unchecked l`. It converts the elements of an array
