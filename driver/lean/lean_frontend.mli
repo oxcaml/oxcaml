@@ -59,11 +59,12 @@ type error =
       unit : string;
       found : string;
       record : string;
-      cmx : string;
+      name : string;
     }
-      (** [found], the file that the load path has for [cmx], is not the [.cmx]
-          file that [record] records for the last compilation of the Lean module
-          of [unit], which the module of [file] needs. *)
+      (** [found], the file that the load path has for [name], is not the file
+          that [record] records for the last compilation of the Lean module of
+          [unit], which the module of [file] needs. [name] is the name of the
+          [.cmx] file or of the [.cmi] file of the unit. *)
   | Parent_in_output of { file : string; output : string }
       (** With [-lean-library], the output prefix [output] has a component [..].
       *)
@@ -286,14 +287,16 @@ val compile :
     search path, the [.cmx] file that the last compilation of each of them
     produced. The unit then records the versions of the units that it was
     compiled against, and {!link_inputs} rejects a link with another version.
-    The record of the unit names the compilation of each of the user's modules
-    that Lean loaded for the file: those that the file imports, directly or
-    through other modules, also when Lean inlined all of their code that is
-    used. The user's modules are those that have a record in the Lean directory.
-    The compilation fails if the record of one of them is empty, if one of its
-    files in the Lean directory is not the file that its compilation wrote, or
-    if it was compiled against another compilation of a module than the one that
-    the directory has now (see {!Lean_records.check_directory_unit}).
+    The compilation also fails if the [.cmi] file that OxCaml finds for one of
+    them is not the file that the same compilation produced. The record of the
+    unit names the compilation of each of the user's modules that Lean loaded
+    for the file: those that the file imports, directly or through other
+    modules, also when Lean inlined all of their code that is used. The user's
+    modules are those that have a record in the Lean directory. The compilation
+    fails if the record of one of them is empty, if one of its files in the Lean
+    directory is not the file that its compilation wrote, or if it was compiled
+    against another compilation of a module than the one that the directory has
+    now (see {!Lean_records.check_directory_unit}).
 
     With [-lean-library], if the load path has files named by a manifest, Lean,
     the exporter and the driver find the user's modules that the file imports

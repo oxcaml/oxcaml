@@ -550,6 +550,17 @@ val directory_lines :
     each unit that the unit needs: the unit of each of the user's modules that
     Lean loaded for the module of the unit. *)
 
+val directory_compilation :
+  dir:string -> cmi:string -> cmx:string -> string -> string
+(** [directory_compilation ~dir ~cmi ~cmx unit] is the digest that identifies
+    the compilation of [unit] recorded in the Lean directory [dir], computed
+    with [cmi] and [cmx] in place of the [.cmi] and [.cmx] files that the
+    compilation wrote. It equals the digest that {!check_directory_unit} returns
+    exactly if [cmi] and [cmx] have the digests of those files. A compilation
+    that needs the unit compares the two digests for the files that OxCaml finds
+    for the unit. A [.cmi] file of another compilation, or of an earlier
+    compiler, can give other types to the values of the unit. *)
+
 val check_directory_unit : file:string -> dir:string -> string -> string
 (** [check_directory_unit ~file ~dir unit] checks a unit of the user's modules
     that the module of [file] needs, for a compilation with the Lean directory

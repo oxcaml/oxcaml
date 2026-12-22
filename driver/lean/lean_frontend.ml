@@ -39,7 +39,7 @@ type error =
       unit : string;
       found : string;
       record : string;
-      cmx : string;
+      name : string;
     }
   | Parent_in_output of { file : string; output : string }
   | Output_in_library of { file : string; output : string; library : string }
@@ -293,6 +293,13 @@ let compile_library_units compilers ~dir units =
    compiled against, and a link with another version is rejected. Lean finds
    the module itself in [dir], whatever the search path of OxCaml.
 
+   The [.cmi] file that OxCaml finds for such a unit must be the one that
+   the same compilation wrote. OxCaml takes the types of the unit from that
+   file. A directory that comes first in the search path can have a [.cmi]
+   file of another compilation and no [.cmx] file. No link would reject the
+   result if the unit only declares types, since its [.cmx] file is then
+   not linked.
+
    The files of each of these units in [dir] must also be those of its last
    compilation, and that compilation must have read the compilations of the
    other units that [dir] has now (see [Lean_records.check_directory_unit]).
@@ -310,15 +317,28 @@ let check_needed_units ~file ~dir ~obj_ext units =
         | exception Not_found ->
             raise (Error (Needed_unit_not_found { file; unit; cmx }))
       in
+      let stale ~found name =
+        raise (Error (Needed_unit_stale { file; unit; found; record; name }))
+      in
       match
         List.map (String.split_on_char ' ') (Lean_paths.read_lines record)
       with
       | [ "cmx"; recorded ] :: _
         when String.equal recorded (Lean_records.digest found) ->
-          (unit, Lean_records.check_directory_unit ~file ~dir unit)
+          let compilation = Lean_records.check_directory_unit ~file ~dir unit in
+          (* OxCaml does not read a file that it does not find. *)
+          let name = unit ^ ".cmi" in
+          (match Load_path.find_normalized name with
+          | cmi
+            when not
+                   (String.equal compilation
+                      (Lean_records.directory_compilation ~dir ~cmi ~cmx:found
+                         unit)) ->
+              stale ~found:cmi name
+          | (_ : string) | (exception Not_found) -> ());
+          (unit, compilation)
       | [] -> raise (Error (Needed_unit_unfinished { file; unit; record }))
-      | _ :: _ ->
-          raise (Error (Needed_unit_stale { file; unit; found; record; cmx })))
+      | _ :: _ -> stale ~found cmx)
     units
 
 (* Checks the unit of a user's module that Lean loaded for the module of
@@ -1289,13 +1309,13 @@ let report_error_doc ppf = function
          compilation did not finish (%s is empty). Compile that module again \
          first."
         file unit record
-  | Needed_unit_stale { file; unit; found; record; cmx } ->
+  | Needed_unit_stale { file; unit; found; record; name } ->
       Format_doc.fprintf ppf
         "%s: the module needs the Lean module of unit %s, and %s, which OxCaml \
          finds in its search path, is not the file produced by the last \
          compilation of that module (recorded in %s). Compile that module \
          again, or name the directory of its %s first with -I."
-        file unit found record cmx
+        file unit found record name
   | Parent_in_output { file; output } ->
       Format_doc.fprintf ppf
         "%s: the output %s has a .. component, which is not allowed with \

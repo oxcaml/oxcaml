@@ -1,9 +1,11 @@
 A Lean module is compiled against the .cmx files of the user's modules
 that it needs, so that its unit records their versions. It is an error if
 OxCaml does not find the .cmx file of such a module, or finds a file other
-than the one last compiled. The units of the Lean files compiled earlier
-by the same command are found without -I. A unit compiled in this way is
-not linked with another version of a unit that it needs.
+than the one last compiled. It is also an error if OxCaml finds a .cmi
+file of such a module other than the one last compiled. The units of the
+Lean files compiled earlier by the same command are found without -I. A
+unit compiled in this way is not linked with another version of a unit
+that it needs.
 
   $ mkdir needed
   $ cat > needed/Neededsub.lean <<END
@@ -29,6 +31,7 @@ not linked with another version of a unit that it needs.
   $ ./needsub.exe a b
   2 3
   $ cp needed/Neededsub.cmx Neededsub.first.cmx
+  $ cp needed/Neededsub.cmi Neededsub.first.cmi
   $ cat > needed/Neededsub.lean <<END
   > structure Pair where
   >   w : String
@@ -51,3 +54,41 @@ The current directory is searched before the directories of -I.
   [2]
   $ grep -o 'is not the file produced by the last compilation' needsub.log
   is not the file produced by the last compilation
+  $ rm Neededsub.cmx
+
+OxCaml takes the types of a unit from its .cmi file. The directory earlier
+has the .cmi file of the first compilation and no .cmx file, and is named
+before the directory of the unit. OxCaml would read the .cmi file of the
+first compilation with the .cmx file of the second. The message names the
+.cmi file and the record of the unit.
+
+  $ mkdir earlier
+  $ cp Neededsub.first.cmi earlier/Neededsub.cmi
+  $ ocamlopt_lean -O3 -I _lean -I earlier -I needed -c Needsub.lean \
+  >   > needsub.log 2>&1
+  [2]
+  $ grep -o 'earlier/Neededsub.cmi, which OxCaml finds in its search path' \
+  >   needsub.log
+  earlier/Neededsub.cmi, which OxCaml finds in its search path
+  $ grep -o 'last compilation of that module (recorded in [^)]*)' needsub.log
+  last compilation of that module (recorded in _lean/Neededsub.lean-user)
+  $ grep -o 'name the directory of its Neededsub.cmi first with -I' \
+  >   needsub.log
+  name the directory of its Neededsub.cmi first with -I
+
+A copy of the .cmi file of the last compilation is that file.
+
+  $ cp needed/Neededsub.cmi earlier/Neededsub.cmi
+  $ ocamlopt_lean -O3 -I _lean -I earlier -I needed -c Needsub.lean
+
+The current directory is searched first for the .cmi file too, unless
+-nocwd is given.
+
+  $ rm -r earlier
+  $ cp Neededsub.first.cmi Neededsub.cmi
+  $ ocamlopt_lean -O3 -I _lean -I needed -c Needsub.lean > needsub.log 2>&1
+  [2]
+  $ grep -o 'Neededsub.cmi, which OxCaml finds in its search path' \
+  >   needsub.log
+  Neededsub.cmi, which OxCaml finds in its search path
+  $ ocamlopt_lean -O3 -nocwd -I _lean -I needed -c Needsub.lean

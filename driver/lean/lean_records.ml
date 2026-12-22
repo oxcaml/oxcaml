@@ -632,6 +632,15 @@ let directory_files ~components unit =
     module_extensions
   @ List.map (fun extension -> unit ^ extension) [ ext_lcnf; ext_deps; ".mli" ]
 
+(* The digest that identifies a compilation with a Lean directory: that of
+   the lines [files] of its record, and of the digests of the files [cmi]
+   and [cmx] of the unit. *)
+let compilation_of_files files ~cmi ~cmx =
+  Digest.to_hex
+    (Digest.string
+       (String.concat "\n"
+          (files @ [ "cmi " ^ digest cmi; "cmx " ^ digest cmx ])))
+
 let directory_lines ~dir ~components ~output_prefix ~obj_ext unit needed =
   let files =
     List.map
@@ -640,16 +649,19 @@ let directory_lines ~dir ~components ~output_prefix ~obj_ext unit needed =
       (directory_files ~components unit)
   in
   let compilation =
-    Digest.to_hex
-      (Digest.string
-         (String.concat "\n"
-            (files
-            @ [
-                "cmi " ^ digest (output_prefix ^ ".cmi");
-                "cmx " ^ digest (output_prefix ^ obj_ext);
-              ])))
+    compilation_of_files files ~cmi:(output_prefix ^ ".cmi")
+      ~cmx:(output_prefix ^ obj_ext)
   in
   compilation_lines ~compilation needed @ files
+
+let directory_compilation ~dir ~cmi ~cmx unit =
+  let files =
+    List.filter_map
+      (function
+        | "file" :: _ as words -> Some (String.concat " " words) | _ -> None)
+      (read_compilation_lines (dir / (unit ^ ext_record)))
+  in
+  compilation_of_files files ~cmi ~cmx
 
 let check_directory_unit ~file ~dir unit =
   let record = dir / (unit ^ ext_record) in
