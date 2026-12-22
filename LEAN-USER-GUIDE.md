@@ -556,8 +556,10 @@ task runs in the domain that creates it, where it is created. Three things
 are obligations of the OxCaml code.
 
 - **Exceptions.** A function or an action that OxCaml code passes to Lean
-  code may raise an exception. The exception passes through the Lean code
-  to the OxCaml code that called it. If the Lean code was running in a
+  code must not let an exception escape (see "What OxCaml code must not
+  do"). This item says what the runtime does if one escapes. The exception
+  passes through the Lean code to the OxCaml code that called it. If the
+  Lean code was running in a
   task, the task ends with the exception, which is reported on standard
   error and raised again by every wait for the task. Lean code does not
   see the exception, so no `finally` of Lean code runs. The runtime
