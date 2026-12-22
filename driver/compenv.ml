@@ -976,6 +976,21 @@ let deferred_actions = ref []
 let defer action =
   deferred_actions := action :: !deferred_actions
 
+type input_file = { name : string; is_lean : bool }
+
+(* Every file of the command has a deferred action, which [process_action]
+   compiles. With -functorize or -instantiate, [process_action] takes a
+   [ProcessOtherFile] for the name of a module, and compiles no Lean file. *)
+let input_files () =
+  List.filter_map (function
+      | ProcessImplementation name
+      | ProcessInterface name
+      | ProcessCFile name -> Some { name; is_lean = false }
+      | ProcessOtherFile name -> Some { name; is_lean = is_lean_file name }
+      | ProcessObjects _
+      | ProcessDLLs _ -> None)
+    (List.rev !deferred_actions)
+
 let anonymous filename =
   Opt_fuel.add_arg filename;
   defer (action_of_file filename)

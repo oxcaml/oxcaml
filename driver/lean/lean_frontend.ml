@@ -93,6 +93,7 @@ type error =
   | From_export_without_make_library
   | No_files_for_deps
   | Not_a_lean_file of string
+  | Oxcaml_file_for_deps of string
   | Missing_file of string
   | Incompatible_options of { flag : string; other : string; why : string }
   | Files_with_make_library of { option : string; inputs : string list }
@@ -1088,18 +1089,22 @@ let make_library_from_export compilers ~exported dir =
   with Sys_error message ->
     raise (Error (System_error { file = option ^ " " ^ dir; message }))
 
-let print_dependencies files =
-  (match files with [] -> raise (Error No_files_for_deps) | _ :: _ -> ());
-  List.iter
-    (fun file ->
-      if not (Filename.check_suffix file ".lean") then
-        raise (Error (Not_a_lean_file file));
-      if not (Sys.file_exists file) then raise (Error (Missing_file file));
-      ignore (Lean_paths.module_components file : string * string list))
-    files;
+let print_dependencies inputs =
+  (match inputs with [] -> raise (Error No_files_for_deps) | _ :: _ -> ());
+  let files =
+    List.map
+      (fun ({ name = file; is_lean } : Compenv.input_file) ->
+        if not (Filename.check_suffix file ".lean") then
+          raise (Error (Not_a_lean_file file));
+        if not is_lean then raise (Error (Oxcaml_file_for_deps file));
+        if not (Sys.file_exists file) then raise (Error (Missing_file file));
+        ignore (Lean_paths.module_components file : string * string list);
+        file)
+      inputs
+  in
   Lean_command.print_imports files
 
-let check_flags ~inputs =
+let check_flags ~(inputs : Compenv.input_file list) =
   let given flag = function Some (_ : string) -> [ flag ] | None -> [] in
   let fail_with_others flag ~why others =
     match others with
@@ -1117,7 +1122,11 @@ let check_flags ~inputs =
       (other_modes @ flag "-lean-library-unit" !Oxcaml_flags.Lean.library_unit);
     match inputs with
     | [] -> ()
-    | _ :: _ -> raise (Error (Files_with_make_library { option; inputs }))
+    | _ :: _ ->
+        let inputs =
+          List.map (fun (input : Compenv.input_file) -> input.name) inputs
+        in
+        raise (Error (Files_with_make_library { option; inputs }))
   in
   (match
      (!Oxcaml_flags.Lean.make_library, !Oxcaml_flags.Lean.export_library)
@@ -1167,8 +1176,12 @@ let check_flags ~inputs =
      not rejected for them. [Lean_command.elaborate] makes the same check
      when it passes them. This one rejects the command before any file is
      compiled. *)
-  if List.exists (fun input -> Filename.check_suffix input ".lean") inputs then
-    ignore (Lean_command.lean_options () : string list);
+  if
+    List.exists
+      (fun ({ name; is_lean } : Compenv.input_file) ->
+        is_lean && Filename.check_suffix name ".lean")
+      inputs
+  then ignore (Lean_command.lean_options () : string list);
   (* Whether the command links a program, as the driver decides once it has
      compiled the files. *)
   let linking =
@@ -1187,9 +1200,10 @@ let check_flags ~inputs =
   | Set (_ : bool) when not linking -> raise (Error Task_fibers_without_link)
   | Set _ | Default -> ()
 
-let start ~realpath ~readlink ~symlink compilers ~inputs =
+let start ~realpath ~readlink ~symlink compilers =
   Compenv.compile_lean_file :=
     Some (compile ~realpath ~readlink ~symlink compilers);
+  let inputs = Compenv.input_files () in
   check_flags ~inputs;
   if !Oxcaml_flags.Lean.deps then (
     print_dependencies inputs;
@@ -1417,6 +1431,11 @@ let report_error_doc ppf = function
   | Not_a_lean_file file ->
       Format_doc.fprintf ppf
         "-lean-deps prints the imports of .lean files only: %s is not one." file
+  | Oxcaml_file_for_deps file ->
+      Format_doc.fprintf ppf
+        "-lean-deps prints the imports of .lean files only: %s is given as an \
+         OxCaml file, with -impl, -intf or -intf-suffix."
+        file
   | Missing_file file ->
       Format_doc.fprintf ppf "-lean-deps: the file %s does not exist." file
   | Incompatible_options { flag; other; why } ->

@@ -417,7 +417,6 @@ is `lean/tools/LcnfExport`.
 - **The driver runs the Lean `main` of the last file of the program
   only.** It warns about another `main` only if that file is a Lean
   module: OxCaml code that comes last can call `main` itself.
-- **`-lean-make-library` ignores a file given with `-impl` or `-intf`.**
 - **With `-nocwd`, a command that compiles a Lean file and an OxCaml
   file** can link a stale object of the OxCaml file from an `-I`
   directory. Naming the OxCaml file with `./` avoids it.

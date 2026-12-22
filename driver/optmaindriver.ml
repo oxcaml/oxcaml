@@ -62,10 +62,7 @@ let main unix ~realpath ~readlink ~symlink argv ppf
         (use 'ocamlopt -depend -help' for details)"];
     Clflags.add_arguments __LOC__ [Lean_needed_version.option];
     let argv = ref argv in
-    let inputs = ref [] in
-    Compenv.parse_arguments argv
-      (fun name -> inputs := name :: !inputs; Compenv.anonymous name)
-      "ocamlopt";
+    Compenv.parse_arguments argv Compenv.anonymous "ocamlopt";
     Location.read_clflags_from_env ();
     (* Set platform-appropriate DWARF fission default when oxcaml-dwarf is
        enabled *)
@@ -122,8 +119,7 @@ let main unix ~realpath ~readlink ~symlink argv ppf
       Lean_frontend.compilers unix (module Compiler)
         ~lcnf_to_cmm:Flambda2.lcnf_to_cmm ~argv:!argv
     in
-    Lean_frontend.start ~realpath ~readlink ~symlink lean_compilers
-      ~inputs:(List.rev !inputs);
+    Lean_frontend.start ~realpath ~readlink ~symlink lean_compilers;
     begin try
       Compenv.process_deferred_actions
         (ppf,

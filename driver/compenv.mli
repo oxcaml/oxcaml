@@ -90,6 +90,17 @@ val intf : string -> unit
     file and returns the name of the [.cmx] file of its unit. *)
 val compile_lean_file : (string -> string) option ref
 
+(** A file that the command line gives to the compiler. [is_lean] holds for a
+    file that the driver gives to [compile_lean_file]. *)
+type input_file = { name : string; is_lean : bool }
+
+(** The files that the command line gives to the compiler, in the order of the
+    command line, however each is given: as a bare argument, after [-], or
+    with [-impl] or [-intf]. A file whose name ends in [.lean] or [.lcnf] is
+    not a Lean file if it is given with [-impl] or [-intf], or is an interface
+    according to [-intf-suffix]: the driver compiles it as OCaml. *)
+val input_files : unit -> input_file list
+
 val process_deferred_actions :
   Format.formatter *
   (start_from:Clflags.Compiler_pass.t ->

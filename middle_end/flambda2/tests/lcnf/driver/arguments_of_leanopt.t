@@ -7,6 +7,8 @@ same.
 
   $ echo 'def firstOf (x y : Nat) : Nat := x' > Picks.lean
   $ echo 'let twice x = 2 * x' > plain.ml
+  $ printf '%s\n' -leanopt --json - Picks.lean > arguments
+  $ printf '%s\0' -leanopt --setup=setup.json Picks.lean > arguments0
   $ touch refused.log before after
   $ find . | sort > before
   $ ocamlopt_lean -O3 -I _lean -c -leanopt --deps Picks.lean > refused.log 2>&1
@@ -57,6 +59,24 @@ OxCaml file that comes before the Lean file is not compiled.
   [2]
   $ grep -o -e '-leanopt [^ ]*: -leanopt accepts only' refused.log
   -leanopt --deps: -leanopt accepts only
+
+The rule applies however the .lean file is given: after -, which makes
+the next argument a file, or in a file of arguments of -args or -args0.
+
+  $ ocamlopt_lean -O3 -I _lean -c -leanopt --deps - Picks.lean \
+  >   > refused.log 2>&1
+  [2]
+  $ grep -o -e '-leanopt [^ ]*: -leanopt accepts only' refused.log
+  -leanopt --deps: -leanopt accepts only
+  $ ocamlopt_lean -O3 -I _lean -c plain.ml -args arguments > refused.log 2>&1
+  [2]
+  $ grep -o -e '-leanopt [^ ]*: -leanopt accepts only' refused.log
+  -leanopt --json: -leanopt accepts only
+  $ ocamlopt_lean -O3 -I _lean -c plain.ml -args0 arguments0 \
+  >   > refused.log 2>&1
+  [2]
+  $ grep -o -e '-leanopt [^ ]*: -leanopt accepts only' refused.log
+  -leanopt --setup=setup.json: -leanopt accepts only
   $ find . | sort > after
   $ cmp before after
 
@@ -66,6 +86,15 @@ rejected for the arguments of -leanopt.
   $ ocamlopt_lean -O3 -c -leanopt --deps plain.ml
   $ ls plain.cmx
   plain.cmx
+
+A file given with -impl is compiled as OxCaml code, whatever its name.
+Lean does not run for it, so the command is not one with a .lean file.
+
+  $ cp plain.ml Twice.lean
+  $ ocamlopt_lean -O3 -c -leanopt --deps -lean /nonexistent/lean \
+  >   -impl Twice.lean
+  $ ls Twice.cmx
+  Twice.cmx
 
 An argument of the form reaches Lean. Lean warns of the variable of the
 module that is not used, and names the linter that reports it, unless
@@ -81,6 +110,17 @@ weak and that it does not know.
   $ grep -c 'linter.unusedVariables' accepted.log
   0
   [1]
+
+The same holds for a .lean file given after -.
+
+  $ rm Picks.cmx
+  $ ocamlopt_lean -O3 -I _lean -c -leanopt -DautoImplicit=false \
+  >   -leanopt -Dlinter.unusedVariables=false - Picks.lean > dash.log 2>&1
+  $ grep -c 'linter.unusedVariables' dash.log
+  0
+  [1]
+  $ ls Picks.cmx
+  Picks.cmx
 
 With -lean-allow-unsupported-options, every argument is passed to Lean,
 whether the flag comes before or after it. The two arguments -D and

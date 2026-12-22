@@ -171,6 +171,10 @@ type error =
   | No_files_for_deps  (** [-lean-deps] is given without a file. *)
   | Not_a_lean_file of string
       (** With [-lean-deps], the file is not a [.lean] file. *)
+  | Oxcaml_file_for_deps of string
+      (** With [-lean-deps], the [.lean] file is one that the driver compiles as
+          OxCaml code: it is given with [-impl] or [-intf], or is an interface
+          according to [-intf-suffix]. *)
   | Missing_file of string  (** With [-lean-deps], the file does not exist. *)
   | Incompatible_options of { flag : string; other : string; why : string }
       (** The options [flag] and [other] are both given. [why] is the reason for
@@ -353,35 +357,38 @@ val make_library_from_export : compilers -> exported:string -> string -> unit
     another version of the compiler, of the runtime, of the exporter or of Lean.
     [dir] must either not exist or be empty. *)
 
-val print_dependencies : string list -> unit
-(** Prints the Lean modules imported by each of the given [.lean] files, for
-    [-lean-deps]. *)
+val print_dependencies : Compenv.input_file list -> unit
+(** Prints the Lean modules imported by each of the given files, for
+    [-lean-deps]. The function fails if there is no file, or if one of them is
+    not a [.lean] file that the driver compiles as Lean. *)
 
-val check_flags : inputs:string list -> unit
+val check_flags : inputs:Compenv.input_file list -> unit
 (** Fails if incompatible Lean options are given, if [-lean-make-library] or
     [-lean-export-library] is given and [inputs] is not empty, or if an option
     that only applies to linking is given to a command that does not link a
     program. It also fails, with the error of {!Lean_command.lean_options}, if
-    [inputs] has a [.lean] file and that function refuses an argument of
-    [-leanopt]. The arguments of [-leanopt] are passed to Lean only for such a
-    file, so a command without one is not rejected for them. This is called
-    before any file is compiled. *)
+    [inputs] has a [.lean] file that the driver compiles as Lean and that
+    function refuses an argument of [-leanopt]. The arguments of [-leanopt] are
+    passed to Lean only for such a file, so a command without one is not
+    rejected for them. [inputs] must be every file of the command, as
+    [Compenv.input_files] returns them. This is called before any file is
+    compiled. *)
 
 val start :
   realpath:(string -> string option) ->
   readlink:(string -> string option) ->
   symlink:(target:string -> link:string -> (unit, string) result) ->
   compilers ->
-  inputs:string list ->
   unit
-(** Prepares the compilation of the Lean files of the command, whose anonymous
-    arguments are [inputs]. The function installs {!compile} as
-    [Compenv.compile_lean_file] and calls {!check_flags}. With [-lean-deps],
-    [-lean-export-library] or [-lean-make-library], it then calls
-    {!print_dependencies}, {!export_library}, or {!make_library} or
-    {!make_library_from_export}, and raises [Compenv.Exit_with_status 0], since
-    such a command does nothing else. [realpath], [readlink] and [symlink] are
-    as for {!compile}. *)
+(** Prepares the compilation of the Lean files of the command, once its command
+    line is read. The function installs {!compile} as
+    [Compenv.compile_lean_file] and calls {!check_flags} with the files of
+    [Compenv.input_files], which are those that the driver compiles, however the
+    command line gives them. With [-lean-deps], [-lean-export-library] or
+    [-lean-make-library], it then calls {!print_dependencies},
+    {!export_library}, or {!make_library} or {!make_library_from_export}, and
+    raises [Compenv.Exit_with_status 0], since such a command does nothing else.
+    [realpath], [readlink] and [symlink] are as for {!compile}. *)
 
 val link_inputs :
   realpath:(string -> string option) ->
