@@ -208,14 +208,20 @@ def exportOnly (out library : System.FilePath) (known : List System.FilePath)
   -- The user's modules that Lean loaded for the module: those whose `.olean`
   -- file Lean finds in one of `known`. Lean can have inlined all the code of
   -- such a module that the module uses, in which case `used` does not name
-  -- it. The driver checks the files of these modules too.
+  -- it. The driver checks the files of these modules too. Two of them must
+  -- not have the same unit, as for the modules checked above.
   let mut loaded : Array Name := #[]
   for d in env.header.moduleNames do
     if d == m then continue
     let olean ← try some <$> findOLean d catch _ => pure none
     let isUsers := olean.any fun olean =>
       known.any fun dir => modToFilePath dir d "olean" == olean
-    if isUsers then loaded := loaded.push d
+    if isUsers then
+      let unit := unitName d
+      if let some d' := units[unit.toLower]? then
+        if d' != d then sameUnitError d' d
+      units := units.insert unit.toLower d
+      loaded := loaded.push d
   writeModules (out.withExtension "lean-loaded") loaded
 
 end LcnfExport

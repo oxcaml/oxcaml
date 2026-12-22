@@ -2844,6 +2844,33 @@ END
       "$PWD/imports/stale/obj/use.lean-deps"
     return 1
   fi
+  # Two modules whose names differ in the case of their first letter have
+  # one unit. A module that loads both through other modules is rejected,
+  # as one that imports both is.
+  mkdir -p imports/same/a imports/same/b imports/same/z
+  printf '%s\n' prelude 'import Init.Data.Repr' \
+    '@[inline] def up (n : Nat) := n + 1' > imports/same/Fast.lean
+  printf '%s\n' prelude 'import Init.Data.Repr' \
+    '@[inline] def down (n : Nat) := n + 2' > imports/same/fast.lean
+  printf 'prelude\nimport Fast\n' > imports/same/Up.lean
+  printf 'prelude\nimport fast\n' > imports/same/Down.lean
+  printf '%s\n' prelude 'import Up' 'import Down' 'import Init.Data.Repr' \
+    'def pair (n : Nat) := (up n, down n)' > imports/same/Both.lean
+  if [ "$(ls imports/same | grep -c -i '^fast.lean$')" = 2 ]; then
+    compile_in imports/same -nocwd "${lflags[@]/..\//../../}" \
+      -o a/Fast.cmx -c Fast.lean
+    compile_in imports/same -nocwd "${lflags[@]/..\//../../}" \
+      -o b/Fast.cmx -c fast.lean
+    compile_in imports/same -nocwd "${lflags[@]/..\//../../}" \
+      -o a/Up.cmx -c Up.lean
+    compile_in imports/same -nocwd "${lflags[@]/..\//../../}" \
+      -o b/Down.cmx -c Down.lean
+    fails_with "both map to the OxCaml unit Fast" \
+      "${in_dir[@]}" imports/same "${ocamlopt[@]}" -nocwd \
+        "${lflags[@]/..\//../../}" -I a -I b -o z/Both.cmx -c Both.lean
+  else
+    skip "the file system does not distinguish Fast.lean from fast.lean"
+  fi
 }
 
 # The driver cannot prevent a command from writing the files of a module
