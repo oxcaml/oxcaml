@@ -27,9 +27,9 @@
  ******************************************************************************)
 
 (** Natural numbers and integers for the Lean runtime. The functions that Lean
-    code calls are declared in [Lean_nat_intf]. [Lean_runtime] includes them
-    and describes how they are called. The other functions are used by the rest
-    of the runtime. *)
+    code calls are declared in [Lean_nat_intf]. [Lean_runtime] includes them and
+    describes how they are called. The other functions are used by the rest of
+    the runtime. *)
 
 (* The boxing primitives of [Lean_prim], re-exported for the modules that open
    [Lean_nat]. *)

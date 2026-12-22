@@ -63,8 +63,8 @@ module type S = sig
   val of_buffer : buffer -> t
 
   (** A new buffer containing the elements of the array. An array can have more
-      elements than a buffer can hold, in which case creating the buffer
-      fails. *)
+      elements than a buffer can hold, in which case creating the buffer fails.
+  *)
   val to_buffer : t -> buffer
 
   (** A new buffer containing the [len] elements starting at [pos]. Neither
@@ -72,12 +72,12 @@ module type S = sig
       This is not checked. *)
   val sub : t -> pos:int -> len:int -> buffer
 
-  (** The index must be at least 0 and less than the size. This is not
-      checked. *)
+  (** The index must be at least 0 and less than the size. This is not checked.
+  *)
   val get : t -> int -> element
 
-  (** The index must be at least 0 and less than the size. This is not
-      checked. *)
+  (** The index must be at least 0 and less than the size. This is not checked.
+  *)
   val set : t -> int -> element -> t
 
   (** The array with the element added at the end. *)

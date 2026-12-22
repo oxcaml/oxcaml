@@ -36,8 +36,8 @@ external supports_backtrace : unit -> bool = "lean_supports_backtrace"
    can replace, unless the panic is about to end the process. In that case Lean
    writes to the standard error of the process with C++'s [std::cerr], which
    first flushes standard output. As in Lean, a line that cannot be written is
-   lost and the panic continues. A Lean stream returns its errors in its
-   result. A write to the standard error of the process raises [Sys_error], or
+   lost and the panic continues. A Lean stream returns its errors in its result.
+   A write to the standard error of the process raises [Sys_error], or
    [Sys_blocked_io] if the descriptor is non-blocking and full. *)
 let panic_eprintln ~direct line =
   Lean_exit.best_effort (fun () ->

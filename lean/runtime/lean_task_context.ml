@@ -29,8 +29,8 @@ open Lean_task_cell
 
 (* The state of a thread. The threads of a domain run different code. Each may
    be inside a task of its own, and only the thread on which a domain of the
-   pool started is a worker: a thread that the code of a task creates waits as
-   a thread outside the pool does. The fields are atomic because
+   pool started is a worker: a thread that the code of a task creates waits as a
+   thread outside the pool does. The fields are atomic because
    [Domain.Safe.TLS.get] returns the record as contended, although only the
    thread that owns it reads and writes it. *)
 type t =

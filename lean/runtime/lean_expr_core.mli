@@ -263,8 +263,8 @@ val lean_expr_instantiate_rev_range :
   expr -> Lean_nat.nat -> Lean_nat.nat -> Lean_array.t -> expr
 
 (** A term with each free variable or metavariable that is an element of the
-    array replaced by a bound variable: [Expr.abstract]. The last element of
-    the array becomes the innermost bound variable. *)
+    array replaced by a bound variable: [Expr.abstract]. The last element of the
+    array becomes the innermost bound variable. *)
 val lean_expr_abstract : expr -> Lean_array.t -> expr
 
 (** As [lean_expr_abstract], using only the given number of leading elements of

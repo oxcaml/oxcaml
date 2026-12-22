@@ -65,8 +65,8 @@ let rec update f =
 let change f = update (fun s -> f s, ())
 
 (* Whether the program has asked for tasks to run in parallel. Lean programs
-   call [lean_init_task_manager] once their modules have been initialised.
-   Until then, in Lean as here, a task runs where it is created. *)
+   call [lean_init_task_manager] once their modules have been initialised. Until
+   then, in Lean as here, a task runs where it is created. *)
 let started = Atomic.make false
 
 (* Whether the tasks of the pool run in fibers. *)
@@ -105,12 +105,15 @@ let take_delayed (cell : cell) =
    it. *)
 
 type _ Effect.t +=
-  (* Performed by a task to wait until one of the tasks has finished. *)
-  | Suspend : cell list -> unit Effect.t
-  (* Performed by a task that is waiting for another task to finish an
-     operation, and cannot be notified when it has. The other task may be
-     waiting for its turn in the pool. *)
-  | Yield : unit Effect.t
+  | (* Performed by a task to wait until one of the tasks has finished. *)
+      Suspend :
+      cell list
+      -> unit Effect.t
+  | (* Performed by a task that is waiting for another task to finish an
+       operation, and cannot be notified when it has. The other task may be
+       waiting for its turn in the pool. *)
+      Yield :
+      unit Effect.t
 
 (* [Effect.Deep.match_with] runs the function in a new fiber on the stack of the
    calling domain, and touches no other state. *)
@@ -175,9 +178,9 @@ let settled () =
   then Sleep.wake_waiters ()
 
 (* As [Context.without_streams], for starting [cell] on the stack of this
-   domain. As in Lean, a synchronous task runs with the streams of the code
-   that finishes the task that it depends on. Without a pool, a task runs with
-   the streams of the code that starts it. *)
+   domain. As in Lean, a synchronous task runs with the streams of the code that
+   finishes the task that it depends on. Without a pool, a task runs with the
+   streams of the code that starts it. *)
 let starting (cell : cell) f =
   match cell.priority with
   | Synchronous -> f ()
@@ -199,11 +202,11 @@ let no_free_domain = function
   | _ -> false
 
 (* Called when [Domain.spawn] raises [exn]. If the system could not create a
-   thread, or memory ran out, the program ends, as in Lean. Otherwise the
-   caller continues without the domain. Nothing is printed if the exception
-   means that no more domains can be created ([caml_domain_spawn]). Any other
-   exception is reported on standard error, once. A hook installed by the host
-   with [Domain.before_first_spawn] may have raised it. *)
+   thread, or memory ran out, the program ends, as in Lean. Otherwise the caller
+   continues without the domain. Nothing is printed if the exception means that
+   no more domains can be created ([caml_domain_spawn]). Any other exception is
+   reported on standard error, once. A hook installed by the host with
+   [Domain.before_first_spawn] may have raised it. *)
 let spawn_failed =
   let reported = Atomic.make false in
   fun exn ->
@@ -229,29 +232,29 @@ let spawn_failed =
       if (not capacity) && not (Atomic.exchange reported true)
       then report "could not create a domain for tasks"
 
-(* When the pool last failed to create a domain, on the clock of [Backoff.now].
-*)
+(* When the pool last failed to create a domain, on the clock of
+   [Backoff.now]. *)
 let last_failed_spawn = Atomic.make 0
 
 (* Restores the limit on the number of workers, which a failure to create a
-   domain lowers, once a hundredth of a second has passed since the failure.
-   The pool then tries again to create a domain when it needs one. A domain
-   becomes available when a dedicated task finishes, for example. *)
+   domain lowers, once a hundredth of a second has passed since the failure. The
+   pool then tries again to create a domain when it needs one. A domain becomes
+   available when a dedicated task finishes, for example. *)
 let allow_spawns () =
   if
     Scheduler.worker_limit (Atomic.get scheduler) < Scheduler.hard_worker_limit
     && Backoff.now () - Atomic.get last_failed_spawn >= Backoff.first_wait
   then change Scheduler.allow_spawns
 
-(* When a dedicated domain last finished a task, on the clock of [Backoff.now].
-*)
+(* When a dedicated domain last finished a task, on the clock of
+   [Backoff.now]. *)
 let last_dedicated_finish = Atomic.make (-Backoff.longest_wait)
 
 (* Creates a domain that runs [body], for dedicated tasks. A dedicated domain
-   that has finished its tasks is no longer counted by the scheduler, but is
-   one of the domains of the program until it has ended. If every domain is in
-   use although the scheduler has room for this one ([Scheduler.has_room]), and
-   a dedicated domain finished a task during the last second, the creation is
+   that has finished its tasks is no longer counted by the scheduler, but is one
+   of the domains of the program until it has ended. If every domain is in use
+   although the scheduler has room for this one ([Scheduler.has_room]), and a
+   dedicated domain finished a task during the last second, the creation is
    therefore tried again. *)
 let rec spawn_dedicated (body : unit -> unit) =
   match
@@ -443,10 +446,10 @@ and drain_dropped () =
     if worker
     then (
       Atomic.incr Dropped.resolving;
-      (* An item that was queued while this worker counted as running a task
-         may have been left for it. The callbacks may run for a long time, and
-         may wait for that item, so the decision is made again now that this
-         worker is not counted. *)
+      (* An item that was queued while this worker counted as running a task may
+         have been left for it. The callbacks may run for a long time, and may
+         wait for that item, so the decision is made again now that this worker
+         is not counted. *)
       allow_spawns ();
       call_worker
         (update (fun s ->

@@ -77,15 +77,14 @@ type channels =
 type files =
   { open_channels : channels;
     writes_pipe : bool;
-    mutable closed : bool [@atomic];
+    mutable closed : bool; [@atomic]
     mutable file_lock : bool [@atomic]
   }
 
 (* [lock] is held for each operation on the channels, for a whole line or a
    whole [read], as C's streams are locked for a whole [getline] or [fread].
    [seekable] is false for a pipe, a terminal or any other file whose position
-   the handle does not keep. [ended] is the end-of-file indicator of the
-   input.
+   the handle does not keep. [ended] is the end-of-file indicator of the input.
 
    A handle is an external object in Lean, which [Lean_copy] and
    [Lean_share_common] must not enter. Sharing could replace a mutable record of
@@ -129,8 +128,7 @@ let release files =
     holds_lock files false;
     if files.writes_pipe then Atomic.decr written_pipes;
     Option.iter In_channel.close_noerr (input_of_channels files.open_channels);
-    Option.iter Out_channel.close_noerr
-      (output_of_channels files.open_channels);
+    Option.iter Out_channel.close_noerr (output_of_channels files.open_channels);
     Atomic.incr released)
 
 type registered =
@@ -188,8 +186,8 @@ let rec register entry =
   let all = Atomic.get handles in
   if not (Atomic.compare_and_set handles all (entry :: all))
   then register entry
-  else if Atomic.fetch_and_add added_handles 1
-          > Int.max 100 (Atomic.get kept_handles)
+  else if
+    Atomic.fetch_and_add added_handles 1 > Int.max 100 (Atomic.get kept_handles)
   then sweep ()
 
 let close_unreachable () =
@@ -225,11 +223,11 @@ let close_unreachable_if_due () =
 
 (* The number of handles created since the last collection, which is not exact
    when several domains create handles. Once there are [max_young_handles] of
-   them, the next handle to be created first closes those that have been
-   dropped ([close_young]). A program that opens many files in turn and
-   allocates little would otherwise keep the descriptors of all the handles
-   that it has dropped, and the buffers of their channels, until the minor heap
-   is full or no descriptor is left. *)
+   them, the next handle to be created first closes those that have been dropped
+   ([close_young]). A program that opens many files in turn and allocates little
+   would otherwise keep the descriptors of all the handles that it has dropped,
+   and the buffers of their channels, until the minor heap is full or no
+   descriptor is left. *)
 let young_handles = Atomic.make 0
 
 let max_young_handles = 256
@@ -306,9 +304,9 @@ let retry_out_of_files ?(out_of_files = is_out_of_files) f =
     match f () with
     | result -> result
     | exception e when out_of_files e ->
-      (* A minor collection finds the handles that were dropped young, and
-         costs little. A major collection, whose cost grows with the heap,
-         only runs if that closed nothing. *)
+      (* A minor collection finds the handles that were dropped young, and costs
+         little. A major collection, whose cost grows with the heap, only runs
+         if that closed nothing. *)
       close_young ();
       if Atomic.get released = closed then close_unreachable ();
       if Atomic.get sweeps > 0 then Mutex.protect sweep_lock ignore;
@@ -596,7 +594,7 @@ let try_flock handle operation =
 let lock handle operation ~wait =
   using handle (fun () ->
       let collected () =
-        if Atomic.get held_locks > (if handle.files.file_lock then 1 else 0)
+        if Atomic.get held_locks > if handle.files.file_lock then 1 else 0
         then close_unreachable ()
         else close_unreachable_if_due ()
       in
@@ -619,8 +617,9 @@ let lock handle operation ~wait =
       || (collected ();
           try_flock handle operation)
       || wait
-         && (poll ~delay:0.001 ~until_collection:0.01 ~interval:0.02;
-             true))
+         &&
+         (poll ~delay:0.001 ~until_collection:0.01 ~interval:0.02;
+          true))
 
 let lean_io_prim_handle_lock handle exclusive : unit io =
   protect (fun () ->

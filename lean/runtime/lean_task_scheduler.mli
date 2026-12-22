@@ -136,8 +136,7 @@ val enqueue :
     [enqueue] does for the queued items. The result is never [Run_in_caller].
     The caller counts as pending the queued items and anything else that a
     worker must do. [resolving] is as for [at_capacity]. *)
-val call_worker :
-  'a t -> pending:int -> resolving:int -> 'a t * enqueue_action
+val call_worker : 'a t -> pending:int -> resolving:int -> 'a t * enqueue_action
 
 (** Decides how the pool gets a worker to resolve dropped promises. The result
     is [Wake_worker] if a worker is idle. Otherwise it is [Spawn_worker], unless

@@ -82,9 +82,8 @@ let one = of_small 1
 
 (* Magnitudes *)
 
-(* The width of a limb. 31 is the largest width for which
-   [limb * limb + limb + carry] fits in an OxCaml [int], as the loops below
-   require. *)
+(* The width of a limb. 31 is the largest width for which [limb * limb + limb +
+   carry] fits in an OxCaml [int], as the loops below require. *)
 let bits = 31
 
 let base = 1 lsl bits
@@ -121,7 +120,7 @@ let low63 m = small_of_mag m lor (limb m 2 lsl (2 * bits))
 (* The [bits] bits of [m] starting at bit [off]. *)
 let bits_at m off =
   let i = off / bits and s = off mod bits in
-  ((limb m i lsr s) lor (limb m (i + 1) lsl (bits - s))) land mask
+  (limb m i lsr s) lor (limb m (i + 1) lsl (bits - s)) land mask
 
 let word64 m off =
   let w k = Int64.of_int (bits_at m (off + (k * bits))) in
@@ -678,7 +677,7 @@ let[@inline] lean_int_add (a : lean_int) (b : lean_int) : lean_int =
   then
     let x = small a and y = small b in
     let r = x + y in
-    if (x lxor r) land (y lxor r) >= 0 then of_small r else int_add_slow a b
+    if x lxor r land (y lxor r) >= 0 then of_small r else int_add_slow a b
   else int_add_slow a b
 
 let[@inline never] int_sub_slow a b =
@@ -689,7 +688,7 @@ let[@inline] lean_int_sub (a : lean_int) (b : lean_int) : lean_int =
   then
     let x = small a and y = small b in
     let r = x - y in
-    if (x lxor y) land (x lxor r) >= 0 then of_small r else int_sub_slow a b
+    if x lxor y land (x lxor r) >= 0 then of_small r else int_sub_slow a b
   else int_sub_slow a b
 
 let[@inline never] int_mul_slow a b =

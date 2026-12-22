@@ -25,31 +25,30 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(* Lean's tasks, run by a pool of domains in the same way as the task manager
-   of Lean's runtime runs them. The parts of the scheduler are in modules of
-   their own:
+(* Lean's tasks, run by a pool of domains in the same way as the task manager of
+   Lean's runtime runs them. The parts of the scheduler are in modules of their
+   own:
 
-   - [Lean_task_cell]: a task and its states;
-   - [Lean_task_scheduler]: the queues of the pool and the counts of its
-     domains;
-   - [Lean_task_sleep]: how the domains sleep and are woken;
-   - [Lean_task_context]: what the code running in each domain is doing;
-   - [Lean_task_dropped]: finding the promises that the program has dropped;
-   - [Lean_task_pool]: starting, running and finishing tasks.
+   - [Lean_task_cell]: a task and its states; - [Lean_task_scheduler]: the
+   queues of the pool and the counts of its domains; - [Lean_task_sleep]: how
+   the domains sleep and are woken; - [Lean_task_context]: what the code running
+   in each domain is doing; - [Lean_task_dropped]: finding the promises that the
+   program has dropped; - [Lean_task_pool]: starting, running and finishing
+   tasks.
 
-   This module contains the waits and Lean's operations on tasks and promises.
-   A domain that waits for a task ([Task.get]) runs the task if nothing has
+   This module contains the waits and Lean's operations on tasks and promises. A
+   domain that waits for a task ([Task.get]) runs the task if nothing has
    started it, unless the task is synchronous or is left to a dedicated domain
    ([may_run_here]). Otherwise, a waiting task that runs in a fiber is removed
-   from its worker ([Pool.suspend]). A task that runs on the stack of its
-   worker sleeps there instead ([sleeps]).
+   from its worker ([Pool.suspend]). A task that runs on the stack of its worker
+   sleeps there instead ([sleeps]).
 
    The type checker checks these modules for data races, with two exceptions.
    The first is where a mode crossing is justified in a comment
    ([Lean_task_cell.fiber], and the functions on fibers in [Lean_task_pool]).
    The second is the Lean values that the tasks carry, which have type
-   [Lean_task_cell.value]. The reasons why those may be passed to another
-   domain are given there. *)
+   [Lean_task_cell.value]. The reasons why those may be passed to another domain
+   are given there. *)
 
 open Lean_task_cell
 module Backoff = Lean_backoff
@@ -111,8 +110,8 @@ let rec change_sleepers f =
   let old = Atomic.get sleepers in
   if not (Atomic.compare_and_set sleepers old (f old)) then change_sleepers f
 
-(* Runs [f ()] with the domain recorded in [sleepers] as sleeping until
-   [woken ()]. *)
+(* Runs [f ()] with the domain recorded in [sleepers] as sleeping until [woken
+   ()]. *)
 let asleep_until (woken : unit -> bool) f =
   let sleeper = { woken } in
   change_sleepers (fun all -> sleeper :: all);
@@ -141,17 +140,17 @@ let hold = Context.hold
 
 let release = Context.release
 
-(* Calls [Pool.drain_dropped ()], unless the code running in this domain holds
-   a reference or a thunk ([Context.held]), for which a callback could wait
+(* Calls [Pool.drain_dropped ()], unless the code running in this domain holds a
+   reference or a thunk ([Context.held]), for which a callback could wait
    indefinitely. In that case an idle worker, a wait that holds nothing or the
    end of the program resolves the dropped promises instead. *)
 let drain_if_free () = if Context.held () = 0 then Pool.drain_dropped ()
 
-(* As [drain_if_free], for a domain that sleeps until its wait ends. If the
-   code running in the domain holds a reference or a thunk, the dropped
-   promises are left to a worker of the pool, which is created if every worker
-   is occupied. Otherwise the wait would not end if it were for one of those
-   promises and the pool had no worker to spare. *)
+(* As [drain_if_free], for a domain that sleeps until its wait ends. If the code
+   running in the domain holds a reference or a thunk, the dropped promises are
+   left to a worker of the pool, which is created if every worker is occupied.
+   Otherwise the wait would not end if it were for one of those promises and the
+   pool had no worker to spare. *)
 let drain_or_leave () =
   if Context.held () = 0
   then Pool.drain_dropped ()
@@ -182,8 +181,8 @@ let rec worker_waits ~wait (finished : unit -> bool) =
 
 (* A worker spins inside a task that it cannot leave, until [ready ()]. A task
    waits in this way for a reference or a thunk held by another task ([pause]),
-   as it cannot be notified when the other task releases it. In the meantime
-   the pool runs other tasks, possibly including the one that holds it, as in
+   as it cannot be notified when the other task releases it. In the meantime the
+   pool runs other tasks, possibly including the one that holds it, as in
    [worker_waits]. *)
 let rec worker_spins ready =
   if not (ready ())
@@ -262,8 +261,8 @@ let sleeps finished =
     Atomic.decr Pool.outside_waiting;
     Context.wake_up ()
 
-(* Waits until one of [cells] has finished. Without a pool, only the dropping
-   of a promise can make one finish. A task in a fiber is suspended, unless the
+(* Waits until one of [cells] has finished. Without a pool, only the dropping of
+   a promise can make one finish. A task in a fiber is suspended, unless the
    waiting code was called from C, which no effect can cross. In that case the
    domain sleeps, as it does for a task that runs on its stack. *)
 let rec wait_for (cells : cell list) =
@@ -300,9 +299,9 @@ let in_synchronous_task () =
    task is left to its domain. Run by a waiting task of the pool, it would
    occupy a worker for as long as it ran. A domain outside the pool runs a
    dedicated task that is delayed, since the dedicated domains may all be
-   waiting for delayed tasks, in which case none of them would ever take it.
-   The domain takes the task from the delayed tasks ([Pool.take_delayed]), so
-   the caller must run it when the result is [true]. *)
+   waiting for delayed tasks, in which case none of them would ever take it. The
+   domain takes the task from the delayed tasks ([Pool.take_delayed]), so the
+   caller must run it when the result is [true]. *)
 let may_run_here (cell : cell) =
   match cell.priority with
   | Synchronous -> in_synchronous_task ()
@@ -347,10 +346,10 @@ let run_now ~what ~priority (f : unit -> cell) : cell =
     Pool.report_failure exn ~what ~priority;
     failed_here exn
 
-(* Interprets a priority given by a client in the same way as
-   [priority_of_nat]. A priority that is too high gets a dedicated domain. A
-   negative priority, which Lean's [Task.Priority] cannot be, gets the lowest
-   priority of the queues. *)
+(* Interprets a priority given by a client in the same way as [priority_of_nat].
+   A priority that is too high gets a dedicated domain. A negative priority,
+   which Lean's [Task.Priority] cannot be, gets the lowest priority of the
+   queues. *)
 let checked priority =
   if priority > max_priority then Dedicated else Queued (Int.max 0 priority)
 

@@ -111,8 +111,8 @@ val lean_st_ref_put : Lean_ref.t -> Lean_value.t -> unit
     and is therefore atomic. Until the put, reading, taking or swapping the
     reference waits. A task that does so on a reference that it has itself
     emptied waits until other code calls [lean_st_ref_put], whereas Lean ends
-    the program with the internal panic "null reference read" if no other
-    thread can reach the reference. *)
+    the program with the internal panic "null reference read" if no other thread
+    can reach the reference. *)
 val lean_st_ref_take : Lean_ref.t -> Lean_value.t
 
 (** Whether two references are the same reference, as 1 or 0:
@@ -127,18 +127,23 @@ val lean_st_ref_swap : Lean_ref.t -> Lean_value.t -> Lean_value.t
 include module type of struct
   include Lean_panic
 end
+
 include module type of struct
   include Lean_float
 end
+
 include module type of struct
   include Lean_fixed_int
 end
+
 include module type of struct
   include Lean_string
 end
+
 include module type of struct
   include Lean_arrays
 end
+
 include module type of struct
   include Lean_tasks
 end
@@ -174,14 +179,11 @@ val lean_expr_mk_app_data : int64_u -> int64_u -> int64_u
 
 val lean_expr_has_loose_bvar : Lean_expr.expr -> nat -> int#
 
-val lean_expr_lift_loose_bvars :
-  Lean_expr.expr -> nat -> nat -> Lean_expr.expr
+val lean_expr_lift_loose_bvars : Lean_expr.expr -> nat -> nat -> Lean_expr.expr
 
-val lean_expr_lower_loose_bvars :
-  Lean_expr.expr -> nat -> nat -> Lean_expr.expr
+val lean_expr_lower_loose_bvars : Lean_expr.expr -> nat -> nat -> Lean_expr.expr
 
-val lean_expr_instantiate1 :
-  Lean_expr.expr -> Lean_expr.expr -> Lean_expr.expr
+val lean_expr_instantiate1 : Lean_expr.expr -> Lean_expr.expr -> Lean_expr.expr
 
 val lean_expr_instantiate :
   Lean_expr.expr -> Lean_expr.expr lean_array -> Lean_expr.expr
@@ -190,19 +192,16 @@ val lean_expr_instantiate_rev :
   Lean_expr.expr -> Lean_expr.expr lean_array -> Lean_expr.expr
 
 val lean_expr_instantiate_range :
-  Lean_expr.expr ->
-  nat -> nat -> Lean_expr.expr lean_array -> Lean_expr.expr
+  Lean_expr.expr -> nat -> nat -> Lean_expr.expr lean_array -> Lean_expr.expr
 
 val lean_expr_instantiate_rev_range :
-  Lean_expr.expr ->
-  nat -> nat -> Lean_expr.expr lean_array -> Lean_expr.expr
+  Lean_expr.expr -> nat -> nat -> Lean_expr.expr lean_array -> Lean_expr.expr
 
 val lean_expr_abstract :
   Lean_expr.expr -> Lean_expr.expr lean_array -> Lean_expr.expr
 
 val lean_expr_abstract_range :
-  Lean_expr.expr ->
-  nat -> Lean_expr.expr lean_array -> Lean_expr.expr
+  Lean_expr.expr -> nat -> Lean_expr.expr lean_array -> Lean_expr.expr
 
 val lean_replace_expr :
   (Lean_expr.expr -> Lean_expr.expr option) -> Lean_expr.expr -> Lean_expr.expr
@@ -270,8 +269,8 @@ val lean_io_condvar_notify_one : Lean_sync.condition -> unit
     [Std.Condvar.notifyAll]. *)
 val lean_io_condvar_notify_all : Lean_sync.condition -> unit
 
-(** Creates a lock that its holder may lock again:
-    [Std.BaseRecursiveMutex.new]. *)
+(** Creates a lock that its holder may lock again: [Std.BaseRecursiveMutex.new].
+*)
 val lean_io_baserecmutex_new : unit -> Lean_sync.t
 
 (** Locks a lock, after waiting until no other code holds it:
@@ -374,21 +373,21 @@ val lean_system_platform_osx : unit -> int#
 (** Whether the runtime is built for Linux: [System.Platform.getIsLinux]. *)
 val lean_system_platform_linux : unit -> int#
 
-(** The largest number of arguments that Lean's runtime passes to the code of
-    a closure without packing them into an array, which is 16:
-    [Lean.closureMaxArgsFn]. Only Lean's compiler reads this limit and the
-    four that follow. They describe the objects of Lean's own runtime, whose
-    layout the code written by the exporter has. This runtime has no such
-    limit on arguments. *)
+(** The largest number of arguments that Lean's runtime passes to the code of a
+    closure without packing them into an array, which is 16:
+    [Lean.closureMaxArgsFn]. Only Lean's compiler reads this limit and the four
+    that follow. They describe the objects of Lean's own runtime, whose layout
+    the code written by the exporter has. This runtime has no such limit on
+    arguments. *)
 val lean_closure_max_args : unit -> nat
 
-(** The largest number of object fields in an object of Lean's runtime, which
-    is 255: [Lean.getMaxCtorNumObjs]. Lean's compiler stores the other fields
-    of a larger constructor in further objects. *)
+(** The largest number of object fields in an object of Lean's runtime, which is
+    255: [Lean.getMaxCtorNumObjs]. Lean's compiler stores the other fields of a
+    larger constructor in further objects. *)
 val lean_get_max_ctor_num_objs : unit -> nat
 
-(** The largest size in bytes of the scalar area of an object of Lean's
-    runtime, which is 1023: [Lean.getMaxCtorScalarsSize]. *)
+(** The largest size in bytes of the scalar area of an object of Lean's runtime,
+    which is 1023: [Lean.getMaxCtorScalarsSize]. *)
 val lean_get_max_ctor_scalars_size : unit -> nat
 
 (** The largest tag of a constructor object of Lean's runtime, which is 243:
@@ -399,8 +398,8 @@ val lean_get_max_ctor_tag : unit -> nat
 val lean_get_usize_size : unit -> nat
 
 (** The largest natural number that is not a block, which is [max_int]:
-    [Lean.maxSmallNatFn]. Lean's own runtime returns twice this number plus
-    one. *)
+    [Lean.maxSmallNatFn]. Lean's own runtime returns twice this number plus one.
+*)
 val lean_max_small_nat : unit -> nat
 
 (** The version of libuv, which is 0 because the runtime does not use it:
@@ -411,19 +410,18 @@ val lean_libuv_version : unit -> nat
     not use it: [Lean.openSSLVersionFn]. *)
 val lean_openssl_version : unit -> nat
 
-(** The version of the OpenSSL library, which is 0 because the runtime does
-    not use it: [Lean.openSSLLinkedVersionFn]. *)
+(** The version of the OpenSSL library, which is 0 because the runtime does not
+    use it: [Lean.openSSLLinkedVersionFn]. *)
 val lean_openssl_linked_version : unit -> nat
 
 (** The version of the CaDiCaL solver, which is empty because the runtime does
     not have it: [Lean.Cadical.Internal.getSignature]. *)
 val lean_cadical_signature : unit -> string
 
-(** The options with which a C compiler compiles the C code that Lean
-    generates, which are none: [Lean.Compiler.FFI.getLeancExtraFlags]. That
-    code is written for Lean's own runtime and cannot be linked with this
-    one, so this function and the three that follow return the empty
-    string. *)
+(** The options with which a C compiler compiles the C code that Lean generates,
+    which are none: [Lean.Compiler.FFI.getLeancExtraFlags]. That code is written
+    for Lean's own runtime and cannot be linked with this one, so this function
+    and the three that follow return the empty string. *)
 val lean_get_leanc_extra_flags : unit -> string
 
 (** The options that name the C compiler and headers shipped with Lean:
@@ -439,8 +437,8 @@ val lean_get_linker_flags : int# -> string
     [Lean.Compiler.FFI.getBuiltinInternalLinkerFlags]. *)
 val lean_get_internal_linker_flags : unit -> string
 
-(** Whether tasks can run in parallel, which is whether the OxCaml runtime
-    can create domains: [Lean.Internal.isMultiThread]. *)
+(** Whether tasks can run in parallel, which is whether the OxCaml runtime can
+    create domains: [Lean.Internal.isMultiThread]. *)
 val lean_internal_is_multi_thread : unit -> int#
 
 (** Whether the runtime is built with Lean's debugging assertions, which is
@@ -486,17 +484,16 @@ type spawn_args
 (** Starts a process as specified by the arguments: [IO.Process.spawn]. *)
 val lean_io_process_spawn : spawn_args -> child io
 
-(** Returns its argument: [ShareCommon.shareCommon]. Lean returns an equal
-    value in which equal constructors, arrays, strings and numbers are a single
-    object. Nothing is merged here, because the value may contain mutable
-    values of an OxCaml client (see [lean_runtime.ml]).
+(** Returns its argument: [ShareCommon.shareCommon]. Lean returns an equal value
+    in which equal constructors, arrays, strings and numbers are a single
+    object. Nothing is merged here, because the value may contain mutable values
+    of an OxCaml client (see [lean_runtime.ml]).
     [Lean_share_common.share_common] is the function that merges. *)
 val lean_sharecommon_quick : 'a -> 'a
 
-(** Returns the value and the state unchanged:
-    [ShareCommon.State.shareCommon]. Lean shares the value as
-    [ShareCommon.shareCommon] does, and also with the values that earlier
-    calls shared in the given state.
+(** Returns the value and the state unchanged: [ShareCommon.State.shareCommon].
+    Lean shares the value as [ShareCommon.shareCommon] does, and also with the
+    values that earlier calls shared in the given state.
     [Lean_share_common.share_common_in_state] is the function that does so. *)
 val lean_state_sharecommon :
   Lean_share_common.factory ->
@@ -508,8 +505,8 @@ val lean_state_sharecommon :
     by physical equality: [ShareCommon.Internal.Object.eq]. *)
 val lean_sharecommon_eq : Lean_value.t -> Lean_value.t -> int#
 
-(** A hash of a block that is the same for two blocks that
-    [lean_sharecommon_eq] accepts: [ShareCommon.Internal.Object.hash]. *)
+(** A hash of a block that is the same for two blocks that [lean_sharecommon_eq]
+    accepts: [ShareCommon.Internal.Object.hash]. *)
 val lean_sharecommon_hash : Lean_value.t -> int64_u
 
 (** A [Void] made from a value, here [()]: [ST.Internal.Void.mk]. *)
@@ -524,8 +521,7 @@ val oxcaml_missing_extern : string -> Lean_value.t
 
 (** As [oxcaml_missing_extern], for a closure that the compiler creates from
     such a function: raises [Failure] with the message when applied. *)
-val oxcaml_missing_extern_closure :
-  string -> Lean_value.t -> Lean_value.t
+val oxcaml_missing_extern_closure : string -> Lean_value.t -> Lean_value.t
 
 (** Whether a value is immediate: [isScalarObj] and [Lean.Runtime.isScalar]. *)
 val lean_is_scalar : 'a -> int#

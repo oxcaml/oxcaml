@@ -32,8 +32,8 @@
    An [IO] action takes the "world", which has no runtime representation and so
    is not passed to the functions here. An action represented as a closure (in
    the fields of a stream, for example) takes a unit value instead. A [BaseIO]
-   action returns its result. An [IO] action returns [Ok result] or
-   [Error error], which has the same layout as Lean's [EST.Out].
+   action returns its result. An [IO] action returns [Ok result] or [Error
+   error], which has the same layout as Lean's [EST.Out].
 
    The errors, the streams, the handles, the file system and the processes are
    in the units included below. *)
@@ -49,9 +49,9 @@ include Lean_process
    of [Lean_backoff]. *)
 
 let lean_io_getenv name =
-  if String.equal name ""
-     || String.contains name '='
-     || String.contains name '\000'
+  if
+    String.equal name "" || String.contains name '='
+    || String.contains name '\000'
   then None
   else Option.map make_valid_utf_8 (Sys.getenv_opt name)
 
@@ -129,7 +129,8 @@ let lean_io_allocprof message (f : unit -> 'a io) =
   let result = f () in
   let text =
     message
-    ^ "\nAllocation profiling data is not available, compile lean using `-D \
+    ^ "\n\
+       Allocation profiling data is not available, compile lean using `-D \
        RUNTIME_STATS=ON`\n\n"
   in
   let (_ : unit io) = (lean_get_stderr ()).put_str text () in

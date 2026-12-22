@@ -28,25 +28,25 @@
 (* The Lean runtime, for Lean code compiled by OxCaml. See [lean_runtime.mli]
    for how the compiler calls these functions.
 
-   The representations of Lean's types are described in [lean_nat.ml] ([Nat]
-   and [Int]), [lean_string.ml] ([String]), [lean_sarray.ml] ([ByteArray] and
+   The representations of Lean's types are described in [lean_nat.ml] ([Nat] and
+   [Int]), [lean_string.ml] ([String]), [lean_sarray.ml] ([ByteArray] and
    [FloatArray]), [lean_array.ml] ([Array]) and [lean_thunk.ml] ([Thunk]).
 
    The functions that Lean code calls, here and in the modules included below,
    follow these rules:
 
    - The compiler only finds a function declared with [val]. It ignores an
-     [external]. A C function is therefore wrapped in a function of OxCaml.
+   [external]. A C function is therefore wrapped in a function of OxCaml.
 
    - Every call from Lean code crosses a module boundary. A function whose body
-     is a few operations, such as a test, a primitive and conversions between
-     representations, is marked [@inline], so that a call compiles to those
-     operations. A function that loops, allocates a string or calls C is not.
-     A long path that an inlined function rarely takes is a separate function
-     marked [@inline never].
+   is a few operations, such as a test, a primitive and conversions between
+   representations, is marked [@inline], so that a call compiles to those
+   operations. A function that loops, allocates a string or calls C is not. A
+   long path that an inlined function rarely takes is a separate function marked
+   [@inline never].
 
-   - A function that has a second name in Lean is bound to that name as a
-     plain alias. *)
+   - A function that has a second name in Lean is bound to that name as a plain
+   alias. *)
 
 include Lean_nat
 include Lean_io
@@ -213,8 +213,8 @@ let lean_get_current_time () : (lean_int * lean_int) io =
 (* Lean's runtime reads the time zones of Windows only when it is built for
    Windows. Otherwise, as here, these two functions return the errors below. *)
 
-let lean_windows_get_next_transition (_ : string) (_ : int64_u) (_ : int#)
-    : Lean_value.t option io =
+let lean_windows_get_next_transition (_ : string) (_ : int64_u) (_ : int#) :
+    Lean_value.t option io =
   Error
     (Invalid_argument
        (None, "failed to get timezone, its windows only.", untag 22))
@@ -241,8 +241,7 @@ let lean_internal_has_llvm_backend () = of_bool false
 
 (* The processors that are online, as in Lean, including those that the process
    is not allowed to run on (see [lean_platform.c]). *)
-external online_processors : unit -> int = "lean_online_processors"
-[@@noalloc]
+external online_processors : unit -> int = "lean_online_processors" [@@noalloc]
 
 let lean_internal_get_hardware_concurrency () = untag (online_processors ())
 
@@ -288,9 +287,9 @@ let lean_openssl_linked_version () : nat = nat_of_int 0
 
 let lean_cadical_signature () = ""
 
-(* The options with which a C compiler compiles and links the C code that
-   Lean generates. That code cannot be linked with this runtime, so there are
-   no such options. *)
+(* The options with which a C compiler compiles and links the C code that Lean
+   generates. That code cannot be linked with this runtime, so there are no such
+   options. *)
 
 let lean_get_leanc_extra_flags () = ""
 
@@ -368,8 +367,7 @@ let lean_io_process_spawn (a : spawn_args) =
 let lean_sharecommon_quick (a : 'a) : 'a = a
 
 let lean_state_sharecommon (_ : Lean_share_common.factory)
-    (state : Lean_share_common.state) (a : 'a) :
-    'a * Lean_share_common.state =
+    (state : Lean_share_common.state) (a : 'a) : 'a * Lean_share_common.state =
   a, state
 
 (* The two functions below read one block and change nothing. *)
@@ -381,18 +379,18 @@ let lean_sharecommon_hash a = int64_u_of_int (Lean_share_common.hash a)
 let[@inline] lean_void_mk (_ : 'a) = ()
 
 (* The replacement that the compiler uses, under [-lean-stub-missing-externs],
-   for a function that is missing from this runtime. The function always
-   raises. The branch that returns is never taken, but it prevents the
-   optimiser from deducing that a call never returns and removing the code that
-   follows it (see [fail_then] in [Lcnf_calls]).
+   for a function that is missing from this runtime. The function always raises.
+   The branch that returns is never taken, but it prevents the optimiser from
+   deducing that a call never returns and removing the code that follows it (see
+   [fail_then] in [Lcnf_calls]).
 
    A module computes its constants when it is initialised, whether or not the
    program uses them. A failure at that point stops the program before [main],
    in a declaration that the program may not name, so the message states when
    the call was reached. [lean_io_initializing] holds until
-   [Lean_program.start]. An OxCaml program that never calls it runs Lean code
-   in that state long after the modules were initialised, so the message
-   names [Lean_program.start]. *)
+   [Lean_program.start]. An OxCaml program that never calls it runs Lean code in
+   that state long after the modules were initialised, so the message names
+   [Lean_program.start]. *)
 let[@inline never] oxcaml_missing_extern message : Lean_value.t =
   let message =
     if tag (lean_io_initializing ()) <> 0
@@ -430,8 +428,8 @@ let[@inline] lean_is_exclusive_obj (x : 'a) = lean_is_scalar x
    [n] in two cases. For a negative [Int], Lean boxes the low 32 bits. For a
    constructor without fields of a type that also has constructors with fields,
    Lean boxes the index among all the constructors of the type, and [n] is the
-   index among those without fields. The address of an object is eight times
-   its number, as if it were aligned in memory.
+   index among those without fields. The address of an object is eight times its
+   number, as if it were aligned in memory.
 
    Two values therefore have the same address exactly when they are physically
    equal. The translator relies on this property. It compiles a comparison of

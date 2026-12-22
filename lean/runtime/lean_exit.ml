@@ -96,11 +96,10 @@ let flush_or_drop channel =
   | Sys_blocked_io -> close_out_noerr channel
   | Sys_error _ -> ()
 
-(* The number of bytes that the channel of the standard input of the process
-   has read from the descriptor and that Lean code has not consumed.
-   [Lean_stream] records the number after each read, so that the end of the
-   process does not need the channel, which a task blocked in a read keeps
-   locked. *)
+(* The number of bytes that the channel of the standard input of the process has
+   read from the descriptor and that Lean code has not consumed. [Lean_stream]
+   records the number after each read, so that the end of the process does not
+   need the channel, which a task blocked in a read keeps locked. *)
 let stdin_read_ahead = Atomic.make 0
 
 let buffered_stdin count = Atomic.set stdin_read_ahead count
@@ -141,8 +140,8 @@ let exit_now status =
      with [at_exit], one of which ends the process. Those functions belong to
      the program and to the host, and may raise any exception. The process ends
      in either case. *)
-  if (not (claim_exit ())) && Domain.is_main_domain ()
-  then (try exit_on_main_domain status with _ -> ());
+  (if (not (claim_exit ())) && Domain.is_main_domain ()
+   then try exit_on_main_domain status with _ -> ());
   unread_stdin ();
   flush Out_channel.stdout;
   flush Out_channel.stderr;

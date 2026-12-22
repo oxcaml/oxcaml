@@ -283,15 +283,15 @@ val atanh : float# -> float#
 (** The cube root of a [Float], as computed by C's [cbrt]: [Float.cbrt]. *)
 val cbrt : float# -> float#
 
-(** A [Float] rounded up to an integer, as computed by C's [ceil]:
-    [Float.ceil]. *)
+(** A [Float] rounded up to an integer, as computed by C's [ceil]: [Float.ceil].
+*)
 val ceil : float# -> float#
 
 (** The cosine of a [Float], as computed by C's [cos]: [Float.cos]. *)
 val cos : float# -> float#
 
-(** The hyperbolic cosine of a [Float], as computed by C's [cosh]:
-    [Float.cosh]. *)
+(** The hyperbolic cosine of a [Float], as computed by C's [cosh]: [Float.cosh].
+*)
 val cosh : float# -> float#
 
 (** [e] to the power of a [Float], as computed by C's [exp]: [Float.exp]. *)
@@ -304,8 +304,8 @@ val exp2 : float# -> float#
     [Float.floor]. *)
 val floor : float# -> float#
 
-(** The natural logarithm of a [Float], as computed by C's [log]:
-    [Float.log]. *)
+(** The natural logarithm of a [Float], as computed by C's [log]: [Float.log].
+*)
 val log : float# -> float#
 
 (** The base-10 logarithm of a [Float], as computed by C's [log10]:
@@ -316,8 +316,8 @@ val log10 : float# -> float#
     [Float.log1p]. *)
 val log1p : float# -> float#
 
-(** The base-2 logarithm of a [Float], as computed by C's [log2]:
-    [Float.log2]. *)
+(** The base-2 logarithm of a [Float], as computed by C's [log2]: [Float.log2].
+*)
 val log2 : float# -> float#
 
 (** A [Float] rounded to the nearest integer, with halves rounded away from
@@ -327,8 +327,8 @@ val round : float# -> float#
 (** The sine of a [Float], as computed by C's [sin]: [Float.sin]. *)
 val sin : float# -> float#
 
-(** The hyperbolic sine of a [Float], as computed by C's [sinh]:
-    [Float.sinh]. *)
+(** The hyperbolic sine of a [Float], as computed by C's [sinh]: [Float.sinh].
+*)
 val sinh : float# -> float#
 
 (** The square root of a [Float], as computed by C's [sqrt]: [Float.sqrt]. *)
@@ -356,8 +356,8 @@ val pow : float# -> float# -> float#
     by C's [fma]: [Float.fma]. *)
 val fma : float# -> float# -> float# -> float#
 
-(** The arc cosine of a [Float32], as computed by C's [acosf]:
-    [Float32.acos]. *)
+(** The arc cosine of a [Float32], as computed by C's [acosf]: [Float32.acos].
+*)
 val acosf : float32_u -> float32_u
 
 (** The inverse hyperbolic cosine of a [Float32], as computed by C's [acoshf]:
@@ -371,8 +371,8 @@ val asinf : float32_u -> float32_u
     [Float32.asinh]. *)
 val asinhf : float32_u -> float32_u
 
-(** The arc tangent of a [Float32], as computed by C's [atanf]:
-    [Float32.atan]. *)
+(** The arc tangent of a [Float32], as computed by C's [atanf]: [Float32.atan].
+*)
 val atanf : float32_u -> float32_u
 
 (** The inverse hyperbolic tangent of a [Float32], as computed by C's [atanhf]:
@@ -393,12 +393,12 @@ val cosf : float32_u -> float32_u
     [Float32.cosh]. *)
 val coshf : float32_u -> float32_u
 
-(** [e] to the power of a [Float32], as computed by C's [expf]:
-    [Float32.exp]. *)
+(** [e] to the power of a [Float32], as computed by C's [expf]: [Float32.exp].
+*)
 val expf : float32_u -> float32_u
 
-(** Two to the power of a [Float32], as computed by C's [exp2f]:
-    [Float32.exp2]. *)
+(** Two to the power of a [Float32], as computed by C's [exp2f]: [Float32.exp2].
+*)
 val exp2f : float32_u -> float32_u
 
 (** A [Float32] rounded down to an integer, as computed by C's [floorf]:
@@ -432,8 +432,8 @@ val sinf : float32_u -> float32_u
     [Float32.sinh]. *)
 val sinhf : float32_u -> float32_u
 
-(** The square root of a [Float32], as computed by C's [sqrtf]:
-    [Float32.sqrt]. *)
+(** The square root of a [Float32], as computed by C's [sqrtf]: [Float32.sqrt].
+*)
 val sqrtf : float32_u -> float32_u
 
 (** The tangent of a [Float32], as computed by C's [tanf]: [Float32.tan]. *)

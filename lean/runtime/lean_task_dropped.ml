@@ -55,9 +55,9 @@ let unresolved = Atomic.make 0
 let promises : registration Lean_collect.registry =
   Lean_collect.registry ~min_sweep:1000
 
-(* Removes the resolved promises from [promises], and moves those that have
-   been found unreachable to [dropped]. Returns the number of unreachable
-   promises found. *)
+(* Removes the resolved promises from [promises], and moves those that have been
+   found unreachable to [dropped]. Returns the number of unreachable promises
+   found. *)
 let sweep_promises () =
   let found = ref 0 in
   Lean_collect.sweep promises (fun registration ~reachable ->

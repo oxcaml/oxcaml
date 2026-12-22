@@ -122,8 +122,8 @@ val lean_string_is_valid_pos : string -> nat -> int#
 
 (** The byte at a position of a string, or zero if the position is out of
     bounds: [String.getUTF8Byte]. A byte that is not part of the encoding of a
-    character is read as ['A'], as the character is. Lean code finds the
-    start of a character by testing the bytes that it reads. *)
+    character is read as ['A'], as the character is. Lean code finds the start
+    of a character by testing the bytes that it reads. *)
 val lean_string_get_byte_fast : string -> nat -> int#
 
 (** As [lean_string_get_byte_fast], for a [USize] position:
@@ -145,8 +145,8 @@ val lean_string_compare : string -> string -> int#
     each and a length: [String.Slice.Pattern.Internal.memcmpStr]. A range that
     extends beyond the end of either string compares as different. So do two
     ranges of which one starts and ends at a character boundary and the other
-    does not, which only strings that are not valid UTF-8 can have with the
-    same bytes. *)
+    does not, which only strings that are not valid UTF-8 can have with the same
+    bytes. *)
 val lean_string_memcmp : string -> string -> nat -> nat -> nat -> int#
 
 (** Whether the range of bytes of the first string comes before that of the
@@ -156,8 +156,7 @@ val lean_string_memcmp_lt : string -> string -> nat -> nat -> nat -> int#
 
 (** The [Ordering] of two ranges of bytes, with arguments as for
     [lean_string_memcmp]: [String.Slice.Pattern.Internal.memcmpStrCompare]. *)
-val lean_string_memcmp_compare :
-  string -> string -> nat -> nat -> nat -> int#
+val lean_string_memcmp_compare : string -> string -> nat -> nat -> nat -> int#
 
 (** The decimal digits of a [USize]: [USize.repr]. *)
 val lean_string_of_usize : nativeint_u -> string
@@ -190,8 +189,8 @@ val lean_string_isempty : string -> int#
 val lean_string_front : string -> int#
 
 (** Whether the first string is a prefix of the second:
-    [String.Internal.isPrefixOf]. The prefix must end at a character boundary
-    of the second string, as it does when both are valid UTF-8. *)
+    [String.Internal.isPrefixOf]. The prefix must end at a character boundary of
+    the second string, as it does when both are valid UTF-8. *)
 val lean_string_isprefixof : string -> string -> int#
 
 (** The byte position of the first occurrence of a character in a string, or the

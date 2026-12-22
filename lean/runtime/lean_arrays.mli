@@ -122,8 +122,7 @@ val lean_array_mark_linear : 'a lean_array -> 'a lean_array
 
 (** The second array, since linearity is not checked here:
     [Array.propagateMark]. *)
-val lean_array_propagate_mark :
-  'a lean_array -> 'b lean_array -> 'b lean_array
+val lean_array_propagate_mark : 'a lean_array -> 'b lean_array -> 'b lean_array
 
 (** An empty byte array with room for the given number of bytes:
     [ByteArray.emptyWithCapacity]. Nothing is reserved. A capacity that no byte
@@ -276,8 +275,7 @@ val lean_float_array_get : float_array -> nat -> float#
 (** A float array with the element at a [USize] index that Lean knows to be in
     bounds replaced: [FloatArray.uset]. The index is still checked, and an index
     out of bounds ends the program. *)
-val lean_float_array_uset :
-  float_array -> nativeint_u -> float# -> float_array
+val lean_float_array_uset : float_array -> nativeint_u -> float# -> float_array
 
 (** A float array with the element at an index that Lean knows to be in bounds
     replaced: [FloatArray.set]. The index is still checked, and an index out of
@@ -298,8 +296,7 @@ val lean_sarray_size : ('a, 'b) Lean_sarray.t -> nativeint_u
 
 (** The array itself, as linearity is not checked here: [ByteArray.markLinear]
     and [FloatArray.markLinear]. *)
-val lean_sarray_mark_linear :
-  ('a, 'b) Lean_sarray.t -> ('a, 'b) Lean_sarray.t
+val lean_sarray_mark_linear : ('a, 'b) Lean_sarray.t -> ('a, 'b) Lean_sarray.t
 
 (** The second array, as linearity is not checked here:
     [ByteArray.propagateMark] and [FloatArray.propagateMark]. *)

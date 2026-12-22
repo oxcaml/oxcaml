@@ -61,12 +61,12 @@ type 'leaf t =
         (* The first field, where [Lean_block.classify] looks for it. *)
     size : int;
     shift : int;
-        (* Five times the depth of the tree below the root. If [shift] is 0,
-           the children of the root are leaves. *)
+        (* Five times the depth of the tree below the root. If [shift] is 0, the
+           children of the root are leaves. *)
     root : node array;
-        (* The root of the tree that contains the leaves other than the tail.
-           It has at least two children unless [shift] is 0, in which case it
-           may have none. *)
+        (* The root of the tree that contains the leaves other than the tail. It
+           has at least two children unless [shift] is 0, in which case it may
+           have none. *)
     tail : 'leaf
   }
 
@@ -238,8 +238,8 @@ module Make (L : Leaf) = struct
   let set (t : t) index value =
     replace_leaf t index (updated_leaf t index value)
 
-  (* As [with_leaf], for two leaves with different numbers. The nodes above
-     both leaves are copied only once. *)
+  (* As [with_leaf], for two leaves with different numbers. The nodes above both
+     leaves are copied only once. *)
   let rec with_two_leaves node shift number leaf number' leaf' =
     let slot = (number lsr shift) land node_mask in
     let slot' = (number' lsr shift) land node_mask in
@@ -288,12 +288,12 @@ module Make (L : Leaf) = struct
       else
         vector ~size:t.size ~shift:t.shift
           ~root:
-            (with_two_leaves t.root t.shift (i lsr L.bits)
-               (updated_leaf t i y) (j lsr L.bits) (updated_leaf t j x))
+            (with_two_leaves t.root t.shift (i lsr L.bits) (updated_leaf t i y)
+               (j lsr L.bits) (updated_leaf t j x))
           ~tail:t.tail
 
-  (* A node whose children are [shift / node_bits] levels above the leaves,
-     and below which there is a single leaf. *)
+  (* A node whose children are [shift / node_bits] levels above the leaves, and
+     below which there is a single leaf. *)
   let rec path shift leaf =
     if shift = 0
     then [| of_leaf leaf |]
@@ -424,8 +424,8 @@ module Make (L : Leaf) = struct
         in
         lower (first_leaves t.root t.shift leaves) t.shift
 
-  (* The root of a tree over [nodes], which are [shift / node_bits] levels
-     above the leaves, together with its shift. *)
+  (* The root of a tree over [nodes], which are [shift / node_bits] levels above
+     the leaves, together with its shift. *)
   let rec root_over nodes shift =
     let count = Array.length nodes in
     if count <= node_width

@@ -28,17 +28,16 @@
 (* This module follows Lean's [src/kernel/expr.cpp] for the cached data, the
    constructors and the operations on loose bound variables. It follows
    [replace_fn.cpp] for [replace] and the instantiation of level parameters,
-   [for_each_fn.cpp] for searches, and [instantiate.cpp] and [abstract.cpp],
-   all in [src/kernel]. The cached data of a term is the computed field
-   [Expr.data] of [src/Lean/Expr.lean], from which the seeds 5, 7, 11, 13, 19,
-   23, 29, 31, 37 and 41 come. [lean_expr_mk_data] and [lean_expr_mk_app_data]
-   implement [Expr.mkData] and [Expr.mkAppData] of the same file, as in
+   [for_each_fn.cpp] for searches, and [instantiate.cpp] and [abstract.cpp], all
+   in [src/kernel]. The cached data of a term is the computed field [Expr.data]
+   of [src/Lean/Expr.lean], from which the seeds 5, 7, 11, 13, 19, 23, 29, 31,
+   37 and 41 come. [lean_expr_mk_data] and [lean_expr_mk_app_data] implement
+   [Expr.mkData] and [Expr.mkAppData] of the same file, as in
    [src/kernel/expr.cpp].
 
    During a traversal, Lean decides which terms to cache from their reference
-   counts. There are no reference counts here, so a term is cached by its
-   stored hash and physical equality, once it is deep enough for sharing to
-   matter. *)
+   counts. There are no reference counts here, so a term is cached by its stored
+   hash and physical equality, once it is deep enough for sharing to matter. *)
 
 open Lean_nat
 open Lean_hash
@@ -161,8 +160,8 @@ type expr =
       }
 
 (* The cached data of expressions. This contains the hash in the low 32 bits,
-   then eight bits of approximate depth, four flags and the loose bound
-   variable range. *)
+   then eight bits of approximate depth, four flags and the loose bound variable
+   range. *)
 
 let has_fvar_flag = 1
 
@@ -331,8 +330,8 @@ let proj_data struct_name (idx : nat) e =
   let seed = mix_hash 23L (mix_hash (name_hash struct_name) (nat_low64 idx)) in
   wrapper_data ~hash:(mix_hash32 (low32 seed) (expr_hash e)) e
 
-(* [e] with new subterms, or [e] itself if the new subterms are physically
-   equal to the old ones. *)
+(* [e] with new subterms, or [e] itself if the new subterms are physically equal
+   to the old ones. *)
 
 let update_app e fn arg =
   match e with
@@ -430,9 +429,9 @@ let unrecorded_by_search = 1024
 
 (* [e] with each subterm [m] under [offset] binders replaced by [f m offset],
    wherever that is not [None]. Subterms for which [skip] holds are left
-   unchanged. With [~count_binders:false], [offset] is always 0, for an [f]
-   that does not depend on it. A shared subterm then has a single entry in the
-   cache, however many binders its occurrences are under. *)
+   unchanged. With [~count_binders:false], [offset] is always 0, for an [f] that
+   does not depend on it. A shared subterm then has a single entry in the cache,
+   however many binders its occurrences are under. *)
 let replace ?(count_binders = true) e ~f ~skip =
   let cache = Cache.create () in
   let under_binder offset = if count_binders then offset + 1 else offset in

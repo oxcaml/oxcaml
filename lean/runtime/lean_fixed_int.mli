@@ -26,8 +26,8 @@
  ******************************************************************************)
 
 (** The fixed-width integers, from [UInt8] to [ISize], and [Bool]. This module
-    is included in [Lean_runtime], which describes how its functions are
-    called. *)
+    is included in [Lean_runtime], which describes how its functions are called.
+*)
 
 (** The sum of two [UInt8]s, wrapping around: [UInt8.add]. *)
 val lean_uint8_add : int# -> int# -> int#

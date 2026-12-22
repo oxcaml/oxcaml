@@ -37,17 +37,16 @@
    array of unboxed floats if given a boxed float.) *)
 
 (* CR mshinwell: The leaves of an [Array Float] could hold unboxed floats. Lean
-   boxes each element of an [Array], and so does this runtime: only
-   [FloatArray] holds unboxed floats (see [Lean_sarray]). The functions on
-   arrays do not know the type of the elements, so a leaf would be made an
-   array of unboxed floats when all its elements are floats, as [Array.make]
-   decides for an OCaml array. Each read and write of any array would then
-   test the tag of the leaf, which the type [slot] avoids. A read would
-   allocate a box, unless the translator joined it to the unboxing that
-   follows it. A leaf of unboxed floats would be converted when a value of
-   another type is stored in it, as [Array.map] from [Float] to another type
-   does. The functions that visit the leaves (see [iter_leaves]) would have to
-   accept such a leaf. *)
+   boxes each element of an [Array], and so does this runtime: only [FloatArray]
+   holds unboxed floats (see [Lean_sarray]). The functions on arrays do not know
+   the type of the elements, so a leaf would be made an array of unboxed floats
+   when all its elements are floats, as [Array.make] decides for an OCaml array.
+   Each read and write of any array would then test the tag of the leaf, which
+   the type [slot] avoids. A read would allocate a box, unless the translator
+   joined it to the unboxing that follows it. A leaf of unboxed floats would be
+   converted when a value of another type is stored in it, as [Array.map] from
+   [Float] to another type does. The functions that visit the leaves (see
+   [iter_leaves]) would have to accept such a leaf. *)
 type slot : value mod non_float
 
 external slot : Lean_value.t -> slot @@ portable = "%identity"
@@ -67,8 +66,7 @@ module Leaf = struct
 
   let length = Array.length
 
-  let[@inline] unsafe_get (leaf : t) index =
-    value (Array.unsafe_get leaf index)
+  let[@inline] unsafe_get (leaf : t) index = value (Array.unsafe_get leaf index)
 
   (* The fields are initialised with an immediate, so the result is a block with
      tag 0. *)

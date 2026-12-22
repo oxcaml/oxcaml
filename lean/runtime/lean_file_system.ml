@@ -59,8 +59,9 @@ let lean_io_remove_dir path =
 
 let lean_io_rename source target =
   without_nul [source; target] @@ fun () ->
-  protect ~file:(source ^ " and/or " ^ target) (fun () ->
-      Unix.rename source target)
+  protect
+    ~file:(source ^ " and/or " ^ target)
+    (fun () -> Unix.rename source target)
 
 (* Lean renames atomically without replacing the target, which [Unix] cannot do
    (see [lean_file_stubs.c]). As in Lean, there is no non-atomic fallback: this
@@ -70,8 +71,9 @@ external rename_if_new : string -> string -> unit = "lean_rename_if_new"
 
 let lean_io_rename_if_new source target =
   without_nul [source; target] @@ fun () ->
-  protect ~file:(source ^ " and/or " ^ target) (fun () ->
-      rename_if_new source target)
+  protect
+    ~file:(source ^ " and/or " ^ target)
+    (fun () -> rename_if_new source target)
 
 let lean_io_hard_link source target =
   without_nul [source; target] @@ fun () ->
@@ -122,8 +124,7 @@ let lean_io_app_path () =
     | Ok _ as path -> path
     | Error _ ->
       Error
-        (User_error
-           "failed to resolve symbolic links when locating application")
+        (User_error "failed to resolve symbolic links when locating application")
 
 (* A time is [Int] seconds and [UInt32] nanoseconds. *)
 type system_time =

@@ -188,15 +188,15 @@ external float32_of_int : int -> float32 = "%float32ofint"
 
 external float32_of_int64_boxed : int64 -> float32
   = "caml_float32_of_int64_bytecode" "caml_float32_of_int64"
-  [@@unboxed] [@@noalloc]
+[@@unboxed] [@@noalloc]
 
 external float32_of_bits : int32 -> float32
   = "caml_float32_of_bits_bytecode" "caml_float32_of_bits"
-  [@@unboxed] [@@noalloc]
+[@@unboxed] [@@noalloc]
 
 external float32_to_bits : float32 -> int32
   = "caml_float32_to_bits_bytecode" "caml_float32_to_bits"
-  [@@unboxed] [@@noalloc]
+[@@unboxed] [@@noalloc]
 
 external f32_add : float32 -> float32 -> float32 = "%addfloat32"
 

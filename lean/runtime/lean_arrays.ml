@@ -26,9 +26,8 @@
  ******************************************************************************)
 
 (* The functions on Lean's arrays: [Array], [ByteArray], [FloatArray] and
-   [ByteSlice], and the network addresses of [Std.Net], which Lean represents
-   as arrays. The data structures are in [lean_array.ml] and
-   [lean_sarray.ml]. *)
+   [ByteSlice], and the network addresses of [Std.Net], which Lean represents as
+   arrays. The data structures are in [lean_array.ml] and [lean_sarray.ml]. *)
 
 open Lean_prim
 open Lean_nat
@@ -47,8 +46,8 @@ let index_panic default = lean_panic_fn default "Error: index out of bounds"
 let[@inline never] out_of_bounds i ~size =
   Lean_exit.prerr_line
     (Printf.sprintf
-       "INTERNAL PANIC: out of bounds in an unchecked array access: index \
-        %d%s outside [0,%d)"
+       "INTERNAL PANIC: out of bounds in an unchecked array access: index %d%s \
+        outside [0,%d)"
        i
        (if i = max_int then " or greater" else "")
        size);
@@ -245,8 +244,8 @@ let lean_sarray_dec_eq a b =
 
 let[@inline] bytes_in_bounds b pos ~len = pos <= byte_size b - len
 
-(* The valid positions for [len] bytes in [b] are those below
-   [byte_size b - len + 1]. *)
+(* The valid positions for [len] bytes in [b] are those below [byte_size b - len
+   + 1]. *)
 let[@inline never] bytes_out_of_bounds b pos ~len =
   out_of_bounds pos ~size:(max 0 (byte_size b - len + 1))
 

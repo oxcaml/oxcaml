@@ -316,8 +316,7 @@ let error_to_string (error : io_error) =
     described "illegal operation" code (Some details)
   | Protocol_error (details, code) ->
     described "protocol error" code (Some details)
-  | Time_expired (details, code) ->
-    described "time expired" code (Some details)
+  | Time_expired (details, code) -> described "time expired" code (Some details)
   | Unsatisfied_constraints (_, code) ->
     described "directory not empty" code None
   | Unsupported_operation (details, code) ->

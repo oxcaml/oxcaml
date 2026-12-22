@@ -58,8 +58,7 @@
     atomically (see [Lean_ref], [Lean_thunk] and [Lean_task]), and handles and
     child processes, which have locks (see [Lean_handle] and [Lean_process]).
     Any Lean value may therefore be used by several domains at once. This fact,
-    which the type checker does not know, is what makes the mode crossing
-    sound.
+    which the type checker does not know, is what makes the mode crossing sound.
 
     A visit would also be expensive here. Only the runtime's own objects have a
     field for a mark, so a visit could not stop at a constructor that an earlier
@@ -97,8 +96,7 @@ val continuation : fiber -> (unit, unit) Effect.Deep.continuation
     stack, and takes them back afterwards. Without a pool, it does the same for
     every task that it runs. A new task of the pool starts without any
     ([Lean_task_context.slice], [Lean_task_context.without_streams]). Each
-    stream is therefore a [value] that only one domain at a time can
-    reach. *)
+    stream is therefore a [value] that only one domain at a time can reach. *)
 type streams =
   { input : value option;
     output : value option;

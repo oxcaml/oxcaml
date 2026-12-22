@@ -97,8 +97,8 @@ module Int_u : sig
   external le : int# -> int# -> bool = "%int#_lessequal"
 end
 
-(** Arithmetic on unboxed 64-bit integers. The divisions do not check for a
-    zero divisor. *)
+(** Arithmetic on unboxed 64-bit integers. The divisions do not check for a zero
+    divisor. *)
 module Int64_u : sig
   external equal : int64_u -> int64_u -> bool = "%int64#_equal"
 
@@ -119,8 +119,8 @@ module Int64_u : sig
     = "%int64#_unsigned_lessequal"
 end
 
-(** Arithmetic on unboxed native integers. The divisions do not check for a
-    zero divisor. *)
+(** Arithmetic on unboxed native integers. The divisions do not check for a zero
+    divisor. *)
 module Nativeint_u : sig
   external equal : nativeint_u -> nativeint_u -> bool = "%nativeint#_equal"
 
@@ -203,15 +203,15 @@ external float32_of_int : int -> float32 = "%float32ofint"
 
 external float32_of_int64_boxed : int64 -> float32
   = "caml_float32_of_int64_bytecode" "caml_float32_of_int64"
-  [@@unboxed] [@@noalloc]
+[@@unboxed] [@@noalloc]
 
 external float32_of_bits : int32 -> float32
   = "caml_float32_of_bits_bytecode" "caml_float32_of_bits"
-  [@@unboxed] [@@noalloc]
+[@@unboxed] [@@noalloc]
 
 external float32_to_bits : float32 -> int32
   = "caml_float32_to_bits_bytecode" "caml_float32_to_bits"
-  [@@unboxed] [@@noalloc]
+[@@unboxed] [@@noalloc]
 
 external f32_add : float32 -> float32 -> float32 = "%addfloat32"
 

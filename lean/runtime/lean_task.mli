@@ -72,10 +72,9 @@ val bind : 'a t -> ('a -> 'b t) -> priority:int -> sync:bool -> 'b t
 (** Like [map], for functions that return [BaseIO] actions. *)
 val map_io : ('a -> unit -> 'b) -> 'a t -> priority:int -> sync:bool -> 'b t
 
-(** Like [bind], for functions that return [BaseIO] actions:
-    [BaseIO.bindTask]. *)
-val bind_io :
-  'a t -> ('a -> unit -> 'b t) -> priority:int -> sync:bool -> 'b t
+(** Like [bind], for functions that return [BaseIO] actions: [BaseIO.bindTask].
+*)
+val bind_io : 'a t -> ('a -> unit -> 'b t) -> priority:int -> sync:bool -> 'b t
 
 (** Waits for the task to finish, running it in the calling domain if nothing
     has started it and it is neither synchronous nor dedicated. A domain outside
@@ -91,9 +90,9 @@ val wait_any : 'a t list -> 'a
     [IO.hasFinished]. *)
 val finished : 'a t -> bool @@ portable
 
-(** The value of a task that has finished with a value. The result is [None]
-    for a task that has not finished and for a task that raised an exception.
-    For [Lean_copy]. *)
+(** The value of a task that has finished with a value. The result is [None] for
+    a task that has not finished and for a task that raised an exception. For
+    [Lean_copy]. *)
 val value : Lean_value.t t -> Lean_value.t option @@ portable
 
 (** Marks the task as cancelled, unless it has finished: [IO.cancel].

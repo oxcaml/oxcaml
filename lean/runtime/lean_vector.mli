@@ -110,12 +110,12 @@ module type S = sig
   (** The function is applied to the indices in increasing order. *)
   val init : int -> (int -> element) -> t
 
-  (** The index must be at least 0 and less than the size. This is not
-      checked. *)
+  (** The index must be at least 0 and less than the size. This is not checked.
+  *)
   val get : t -> int -> element
 
-  (** The index must be at least 0 and less than the size. This is not
-      checked. *)
+  (** The index must be at least 0 and less than the size. This is not checked.
+  *)
   val set : t -> int -> element -> t
 
   (** The indices must be at least 0 and less than the size. This is not
@@ -130,8 +130,8 @@ module type S = sig
 
   (** [truncate t n] returns the array of the first [n] elements of [t]. [n]
       must be between 0 and the size inclusive. This is not checked. As with
-      [pop], the cost is proportional to the depth of the tree, not to the
-      size. *)
+      [pop], the cost is proportional to the depth of the tree, not to the size.
+  *)
   val truncate : t -> int -> t
 
   (** The array of the elements of a buffer. A buffer is a leaf of any length.
@@ -139,8 +139,8 @@ module type S = sig
   val of_buffer : leaf -> t
 
   (** A new buffer containing the elements of the array. An array can have more
-      elements than a buffer can hold, in which case creating the buffer
-      fails. *)
+      elements than a buffer can hold, in which case creating the buffer fails.
+  *)
   val to_buffer : t -> leaf
 
   (** A new buffer containing the [len] elements starting at [pos]. Neither

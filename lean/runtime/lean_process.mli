@@ -66,7 +66,9 @@ val spawn :
   args:String.t list ->
   cwd:String.t option ->
   env:(String.t * String.t option) list ->
-  inherit_env:bool -> setsid:bool -> child Lean_io_error.io
+  inherit_env:bool ->
+  setsid:bool ->
+  child Lean_io_error.io
 
 (** Waits for a child to exit and returns its exit code:
     [IO.Process.Child.wait]. If a signal ended the child, the code is 128 plus

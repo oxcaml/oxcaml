@@ -41,8 +41,8 @@ val lean_init_task_manager : unit -> unit
     workers or unresolved promises when it is called, [IO.checkCanceled] returns
     [true] in every task from then on. The pool is not shut down: a task created
     after this function returns still runs in the pool. This is the function of
-    the same name in Lean's runtime. It is also called when the program
-    exits. *)
+    the same name in Lean's runtime. It is also called when the program exits.
+*)
 val lean_finalize_task_manager : unit -> unit
 
 (** Returns a task that has finished with the given value: [Task.pure]. *)
@@ -72,8 +72,7 @@ val lean_task_map :
     priority: [Task.bind]. If the flag is not 0, the function is synchronous and
     runs in the domain where the given task finishes. *)
 val lean_task_bind :
-  'a Lean_task.t ->
-  ('a -> 'b Lean_task.t) -> nat -> int# -> 'b Lean_task.t
+  'a Lean_task.t -> ('a -> 'b Lean_task.t) -> nat -> int# -> 'b Lean_task.t
 
 (** Creates a task that runs an action with the given [Task.Priority]:
     [BaseIO.asTask]. A priority above 8 gets a dedicated domain. *)
@@ -84,16 +83,18 @@ val lean_io_as_task : (unit -> 'a) -> nat -> 'a Lean_task.t
     0, the new task is synchronous and runs in the domain where the given task
     finishes. *)
 val lean_io_map_task :
-  ('a -> unit -> 'b) ->
-  'a Lean_task.t -> nat -> int# -> 'b Lean_task.t
+  ('a -> unit -> 'b) -> 'a Lean_task.t -> nat -> int# -> 'b Lean_task.t
 
 (** The task returned by the action that the function returns for the value of a
     task, with the given priority: [BaseIO.bindTask]. If the flag is not 0, the
-    action is synchronous and runs in the domain where the given task
-    finishes. *)
+    action is synchronous and runs in the domain where the given task finishes.
+*)
 val lean_io_bind_task :
   'a Lean_task.t ->
-  ('a -> unit -> 'b Lean_task.t) -> nat -> int# -> 'b Lean_task.t
+  ('a -> unit -> 'b Lean_task.t) ->
+  nat ->
+  int# ->
+  'b Lean_task.t
 
 (** The value of a task: [IO.wait]. Waits for the task to finish, running it in
     the calling domain if nothing has started it and it is not synchronous. *)

@@ -86,8 +86,7 @@ type child =
     process : process
   }
 
-let is_env_var_name name =
-  not (String.equal name "" || String.contains name '=')
+let is_env_var_name name = not (String.equal name "" || String.contains name '=')
 
 (* The environment of the child, starting from that of this process if
    [from_parent], with [changes] applied in order. As in Lean, an entry of this
@@ -249,8 +248,7 @@ let keep_signals () = Atomic.set host_keeps_signals true
    also handles [SIGCHLD]. A program started with that signal ignored could not
    otherwise wait for its children, since the system then discards their exit
    statuses. The default action has the same effect here. The initialisers of
-   Lean modules run before [Lean_program.start], and may start children
-   too. *)
+   Lean modules run before [Lean_program.start], and may start children too. *)
 let set_signals () =
   if not (Atomic.get host_keeps_signals)
   then (
@@ -300,10 +298,10 @@ let close_child_stream stream =
 
 (* Opens the standard streams of a child. As in Lean, the pipes are created
    first, [after_pipes] then runs, and the null devices are opened last. If no
-   descriptor is free, the error is therefore that of the first pipe, which
-   does not name the command. Leaves no descriptor open if a stream cannot be
-   opened. [spawn_lock] is held only while the pipes are created. A null device
-   is marked to be closed on [exec] as it is opened. *)
+   descriptor is free, the error is therefore that of the first pipe, which does
+   not name the command. Leaves no descriptor open if a stream cannot be opened.
+   [spawn_lock] is held only while the pipes are created. A null device is
+   marked to be closed on [exec] as it is opened. *)
 let open_child_streams stdio ~after_pipes =
   let streams = Array.map (fun (_ : stdio) -> None) stdio in
   let open_streams ~piped =
@@ -443,7 +441,7 @@ let rec wait_for_code process =
   | None when process.reaping ->
     Condition.wait process.reaped process.lock;
     wait_for_code process
-  | None ->
+  | None -> (
     process.reaping <- true;
     Mutex.unlock process.lock;
     let result =
@@ -454,7 +452,7 @@ let rec wait_for_code process =
     Mutex.lock process.lock;
     process.reaping <- false;
     Condition.broadcast process.reaped;
-    (match result with
+    match result with
     | Ok () -> (
       match exit_code_now process with
       | Some code -> code
@@ -479,8 +477,7 @@ let lean_io_process_child_try_wait (_ : stdio_config) child : int option io =
   let process = child.process in
   Lean_handle.using child (fun () ->
       protect (fun () ->
-          if Lean_handle.awaited ()
-          then Lean_handle.close_unreachable_if_due ();
+          if Lean_handle.awaited () then Lean_handle.close_unreachable_if_due ();
           reap_children ();
           Mutex.protect process.lock (fun () -> exit_code_now process)))
 
@@ -501,8 +498,7 @@ let lean_io_process_child_kill (_ : stdio_config) child force : unit io =
         | exception Unix.Unix_error (error, _, _) ->
           Error (decode_unix_error error)))
 
-let lean_io_process_child_pid (_ : stdio_config) child =
-  untag child.process.pid
+let lean_io_process_child_pid (_ : stdio_config) child = untag child.process.pid
 
 (* The caller must keep [rest], the child without its standard input, and drop
    [child], which holds the handle of that input. Once the handle is
@@ -520,8 +516,7 @@ let[@inline never] lean_io_process_child_take_stdin (_ : stdio_config) child =
 let lean_io_process_get_current_dir () = Lean_file_system.lean_io_current_dir ()
 
 let lean_io_process_set_current_dir path =
-  without_nul [path] @@ fun () ->
-  protect ~file:path (fun () -> Unix.chdir path)
+  without_nul [path] @@ fun () -> protect ~file:path (fun () -> Unix.chdir path)
 
 let lean_io_process_get_pid () = untag (Unix.getpid ())
 

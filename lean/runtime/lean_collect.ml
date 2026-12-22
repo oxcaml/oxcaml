@@ -29,8 +29,8 @@
 
 type owner : value mod portable contended = { pointer : Obj.t Weak.t }
 [@@unsafe_allow_any_mode_crossing
-  "The weak pointer is set before the entry is published, and only checked
-   afterwards, which any domain may do."]
+  "The weak pointer is set before the entry is published, and only checked\n\
+  \   afterwards, which any domain may do."]
 
 type 'a entry =
   { owner : owner;
@@ -39,7 +39,7 @@ type 'a entry =
 
 type 'a registry =
   { entries : 'a entry list Atomic.t;
-    registered : int Atomic.t;  (* The number of entries. *)
+    registered : int Atomic.t; (* The number of entries. *)
     swept : int Atomic.t;
         (* The number of entries when the registry was last swept. *)
     min_sweep : int
@@ -118,7 +118,7 @@ let collect ~after =
 
 let collect_after ~wait ~after =
   if Atomic.compare_and_set collecting 0 1
-  then (
+  then
     let ended, took = Atomic.get last_collection in
     if Lean_backoff.now () - ended >= Int.max wait (10 * took)
     then (
@@ -126,7 +126,7 @@ let collect_after ~wait ~after =
       true)
     else (
       Atomic.decr collecting;
-      false))
+      false)
   else false
 
 let collect_if_due ~after = collect_after ~wait:Lean_backoff.first_wait ~after

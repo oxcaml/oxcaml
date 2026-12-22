@@ -25,8 +25,8 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(** Equality of Lean's terms, with and without a budget, and the comparisons
-    of byte arrays and syntax that it shares with the orderings. *)
+(** Equality of Lean's terms, with and without a budget, and the comparisons of
+    byte arrays and syntax that it shares with the orderings. *)
 
 (** The lexicographic order on byte arrays. *)
 val byte_arrays_compare :
@@ -34,11 +34,10 @@ val byte_arrays_compare :
 
 (** A total order on syntax whose equivalence is Lean's [Syntax.structEq], which
     ignores source positions. The order is as follows:
-    {ul
-     {- [missing];}
-     {- nodes, by kind, number of arguments and arguments;}
-     {- atoms, by their text;}
-     {- identifiers, by their raw text, name and resolutions.}} *)
+    - [missing];
+    - nodes, by kind, number of arguments and arguments;
+    - atoms, by their text;
+    - identifiers, by their raw text, name and resolutions. *)
 val syntaxes_compare : Lean_expr_core.syntax -> Lean_expr_core.syntax -> int
 
 (** Whether two terms are equal up to the names and kinds of binders. *)

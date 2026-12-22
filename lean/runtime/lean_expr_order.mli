@@ -31,6 +31,6 @@
     Unlike Lean's order, it also orders the integers and syntax in metadata. *)
 val lean_expr_quick_lt : Lean_expr_core.expr -> Lean_expr_core.expr -> int#
 
-(** A total order on terms by structure: [Expr.lt]. Unlike Lean's order, it
-    also orders the integers and syntax in metadata. *)
+(** A total order on terms by structure: [Expr.lt]. Unlike Lean's order, it also
+    orders the integers and syntax in metadata. *)
 val lean_expr_lt : Lean_expr_core.expr -> Lean_expr_core.expr -> int#

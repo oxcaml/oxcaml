@@ -655,16 +655,17 @@ let mul_hi a b =
        (Int64.shift_right_logical p10 32)
        (Int64.shift_right_logical mid 32))
 
-(* The quotient and remainder of [hi * 2^64 + lo] divided by [d], which must
-   not be zero. The quotient is wrapped to 64 bits. *)
+(* The quotient and remainder of [hi * 2^64 + lo] divided by [d], which must not
+   be zero. The quotient is wrapped to 64 bits. *)
 let div_rem_wide hi lo d =
   let hi = ref (Int64.unsigned_rem hi d) and lo = ref lo in
   for _ = 1 to 64 do
     let top = Int64.compare !hi 0L < 0 in
-    hi :=
-      Int64.logor (Int64.shift_left !hi 1) (Int64.shift_right_logical !lo 63);
+    hi
+      := Int64.logor (Int64.shift_left !hi 1) (Int64.shift_right_logical !lo 63);
     lo := Int64.shift_left !lo 1;
-    if top || Int64.unsigned_compare !hi d >= 0 then begin
+    if top || Int64.unsigned_compare !hi d >= 0
+    then begin
       hi := Int64.sub !hi d;
       lo := Int64.logor !lo 1L
     end

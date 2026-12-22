@@ -55,9 +55,9 @@ type level =
         data : int64_u
       }
 
-(** The cached data of a level, computed from its hash, its depth and whether
-    it has metavariables and parameters: [Level.mkData]. A depth of 2^24 or
-    more causes an internal panic. *)
+(** The cached data of a level, computed from its hash, its depth and whether it
+    has metavariables and parameters: [Level.mkData]. A depth of 2^24 or more
+    causes an internal panic. *)
 val lean_level_mk_data : int64_u -> Lean_nat.nat -> int# -> int# -> int64_u
 
 (** Whether two levels are equal, comparing their hashes first: [Level.beq]. *)

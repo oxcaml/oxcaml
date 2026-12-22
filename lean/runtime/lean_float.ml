@@ -294,11 +294,11 @@ let[@inline] lean_float32_maximum_number a b =
 
 external round_down : float# -> float#
   = "caml_simd_float64_round_neg_inf_bytecode" "caml_simd_float64_round_neg_inf"
-  [@@noalloc] [@@builtin]
+[@@noalloc] [@@builtin]
 
 external round_up : float# -> float#
   = "caml_simd_float64_round_pos_inf_bytecode" "caml_simd_float64_round_pos_inf"
-  [@@noalloc] [@@builtin]
+[@@noalloc] [@@builtin]
 
 let[@inline] acos x = unbox_float (Float.acos (box_float x))
 
@@ -355,109 +355,94 @@ let[@inline] pow x y = unbox_float (Float.pow (box_float x) (box_float y))
 let[@inline] fma x y z =
   unbox_float (Float.fma (box_float x) (box_float y) (box_float z))
 
-external c_acosf : float32_u -> float32_u
-  = "caml_acos_float32_bytecode" "acosf"
-  [@@noalloc]
+external c_acosf : float32_u -> float32_u = "caml_acos_float32_bytecode" "acosf"
+[@@noalloc]
 
 external c_acoshf : float32_u -> float32_u
   = "caml_acosh_float32_bytecode" "acoshf"
-  [@@noalloc]
+[@@noalloc]
 
-external c_asinf : float32_u -> float32_u
-  = "caml_asin_float32_bytecode" "asinf"
-  [@@noalloc]
+external c_asinf : float32_u -> float32_u = "caml_asin_float32_bytecode" "asinf"
+[@@noalloc]
 
 external c_asinhf : float32_u -> float32_u
   = "caml_asinh_float32_bytecode" "asinhf"
-  [@@noalloc]
+[@@noalloc]
 
-external c_atanf : float32_u -> float32_u
-  = "caml_atan_float32_bytecode" "atanf"
-  [@@noalloc]
+external c_atanf : float32_u -> float32_u = "caml_atan_float32_bytecode" "atanf"
+[@@noalloc]
 
 external c_atanhf : float32_u -> float32_u
   = "caml_atanh_float32_bytecode" "atanhf"
-  [@@noalloc]
+[@@noalloc]
 
-external c_cbrtf : float32_u -> float32_u
-  = "caml_cbrt_float32_bytecode" "cbrtf"
-  [@@noalloc]
+external c_cbrtf : float32_u -> float32_u = "caml_cbrt_float32_bytecode" "cbrtf"
+[@@noalloc]
 
 external c_ceilf : float32_u -> float32_u
   = "caml_simd_float32_round_pos_inf_bytecode" "caml_simd_float32_round_pos_inf"
-  [@@noalloc] [@@builtin]
+[@@noalloc] [@@builtin]
 
-external c_cosf : float32_u -> float32_u
-  = "caml_cos_float32_bytecode" "cosf"
-  [@@noalloc]
+external c_cosf : float32_u -> float32_u = "caml_cos_float32_bytecode" "cosf"
+[@@noalloc]
 
-external c_coshf : float32_u -> float32_u
-  = "caml_cosh_float32_bytecode" "coshf"
-  [@@noalloc]
+external c_coshf : float32_u -> float32_u = "caml_cosh_float32_bytecode" "coshf"
+[@@noalloc]
 
-external c_expf : float32_u -> float32_u
-  = "caml_exp_float32_bytecode" "expf"
-  [@@noalloc]
+external c_expf : float32_u -> float32_u = "caml_exp_float32_bytecode" "expf"
+[@@noalloc]
 
-external c_exp2f : float32_u -> float32_u
-  = "caml_exp2_float32_bytecode" "exp2f"
-  [@@noalloc]
+external c_exp2f : float32_u -> float32_u = "caml_exp2_float32_bytecode" "exp2f"
+[@@noalloc]
 
 external c_floorf : float32_u -> float32_u
   = "caml_simd_float32_round_neg_inf_bytecode" "caml_simd_float32_round_neg_inf"
-  [@@noalloc] [@@builtin]
+[@@noalloc] [@@builtin]
 
-external c_logf : float32_u -> float32_u
-  = "caml_log_float32_bytecode" "logf"
-  [@@noalloc]
+external c_logf : float32_u -> float32_u = "caml_log_float32_bytecode" "logf"
+[@@noalloc]
 
 external c_log10f : float32_u -> float32_u
   = "caml_log10_float32_bytecode" "log10f"
-  [@@noalloc]
+[@@noalloc]
 
 external c_log1pf : float32_u -> float32_u
   = "caml_log1p_float32_bytecode" "log1pf"
-  [@@noalloc]
+[@@noalloc]
 
-external c_log2f : float32_u -> float32_u
-  = "caml_log2_float32_bytecode" "log2f"
-  [@@noalloc]
+external c_log2f : float32_u -> float32_u = "caml_log2_float32_bytecode" "log2f"
+[@@noalloc]
 
 external c_roundf : float32_u -> float32_u
   = "caml_round_float32_bytecode" "roundf"
-  [@@noalloc]
+[@@noalloc]
 
-external c_sinf : float32_u -> float32_u
-  = "caml_sin_float32_bytecode" "sinf"
-  [@@noalloc]
+external c_sinf : float32_u -> float32_u = "caml_sin_float32_bytecode" "sinf"
+[@@noalloc]
 
-external c_sinhf : float32_u -> float32_u
-  = "caml_sinh_float32_bytecode" "sinhf"
-  [@@noalloc]
+external c_sinhf : float32_u -> float32_u = "caml_sinh_float32_bytecode" "sinhf"
+[@@noalloc]
 
-external c_sqrtf : float32_u -> float32_u
-  = "caml_sqrt_float32_bytecode" "sqrtf"
-  [@@noalloc]
+external c_sqrtf : float32_u -> float32_u = "caml_sqrt_float32_bytecode" "sqrtf"
+[@@noalloc]
 
-external c_tanf : float32_u -> float32_u
-  = "caml_tan_float32_bytecode" "tanf"
-  [@@noalloc]
+external c_tanf : float32_u -> float32_u = "caml_tan_float32_bytecode" "tanf"
+[@@noalloc]
 
-external c_tanhf : float32_u -> float32_u
-  = "caml_tanh_float32_bytecode" "tanhf"
-  [@@noalloc]
+external c_tanhf : float32_u -> float32_u = "caml_tanh_float32_bytecode" "tanhf"
+[@@noalloc]
 
 external c_atan2f : float32_u -> float32_u -> float32_u
   = "caml_atan2_float32_bytecode" "atan2f"
-  [@@noalloc]
+[@@noalloc]
 
 external c_powf : float32_u -> float32_u -> float32_u
   = "caml_power_float32_bytecode" "powf"
-  [@@noalloc]
+[@@noalloc]
 
 external c_fmaf : float32_u -> float32_u -> float32_u -> float32_u
   = "caml_fma_float32_bytecode" "fmaf"
-  [@@noalloc]
+[@@noalloc]
 
 (* The compiler only finds functions declared with [val] (see
    [lean_runtime.ml]). Each of these externals is therefore wrapped in a

@@ -1,8 +1,10 @@
 # The files below use OxCaml syntax that this version of ocamlformat cannot
 # parse, such as layout annotations ([type t : value mod portable]), unboxed
-# types ([int#]) and modes. On these files, ocamlformat would report a syntax
-# error and skip them. They are formatted manually, in the style that
-# ocamlformat applies to the other files in this directory.
+# types ([int#]) and modes, so it skips them. They were formatted with this
+# version of ocamlformat and the options in .ocamlformat, each such construct
+# being replaced by a placeholder of the same width while it ran, so they
+# follow the style of the other files in this directory. Keep that style when
+# editing them: ocamlformat does not check it.
 runtime/lean_array.ml
 runtime/lean_array.mli
 runtime/lean_arrays.ml
@@ -15,7 +17,6 @@ runtime/lean_exit.ml
 runtime/lean_exit.mli
 runtime/lean_exn.ml
 runtime/lean_exn.mli
-runtime/lean_expr.ml
 runtime/lean_expr.mli
 runtime/lean_expr_core.ml
 runtime/lean_expr_core.mli
@@ -29,14 +30,12 @@ runtime/lean_float.ml
 runtime/lean_float.mli
 runtime/lean_handle.ml
 runtime/lean_handle.mli
-runtime/lean_io.ml
 runtime/lean_io.mli
 runtime/lean_io_error.ml
 runtime/lean_io_error.mli
 runtime/lean_io_intf.mli
 runtime/lean_level.mli
 runtime/lean_mark.mli
-runtime/lean_name.ml
 runtime/lean_nat.ml
 runtime/lean_nat.mli
 runtime/lean_nat_intf.mli
@@ -51,15 +50,12 @@ runtime/lean_runtime.ml
 runtime/lean_runtime.mli
 runtime/lean_sarray.ml
 runtime/lean_sarray.mli
-runtime/lean_string.ml
 runtime/lean_string.mli
 runtime/lean_task.ml
 runtime/lean_task.mli
 runtime/lean_task_cell.ml
 runtime/lean_task_cell.mli
-runtime/lean_task_context.ml
 runtime/lean_task_context.mli
-runtime/lean_task_dropped.ml
 runtime/lean_task_dropped.mli
 runtime/lean_task_pool.ml
 runtime/lean_task_pool.mli

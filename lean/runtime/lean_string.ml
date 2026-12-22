@@ -35,12 +35,12 @@
    start of a string whose first byte continues a character. OxCaml code can
    pass any sequence of bytes as a [String], so the functions below read every
    sequence of bytes as a sequence of characters, and all in the same way. The
-   UTF-8 encoding of a Unicode scalar value is one character. Any other byte
-   is a character of its own, which is read as [default_char]. Lean code that
-   reads a string through these functions therefore reads a valid string of the
-   same length, with a character boundary wherever one of them reports one. A
-   valid string is read as Lean reads it. The functions that compare, hash or
-   copy the bytes of a string use the bytes as they are. *)
+   UTF-8 encoding of a Unicode scalar value is one character. Any other byte is
+   a character of its own, which is read as [default_char]. Lean code that reads
+   a string through these functions therefore reads a valid string of the same
+   length, with a character boundary wherever one of them reports one. A valid
+   string is read as Lean reads it. The functions that compare, hash or copy the
+   bytes of a string use the bytes as they are. *)
 
 open Lean_prim
 open Lean_nat
@@ -49,8 +49,8 @@ open Lean_panic
 
 let lean_string_hash s = hash_string s ~pos:0 ~len:(String.length s)
 
-(* Whether the two highest bits of the byte [c] are 1 and 0, as in every byte
-   of an encoding after the first. *)
+(* Whether the two highest bits of the byte [c] are 1 and 0, as in every byte of
+   an encoding after the first. *)
 let[@inline] is_continuation c = c land 0xc0 = 0x80
 
 (* The size of the encoding that the first byte [c] announces, or 1 if [c]
@@ -74,8 +74,8 @@ let[@inline] utf8_size c =
 
 (* The character whose encoding starts with the byte [c] at [i], or [-1] if no
    encoding of a Unicode scalar value starts there. The encoding of a character
-   is [char_width c] bytes: [c], then bytes that continue it. It is the
-   shortest encoding of that character. *)
+   is [char_width c] bytes: [c], then bytes that continue it. It is the shortest
+   encoding of that character. *)
 let decode_slow s i c =
   let size = String.length s in
   (* The byte [k] places after [i], with its two highest bits inverted. It is
@@ -106,12 +106,8 @@ let decode_slow s i c =
     then -1
     else
       let b1 = cont 1 and b2 = cont 2 and b3 = cont 3 in
-      let r =
-        ((c land 0x07) lsl 18) lor (b1 lsl 12) lor (b2 lsl 6) lor b3
-      in
-      if b1 lor b2 lor b3 < 0x40 && r >= 0x10000 && r <= 0x10ffff
-      then r
-      else -1
+      let r = ((c land 0x07) lsl 18) lor (b1 lsl 12) lor (b2 lsl 6) lor b3 in
+      if b1 lor b2 lor b3 < 0x40 && r >= 0x10000 && r <= 0x10ffff then r else -1
   else -1
 
 let[@inline] decode s i =
@@ -133,9 +129,9 @@ let[@inline] sat_add a b =
   let r = a + b in
   if r < 0 then max_int else r
 
-(* The position of the first byte of the encoding that contains the byte at
-   [i], if that encoding starts [k] to 3 bytes before [i], and -1 otherwise.
-   The bytes less than [k] before [i] continue a character. *)
+(* The position of the first byte of the encoding that contains the byte at [i],
+   if that encoding starts [k] to 3 bytes before [i], and -1 otherwise. The
+   bytes less than [k] before [i] continue a character. *)
 let rec encoding_start s i k =
   if k > i
   then -1
@@ -147,8 +143,8 @@ let rec encoding_start s i k =
     then i - k
     else -1
 
-(* Whether the byte at [i], which continues a character, belongs to the
-   encoding of a character that starts before [i]. *)
+(* Whether the byte at [i], which continues a character, belongs to the encoding
+   of a character that starts before [i]. *)
 let[@inline] continues s i = encoding_start s i 1 >= 0
 
 (* Whether a character starts at [i], which is less than the size of [s]. This
@@ -170,8 +166,8 @@ let[@inline] width s i =
 let[@inline] next s i =
   if i >= String.length s then sat_add i 1 else i + width s i
 
-(* The start of the character before [i], where the byte before [i] continues
-   a character. That byte is a character of its own unless it is inside the
+(* The start of the character before [i], where the byte before [i] continues a
+   character. That byte is a character of its own unless it is inside the
    encoding of a character, which then starts at most three bytes earlier. *)
 let prev_wide s i =
   let start = encoding_start s (i - 1) 1 in
@@ -213,9 +209,9 @@ let[@inline] continuation_bytes word =
   Int64.to_int
     (Int64.shift_right_logical (Int64.mul (Int64.logand marks ones) ones) 56)
 
-(* Lean keeps the number of characters in the string. Here it is counted at
-   each call, eight bytes at a time: it is the number of bytes that do not
-   continue a character. *)
+(* Lean keeps the number of characters in the string. Here it is counted at each
+   call, eight bytes at a time: it is the number of bytes that do not continue a
+   character. *)
 let lean_string_length s =
   let size = String.length s in
   let rec count i n =
@@ -266,8 +262,7 @@ let lean_string_utf8_get_bang s i =
   | Some c -> untag c
   | None ->
     untag
-      (lean_panic_fn default_char
-         "Error: invalid `String.Pos` at `String.get!`")
+      (lean_panic_fn default_char "Error: invalid `String.Pos` at `String.get!`")
 
 let[@inline] lean_string_utf8_next s i =
   if is_small i && small_nat_to_int i < String.length s
@@ -319,8 +314,8 @@ let lean_string_is_valid_pos s i =
 
 (* The byte [c] at [i] as Lean code reads it, where [c] is not an ASCII
    character. Lean code finds the start of a character by testing bytes, and
-   relies on every character having a first byte. A byte that is a character
-   of its own is therefore read as [default_char], as the character is. *)
+   relies on every character having a first byte. A byte that is a character of
+   its own is therefore read as [default_char], as the character is. *)
 let[@inline never] shown_byte s i c =
   if is_continuation c
   then if continues s i then c else default_char
@@ -346,8 +341,8 @@ let[@inline] lean_string_dec_lt a b = of_bool (String.compare a b < 0)
 
 let lean_string_compare a b = ordering (String.compare a b)
 
-(* Whether [i], which is at most the size of [s], is the end of [s] or the
-   start of a character. *)
+(* Whether [i], which is at most the size of [s], is the end of [s] or the start
+   of a character. *)
 let[@inline] is_boundary s i = i >= String.length s || starts_char s i
 
 (* Whether the [len] bytes of [a] from [apos] and those of [b] from [bpos],
@@ -444,8 +439,7 @@ let lean_string_front s = untag (get s 0)
 
 let lean_string_isprefixof p s =
   of_bool
-    (String.starts_with ~prefix:p s
-    && same_characters p s 0 0 (String.length p))
+    (String.starts_with ~prefix:p s && same_characters p s 0 0 (String.length p))
 
 let lean_string_posof s c =
   let c = tag c in
@@ -540,8 +534,8 @@ let lean_substring_prev ss i =
     let start = ss.start in
     lean_nat_sub (lean_string_utf8_prev ss.str (lean_nat_add start i)) start
 
-(* The position [n] characters after [i], stopping only at [stop] itself.
-   Beyond the end of the string, each position [j] is followed by [j + 1]. *)
+(* The position [n] characters after [i], stopping only at [stop] itself. Beyond
+   the end of the string, each position [j] is followed by [j + 1]. *)
 let rec substring_nextn s stop i n =
   if is_zero n || to_bool (lean_nat_dec_eq i stop)
   then i
@@ -568,8 +562,8 @@ let lean_substring_extract ss b e =
     }
 
 (* The end of the longest run of characters from [i] that satisfy [p], up to
-   [stop]. Every position beyond the end of the string is treated as holding
-   the default character. *)
+   [stop]. Every position beyond the end of the string is treated as holding the
+   default character. *)
 let rec substring_take_while s stop p i =
   if not (nat_lt i stop)
   then i

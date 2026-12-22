@@ -25,11 +25,10 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(** Input and output and processes for the Lean runtime. The functions that
-    Lean code calls are declared in [Lean_io_intf]. [Lean_runtime] includes
-    them and describes how they are called. An [IO] action returns
-    [Ok result] or [Error error], which has the same layout as Lean's
-    [EST.Out].
+(** Input and output and processes for the Lean runtime. The functions that Lean
+    code calls are declared in [Lean_io_intf]. [Lean_runtime] includes them and
+    describes how they are called. An [IO] action returns [Ok result] or
+    [Error error], which has the same layout as Lean's [EST.Out].
 
     The errors, the streams, the handles, the file system and the processes are
     in units of their own. Their types and the functions that Lean code calls
@@ -134,4 +133,6 @@ val spawn :
   args:String.t list ->
   cwd:String.t option ->
   env:(String.t * String.t option) list ->
-  inherit_env:bool -> setsid:bool -> child io
+  inherit_env:bool ->
+  setsid:bool ->
+  child io

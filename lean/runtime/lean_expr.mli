@@ -31,12 +31,12 @@
 
 (** The types below match Lean's, constructor for constructor and field for
     field. The [data] and [hash] fields are Lean's computed fields. The
-    functions below rely on these fields, so names, levels and terms are
-    private types. OxCaml code creates names and terms with the functions
-    below, which compute those fields. Levels are only created by compiled Lean
-    code. The types and functions are documented in [Lean_name], [Lean_level],
-    [Lean_expr_core], [Lean_expr_eq], [Lean_expr_order] and
-    [Lean_expr_print], which define them. *)
+    functions below rely on these fields, so names, levels and terms are private
+    types. OxCaml code creates names and terms with the functions below, which
+    compute those fields. Levels are only created by compiled Lean code. The
+    types and functions are documented in [Lean_name], [Lean_level],
+    [Lean_expr_core], [Lean_expr_eq], [Lean_expr_order] and [Lean_expr_print],
+    which define them. *)
 
 type name = Lean_name.name = private
   | Anonymous
@@ -228,8 +228,7 @@ val lean_expr_has_loose_bvar : expr -> Lean_nat.nat -> int#
 
 val lean_expr_lift_loose_bvars : expr -> Lean_nat.nat -> Lean_nat.nat -> expr
 
-val lean_expr_lower_loose_bvars :
-  expr -> Lean_nat.nat -> Lean_nat.nat -> expr
+val lean_expr_lower_loose_bvars : expr -> Lean_nat.nat -> Lean_nat.nat -> expr
 
 val lean_expr_instantiate1 : expr -> expr -> expr
 

@@ -62,8 +62,8 @@ val get : t -> int -> Lean_value.t
 (** The index must be at least 0 and less than the size. This is not checked. *)
 val set : t -> int -> Lean_value.t -> t
 
-(** The indices must be at least 0 and less than the size. This is not
-    checked. *)
+(** The indices must be at least 0 and less than the size. This is not checked.
+*)
 val swap : t -> int -> int -> t
 
 (** The array with the element added at the end. *)
