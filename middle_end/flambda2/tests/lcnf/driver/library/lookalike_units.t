@@ -21,6 +21,7 @@ Lean_from_lcnf.
   $ lower/lower && echo
   23
   $ printf 'prelude\nimport Init.Data.Repr\ndef hello : Nat := 42\n' > N.lean
+  $ sed 's/hello/other/' N.lean > Q.lean
   $ echo 'let () = print_endline (Lean_types.Nat.to_string P.N.hello)' \
   >   > client.ml
   $ ocamlopt_lean -O3 -lean-library ../small_library -for-pack P -c N.lean
@@ -32,18 +33,24 @@ Lean_from_lcnf.
   $ ./packed
   42
 
-The sign of a unit compiled from Lean is in the .cmx file of the unit and
-in that of the pack, and in no file of an OxCaml unit. ocamlobjinfo prints
-it as an imported interface without a digest. ocamlobjinfo.opt is the
-ocamlobjinfo of the build.
+The .cmx file of a unit compiled from Lean says so, and so does an archive
+that contains the unit. That of a pack of the unit does not, and neither does
+that of an OxCaml unit. ocamlobjinfo.opt is the ocamlobjinfo of the build.
 
-  $ ocamlobjinfo.opt N.cmx P.cmx > lean.info
-  $ ocamlobjinfo.opt client.cmx project/Client.cmx \
-  >   project/Lean_from_lcnf.cmx > oxcaml.info
-  $ grep -c '[[:space:]]compiled_from_lean$' lean.info
-  2
-  $ grep compiled_from_lean oxcaml.info
-  [1]
+  $ ocamlopt_lean -O3 -lean-library ../small_library -c Q.lean
+  $ ocamlopt_lean -a Q.cmx client.cmx -o mixed.cmxa
+  $ for file in N.cmx Q.cmx mixed.cmxa P.cmx client.cmx project/Client.cmx \
+  >   project/Lean_from_lcnf.cmx
+  > do
+  >   echo "$file: $(ocamlobjinfo.opt $file | grep -c '^Compiled from Lean')"
+  > done
+  N.cmx: 1
+  Q.cmx: 1
+  mixed.cmxa: 1
+  P.cmx: 0
+  client.cmx: 0
+  project/Client.cmx: 0
+  project/Lean_from_lcnf.cmx: 0
 
 A unit compiled from Lean is recognised as such, including under -opaque
 and when a module with the name of the marker comes first in the search
@@ -67,7 +74,7 @@ the compiler is run as an installed one (see installed_compiler.sh).
   $ ocamlopt_lean -O3 -lean-library ../small_library -opaque -c Opq.lean
   $ rm Opq.lean-user
 
-The unit is known by its sign, whatever archive of the runtime the link
+The unit is known by its .cmx file, whatever archive of the runtime the link
 finds. Here the archive is without the interfaces of the runtime.
 
   $ cp "$(ocamlopt -where)/lean_runtime/lean_runtime.cmxa" bundle

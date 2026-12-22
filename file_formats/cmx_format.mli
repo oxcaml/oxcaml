@@ -86,6 +86,8 @@ type unit_infos =
                                      present iff compiled with -lto-support *)
     ui_file_sections: File_sections.t;
     ui_need_stdlib: bool;         (* caml_standard_library_nat needed *)
+    ui_compiled_from_lean: bool;  (* Compiled from a Lean module. False for a
+                                     pack, whatever its members are. *)
   }
 
 type unit_infos_raw =
@@ -111,6 +113,7 @@ type unit_infos_raw =
       Flambda2_reaper.Lto_info.t File_sections.Idx.t option;
     uir_sections_length: int;      (* Byte length of all sections *)
     uir_need_stdlib: bool;         (* caml_standard_library_nat needed *)
+    uir_compiled_from_lean: bool;
   }
 
 (* Each .a library has a matching .cmxa file that provides the following
@@ -127,6 +130,7 @@ type lib_unit_info =
     li_quoted_cmx : Bitmap.t;   (* subset of lib_quoted_cmx *)
     li_external_symbols: string array;
     li_need_stdlib: bool;       (* caml_standard_library_nat needed *)
+    li_compiled_from_lean: bool;  (* see [ui_compiled_from_lean] *)
   }
 
 type library_infos =

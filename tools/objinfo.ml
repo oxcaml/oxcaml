@@ -366,6 +366,10 @@ let print_generic_fns gfns =
   printf "Apply functions:%a\n" pr_afuns gfns.apply_fun;
   printf "Send functions:%a\n" pr_afuns gfns.send_fun
 
+(* Printed only for the units that it describes *)
+let print_compiled_from_lean compiled_from_lean =
+  if compiled_from_lean then printf "Compiled from Lean: YES\n"
+
 let print_cmx_infos (uir, sections, crc) =
   print_general_infos Compilation_unit.output uir.uir_unit crc uir.uir_defines
     (Some uir.uir_format)
@@ -404,7 +408,9 @@ let print_cmx_infos (uir, sections, crc) =
     Zero_alloc_info.Raw.print uir.uir_zero_alloc_info
   end;
   printf
-    "Requires caml_standard_library_nat: %a\n" yesno_of_bool uir.uir_need_stdlib
+    "Requires caml_standard_library_nat: %a\n"
+    yesno_of_bool uir.uir_need_stdlib;
+  print_compiled_from_lean uir.uir_compiled_from_lean
 
 let print_cmxa_infos (lib : Cmx_format.library_infos) =
   printf "Extra C object files:";
@@ -424,7 +430,8 @@ let print_cmxa_infos (lib : Cmx_format.library_infos) =
             B.iter (fun i -> f lib.lib_imports_cmx.(i)) u.li_imports_cmx)
           (fun f -> B.iter (fun i -> f lib.lib_quoted_cmi.(i)) u.li_quoted_cmi)
           (fun f -> B.iter (fun i -> f lib.lib_quoted_cmx.(i)) u.li_quoted_cmx);
-        printf "Force link: %a\n" yesno_of_bool u.li_force_link)
+        printf "Force link: %a\n" yesno_of_bool u.li_force_link;
+        print_compiled_from_lean u.li_compiled_from_lean)
 
 let print_cmxs_infos header =
   List.iter

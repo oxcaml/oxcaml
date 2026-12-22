@@ -159,40 +159,24 @@ let unit_names (info : Cmx_format.library_infos) =
 let runtime_unit = "Lean_runtime"
 
 (* The units of an archive given to the link, each with whether it was
-   compiled from Lean: it has the sign of such a unit (see
-   [Lean_records.sign]) and is not a pack, which has the signs of its
-   members. No record is read for a unit of an archive. *)
+   compiled from Lean. No record is read for a unit of an archive. *)
 let archive_units info =
   match info with
   | None -> []
   | Some (info : Cmx_format.library_infos) ->
-      let signs =
-        List.filter_map
-          (fun (index, import) ->
-            if Lean_records.has_sign import then Some index else None)
-          (List.mapi
-             (fun index import -> (index, import))
-             (Array.to_list info.lib_imports_cmi))
-      in
       List.map
         (fun (unit : Cmx_format.lib_unit_info) ->
-          let compiled_from_lean =
-            (match unit.li_defines with
-              | _ :: _ :: _ -> false
-              | [] | [ _ ] -> true)
-            && List.exists (Misc.Bitmap.get unit.li_imports_cmi) signs
-          in
-          (Compilation_unit.name_as_string unit.li_name, compiled_from_lean))
+          ( Compilation_unit.name_as_string unit.li_name,
+            unit.li_compiled_from_lean ))
         info.lib_units
 
 (* A [.cmx] file given to the link, as the linker finds it, with the name of
    its unit, whether the unit was compiled from Lean, and the digest under
-   which the unit imports the interface Lean_from_lcnf. A unit was compiled
-   from Lean exactly if its [.cmx] file has the sign that only the
-   compilation of a Lean module writes (see [Lean_records.sign]). Nothing
-   else is read to decide this: a link without Lean code reads the files
-   that the linker reads, whatever its modules are named. A pack has no such
-   description: it inherits the imports of its members, and is treated like
+   which the unit imports the interface Lean_from_lcnf. The [.cmx] file
+   records whether the unit was compiled from Lean
+   ([Cmx_format.ui_compiled_from_lean]). Nothing else is read to decide this:
+   a link without Lean code reads the files that the linker reads, whatever
+   its modules are named. A pack has no such description, and is treated like
    other units.
 
    The object file, and the record with -lean-library, are located as the
@@ -233,8 +217,7 @@ let unit_file ~obj_ext requested =
                 {
                   file;
                   unit;
-                  compiled_from_lean =
-                    List.exists Lean_records.has_sign info.ui_imports_cmi;
+                  compiled_from_lean = info.ui_compiled_from_lean;
                   runtime = lean_from_lcnf_crc info.ui_imports_cmi;
                   beside;
                 }))

@@ -1337,14 +1337,11 @@ ocamlopt -lean-library lean_lib obj/models.cmxa \
 ```
 
 The link examines each `.cmx` and `.cmxa` file that it is given. A unit
-is compiled from Lean if its `.cmx` file has the sign that the compilation
-of a Lean module writes, and is not a pack. The sign is an imported
-interface named `compiled_from_lean`, without a digest, which
-`ocamlobjinfo` lists. No OxCaml unit has it: the name of a unit, and of a
-module in a source file, starts with an upper-case letter. The linker
-ignores an imported interface without a digest. If one of the files is
-such a unit,
-or an archive that contains one, the link adds `unix.cmxa`,
+is compiled from Lean if its `.cmx` file says so, in a field that only the
+compilation of a Lean module sets. An archive says the same of each of its
+units. A pack is not such a unit, whatever its members are. For a unit
+compiled from Lean, `ocamlobjinfo` prints `Compiled from Lean: YES`. If one
+of the files is such a unit, or an archive that contains one, the link adds `unix.cmxa`,
 `lean_runtime.cmxa` and `L/lean_lib.cmxa`, and sets the size of fiber
 stacks (see `-no-lean-task-fibers` in "Options").
 
@@ -1357,7 +1354,7 @@ stacks (see `-no-lean-task-fibers` in "Options").
   Lean's libraries is a unit compiled from Lean that is named `Init`,
   `Std` or `Lean`, or whose name starts with `Init__`, `Std__` or
   `Lean__`. An OxCaml unit with such a name is not one.
-- A link in which no unit has the sign is a link of OxCaml units. It
+- A link in which no unit is compiled from Lean is a link of OxCaml units. It
   reads neither a record nor a Lean runtime, whatever its modules are
   named: a project can have its own modules `Lean_from_lcnf` and
   `Lean_runtime`.
@@ -1482,18 +1479,6 @@ links.
   as those of this one. In both cases a program can contain code of two
   compilations of a module. Give `-leanopt` only options that set an
   option of Lean (`-D...`).
-- A unit that a compiler without the sign compiled from Lean. Its `.cmx`
-  file has no sign, so the link takes it for an OxCaml unit, and reads no
-  record for it. The linker refuses it together with the Lean runtime of
-  this compiler, whose interface `Lean_from_lcnf` has another digest. If
-  the unit needs nothing of the runtime and the link has no runtime, the
-  link succeeds, and the program does not run the `main` of the unit. The
-  same holds for a unit that needs the runtime, if the command gives the
-  runtime and the archive of Lean's libraries of the earlier compiler
-  explicitly (`unix.cmxa`, that compiler's `lean_runtime.cmxa` and its
-  `lean_lib.cmxa`): the link succeeds, and the program runs no `main`,
-  prints nothing and exits with status 0.
-  Compile again every unit that an earlier compiler compiled.
 
 **Rules for Dune.** A Dune project with one module `Foo.lean`, which
 defines `main`, can use these rules, with

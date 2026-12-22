@@ -209,17 +209,12 @@ let implementation unix ~lcnf_to_cmm ~backend_flags ~required_units
       Misc.try_finally ?always:None
         ~exceptionally:(fun () -> Misc.remove_file unfinished)
         (fun () ->
-          (* The unit has the sign of a unit compiled from Lean, by which
-             the link knows it (see [Lean_records.sign]). *)
           let unit =
             Compilenv.build_unit_info ~main_module_block_format
               ~static_data:(Slambda.CU_data.empty ())
           in
           Compilenv.write_unit_info
-            {
-              unit with
-              ui_imports_cmi = Lean_records.sign :: unit.ui_imports_cmi;
-            }
+            { unit with ui_compiled_from_lean = true }
             unfinished;
           Warnings.check_fatal ();
           Sys.rename unfinished cmx))

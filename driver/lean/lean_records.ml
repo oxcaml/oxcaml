@@ -122,16 +122,6 @@ let import_lean_from_lcnf () =
   | (_ : Digest.t) -> true
   | exception Not_found -> false
 
-(* The name starts with a lower-case letter. The name of the unit of a source
-   file starts with the upper-case form of the first letter of the name of the
-   file, and a module that a source file names starts with an upper-case
-   letter, so no OxCaml unit has this name and none imports it. *)
-let compiled_from_lean = Compilation_unit.Name.of_string "compiled_from_lean"
-let sign = Import_info.create compiled_from_lean ~crc_with_unit:None
-
-let has_sign import =
-  Compilation_unit.Name.equal (Import_info.name import) compiled_from_lean
-
 (* The digest of the first of [files] that is in one of [dirs]. *)
 let digest_found ~dirs files =
   match

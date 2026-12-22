@@ -925,7 +925,7 @@ Smaller:
     compilations of a module are therefore packed and linked without an
     error (WDF-1), and so are the units of a plugin made with `-shared`.
     The smallest fix: `-pack` and `-shared` run the comparison of
-    compilations on the units that have the sign.
+    compilations on the units compiled from Lean.
   - A link rejects an OxCaml unit, given as a `.cmx` file, that has the
     name of a unit that a unit compiled from Lean needs (WDG-5). It does
     not look for such a unit in an archive or in a pack. The records name
@@ -935,7 +935,7 @@ Smaller:
     definitions of one unit, so the unit of the library archive must not
     be needed by another unit of that archive. A fix would compare the
     units that the link defines with those of the library (`UNITS`), and
-    require the sign of each.
+    require that each is compiled from Lean.
   - A record `U.lean-user` that was cut short after its line
     `compilation` is read as a complete record without lines `needs`
     (WDG-2). The driver writes records atomically, so this needs a file

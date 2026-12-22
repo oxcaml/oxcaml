@@ -26,7 +26,7 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** Compilation of Lean source files passed to the driver.
@@ -374,17 +374,16 @@ val link_inputs :
     and before all the other files if there are none.
 
     A unit is located in the same way as the linker locates it. The unit was
-    compiled from Lean exactly if its [.cmx] file has the sign that {!compile}
-    writes ({!Lean_records.sign}) and is not a pack. Its record ([.lean-user])
-    must then exist and must match that [.cmx] file and the object file beside
-    it, otherwise the link fails.
+    compiled from Lean exactly if its [.cmx] file says so
+    ([Cmx_format.ui_compiled_from_lean]), which that of a pack never does. Its
+    record ([.lean-user]) must then exist and must match that [.cmx] file and
+    the object file beside it, otherwise the link fails.
 
-    A unit of an archive was compiled from Lean by the same sign. No record is
-    read for it, so the link does not check its files, and does not run its
-    [main].
+    An archive says the same of each of its units. No record is read for such a
+    unit, so the link does not check its files, and does not run its [main].
 
-    If no file has a unit with the sign, the files are returned unchanged, and
-    neither a record nor a Lean runtime is read, whatever the modules of the
+    If no file has a unit compiled from Lean, the files are returned unchanged,
+    and neither a record nor a Lean runtime is read, whatever the modules of the
     link are named. Otherwise the runtime of the link is the one that the
     command gives: an archive named as the archive of the runtime, or a file or
     an archive with the unit [Lean_runtime]. If the command gives none, it is

@@ -26,7 +26,7 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** The files that the driver reads and writes besides those of OxCaml: the
@@ -181,21 +181,6 @@ val import_lean_from_lcnf : unit -> bool
     [Lean_from_lcnf], as every unit compiled from Lean does. The digest of this
     interface tells the link which Lean runtime the unit was compiled with.
     Returns false if the interface is not on the load path. *)
-
-val sign : Import_info.t
-(** The sign of a unit compiled from Lean: an imported interface without a
-    digest, which the compilation of a Lean module adds to the interfaces that
-    the [.cmx] file of the unit imports. A [.cmx] file is that of a unit
-    compiled from Lean exactly if it has the sign and is not a pack, which has
-    the signs of its members. No OxCaml unit has it: the name of the interface
-    starts with a lower-case letter, which the name of a unit of a source file
-    and the name of a module in a source file never do. The linker checks the
-    digests of imported interfaces and requires no implementation for them, so
-    it ignores the sign, as it ignores every import without a digest. An archive
-    and a pack keep the imports of their units. *)
-
-val has_sign : Import_info.t -> bool
-(** Whether an import is {!sign}. *)
 
 val archive_marker : Cmx_format.library_infos -> string option
 (** The digest of the interface [Lean_from_lcnf] that the units of an archive

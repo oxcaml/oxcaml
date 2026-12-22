@@ -1,4 +1,4 @@
-A unit that the driver compiled from Lean is known by the sign in its .cmx
+A unit that the driver compiled from Lean is known by a field of its .cmx
 file, whatever the link is given and whatever runtime it finds. Its record
 is required, and it is linked with the runtime that it was compiled with. A
 runtime that the command gives under another name is that runtime, although
