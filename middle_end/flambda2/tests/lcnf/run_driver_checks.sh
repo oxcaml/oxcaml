@@ -7779,6 +7779,14 @@ def settled : String :=
   | true => Shape.name (h ▸ chosen (settle 3) : Pick true)
   | false => Paint.name (h ▸ chosen (settle 3) : Pick false)
 
+/- The function `noConfusion` that Lean generates for a type rewrites along
+a proof that names the type. The type gives no proof, although its
+declaration depends on an axiom. -/
+axiom Step : Nat → Nat
+inductive Reach : Nat → Type where
+  | start : Reach 0
+  | next : Reach n → Reach (Step n)
+
 /- Two types of arrays whose elements have the same representation. -/
 unsafe def boundedImpl (xs : Array (Shape × Fin 5)) : Array (Shape × Nat) :=
   unsafeCast xs

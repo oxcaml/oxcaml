@@ -321,11 +321,15 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   length,
   `def Vec.swap (v : Vec α (n + m)) : Vec α (m + n) := Nat.add_comm n m ▸ v`
   is accepted, and so is each of its applications. A proof by
-  `native_decide` depends on an axiom that is not standard. The proof of a
-  cast is made from the arguments of the cast other than the value and
-  the types, and, for a definition that only casts, by the definition. A
-  proof that is a parameter of the declaration comes from its callers
-  (see "Casts that are not detected").
+  `native_decide` depends on an axiom that is not standard. A proof
+  depends on `sorry` or on an axiom if a declaration that it uses does,
+  as for `#print axioms`, except through a declaration that is a type, a
+  function to types or a predicate: such a declaration gives no proof.
+  For `cast`, `Eq.mp` and the other functions that take the proof as an
+  argument, that argument is the proof. A definition that only casts can
+  make the proof from any of its arguments other than the value and the
+  types, and from what it uses itself. A proof that is a parameter of the
+  declaration comes from its callers (see "Casts that are not detected").
 
   A cast by a proof between two types whose representations differ is
   always an error. If the proof depends neither on `sorry` nor on such an

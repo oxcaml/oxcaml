@@ -701,10 +701,22 @@ def standardAxioms : List Name :=
 on an axiom that is not standard. -/
 abbrev Axioms := IO.Ref (Std.HashMap Name Bool)
 
+/-- Whether a constant of this type is a type, a function to types or a
+predicate. -/
+def isTypeFormer : Expr → Bool
+  | .forallE _ _ body _ => isTypeFormer body
+  | .mdata _ type => isTypeFormer type
+  | .sort _ => true
+  | _ => false
+
 mutual
 
 /-- Whether a term depends on `sorry` or on an axiom that is not one of
-`standardAxioms`, directly or through the constants to which it refers. -/
+`standardAxioms`, directly or through the constants to which it refers. A
+constant that is a type, a function to types or a predicate is not
+examined: it gives no proof, even if its declaration depends on an axiom.
+The noConfusion function that Lean generates for an inductive type
+rewrites along a proof that names the type. -/
 partial def usesOtherAxiom (cache : Axioms) (env : Environment) (e : Expr) :
     IO Bool :=
   e.getUsedConstants.anyM (constUsesOtherAxiom cache env)
@@ -716,16 +728,15 @@ partial def constUsesOtherAxiom (cache : Axioms) (env : Environment)
   cache.modify (·.insert n false)
   let answer ← match env.find? n with
     | none => pure false
-    | some (.axiomInfo _) => pure !(standardAxioms.contains n)
     | some info =>
-      usesOtherAxiom cache env info.type
-        <||> (match info.value? (allowOpaque := true) with
-          | some value => usesOtherAxiom cache env value
-          | none => pure false)
-        <||> (match info with
-          | .inductInfo ind =>
-            ind.ctors.anyM (constUsesOtherAxiom cache env)
-          | _ => pure false)
+      if isTypeFormer info.type then pure false
+      else if info matches .axiomInfo _ then
+        pure !(standardAxioms.contains n)
+      else
+        usesOtherAxiom cache env info.type
+          <||> (match info.value? (allowOpaque := true) with
+            | some value => usesOtherAxiom cache env value
+            | none => pure false)
   cache.modify (·.insert n answer)
   return answer
 
@@ -744,12 +755,11 @@ def sameType (src dst : Expr) : MetaM Bool :=
 /-- The reason for which the check rejects the declaration `n`, if there
 is one. The declaration applies a cast to two types whose representations
 differ, or to two types that cannot be compared and that are not equal by
-definition. In the second case, a cast by a proof is only rejected if one
-of its arguments, other than the value and the types, depends on `sorry`
-or on an axiom that is not standard: a proof that does not, such as a
-hypothesis of a `match`, shows that the two types are equal. A hypothesis
-that is a parameter of the declaration is supplied by the caller, and is
-not examined here. -/
+definition. In the second case, a cast by a proof is only rejected if the
+proof depends on `sorry` or on an axiom that is not standard: a proof that
+does not, such as a hypothesis of a `match`, shows that the two types are
+equal. A hypothesis that is a parameter of the declaration is supplied by
+the caller, and is not examined here. -/
 def rejectedCast? (parametric : Parametric) (axioms : Axioms) (n : Name) :
     MetaM (Option MessageData) := do
   let env ← getEnv
@@ -776,12 +786,17 @@ def rejectedCast? (parametric : Parametric) (axioms : Axioms) (n : Name) :
     if verdict == .same then return
     if verdict == .unknown then
       if ← sameType src dst then return
-    -- The proof is made by the function, if it is a definition, from its
+    -- A function of `castFns` takes the proof as an argument. A
+    -- definition that only casts can make the proof from any of its
     -- arguments other than the value and the types.
+    let primitive := (castFns.lookup name).isSome
     let proved ← (pure fn.byProof)
       <&&> notM (constUsesOtherAxiom axioms env name)
       <&&> notM ((args.zipIdx.filter (·.2 != fn.value)).anyM fun arg => do
-        if ← isTypeFormerType (← inferType arg.1) then return false
+        let type ← inferType arg.1
+        if primitive then
+          if !(← isProp type) then return false
+        else if ← isTypeFormerType type then return false
         usesOtherAxiom axioms env arg.1)
     if verdict == .unknown then
       if proved || (← isComputedFieldsCast n src dst) then return
