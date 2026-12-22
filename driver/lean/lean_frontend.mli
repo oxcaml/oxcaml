@@ -297,9 +297,9 @@ val link_inputs :
 
     A unit is located in the same way as the linker locates it. The unit was
     compiled from Lean exactly if its [.cmx] file has the sign that {!compile}
-    writes ({!Lean_records.sign}). Its record ([.lean-user]) must then exist and
-    must match that [.cmx] file and the object file beside it, otherwise the
-    link fails.
+    writes ({!Lean_records.sign}) and is not a pack. Its record ([.lean-user])
+    must then exist and must match that [.cmx] file and the object file beside
+    it, otherwise the link fails.
 
     A unit of an archive was compiled from Lean by the same sign. No record is
     read for it, so the link does not check its files, and does not run its

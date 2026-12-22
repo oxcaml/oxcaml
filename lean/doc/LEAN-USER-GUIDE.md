@@ -1090,8 +1090,12 @@ interface records the path of its source, and `P.cmx` records the digest
 of `P.cmi`. The same source compiled at another output path is therefore
 another compilation: a unit compiled against one is not linked with the
 other. The same relative path in another working directory gives the same
-files. A build that keeps or moves compiled files, as a cache does, must
-use the same relative output paths.
+compilation digest: `P.lean-deps` and the files that it names are the
+same. The other files need not be: with `-g`, `P.o` contains the absolute
+path of the current directory, and so does `P.cmti` with `-bin-annot`
+(see "Compiling a unit" under "Making the library in steps", where
+`BUILD_PATH_PREFIX_MAP` is named). A build that keeps or moves compiled
+files, as a cache does, must use the same relative output paths.
 Any other file is written to a temporary directory, which is removed
 when the command exits. A command that a signal ends does not remove it,
 nor the directory of links that is created for manifests. A build system
@@ -1398,6 +1402,16 @@ links.
   is given need one compilation of it. The rule for a module must
   therefore run again when a file of any module that it imports, directly
   or indirectly, changes.
+- That a unit inside a pack is the compilation that its importers need.
+  `ocamlopt -pack` reads no record of its members, and a link reads no
+  record for a `.cmx` file that defines more than one unit. A unit
+  compiled from Lean with `-for-pack` is therefore not compared with the
+  compilation that another unit needs, neither when it is packed nor when
+  the pack is linked: two units compiled against two compilations of one
+  module are packed and linked without an error. `ocamlopt -shared` reads
+  no record either, of the units that it puts in a plugin. Compare the
+  units before they are packed, by a link of the loose `.cmx` files, or do
+  not pack units compiled from Lean.
 - That an OxCaml unit does not take the place of a unit compiled from
   Lean, where the link reads no record that names that unit. The link
   rejects an OxCaml unit given as a `.cmx` file whose name is that of a
@@ -1408,12 +1422,28 @@ links.
   interface of a unit of `L` is not rejected in this way either. Only
   OxCaml's own consistency checks then apply, and they compare
   interfaces, which can hide the layout of a type.
+- A record that was cut short. The driver writes a record under another
+  name and then renames it, so this needs a file damaged from outside. A
+  record `P.lean-user` that still has its line `compilation` and has lost
+  lines `needs` is not recognised: it is read as a complete record.
+- Without `-lean-library`, a record removed from the Lean directory. The
+  driver takes a module that Lean finds in the Lean directory for a user
+  module only if the directory has the record `U.lean-user` of its unit.
+  Without the record, it takes the module for one of Lean's libraries,
+  compiles its unit into the Lean directory, and records no compilation
+  of it (see "The Lean directory is a cache for interactive use" under
+  "Limitations").
 - A unit that a compiler without the sign compiled from Lean. Its `.cmx`
   file has no sign, so the link takes it for an OxCaml unit, and reads no
   record for it. The linker refuses it together with the Lean runtime of
   this compiler, whose interface `Lean_from_lcnf` has another digest. If
   the unit needs nothing of the runtime and the link has no runtime, the
-  link succeeds, and the program does not run the `main` of the unit.
+  link succeeds, and the program does not run the `main` of the unit. The
+  same holds for a unit that needs the runtime, if the command gives the
+  runtime and the archive of Lean's libraries of the earlier compiler
+  explicitly (`unix.cmxa`, that compiler's `lean_runtime.cmxa` and its
+  `lean_lib.cmxa`): the link succeeds, and the program runs no `main`,
+  prints nothing and exits with status 0.
   Compile again every unit that an earlier compiler compiled.
 
 **Rules for Dune.** A Dune project with one module `Foo.lean`, which
@@ -1850,11 +1880,15 @@ annotation.
   underscore, or contain two consecutive underscores, since the unit could
   then also be that of another module (`A.B__C` and `A__B.C`). The
   following modules are also rejected:
-  - two modules whose names differ only in the case of letters, among the
-    modules that one compilation loads, since their files would have the
-    same names on a file system that does not distinguish case. The link
-    does not make this check: two such units that no Lean module loads
-    together can be linked into one program;
+  - two modules whose names differ only in the case of letters, since
+    their files would have the same names on a file system that does not
+    distinguish case. With `-lean-library`, the check is made among the
+    user modules that one compilation loads. With the Lean directory, it
+    is made among the modules whose units the compilation needs: a module
+    all of whose code Lean inlined is not among them, so a module that
+    imports two such modules and only inlines their code is compiled. The
+    link does not make this check: two such units that no Lean module
+    loads together can be linked into one program;
   - a module whose unit has the name of a unit of OxCaml's libraries or of
     the Lean runtime (`Stdlib`, `Unix`, `Obj`, `Lean_...`);
   - a module whose first component is `Init`, `Std`, `Lean`,

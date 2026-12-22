@@ -132,12 +132,13 @@ val sign : Import_info.t
 (** The sign of a unit compiled from Lean: an imported interface without a
     digest, which the compilation of a Lean module adds to the interfaces that
     the [.cmx] file of the unit imports. A [.cmx] file is that of a unit
-    compiled from Lean exactly if it has the sign. No OxCaml unit has it: the
-    name of the interface starts with a lower-case letter, which the name of a
-    unit of a source file and the name of a module in a source file never do.
-    The linker checks the digests of imported interfaces and requires no
-    implementation for them, so it ignores the sign, as it ignores every import
-    without a digest. An archive and a pack keep the imports of their units. *)
+    compiled from Lean exactly if it has the sign and is not a pack, which has
+    the signs of its members. No OxCaml unit has it: the name of the interface
+    starts with a lower-case letter, which the name of a unit of a source file
+    and the name of a module in a source file never do. The linker checks the
+    digests of imported interfaces and requires no implementation for them, so
+    it ignores the sign, as it ignores every import without a digest. An archive
+    and a pack keep the imports of their units. *)
 
 val has_sign : Import_info.t -> bool
 (** Whether an import is {!sign}. *)

@@ -801,6 +801,50 @@ Smaller:
   more than the linker does, to find the units compiled from Lean (review
   8, DR-2: 0.06 ms a file). A link without such a unit reads nothing of
   the Lean runtime.
+- A link compares the compilations of the units compiled from Lean that
+  it is given as loose `.cmx` files, and no others (see "What is not
+  checked" in `LEAN-USER-GUIDE.md`):
+  - No record is read for a unit of an archive or of a pack
+    (`Lean_link.unit_file` returns `None` for a `.cmx` file that defines
+    more than one unit, and `ocamlopt -pack` reads no record of its
+    members). Two units compiled with `-for-pack` against two
+    compilations of a module are therefore packed and linked without an
+    error (WDF-1), and so are the units of a plugin made with `-shared`.
+    The smallest fix: `-pack` and `-shared` run the comparison of
+    compilations on the units that have the sign.
+  - A link rejects an OxCaml unit, given as a `.cmx` file, that has the
+    name of a unit that a unit compiled from Lean needs (WDG-5). It does
+    not look for such a unit in an archive or in a pack. The records name
+    no unit of a Lean library, so an OxCaml unit with the name and the
+    interface of a unit of the library is not rejected either. Whether
+    the linker accepts such a link was not tried: it refuses two
+    definitions of one unit, so the unit of the library archive must not
+    be needed by another unit of that archive. A fix would compare the
+    units that the link defines with those of the library (`UNITS`), and
+    require the sign of each.
+  - A record `U.lean-user` that was cut short after its line
+    `compilation` is read as a complete record without lines `needs`
+    (WDG-2). The driver writes records atomically, so this needs a file
+    damaged from outside. Fix: write the version line last, so that a
+    file without it is rejected.
+- With the Lean directory, the driver takes a module that Lean finds in
+  the directory for a user module only if the directory has the record
+  `U.lean-user` of its unit. After the record is removed, a compilation
+  of a module that imports the module compiles the unit a second time, as
+  a unit of Lean's libraries, and records no compilation of it, and a
+  later link of two compilations succeeds (WDF-2). That second
+  compilation stays in `lean_lib.cmxa`, so a later link that omits the
+  `.cmx` file of the unit succeeds with it. No sequence of the driver's
+  own commands removes a record. The proposal: decide
+  that a unit is one of Lean's libraries by something other than the
+  absence of the record (`Lean_paths.has_reserved_root`, or that Lean
+  finds the `.olean` file outside the Lean directory), and report the
+  missing record as `Needed_unit_unfinished` reports an empty one. This
+  was tried and withdrawn: the driver checks `missing_primitive` and
+  `stubbed_extern` compile a module into the Lean directory with Lean
+  alone, so that the driver takes it for a module of Lean's libraries,
+  and they fail with the proposal. They would need another way to make
+  such a module, or the rule would need a marker for it.
 - A Lean `main` in a module that is not the last file of the program is
   not run. The driver prints a warning when the last file is a Lean
   module. It cannot tell whether OxCaml code that comes last calls `main`
