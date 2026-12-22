@@ -26,7 +26,7 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 let ( / ) = Filename.concat

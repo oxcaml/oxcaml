@@ -255,8 +255,8 @@ pull request that touches a registered directory.
 
 ## Per-file header
 
-Every `.ml`/`.mli`/`.v` file under a registered directory starts with a header
-comment:
+Every `.ml`/`.mli`/`.v` file under a registered directory has a header comment
+at its start, after the licence header if there is one:
 
 ```
 (*= OxCaml-Written-By: ai:<model>
