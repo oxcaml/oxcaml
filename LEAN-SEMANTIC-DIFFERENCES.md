@@ -428,7 +428,7 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   updated in place (see `lean/runtime/lean_array.mli`), so these casts
   change nothing.
 - **The casts of Lean's libraries.** The libraries are checked when they
-  are compiled, and five of their declarations contain a cast that the
+  are compiled, and seven of their declarations contain a cast that the
   check rejects. They are listed, with the reason for each, in
   `lean/tools/LcnfExport/CastExceptions.lean`. A rejected cast in any other
   declaration of the libraries is an error when the library is made.
@@ -438,6 +438,17 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   - `Array.modifyMUnsafe` casts a unit to the type of the elements, and
     stores it in place of the element that it passes to the function. The
     unit is replaced by the result before the array is returned.
+  - `Array.mapMUnsafe` and `Array.mapFinIdxMUnsafe`, which implement
+    `Array.mapM` and `Array.mapFinIdxM`, cast the result of the loop from
+    `m (Array PNonScalar)` to `m (Array β)`, for the monad `m` of the
+    function that is mapped. `m` is a type variable, so the two types are
+    not comparable. The value is built by `pure` and `bind` of the monad,
+    whose compiled code cannot depend on the type argument that Lean
+    erases, so it is the value that the same code builds at `Array β`.
+    A program that casts under a type variable in this way is rejected.
+    It can cast the value inside the monad instead, as in
+    `unsafeCast <$> action`, where the cast is from `Array PNonScalar`
+    to `Array β`.
   - `Lake.Job.collectVector` casts a unit to the type of the results, and
     fills the vector of results with it. Every index is assigned before
     the vector is returned.

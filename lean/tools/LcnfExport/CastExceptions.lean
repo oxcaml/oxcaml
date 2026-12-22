@@ -31,11 +31,11 @@ import Lean
 The casts of Lean's libraries that the check of casts does not reject.
 
 The check (see Casts.lean) rejects a declaration that casts a value between
-two types that OxCaml does not represent in the same way. A few
-declarations of Lean's libraries contain such a cast. The two tables of
-this file name them, by module and by declaration. A rejected cast in a
-declaration of Lean's libraries that is in neither table is an error when
-the library is made.
+two types that OxCaml does not represent in the same way, or that the check
+cannot compare. A few declarations of Lean's libraries contain such a cast.
+The two tables of this file name them, by module and by declaration. A
+rejected cast in a declaration of Lean's libraries that is in neither table
+is an error when the library is made.
 
 The last section is a rule, not a table: it accepts the casts that Lean
 generates for a type with computed fields, in a module of the user as in a
@@ -52,14 +52,16 @@ open Lean
 
 namespace LcnfExport
 
-/-- The declarations whose cast is harmless, because the value is never read
-at the new type. The only effect of an entry is that the error is not raised
-for the declaration: the cast is compiled as it is written.
+/-- The declarations whose cast is harmless. There are two kinds of reason:
+the value is never read at the new type, or the value is the one that the
+same code builds at the new type. The only effect of an entry is that the
+error is not raised for the declaration: the cast is compiled as it is
+written.
 
 Before adding an entry, read the code that uses the result of the cast. The
 comment above the entry must give the two types of the cast and the use of
-the value, and show that this backend never reads the value at the new
-type. -/
+the value, and show that this backend never reads, at the new type, a value
+that was built at a type with another representation. -/
 def harmlessCasts : List (Name × Name) :=
   [-- From `Unit × Unit` to `Expr`. The pair fills the keys of an empty
    -- cache of expressions. `replaceUnsafeM` only takes the address of a
@@ -77,6 +79,17 @@ def harmlessCasts : List (Name × Name) :=
    -- the same index. The array that contains the unit is neither passed
    -- to `f` nor returned.
    (`Init.Data.Array.Basic, `Array.modifyMUnsafe),
+   -- From `m (Array PNonScalar)` to `m (Array β)`, for the monad `m` of
+   -- the function that is mapped, which is a type variable. The value is
+   -- built by `pure` and `bind` of the monad at the type
+   -- `Array PNonScalar`. Lean erases the type argument of `pure` and of
+   -- `bind`, so their compiled code cannot depend on it, and the value is
+   -- the one that the same code builds at `Array β`. The array in it
+   -- holds the results of the function, which have the type `β`. The
+   -- check cannot make this argument for a type variable.
+   (`Init.Data.Array.Basic, `Array.mapMUnsafe),
+   -- The same cast as in `Array.mapMUnsafe`, for the same reason.
+   (`Init.Data.Array.Basic, `Array.mapFinIdxMUnsafe),
    -- From `Unit` to the type `α` of the results of a vector of jobs. The
    -- unit fills the vector in which the results are collected.
    -- `collectVector` returns a job whose vector contains the result of a
