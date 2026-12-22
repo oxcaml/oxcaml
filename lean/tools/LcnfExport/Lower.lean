@@ -108,11 +108,19 @@ before it moved the closed terms out, and the code of its last phase (the
 IR), in which each computation that it moved out is a reference to the
 closed term. Such a closed term is not always named after `n`: where an
 earlier declaration of the module has the same computation, Lean uses the
-closed term that it created for that declaration. -/
+closed term that it created for that declaration. Where the code boxes a
+closed term that is a scalar, it refers to a boxed constant
+(`f._boxed_const_N`) that Lean created, and the code of the boxed constant
+refers to the closed term. The references of these boxed constants are
+therefore followed. Those of other declarations are not. -/
 def usedClosedTerms (n : Name) : CoreM (Array Name) := do
   let env ← getEnv
   let some decl := IR.findEnvDecl env n | return #[]
-  return (IR.collectUsedDecls env [decl]).filter (isClosedTerm env)
+  let boxed := (IR.collectUsedDecls env [decl]).filterMap fun m =>
+    if isBoxedConstantName m && !env.contains m then IR.findEnvDecl env m
+    else none
+  return (IR.collectUsedDecls env (decl :: boxed.toList)).filter
+    (isClosedTerm env)
 
 /-- The stored closed terms whose computations a function `n` that the
 rerun lifted out of a declaration can have (see "Code that Lean merged" in
@@ -187,7 +195,8 @@ def useStoredClosedTerms (partners : Array (Name × Name)) (d : Decl .pure)
     -- Lean can store two closed terms of a module that have the same code
     -- (see `withClosedTermsUsed`), and the cache returns one of them. The
     -- closed terms that Lean used for `d` are made the ones returned: those
-    -- that it created for `d`, and those to which its code for `d` refers.
+    -- that it created for `d`, and those to which its code for `d` refers,
+    -- directly or through a boxed constant (see `usedClosedTerms`).
     -- Otherwise a computation of `d` could be replaced by the other closed
     -- term. A closed term whose code refers to the one that Lean used
     -- would then not be found in the code of `d`.
