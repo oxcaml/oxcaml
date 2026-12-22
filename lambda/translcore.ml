@@ -580,15 +580,17 @@ let zero_alloc_of_application
 (* Refine the nullability of the value field at [pos] of [shape] from its type
    [ty] at the read site. *)
 let refine_mixed_field_nullability env ty shape pos =
-  List.mapi (fun i field_layout ->
-      match field_layout with
-      | Pvalue ({ nullable = Nullable; _ } as kind) when i = pos ->
-        begin match maybe_pointer_type env ty with
-        | _, Non_nullable -> Pvalue { kind with nullable = Non_nullable }
-        | _, Nullable -> field_layout
-        end
-      | _ -> field_layout)
-    shape
+  match Iarray.get shape pos with
+  | Pvalue ({ nullable = Nullable; _ } as kind) ->
+    begin match maybe_pointer_type env ty with
+    | _, Non_nullable ->
+      Iarray.mapi (fun i field_layout ->
+          if i = pos then Pvalue { kind with nullable = Non_nullable }
+          else field_layout)
+        shape
+    | _, Nullable -> shape
+    end
+  | _ -> shape
 
 let rec transl_exp ~scopes layout e =
   transl_exp1 ~scopes ~in_new_scope:false layout e
@@ -802,12 +804,13 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
   | Texp_unboxed_bool b ->
       Lconst(Const_base(Const_untagged_int8(Numbers.Int8.of_bool b)))
   | Texp_tuple (el, locality_mode) ->
-      let ll, sorts, shape =
+      let ll, sorts, layouts =
         transl_list_with_layout ~scopes
           (List.map
              (fun (_, e, s) -> e, Jkind.Sort.default_for_transl_and_get s) el)
         |> Misc.Stdlib.List.split3
       in
+      let shape = Iarray.of_list layouts in
       (* Shapes containing splices are checked after static evaluation *)
       if not (Lambda.mixed_block_shape_has_splices shape) then
         Typeopt.assert_mixed_product_support_for_lambda_shape e.exp_loc Tuple
@@ -840,7 +843,9 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
         List.map (fun (l, e, s) ->
             (l, e, Jkind.Sort.default_for_transl_and_get s)) el
       in
-      let shape = List.map (fun (_, e, s) -> layout_exp s e) el in
+      let shape =
+        Misc.Stdlib.Iarray.of_list_map (fun (_, e, s) -> layout_exp s e) el
+      in
       let ll = List.map (fun (_, e, s) ->
         let layout = layout_exp s e in
         transl_exp ~scopes layout e) el in
@@ -984,7 +989,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
                        always stay in the same place because the reordering
                        sorting is stable and immediates are always put in the
                        value prefix of a mixed block. *)
-                    Pvalue Lambda.generic_value :: shape
+                    Iarray.append [| Pvalue Lambda.generic_value |] shape
                   in
                   Pmakeblock(0, Immutable, Shape shape, locality_mode)
               | Constructor_immediate_all_void ->
@@ -1038,9 +1043,9 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
                       lid; label = lbl; locality_mode; } ->
       let shape =
         (Shape
-            [ Pvalue (Typeopt.value_kind arg.exp_env arg.exp_loc arg.exp_type);
-              Pvalue { raw_kind = Pintval; nullable = Non_nullable }
-            ])
+            [| Pvalue (Typeopt.value_kind arg.exp_env arg.exp_loc arg.exp_type);
+               Pvalue { raw_kind = Pintval; nullable = Non_nullable }
+            |])
       in
       let arg_sort = Jkind.Sort.default_for_transl_and_get arg_sort in
       let record_repres =
@@ -1168,7 +1173,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
              is good enough *)
           layout_of_sort l.lbl_loc sort
       in
-      let layouts = Array.map lbl_layout lbl.lbl_all |> Array.to_list in
+      let layouts = Misc.Stdlib.Iarray.of_array_map lbl_layout lbl.lbl_all in
       let arg_sort = Jkind.Sort.default_for_transl_and_get arg_sort in
       let arg_layout = layout_exp arg_sort arg in
       let targ = transl_exp ~scopes arg_layout arg in
@@ -1246,7 +1251,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
         | Record_mixed shape ->
           (* Update the shape with details for the modified field. *)
           let shape =
-            List.mapi (fun pos field_layout ->
+            Iarray.mapi (fun pos field_layout ->
                 if pos <> lbl.lbl_pos then field_layout
                 else
                   Typeopt.refine_layout newval.exp_env newval.exp_loc
@@ -2749,6 +2754,22 @@ and transl_record ~scopes loc env mode fields repres opt_init_expr =
        of the copy *)
     let copy_id = Ident.create_local "newrecord" in
     let copy_id_duid = Lambda.debug_uid_none in
+    let refine_overridden shape =
+      Iarray.mapi (fun pos field_layout ->
+          match fields.(pos) with
+          | _, _, Overridden (_lid, expr) ->
+              Typeopt.refine_layout expr.exp_env expr.exp_loc expr.exp_type
+                field_layout
+          | _, _, Kept _ -> field_layout)
+        shape
+    in
+    let repres =
+      match repres with
+      | Record_mixed shape -> Record_mixed (refine_overridden shape)
+      | Record_inlined (tag, Constructor_mixed shape, (Variant_boxed as vr)) ->
+          Record_inlined (tag, Constructor_mixed (refine_overridden shape), vr)
+      | _ -> repres
+    in
     let update_field cont (lbl, lbl_sort, definition) =
       let lbl_sort = Jkind.Sort.default_for_transl_and_get lbl_sort in
       (* CR layouts v5: allow more unboxed types here. *)
@@ -2786,15 +2807,6 @@ and transl_record ~scopes loc env mode fields repres opt_init_expr =
                   constructors with all-void inline records, which are stored as
                   immediates *)
             | Record_mixed shape ->
-                (* Update the shape with details for the modified field. *)
-                let shape =
-                  List.mapi (fun pos field_layout ->
-                      if pos <> lbl.lbl_pos then field_layout
-                      else
-                        Typeopt.refine_layout expr.exp_env expr.exp_loc
-                          expr.exp_type field_layout)
-                    shape
-                in
                 Psetmixedfield
                   ([lbl.lbl_pos], shape, Assignment modify_heap)
             | Record_inlined (_, _, Variant_with_null) -> assert false
@@ -3014,14 +3026,13 @@ and transl_record_unboxed_product ~scopes loc env fields repres opt_init_expr =
         opt_init_expr
     in
     let shape =
-      Array.map
+      Misc.Stdlib.Iarray.of_array_map
         (fun (lbl, lbl_sort, definition) ->
             let lbl_sort = Jkind.Sort.default_for_transl_and_get lbl_sort in
             match definition with
             | Kept (typ, _mut, _) -> layout env lbl.lbl_loc lbl_sort typ
             | Overridden (_lid, expr) -> layout_exp lbl_sort expr)
         fields
-      |> Array.to_list
     in
     let ll =
       Array.mapi

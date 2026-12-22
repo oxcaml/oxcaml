@@ -181,9 +181,9 @@ type primitive =
         [Psetmixedfield]. *)
   | Pduprecord of record_representation * int
   (* Unboxed products *)
-  | Pmake_unboxed_product of layout list
-  | Punboxed_product_field of int * (layout list)
-      (* the [layout list] is the layout of the whole product *)
+  | Pmake_unboxed_product of layout iarray
+  | Punboxed_product_field of int * layout iarray
+      (* the [layout iarray] is the layout of the whole product *)
   | Parray_element_size_in_bytes of array_kind
   (* Block indices *)
   | Pmake_idx_field of int
@@ -641,8 +641,8 @@ and layout =
   | Punboxed_vector of unboxed_vector
   | Punboxed_mask
   | Pvoid
-  | Punboxed_product of layout list
-    (** Invariant: the layout list has length >= 2 *)
+  | Punboxed_product of layout iarray
+    (** Invariant: the layout iarray has length >= 2 *)
   | Pbottom
   | Psplicevar of Layout_ident.t
 
@@ -653,7 +653,7 @@ and block_shape =
   | Shape of mixed_block_shape
     (** A specific block shape, this may be a uniform block or a mixed block. *)
 
-and mixed_block_shape = layout list
+and mixed_block_shape = layout iarray
   (** The layouts of the fields are never [Ptop] or [Pbottom]. *)
 
 (** Compare to [Types.record_representation]. *)
@@ -1284,7 +1284,7 @@ val layout_list_comprehension_element : layout
 val layout_probe_arg : layout
 val layout_block_idx : layout
 
-val layout_unboxed_product : layout list -> layout
+val layout_unboxed_product : layout iarray -> layout
 
 val layout_top : layout
 val layout_bottom : layout
@@ -1397,9 +1397,10 @@ val mixed_block_of_block_shape : block_shape -> mixed_block_shape option
     [singleton_product_shape_for_bytecode shape] returns [Some elements] if
     [shape] is such a block, where [elements] is the shape of its flattened
     fields, and [None] otherwise. *)
-val singleton_product_shape_for_bytecode : layout list -> layout list option
+val singleton_product_shape_for_bytecode :
+  mixed_block_shape -> layout iarray option
 
-val mixed_block_shape_has_splices : layout list -> bool
+val mixed_block_shape_has_splices : mixed_block_shape -> bool
 
 (* Translate a representable layout, turning generalized sorts into splices.
    Rejects [Any] and [Univar]. *)
@@ -1538,7 +1539,8 @@ val structured_constant_layout : structured_constant -> layout
 
 (** Returns the layout at the given path in a mixed block shape.
     The path is a list of field indices for navigating into nested products. *)
-val project_from_mixed_block_shape : layout list -> path:int list -> layout
+val project_from_mixed_block_shape :
+  mixed_block_shape -> path:int list -> layout
 
 (** [Immediate] if a type of [scannable] jkind is GC-ignorable based on its
     provided externality, and [Pointer] otherwise. *)

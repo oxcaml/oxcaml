@@ -345,11 +345,21 @@ module Stdlib : sig
 
 (** {2 Extensions to the Iarray module} *)
   module Iarray : sig
-
     val map_sharing : ('a -> 'a) -> 'a iarray -> 'a iarray
     (** [map_sharing f a] is [map f a]. If for all elements of the array
         [f e == e] then [map_sharing f a == a] *)
 
+    val all_somes : 'a option iarray -> 'a iarray option
+
+    val of_list_map : ('a -> 'b) -> 'a list -> 'b iarray
+
+    val of_array_map : ('a -> 'b) -> 'a array -> 'b iarray
+
+    val to_list_map : ('a -> 'b) -> 'a iarray -> 'b list
+    (** [f] is applied to the elements in order, from index 0. *)
+
+    val to_list_mapi : (int -> 'a -> 'b) -> 'a iarray -> 'b list
+    (** [f] is applied to the elements in order, from index 0. *)
   end
 
 (** {2 Extensions to the String module} *)

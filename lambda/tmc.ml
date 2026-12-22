@@ -201,7 +201,7 @@ end = struct
               let layout =
                 match shape with
                 | All_value -> Lambda.layout_value_field
-                | Shape shape -> List.nth shape (arg_offset + i)
+                | Shape shape -> Iarray.get shape (arg_offset + i)
               in
               (Some (v, v_duid, layout, lam), Lvar v)
             end)
@@ -930,12 +930,12 @@ let rec choice ctx t =
       match shape with
       | All_value -> List.map of_value blockargs
       | Shape shape ->
-        List.map2
-          (fun layout arg ->
-             match layout with
+        List.mapi
+          (fun index arg ->
+             match Iarray.get shape index with
              | Pvalue _ -> of_value arg
              | _ -> of_non_value arg)
-          shape blockargs
+          blockargs
     in
     match Choice.find_nonambiguous_tmc_call choices with
     | Choice.No_tmc_call args ->

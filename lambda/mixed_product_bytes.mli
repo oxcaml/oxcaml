@@ -65,7 +65,7 @@ val size_in_words : t -> int
 val all_value : t -> bool
 
 (* shape_is_all_value shape = all_value (count (Punboxed_product shape)) *)
-val shape_is_all_value : Lambda.layout list -> bool
+val shape_is_all_value : Lambda.mixed_block_shape -> bool
 
 (** A path into a layout (identifying some sublayout) can be considered to
     partition the layout into three parts: to the left, at the sublayout, and to
