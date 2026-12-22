@@ -30,7 +30,10 @@
   ; index_types_of_libraries runs the exporter itself.
   %{project_root}/lean/tools/LcnfExport.lean
   ; ordinary_link also runs the compiler as an installed one.
-  library/installed_compiler.sh))
+  library/installed_compiler.sh
+  ; reserved_names takes the keywords from the source of the lexer.
+  reserved_names.exe
+  %{project_root}/parsing/lexer.mll))
 
 ; This directory must have no other cram stanza. Of the stanzas that apply to
 ; a test, dune 3.24 uses the field runtest_alias of the last one only, and a
@@ -69,3 +72,13 @@
   (= %{context_name} main))
  (action
   (run test -f %{lib:ocaml.lean_runtime:LICENSE})))
+
+; The program of reserved_names.t, which reads the keywords and the predefined
+; types from the compiler.
+
+(executable
+ (name reserved_names)
+ (enabled_if
+  (= %{context_name} main))
+ (modes native)
+ (libraries ocamlcommon ocamlfrontend))

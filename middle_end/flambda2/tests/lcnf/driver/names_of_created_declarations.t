@@ -1,0 +1,139 @@
+The lowering creates declarations under names that Lean derives from the
+name of a declaration: its boxed version and its boxed constants. The
+export fails where another declaration has such a name, since the code
+refers to these declarations by name. The first program declares a constant
+under the name of a boxed constant of another declaration. In the second, a
+module declares g._boxed, another declares g, which has a boxed version,
+and a third imports both and applies g partially.
+
+Lean's compiler also creates declarations under derived names: boxed
+versions, lifted functions, functions without the arguments that are not
+used. A module can declare a constant under the name of such a declaration
+of another module. Lean compiles the program if the constant is exported
+under another C name. The exporter refers to a declaration by its name, so
+the export of a module that imports both fails: where an external function
+is that constant (the third and fourth programs), and where the code refers
+to the name (the fifth).
+
+The sixth program is the second with a function of 17 parameters, which has
+a boxed version for that reason alone: a closure of a function of more than
+16 parameters calls the boxed version, which takes the arguments in an
+array.
+
+  $ cat > Createdconst.lean <<'END'
+  > @[noinline] def get (p : Nat × UInt32) : Nat := p.1 + p.2.toNat
+  > @[noinline] def foo (n : Nat) : Nat := get (n, 777)
+  > def foo._boxed_const_1 : Nat := 99
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Createdconst.lean > createdconst.log 2>&1
+  [2]
+  $ grep -o -F 'creates a declaration named foo._boxed_const_1' createdconst.log
+  creates a declaration named foo._boxed_const_1
+  $ cat > Createda.lean <<'END'
+  > @[noinline] def g._boxed (n m : Nat) : Nat := n + m + 1000
+  > END
+  $ cat > Createdb.lean <<'END'
+  > @[noinline] def g (x : UInt8) (n : Nat) : Nat := x.toNat + n
+  > END
+  $ cat > Createdc.lean <<'END'
+  > import Createda
+  > import Createdb
+  > @[noinline] def app (f : Nat → Nat) : Nat := f 1
+  > def both : Nat := app (g 2) + g._boxed 1 2
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Createda.lean Createdb.lean
+  $ ocamlopt_lean -O3 -I _lean -c Createdc.lean > createdc.log 2>&1
+  [2]
+  $ grep -o -F \
+  >   'the name of a declaration and of the boxed version of g' \
+  >   createdc.log
+  the name of a declaration and of the boxed version of g
+  $ cat > Createdd.lean <<'END'
+  > @[noinline, export created_boxed]
+  > def pick._boxed (v j : Nat) : Nat := 1000 + v + j
+  > END
+  $ cat > Createde.lean <<'END'
+  > @[noinline] def pick (v j : Nat) : Nat := v + j
+  > END
+  $ cat > Createdf.lean <<'END'
+  > import Createdd
+  > import Createde
+  > @[extern "created_boxed"] opaque wrapper (v j : Nat) : Nat
+  > def main : IO Unit := do
+  >   IO.println (wrapper 1 2)
+  >   IO.println (pick 11 12)
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Createdd.lean Createde.lean
+  $ ocamlopt_lean -O3 -I _lean -c Createdf.lean > createdf.log 2>&1
+  [2]
+  $ grep -o -F \
+  >   'the module Createde has another declaration named pick._boxed' \
+  >   createdf.log
+  the module Createde has another declaration named pick._boxed
+  $ cat > Createdg.lean <<'END'
+  > @[noinline, export created_lifted]
+  > def sum._lam_0 (v j : Nat) : Nat := 1000 + v + j
+  > END
+  $ cat > Createdh.lean <<'END'
+  > @[noinline] def run (k : Nat → Nat) : Nat := k 1 + k 2
+  > @[noinline] def sum (c : Nat × Nat) : Nat :=
+  >   let v := c.2
+  >   run (fun j => v + j)
+  > END
+  $ cat > Createdi.lean <<'END'
+  > import Createdg
+  > import Createdh
+  > @[extern "created_lifted"] opaque wrapper (v j : Nat) : Nat
+  > def main : IO Unit := do
+  >   IO.println (wrapper 1 2)
+  >   IO.println (sum (0, 10))
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Createdg.lean Createdh.lean
+  $ ocamlopt_lean -O3 -I _lean -c Createdi.lean > createdi.log 2>&1
+  [2]
+  $ grep -o -F \
+  >   'the module Createdh has another declaration named sum._lam_0' \
+  >   createdi.log
+  the module Createdh has another declaration named sum._lam_0
+  $ cat > Createdj.lean <<'END'
+  > @[noinline, export created_reduced]
+  > def keep._redArg (n : Nat) : Nat := 1000 + n
+  > END
+  $ cat > Createdk.lean <<'END'
+  > @[noinline] def keep (_α : Type) (n : Nat) : Nat := n + 1
+  > END
+  $ cat > Createdl.lean <<'END'
+  > import Createdj
+  > import Createdk
+  > def main (args : List String) : IO Unit :=
+  >   IO.println (keep Nat args.length)
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Createdj.lean Createdk.lean
+  $ ocamlopt_lean -O3 -I _lean -c Createdl.lean > createdl.log 2>&1
+  [2]
+  $ grep -o -F 'the name keep._redArg has two declarations' createdl.log
+  the name keep._redArg has two declarations
+  $ cat > Createdm.lean <<'END'
+  > @[noinline, export created_wide]
+  > def wide._boxed (n : Nat) : Nat := n + 1000
+  > @[noinline] def other (n : Nat) : Nat := wide._boxed n
+  > END
+  $ cat > Createdn.lean <<'END'
+  > @[noinline] def wide (a b c d e f g h i j k l m n o p q : Nat) : List Nat :=
+  >   [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q]
+  > END
+  $ cat > Createdo.lean <<'END'
+  > import Createdm
+  > import Createdn
+  > @[noinline] def app (f : Nat → List Nat) : List Nat := f 17
+  > def main : IO Unit := do
+  >   IO.println (other 7)
+  >   IO.println (app (wide 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16))
+  > END
+  $ ocamlopt_lean -O3 -I _lean -c Createdm.lean Createdn.lean
+  $ ocamlopt_lean -O3 -I _lean -c Createdo.lean > createdo.log 2>&1
+  [2]
+  $ grep -o -F \
+  >   'the name of a declaration and of the boxed version of wide' \
+  >   createdo.log
+  the name of a declaration and of the boxed version of wide
