@@ -2467,6 +2467,33 @@ END
     '(interface "Twice" (value "good" () bool))' > descriptions/Twice.lean-deps
   fails_with "describes the interface of its unit a second time" \
     ./render_description.exe descriptions/Twice.lean-deps Twice
+  # A name is read only as the exporter writes it: a backslash before a dot
+  # or a backslash, the mark of a component made of digits, and the anonymous
+  # name. Another use of a backslash would make two texts one name. Two items
+  # of one kind with the same name are an error.
+  local text
+  for text in '(interface "\\Spelt" (value "a" () bool))' \
+    '(interface "\\#Spelt" (value "a" () bool))' \
+    '(interface "Spelt" (value "o\\wn" () bool))' \
+    '(interface "Spelt" (value "own\\" () bool))' \
+    '(interface "Spelt" (value "\\#12a" () bool))'; do
+    printf '\n%s\n' "$text" > descriptions/Spelt.lean-deps
+    fails_with "Expected a Lean name, as the exporter writes it" \
+      ./render_description.exe descriptions/Spelt.lean-deps Spelt
+  done
+  printf '\n%s\n' '(interface "Spelt" (value "a\\.b" () bool)
+(value "\\#12" () bool) (value "c\\\\d" () bool) (value "\\@" () bool))' \
+    > descriptions/Spelt.lean-deps
+  succeeds_with "val a_b : bool" \
+    ./render_description.exe descriptions/Spelt.lean-deps Spelt
+  for text in '(value "own" () bool) (value "own" () string)' \
+    '(type "T" () abstract) (type "T" () abstract)' \
+    '(type "T" () (variant public ("T.a") ("T.a")))' \
+    '(type "T" () (record public ("a" bool) ("a" string)))'; do
+    printf '\n%s\n' "(interface \"Spelt\" $text)" > descriptions/Spelt.lean-deps
+    fails_with "has the name of an earlier item of the same kind" \
+      ./render_description.exe descriptions/Spelt.lean-deps Spelt
+  done
 }
 
 # A program built from a Lean module runs the declaration that Lean calls

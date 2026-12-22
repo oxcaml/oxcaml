@@ -152,6 +152,7 @@ type error =
   | No_description
   | Second_description
   | Not_an_sexp
+  | Repeated_name
   | Expected of
       { expected : string;
         found : string
@@ -184,38 +185,56 @@ let is_decimal s =
 
 (* The inverse of [nameText] in LcnfExport/Sexp.lean. In a string component, a
    dot or a backslash is preceded by a backslash, and [\#] is prepended if the
-   component consists only of digits. The anonymous name is [\@]. *)
+   component consists only of digits. The anonymous name is [\@]. Any other use
+   of a backslash is rejected: two texts would otherwise be read as one name. *)
 let name (sexp : sexp) : name =
   let text =
     match sexp.form with
     | String text -> text
     | Atom _ | List _ -> expected sexp "a quoted Lean name"
   in
+  let invalid () = expected sexp "a Lean name, as the exporter writes it" in
   let len = String.length text in
   let buf = Buffer.create len in
+  (* [quoted] is whether the component being read started with [\#]. *)
   let component ~quoted =
     let s = Buffer.contents buf in
     Buffer.clear buf;
-    if (not quoted) && is_decimal s then Num s else Str s
+    match quoted, is_decimal s with
+    | true, true -> Str s
+    | true, false -> invalid ()
+    | false, true -> Num s
+    | false, false -> Str s
   in
-  (* [quoted] is whether the component being read started with [\#]. *)
   let rec go i ~quoted components =
     if i >= len
     then List.rev (component ~quoted :: components)
     else
       match text.[i] with
       | '.' -> go (i + 1) ~quoted:false (component ~quoted :: components)
-      | '\\' when i + 1 >= len -> expected sexp "a Lean name"
-      | '\\' when Char.equal text.[i + 1] '#' && Buffer.length buf = 0 ->
-        go (i + 2) ~quoted:true components
-      | '\\' ->
-        Buffer.add_char buf text.[i + 1];
-        go (i + 2) ~quoted components
+      | '\\' when i + 1 >= len -> invalid ()
+      | '\\' -> (
+        match text.[i + 1] with
+        | '#' when Buffer.length buf = 0 && not quoted ->
+          go (i + 2) ~quoted:true components
+        | ('.' | '\\') as c ->
+          Buffer.add_char buf c;
+          go (i + 2) ~quoted components
+        | _ -> invalid ())
       | c ->
         Buffer.add_char buf c;
         go (i + 1) ~quoted components
   in
   if String.equal text "\\@" then [] else go 0 ~quoted:false []
+
+(* Fails at the second of two items that have the same name. *)
+let check_distinct (named : (name * sexp) list) =
+  let seen = Hashtbl.create 16 in
+  List.iter
+    (fun (name, sexp) ->
+      if Hashtbl.mem seen name then fail_at sexp Repeated_name;
+      Hashtbl.add seen name ())
+    named
 
 let names (sexp : sexp) =
   match sexp.form with
@@ -291,7 +310,9 @@ let kind ~bound (sexp : sexp) =
         expected sexp "a constructor and the types of its fields"
     in
     let representation, ctors = representation rest in
-    Variant (visibility visible, representation, List.map ctor ctors)
+    let read = List.map ctor ctors in
+    check_distinct (List.map2 (fun (name, _) sexp -> name, sexp) read ctors);
+    Variant (visibility visible, representation, read)
   | List ({ form = Atom "record"; _ } :: visible :: rest) ->
     let field (sexp : sexp) =
       match sexp.form with
@@ -299,7 +320,9 @@ let kind ~bound (sexp : sexp) =
       | Atom _ | String _ | List _ -> expected sexp "a field and its type"
     in
     let representation, fields = representation rest in
-    Record (visibility visible, representation, List.map field fields)
+    let read = List.map field fields in
+    check_distinct (List.map2 (fun (name, _) sexp -> name, sexp) read fields);
+    Record (visibility visible, representation, read)
   | Atom _ | String _ | List _ ->
     expected sexp "abstract, (variant ...) or (record ...)"
 
@@ -397,11 +420,18 @@ let with_description file read =
 
 let read file =
   with_description file (fun module_name items ->
-      let types, values = List.partition is_type items in
-      { module_name;
-        types = List.map type_decl types;
-        values = List.map value values
-      })
+      let type_items, value_items = List.partition is_type items in
+      let types = List.map type_decl type_items in
+      let values = List.map value value_items in
+      check_distinct
+        (List.map2
+           (fun (decl : type_decl) sexp -> decl.type_name, sexp)
+           types type_items);
+      check_distinct
+        (List.map2
+           (fun value sexp -> value.value_name, sexp)
+           values value_items);
+      { module_name; types; values })
 
 (* The accessors come after the functions that read a declaration, some of which
    have their names. *)
@@ -440,6 +470,10 @@ let report_error ppf error =
   | Not_an_sexp ->
     fprintf ppf
       "The text after the dependencies is not a sequence of s-expressions"
+  | Repeated_name ->
+    fprintf ppf
+      "This item has the name of an earlier item of the same kind; the \
+       exporter of this compiler writes each name once"
   | Expected { expected; found } ->
     fprintf ppf "Expected %s, got %s" expected found
   | Unbound_variable { index; bound } ->

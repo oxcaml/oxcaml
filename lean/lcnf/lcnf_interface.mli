@@ -183,6 +183,7 @@ type error =
   | No_description
   | Second_description
   | Not_an_sexp
+  | Repeated_name
   | Expected of
       { expected : string;
         found : string
