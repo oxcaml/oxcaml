@@ -190,7 +190,7 @@ val is_code : t -> bool
 
 val is_fully_static : t -> bool
 
-val make_code_deleted : t -> if_code_id_is_member_of:Code_id.Set.t -> t
+val deleted_code : t
 
 (** This will return [None] if terms are not being rebuilt. *)
 val to_const : t -> Static_const_or_code.t option

@@ -405,24 +405,6 @@ let deleted_code =
       cost_metrics = Cost_metrics.zero
     }
 
-let make_code_deleted t ~if_code_id_is_member_of =
-  match t with
-  | Normal { const; _ } -> (
-    match Static_const_or_code.to_code const with
-    | None -> t
-    | Some code ->
-      if Code_id.Set.mem (Code.code_id code) if_code_id_is_member_of
-      then deleted_code
-      else t)
-  | Block_not_rebuilt _ | Set_of_closures_not_rebuilt _ -> t
-  | Code_not_rebuilt code ->
-    if
-      Code_id.Set.mem
-        (Non_constructed_code.code_id code)
-        if_code_id_is_member_of
-    then deleted_code
-    else t
-
 module Group = struct
   type t =
     { consts : rebuilt_static_const list;

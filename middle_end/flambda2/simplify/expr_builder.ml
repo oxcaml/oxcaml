@@ -220,34 +220,13 @@ let create_raw_let_symbol uacc bound_static static_consts ~body =
 
 let create_let_symbol0 uacc (bound_static : Bound_static.t)
     (static_consts : Rebuilt_static_const.Group.t) ~body =
-  let will_bind_code = Bound_static.binds_code bound_static in
-  (* Turn pieces of code that are only referenced in [newer_version_of] fields
-     into [Deleted_code]. *)
-  let code_ids_to_make_deleted =
-    if not will_bind_code
-    then Code_id.Set.empty
-    else
-      let all_code_ids_bound_names =
-        Bound_static.code_being_defined bound_static
-      in
-      match UA.reachable_code_ids uacc with
-      | Unknown -> Code_id.Set.empty
-      | Known { live_code_ids; ancestors_of_live_code_ids = _ } ->
-        Code_id.Set.diff all_code_ids_bound_names live_code_ids
-  in
-  let static_consts =
-    if Code_id.Set.is_empty code_ids_to_make_deleted
-    then static_consts
-    else
-      Rebuilt_static_const.Group.map static_consts ~f:(fun static_const ->
-          Rebuilt_static_const.make_code_deleted static_const
-            ~if_code_id_is_member_of:code_ids_to_make_deleted)
-  in
+  (* Pieces of code that are not live have already been turned into
+     [Deleted_code]: see [Upwards_acc.create]. *)
   let expr, uacc =
     create_raw_let_symbol uacc bound_static static_consts ~body
   in
   let uacc =
-    if not will_bind_code
+    if not (Bound_static.binds_code bound_static)
     then uacc
     else
       Rebuilt_static_const.Group.pieces_of_code_for_cmx static_consts

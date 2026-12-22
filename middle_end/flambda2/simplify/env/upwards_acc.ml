@@ -70,8 +70,8 @@ let find_code_metadata dacc code_id =
      Misc.fatal_errorf "Could not find code for %a" Code_id.print code_id)
   |> Code_or_metadata.code_metadata
 
-let create ~initial_lifted_constants ~flow_result ~compute_slot_offsets uenv
-    dacc =
+let create ~initial_lifted_constants ~(flow_result : Flow_types.Flow_result.t)
+    ~compute_slot_offsets uenv dacc =
   (* CR bclement: Passing the [initial_lifted_constants] is unfortunate; we do
      it to make sure we only sort the constants that appear in the body of the
      function when speculatively inlining at toplevel. *)
@@ -86,8 +86,19 @@ let create ~initial_lifted_constants ~flow_result ~compute_slot_offsets uenv
     | Not_in_a_closure ->
       let used_value_slots = DA.used_value_slots dacc in
       let find_code_metadata = find_code_metadata dacc in
+      let prepare_definition =
+        (* Delete dead code before computing strongly connected components.
+           Otherwise its free names can put a dead set of closures in a live
+           component, so we place the closures but delete their code. Keep the
+           code IDs bound for [newer_version_of]. *)
+        match flow_result.data_flow_result.reachable_code_ids with
+        | Unknown -> (* Speculative inlining at toplevel *) Fun.id
+        | Known { live_code_ids; ancestors_of_live_code_ids = _ } ->
+          Lifted_constant.Definition.make_code_deleted_unless_live
+            ~live_code_ids
+      in
       let lifted_constants =
-        LCS.sort ~find_code_metadata ~used_value_slots lcs
+        LCS.sort ~find_code_metadata ~used_value_slots ~prepare_definition lcs
       in
       At_toplevel lifted_constants
     | Closure _ -> In_a_closure lcs
