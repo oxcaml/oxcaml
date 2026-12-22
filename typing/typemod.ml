@@ -488,7 +488,16 @@ let rerun_compiler ~quiet ~stop_after_typing excluded record =
   let spec = String.concat "," excluded ^ "|" ^ record in
   let args = List.tl (Array.to_list Sys.argv) in
   let args =
-    if stop_after_typing then args @ ["-stop-after"; "typing"] else args
+    if not stop_after_typing then args
+    else if List.mem "-stop-after" args then
+      (* Only one -stop-after is allowed. *)
+      let rec replace = function
+        | "-stop-after" :: _ :: rest -> "-stop-after" :: "typing" :: replace rest
+        | a :: rest -> a :: replace rest
+        | [] -> []
+      in
+      replace args
+    else args @ ["-stop-after"; "typing"]
   in
   let cmd =
     if quiet then
