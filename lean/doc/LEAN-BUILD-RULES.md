@@ -237,7 +237,9 @@ and each of these modules must have been compiled against the
 compilations of the others that the command reads. The driver compares
 the files with the digests of `U.lean-deps`, and rejects a `U.lean-deps`
 file that an earlier version of the compiler wrote. It does not check the
-units of `L`. A link applies the same rule to the `.cmx` files that it is
+units of `L`: if a directory of `-I` has a `.cmi` file with the name of
+one, OxCaml reads that file, and its own check of interfaces then rejects
+the link. A link applies the same rule to the `.cmx` files that it is
 given (see "Linking").
 
 ### With directories
@@ -328,8 +330,8 @@ breach.
 When one command compiles several Lean files, the output directory of one
 is not searched for the next. An OxCaml file that is compiled by another
 command needs the `.cmi` and `.cmx` files of the Lean units that it uses,
-`-I +lean_runtime` if it uses `Lean_program` or `Lean_types`, and `-I L`
-if it names a unit of Lean's libraries.
+`-I +lean_runtime` if it uses `Lean_program`, `Lean_types` or
+`Lean_value`, and `-I L` if it names a unit of Lean's libraries.
 
 ## Making an archive
 

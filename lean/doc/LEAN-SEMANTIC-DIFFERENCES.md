@@ -407,13 +407,16 @@ The result of each of these is undefined, as with
   `IO` has the type `Lean_value.token`, as a parameter and as the result
   of a function. A parameter that is a type or a family of types has the
   type `Lean_value.erased`. OxCaml code passes the value of the same name
-  for each. Neither is a `unit`, which is Lean's `Unit` only. An erased
-  value is a function that returns itself when applied, as
-  `Lean_value.erased` is. A token that Lean code gives to OxCaml code is
-  such a function or `()`. OxCaml code receives these values as arguments
-  of the functions that it supplies, and a token also as the result of a
-  Lean function. It can only pass them on. Comparing one, hashing it or
-  serialising it gives a wrong result or raises an exception.
+  for each. Neither is a `unit`, which is Lean's `Unit` only. A type that
+  has the type of the token as an argument, such as a list of tokens or
+  the result of an action of `IO` that returns a token, is a
+  `Lean_value.t`. An erased value is a function that returns itself when
+  applied, as `Lean_value.erased` is. A token that Lean code gives to
+  OxCaml code is such a function or `()`. OxCaml code receives these
+  values as arguments of the functions that it supplies, and a token also
+  as the result of a Lean function. It can only pass them on. Comparing
+  one, hashing it or serialising it gives a wrong result or raises an
+  exception.
 - **Closed terms.** A constant subterm that Lean's compiler moves out of
   its function is computed when it is first used, and then kept, as in
   Lean. The differences are these:

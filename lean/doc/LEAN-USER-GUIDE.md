@@ -851,7 +851,11 @@ of a module in which Lean fails, Lean rejects each module that imports it
 
 Where the code of a module names the unit of an imported user module,
 OxCaml must find the `.cmx` file that the last compilation of that module
-wrote, or the compilation fails.
+wrote, and must not find a `.cmi` file of another compilation, in the
+current directory or in a directory that `-I` names first. The
+compilation fails otherwise. For a unit of Lean's libraries, such a
+`.cmi` file is rejected only at the link, by OxCaml's own check of
+interfaces.
 
 If a compiled file of a unit of Lean's libraries is missing from the
 directory, the driver compiles that unit again, with the units of the
