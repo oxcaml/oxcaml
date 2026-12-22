@@ -57,3 +57,25 @@ library, for a type of Uses.
   >   -o obj/Top.cmx Top.lean
   $ sed -n 1p obj/Top.lean-deps
   Uses
+
+A directory that -I names before the library can have a .lean-deps file
+with the name of a unit of the library. The module Sums needs the unit
+Init__Prelude through the unit Init__Core of the library alone. The
+dependencies of a unit of the library are read in the library, so the
+.cmi file that OxCaml finds for Init__Prelude is still checked.
+
+  $ cp small_library/Init__Prelude.lean-deps project
+  $ cat > Sums.lean <<END
+  > prelude
+  > import Init.Core
+  > def something : Sum String String := .inl "fruit"
+  > END
+  $ ocamlopt_lean -O3 -lean-library small_library -I project -c \
+  >   -o obj/Sums.cmx Sums.lean > sums.log 2>&1
+  [2]
+  $ grep -o "needs the unit Init__Prelude of Lean's libraries" sums.log
+  needs the unit Init__Prelude of Lean's libraries
+  $ ocamlopt_lean -O3 -lean-library small_library -c -o obj/Sums.cmx \
+  >   Sums.lean
+  $ sed -n 1p obj/Sums.lean-deps
+  Init.Core

@@ -405,24 +405,35 @@ let check_library_units ?resolved ~file ~dir units =
             raise (Error (Foreign_library_unit { file; unit; found; expected })))
     units
 
-(* The units of the Lean library that the unit [unit] needs, directly or
-   through other units, with -lean-library. A unit of the library is one
-   whose [.lean-deps] file is found in a directory of [search] for which
-   [is_library] holds (see [Lean_records.check_imported_units]). *)
-let needed_library_units ~search ~is_library unit =
+(* The units of the Lean library [library] that the unit [unit] needs,
+   directly or through other units, with -lean-library. A unit of the
+   library is one whose [.lean-deps] file is found in a directory of
+   [search] for which [is_library] holds (see
+   [Lean_records.check_imported_units]), or one that a unit of the library
+   needs. The units of the library were compiled against one another. The
+   dependencies of a unit of the library are therefore read in [library]
+   alone: another directory of [search] can have a [.lean-deps] file with
+   the name of one of them. A unit can be visited both as a unit of the
+   user and as a unit of the library. *)
+let needed_library_units ~search ~library ~is_library unit =
   let seen = Hashtbl.create 64 in
-  let rec visit found unit =
-    if Hashtbl.mem seen unit then found
+  let rec visit ~in_library found unit =
+    if Hashtbl.mem seen (unit, in_library) then found
     else (
-      Hashtbl.add seen unit ();
-      let found =
-        List.fold_left visit found (Lean_records.dependencies ~search unit)
-      in
-      match Lean_records.description_file ~search unit with
-      | Some deps when is_library (Filename.dirname deps) -> unit :: found
-      | Some _ | None -> found)
+      Hashtbl.add seen (unit, in_library) ();
+      if in_library then
+        unit
+        :: List.fold_left (visit ~in_library) found
+             (Lean_records.dependencies ~search:[ library ] unit)
+      else
+        match Lean_records.description_file ~search unit with
+        | Some deps when is_library (Filename.dirname deps) ->
+            visit ~in_library:true found unit
+        | Some _ | None ->
+            List.fold_left (visit ~in_library) found
+              (Lean_records.dependencies ~search unit))
   in
-  visit [] unit
+  visit ~in_library:false [] unit
 
 (* Compiles the user's unit [unit] from the files that the exporter wrote at
    [source_prefix], checks that it imports the runtime's [Lean_from_lcnf], and
@@ -803,7 +814,7 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
       ~obj_ext:compilers.obj_ext ~shown ~stamps ~loaded unit
   in
   check_library_units ~file ~dir:library
-    (needed_library_units ~search ~is_library unit);
+    (needed_library_units ~search ~library ~is_library unit);
   (* The record of the unit is written last. It identifies the compilation by
      the [.lean-deps] file, which must therefore have its record of files.
      Before anything is recorded, the files of the imported modules are
