@@ -1,0 +1,39 @@
+(* TEST
+ compile_only = "true";
+ flambda2;
+ setup-simple-build-env;
+ fexpr with dump-simplify;
+ check-fexpr-dump;
+*)
+
+(* [$arr] is dead and depends on [y], so it is dropped at the binding of [y].
+   The second switch is outside the scope of [y]: when it is turned into a
+   lookup table with the same contents as [$arr], it must not refer to
+   [$arr], which would be undefined. *)
+
+((let Pmakeblock = %block.mut.[`0`].`toplevel` (0) in
+  let y = %opaque (Pmakeblock) in
+  let $b1 = Block 0 (y, 1) in
+  let $b2 = Block 0 (y, 2) in
+  let $b3 = Block 0 (y, 3) in
+  let $arr = Value_array [| $b1; $b2; $b3 |] in
+  let c = %opaque (1) in
+  let untagged = %untag_imm (c) in
+  switch untagged
+    | 0 -> k2 (1)
+    | 1 -> k2 (2))
+   where k2 (m : imm tagged) =
+     ((let d = %opaque (1) in
+       let untagged_1 = %untag_imm (d) in
+       switch untagged_1
+         | 0 -> k3 ($b1)
+         | 1 -> k3 ($b2)
+         | 2 -> k3 ($b3))
+        where k3 (r : val) =
+          let Pmakeblock_1 = %block.[`0`].`toplevel` (r, m) in
+          goto k (Pmakeblock_1)))
+  where k define_root_symbol (module_block) =
+    let field_0 = %block_load.tag[`0`].`size`[`2`].[`0`] (module_block) in
+    let field_1 = %block_load.tag[`0`].`size`[`2`].[`1`] (module_block) in
+    let $. = Block 0 (field_0, field_1) in
+    goto ret ($.)

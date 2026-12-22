@@ -1,0 +1,18 @@
+(let Pmakeblock = %block.mut.[`0`].`toplevel` (0) in
+ let y = %opaque (Pmakeblock) in
+ let $b1 = Block 0 (y, 1) in
+ let $b2 = Block 0 (y, 2) in
+ let $b3 = Block 0 (y, 3) in
+ let $switch_block_1 = Value_array [|$b1; $b2; $b3|] in
+ let c = %opaque (1) in
+ let untagged = %untag_imm (c) in
+ switch untagged
+   | 0 -> k2 (1)
+   | 1 -> k2 (2))
+  where k2 (m : imm tagged) =
+    ((let d = %opaque (1) in
+      let arg = %array_load ($switch_block_1, d) in
+      goto k3 (arg))
+       where k3 (r : val) =
+         let $. = Block 0 (r, m) in
+         goto ret ($.))

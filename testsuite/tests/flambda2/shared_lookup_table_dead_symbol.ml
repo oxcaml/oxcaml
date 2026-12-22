@@ -4,6 +4,8 @@
  native;
 *)
 
+[@@@ocaml.flambda_o3]
+
 (* Simplifying [Iarray.length] makes the array dead. When the upwards pass
    turns the [match] into a lookup table with the same contents, it must not
    reuse the dead array's symbol. *)
