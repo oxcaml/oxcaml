@@ -1285,6 +1285,7 @@ type change =
   | Ccommu : [`var] commutable_gen -> change
   | Cuniv : type_expr option ref * type_expr option -> change
   | Cmodes : Mode.changes -> change
+  | Cfun of (unit -> unit)
   | Csort : Jkind_types.Sort.Change.t -> change
   | Czero_alloc : Zero_alloc.Change.t -> change
 
@@ -1299,6 +1300,9 @@ let log_change ch =
   let r' = ref Unchanged in
   !trail := Change (ch, r');
   trail := r'
+
+let on_backtrack f =
+  log_change (Cfun f)
 
 let () =
   Mode.set_append_changes (fun changes -> log_change (Cmodes !changes));
@@ -1781,7 +1785,8 @@ let undo_change = function
   | Ckind  (FKvar r) -> r.field_kind <- FKprivate
   | Ccommu (Cvar r)  -> r.commu <- Cunknown
   | Cuniv  (r, v)    -> r := v
-  | Cmodes c          -> Mode.undo_changes c
+  | Cmodes c -> Mode.undo_changes c
+  | Cfun f -> f ()
   | Csort change -> Jkind_types.Sort.Change.undo change
   | Czero_alloc c -> Zero_alloc.Change.undo c
 

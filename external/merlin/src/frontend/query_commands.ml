@@ -197,9 +197,14 @@ let dump pipeline = function
        browse, source, parsetree, ppxed-source, ppxed-parsetree, typedtree, \
        env/fullenv (at {col:, line:})"
 
+let with_backtracking f =
+  let snap = Btype.snapshot () in
+  Fun.protect ~finally:(fun () -> Btype.backtrack snap) f
+
 let dispatch pipeline (type a) : a Query_protocol.t -> a = function
   | Type_expr (source, pos) ->
     let typer = Mpipeline.typer_result pipeline in
+    with_backtracking @@ fun () ->
     let pos = Mpipeline.get_lexing_pos pipeline pos in
     let env, _ = Mbrowse.leaf_node (Mtyper.node_at typer pos) in
     let ppf, to_string = Format.to_string () in
@@ -217,6 +222,7 @@ let dispatch pipeline (type a) : a Query_protocol.t -> a = function
       @ Mpipeline.ppx_errors pipeline
       @ Mpipeline.typer_errors pipeline
     in
+    with_backtracking @@ fun () ->
     if
       not
       @@ List.exists errors ~f:(function
@@ -283,6 +289,7 @@ let dispatch pipeline (type a) : a Query_protocol.t -> a = function
        expressions. Changes to this code that from upstream should also be reflected
        there. *)
     let typer = Mpipeline.typer_result pipeline in
+    with_backtracking @@ fun () ->
     let verbosity = verbosity pipeline in
     let pos = Mpipeline.get_lexing_pos pipeline pos in
     let structures =
