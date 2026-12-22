@@ -105,18 +105,21 @@ type global = private
   | External of
       { decl : Lcnf.decl;
         symbol : Symbol.t
-      }  (** A C function of the program. *)
+      }
+      (** A C function of the program: any external function that is not a
+          function of Lean's runtime (see [Missing_extern]). *)
   | Missing_extern of
       { decl : Lcnf.decl;
         c_name : string;
         reported : bool
       }
-      (** A function of Lean's runtime (see {!Lcnf_runtime.is_runtime_name})
-          that the OxCaml runtime does not provide, in a unit that is compiled
-          nevertheless. Calling the function fails. A unit of Lean's libraries
-          is compiled in this way, since a program can import the unit without
-          calling the function. Any unit is compiled in this way under
-          [-lean-stub-missing-externs].
+      (** A function of Lean's runtime that the OxCaml runtime does not provide,
+          in a unit that is compiled nevertheless. A function of Lean's runtime
+          is one that a module of Lean's own libraries declares, or one whose
+          name is recognised by {!Lcnf_runtime.is_runtime_name}. Calling the
+          function fails. A unit of Lean's libraries is compiled in this way,
+          since a program can import the unit without calling the function. Any
+          unit is compiled in this way under [-lean-stub-missing-externs].
 
           [reported] is whether each declaration that uses the function is
           reported as unsupported, for the reason {!missing_primitive}. It is

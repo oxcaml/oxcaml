@@ -158,7 +158,8 @@ let is_runtime_function t name c_name =
   match G.find_global t name with
   | Runtime { decl; field = _ } -> (
     match decl.body with
-    | Extern c_name' -> String.equal c_name c_name'
+    | Extern { c_name = c_name'; lean_library = _ } ->
+      String.equal c_name c_name'
     | Code _ | Once _ | Init _ | Import _ | Extern_unsupported _ -> false)
   | Function _ | Constant _ | Inlined_constant _ | Lazy_constant _
   | Recomputed_constant _ | Imported _ | External _ | Missing_extern _

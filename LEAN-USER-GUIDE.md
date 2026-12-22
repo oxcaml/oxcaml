@@ -575,13 +575,17 @@ Given `-lean-root . Render/Vec3.lean`, the file is the module
 `Render.Vec3`. The default root is the directory of the file.
 
 A module that calls a primitive of Lean's runtime that the OxCaml runtime
-lacks is rejected. A primitive of Lean's runtime is a C function whose
-name starts with `lean_`, or a function of the C mathematical library. The
-error names the primitive and the declaration that calls it. A call to any
-other `@[extern]` function is compiled as a call to a C function of the
-same name. As with Lean's own compiler, the program then links only if it
-is linked with a definition of that function. A module that contains a
-construct that the translator does not support is also rejected.
+lacks is rejected. A primitive of Lean's runtime is any function that a
+module of Lean's own libraries declares with `@[extern]`. These are the
+modules of the Lean toolchain, such as those of `Init`, `Std`, `Lean` and
+`Lake`. A function that another module declares with `@[extern]` is a
+primitive if its name starts with `lean_`, or is that of a function of the
+C mathematical library. The error names the primitive and the declaration
+that calls it. A call to any other `@[extern]` function is compiled as a
+call to a C function of the same name. As with Lean's own compiler, the
+program then links only if it is linked with a definition of that function.
+A module that contains a construct that the translator does not support is
+also rejected.
 
 With `-lean-stub-missing-externs`, such a module compiles, and the program
 fails only if it reaches that code. The option does not change a call to a

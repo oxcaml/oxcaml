@@ -182,7 +182,10 @@ and alt =
 type body =
   | Code of code
   | Once of code
-  | Extern of string
+  | Extern of
+      { c_name : string;
+        lean_library : bool
+      }
   | Init of Name.t
   | Import of string
   | Extern_unsupported of string
@@ -1037,7 +1040,9 @@ let body st ~params sexp =
     no_parameters "A closed term";
     Once (code st c)
   | List [{ form = Atom "extern"; _ }; name] ->
-    Extern (string ~what:"C name" name)
+    Extern { c_name = string ~what:"C name" name; lean_library = false }
+  | List [{ form = Atom "extern"; _ }; name; { form = Atom "lean"; _ }] ->
+    Extern { c_name = string ~what:"C name" name; lean_library = true }
   | List [{ form = Atom "init"; _ }; f] ->
     no_parameters "A declaration computed by an initialiser";
     let name = lean_name ~what:"declaration" f in
@@ -1059,8 +1064,9 @@ let body st ~params sexp =
     Extern_unsupported "is an extern without a name"
   | Atom _ | String _ | List _ ->
     expected sexp
-      "(code code), (once code), (extern \"name\"), (init \"declaration\"), \
-       (import \"unit\"), (extern-inline \"pattern\") or (extern-opaque)"
+      "(code code), (once code), (extern \"name\"), (extern \"name\" lean), \
+       (init \"declaration\"), (import \"unit\"), (extern-inline \"pattern\") \
+       or (extern-opaque)"
 
 let boxed_only ~params ~result =
   (not (ty_is_scalar result))

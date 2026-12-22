@@ -372,9 +372,20 @@ partial def deps (c : Code .impure) (acc : Array Name) : Array Name :=
   | .uset _ _ _ k _ | .sset _ _ _ _ _ k _ => deps k acc
   | _ => acc
 
-def externName (d : ExternAttrData) : Sexp :=
+/-- Whether a module is one of Lean's own libraries, that is, whether Lean
+finds it in the library directory of the toolchain. `initSearchPath` puts
+that directory last in the search path. -/
+def inLeanLibrary (modName : Name) : IO Bool := do
+  let some libDir := (← searchPathRef.get).getLast? | return false
+  return (← findOLean modName) == modToFilePath libDir modName "olean"
+
+/-- The body of a declaration with `@[extern]`. `lean` indicates that a
+module of Lean's own libraries declares it. The function is then a primitive
+of Lean's runtime, whatever its name. -/
+def externName (d : ExternAttrData) (lean : Bool) : Sexp :=
   match getExternEntryFor d `c with
-  | some (.standard _ fn) => .form "extern" #[.str fn]
+  | some (.standard _ fn) =>
+    .form "extern" (if lean then #[.str fn, .atom "lean"] else #[.str fn])
   | some (.inline _ pat) => .form "extern-inline" #[.str pat]
   | _ => .form "extern-opaque"
 
@@ -489,7 +500,12 @@ def decl (isRoot : Bool) (d : Decl .impure) (target : Option Name := none)
       let ret := .form "ret" #[← fv result]
       pure (.block #[.atom "code"] #[.block (#[.atom "let"] ++ bound ++ #[call])
         #[ret]])
-    | none, .extern data, none => pure (externName data)
+    | none, .extern data, none =>
+      let env ← getEnv
+      let lean ← match env.getModuleIdxFor? d.name with
+        | some idx => inLeanLibrary env.header.moduleNames[idx]!
+        | none => pure false
+      pure (externName data lean)
   let ps ← params d.params
   let loc ← declLoc d.name
   return .block #[.atom "decl", .name d.name,

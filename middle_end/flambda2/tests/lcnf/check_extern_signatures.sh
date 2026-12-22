@@ -152,7 +152,8 @@ sub representation {
 my $string = qr/"(?:[^"\\]|\\.)*"/;
 my $decl = qr/\(decl\s+($string)\s+\S+\s+
   \(((?:\s*\(\d+\s+$string\s+$string\))*)\s*\)\s+"(\w+)"\s+
-  \((?:noloc|loc\s+$string[^)]*)\)\s+\S+\s+\(extern\s+"([^"]*)"\)\)/x;
+  \((?:noloc|loc\s+$string[^)]*)\)\s+\S+\s+
+  \(extern\s+"([^"]*)"(?:\s+lean)?\)\)/x;
 
 my (%seen, %checked, %mismatched, @problems);
 for my $file (glob '_lean/*.lcnf') {

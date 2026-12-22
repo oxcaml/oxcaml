@@ -170,7 +170,13 @@ type body = private
           to be computed unless it is used. This is a closed term that Lean
           extracted from the declarations that use it, or a constant scalar that
           Lean boxed. *)
-  | Extern of string
+  | Extern of
+      { c_name : string;
+        lean_library : bool
+      }
+      (** A function declared with [@[extern "c_name"]]. [lean_library] is
+          whether a module of Lean's own libraries declares it. The function is
+          then a primitive of Lean's runtime, whatever its name. *)
   | Init of Name.t
       (** A constant whose value is the result of running the named [IO] action
           when the module is initialised. *)

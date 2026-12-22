@@ -4140,6 +4140,21 @@ END
 (Missingconstant.lean:2), is not implemented in the OxCaml Lean runtime; the \
 call was reached while the modules of the program were being initialised\")" \
     ./usesconstant.exe
+  # A function that a module of Lean's own libraries declares is a primitive
+  # of Lean's runtime, whatever its name. It is not taken for a C function
+  # of the program, which the link would not find.
+  cat > Llvmprimitive.lean <<END
+import Lean.Compiler.IR.LLVMBindings
+@[noinline] def count (ctx : Lean.LLVM.Context) (fn : Lean.LLVM.Value ctx) :
+    BaseIO UInt64 := Lean.LLVM.countParams fn
+def main : IO Unit := IO.println "hello"
+END
+  fails_with "in count (Llvmprimitive.lean:2): Lean.LLVM.countParams is the \
+primitive llvm_count_params, which the OxCaml Lean runtime does not \
+implement" "${ocamlopt[@]}" "${flags[@]}" -c Llvmprimitive.lean
+  link -lean-stub-missing-externs -w -223 Llvmprimitive.lean \
+    -o llvmprimitive.exe
+  runs llvmprimitive.exe 0 'hello\n'
 }
 
 # With -lean-stub-missing-externs, code that cannot be compiled is reported
@@ -4726,6 +4741,58 @@ END
     echo "  $check: runtimeExports in LcnfExport/ExportModule.lean is not" \
       "the set of exported names that Lean_runtime defines; see" \
       "$PWD/runtime_exports.diff"
+    return 1
+  fi
+}
+
+# Every function that a module of Init, Std, Lean or Lake declares with
+# [@[extern "name"]] is exported as a function of Lean's own libraries,
+# (extern "name" lean), which the compiler takes for a primitive of Lean's
+# runtime whatever its name. A function exported as (extern "name") is taken
+# for a C function of the program unless its name is that of a primitive.
+#
+# The Lean program applies the exporter's own functions. It prints the form
+# that the exporter writes for each such function that its module exports,
+# and the name of each module of the four libraries that the exporter does
+# not recognise as one of Lean's own. The second part covers the functions
+# that a module does not export, such as the one that Lake declares.
+# Finding fewer than 500 functions (there are about 1,100) is reported too,
+# so that a change in Lean's attributes does not make the check vacuous.
+check_externs_of_lean_libraries() {
+  local count
+  echo 'def main : IO Unit := pure ()' > Externsfirst.lean
+  # The exporter's modules are compiled into the Lean directory.
+  compile -c Externsfirst.lean
+  cat > Externforms.lean <<'END'
+import LcnfExport.ToSexp
+import Lean
+open Lean
+def main : IO Unit := do
+  initSearchPath (← findSysroot)
+  let roots := #[`Init, `Std, `Lean, `Lake].map fun m => { module := m }
+  let env ← importModules roots {}
+  for idx in [0:env.header.moduleNames.size] do
+    let module := env.header.moduleNames[idx]!
+    let lean ← LcnfExport.inLeanLibrary module
+    if !lean then IO.println s!"not one of Lean's own modules: {module}"
+    for (declaration, data) in externAttr.ext.getModuleEntries env idx do
+      if (getExternEntryFor data `c) matches some (.standard ..) then
+        let form := (LcnfExport.externName data lean).render
+        IO.println s!"{form.trimAscii} {module} {declaration}"
+END
+  PATH="$(dirname "$lean"):$PATH" LEAN_PATH=../_lean \
+    "$lean" --run Externforms.lean > externforms.out
+  count=$(wc -l < externforms.out)
+  if [ "$count" -lt 500 ]; then
+    echo "  $check: found only $count functions declared with @[extern] in" \
+      "Init, Std, Lean and Lake; see $PWD/externforms.out"
+    return 1
+  fi
+  if grep -v -E '^\(extern "[^"]*" lean\) ' externforms.out \
+      > externforms.problems; then
+    echo "  $check: $(wc -l < externforms.problems) modules or functions of" \
+      "Init, Std, Lean and Lake are not exported as those of Lean's own" \
+      "libraries; see $PWD/externforms.problems"
     return 1
   fi
 }
@@ -6934,6 +7001,7 @@ checks=(
   host_sigpipe cache_repairs root_paths unsupported_modes link_lookup
   macro_initialisers initialiser_order attributes_added_later meta_imports
   runtime_exports unit_names
+  externs_of_lean_libraries
   export_runs_nothing module_files lookalike_interface missing_record
   library_duplicates undeclared_companions search_scope
   outputs_outside_library unit_versions failed_elaboration untyped_ctoridx

@@ -206,7 +206,7 @@ let closed_term ~runtime ~decls ~globals (c : Lcnf.code) =
         false)
     | Fap (name, _ :: _) -> (
       match (Name.Map.find_opt name decls : Lcnf.decl option) with
-      | Some { body = Extern c_name; _ } ->
+      | Some { body = Extern { c_name; lean_library = _ }; _ } ->
         Lcnf_runtime.is_recomputable c_name
         && Option.is_some (Lcnf_runtime.field runtime c_name)
       | Some
@@ -287,17 +287,17 @@ let make_global compilation_unit ~runtime ~imported_unit ~stub_missing_externs
       Lcnf_error.error ?loc:decl.loc
         (Too_many_parameters { decl = decl.name; params = arity });
     Function { decl; ids = function_identifiers compilation_unit decl }
-  | _ :: _, Extern c_name -> (
+  | _ :: _, Extern { c_name; lean_library } -> (
     match Lcnf_runtime.field runtime c_name with
     | Some field -> Runtime { decl; field }
-    | None when not (Lcnf_runtime.is_runtime_name c_name) ->
+    | None when not (lean_library || Lcnf_runtime.is_runtime_name c_name) ->
       External { decl; symbol = Lcnf_names.external_symbol c_name }
     | None when stub_missing_externs || library_unit ->
       Missing_extern { decl; c_name; reported = not library_unit }
     | None ->
       (* A call by name of a function of Lean's runtime could not be linked. *)
       Unsupported_global (missing_primitive c_name))
-  | [], Extern c_name ->
+  | [], Extern { c_name; lean_library = _ } ->
     Unsupported_global
       ("names the external constant " ^ c_name
      ^ "; only external functions are supported")
