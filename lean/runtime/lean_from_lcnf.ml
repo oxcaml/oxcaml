@@ -27,3 +27,5 @@
  ******************************************************************************)
 
 let lean_from_lcnf_is_the_lean_runtime_marker = ()
+
+let units_compiled_from_lean_have_a_sign = ()

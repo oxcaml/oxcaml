@@ -50,7 +50,6 @@ type error =
   | Two_compilations of { file : string; other_file : string; unit : string }
   | No_compilation of { file : string; record : string; unit : string }
   | No_runtime of string
-  | Unknown_lean_unit of string
   | Other_runtime of { file : string; runtime : string }
 
 exception Error of error
@@ -128,17 +127,6 @@ let check_unit_versions ~obj_ext objects =
 let lean_from_lcnf_crc imports =
   Option.bind (Lean_records.find_lean_from_lcnf imports) Import_info.crc
 
-(* Whether an imported interface is the Lean_from_lcnf of a Lean runtime, as
-   opposed to a project's module of the same name. [markers] are the digests
-   of that interface for the runtimes that the link knows (see
-   [runtime_markers]). They are only forced for an interface of that name,
-   so that a link without such an import does not depend on the Lean
-   runtime. *)
-let is_marker ~markers import =
-  match lean_from_lcnf_crc [ import ] with
-  | None -> false
-  | Some crc -> List.exists (String.equal crc) (Lazy.force markers)
-
 (* What an archive given to the link records about its units. A file that is
    not an archive, or that cannot be read, has no units. An error of the
    lookup itself, such as a manifest that cannot be read, is not caught: the
@@ -161,91 +149,43 @@ let unit_names (info : Cmx_format.library_infos) =
     info.lib_units
 
 let runtime_unit = "Lean_runtime"
-let lean_from_lcnf_unit = "Lean_from_lcnf"
-
-(* Whether a file of the link gives the Lean runtime: it has the name of the
-   archive of the runtime, or is an archive that contains the unit
-   Lean_runtime. The driver does not add the runtime to such a link. *)
-let gives_runtime ~lib_ext file library =
-  String.equal (Filename.basename file) (Lean_paths.runtime_archive ^ lib_ext)
-  ||
-  match library with
-  | Some info -> List.exists (String.equal runtime_unit) (unit_names info)
-  | None -> false
-
-(* The units that an archive given under another name must all contain to be
-   taken for a Lean runtime: the marker, the runtime's main module and the
-   module that starts a program. *)
-let runtime_units = [ lean_from_lcnf_unit; runtime_unit; "Lean_program" ]
-
-(* The digests of the interface Lean_from_lcnf for the Lean runtimes that
-   the link knows. These are the archives given under the name of the
-   archive of the runtime, the archive that the driver would add, and the
-   installed one. An archive given under another name is a Lean runtime if
-   it contains all of [runtime_units]. An archive of a project that has
-   units named Lean_from_lcnf and Lean_runtime is not one, and the clients of
-   these units are OxCaml units. An archive that does not record the
-   interface gives no digest. *)
-let runtime_markers ~lib_ext objects libraries =
-  let name = Lean_paths.runtime_archive ^ lib_ext in
-  List.concat
-    (List.map2
-       (fun file library ->
-         match library with
-         | Some info
-           when String.equal (Filename.basename file) name
-                ||
-                let units = unit_names info in
-                List.for_all
-                  (fun unit -> List.exists (String.equal unit) units)
-                  runtime_units ->
-             Option.to_list (Lean_records.archive_marker info)
-         | Some _ | None -> [])
-       objects libraries)
-  @ Lean_records.runtime_markers ~lib_ext
 
 (* The units of an archive given to the link, each with whether it was
-   compiled from Lean. Such a unit imports the interface Lean_from_lcnf of a
-   Lean runtime and is not a pack. The unit Lean_from_lcnf of the runtime
-   itself, which imports its own interface, is not one. No record is read
-   for a unit of an archive. *)
-let archive_units ~markers info =
+   compiled from Lean: it has the sign of such a unit (see
+   [Lean_records.sign]) and is not a pack, which has the signs of its
+   members. No record is read for a unit of an archive. *)
+let archive_units info =
   match info with
   | None -> []
   | Some (info : Cmx_format.library_infos) ->
-      (* The imports of the runtime's Lean_from_lcnf among the interfaces
-         that the units of the archive import, with their positions. *)
-      let markers =
-        List.filter
-          (fun (_, import) -> is_marker ~markers import)
+      let signs =
+        List.filter_map
+          (fun (index, import) ->
+            if Lean_records.has_sign import then Some index else None)
           (List.mapi
              (fun index import -> (index, import))
              (Array.to_list info.lib_imports_cmi))
       in
       List.map
         (fun (unit : Cmx_format.lib_unit_info) ->
-          let imports_marker (index, import) =
-            Misc.Bitmap.get unit.li_imports_cmi index
-            && not
-                 (Import_info.has_name import
-                    ~name:(Compilation_unit.name unit.li_name))
-          in
           let compiled_from_lean =
             (match unit.li_defines with
               | _ :: _ :: _ -> false
               | [] | [ _ ] -> true)
-            && List.exists imports_marker markers
+            && List.exists (Misc.Bitmap.get unit.li_imports_cmi) signs
           in
           (Compilation_unit.name_as_string unit.li_name, compiled_from_lean))
         info.lib_units
 
 (* A [.cmx] file given to the link, as the linker finds it, with the name of
-   its unit and the digest under which the unit imports the interface
-   Lean_from_lcnf. [recorded] is whether a record of the driver names the
-   file, which shows that the driver compiled the unit from Lean, whatever
-   runtime the link finds. The record is looked for in the Lean directory and
-   beside the file. A pack has no such description: it inherits the imports
-   of its members, and is treated like other units.
+   its unit, whether the unit was compiled from Lean, and the digest under
+   which the unit imports the interface Lean_from_lcnf. A unit was compiled
+   from Lean exactly if its [.cmx] file has the sign that only the
+   compilation of a Lean module writes (see [Lean_records.sign]). Nothing
+   else is read to decide this: a link without Lean code reads the files
+   that the linker reads, whatever its modules are named. A pack has no such
+   description: it inherits the imports of its members, and is treated like
+   other units.
 
    The object file, and the record with -lean-library, are located as the
    linker locates the object file of a [.cmx] file (see
@@ -257,8 +197,8 @@ let archive_units ~markers info =
 type unit_file = {
   file : string;
   unit : string;
+  compiled_from_lean : bool;
   runtime : string option;
-  recorded : bool;
   beside : string -> string option;
 }
 
@@ -281,50 +221,40 @@ let unit_file ~obj_ext requested =
                   try Some (Load_path.find (name ^ extension))
                   with Not_found -> None
               in
-              let names_file record =
-                match Lean_paths.read_lines record with
-                | first :: _ -> (
-                    match String.split_on_char ' ' first with
-                    | [ "cmx"; digest ] ->
-                        String.equal digest (Lean_records.digest file)
-                    | _ -> false)
-                | [] -> false
-              in
-              let runtime = lean_from_lcnf_crc info.ui_imports_cmi in
-              (* Every unit compiled from Lean imports Lean_from_lcnf. No
-                 record is looked for, and nothing else is read, for a unit
-                 that does not: a link without Lean code reads the files
-                 that the linker reads. With -lean-library the record is
-                 beside the unit, and the Lean directory is not read. *)
-              let recorded =
-                Option.is_some runtime
-                && List.exists names_file
-                     ((match !Oxcaml_flags.lean_library with
-                        | Some _ -> []
-                        | None ->
-                            [
-                              Lean_directory.lean_dir ()
-                              / (unit ^ Lean_records.ext_record);
-                            ])
-                     @ Option.to_list (beside Lean_records.ext_record))
-              in
-              Some { file; unit; runtime; recorded; beside }))
+              Some
+                {
+                  file;
+                  unit;
+                  compiled_from_lean =
+                    List.exists Lean_records.has_sign info.ui_imports_cmi;
+                  runtime = lean_from_lcnf_crc info.ui_imports_cmi;
+                  beside;
+                }))
+
+(* Whether a file of the link gives the Lean runtime: it has the name of the
+   archive of the runtime, or it is an archive that contains the unit
+   Lean_runtime, or the [.cmx] file of that unit. The driver does not add the
+   runtime to such a link. This is only asked of a link that has a unit
+   compiled from Lean, which needs that unit of the runtime. *)
+let gives_runtime ~lib_ext file library unit_file =
+  String.equal (Filename.basename file) (Lean_paths.runtime_archive ^ lib_ext)
+  || (match library with
+    | Some info -> List.exists (String.equal runtime_unit) (unit_names info)
+    | None -> false)
+  ||
+  match unit_file with
+  | Some { unit; _ } -> String.equal unit runtime_unit
+  | None -> false
 
 (* For a [.cmx] file that this compiler produced from a Lean module, returns
    the [.cmx] file as the linker finds it, the unit, and how to run the
-   module's [main]. The unit is one that a record names, or that imports the
-   interface Lean_from_lcnf of a Lean runtime. The record of the unit must
-   show that the [.cmx] file and its object file are the files that were
-   produced. The lines of the record that follow are also returned (see
+   module's [main]. The record of the unit must exist, and must show that the
+   [.cmx] file and its object file are the files that were produced. The
+   lines of the record that follow are also returned (see
    [check_compilations]). *)
-let lean_unit ~record_of ~markers ~obj_ext requested
-    { file; unit; runtime; recorded; beside } =
-  let imports_marker =
-    match runtime with
-    | Some crc -> List.exists (String.equal crc) (Lazy.force markers)
-    | None -> false
-  in
-  if not (recorded || imports_marker) then None
+let lean_unit ~record_of ~obj_ext requested
+    { file; unit; compiled_from_lean; beside; _ } =
+  if not compiled_from_lean then None
   else
     let beside extension =
       match beside extension with
@@ -519,22 +449,10 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
      alone does. *)
   let libraries = List.map (read_archive ~lib_ext) objects in
   let unit_files = List.map (unit_file ~obj_ext) objects in
-  (* A unit that a record names was compiled with a Lean runtime, whose
-     digest it imports. *)
-  let markers =
-    lazy
-      (List.filter_map
-         (function
-           | Some { recorded = true; runtime; _ } -> runtime
-           | Some { recorded = false; _ } | None -> None)
-         unit_files
-      @ runtime_markers ~lib_ext objects libraries)
-  in
   let recorded =
     List.map2
       (fun requested unit_file ->
-        let lean_unit = lean_unit ~record_of ~markers ~obj_ext requested in
-        Option.bind unit_file lean_unit)
+        Option.bind unit_file (lean_unit ~record_of ~obj_ext requested))
       objects unit_files
   in
   check_compilations
@@ -545,55 +463,7 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
       (fun requested recorded -> (requested, Option.map fst recorded))
       objects recorded
   in
-  let archives = List.map (archive_units ~markers) libraries in
-  (* Every unit compiled from Lean imports the interface Lean_from_lcnf. A
-     file that imports an interface of that name, and that is not known as a
-     unit compiled from Lean, is a unit of a project that has its own module
-     Lean_from_lcnf. The link is then given that module, as a file or in an
-     archive, and the interface of that module is the one that the file
-     imports. Otherwise the file was compiled from Lean, and the link has
-     neither its record nor the runtime that it was compiled with. It is not
-     linked as an OxCaml unit, without its libraries and its main.
-
-     A unit imports its own interface, so the digest of the interface of a
-     module Lean_from_lcnf that the link is given is the digest under which
-     its file, or its archive, imports that name. *)
-  let given_interfaces =
-    lazy
-      (List.filter_map
-         (function
-           | Some { unit; runtime; _ }
-             when String.equal unit lean_from_lcnf_unit ->
-               runtime
-           | Some _ | None -> None)
-         unit_files
-      @ List.filter_map
-          (function
-            | Some info
-              when List.exists
-                     (String.equal lean_from_lcnf_unit)
-                     (unit_names info) ->
-                Lean_records.archive_marker info
-            | Some _ | None -> None)
-          libraries)
-  in
-  let check_known file crc =
-    let among digests = List.exists (String.equal crc) (Lazy.force digests) in
-    if not (among markers || among given_interfaces) then
-      raise (Error (Unknown_lean_unit file))
-  in
-  List.iter2
-    (fun (_, unit) unit_file ->
-      match (unit, unit_file) with
-      | None, Some { file; runtime = Some crc; _ } -> check_known file crc
-      | None, (Some { runtime = None; _ } | None) | Some _, (Some _ | None) ->
-          ())
-    found unit_files;
-  List.iter2
-    (fun file library ->
-      Option.iter (check_known file)
-        (Option.bind library Lean_records.archive_marker))
-    objects libraries;
+  let archives = List.map archive_units libraries in
   let has_lean_file =
     List.exists (fun (_, unit) -> Option.is_some unit) found
   in
@@ -676,27 +546,44 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
          runtime records. A link with another runtime, or with none, could
          otherwise succeed: a unit need not refer to a symbol of the
          runtime. *)
+      let given_runtimes =
+        List.map2
+          (fun (file, library) unit_file ->
+            gives_runtime ~lib_ext file library unit_file)
+          (List.combine objects libraries)
+          unit_files
+      in
+      let gives_runtime = List.exists Fun.id given_runtimes in
+      (* The digest of Lean_from_lcnf that a runtime records. A runtime
+         given as an archive records it, as every unit imports its own
+         interface. The [.cmx] file of the unit Lean_runtime records it if
+         that unit imports the interface. *)
       let runtimes =
-        match
+        if gives_runtime then
           List.concat
             (List.map2
-               (fun file library ->
-                 if gives_runtime ~lib_ext file library then
-                   [ (file, Option.bind library Lean_records.archive_marker) ]
-                 else [])
-               objects libraries)
-        with
-        | _ :: _ as given -> given
-        | [] ->
-            List.map
-              (fun archive ->
-                (archive, Lean_records.read_archive_marker archive))
-              (Option.to_list (Lean_records.default_runtime_archive ~lib_ext))
+               (fun ((file, library), unit_file) given ->
+                 match (given, library, unit_file) with
+                 | false, _, _ -> []
+                 | true, _, Some { runtime = Some _ as marker; _ } ->
+                     [ (file, marker) ]
+                 | true, _, Some { runtime = None; _ } -> []
+                 | true, library, None ->
+                     let marker =
+                       Option.bind library Lean_records.archive_marker
+                     in
+                     [ (file, marker) ])
+               (List.combine (List.combine objects libraries) unit_files)
+               given_runtimes)
+        else
+          List.map
+            (fun archive -> (archive, Lean_records.read_archive_marker archive))
+            (Option.to_list (Lean_records.default_runtime_archive ~lib_ext))
       in
       let check_runtime file crc =
         match runtimes with
-        | [] -> raise (Error (No_runtime file))
-        | _ :: _ ->
+        | [] when not gives_runtime -> raise (Error (No_runtime file))
+        | [] | _ :: _ ->
             List.iter
               (fun (runtime, marker) ->
                 if not (Option.equal String.equal marker crc) then
@@ -712,18 +599,22 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
             ->
               ())
         found unit_files;
+      (* The units of an archive that were compiled from Lean import the
+         interface under one digest, which the archive records. *)
       List.iter2
-        (fun file library ->
+        (fun ((file, library), units) given ->
           match library with
           | Some (info : Cmx_format.library_infos)
-            when not (gives_runtime ~lib_ext file library) ->
-              Array.iter
-                (fun import ->
-                  if is_marker ~markers import then
-                    check_runtime file (lean_from_lcnf_crc [ import ]))
-                info.lib_imports_cmi
+            when (not given)
+                 && List.exists
+                      (fun (_, compiled_from_lean) -> compiled_from_lean)
+                      units -> (
+              match Lean_records.archive_marker info with
+              | Some _ as marker -> check_runtime file marker
+              | None -> ())
           | Some _ | None -> ())
-        objects libraries;
+        (List.combine (List.combine objects libraries) archives)
+        given_runtimes;
       List.iter Lean_paths.add_include_directory
         ((if reads_lean_lib then [ lean_lib ] else [])
         @ Lean_paths.runtime_include_dirs);
@@ -753,8 +644,11 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
                position unix ~is_unit:(fun (unit, _) ->
                    String.equal unit "Unix") );
              ( runtime,
-               position runtime ~is_unit:(fun (unit, _) ->
-                   String.equal unit runtime_unit) );
+               snd
+                 (List.fold_left
+                    (fun (index, position) given ->
+                      (index + 1, if given then Some index else position))
+                    (0, None) given_runtimes) );
            ]
           @ if adds_lean_lib then [ (lean_lib_archive, None) ] else [])
       in
@@ -814,9 +708,8 @@ let report_error_doc ppf = function
         file other_file file unit other_file other_file unit
   | Missing_record { file; unit; record; with_library } ->
       Format_doc.fprintf ppf
-        "Cannot link %s: it was made from the Lean module of unit %s (it \
-         imports Lean_from_lcnf), but %s, the record of how it was compiled, \
-         is missing. %s"
+        "Cannot link %s: it was made from the Lean module of unit %s, but %s, \
+         the record of how it was compiled, is missing. %s"
         file unit record
         (if with_library then "Compile the module again."
          else
@@ -880,15 +773,6 @@ let report_error_doc ppf = function
         "Cannot link %s: it was compiled from Lean, and the link has no Lean \
          runtime. The archive of the runtime is neither given, nor in the \
          search path, nor installed with this compiler."
-        file
-  | Unknown_lean_unit file ->
-      Format_doc.fprintf ppf
-        "Cannot link %s: it imports an interface Lean_from_lcnf, as every unit \
-         compiled from Lean does. That interface is neither that of a module \
-         Lean_from_lcnf that the link is given, nor that of a Lean runtime \
-         that the link knows. If the file was compiled from Lean, the link \
-         finds neither the record of the unit nor the Lean runtime that it was \
-         compiled with: compile the module again."
         file
   | Other_runtime { file; runtime } ->
       Format_doc.fprintf ppf

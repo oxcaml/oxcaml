@@ -279,25 +279,23 @@ val link_inputs :
     library that is added comes after the given libraries on which it depends,
     and before all the other files if there are none.
 
-    A unit is located in the same way as the linker locates it. The unit is
-    treated as compiled from Lean if its record ([.lean-user]) names its [.cmx]
-    file, or if that file imports the interface [Lean_from_lcnf] of a Lean
-    runtime. The runtimes examined are the installed one, the archive
-    [lean_runtime] of the load path, and those that the command gives. In both
-    cases the record must exist and must match that [.cmx] file and the object
-    file beside it, otherwise the link fails.
+    A unit is located in the same way as the linker locates it. The unit was
+    compiled from Lean exactly if its [.cmx] file has the sign that {!compile}
+    writes ({!Lean_records.sign}). Its record ([.lean-user]) must then exist and
+    must match that [.cmx] file and the object file beside it, otherwise the
+    link fails.
 
-    A unit of an archive is treated as compiled from Lean by the import alone.
-    No record is read for it, so the link does not check its files, and does not
-    run its [main].
+    A unit of an archive was compiled from Lean by the same sign. No record is
+    read for it, so the link does not check its files, and does not run its
+    [main].
 
-    If no file imports an interface named [Lean_from_lcnf], the files are
-    returned unchanged, and neither a record nor a Lean runtime is read. A
-    project can have its own module of that name. The runtimes above are then
-    read, to tell the project's module from the runtime's, and the records of
-    the units that import the module are looked for. An archive of the project
-    that is named as the archive of the runtime, or an archive of that name in
-    the load path, is taken for a Lean runtime.
+    If no file has a unit with the sign, the files are returned unchanged, and
+    neither a record nor a Lean runtime is read, whatever the modules of the
+    link are named. Otherwise the runtime of the link is the one that the
+    command gives: an archive named as the archive of the runtime, or a file or
+    an archive with the unit [Lean_runtime]. If the command gives none, it is
+    the archive that is added. Each unit compiled from Lean must import the
+    interface [Lean_from_lcnf] under the digest that this runtime records.
 
     If the last file is such a unit and its Lean module defines [main], a
     generated unit that runs [main] as the program is compiled in a temporary

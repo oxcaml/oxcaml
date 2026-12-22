@@ -113,10 +113,23 @@ val find_lean_from_lcnf : Import_info.t list -> Import_info.t option
 
 val import_lean_from_lcnf : unit -> bool
 (** Records that the unit being compiled imports the runtime's interface
-    [Lean_from_lcnf], as every unit compiled from Lean does. When the record of
-    the unit's compilation is missing, including under [-opaque], the digest of
-    this interface tells the linker that the unit's [.cmx] file was compiled
-    from Lean. Returns false if the interface is not on the load path. *)
+    [Lean_from_lcnf], as every unit compiled from Lean does. The digest of this
+    interface tells the link which Lean runtime the unit was compiled with.
+    Returns false if the interface is not on the load path. *)
+
+val sign : Import_info.t
+(** The sign of a unit compiled from Lean: an imported interface without a
+    digest, which the compilation of a Lean module adds to the interfaces that
+    the [.cmx] file of the unit imports. A [.cmx] file is that of a unit
+    compiled from Lean exactly if it has the sign. No OxCaml unit has it: the
+    name of the interface starts with a lower-case letter, which the name of a
+    unit of a source file and the name of a module in a source file never do.
+    The linker checks the digests of imported interfaces and requires no
+    implementation for them, so it ignores the sign, as it ignores every import
+    without a digest. An archive and a pack keep the imports of their units. *)
+
+val has_sign : Import_info.t -> bool
+(** Whether an import is {!sign}. *)
 
 val archive_marker : Cmx_format.library_infos -> string option
 (** The digest of the interface [Lean_from_lcnf] that the units of an archive
@@ -135,13 +148,6 @@ val default_runtime_archive : lib_ext:string -> string option
     [+lean_runtime], then in the hidden part of the load path. The result is
     [None] if there is no such archive. *)
 
-val runtime_markers : lib_ext:string -> string list
-(** The digests of the interface [Lean_from_lcnf] that the Lean runtimes of this
-    compiler record: the archive of {!default_runtime_archive} and the installed
-    archive. An archive that does not record the interface gives no digest. The
-    interface is never looked up by its own name in the load path, where it
-    could be a project's module of the same name. *)
-
 val check_marker :
   file:string ->
   output_prefix:string ->
@@ -150,9 +156,9 @@ val check_marker :
   unit
 (** Fails unless the unit at [output_prefix], compiled from [file], imports the
     runtime's interface [Lean_from_lcnf]. A unit compiled from Lean imports that
-    interface, which is how the link recognises it. If a project's module of
-    that name came first in the search path, the unit would be taken for an
-    OxCaml unit. *)
+    interface, and the digest of the interface tells the link which Lean runtime
+    the unit was compiled with. If a project's module of that name came first in
+    the search path, the unit would record the digest of that module. *)
 
 (** {2 The files of the exporter} *)
 

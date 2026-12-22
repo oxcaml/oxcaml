@@ -6920,6 +6920,7 @@ END
 # Lean_from_lcnf.
 check_lookalike_units() {
   local lflags=(-O3 -lean "$lean" -lean-library ../checks_lean_library)
+  local objinfo
   make_test_library
   rm -rf lookalike
   mkdir -p lookalike/project
@@ -6946,6 +6947,20 @@ check_lookalike_units() {
     lean_runtime.cmxa ../checks_lean_library/lean_lib.cmxa P.cmx client.ml \
     -o packed
   (cd lookalike && runs packed 0 '42\n')
+  # The sign of a unit compiled from Lean is in the .cmx file of the unit
+  # and in that of the pack, and in no file of an OxCaml unit. ocamlobjinfo
+  # prints it as an imported interface without a digest.
+  objinfo=$(dirname "$(command -v "${ocamlopt[0]}")")/ocamlobjinfo
+  "$objinfo" lookalike/N.cmx lookalike/P.cmx > lookalike/lean.info
+  "$objinfo" lookalike/client.cmx lookalike/project/Client.cmx \
+    lookalike/project/Lean_from_lcnf.cmx > lookalike/oxcaml.info
+  if [ "$(grep -c '[[:space:]]compiled_from_lean$' lookalike/lean.info)" \
+        != 2 ] || grep -q compiled_from_lean lookalike/oxcaml.info; then
+    echo "  $check: N.cmx and P.cmx do not both have the sign of a unit" \
+      "compiled from Lean, or an OxCaml unit has it; see" \
+      "$PWD/lookalike/lean.info and $PWD/lookalike/oxcaml.info"
+    return 1
+  fi
   # A unit compiled from Lean is recognised as such, including under
   # -opaque and when a module with the name of the marker comes first in the
   # search path.
@@ -6960,8 +6975,8 @@ check_lookalike_units() {
       -I +lean_runtime "${lflags[@]}" -c Opq.lean
   compile_in lookalike "${lflags[@]}" -opaque -c Opq.lean
   rm lookalike/Opq.lean-user
-  # A runtime archive without the interfaces of the runtime still identifies
-  # the unit: the archive records the digest of the interface of the marker.
+  # The unit is known by its sign, whatever archive of the runtime the link
+  # finds. Here the archive is without the interfaces of the runtime.
   mkdir -p lookalike/bundle
   cp "$("${ocamlopt[0]}" -where)/lean_runtime/lean_runtime.cmxa" \
     lookalike/bundle
@@ -6975,9 +6990,10 @@ check_lookalike_units() {
       -o opq.exe
 }
 
-# A unit that the driver compiled from Lean is known by its record, whatever
-# runtime the link finds, and is linked with the runtime that it was compiled
-# with. A runtime that the command gives under another name is that runtime,
+# A unit that the driver compiled from Lean is known by the sign in its .cmx
+# file, whatever the link is given and whatever runtime it finds. Its record
+# is required, and it is linked with the runtime that it was compiled with.
+# A runtime that the command gives under another name is that runtime,
 # although a searched directory has another archive with the name of the
 # runtime's. Without the given runtime, the driver would add that archive,
 # and the link fails: the archive is not a Lean runtime, or is an archive of
@@ -7022,15 +7038,27 @@ check_runtime_of_link() {
   # directory, linked where there is no Lean runtime either.
   mkdir -p rtlink/moved
   cp Rtlink.cmx Rtlink.cmi Rtlink.o rtlink/moved
-  fails_with "finds neither the record of the unit nor the Lean runtime" \
+  fails_with "Rtlink.lean-user, the record of how it was compiled, is" \
     "${in_dir[@]}" rtlink/moved env OCAMLLIB="$PWD/rtlink/lib" \
       "${ocamlopt[@]}" -lean "$lean" Rtlink.cmx -o moved.exe
-  # The same with the runtime given under another name: the unit is
-  # recognised, and its record is required.
+  # The same with the runtime given under another name. The record is
+  # required.
   fails_with "Rtlink.lean-user, the record of how it was compiled, is" \
     "${in_dir[@]}" rtlink/moved env OCAMLLIB="$PWD/rtlink/lib" \
       "${ocamlopt[@]}" -lean "$lean" unix.cmxa ../renamed.cmxa Rtlink.cmx \
       -o moved.exe
+  # The same with a part of the runtime given: the file of its unit
+  # Lean_from_lcnf, or an archive of that unit.
+  mkdir -p rtlink/part
+  cp "$where/lean_runtime/lean_from_lcnf.cmx" rtlink/part
+  (cd rtlink/part \
+    && ar x "$where/lean_runtime/lean_runtime.a" lean_from_lcnf.o)
+  run_in rtlink/part "${ocamlopt[0]}" -a lean_from_lcnf.cmx -o part.cmxa
+  for entry in ../part/lean_from_lcnf.cmx ../part/part.cmxa; do
+    fails_with "Rtlink.lean-user, the record of how it was compiled, is" \
+      "${in_dir[@]}" rtlink/moved env OCAMLLIB="$PWD/rtlink/lib" \
+        "${ocamlopt[@]}" -lean "$lean" "$entry" Rtlink.cmx -o moved.exe
+  done
 }
 
 # A link without any unit compiled from Lean does not depend on the Lean
@@ -7041,8 +7069,9 @@ check_runtime_of_link() {
 # has a unit of a project named Lean_from_lcnf. A client of such a unit is
 # an OxCaml unit, also when the archive has a unit named Lean_runtime. A
 # hidden manifest that the lookup of an archive reaches and that cannot be
-# read is an error, as it is for the linker. No record of a unit is looked
-# for unless the unit imports a module named Lean_from_lcnf.
+# read is an error, as it is for the linker. No record is looked for, also
+# for a unit that imports a module named Lean_from_lcnf. Such a module of a
+# project can be an interface without an implementation.
 check_ordinary_link() {
   local where entry
   where=$("${ocamlopt[0]}" -where)
@@ -7078,11 +7107,10 @@ check_ordinary_link() {
   run_in ordinary "${ocamlopt[0]}" -H-manifest absent project.cmxa \
     first.cmx second.cmx -o hidden.exe
   (cd ordinary && runs hidden.exe 0 '42')
-  # No record is looked for beside a unit that does not import
-  # Lean_from_lcnf. Here the name of the record is that of a directory, and
-  # a lookup of the record of a unit that a manifest lists would reach a
-  # hidden manifest that does not exist.
-  mkdir -p ordinary/second.lean-user ordinary/store
+  # No record is looked for beside an OxCaml unit. Here the name of the
+  # record is that of a directory, and a lookup of the record of a unit that
+  # a manifest lists would reach a hidden manifest that does not exist.
+  mkdir -p ordinary/second.lean-user ordinary/other.lean-user ordinary/store
   cp ordinary/first.cmx ordinary/store/1
   cp ordinary/first.o ordinary/store/2
   printf '%s\n' 'f first.cmx store/1' 'f first.o store/2' \
@@ -7102,11 +7130,26 @@ check_ordinary_link() {
       nothere.cmxa second.cmx -o nothere.exe
   # An archive of a project with units named as those of the Lean runtime.
   echo 'let unused = 0' > ordinary/lean_runtime.ml
-  run_in ordinary "${ocamlopt[0]}" -c lean_runtime.ml
+  echo 'let start () = ()' > ordinary/lean_program.ml
+  run_in ordinary "${ocamlopt[0]}" -c lean_runtime.ml lean_program.ml
   run_in ordinary "${ocamlopt[0]}" -a lean_from_lcnf.cmx lean_runtime.cmx \
-    -o named.cmxa
+    lean_program.cmx -o named.cmxa
   run_in ordinary "${ocamlopt[0]}" ./named.cmxa other.cmx -o named.exe
   (cd ordinary && runs named.exe 0 '42')
+  # An interface named Lean_from_lcnf without an implementation, with its
+  # client given as a file and in an archive.
+  mkdir -p ordinary/typeonly
+  echo 'type t = int' > ordinary/typeonly/lean_from_lcnf.mli
+  echo 'let answer : Lean_from_lcnf.t = 42' > ordinary/typeonly/answer.ml
+  echo 'let () = print_int Answer.answer' > ordinary/typeonly/main.ml
+  run_in ordinary/typeonly "${ocamlopt[0]}" -c lean_from_lcnf.mli answer.ml \
+    main.ml
+  run_in ordinary/typeonly "${ocamlopt[0]}" answer.cmx main.cmx -o files.exe
+  (cd ordinary/typeonly && runs files.exe 0 '42')
+  run_in ordinary/typeonly "${ocamlopt[0]}" -a answer.cmx -o project.cmxa
+  run_in ordinary/typeonly "${ocamlopt[0]}" project.cmxa main.cmx \
+    -o archive.exe
+  (cd ordinary/typeonly && runs archive.exe 0 '42')
 }
 
 # At the end of the program, the dropped promises are found before the

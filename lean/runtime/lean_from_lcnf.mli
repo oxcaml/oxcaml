@@ -27,10 +27,16 @@
  ******************************************************************************)
 
 (** Every unit that ocamlopt compiles from an LCNF file imports this interface,
-    and no other unit needs to. When the record of the compilation of a [.cmx]
-    file is missing, the digest of this interface is how the linker recognises
-    that the file was compiled from Lean. *)
+    and no other unit needs to. The digest of this interface tells the link
+    which Lean runtime the unit was compiled with. The link knows a unit
+    compiled from Lean by the sign in its [.cmx] file, not by this import. *)
 
 (** Not for use. It exists so that the digest of this interface differs from
     that of an empty interface of the same name, which a project could have. *)
 val lean_from_lcnf_is_the_lean_runtime_marker : unit
+
+(** Not for use. It exists so that the digest of this interface differs from
+    that of the runtime of a compiler that did not write the sign. A unit that
+    such a compiler compiled from Lean has no sign, and the link would take it
+    for an OxCaml unit. The linker does not link it with this runtime. *)
+val units_compiled_from_lean_have_a_sign : unit
