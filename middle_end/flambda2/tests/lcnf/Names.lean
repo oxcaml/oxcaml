@@ -31,8 +31,8 @@ it does not replace a use of a constant defined with it by the value of the
 constant. -/
 @[noinline] def input (n : Nat) : Nat := n
 
-/-! Declarations whose names differ only in where their components end, or in
-whether a component is a number or a string. -/
+/-! Declarations whose names differ only in where their components end. The
+component `7` of `Digits.«7»` is a string, not a number. -/
 
 def Dotted.x : Nat := input 1
 

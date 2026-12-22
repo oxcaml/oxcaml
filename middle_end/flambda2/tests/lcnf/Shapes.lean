@@ -58,7 +58,7 @@ def summary : List String :=
   [toString (total [.circle 2, .rect 3 4]), unitScale.label]
 
 /-! Declarations with names close to those that the compiler gives to
-closed terms extracted from a declaration. They are not used in this module,
+closed terms extracted from a declaration. Both are used in [Usesshapes],
 and [Fixed] is not declared. [Fixed._closed_b] is defined with a function
 that Lean's compiler does not inline, so that a use of the constant is not
 replaced by its value. -/
