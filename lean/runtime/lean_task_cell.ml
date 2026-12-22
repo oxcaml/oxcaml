@@ -52,33 +52,6 @@ type streams =
     error : value option
   }
 
-(* An extent is a number, so that a reference can record it with an atomic
-   operation on an immediate value, which needs no call of the runtime. *)
-type extent = int
-
-let no_extent = 0
-
-let extents = Atomic.make 1
-
-let new_extent () = Atomic.fetch_and_add extents 1
-
-(* The extents that have ended. An extent stays in the list, since nothing
-   records when the last reference that was claimed with it is released. An
-   extent is added only if its code held something when it stopped
-   ([Lean_task_context.in_extent]). The list is therefore empty unless an
-   OxCaml exception has left Lean code that held something, and it grows by one
-   extent each time that this happens. *)
-let ended : extent list Atomic.t = Atomic.make []
-
-let rec end_extent extent =
-  if extent <> no_extent
-  then
-    let old = Atomic.get ended in
-    if not (Atomic.compare_and_set ended old (extent :: old))
-    then end_extent extent
-
-let extent_ended extent = List.mem extent (Atomic.get ended)
-
 type priority =
   | Queued of int
   | Dedicated
@@ -125,8 +98,7 @@ and suspended =
     rank : int;
     current : cell option;
     streams : streams;
-    held : int;
-    extent : extent
+    held : int
   }
 
 and waiter = { mutable waiting : (suspended * cell list) option [@atomic] }
@@ -142,8 +114,8 @@ and cell =
     priority : priority
   }
 
-let suspended ~fiber ~rank ~current ~streams ~held ~extent =
-  { fiber; rank; current; streams; held; extent }
+let suspended ~fiber ~rank ~current ~streams ~held =
+  { fiber; rank; current; streams; held }
 
 let priority_number = function
   | Queued priority -> priority

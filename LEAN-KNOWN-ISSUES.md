@@ -167,12 +167,8 @@ the inputs of the compiler. The last one stands alone.
   but what Lean code computes from it is not specified (see "Strings that
   are not valid UTF-8" in `LEAN-SEMANTIC-DIFFERENCES.md`).
   An OxCaml function that raises an exception inside `IO.Ref.modify`
-  leaves the reference taken. The runtime releases it when the exception
-  ends a task. When the exception is caught outside any task, the
-  reference stays taken until the thread that caught it ends its domain,
-  or the program. Until then every use of the reference waits, in that
-  thread, in another thread or domain, and in a task, and a use by the
-  thread that caught the exception never ends (see "A reference taken by
+  leaves the reference taken: every later use of it waits, and a program
+  in which a task waits for it does not end (see "A reference taken by
   `ST.Ref.take`" in `LEAN-SEMANTIC-DIFFERENCES.md`, and "Exceptions" in
   the guide). The obligation that a function passed to Lean code does not
   let an exception escape is what protects a client.

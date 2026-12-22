@@ -137,17 +137,9 @@ let sleep_or_collect ~wait woken =
     Backoff.next_wait wait)
   else wait
 
-type extent = Cell.extent
-
 let hold = Context.hold
 
-let hold_in_extent = Context.hold_in_extent
-
 let release = Context.release
-
-let new_extent = Cell.new_extent
-
-let ended = Cell.extent_ended
 
 (** Calls [Pool.drain_dropped ()], unless the code running in this domain holds
     a reference or a thunk ([Context.held]), for which a callback could wait
@@ -347,9 +339,9 @@ let failed_here exn : cell =
 
 (** Runs [f ()] immediately in the calling domain and returns its task. As for a
     task of the pool, an exception is reported and kept for any caller that gets
-    the value, and the task has an extent of its own ([Context.in_extent]). *)
+    the value. *)
 let run_now ~what ~priority (f : unit -> cell) : cell =
-  match Context.in_extent f with
+  match f () with
   | cell -> cell
   | exception exn ->
     Pool.report_failure exn ~what ~priority;

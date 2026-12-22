@@ -549,7 +549,7 @@ and run_claimed (cell : cell) job =
 and perform_claimed (cell : cell) job =
   let outer = Context.exchange_current (Some cell) in
   let outcome =
-    match Context.in_extent (fun () -> Cell.perform_job job) with
+    match Cell.perform_job job with
     | outcome -> Ok outcome
     | exception exn ->
       report_failure exn ~what:(Cell.job_name job) ~priority:cell.priority;

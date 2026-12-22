@@ -98,24 +98,20 @@ include Lean_io_intf.S with type 'a io := 'a io
 (** A new reference containing the value: [ST.Prim.mkRef]. *)
 val lean_st_mk_ref : Lean_value.t -> Lean_ref.t
 
-(** The value of a reference: [ST.Prim.Ref.get]. While [lean_st_ref_take] has
-    claimed the reference, this waits until the reference is released (see
-    [Lean_ref]). *)
+(** The value of a reference: [ST.Prim.Ref.get]. If [lean_st_ref_take] has
+    emptied the reference, this waits until the reference is filled again. *)
 val lean_st_ref_get : Lean_ref.t -> Lean_value.t
 
-(** Stores the value in a reference that was taken with [lean_st_ref_take], and
-    releases the reference, without waiting: [ST.Prim.Ref.put]. As in Lean, the
-    value is stored whether or not the calling code has taken the reference. *)
+(** Stores the value in a reference without waiting: [ST.Prim.Ref.put]. This is
+    how a reference emptied by [lean_st_ref_take] is filled again. *)
 val lean_st_ref_put : Lean_ref.t -> Lean_value.t -> unit
 
-(** The value of a reference, which is claimed until [lean_st_ref_put] releases
-    it: [ST.Prim.Ref.take]. The reference keeps its value. Lean's [modify] is a
-    take followed by a put, and is therefore atomic. Until the put, reading,
-    taking or swapping the reference waits, also in the code that took it. Lean
-    ends the program with the internal panic "null reference read" in that
-    case, if no other thread can reach the reference. The take is cancelled,
-    and the reference released with the value that it had, when an exception
-    ends the task that took it (see [Lean_ref]). *)
+(** The value of a reference, which is left empty until [lean_st_ref_put] fills
+    it again: [ST.Prim.Ref.take]. Lean's [modify] is a take followed by a put,
+    and is therefore atomic. Until the put, reading, taking or swapping the
+    reference waits. A task that does so on a reference that it has itself
+    emptied waits indefinitely, whereas Lean ends the program with the internal
+    panic "null reference read" if no other thread can reach the reference. *)
 val lean_st_ref_take : Lean_ref.t -> Lean_value.t
 
 (** Whether two references are the same reference, as 1 or 0:
@@ -123,8 +119,8 @@ val lean_st_ref_take : Lean_ref.t -> Lean_value.t
 val lean_st_ref_ptr_eq : Lean_ref.t -> Lean_ref.t -> int#
 
 (** Stores the value in a reference and returns the previous value:
-    [ST.Prim.Ref.swap]. While [lean_st_ref_take] has claimed the reference,
-    this waits until the reference is released. *)
+    [ST.Prim.Ref.swap]. If [lean_st_ref_take] has emptied the reference, this
+    waits until the reference is filled again. *)
 val lean_st_ref_swap : Lean_ref.t -> Lean_value.t -> Lean_value.t
 
 include module type of struct

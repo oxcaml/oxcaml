@@ -587,24 +587,15 @@ are obligations of the OxCaml code.
   place must therefore not raise.
 
   A reference that was being modified (`IO.Ref.modify`, `modifyGet`)
-  keeps the value that it had before the `modify`, and stays taken, as a
-  lock stays locked. The runtime releases it in two cases, in which it
-  knows that the Lean code has stopped. The first is that the exception
-  ends the task in which the Lean code was running. The second is that
-  the thread that was running the Lean code outside any task ends its
-  domain: the function of the domain returns or raises, or the thread
-  calls `exit`. For the first thread of the program, that is the end of
-  the program. Until then every use of the reference waits: in the thread
-  that caught the exception, in another thread or domain, and in a task.
-  A use by the thread that caught the exception therefore never ends, and
-  neither does its wait for a task or a domain that uses the reference.
-  The same holds when OxCaml code catches the exception inside a task and
-  the task then ends without an exception. The runtime does not release
-  the reference earlier because it cannot tell code that has caught the
-  exception from code that is still inside the `modify`, whose result
-  would then replace what other code had stored in the meantime. The
-  obligation is the only protection: a function passed to Lean code does
-  not let an exception escape.
+  stays taken, as a lock stays locked. Lean code compiles a `modify` to a
+  `take` and a `put`, and the `put` is never reached. Nothing else
+  releases the reference: the runtime does not record which code took it,
+  since Lean code may leave the `put` to another task. Every later use of
+  the reference therefore waits: in the thread that caught the exception,
+  in another thread or domain, and in a task. A program in which a task
+  waits for the reference does not end, since the end of the program
+  waits for its tasks. The obligation is the only protection: a function
+  passed to Lean code does not let an exception escape.
 
   A program must not continue after an asynchronous exception
   (`Stack_overflow`, or `Sys.Break` raised by a signal handler) has passed

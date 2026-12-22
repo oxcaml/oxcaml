@@ -30,11 +30,11 @@
 (** What the running code is doing, for [Lean_task]. Part of this state belongs
     to the domain: whether it is a worker of the pool, and whether it is counted
     as asleep. The rest belongs to the code that a thread is running: its task,
-    its redirected streams, its extent, and the number of references and thunks
-    that it holds. That part is kept for each thread, since the threads of a
-    domain ([Thread]) run different code, and each may be inside a task of its
-    own. A task in a fiber may move from one domain to another at each wait, and
-    that part of the state moves with it ([suspended], [slice]). *)
+    its redirected streams, and the number of references and thunks that it
+    holds. That part is kept for each thread, since the threads of a domain
+    ([Thread]) run different code, and each may be inside a task of its own. A
+    task in a fiber may move from one domain to another at each wait, and that
+    part of the state moves with it ([suspended], [slice]). *)
 
 open Lean_task_cell
 
@@ -91,19 +91,8 @@ val held : unit -> int
 (** Adds one to the count returned by [held]. *)
 val hold : unit -> unit
 
-(** As [hold]. Returns the extent of the code running in this thread: that of
-    the running task, or that of the thread if it is running no task. *)
-val hold_in_extent : unit -> extent
-
 (** Subtracts one from the count returned by [held], unless it is zero. *)
 val release : unit -> unit
-
-(** Runs the function in an extent of its own, as the body of a task. The extent
-    is recorded as ended if the function raises while it holds something, which
-    it can then no longer release. What the function held when it returned or
-    raised ([held]) no longer counts as held by the code running in this
-    thread. *)
-val in_extent : (unit -> 'a) -> 'a
 
 (** Runs the function, which starts or resumes a fiber. If the first argument is
     a suspended task, the state that belongs to it replaces that of this thread

@@ -928,8 +928,8 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   depth. A dedicated task is run in this way only when it is delayed and
   the caller is not on a worker of the pool (see "Scheduling"). `Task.get`
   called from a synchronous task waits. Lean panics.
-- **A reference taken by `ST.Ref.take`.** The unsafe `ST.Ref.take` claims
-  a reference until `ST.Ref.put` releases it, and `modify` is a `take`
+- **A reference taken by `ST.Ref.take`.** The unsafe `ST.Ref.take` empties
+  a reference until `ST.Ref.put` fills it again, and `modify` is a `take`
   followed by a `put`. Until the `put`, `get`, `set`, `swap`, `modify` and
   `take` on that reference wait, in the code that called `take` as in any
   other code. Lean does the same for a reference that another thread can
@@ -938,36 +938,18 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   `null reference read`. Only code that uses a reference that it has
   itself taken can observe the difference: Lean code that calls the unsafe
   `ST.Ref.take`, or an OxCaml function that uses the reference to which
-  `modify` applies it. As in Lean, `put` stores the value and releases the
-  reference whichever code calls it, and a task that calls `take` and ends
-  leaves the reference taken.
+  `modify` applies it. As in Lean, `put` stores the value whichever code
+  calls it, and only a `put` makes a taken reference available again.
 
   An OxCaml exception, which Lean does not have, can leave a `modify`
   between its `take` and its `put`: it escapes from an OxCaml function
   that Lean code applies inside the `modify`. Lean code does not catch the
-  exception, so the `put` is never reached. `take` and `put` are separate
-  primitives that compiled Lean code calls, so the runtime does not learn
-  that the exception has left the Lean code. It cancels the `take` in the
-  two cases in which it knows that the code that called `take` has
-  stopped. The reference is then free, with the value that it had before
-  the `take`:
-  - when an exception ends the task that called `take`;
-  - when the thread that called `take` outside any task ends its domain:
-    the function of the domain returns or raises, or the thread calls
-    `exit`.
-
-  A `take` is cancelled in no other case. When the exception is caught
-  outside any task, by the OxCaml code that called the Lean code, the
-  reference stays taken until the thread that caught it ends its domain,
-  which for the first thread of the program is the end of the program.
-  Until then every use of the reference waits: in that thread, in another
-  thread or domain, and in a task. A use by the thread that caught the
-  exception never ends. The same holds when the exception is caught
-  inside a task that then ends without an exception. Code that has caught
-  the exception cannot be told from code that is still inside the
-  `modify`: the OxCaml function passed to `modify` uses the reference, or
-  performs an effect whose handler uses it. The `put` of such a `modify`
-  would replace what other code had stored after a cancellation.
+  exception, so the `put` is never reached and the reference stays taken.
+  Every later use of it waits, in any task, thread or domain. A program in
+  which a task waits for such a reference does not end, since the end of
+  the program waits for its tasks. A function that OxCaml code passes to
+  Lean code must therefore not let an exception escape (see "What OxCaml
+  code must not do" in the user guide).
 - **`LEAN_NUM_THREADS=0`** runs each task at the point where it is
   started. Waiting for something unresolved is then an error. The same
   holds when OxCaml allows a single domain (`d=1` in `OCAMLRUNPARAM`, or a

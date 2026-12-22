@@ -28,124 +28,85 @@
 (** Lean's references ([ST.Ref], [IO.Ref]).
 
     Every reference follows the protocol that Lean's runtime uses for a
-    reference shared between threads. [take] claims the reference atomically,
-    and [get], [take] and [swap] wait while it is claimed. A [take] followed by
-    a [put], which is how Lean implements [modify], is therefore atomic. [put]
-    stores the value and releases the reference, whichever code calls it.
+    reference shared between threads. [take] empties the reference atomically,
+    and [get], [take] and [swap] wait while it is empty. A [take] followed by a
+    [put], which is how Lean implements [modify], is therefore atomic.
 
     Lean's runtime reads and writes a reference directly while only one thread
     can reach it, which it knows from a mark in the header of the reference.
     There is no such mark here (see [Lean_task_cell.value]). One difference
     follows. Lean ends the program with the internal panic "null reference read"
     when a reference that only one thread can reach is read, taken or swapped
-    while it is taken. Here the operation waits, as it does in Lean for a shared
-    reference. Only code that uses a reference that it has itself taken can
-    observe the difference: Lean code that calls the unsafe [ST.Ref.take], or an
-    OxCaml function that uses the reference to which [modify] applies it.
+    while it is empty. Here the operation waits, as it does in Lean for a shared
+    reference. Only a task that empties a reference with the unsafe
+    [ST.Ref.take], and uses the reference again before the [put], can observe
+    the difference.
 
-    Lean's [take] also removes the value from the reference. Here the value
-    stays in the reference, which records the extent of the code that has
-    claimed it ([Lean_task.extent]). The reason is an OxCaml exception, which
-    Lean does not have. An OxCaml function that Lean code calls inside a
-    [modify] can raise one, which leaves the Lean code between the [take] and
-    the [put]. The claim is cancelled where the runtime knows that the code that
-    made it has stopped ([Lean_task.ended]): an exception has ended the task
-    that made the claim, or the thread that made it outside any task has started
-    to run the exit functions of its domain. The reference is then released, and
-    contains the value that it had before the [take].
-
-    A claim is cancelled in no other case. When code that is not in a task
-    catches the exception, the reference stays claimed until the thread that
-    made the claim ends its domain. Nothing distinguishes that code from code
-    that is still inside the [modify], whose [put] would replace whatever had
-    been stored after a cancellation. Until then every [get], [take] and [swap]
-    of the reference waits, in that thread as in any other. *)
+    Nothing records which code has emptied a reference, and only a [put] fills
+    it again. Other code than the code that called [take] may call that [put]:
+    Lean code that calls the unsafe [ST.Ref.take] may leave it to another task.
+    An OxCaml function that Lean code applies inside a [modify] can raise an
+    OxCaml exception, which Lean code does not catch. The [put] is then never
+    reached, and every later [get], [take] and [swap] of the reference waits.
+    While a reference is empty, the value that it contained is not reachable
+    from it, as in Lean. A promise that only that value kept alive can therefore
+    be found dropped during the [modify]. *)
 
 type t =
   { mark : Lean_mark.t; [@warning "-unused-field"]
         (** The first field, where [Lean_block.classify] looks for the mark. *)
-    mutable value : Lean_value.t;
-        (* Written by [put], and by [swap] while it has claimed the reference. A
-           read that is not synchronised with that write returns the value
-           before it or the value after it. *)
-    mutable claimed : Lean_task.extent [@atomic]
-        (* [free], [swapping], or the extent of the code that called [take], if
-           [put] has not been called since. *)
+    mutable value : Lean_value.t [@atomic]
+        (** [taken] while the reference is empty, between a [take] and its
+            [put]. *)
   }
 
-(* The reference is not claimed. *)
-let free = Lean_task.new_extent ()
+(* A block that no Lean value is physically equal to. *)
+let taken = Lean_value.unsafe_from_obj (Obj.repr (ref ()))
 
-(* The reference is claimed for the duration of a [swap], which runs no other
-   code and so always releases it. *)
-let swapping = Lean_task.new_extent ()
+let make value = { mark = Lean_mark.reference; value }
 
-let make value = { mark = Lean_mark.reference; value; claimed = free }
-
-(* Whether a claimed reference is worth trying again: it has been released, or
-   [reclaim] can release it. *)
-let ready t () =
-  let by = Atomic.Loc.get [%atomic.loc t.claimed] in
-  by == free || Lean_task.ended by
-
-(* Cancels the [take] for which [t] is claimed, if the code that called it has
-   stopped and so cannot call [put]. The reference still contains the value that
-   it had before that [take]. An extent that has ended never claims a reference
-   again, so a later claim cannot be mistaken for this one. *)
-let reclaim t =
-  let by = Atomic.Loc.get [%atomic.loc t.claimed] in
-  if Lean_task.ended by
-  then
-    ignore (Atomic.Loc.compare_and_set [%atomic.loc t.claimed] by free : bool)
+(** Whether an empty reference is worth trying again. *)
+let filled t () = Atomic.Loc.get [%atomic.loc t.value] != taken
 
 (* [get], [take] and [swap] make their first attempt inline. If it fails, the
    functions below repeat it after each pause. [spins] is the number of earlier
    pauses. *)
 
 let rec retry_get t spins =
-  reclaim t;
-  if Atomic.Loc.get [%atomic.loc t.claimed] == free
-  then t.value
-  else (
-    Lean_task.pause spins ~ready:(ready t);
-    retry_get t (spins + 1))
+  Lean_task.pause spins ~ready:(filled t);
+  let value = Atomic.Loc.get [%atomic.loc t.value] in
+  if value != taken then value else retry_get t (spins + 1)
 
-let rec retry_claim t by spins =
-  reclaim t;
-  if not (Atomic.Loc.compare_and_set [%atomic.loc t.claimed] free by)
-  then (
-    Lean_task.pause spins ~ready:(ready t);
-    retry_claim t by (spins + 1))
+let rec retry_take t spins =
+  Lean_task.pause spins ~ready:(filled t);
+  let value = Atomic.Loc.exchange [%atomic.loc t.value] taken in
+  if value != taken then value else retry_take t (spins + 1)
 
-(* The reference is read after the test. If it is claimed in between, the value
-   read is either the one that it had before the claim or one that the claimant
-   has written. Both are values that the reference had while [get] ran. *)
+let rec retry_swap t value spins =
+  Lean_task.pause spins ~ready:(filled t);
+  let old = Atomic.Loc.get [%atomic.loc t.value] in
+  if old != taken && Atomic.Loc.compare_and_set [%atomic.loc t.value] old value
+  then old
+  else retry_swap t value (spins + 1)
+
 let[@inline] get t =
-  if Atomic.Loc.get [%atomic.loc t.claimed] == free
-  then t.value
-  else retry_get t 0
+  let value = Atomic.Loc.get [%atomic.loc t.value] in
+  if value != taken then value else retry_get t 0
 
-let[@inline] claim t by =
-  if not (Atomic.Loc.compare_and_set [%atomic.loc t.claimed] free by)
-  then retry_claim t by 0
-
-(* The reference counts as held from before the claim, as a lock does
-   ([Lean_sync.lock]). *)
 let[@inline] take t =
-  claim t (Lean_task.hold_in_extent ());
-  t.value
+  let value = Atomic.Loc.exchange [%atomic.loc t.value] taken in
+  let value = if value != taken then value else retry_take t 0 in
+  Lean_task.hold ();
+  value
 
-(* As in Lean, nothing is checked: neither that the reference is taken, nor that
-   the calling code took it. Lean code that calls the unsafe [ST.Ref.take] may
-   leave the [put] to other code. *)
 let[@inline] put t value =
-  t.value <- value;
-  Atomic.Loc.set [%atomic.loc t.claimed] free;
+  Atomic.Loc.set [%atomic.loc t.value] value;
   Lean_task.release ()
 
+(** The write fails if another domain has written to the reference since it was
+    read. *)
 let[@inline] swap t value =
-  claim t swapping;
-  let old = t.value in
-  t.value <- value;
-  Atomic.Loc.set [%atomic.loc t.claimed] free;
-  old
+  let old = Atomic.Loc.get [%atomic.loc t.value] in
+  if old != taken && Atomic.Loc.compare_and_set [%atomic.loc t.value] old value
+  then old
+  else retry_swap t value 0

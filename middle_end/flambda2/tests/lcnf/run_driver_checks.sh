@@ -1747,35 +1747,27 @@ val use_writer : Lean_types.Real_world.t writer -> unit -> Lean_types.Nat.t
 END
 }
 
-# An OxCaml function that Lean code calls inside [IO.Ref.modify] can raise an
-# exception. Lean code compiles [modify] to a [take] and a [put] and does not
-# catch the exception, so the reference stays taken. The runtime releases it,
-# with the value that it had, where it knows that the code that took it has
-# stopped: when the exception ends a task, and when the thread that took it
-# outside any task ends its domain or the program. Until then, a task that
-# reads the reference waits. Several domains of the client can modify a
-# reference at once.
+# Several domains of an OxCaml client can modify a Lean reference at once.
+# An OxCaml function that Lean code calls inside [IO.Ref.modify] must not
+# raise an exception: Lean code compiles [modify] to a [take] and a [put]
+# and does not catch the exception, so the reference stays taken, and every
+# later use of it waits. A task that reads the reference has therefore not
+# finished a tenth of a second later. The client then ends the process
+# without waiting for that task, which the end of the program would do.
 check_exception_in_modify() {
   cat > Raisingmodify.lean <<'END'
 def newRef (x : Nat) : IO (IO.Ref Nat) := IO.mkRef x
 
 def update (r : IO.Ref Nat) (f : Nat → Nat) : IO Unit := r.modify f
 
-def updateGet (r : IO.Ref Nat) (f : Nat → Nat × Nat) : IO Nat :=
-  r.modifyGet f
-
 def read (r : IO.Ref Nat) : IO Nat := r.get
 
-def updateInTask (r : IO.Ref Nat) (f : Nat → Nat) : IO Unit := do
-  let task ← IO.asTask (prio := .dedicated) (r.modify f)
-  let _ ← IO.wait task
-
-def updateInPool (r : IO.Ref Nat) (f : Nat → Nat) : IO Unit := do
-  let task ← IO.asTask (r.modify f)
-  let _ ← IO.wait task
-
-def readInTask (r : IO.Ref Nat) : IO Unit := do
-  let _ ← IO.asTask (do IO.println s!"a task reads {← r.get}")
+/-- Whether a task that reads the reference has finished after a tenth of a
+second. -/
+def readSoon (r : IO.Ref Nat) : IO Bool := do
+  let task ← IO.asTask r.get
+  IO.sleep 100
+  IO.hasFinished task
 
 def sum (n : Nat) : Nat := (List.range n).foldl (· + ·) 0
 END
@@ -1794,52 +1786,31 @@ let succ = Lean_value.unchecked_pure (add 1)
 
 let raising () = Lean_value.unchecked_pure (fun _ -> failwith "raised")
 
-let attempt what f =
-  match f () with
-  | (_ : (_, _) result) -> Printf.printf "%s: no exception\n%!" what
-  | exception Failure message -> Printf.printf "%s: %s\n%!" what message
-
 let () =
   Lean_program.start ();
   let r = ok (R.new_ref (nat 1) ()) in
-  attempt "in a dedicated task" (R.update_in_task r (raising ()));
-  print_endline (show r);
-  ok (R.update_in_task r succ ());
-  attempt "in a task of the pool" (R.update_in_pool r (raising ()));
-  ok (R.update r succ ());
-  print_endline (show r);
-  (* Several domains modify the reference at once. One modification in ten
-     is in a task and raises. *)
   let spawn = (Domain.spawn [@alert "-unsafe_multidomain" "-use_multicore"]) in
   let work () =
-    for i = 1 to 5_000 do
-      if i mod 10 = 0
-      then (
-        try ok (R.update_in_pool r (raising ()) ()) with Failure _ -> ())
-      else ok (R.update r succ ());
+    for _ = 1 to 5_000 do
+      ok (R.update r succ ());
       if Lean_types.Nat.to_int (R.sum (Lean_types.Nat.of_int 10)) <> 45
       then failwith "a wrong sum"
     done
   in
   List.iter Domain.join (List.init 4 (fun _ -> spawn work));
   print_endline (show r);
-  (* A domain catches the exception outside any task, and ends. *)
-  Domain.join
-    (spawn (fun () -> attempt "in a domain" (R.update_get r (raising ()))));
-  print_endline (show r);
-  (* The main domain catches the exception outside any task. A task that
-     reads the reference waits until the program ends. *)
-  attempt "in the main domain" (R.update r (raising ()));
-  ok (R.read_in_task r ());
-  Unix.sleepf 0.05;
-  print_endline "the program ends"
+  Printf.printf "a reader has finished: %b\n%!" (ok (R.read_soon r ()));
+  (match R.update r (raising ()) () with
+  | (_ : (_, _) result) -> print_endline "modify: no exception"
+  | exception Failure message -> Printf.printf "modify: %s\n%!" message);
+  Printf.printf "a reader has finished: %b\n%!" (ok (R.read_soon r ()));
+  Unix._exit 0
 END
   compile -c Raisingmodify.lean
   link Raisingmodify.cmx raisingmodify_client.ml -o raisingmodify.exe
-  runs raisingmodify.exe 0 "$(printf '%s\\n' \
-    'in a dedicated task: raised' 1 'in a task of the pool: raised' 3 18003 \
-    'in a domain: raised' 18003 'in the main domain: raised' \
-    'the program ends' 'a task reads 18003')"
+  runs raisingmodify.exe 0 "$(printf '%s\\n' 20001 \
+    'a reader has finished: true' 'modify: raised' \
+    'a reader has finished: false')"
 }
 
 # Two threads of one domain run Lean code at once. Each has its own task
@@ -1847,9 +1818,8 @@ END
 # reference that one thread is modifying stays taken while the other thread
 # enters and leaves a task, and a thread inside a task waits for a reference
 # that the other thread has taken. The runtime used to keep the state of the
-# running code for each domain. The [put] of the first thread then found the
-# task of the second, and the second thread counted as the code that had
-# taken the reference.
+# running code for each domain, so the threads of a domain shared one task,
+# one set of redirected streams and one count of what is held.
 check_threads_of_one_domain() {
   cat > Threadrefs.lean <<'END'
 def newRef (x : Nat) : IO (IO.Ref Nat) := IO.mkRef x

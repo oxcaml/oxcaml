@@ -105,29 +105,6 @@ type streams =
     error : value option
   }
 
-(** The time during which a piece of code runs: a task, from its start to its
-    end, or all the code that a thread runs outside any task. A reference
-    records the extent of the code that took it ([Lean_ref]). An extent is
-    recorded as ended only where the runtime knows that its code has stopped
-    before it could release what it held: a task has ended with an exception,
-    or a thread has started to run the exit functions of its domain. An extent
-    is an immediate value. *)
-type extent : immediate
-
-(** Stands for the extent of code that has not been given one. Differs from
-    every result of [new_extent]. *)
-val no_extent : extent
-
-(** An extent that has not ended. *)
-val new_extent : unit -> extent
-
-(** Records that the extent has ended. *)
-val end_extent : extent -> unit
-
-(** Whether the extent has ended. The code that ran in it can then no longer
-    release what it held. *)
-val extent_ended : extent -> bool
-
 type priority =
   | Queued of int
       (** The task waits in a queue of the pool. The priorities of the queues
@@ -191,8 +168,7 @@ and suspended = private
             resumed. *)
     current : cell option;
     streams : streams;
-    held : int;  (** Its [Lean_task_context.held] count. *)
-    extent : extent  (** Its extent, or [no_extent]. *)
+    held : int  (** Its [Lean_task_context.held] count. *)
   }
 
 (** A task that waits for one of several tasks to finish. The waiter is
@@ -223,7 +199,6 @@ val suspended :
   current:cell option ->
   streams:streams ->
   held:int ->
-  extent:extent ->
   suspended
 
 (** The number printed for the priority in a message: Lean's number for a
