@@ -19,7 +19,7 @@
   small_library
   ../lean_seed
   installed_compiler.sh
-  ; lookalike_units reads the imports of the files that it compiles.
+  ; lookalike_units reads which of its files say that they are from Lean.
   %{bin:ocamlobjinfo.opt}))
 
 ; A small library for the checks of -lean-library. Init is much larger.

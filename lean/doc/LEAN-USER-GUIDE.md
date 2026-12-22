@@ -740,9 +740,10 @@ line with imported modules first, as for OxCaml files.
 
 `OCAMLPARAM` accepts four of these options, without the initial dash:
 `lean=<command>`, `lean-root=<dir>`, `lean-allow-unsafe-casts=1` and
-`lean-stub-missing-externs=1`. A setting before the `_` can be overridden
-on the command line. A setting after it overrides the command line, but is
-read only when a file is compiled or a program is linked: `-lean-deps`,
+`lean-stub-missing-externs=1`. An option on the command line overrides a
+setting before the `_`, but no option turns `-lean-allow-unsafe-casts` off
+again. A setting after the `_` overrides the command line, but is read only
+when a file is compiled or a program is linked: `-lean-deps`,
 `-lean-make-library` and `-lean-export-library` do not see it.
 
 Given `-lean-root . Render/Vec3.lean`, the file is the module
@@ -1341,9 +1342,9 @@ is compiled from Lean if its `.cmx` file says so, in a field that only the
 compilation of a Lean module sets. An archive says the same of each of its
 units. A pack is not such a unit, whatever its members are. For a unit
 compiled from Lean, `ocamlobjinfo` prints `Compiled from Lean: YES`. If one
-of the files is such a unit, or an archive that contains one, the link adds `unix.cmxa`,
-`lean_runtime.cmxa` and `L/lean_lib.cmxa`, and sets the size of fiber
-stacks (see `-no-lean-task-fibers` in "Options").
+of the files is such a unit, or an archive that contains one, the link adds
+`unix.cmxa`, `lean_runtime.cmxa` and `L/lean_lib.cmxa`, and sets the size of
+fiber stacks (see `-no-lean-task-fibers` in "Options").
 
 - A library that the command gives is not added again. A library is
   given by a file named `unix.cmxa`, `lean_runtime.cmxa` or
