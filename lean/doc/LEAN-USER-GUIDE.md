@@ -399,11 +399,11 @@ Lean code does not check for it.
 7. **An effect** outside the conditions of "Effects" below.
 8. **Continuing after an asynchronous exception** (`Stack_overflow`, or
    `Sys.Break` raised by a signal handler) has passed through Lean code.
-9. **A wait at exit for a Lean task that may call `IO.Process.exit`,
-   panic or run an action that raises**, in a function registered with
-   `at_exit`, or after the program catches an exception that escaped
-   from `Lean_program.run`. A Lean task cannot terminate the process
-   once the main domain has begun to exit.
+9. **A wait at exit for a Lean task, or for a domain, that may call
+   `IO.Process.exit`, panic or run an action that raises**, in a function
+   registered with `at_exit`, or after the program catches an exception
+   that escaped from `Lean_program.run`. Neither can terminate the
+   process once the main domain has begun to exit.
 10. **A value made by `Obj`, an `external` declaration or `Marshal`** at
     an abstract type of `Lean_types` or `Lean_value`, which the
     conversions of that type would not return. It has the effect of a
@@ -445,17 +445,20 @@ error,
 
 followed by the backtrace if one was recorded, and exits with status 2
 without waiting for its tasks. `Out_of_memory` ends the program with the
-message of Lean's internal panic instead.
+message of Lean's internal panic and status 1 instead.
 
-No code of the client runs at this stop: no handler around the call of
-the Lean function, no function registered with `at_exit` and no printer
-registered with `Printexc.register_printer`. The Lean code that ran the
-action is abandoned part of the way through, and code of the client
-could wait indefinitely for a reference or a lock of that Lean code.
-Output that the client has buffered is lost, except in standard output
-and standard error. If another domain has already begun to end the
-process, the domain of the action prints the line and then blocks until
-the process has ended.
+No handler around the call of the Lean function runs at this stop, no
+function registered with `at_exit` and no printer registered with
+`Printexc.register_printer`. Asynchronous code of the client (item 5
+above) can still run: a handler of `SIGPIPE` does if the flush of
+standard output raises that signal. The Lean code that ran the action is
+abandoned part of the way through, and code of the client could wait
+indefinitely for a reference or a lock of that Lean code. Output that
+the client has buffered is lost, except in standard output and standard
+error. If another domain has already begun to end the process, the
+domain of the action prints the line and then blocks. The process ends
+when that other domain ends it, with its status, and never if it waits
+for the domain of the action (item 9 above).
 
 **A pure function.** `Lean_value.unchecked_pure` installs no handler: a
 pure function must not raise (item 4 above). If it does, the exception
@@ -862,11 +865,9 @@ Where the code of a module names the unit of an imported user module,
 OxCaml must find the `.cmx` file that the last compilation of that module
 wrote, and must not find a `.cmi` file of another compilation, in the
 current directory or in a directory that `-I` names first. The
-compilation fails otherwise. For a unit of Lean's libraries, such a
-`.cmi` file is not checked at the compilation. A link that includes the
-archive of the library rejects it, by OxCaml's own check of interfaces. A
-link of archives of the user alone does not include it, and accepts the
-file.
+compilation fails otherwise. It also fails if the `.cmi` file that OxCaml
+finds for a unit of Lean's libraries that the module needs is neither
+the file of the Lean directory or library nor a copy of it.
 
 If a compiled file of a unit of Lean's libraries is missing from the
 directory, the driver compiles that unit again, with the units of the

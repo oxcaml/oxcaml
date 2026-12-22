@@ -348,7 +348,8 @@ is `lean/tools/LcnfExport`.
   It starves when every worker runs a task that never waits.
 - **A host OxCaml program can be left waiting at its end**, when it
   catches an exception that escaped from `Lean_program.run`, or when one
-  of its `at_exit` functions waits for a task that ends the process.
+  of its `at_exit` functions waits for a task or a domain that ends the
+  process, as an action that raises does.
 - **`OCAMLRUNPARAM=c`** makes OxCaml's runtime run the functions
   registered with `at_exit` at every exit, also when an action that
   OxCaml code supplied raises. A function that uses a reference or a lock

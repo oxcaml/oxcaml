@@ -236,11 +236,10 @@ read for a module must be those that one compilation of the module wrote,
 and each of these modules must have been compiled against the
 compilations of the others that the command reads. The driver compares
 the files with the digests of `U.lean-deps`, and rejects a `U.lean-deps`
-file that an earlier version of the compiler wrote. It does not check the
-units of `L`: if a directory of `-I` has a `.cmi` file with the name of
-one, OxCaml reads that file. Its own check of interfaces then rejects a
-link that includes the archive of `L`, and no other link. A link applies
-the same rule to the `.cmx` files that it is given (see "Linking").
+file that an earlier version of the compiler wrote. A link applies the
+same rule to the `.cmx` files that it is given (see "Linking"). For a
+unit of `L` that the file needs, the command checks one file: the `.cmi`
+file that the load path gives must be the file of `L`, or a copy of it.
 
 ### With directories
 
