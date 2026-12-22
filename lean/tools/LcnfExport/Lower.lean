@@ -102,6 +102,18 @@ def mainRunsOnce : CoreM Bool := do
       | .const n .. => n == `main
       | _ => false
 
+/-- The closed terms to which the code that Lean generated for the stored
+declaration `n` refers. Lean stores the mono code of a declaration as it was
+before it moved the closed terms out, and the code of its last phase (the
+IR), in which each computation that it moved out is a reference to the
+closed term. Such a closed term is not always named after `n`: where an
+earlier declaration of the module has the same computation, Lean uses the
+closed term that it created for that declaration. -/
+def usedClosedTerms (n : Name) : CoreM (Array Name) := do
+  let env ← getEnv
+  let some decl := IR.findEnvDecl env n | return #[]
+  return (IR.collectUsedDecls env [decl]).filter (isClosedTerm env)
+
 /-- The stored closed terms whose computations a function `n` that the
 rerun lifted out of a declaration can have (see "Code that Lean merged" in
 Rerun.lean), or `none` if `n` is not such a function. `partners` contains
@@ -110,9 +122,10 @@ place (see `Tracked.rerun`). The function has a name that Lean did not use,
 so Lean stored no closed terms under it. Its code is that of the stored
 function, in which the rerun may have kept two computations apart, and Lean
 moved the constant subterms of that code into the closed terms of the stored
-function. These are returned. Lean may have lifted the stored function out
-of an earlier declaration, so its closed terms are not found by the name of
-`n`.
+function, or replaced them by closed terms of earlier declarations that have
+the same computations (see `usedClosedTerms`). These are returned. Lean may
+have lifted the stored function out of an earlier declaration, so its closed
+terms are not found by the name of `n`.
 
 A closed term that computes a constructor index, directly or through
 another closed term, is left out. The rerun keeps two computations apart
@@ -125,7 +138,8 @@ def liftedClosedTerms (partners : Array (Name × Name)) (n : Name) :
   if stored.isEmpty then return none
   let mut names := #[]
   for partner in stored do
-    for name in ← ownClosedTerms partner do
+    let used := (← ownClosedTerms partner) ++ (← usedClosedTerms partner)
+    for name in used do
       let reached ← withClosedTermsUsed #[name]
       let hasIndex ← reached.toArray.anyM fun m => do
         let some d ← getMonoDecl? m | return false
