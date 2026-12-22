@@ -457,6 +457,11 @@ let check_dropped () =
     fail "Waiting for a dropped promise %s and prints %S, not blocks"
       (describe_status status) text
 
+(* The parameters with which the tasks of the pool run in fibers. The default
+   sizes do not give this on every system: on macOS, the stack of a fiber is
+   smaller than that of a domain. *)
+let in_fibers = "Xmain_stack_size=1M,Xfiber_stack_size=1M"
+
 (* A stack overflow in a task ends the program as in Lean: the runtime prints
    [Stack overflow detected. Aborting.] and aborts. The task runs either in a
    fiber or, with [Xmain_stack_size] above [Xfiber_stack_size], on the stack of
@@ -478,7 +483,7 @@ let check_task_overflow () =
             fail "A stack overflow in %s, %s, does not end the program (%S)"
               place stacks text)
         ["task"; "dedicated"])
-    [ "in a fiber", "";
+    [ "in a fiber", in_fibers;
       "on the stack of a domain", "Xmain_stack_size=2M,Xfiber_stack_size=1M" ]
 
 (* A number of elements that no array can hold ends the program as Lean ends it
@@ -2395,7 +2400,7 @@ let check_failing_spawn_hook () =
 (* The two ways in which the tasks of the pool run: in fibers, or on the stacks
    of the workers when [Xmain_stack_size] is above [Xfiber_stack_size]. *)
 let task_stacks =
-  [ "in fibers", "";
+  [ "in fibers", in_fibers;
     "on the stacks of the workers", "Xmain_stack_size=2M,Xfiber_stack_size=1M"
   ]
 
@@ -2893,7 +2898,7 @@ let move_modify () =
 
 let check_moved_modify () =
   let what = "a modify that continues in another domain" in
-  match run_again_for_a_while ["moved-modify"] with
+  match run_again_for_a_while ~runparam:in_fibers ["moved-modify"] with
   | Some (WEXITED 0), _ -> ()
   | Some status, text ->
     fail "%s: the program %s (%S)" what (describe_status status) text
@@ -3858,8 +3863,8 @@ let exit_race case priority =
 let check_exit_races () =
   let panic = "INTERNAL PANIC: Nat.pow exponent is too big\n" in
   let settings =
-    [ "a task of the pool, in a fiber", "0", "";
-      "a dedicated task, in a fiber", "9", "";
+    [ "a task of the pool, in a fiber", "0", in_fibers;
+      "a dedicated task, in a fiber", "9", in_fibers;
       ( "a task of the pool, on the stack of its domain",
         "0",
         "Xmain_stack_size=2M,Xfiber_stack_size=1M" );
