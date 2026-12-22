@@ -80,6 +80,7 @@ let enter_continuation continuation ~recursive ~is_exn_handler params (t : t) =
       code_ids = Code_id.Map.empty;
       value_slots = Value_slot.Map.empty;
       used_in_handler;
+      phantom_aliases = Variable.Set.empty;
       apply_cont_args = Continuation.Map.empty
     }
   in
@@ -128,12 +129,11 @@ let record_defined_var var t =
       let defined = Variable.Set.add var elt.defined in
       { elt with defined })
 
-(* A user-visible variable may be kept as a phantom let, even if it is not
-   otherwise used, so it counts as used in that case. *)
-let record_phantom_use var ~generate_phantom_lets used_in_handler =
-  if generate_phantom_lets && Variable.user_visible var
-  then Name_occurrences.add_variable used_in_handler var Name_mode.phantom
-  else used_in_handler
+(* The binding of a user-visible variable may be kept as a phantom let, even if
+   the variable is not otherwise used. The symbols and code IDs in the defining
+   expression must then stay defined. *)
+let may_become_phantom_let var ~generate_phantom_lets =
+  generate_phantom_lets && Variable.user_visible var
 
 let record_var_binding var name_occurrences ~generate_phantom_lets t =
   update_top_of_stack ~t ~f:(fun elt ->
@@ -148,7 +148,11 @@ let record_var_binding var name_occurrences ~generate_phantom_lets t =
           elt.bindings
       in
       let used_in_handler =
-        record_phantom_use var ~generate_phantom_lets elt.used_in_handler
+        if may_become_phantom_let var ~generate_phantom_lets
+        then
+          Name_occurrences.add_variable elt.used_in_handler var
+            Name_mode.phantom
+        else elt.used_in_handler
       in
       let defined = Variable.Set.add var elt.defined in
       { elt with bindings; used_in_handler; defined })
@@ -165,11 +169,13 @@ let record_var_alias var definition ~generate_phantom_lets t =
                 var)
           elt.direct_aliases
       in
-      let used_in_handler =
-        record_phantom_use var ~generate_phantom_lets elt.used_in_handler
+      let phantom_aliases =
+        if may_become_phantom_let var ~generate_phantom_lets
+        then Variable.Set.add var elt.phantom_aliases
+        else elt.phantom_aliases
       in
       let defined = Variable.Set.add var elt.defined in
-      { elt with direct_aliases; used_in_handler; defined })
+      { elt with direct_aliases; phantom_aliases; defined })
 
 let record_ref_named named_rewrite_id ~bound_to ~original_prim ~prim (t : t) =
   update_top_of_stack ~t ~f:(fun cont_info ->
