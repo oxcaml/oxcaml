@@ -1461,6 +1461,8 @@ val backtrack: cleanup_abbrev:(unit -> unit) -> snapshot -> unit
         (* Backtrack to a given snapshot. Only possible if you have
            not already backtracked to a previous snapshot.
            Calls [cleanup_abbrev] internally *)
+val on_backtrack: (unit -> unit) -> unit
+        (* Register an undo action for backtracking past this point. *)
 val undo_first_change_after: snapshot -> unit
         (* Backtrack only the first change after a snapshot.
            Does not update the list of changes *)

@@ -1304,6 +1304,9 @@ let log_change ch =
   !trail := Change (ch, r');
   trail := r'
 
+let on_backtrack f =
+  log_change (Cfun f)
+
 let () =
   Mode.set_append_changes (fun changes -> log_change (Cmodes !changes));
   Jkind_types.Sort.set_log (fun change -> log_change (Csort change));
