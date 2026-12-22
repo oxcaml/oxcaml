@@ -126,6 +126,13 @@ partial def Rep.replace (x by_ : Expr) : Rep → Rep
     .unknown (head.replaceFVar x by_) (args.map (·.replace x by_))
   | .term value => .term (value.replaceFVar x by_)
 
+/-- Whether the result of a function type, or the type itself, is not
+known where it is written. -/
+partial def Rep.resultNotKnown : Rep → Bool
+  | .unknown .. | .term _ => true
+  | .fn _ cod => cod.resultNotKnown
+  | _ => false
+
 /-- The result of the comparison of the representations of two types. The
 result is `unknown` if the two types cannot be compared. -/
 inductive Verdict where
@@ -159,6 +166,10 @@ partial def Rep.compare : Rep → Rep → Verdict
   | .unknown f as, .unknown g bs =>
     if f == g && identical as bs then .same else .unknown
   | .term a, .term b => if a == b then .same else .unknown
+  -- A function type is erased if its result is, and a result that is not
+  -- known can be an erased type.
+  | .fn _ c, .erased | .erased, .fn _ c =>
+    if c.resultNotKnown then .unknown else .differ
   | .unknown .., _ | _, .unknown .. | .term _, _ | _, .term _ => .unknown
   | _, _ => .differ
 where

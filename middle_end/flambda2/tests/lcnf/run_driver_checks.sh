@@ -7855,6 +7855,15 @@ def Vec.renamed (v : Vec α (n + m)) : Vec α (m + n) :=
 def HList.counted (h : αs = βs) (xs : HList αs) : HList βs × Nat :=
   (h ▸ xs, 2)
 
+/- A relation that is a test or a proposition. A type of functions whose
+result is not known can be a type that Lean erases. -/
+abbrev RelTable (executable : Bool) :=
+  Σ n : Nat, Fin n → Fin n → if executable then Bool else Prop
+def RelTable.asLogical {b : Bool} (h : b = false) (t : RelTable b) :
+    RelTable false :=
+  h ▸ t
+def ltTable : RelTable false := RelTable.asLogical rfl ⟨10, fun i j => i < j⟩
+
 /- A map that stores its results in the array of its arguments, through
 `NonScalar`. -/
 @[specialize] unsafe def mapInPlaceAux {α β : Type} (f : α → β) (i : Nat)
@@ -7892,6 +7901,7 @@ def main (args : List String) : IO Unit := do
   IO.println (Length.inFeet ⟨1.5⟩).size
   IO.println (v.renamed : Vec Nat (3 + 2)).sum
   IO.println (HList.counted rfl (HList.cons 5 .nil)).1.first
+  IO.println ltTable.fst
 END
   compile -c Castsafe.lean
   link Castsafe.cmx -o castsafe.exe
@@ -7899,7 +7909,7 @@ END
   expected="$names#[0, 1, 2, 3]\n$names(some (circle 3))\nfalse\n"
   expected="$expected$names#[3, 8, 6, 8]\nrect 3 4\n123\n3 6 1 0\n"
   expected="${expected}35\n17\nblue\n2.500000\n1.500000\n"
-  runs castsafe.exe 0 "${expected}35\n5\n"
+  runs castsafe.exe 0 "${expected}35\n5\n10\n"
 }
 
 # The module of Lean's libraries that implements big numbers for Lean's own
