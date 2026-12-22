@@ -35,6 +35,8 @@
     These are problems of the input. A condition that the reader rules out is a
     fatal error of the compiler instead. *)
 
+(** An error of the translation. A root is a declaration for which the interface
+    of the unit has a value (see {!Lcnf.decl}). *)
 type error =
   | Wrong_unit_name of
       { module_name : string;
@@ -47,20 +49,32 @@ type error =
       { decl : Lcnf.Name.t;
         params : int
       }
+      (** The declaration [decl] has [params] parameters, which is more than an
+          OxCaml function can have. *)
   | Runtime_lacks of string
       (** The runtime has no function of this name, which the compiler calls. *)
   | Unbound_variable of Lcnf.Var.t
+      (** The code uses a variable where it is not bound. *)
   | Unbound_join_point of Lcnf.Var.t
+      (** The code jumps to a join point where it is not bound. *)
   | Wrong_number_of_jump_arguments of
       { join_point : Lcnf.Var.t;
         args : int;
         params : int
       }
+      (** The code jumps to [join_point], which has [params] parameters, with
+          [args] arguments. *)
   | Sproj_with_wrong_base of
       { ctor : Lcnf.ctor;
         base : int
       }
+      (** An [Sproj] of a block of [ctor] has the base [base], which is not the
+          number of fields that precede the scalar area of [ctor] (see
+          {!Lcnf.ctor_scalar_base}). *)
   | Root_without_boxed_version of Lcnf.Name.t
+      (** A root that does not take and return only boxed values (see
+          {!Lcnf.is_boxed_only}), and whose boxed version the unit does not
+          define. *)
   | Root_not_computed of Lcnf.Name.t
       (** A root that is a constant which the unit does not define. *)
   | Root_without_code of Lcnf.Name.t
@@ -72,7 +86,11 @@ type error =
       (** Code that cannot be translated, without [-lean-stub-missing-externs].
       *)
   | In_declaration of Lcnf.Name.t * error
+      (** An error in the declaration of this name. *)
 
+(** Raised by {!error}, which the translator calls. The location is
+    [Location.none] until {!in_declaration} or {!in_file} gives the error one.
+*)
 exception Error of Location.t * error
 
 (** Raises {!Error}. Without a location, the error is located by the enclosing
@@ -88,4 +106,6 @@ val in_declaration : Lcnf.decl -> (unit -> 'a) -> 'a
     given file. *)
 val in_file : string -> (unit -> 'a) -> 'a
 
+(** Prints the message of an error, for the user of the compiler. The driver
+    prints it at the location of {!Error} when that exception is raised. *)
 val report_error : Format_doc.formatter -> error -> unit

@@ -32,6 +32,8 @@
 (** The facts recorded during the translation of a unit. They are complete once
     all the code of the unit has been translated. *)
 
+(** The accumulator of a unit. It is mutable: the functions below that record a
+    fact change it. *)
 type t
 
 (** An accumulator for the given unit, with nothing recorded. *)

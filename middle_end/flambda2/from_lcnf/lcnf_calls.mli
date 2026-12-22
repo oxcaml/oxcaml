@@ -38,8 +38,9 @@ type callee
 (** A call, with its callee, its arguments and the type of its result. *)
 type call
 
+(** What the application of a declaration or of a closure is translated to. *)
 type application = private
-  | Call of call
+  | Call of call  (** A call, whose result is the value of the application. *)
   | Closure_value of callee
       (** A partial application to no arguments, which is the closure itself. *)
   | Load_constant of
@@ -60,6 +61,7 @@ type application = private
   | Failing_application of string
       (** A call that fails with this message when it is run. *)
   | Unsupported_application of string
+      (** An application that cannot be translated, for this reason. *)
 
 (** The application of the named declaration to as many arguments as it has
     parameters. *)

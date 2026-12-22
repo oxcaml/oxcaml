@@ -51,11 +51,13 @@ val function_slot : function_identifiers -> Function_slot.t
 (** The symbol of the function's closure. *)
 val closure_symbol : function_identifiers -> Symbol.t
 
+(** A declaration that the code of the unit's file names, classified by what
+    defines it and by how its uses are compiled. *)
 type global = private
   | Function of
       { decl : Lcnf.decl;
         ids : function_identifiers
-      }
+      }  (** A function that the unit defines from the code of the file. *)
   | Constant of
       { decl : Lcnf.decl;
         symbol : Symbol.t
@@ -132,6 +134,8 @@ type global = private
       (** A declaration for which the exporter found no code. Calling it fails.
       *)
   | Unsupported_global of string
+      (** A declaration that cannot be compiled. The string is the reason,
+          worded to follow the name of the declaration. *)
 
 (** The reason for which a declaration is unsupported when it is the function of
     Lean's runtime with the given name, and the OxCaml runtime does not provide
