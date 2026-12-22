@@ -6451,6 +6451,11 @@ END
 # the export of a module that imports both fails: where an external function
 # is that constant (the third and fourth programs), and where the code
 # refers to the name (the fifth).
+#
+# The sixth program is the second with a function of 17 parameters, which
+# has a boxed version for that reason alone: a closure of a function of more
+# than 16 parameters calls the boxed version, which takes the arguments in
+# an array.
 check_names_of_created_declarations() {
   cat > Createdconst.lean <<'END'
 @[noinline] def get (p : Nat × UInt32) : Nat := p.1 + p.2.toNat
@@ -6529,6 +6534,26 @@ END
   compile -c Createdj.lean Createdk.lean
   fails_with "the name keep._redArg has two declarations" \
     "${ocamlopt[@]}" "${flags[@]}" -c Createdl.lean
+  cat > Createdm.lean <<'END'
+@[noinline, export created_wide]
+def wide._boxed (n : Nat) : Nat := n + 1000
+@[noinline] def other (n : Nat) : Nat := wide._boxed n
+END
+  cat > Createdn.lean <<'END'
+@[noinline] def wide (a b c d e f g h i j k l m n o p q : Nat) : List Nat :=
+  [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q]
+END
+  cat > Createdo.lean <<'END'
+import Createdm
+import Createdn
+@[noinline] def app (f : Nat → List Nat) : List Nat := f 17
+def main : IO Unit := do
+  IO.println (other 7)
+  IO.println (app (wide 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16))
+END
+  compile -c Createdm.lean Createdn.lean
+  fails_with "the name of a declaration and of the boxed version of wide" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Createdo.lean
 }
 
 # A declaration is exported from the rerun of Lean's mono passes only if the

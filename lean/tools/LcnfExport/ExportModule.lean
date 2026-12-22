@@ -523,10 +523,11 @@ def exportModule (modName : Name) (out : System.FilePath) :
       let hasBoxedVersion (f : Name) : CoreM Bool := do
         let some sig ← getImpureSignature? f | return false
         let isScalar := ImpureType.Lean.Expr.isScalar
-        return sig.params.size > 0
-          && (isScalar sig.type || isExtern env sig.name
-            || sig.params.any fun p =>
-              isScalar p.type || p.borrow || p.type.isVoid)
+        return (sig.params.size > 0
+            && (isScalar sig.type || isExtern env sig.name
+              || sig.params.any fun p =>
+                isScalar p.type || p.borrow || p.type.isVoid))
+          || sig.params.size > closureMaxArgs
       for d' in ds do
         if d'.name != d.name then
           if done.contains d'.name || (← isDeclared d'.name) then
