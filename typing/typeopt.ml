@@ -31,7 +31,6 @@ type error =
   | Unsupported_vector_in_product_array
   | Mixed_product_array of Jkind_types.Sort.base * type_expr
   | Unsupported_void_in_array
-  | Layout_variable_in_product_array of type_expr
   | Opaque_array_non_value of
       { array_type: type_expr;
         elt_kinding_failure: (Env.t * type_expr * Jkind.Violation.t) option }
@@ -300,7 +299,7 @@ let rec classify ~classify_product env ty layout : _ classification =
   | Genvar (var, _sa) -> Genvar (Layout_ident.of_sort_var var)
   | Univar _ -> Misc.fatal_error "classify: Univar"
 
-let product_array_layout ~ignorable elt_ty loc layouts =
+let product_array_layout ~ignorable layouts =
   let rec element (layout : Jkind.Layout.Const.t) =
     match layout with
     | Any _ | Univar _ -> Misc.fatal_error "Invalid product array layout"
@@ -319,7 +318,7 @@ let product_array_layout ~ignorable elt_ty loc layouts =
     | Product layouts ->
       Punboxed_product (Misc.Stdlib.Iarray.of_list_map element layouts)
     | Addressable layout -> element layout
-    | Genvar _ -> raise (Error (loc, Layout_variable_in_product_array elt_ty))
+    | Genvar (var, _) -> layout_variable (Layout_ident.of_sort_var var)
   in
   Punboxed_product (Misc.Stdlib.Iarray.of_list_map element layouts)
 
@@ -327,7 +326,7 @@ let array_representation_of_representable_elt env loc elt_ty elt_layout =
   let ty = match scrape_ty env elt_ty with Some ty -> ty | None -> elt_ty in
   let classify_product ty layouts =
     let ignorable = Ctype.is_always_gc_ignorable env ty in
-    product_array_layout ~ignorable elt_ty loc layouts
+    product_array_layout ~ignorable layouts
   in
   let checked_layout layout =
     match check_array_element_layout layout with
@@ -1506,12 +1505,6 @@ let report_error ppf = function
   | Unsupported_void_in_array ->
       fprintf ppf
         "Types whose layout contains [void] are not yet supported in arrays."
-  | Layout_variable_in_product_array elt_ty ->
-      fprintf ppf
-        "Unboxed products containing layout variables are not yet@ \
-         supported as array elements.@ But this array operation is \
-         performed for an array whose@ element type is %a."
-        Printtyp.Doc.type_expr elt_ty
   | Mixed_product_array (sort, elt_ty) ->
       fprintf ppf
         "An unboxed product array element must be formed from all@ \

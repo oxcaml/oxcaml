@@ -1541,12 +1541,17 @@ val try_to_find_debuginfo : lambda -> Debuginfo.t
 
 val primitive_can_raise : primitive -> bool
 
+(** Whether the element or one of its unboxed components is a splice.
+    The scanning and initialization checks below require a concrete layout. *)
+val layout_has_splices : layout -> bool
+
 type array_element_error =
   | Void_in_array
   | Vector_in_product_array
   | Mixed_product of Jkind_types.Sort.base
 
-(** Check that the element can be stored in an array. *)
+(** Check that the element can be stored in an array. Checks that depend on
+    splices are deferred until Slambda calls this on the instantiated layout. *)
 val check_array_element_layout : layout -> (unit, array_element_error) result
 
 val array_element_must_be_scanned : layout -> bool

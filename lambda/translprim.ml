@@ -47,7 +47,7 @@ let unboxed_product_uninitialized_array_check loc ~prim_name repr =
   (* See comments in lambda_to_lambda_transforms.ml in Flambda 2 for more
      details on this restriction. *)
   match repr with
-  | Array_elt_layout (Psplicevar _) ->
+  | Array_elt_layout layout when layout_has_splices layout ->
     raise (Error (loc, Template_array_unsupported prim_name))
   | Array_elt_layout layout when not (array_element_contains_value layout) -> ()
   | Array_addr | Array_gc_ignorable | Array_elt_layout _ ->

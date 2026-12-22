@@ -923,11 +923,14 @@ and eval_raw_value_kind env old_value_kind =
 
 and eval_array_representation env ~loc old_kind =
   match old_kind with
-  | Array_elt_layout (Psplicevar _ as layout) ->
-    array_of_template_layout ~loc (eval_layout env layout)
   | Array_elt_layout layout ->
-    let new_layout = eval_layout env layout in
-    if new_layout == layout then old_kind else Array_elt_layout new_layout
+    let elt_layout = eval_layout env layout in
+    if elt_layout == layout
+    then old_kind
+    else
+      (* The element layout changed. Check that the new layout is valid for an
+         array element, and possibly refine its representation. *)
+      array_of_template_layout ~loc elt_layout
   | Array_addr | Array_gc_ignorable | Array_unspecialized -> old_kind
 
 and eval_constructor_shape env old_constructor_shape =

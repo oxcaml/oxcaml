@@ -2288,14 +2288,14 @@ let rec transl_mixed_product_element (element : Types.mixed_block_element)
 and transl_mixed_product_shape shape =
   Misc.Stdlib.Iarray.of_array_map transl_mixed_product_element shape
 
+let rec layout_has_splices = function
+  | Psplicevar _ -> true
+  | Punboxed_product layouts -> Iarray.exists layout_has_splices layouts
+  | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
+  | Punboxed_vector _ | Punboxed_mask | Pvoid | Pbottom -> false
+
 let mixed_block_shape_has_splices shape =
-  let rec has_splices : layout -> bool = function
-    | Psplicevar _ -> true
-    | Punboxed_product layouts -> Iarray.exists has_splices layouts
-    | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
-    | Punboxed_vector _ | Punboxed_mask | Pvoid | Pbottom -> false
-  in
-  Iarray.exists has_splices shape
+  Iarray.exists layout_has_splices shape
 
 let mod_field ?(read_semantics=Reads_agree) pos = function
   | Module_value_only _ ->
@@ -3780,18 +3780,21 @@ type array_element_error =
 let check_array_element_layout layout =
   match layout with
   (* Only the whole element can represent a split wide vector. *)
-  | Punboxed_product
-      ([| Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128 |]
-      | [| Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128;
-           Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128 |]) ->
+  | Punboxed_product ([| _; _ |] | [| _; _; _; _ |] as layouts)
+    when Iarray.for_all
+           (function Punboxed_vector Unboxed_vec128 | Psplicevar _ -> true
+                   | _ -> false)
+           layouts ->
     Ok ()
   | Punboxed_product layouts ->
-    let scanned = array_element_must_be_scanned layout in
+    let scanned =
+      not (layout_has_splices layout) && array_element_must_be_scanned layout
+    in
     let non_scannable sort =
       if scanned then Some (Mixed_product sort) else None
     in
     let rec error = function
-      | Pvalue _ -> None
+      | Pvalue _ | Psplicevar _ -> None
       | Punboxed_product layouts -> Iarray.find_map error layouts
       | Punboxed_vector _ | Punboxed_mask -> Some Vector_in_product_array
       | Punboxed_float Unboxed_float64 -> non_scannable Float64
@@ -3804,7 +3807,6 @@ let check_array_element_layout layout =
       | Punboxed_or_untagged_integer Untagged_int ->
         non_scannable Untagged_immediate
       | Pvoid -> Some Void_in_array
-      | Psplicevar id -> fatal_error_unevaluated_splice_var id
       | Ptop | Pbottom -> Misc.fatal_error "Invalid product layout"
     in
     begin match Iarray.find_map error layouts with
