@@ -387,7 +387,7 @@ message does not state that the program runs the initialiser.
   exit 2
   has the initialiser serve, and is neither a definition
   $ grep -o -F -e 'Remove the initialiser from Paint.blue.' \
-  >   -e 'The program computes' proofform$module.log
+  >   -e 'The program may compute' proofform$module.log
   Remove the initialiser from Paint.blue.
 
 Lean's compiler replaces a constant by the other side of a csimp theorem,

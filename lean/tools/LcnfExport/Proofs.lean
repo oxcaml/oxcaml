@@ -62,11 +62,11 @@ program that it uses, is one of these:
   recursive function, to a definition with that name and the body of the
   function.
 - A declaration with the attribute `[init f]` or `[builtin_init f]` that
-  is not an opaque constant. The program computes a definition with `f`
-  when it starts, so a theorem about the definition can be false of the
-  program. Lean accepts the attribute on other declarations, such as a
-  constructor, for which a program that Lean builds does not run `f`.
-  These are rejected too: the exporter does not examine what Lean's
+  is not an opaque constant. The program computes a definition that has
+  code with `f` when it starts, so a theorem about the definition can be
+  false of the program. Lean accepts the attribute on other declarations,
+  such as a constructor, for which a program that Lean builds does not run
+  `f`. These are rejected too: the exporter does not examine what Lean's
   compiler does with the attribute there.
 
 A proof in an unsafe declaration is not examined, apart from its axioms.
@@ -134,8 +134,9 @@ def csimpSides? (type : Expr) : Option (Name × Name) :=
     else none
   | _ => none
 
-/-- The action with which the program computes a constant when it starts,
-if the constant has the attribute `[init f]` or `[builtin_init f]`. -/
+/-- The action that the attribute `[init f]` or `[builtin_init f]` names
+for a constant. The program may compute the constant with the action when
+it starts: it does not for a definition that has no code. -/
 def initAction? (env : Environment) (n : Name) : Option Name :=
   getInitFnNameFor? env n
 
@@ -242,7 +243,7 @@ inductive Unproved where
   | unfolds (user c : Name)
   /-- The declaration `user` is not an opaque constant, and has the action
   `action`, which `[init action]` or `[builtin_init action]` names. The
-  program computes `user` with the action if `user` is a definition
+  program may compute `user` with the action if `user` is a definition
   (`defined`). -/
   | initialised (user action : Name) (defined : Bool)
   /-- The declaration `c` has the name that is reserved for the definition
@@ -290,7 +291,7 @@ def Unproved.inWords (root : Name) (subject : String) :
       else m!"{subject} depends on {.ofConstName user}, which has"
     if defined then
       m!"{through} a definition and the initialiser \
-        {.ofConstName action}. The program computes the constant with \
+        {.ofConstName action}. The program may compute the constant with \
         {.ofConstName action} when it starts, so the constant need not \
         have the value of its definition, and a theorem about the \
         definition can be false of the program. Declare the constant with \
