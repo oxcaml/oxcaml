@@ -37,3 +37,29 @@ more than the case of letters, which some file systems ignore.
   $ rm _lean/Lean_main_of_Handmain.ml
   $ ./handmain.exe
   compiled
+
+A link does not create the Lean directory. It needs the directory of the
+compilations, and its message does not advise an empty directory. The unit
+is in an archive, since the link looks for the record of a unit that is
+named on its own in the Lean directory first.
+
+  $ ocamlopt_lean -O3 -I _lean -a Handmain.cmx -o handunits.cmxa
+  $ mkdir emptydir
+  $ : > afile
+  $ for dir in emptydir absent afile; do
+  >   ocamlopt_lean -O3 -lean-dir $dir handunits.cmxa -o other.exe \
+  >     > link.log 2>&1
+  >   echo "status $?"
+  >   grep -o 'Name that directory with -lean-dir' link.log
+  >   grep -c 'or is empty' link.log
+  > done
+  status 2
+  Name that directory with -lean-dir
+  0
+  status 2
+  Name that directory with -lean-dir
+  0
+  status 2
+  Name that directory with -lean-dir
+  0
+  [1]

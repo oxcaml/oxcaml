@@ -40,13 +40,20 @@
 *)
 type error =
   | Not_owned of string
-      (** The Lean directory has no file that marks it as one that the driver
-          created or found empty. *)
+      (** A compilation is given a Lean directory that is not empty, and that
+          has no file that marks it as one that the driver created or found
+          empty. *)
+  | Not_a_lean_directory of string
+      (** A link is given a Lean directory that has no file that marks it as one
+          that the driver created or found empty. A link does not create the
+          Lean directory, so the path can also name an empty directory, a file
+          that is not a directory, or nothing. *)
   | Library_as_lean_dir of string
       (** The Lean directory is a complete Lean library. *)
   | Missing_library of string
-      (** The directory of [-lean-library] does not exist, or is not a
-          directory. *)
+      (** The directory of [-lean-library] does not exist. *)
+  | Library_not_a_directory of string
+      (** The path of [-lean-library] names a file that is not a directory. *)
   | Incomplete_library of string
       (** The directory of [-lean-library] is not a complete Lean library. *)
   | Not_a_directory of string
@@ -82,7 +89,8 @@ val claim_directory : string -> unit
 
 val check_owned : string -> unit
 (** Fails unless the driver created the given Lean directory, or found it empty,
-    and the directory is not a Lean library. *)
+    and the directory is not a Lean library. A link calls this function. It does
+    not create or mark the directory, as {!claim_directory} does. *)
 
 val check_not_library : string -> unit
 (** Fails if the given directory is a Lean library. A library is never changed,

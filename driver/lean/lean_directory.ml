@@ -33,8 +33,10 @@ let ( / ) = Filename.concat
 
 type error =
   | Not_owned of string
+  | Not_a_lean_directory of string
   | Library_as_lean_dir of string
   | Missing_library of string
+  | Library_not_a_directory of string
   | Incomplete_library of string
   | Not_a_directory of string
   | Not_an_export of string
@@ -73,13 +75,14 @@ let check_not_library dir =
   if is_library dir then raise (Error (Library_as_lean_dir dir))
 
 let check_library dir =
-  if not (Sys.file_exists dir && Sys.is_directory dir) then
-    raise (Error (Missing_library dir))
+  if not (Sys.file_exists dir) then raise (Error (Missing_library dir))
+  else if not (Sys.is_directory dir) then
+    raise (Error (Library_not_a_directory dir))
   else if not (is_library dir) then raise (Error (Incomplete_library dir))
 
 let check_owned dir =
   check_not_library dir;
-  if not (is_owned dir) then not_owned dir
+  if not (is_owned dir) then raise (Error (Not_a_lean_directory dir))
 
 let claim_directory dir =
   if not (Sys.file_exists dir) then (
@@ -221,6 +224,15 @@ let report_error_doc ppf = function
          does not exist yet or is empty, or remove %s if it only contains \
          files that ocamlopt generated from Lean."
         dir owner_marker dir
+  | Not_a_lean_directory dir ->
+      Format_doc.fprintf ppf
+        "The Lean directory %s (named by -lean-dir, by default _lean) does not \
+         exist, or is not a directory in which ocamlopt has compiled Lean \
+         files (it has no file %s). A link reads the units of Lean's libraries \
+         that the compilations of the program wrote in their Lean directory. \
+         Name that directory with -lean-dir. If the compilations were given \
+         -lean-library, give the link the same option."
+        dir owner_marker
   | Library_as_lean_dir dir ->
       Format_doc.fprintf ppf
         "The Lean directory %s (named by -lean-dir, by default _lean) is a \
@@ -230,10 +242,15 @@ let report_error_doc ppf = function
         dir
   | Missing_library dir ->
       Format_doc.fprintf ppf
-        "The Lean library %s (named by -lean-library) does not exist or is not \
-         a directory: build it with -lean-make-library %s -lean-modules \
-         M1,M2,..."
+        "The Lean library %s (named by -lean-library) does not exist. Name the \
+         library that the units of the program are compiled with. To make a \
+         new library there, use -lean-make-library %s -lean-modules M1,M2,..."
         dir dir
+  | Library_not_a_directory dir ->
+      Format_doc.fprintf ppf
+        "The Lean library %s (named by -lean-library) is not a directory. Name \
+         a library that -lean-make-library made."
+        dir
   | Incomplete_library dir ->
       Format_doc.fprintf ppf
         "%s (named by -lean-library) is not a complete Lean library: it has no \
