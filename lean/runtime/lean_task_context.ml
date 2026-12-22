@@ -27,42 +27,38 @@
 
 open Lean_task_cell
 
-(* The state of a domain. The fields are atomic because [Domain.Safe.DLS.get]
-   returns the record as contended, although only the domain that owns it reads
-   and writes it. *)
-type domain =
-  { mutable in_pool : bool; [@atomic]
-    mutable dedicated : bool; [@atomic]
-    mutable asleep : bool [@atomic]
-  }
-
-(* The state of the code that a thread is running. The threads of a domain run
-   different code, and each may be inside a task of its own, so the state is
-   kept for each thread. The fields are atomic because [Domain.Safe.TLS.get]
-   returns the record as contended, although only the thread that owns it reads
-   and writes it. *)
+(* The state of a thread. The threads of a domain run different code. Each may
+   be inside a task of its own, and only the thread on which a domain of the
+   pool started is a worker: a thread that the code of a task creates waits as
+   a thread outside the pool does. The fields are atomic because
+   [Domain.Safe.TLS.get] returns the record as contended, although only the
+   thread that owns it reads and writes it. *)
 type t =
   { mutable current : cell option; [@atomic]
     mutable streams : streams; [@atomic]
     mutable in_fiber : bool; [@atomic]
+    mutable in_pool : bool; [@atomic]
+    mutable dedicated : bool; [@atomic]
+    mutable asleep : bool; [@atomic]
     mutable held : int [@atomic]
   }
 
 let no_streams = { input = None; output = None; error = None }
 
-let domain_key =
-  Domain.Safe.DLS.new_key (fun () ->
-      { in_pool = false; dedicated = false; asleep = false })
-
 let key =
   Domain.Safe.TLS.new_key (fun () ->
-      { current = None; streams = no_streams; in_fiber = false; held = 0 })
+      { current = None;
+        streams = no_streams;
+        in_fiber = false;
+        in_pool = false;
+        dedicated = false;
+        asleep = false;
+        held = 0
+      })
 
 (* The result must not be kept across anything that may wait, since the task may
    continue in another domain. *)
 let get () = Domain.Safe.TLS.get key
-
-let domain () = Domain.Safe.DLS.get domain_key
 
 let current () = Atomic.Loc.get [%atomic.loc (get ()).current]
 
@@ -77,17 +73,17 @@ let set_streams streams = Atomic.Loc.set [%atomic.loc (get ()).streams] streams
 
 let in_fiber () = Atomic.Loc.get [%atomic.loc (get ()).in_fiber]
 
-let in_pool () = Atomic.Loc.get [%atomic.loc (domain ()).in_pool]
+let in_pool () = Atomic.Loc.get [%atomic.loc (get ()).in_pool]
 
-let enter_pool () = Atomic.Loc.set [%atomic.loc (domain ()).in_pool] true
+let enter_pool () = Atomic.Loc.set [%atomic.loc (get ()).in_pool] true
 
-let dedicated () = Atomic.Loc.get [%atomic.loc (domain ()).dedicated]
+let dedicated () = Atomic.Loc.get [%atomic.loc (get ()).dedicated]
 
-let set_dedicated () = Atomic.Loc.set [%atomic.loc (domain ()).dedicated] true
+let set_dedicated () = Atomic.Loc.set [%atomic.loc (get ()).dedicated] true
 
-let fall_asleep () = Atomic.Loc.exchange [%atomic.loc (domain ()).asleep] true
+let fall_asleep () = Atomic.Loc.exchange [%atomic.loc (get ()).asleep] true
 
-let wake_up () = Atomic.Loc.set [%atomic.loc (domain ()).asleep] false
+let wake_up () = Atomic.Loc.set [%atomic.loc (get ()).asleep] false
 
 (* The count of held references and thunks has a cost, which should be removed.
    Every [take] and [put] of a reference looks up the state of the thread and

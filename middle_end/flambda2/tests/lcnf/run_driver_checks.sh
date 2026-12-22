@@ -2002,6 +2002,65 @@ END
     'a task of the pool: 4000')"
 }
 
+# A thread that the code of a task creates is not a worker of the pool. While
+# it sleeps, or waits for a promise, the task that created it still counts
+# as running, so the end of the program waits for that task: an action that
+# OxCaml code passes to [BaseIO.asTask] finishes after the main thread has
+# returned. A wait in such a thread used to mark the worker, or the domain of
+# a dedicated task, as waiting, and the program ended without the rest of the
+# action.
+check_thread_inside_a_task() {
+  cat > Threadtask.lean <<'END'
+def launch (dedicated : Bool) (action : BaseIO Unit) : BaseIO Unit := do
+  discard <|
+    BaseIO.asTask action (prio := if dedicated then .dedicated else .default)
+
+def newGate : BaseIO (IO.Promise Unit) := IO.Promise.new
+
+def signalGate (gate : IO.Promise Unit) : BaseIO Unit := gate.resolve ()
+
+def waitGate (gate : IO.Promise Unit) : BaseIO Unit := do
+  discard <| IO.wait gate.result?
+END
+  cat > threadtask_client.ml <<'END'
+module T = Threadtask
+
+let () =
+  Lean_program.start ();
+  let gate = T.new_gate () in
+  let ready = Atomic.make false in
+  let child () =
+    Atomic.set ready true;
+    if String.equal Sys.argv.(2) "wait"
+    then T.wait_gate gate ()
+    else Thread.delay 0.1
+  in
+  let action () =
+    let thread = Thread.create child () in
+    Thread.delay 0.3;
+    T.signal_gate gate ();
+    Thread.join thread;
+    print_endline "the action has finished"
+  in
+  T.launch (String.equal Sys.argv.(1) "dedicated") action ();
+  while not (Atomic.get ready) do
+    Thread.delay 0.001
+  done;
+  Thread.delay 0.1;
+  print_endline "the main thread returns"
+END
+  compile -c Threadtask.lean
+  link -I +threads unix.cmxa threads.cmxa Threadtask.cmx \
+    threadtask_client.ml -o threadtask.exe
+  local task kind
+  for task in pool dedicated; do
+    for kind in delay wait; do
+      runs threadtask.exe 0 \
+        'the main thread returns\nthe action has finished\n' "$task" "$kind"
+    done
+  done
+}
+
 # A string that an OxCaml client passes need not be valid UTF-8. Lean's string
 # functions, which are compiled from Lean, then still end: they used not to
 # when they searched backwards in a string whose first byte continues a
@@ -8393,7 +8452,8 @@ checks=(
   reduction_limit_in_type_parameters
   erased_value_parameters hidden_types_in_interfaces minor_heap_at_link
   unsafe_casts big_numbers_of_lean
-  exception_in_modify threads_of_one_domain invalid_strings
+  exception_in_modify threads_of_one_domain thread_inside_a_task
+  invalid_strings
   shared_mutable_values
 )
 

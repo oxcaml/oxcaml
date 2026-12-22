@@ -27,14 +27,14 @@
 
 @@ portable
 
-(** What the running code is doing, for [Lean_task]. Part of this state belongs
-    to the domain: whether it is a worker of the pool, and whether it is counted
-    as asleep. The rest belongs to the code that a thread is running: its task,
-    its redirected streams, and the number of references and thunks that it
-    holds. That part is kept for each thread, since the threads of a domain
-    ([Thread]) run different code, and each may be inside a task of its own. A
-    task in a fiber may move from one domain to another at each wait, and that
-    part of the state moves with it ([suspended], [slice]). *)
+(** What the code running in each thread is doing, for [Lean_task]. The state is
+    kept for each thread, since the threads of a domain ([Thread]) run different
+    code. Part of it belongs to the thread: whether it is a worker of the pool,
+    and whether it is counted as asleep. The rest belongs to the task that the
+    thread is running: the task itself, its redirected streams, and the number
+    of references and thunks that it holds. A task in a fiber may move from one
+    domain to another at each wait, and that part of the state moves with it
+    ([suspended], [slice]). *)
 
 open Lean_task_cell
 
@@ -54,23 +54,25 @@ val set_streams : streams -> unit
 (** Whether the code running in the thread can be suspended when it waits. *)
 val in_fiber : unit -> bool
 
-(** Whether the domain is a worker of the pool. *)
+(** Whether the thread is a worker of the pool: the thread on which a domain of
+    the pool started. *)
 val in_pool : unit -> bool
 
-(** Records that the domain is a worker of the pool. *)
+(** Records that the thread is a worker of the pool. *)
 val enter_pool : unit -> unit
 
-(** Whether the domain was created for dedicated tasks. *)
+(** Whether the thread is the one on which a domain created for dedicated tasks
+    started. *)
 val dedicated : unit -> bool
 
-(** Records that the domain was created for dedicated tasks. *)
+(** Records that the thread runs the dedicated tasks of its domain. *)
 val set_dedicated : unit -> unit
 
-(** Records that the domain, which is not a worker, is counted as asleep in a
+(** Records that the thread, which is not a worker, is counted as asleep in a
     wait. Returns whether it was already counted. *)
 val fall_asleep : unit -> bool
 
-(** Records that the domain is no longer counted as asleep. *)
+(** Records that the thread is no longer counted as asleep. *)
 val wake_up : unit -> unit
 
 (** The number of references and thunks held by the code running in this thread:
