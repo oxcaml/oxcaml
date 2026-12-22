@@ -9,9 +9,11 @@ in
 let code chop_3 deleted in
 let code rev_merge_5 deleted in
 let code rev_merge_rev_6 deleted in
-let code rev_sort_8 deleted and code sort_7 deleted in
+let code sort_7 deleted in
+let code rev_sort_8 deleted in
 let code sort_uniq_4 deleted in
-let code rev_sort_11 deleted and code sort_10 deleted in
+let code sort_10 deleted in
+let code rev_sort_11 deleted in
 let code foo_9 deleted in
 let code loopify(done) size(16) newer_version_of(length_aux_0)
       length_aux_0_1

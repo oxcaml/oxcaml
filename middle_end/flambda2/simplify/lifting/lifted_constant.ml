@@ -154,6 +154,12 @@ module Definition = struct
     | Block_like { symbol; typing_env; ty; _ } ->
       Symbol.Map.singleton symbol (typing_env, ty)
 
+  let make_code_deleted_unless_live ~live_code_ids t =
+    match t.descr with
+    | Code code_id when not (Code_id.Set.mem code_id live_code_ids) ->
+      { t with defining_expr = Rebuilt_static_const.deleted_code }
+    | Code _ | Set_of_closures _ | Block_like _ -> t
+
   let remove_unused_value_slots ~find_code_metadata ~used_value_slots
       { defining_expr; descr } =
     let defining_expr =

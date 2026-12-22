@@ -70,6 +70,9 @@ module Definition : sig
   val free_names : t -> Name_occurrences.t
 
   val symbol_projections : t -> Symbol_projection.t Variable.Map.t
+
+  (** Replace dead code by [Deleted_code], retaining the code ID binding. *)
+  val make_code_deleted_unless_live : live_code_ids:Code_id.Set.t -> t -> t
 end
 
 type t
