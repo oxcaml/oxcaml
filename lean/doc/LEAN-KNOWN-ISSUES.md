@@ -432,6 +432,9 @@ is `lean/tools/LcnfExport`.
 - **A link of a program reads each `.cmx` file of its command line once
   more than the linker does**, and twice more if it finds a unit compiled
   from Lean.
+- **With `-lean-library`, a compilation tests several files in each `-I`
+  directory for each needed library unit**, which a network file system
+  can make slow.
 - **Two error messages mislead.** The error for a command that disables
   `layouts` or `small_numbers` names `-no-extension` and
   `-extension-universe`, also where `-disable-all-extensions`, or

@@ -445,7 +445,8 @@ error,
 
 followed by the backtrace if one was recorded, and exits with status 2
 without waiting for its tasks. `Out_of_memory` ends the program with the
-message of Lean's internal panic and status 1 instead.
+message of Lean's internal panic instead. The program then exits with
+status 1, or aborts if `LEAN_ABORT_ON_PANIC` is set.
 
 No handler around the call of the Lean function runs at this stop, no
 function registered with `at_exit` and no printer registered with
@@ -871,7 +872,8 @@ wrote, and must not find a `.cmi` file of another compilation, in the
 current directory or in a directory that `-I` names first. The
 compilation fails otherwise. It also fails if the `.cmi` file that OxCaml
 finds for a unit of Lean's libraries that the module needs is neither
-the file of the Lean directory or library nor a copy of it.
+the file of the Lean directory or library nor a copy of it. A symbolic
+link to that file is accepted, even before the file exists.
 
 If a compiled file of a unit of Lean's libraries is missing from the
 directory, the driver compiles that unit again, with the units of the
