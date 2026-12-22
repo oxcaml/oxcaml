@@ -49,6 +49,9 @@
 
    A module that is not a test is one that tests import.
 
+   A test that imports all of Lean runs only if LEAN_TEST_IMPORT_ALL is set and
+   not empty (see [imports_all]).
+
    The programs of the tests whose behaviour depends on the garbage collector or
    on the scheduling of tasks and processes also run several times each with
    settings of the OxCaml runtime that make collections far more frequent than
@@ -94,10 +97,24 @@ let variants =
     } ]
 
 (* The tests that are compared with Lean only if Lean is the release named in
-   lean/tools/lean-toolchain. The runtime reports the version of that release
-   (see "Version" in LEAN-SEMANTIC-DIFFERENCES.md), and a Lean built from source
-   reports another. *)
+   lean/VERSION. The runtime reports the version of that release (see "Version"
+   in LEAN-SEMANTIC-DIFFERENCES.md), and a Lean built from source reports
+   another. *)
 let needs_release = ["Versions"]
+
+(* The tests that import all of Lean. Such a test is linked with every module of
+   Lean's library that has initialisers, and with each module that it refers to,
+   about 1,570 in all. It is compiled against a library of its own, which
+   contains all of Lean and takes about an hour and 18 GB of memory to build.
+   The rules of the test and of that library therefore exist only if
+   LEAN_TEST_IMPORT_ALL is set and not empty. *)
+let imports_all = ["Importall"]
+
+let import_all_library = "lean_lib_all"
+
+let import_all_is_set = "(<> %{env:LEAN_TEST_IMPORT_ALL=} \"\")"
+
+let import_all_is_not_set = "(= %{env:LEAN_TEST_IMPORT_ALL=} \"\")"
 
 type kind =
   | Results
@@ -125,7 +142,9 @@ let read name =
   let kind =
     if defines "def results "
     then Results
-    else if defines "def main " || defines "unsafe def main "
+    else if
+      defines "def main " || defines "unsafe def main "
+      || defines "partial def main "
     then Main
     else Imported
   in
@@ -151,6 +170,11 @@ let modules =
     (List.sort String.compare files)
 
 let find name = List.find (fun m -> String.equal m.name name) modules
+
+let imports_all m = List.mem m.name imports_all
+
+(* The conditions under which the rules of the module [m] exist. *)
+let conditions m = if imports_all m then [import_all_is_set] else []
 
 (* The module [m] after the modules that it imports, directly or indirectly,
    each once. This is the order in which their units are linked. *)
@@ -236,14 +260,19 @@ let backend variant = source variant "lean_backend.key"
    therefore require a sandbox of copies or hard links. *)
 let real_files = "(sandbox preserve_file_kind)"
 
+(* The Lean library against which [m] is compiled in [variant], from the
+   directory of the variant. *)
+let library_of variant m =
+  source variant (if imports_all m then import_all_library else variant.library)
+
 let compile variant m =
   let file = source variant (m.name ^ ".lean") in
-  let library = source variant variant.library in
+  let library = library_of variant m in
   (* The output is otherwise written beside the source. *)
   let output =
     match variant.subdir with None -> [] | Some _ -> ["-o"; m.name ^ ".cmx"]
   in
-  rule
+  rule ~conditions:(conditions m)
     [ field "targets" (files_of [m.name] unit_extensions);
       field "deps"
         ([file; library; backend variant; real_files]
@@ -257,12 +286,12 @@ let compile variant m =
    library must find there every module of Lean's libraries that it imports. The
    library therefore contains Init, which every module imports, the modules that
    [compiled] import explicitly, and all the modules that these import. *)
-let library variant compiled =
+let library ?conditions variant compiled =
   let imported =
     List.sort_uniq String.compare
       (List.concat_map (fun m -> m.library_imports) compiled)
   in
-  rule
+  rule ?conditions
     [ field "targets" ["(dir " ^ variant.library ^ ")"];
       field "deps" ["lean_backend.key"];
       run_action
@@ -280,8 +309,8 @@ let library variant compiled =
 let client m =
   match m.kind with Results -> [m.name ^ "_main.ml"] | Main | Imported -> []
 
-let write_file file lines =
-  rule
+let write_file ?conditions file lines =
+  rule ?conditions
     [ Printf.sprintf " (action\n  (with-stdout-to %s\n   (progn\n%s)))" file
         (String.concat "\n"
            (List.map
@@ -291,16 +320,16 @@ let write_file file lines =
 let write_client m =
   List.iter
     (fun file ->
-      write_file file
+      write_file ~conditions:(conditions m) file
         [ "let () = Lean_program.start ()";
           Printf.sprintf "let () = List.iter print_endline %s.results" m.name ])
     (client m)
 
 let link variant m =
   let units = with_imports m in
-  let library = source variant variant.library in
+  let library = library_of variant m in
   let objects = files_of units [".cmx"] @ client m in
-  rule
+  rule ~conditions:(conditions m)
     [ field "targets"
         ((m.name ^ ".exe")
         :: files_of
@@ -317,8 +346,8 @@ let link variant m =
 (* The rules of Lean's native backend are in the subdirectory native, where Lean
    writes the .olean file of a module. OxCaml writes another in the directory of
    the tests. *)
-let translate name ~file ~imports =
-  rule
+let translate ?conditions name ~file ~imports =
+  rule ?conditions
     [ field "targets" [name ^ ".olean"; name ^ ".c"];
       field "deps" (file :: real_files :: files_of imports [".olean"]);
       Printf.sprintf " (action\n  (setenv LEAN_PATH .\n  %s))"
@@ -336,21 +365,25 @@ let runner m =
 
 let native m =
   in_subdir (Some "native") (fun () ->
-      translate m.name ~file:("../" ^ m.name ^ ".lean") ~imports:(imports m);
+      let conditions = conditions m in
+      translate ~conditions m.name
+        ~file:("../" ^ m.name ^ ".lean")
+        ~imports:(imports m);
       List.iter
         (fun runner ->
-          write_file (runner ^ ".lean")
+          write_file ~conditions (runner ^ ".lean")
             [ "import " ^ m.name;
               "def main : IO Unit := do";
               "  for line in results do IO.println line" ];
-          translate runner ~file:(runner ^ ".lean") ~imports:(with_imports m))
+          translate ~conditions runner ~file:(runner ^ ".lean")
+            ~imports:(with_imports m))
         (runner m))
 
 let native_program m =
   let c_files =
     List.map (fun name -> "native/" ^ name ^ ".c") (with_imports m @ runner m)
   in
-  rule
+  rule ~conditions:(conditions m)
     [ field "targets" [m.name ^ ".native"];
       field "deps" c_files;
       run_action
@@ -419,14 +452,16 @@ let select_wanted m =
         List.iter
           (fun (system, file) ->
             rule
-              ~conditions:[Printf.sprintf "(= %%{system} %s)" system]
+              ~conditions:
+                (conditions m @ [Printf.sprintf "(= %%{system} %s)" system])
               [copy file])
           on_systems;
         rule
           ~conditions:
-            (List.map
-               (fun (system, _) -> Printf.sprintf "(<> %%{system} %s)" system)
-               on_systems)
+            (conditions m
+            @ List.map
+                (fun (system, _) -> Printf.sprintf "(<> %%{system} %s)" system)
+                on_systems)
           [copy (wanted_elsewhere m stream)])
     [".stdout"; ".stderr"]
 
@@ -462,7 +497,7 @@ let run ?(timeout = "%{env:LEAN_TEST_TIMEOUT=300}") variant m ~program ~prefix
 let reference variant m =
   let prefix = m.name ^ ".native" in
   let deps, action = run variant m ~program:prefix ~prefix ~must_exit:true in
-  rule
+  rule ~conditions:(conditions m)
     [ field "targets" (outputs prefix);
       field "deps" deps;
       one_at_a_time variant;
@@ -482,7 +517,7 @@ let test variant m =
   let deps, action =
     run variant m ~program:(m.name ^ ".exe") ~prefix:m.name ~must_exit:false
   in
-  let toolchain = "%{project_root}/lean/tools/lean-toolchain" in
+  let toolchain = "%{project_root}/lean/VERSION" in
   let needs_release = List.mem m.name needs_release in
   let release = if needs_release then [toolchain] else [] in
   let comparisons =
@@ -506,7 +541,7 @@ let test variant m =
         (fun (wanted, ours) -> field "run" ["diff"; "-u"; wanted; ours])
         wanted
   in
-  rule
+  rule ~conditions:(conditions m)
     [ " (alias runtest-lean)";
       field "targets" (outputs m.name);
       field "deps" (deps @ List.map fst wanted @ release);
@@ -515,6 +550,27 @@ let test variant m =
         (String.concat "\n  " (action :: comparisons)) ]
 
 let is_test m = match m.kind with Results | Main -> true | Imported -> false
+
+(* The library of the tests that import all of Lean, and the line that reports
+   each of them as skipped where its rules do not exist. *)
+let import_all_tests () =
+  match List.filter (fun m -> is_test m && imports_all m) modules with
+  | [] -> ()
+  | tests ->
+    print_string "; The Lean library of the tests that import all of Lean\n\n";
+    library ~conditions:[import_all_is_set]
+      { (List.hd variants) with library = import_all_library }
+      tests;
+    List.iter
+      (fun m ->
+        rule ~conditions:[import_all_is_not_set]
+          [ " (alias runtest-lean)";
+            Printf.sprintf " (action\n  (echo %S))"
+              (Printf.sprintf
+                 "SKIP %s: it compiles most of Lean's library, which takes \
+                  about an hour; set LEAN_TEST_IMPORT_ALL to run it\n"
+                 m.name) ])
+      tests
 
 (* The tests whose programs also run under stress: those whose source mentions
    one of these names, and the tests of shared arrays. Their behaviour depends
@@ -609,7 +665,7 @@ let stress variant m (setting, ocamlrunparam) =
              wanted)
       (List.init stress_runs succ)
   in
-  rule
+  rule ~conditions:(conditions m)
     [ " (alias runtest-lean)";
       field "deps" (deps @ List.map fst wanted @ [m.name ^ ".status"]);
       one_at_a_time variant;
@@ -654,7 +710,7 @@ let () =
       in
       Printf.printf "; The Lean library of the modules compiled with %s\n\n"
         variant.flags;
-      library variant compiled;
+      library variant (List.filter (fun m -> not (imports_all m)) compiled);
       in_subdir variant.subdir (fun () ->
           List.iter
             (fun m ->
@@ -667,6 +723,7 @@ let () =
                 test variant m))
             compiled))
     variants;
+  import_all_tests ();
   List.iter
     (fun m ->
       if is_stressed m

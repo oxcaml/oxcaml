@@ -34,8 +34,8 @@ about 1,570 in all, and they are initialised before `main` runs. The program
 then uses definitions of several parts of the library, and reads what the
 initialisers registered: the options and the builtin parsers.
 
-run.sh only runs this test if `LEAN_TEST_IMPORT_ALL` is set, since the first
-build compiles all of these modules. -/
+The test only runs if `LEAN_TEST_IMPORT_ALL` is set, since the first build
+compiles all of these modules. -/
 
 open Lean
 

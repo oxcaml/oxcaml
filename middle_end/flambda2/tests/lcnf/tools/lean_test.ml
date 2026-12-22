@@ -346,9 +346,9 @@ let run arguments =
       Printf.eprintf "lean_test: %s %s\n" program how;
       exit 1)
 
-(* The runtime reports the version of the release of Lean named in
-   lean/tools/lean-toolchain (see "Version" in LEAN-SEMANTIC-DIFFERENCES.md). A
-   Lean built from source reports another version. *)
+(* The runtime reports the version of the release of Lean named in lean/VERSION
+   (see "Version" in LEAN-SEMANTIC-DIFFERENCES.md). A Lean built from source
+   reports another version. *)
 let if_release toolchain name command =
   let release =
     let line =

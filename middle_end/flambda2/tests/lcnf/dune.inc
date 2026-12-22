@@ -891,6 +891,40 @@
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Closedinplace -o
   Closedinplace.native ./Closedinplace.native)))
 
+; Closednames: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Closednames.olean Closednames.c)
+ (deps ../Closednames.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Closednames.olean -c Closednames.c
+  ../Closednames.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Closednames.native)
+ (deps native/Closednames.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Closednames.native native/Closednames.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Closednames.native.status Closednames.native.stdout
+  Closednames.native.stderr)
+ (deps Closednames.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Closednames -o
+  Closednames.native ./Closednames.native)))
+
 ; Closedtasks: Lean's native backend
 
 (subdir
@@ -1010,6 +1044,41 @@
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Closures -o
   Closures.native ./Closures.native)))
+
+; Computedindices: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Computedindices.olean Computedindices.c)
+ (deps ../Computedindices.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Computedindices.olean -c Computedindices.c
+  ../Computedindices.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Computedindices.native)
+ (deps native/Computedindices.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Computedindices.native
+  native/Computedindices.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Computedindices.native.status Computedindices.native.stdout
+  Computedindices.native.stderr)
+ (deps Computedindices.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Computedindices
+  -o Computedindices.native ./Computedindices.native)))
 
 ; Computedtypes: Lean's native backend
 
@@ -1918,6 +1987,40 @@
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Exprsubst -o
   Exprsubst.native ./Exprsubst.native)))
 
+; Externproof: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Externproof.olean Externproof.c)
+ (deps ../Externproof.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Externproof.olean -c Externproof.c
+  ../Externproof.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Externproof.native)
+ (deps native/Externproof.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Externproof.native native/Externproof.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Externproof.native.status Externproof.native.stdout
+  Externproof.native.stderr)
+ (deps Externproof.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Externproof -o
+  Externproof.native ./Externproof.native)))
+
 ; Filelocks: Lean's native backend
 
 (subdir
@@ -2252,6 +2355,40 @@
  (action
   (copy Handles.native.stdout Handles.stdout.wanted)))
 
+; Heldtasks: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Heldtasks.olean Heldtasks.c)
+ (deps ../Heldtasks.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Heldtasks.olean -c Heldtasks.c
+  ../Heldtasks.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Heldtasks.native)
+ (deps native/Heldtasks.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Heldtasks.native native/Heldtasks.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Heldtasks.native.status Heldtasks.native.stdout
+  Heldtasks.native.stderr)
+ (deps Heldtasks.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Heldtasks -o
+  Heldtasks.native ./Heldtasks.native)))
+
 ; Heldwait: Lean's native backend
 
 (subdir
@@ -2436,6 +2573,163 @@
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Idledrop -o
   Idledrop.native ./Idledrop.native)))
 
+; Importall: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if
+  (and (= %{context_name} main) (<> %{env:LEAN_TEST_IMPORT_ALL=} "")))
+ (targets Importall.olean Importall.c)
+ (deps ../Importall.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Importall.olean -c Importall.c
+  ../Importall.lean))))
+
+)
+
+(rule
+ (enabled_if
+  (and (= %{context_name} main) (<> %{env:LEAN_TEST_IMPORT_ALL=} "")))
+ (targets Importall.native)
+ (deps native/Importall.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Importall.native native/Importall.c)))
+
+(rule
+ (enabled_if
+  (and (= %{context_name} main) (<> %{env:LEAN_TEST_IMPORT_ALL=} "")))
+ (targets Importall.native.status Importall.native.stdout
+  Importall.native.stderr)
+ (deps Importall.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Importall -o
+  Importall.native ./Importall.native)))
+
+; Indexderived: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Indexderived.olean Indexderived.c)
+ (deps ../Indexderived.lean (sandbox preserve_file_kind)
+  Indexderiveddefs.olean)
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Indexderived.olean -c Indexderived.c
+  ../Indexderived.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Indexderived.native)
+ (deps native/Indexderiveddefs.c native/Indexderived.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Indexderived.native native/Indexderiveddefs.c
+  native/Indexderived.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Indexderived.native.status Indexderived.native.stdout
+  Indexderived.native.stderr)
+ (deps Indexderived.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Indexderived -o
+  Indexderived.native ./Indexderived.native)))
+
+; Indexderiveddefs: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Indexderiveddefs.olean Indexderiveddefs.c)
+ (deps ../Indexderiveddefs.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Indexderiveddefs.olean -c
+  Indexderiveddefs.c ../Indexderiveddefs.lean))))
+
+)
+
+; Indexextract: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Indexextract.olean Indexextract.c)
+ (deps ../Indexextract.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Indexextract.olean -c Indexextract.c
+  ../Indexextract.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Indexextract.native)
+ (deps native/Indexextract.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Indexextract.native native/Indexextract.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Indexextract.native.status Indexextract.native.stdout
+  Indexextract.native.stderr)
+ (deps Indexextract.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Indexextract -o
+  Indexextract.native ./Indexextract.native)))
+
+; Indexnames: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Indexnames.olean Indexnames.c)
+ (deps ../Indexnames.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Indexnames.olean -c Indexnames.c
+  ../Indexnames.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Indexnames.native)
+ (deps native/Indexnames.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Indexnames.native native/Indexnames.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Indexnames.native.status Indexnames.native.stdout
+  Indexnames.native.stderr)
+ (deps Indexnames.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Indexnames -o
+  Indexnames.native ./Indexnames.native)))
+
 ; Indextypes: Lean's native backend
 
 (subdir
@@ -2486,6 +2780,40 @@
   ../Indextypesdefs.lean))))
 
 )
+
+; Initattrs: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initattrs.olean Initattrs.c)
+ (deps ../Initattrs.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Initattrs.olean -c Initattrs.c
+  ../Initattrs.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initattrs.native)
+ (deps native/Initattrs.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Initattrs.native native/Initattrs.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initattrs.native.status Initattrs.native.stdout
+  Initattrs.native.stderr)
+ (deps Initattrs.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Initattrs -o
+  Initattrs.native ./Initattrs.native)))
 
 ; Initboxed: Lean's native backend
 
@@ -2571,6 +2899,39 @@
   ../Initfailsdefs.lean))))
 
 )
+
+; Initlate: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initlate.olean Initlate.c)
+ (deps ../Initlate.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Initlate.olean -c Initlate.c
+  ../Initlate.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initlate.native)
+ (deps native/Initlate.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Initlate.native native/Initlate.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initlate.native.status Initlate.native.stdout Initlate.native.stderr)
+ (deps Initlate.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Initlate -o
+  Initlate.native ./Initlate.native)))
 
 ; Initorder: Lean's native backend
 
@@ -2721,6 +3082,108 @@
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Inits -o
   Inits.native ./Inits.native)))
+
+; Initswapped: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initswapped.olean Initswapped.c)
+ (deps ../Initswapped.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Initswapped.olean -c Initswapped.c
+  ../Initswapped.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initswapped.native)
+ (deps native/Initswapped.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Initswapped.native native/Initswapped.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initswapped.native.status Initswapped.native.stdout
+  Initswapped.native.stderr)
+ (deps Initswapped.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Initswapped -o
+  Initswapped.native ./Initswapped.native)))
+
+; Inittwice: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Inittwice.olean Inittwice.c)
+ (deps ../Inittwice.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Inittwice.olean -c Inittwice.c
+  ../Inittwice.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Inittwice.native)
+ (deps native/Inittwice.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Inittwice.native native/Inittwice.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Inittwice.native.status Inittwice.native.stdout
+  Inittwice.native.stderr)
+ (deps Inittwice.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Inittwice -o
+  Inittwice.native ./Inittwice.native)))
+
+; Initunused: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initunused.olean Initunused.c)
+ (deps ../Initunused.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Initunused.olean -c Initunused.c
+  ../Initunused.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initunused.native)
+ (deps native/Initunused.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Initunused.native native/Initunused.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initunused.native.status Initunused.native.stdout
+  Initunused.native.stderr)
+ (deps Initunused.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Initunused -o
+  Initunused.native ./Initunused.native)))
 
 ; Ints: Lean's native backend
 
@@ -2885,6 +3348,74 @@
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Lastdrop -o
   Lastdrop.native ./Lastdrop.native)))
 
+; Lateattrs: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Lateattrs.olean Lateattrs.c)
+ (deps ../Lateattrs.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Lateattrs.olean -c Lateattrs.c
+  ../Lateattrs.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Lateattrs.native)
+ (deps native/Lateattrs.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Lateattrs.native native/Lateattrs.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Lateattrs.native.status Lateattrs.native.stdout
+  Lateattrs.native.stderr)
+ (deps Lateattrs.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Lateattrs -o
+  Lateattrs.native ./Lateattrs.native)))
+
+; Lateextract: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Lateextract.olean Lateextract.c)
+ (deps ../Lateextract.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Lateextract.olean -c Lateextract.c
+  ../Lateextract.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Lateextract.native)
+ (deps native/Lateextract.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Lateextract.native native/Lateextract.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Lateextract.native.status Lateextract.native.stdout
+  Lateextract.native.stderr)
+ (deps Lateextract.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Lateextract -o
+  Lateextract.native ./Lateextract.native)))
+
 ; Layouts: Lean's native backend
 
 (subdir
@@ -2935,6 +3466,40 @@
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Layouts -o
   Layouts.native ./Layouts.native)))
+
+; Liftedclosed: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Liftedclosed.olean Liftedclosed.c)
+ (deps ../Liftedclosed.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Liftedclosed.olean -c Liftedclosed.c
+  ../Liftedclosed.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Liftedclosed.native)
+ (deps native/Liftedclosed.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Liftedclosed.native native/Liftedclosed.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Liftedclosed.native.status Liftedclosed.native.stdout
+  Liftedclosed.native.stderr)
+ (deps Liftedclosed.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Liftedclosed -o
+  Liftedclosed.native ./Liftedclosed.native)))
 
 ; Lockqueues: Lean's native backend
 
@@ -3070,6 +3635,39 @@
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Mainclosed -o
   Mainclosed.native ./Mainclosed.native)))
 
+; Mainloop: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Mainloop.olean Mainloop.c)
+ (deps ../Mainloop.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Mainloop.olean -c Mainloop.c
+  ../Mainloop.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Mainloop.native)
+ (deps native/Mainloop.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Mainloop.native native/Mainloop.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Mainloop.native.status Mainloop.native.stdout Mainloop.native.stderr)
+ (deps Mainloop.native stderr.rules (sandbox always) Mainloop.stdin)
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -stdin Mainloop.stdin -normalise stderr.rules
+  -name Mainloop -o Mainloop.native ./Mainloop.native)))
+
 ; Manyaddresses: Lean's native backend
 
 (subdir
@@ -3137,6 +3735,40 @@
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Manydedicated -o
   Manydedicated.native ./Manydedicated.native)))
+
+; Mergedindices: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Mergedindices.olean Mergedindices.c)
+ (deps ../Mergedindices.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Mergedindices.olean -c Mergedindices.c
+  ../Mergedindices.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Mergedindices.native)
+ (deps native/Mergedindices.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Mergedindices.native native/Mergedindices.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Mergedindices.native.status Mergedindices.native.stdout
+  Mergedindices.native.stderr)
+ (deps Mergedindices.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Mergedindices -o
+  Mergedindices.native ./Mergedindices.native)))
 
 ; Misc: Lean's native backend
 
@@ -3831,6 +4463,72 @@
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Rawsubstrings -o
   Rawsubstrings.native ./Rawsubstrings.native)))
 
+; Refdrop: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Refdrop.olean Refdrop.c)
+ (deps ../Refdrop.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Refdrop.olean -c Refdrop.c ../Refdrop.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Refdrop.native)
+ (deps native/Refdrop.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Refdrop.native native/Refdrop.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Refdrop.native.status Refdrop.native.stdout Refdrop.native.stderr)
+ (deps Refdrop.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Refdrop -o
+  Refdrop.native ./Refdrop.native)))
+
+; Refhandoff: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Refhandoff.olean Refhandoff.c)
+ (deps ../Refhandoff.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Refhandoff.olean -c Refhandoff.c
+  ../Refhandoff.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Refhandoff.native)
+ (deps native/Refhandoff.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Refhandoff.native native/Refhandoff.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Refhandoff.native.status Refhandoff.native.stdout
+  Refhandoff.native.stderr)
+ (deps Refhandoff.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Refhandoff -o
+  Refhandoff.native ./Refhandoff.native)))
+
 ; Refpoll: Lean's native backend
 
 (subdir
@@ -4080,6 +4778,59 @@
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Runtimeedges -o
   Runtimeedges.native ./Runtimeedges.native)))
+
+; Runtimefacts: Lean's native backend
+
+(subdir
+ native
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Runtimefacts.olean Runtimefacts.c)
+ (deps ../Runtimefacts.lean (sandbox preserve_file_kind))
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=.. -o Runtimefacts.olean -c Runtimefacts.c
+  ../Runtimefacts.lean))))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (action
+  (with-stdout-to RunRuntimefacts.lean
+   (progn
+    (echo "import Runtimefacts\n")
+    (echo "def main : IO Unit := do\n")
+    (echo "  for line in results do IO.println line\n")))))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets RunRuntimefacts.olean RunRuntimefacts.c)
+ (deps RunRuntimefacts.lean (sandbox preserve_file_kind) Runtimefacts.olean)
+ (action
+  (setenv LEAN_PATH .
+   (run %{env:LEAN=lean} --root=. -o RunRuntimefacts.olean -c RunRuntimefacts.c
+  RunRuntimefacts.lean))))
+
+)
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Runtimefacts.native)
+ (deps native/Runtimefacts.c native/RunRuntimefacts.c)
+ (action
+  (run %{env:LEANC=leanc} -O3 -o Runtimefacts.native native/Runtimefacts.c
+  native/RunRuntimefacts.c)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Runtimefacts.native.status Runtimefacts.native.stdout
+  Runtimefacts.native.stderr)
+ (deps Runtimefacts.native stderr.rules (sandbox always))
+ (locks test_program)
+ (action
+  (run %{exe:tools/lean_test.exe} run -must-exit -timeout
+  %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Runtimefacts -o
+  Runtimefacts.native ./Runtimefacts.native)))
 
 ; Runtimemisc: Lean's native backend
 
@@ -5537,7 +6288,7 @@
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-make-library lean_lib -lean-modules
-  Init,Lean.Data.Json,Lean.Expr,Lean.Util.FindExpr,Lean.Util.InstantiateLevelParams,Lean.Util.ReplaceExpr,Lean.Util.ShareCommon,Std.Data.ByteSlice,Std.Data.HashMap,Std.Data.HashSet,Std.Data.TreeMap,Std.Net.Addr,Std.Sync.Barrier,Std.Sync.Channel,Std.Sync.Mutex,Std.Sync.RecursiveMutex,Std.Sync.SharedMutex,Std.Time)))
+  Init,Lean.Cadical.Internal,Lean.Compiler.FFI,Lean.Data.Json,Lean.Expr,Lean.Runtime,Lean.Util.FindExpr,Lean.Util.InstantiateLevelParams,Lean.Util.ReplaceExpr,Lean.Util.ShareCommon,Std.Data.ByteSlice,Std.Data.HashMap,Std.Data.HashSet,Std.Data.TreeMap,Std.Net.Addr,Std.Sync.Barrier,Std.Sync.Channel,Std.Sync.Mutex,Std.Sync.RecursiveMutex,Std.Sync.SharedMutex,Std.Time)))
 
 ; Apppath: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
 
@@ -6411,6 +7162,41 @@
    (run diff -u Closedinplace.native.stdout Closedinplace.stdout)
    (run diff -u Closedinplace.native.stderr Closedinplace.stderr))))
 
+; Closednames: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Closednames.cmi Closednames.cmx Closednames.o Closednames.olean
+  Closednames.lcnf Closednames.mli Closednames.lean-deps Closednames.lean-user)
+ (deps Closednames.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Closednames.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Closednames.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Closednames.cmi
+  Closednames.cmx Closednames.o Closednames.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Closednames.exe Closednames.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Closednames.status Closednames.stdout Closednames.stderr)
+ (deps Closednames.exe stderr.rules (sandbox always) Closednames.native.status
+  Closednames.native.stdout Closednames.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Closednames -o Closednames ./Closednames.exe)
+   (run diff -u Closednames.native.status Closednames.status)
+   (run diff -u Closednames.native.stdout Closednames.stdout)
+   (run diff -u Closednames.native.stderr Closednames.stderr))))
+
 ; Closedtasks: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
 
 (rule
@@ -6523,6 +7309,46 @@
    (run diff -u Closures.native.status Closures.status)
    (run diff -u Closures.native.stdout Closures.stdout)
    (run diff -u Closures.native.stderr Closures.stderr))))
+
+; Computedindices: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Computedindices.cmi Computedindices.cmx Computedindices.o
+  Computedindices.olean Computedindices.lcnf Computedindices.mli
+  Computedindices.lean-deps Computedindices.lean-user)
+ (deps Computedindices.lean lean_lib lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Computedindices.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Computedindices.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+  Computedindices.cmi Computedindices.cmx Computedindices.o
+  Computedindices.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Computedindices.exe Computedindices.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Computedindices.status Computedindices.stdout Computedindices.stderr)
+ (deps Computedindices.exe stderr.rules (sandbox always)
+  Computedindices.native.status Computedindices.native.stdout
+  Computedindices.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Computedindices -o Computedindices
+  ./Computedindices.exe)
+   (run diff -u Computedindices.native.status Computedindices.status)
+   (run diff -u Computedindices.native.stdout Computedindices.stdout)
+   (run diff -u Computedindices.native.stderr Computedindices.stderr))))
 
 ; Computedtypes: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
 
@@ -7467,6 +8293,41 @@
    (run diff -u Exprsubst.native.stdout Exprsubst.stdout)
    (run diff -u Exprsubst.native.stderr Exprsubst.stderr))))
 
+; Externproof: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Externproof.cmi Externproof.cmx Externproof.o Externproof.olean
+  Externproof.lcnf Externproof.mli Externproof.lean-deps Externproof.lean-user)
+ (deps Externproof.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Externproof.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Externproof.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Externproof.cmi
+  Externproof.cmx Externproof.o Externproof.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Externproof.exe Externproof.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Externproof.status Externproof.stdout Externproof.stderr)
+ (deps Externproof.exe stderr.rules (sandbox always) Externproof.native.status
+  Externproof.native.stdout Externproof.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Externproof -o Externproof ./Externproof.exe)
+   (run diff -u Externproof.native.status Externproof.status)
+   (run diff -u Externproof.native.stdout Externproof.stdout)
+   (run diff -u Externproof.native.stderr Externproof.stderr))))
+
 ; Filelocks: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
 
 (rule
@@ -7782,6 +8643,41 @@
    (run diff -u Handles.stdout.wanted Handles.stdout)
    (run diff -u Handles.native.stderr Handles.stderr))))
 
+; Heldtasks: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Heldtasks.cmi Heldtasks.cmx Heldtasks.o Heldtasks.olean
+  Heldtasks.lcnf Heldtasks.mli Heldtasks.lean-deps Heldtasks.lean-user)
+ (deps Heldtasks.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Heldtasks.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Heldtasks.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Heldtasks.cmi
+  Heldtasks.cmx Heldtasks.o Heldtasks.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Heldtasks.exe Heldtasks.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Heldtasks.status Heldtasks.stdout Heldtasks.stderr)
+ (deps Heldtasks.exe stderr.rules (sandbox always) Heldtasks.native.status
+  Heldtasks.native.stdout Heldtasks.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Heldtasks -o Heldtasks ./Heldtasks.exe)
+   (run diff -u Heldtasks.native.status Heldtasks.status)
+   (run diff -u Heldtasks.native.stdout Heldtasks.stdout)
+   (run diff -u Heldtasks.native.stderr Heldtasks.stderr))))
+
 ; Heldwait: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
 
 (rule
@@ -7966,6 +8862,176 @@
    (run diff -u Idledrop.native.stdout Idledrop.stdout)
    (run diff -u Idledrop.native.stderr Idledrop.stderr))))
 
+; Importall: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if
+  (and (= %{context_name} main) (<> %{env:LEAN_TEST_IMPORT_ALL=} "")))
+ (targets Importall.cmi Importall.cmx Importall.o Importall.olean
+  Importall.lcnf Importall.mli Importall.lean-deps Importall.lean-user)
+ (deps Importall.lean lean_lib_all lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib_all -c Importall.lean)))
+
+(rule
+ (enabled_if
+  (and (= %{context_name} main) (<> %{env:LEAN_TEST_IMPORT_ALL=} "")))
+ (targets Importall.exe)
+ (deps lean_lib_all lean_backend.key (sandbox preserve_file_kind)
+  Importall.cmi Importall.cmx Importall.o Importall.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib_all -o Importall.exe Importall.cmx)))
+
+(rule
+ (enabled_if
+  (and (= %{context_name} main) (<> %{env:LEAN_TEST_IMPORT_ALL=} "")))
+ (alias runtest-lean)
+ (targets Importall.status Importall.stdout Importall.stderr)
+ (deps Importall.exe stderr.rules (sandbox always) Importall.native.status
+  Importall.native.stdout Importall.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Importall -o Importall ./Importall.exe)
+   (run diff -u Importall.native.status Importall.status)
+   (run diff -u Importall.native.stdout Importall.stdout)
+   (run diff -u Importall.native.stderr Importall.stderr))))
+
+; Indexderived: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Indexderived.cmi Indexderived.cmx Indexderived.o Indexderived.olean
+  Indexderived.lcnf Indexderived.mli Indexderived.lean-deps
+  Indexderived.lean-user)
+ (deps Indexderived.lean lean_lib lean_backend.key
+  (sandbox preserve_file_kind) Indexderiveddefs.cmi Indexderiveddefs.cmx
+  Indexderiveddefs.o Indexderiveddefs.olean Indexderiveddefs.lcnf
+  Indexderiveddefs.mli Indexderiveddefs.lean-deps Indexderiveddefs.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Indexderived.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Indexderived.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+  Indexderiveddefs.cmi Indexderiveddefs.cmx Indexderiveddefs.o
+  Indexderiveddefs.lean-user Indexderived.cmi Indexderived.cmx Indexderived.o
+  Indexderived.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Indexderived.exe Indexderiveddefs.cmx
+  Indexderived.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Indexderived.status Indexderived.stdout Indexderived.stderr)
+ (deps Indexderived.exe stderr.rules (sandbox always)
+  Indexderived.native.status Indexderived.native.stdout
+  Indexderived.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Indexderived -o Indexderived
+  ./Indexderived.exe)
+   (run diff -u Indexderived.native.status Indexderived.status)
+   (run diff -u Indexderived.native.stdout Indexderived.stdout)
+   (run diff -u Indexderived.native.stderr Indexderived.stderr))))
+
+; Indexderiveddefs: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Indexderiveddefs.cmi Indexderiveddefs.cmx Indexderiveddefs.o
+  Indexderiveddefs.olean Indexderiveddefs.lcnf Indexderiveddefs.mli
+  Indexderiveddefs.lean-deps Indexderiveddefs.lean-user)
+ (deps Indexderiveddefs.lean lean_lib lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Indexderiveddefs.lean)))
+
+; Indexextract: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Indexextract.cmi Indexextract.cmx Indexextract.o Indexextract.olean
+  Indexextract.lcnf Indexextract.mli Indexextract.lean-deps
+  Indexextract.lean-user)
+ (deps Indexextract.lean lean_lib lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Indexextract.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Indexextract.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Indexextract.cmi
+  Indexextract.cmx Indexextract.o Indexextract.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Indexextract.exe Indexextract.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Indexextract.status Indexextract.stdout Indexextract.stderr)
+ (deps Indexextract.exe stderr.rules (sandbox always)
+  Indexextract.native.status Indexextract.native.stdout
+  Indexextract.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Indexextract -o Indexextract
+  ./Indexextract.exe)
+   (run diff -u Indexextract.native.status Indexextract.status)
+   (run diff -u Indexextract.native.stdout Indexextract.stdout)
+   (run diff -u Indexextract.native.stderr Indexextract.stderr))))
+
+; Indexnames: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Indexnames.cmi Indexnames.cmx Indexnames.o Indexnames.olean
+  Indexnames.lcnf Indexnames.mli Indexnames.lean-deps Indexnames.lean-user)
+ (deps Indexnames.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Indexnames.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Indexnames.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Indexnames.cmi
+  Indexnames.cmx Indexnames.o Indexnames.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Indexnames.exe Indexnames.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Indexnames.status Indexnames.stdout Indexnames.stderr)
+ (deps Indexnames.exe stderr.rules (sandbox always) Indexnames.native.status
+  Indexnames.native.stdout Indexnames.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Indexnames -o Indexnames ./Indexnames.exe)
+   (run diff -u Indexnames.native.status Indexnames.status)
+   (run diff -u Indexnames.native.stdout Indexnames.stdout)
+   (run diff -u Indexnames.native.stderr Indexnames.stderr))))
+
 ; Indextypes: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
 
 (rule
@@ -8018,6 +9084,41 @@
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Indextypesdefs.lean)))
+
+; Initattrs: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initattrs.cmi Initattrs.cmx Initattrs.o Initattrs.olean
+  Initattrs.lcnf Initattrs.mli Initattrs.lean-deps Initattrs.lean-user)
+ (deps Initattrs.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Initattrs.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initattrs.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Initattrs.cmi
+  Initattrs.cmx Initattrs.o Initattrs.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Initattrs.exe Initattrs.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Initattrs.status Initattrs.stdout Initattrs.stderr)
+ (deps Initattrs.exe stderr.rules (sandbox always) Initattrs.native.status
+  Initattrs.native.stdout Initattrs.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Initattrs -o Initattrs ./Initattrs.exe)
+   (run diff -u Initattrs.native.status Initattrs.status)
+   (run diff -u Initattrs.native.stdout Initattrs.stdout)
+   (run diff -u Initattrs.native.stderr Initattrs.stderr))))
 
 ; Initboxed: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
 
@@ -8105,6 +9206,41 @@
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Initfailsdefs.lean)))
+
+; Initlate: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initlate.cmi Initlate.cmx Initlate.o Initlate.olean Initlate.lcnf
+  Initlate.mli Initlate.lean-deps Initlate.lean-user)
+ (deps Initlate.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Initlate.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initlate.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Initlate.cmi
+  Initlate.cmx Initlate.o Initlate.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Initlate.exe Initlate.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Initlate.status Initlate.stdout Initlate.stderr)
+ (deps Initlate.exe stderr.rules (sandbox always) Initlate.native.status
+  Initlate.native.stdout Initlate.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Initlate -o Initlate ./Initlate.exe)
+   (run diff -u Initlate.native.status Initlate.status)
+   (run diff -u Initlate.native.stdout Initlate.stdout)
+   (run diff -u Initlate.native.stderr Initlate.stderr))))
 
 ; Initorder: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
 
@@ -8252,6 +9388,111 @@
    (run diff -u Inits.native.status Inits.status)
    (run diff -u Inits.native.stdout Inits.stdout)
    (run diff -u Inits.native.stderr Inits.stderr))))
+
+; Initswapped: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initswapped.cmi Initswapped.cmx Initswapped.o Initswapped.olean
+  Initswapped.lcnf Initswapped.mli Initswapped.lean-deps Initswapped.lean-user)
+ (deps Initswapped.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Initswapped.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initswapped.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Initswapped.cmi
+  Initswapped.cmx Initswapped.o Initswapped.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Initswapped.exe Initswapped.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Initswapped.status Initswapped.stdout Initswapped.stderr)
+ (deps Initswapped.exe stderr.rules (sandbox always) Initswapped.native.status
+  Initswapped.stdout.expected Initswapped.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Initswapped -o Initswapped ./Initswapped.exe)
+   (run diff -u Initswapped.native.status Initswapped.status)
+   (run diff -u Initswapped.stdout.expected Initswapped.stdout)
+   (run diff -u Initswapped.native.stderr Initswapped.stderr))))
+
+; Inittwice: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Inittwice.cmi Inittwice.cmx Inittwice.o Inittwice.olean
+  Inittwice.lcnf Inittwice.mli Inittwice.lean-deps Inittwice.lean-user)
+ (deps Inittwice.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Inittwice.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Inittwice.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Inittwice.cmi
+  Inittwice.cmx Inittwice.o Inittwice.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Inittwice.exe Inittwice.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Inittwice.status Inittwice.stdout Inittwice.stderr)
+ (deps Inittwice.exe stderr.rules (sandbox always) Inittwice.native.status
+  Inittwice.native.stdout Inittwice.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Inittwice -o Inittwice ./Inittwice.exe)
+   (run diff -u Inittwice.native.status Inittwice.status)
+   (run diff -u Inittwice.native.stdout Inittwice.stdout)
+   (run diff -u Inittwice.native.stderr Inittwice.stderr))))
+
+; Initunused: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initunused.cmi Initunused.cmx Initunused.o Initunused.olean
+  Initunused.lcnf Initunused.mli Initunused.lean-deps Initunused.lean-user)
+ (deps Initunused.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Initunused.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Initunused.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Initunused.cmi
+  Initunused.cmx Initunused.o Initunused.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Initunused.exe Initunused.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Initunused.status Initunused.stdout Initunused.stderr)
+ (deps Initunused.exe stderr.rules (sandbox always) Initunused.native.status
+  Initunused.native.stdout Initunused.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Initunused -o Initunused ./Initunused.exe)
+   (run diff -u Initunused.native.status Initunused.status)
+   (run diff -u Initunused.native.stdout Initunused.stdout)
+   (run diff -u Initunused.native.stderr Initunused.stderr))))
 
 ; Ints: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
 
@@ -8409,6 +9650,76 @@
    (run diff -u Lastdrop.native.stdout Lastdrop.stdout)
    (run diff -u Lastdrop.native.stderr Lastdrop.stderr))))
 
+; Lateattrs: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Lateattrs.cmi Lateattrs.cmx Lateattrs.o Lateattrs.olean
+  Lateattrs.lcnf Lateattrs.mli Lateattrs.lean-deps Lateattrs.lean-user)
+ (deps Lateattrs.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Lateattrs.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Lateattrs.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Lateattrs.cmi
+  Lateattrs.cmx Lateattrs.o Lateattrs.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Lateattrs.exe Lateattrs.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Lateattrs.status Lateattrs.stdout Lateattrs.stderr)
+ (deps Lateattrs.exe stderr.rules (sandbox always) Lateattrs.native.status
+  Lateattrs.native.stdout Lateattrs.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Lateattrs -o Lateattrs ./Lateattrs.exe)
+   (run diff -u Lateattrs.native.status Lateattrs.status)
+   (run diff -u Lateattrs.native.stdout Lateattrs.stdout)
+   (run diff -u Lateattrs.native.stderr Lateattrs.stderr))))
+
+; Lateextract: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Lateextract.cmi Lateextract.cmx Lateextract.o Lateextract.olean
+  Lateextract.lcnf Lateextract.mli Lateextract.lean-deps Lateextract.lean-user)
+ (deps Lateextract.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Lateextract.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Lateextract.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Lateextract.cmi
+  Lateextract.cmx Lateextract.o Lateextract.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Lateextract.exe Lateextract.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Lateextract.status Lateextract.stdout Lateextract.stderr)
+ (deps Lateextract.exe stderr.rules (sandbox always) Lateextract.native.status
+  Lateextract.native.stdout Lateextract.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Lateextract -o Lateextract ./Lateextract.exe)
+   (run diff -u Lateextract.native.status Lateextract.status)
+   (run diff -u Lateextract.native.stdout Lateextract.stdout)
+   (run diff -u Lateextract.native.stderr Lateextract.stderr))))
+
 ; Layouts: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
 
 (rule
@@ -8451,6 +9762,45 @@
    (run diff -u Layouts.native.status Layouts.status)
    (run diff -u Layouts.native.stdout Layouts.stdout)
    (run diff -u Layouts.native.stderr Layouts.stderr))))
+
+; Liftedclosed: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Liftedclosed.cmi Liftedclosed.cmx Liftedclosed.o Liftedclosed.olean
+  Liftedclosed.lcnf Liftedclosed.mli Liftedclosed.lean-deps
+  Liftedclosed.lean-user)
+ (deps Liftedclosed.lean lean_lib lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Liftedclosed.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Liftedclosed.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Liftedclosed.cmi
+  Liftedclosed.cmx Liftedclosed.o Liftedclosed.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Liftedclosed.exe Liftedclosed.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Liftedclosed.status Liftedclosed.stdout Liftedclosed.stderr)
+ (deps Liftedclosed.exe stderr.rules (sandbox always)
+  Liftedclosed.native.status Liftedclosed.native.stdout
+  Liftedclosed.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Liftedclosed -o Liftedclosed
+  ./Liftedclosed.exe)
+   (run diff -u Liftedclosed.native.status Liftedclosed.status)
+   (run diff -u Liftedclosed.native.stdout Liftedclosed.stdout)
+   (run diff -u Liftedclosed.native.stderr Liftedclosed.stderr))))
 
 ; Lockqueues: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
 
@@ -8592,6 +9942,42 @@
    (run diff -u Mainclosed.stdout.expected Mainclosed.stdout)
    (run diff -u Mainclosed.native.stderr Mainclosed.stderr))))
 
+; Mainloop: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Mainloop.cmi Mainloop.cmx Mainloop.o Mainloop.olean Mainloop.lcnf
+  Mainloop.mli Mainloop.lean-deps Mainloop.lean-user)
+ (deps Mainloop.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Mainloop.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Mainloop.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Mainloop.cmi
+  Mainloop.cmx Mainloop.o Mainloop.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Mainloop.exe Mainloop.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Mainloop.status Mainloop.stdout Mainloop.stderr)
+ (deps Mainloop.exe stderr.rules (sandbox always) Mainloop.stdin
+  Mainloop.native.status Mainloop.native.stdout Mainloop.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -stdin Mainloop.stdin -normalise stderr.rules -name Mainloop -o Mainloop
+  ./Mainloop.exe)
+   (run diff -u Mainloop.native.status Mainloop.status)
+   (run diff -u Mainloop.native.stdout Mainloop.stdout)
+   (run diff -u Mainloop.native.stderr Mainloop.stderr))))
+
 ; Manyaddresses: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
 
 (rule
@@ -8669,6 +10055,45 @@
    (run diff -u Manydedicated.native.status Manydedicated.status)
    (run diff -u Manydedicated.native.stdout Manydedicated.stdout)
    (run diff -u Manydedicated.native.stderr Manydedicated.stderr))))
+
+; Mergedindices: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Mergedindices.cmi Mergedindices.cmx Mergedindices.o
+  Mergedindices.olean Mergedindices.lcnf Mergedindices.mli
+  Mergedindices.lean-deps Mergedindices.lean-user)
+ (deps Mergedindices.lean lean_lib lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Mergedindices.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Mergedindices.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+  Mergedindices.cmi Mergedindices.cmx Mergedindices.o Mergedindices.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Mergedindices.exe Mergedindices.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Mergedindices.status Mergedindices.stdout Mergedindices.stderr)
+ (deps Mergedindices.exe stderr.rules (sandbox always)
+  Mergedindices.native.status Mergedindices.native.stdout
+  Mergedindices.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Mergedindices -o Mergedindices
+  ./Mergedindices.exe)
+   (run diff -u Mergedindices.native.status Mergedindices.status)
+   (run diff -u Mergedindices.native.stdout Mergedindices.stdout)
+   (run diff -u Mergedindices.native.stderr Mergedindices.stderr))))
 
 ; Misc: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
 
@@ -9361,6 +10786,76 @@
    (run diff -u Rawsubstrings.native.stdout Rawsubstrings.stdout)
    (run diff -u Rawsubstrings.native.stderr Rawsubstrings.stderr))))
 
+; Refdrop: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Refdrop.cmi Refdrop.cmx Refdrop.o Refdrop.olean Refdrop.lcnf
+  Refdrop.mli Refdrop.lean-deps Refdrop.lean-user)
+ (deps Refdrop.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Refdrop.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Refdrop.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Refdrop.cmi
+  Refdrop.cmx Refdrop.o Refdrop.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Refdrop.exe Refdrop.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Refdrop.status Refdrop.stdout Refdrop.stderr)
+ (deps Refdrop.exe stderr.rules (sandbox always) Refdrop.native.status
+  Refdrop.native.stdout Refdrop.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Refdrop -o Refdrop ./Refdrop.exe)
+   (run diff -u Refdrop.native.status Refdrop.status)
+   (run diff -u Refdrop.native.stdout Refdrop.stdout)
+   (run diff -u Refdrop.native.stderr Refdrop.stderr))))
+
+; Refhandoff: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Refhandoff.cmi Refhandoff.cmx Refhandoff.o Refhandoff.olean
+  Refhandoff.lcnf Refhandoff.mli Refhandoff.lean-deps Refhandoff.lean-user)
+ (deps Refhandoff.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Refhandoff.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Refhandoff.exe)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Refhandoff.cmi
+  Refhandoff.cmx Refhandoff.o Refhandoff.lean-user)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Refhandoff.exe Refhandoff.cmx)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Refhandoff.status Refhandoff.stdout Refhandoff.stderr)
+ (deps Refhandoff.exe stderr.rules (sandbox always) Refhandoff.native.status
+  Refhandoff.native.stdout Refhandoff.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Refhandoff -o Refhandoff ./Refhandoff.exe)
+   (run diff -u Refhandoff.native.status Refhandoff.status)
+   (run diff -u Refhandoff.native.stdout Refhandoff.stdout)
+   (run diff -u Refhandoff.native.stderr Refhandoff.stderr))))
+
 ; Refpoll: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
 
 (rule
@@ -9609,6 +11104,55 @@
    (run diff -u Runtimeedges.native.stdout Runtimeedges.stdout)
    (run diff -u Runtimeedges.native.stderr Runtimeedges.stderr))))
 
+; Runtimefacts: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Runtimefacts.cmi Runtimefacts.cmx Runtimefacts.o Runtimefacts.olean
+  Runtimefacts.lcnf Runtimefacts.mli Runtimefacts.lean-deps
+  Runtimefacts.lean-user)
+ (deps Runtimefacts.lean lean_lib lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -c Runtimefacts.lean)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (action
+  (with-stdout-to Runtimefacts_main.ml
+   (progn
+    (echo "let () = Lean_program.start ()\n")
+    (echo "let () = List.iter print_endline Runtimefacts.results\n")))))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (targets Runtimefacts.exe Runtimefacts_main.cmi Runtimefacts_main.cmx
+  Runtimefacts_main.o)
+ (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Runtimefacts.cmi
+  Runtimefacts.cmx Runtimefacts.o Runtimefacts.lean-user Runtimefacts_main.ml)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-library lean_lib -o Runtimefacts.exe Runtimefacts.cmx
+  Runtimefacts_main.ml)))
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (targets Runtimefacts.status Runtimefacts.stdout Runtimefacts.stderr)
+ (deps Runtimefacts.exe stderr.rules (sandbox always)
+  Runtimefacts.native.status Runtimefacts.native.stdout
+  Runtimefacts.native.stderr)
+ (locks test_program)
+ (action
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
+  -normalise stderr.rules -name Runtimefacts -o Runtimefacts
+  ./Runtimefacts.exe)
+   (run diff -u Runtimefacts.native.status Runtimefacts.status)
+   (run diff -u Runtimefacts.native.stdout Runtimefacts.stdout)
+   (run diff -u Runtimefacts.native.stderr Runtimefacts.stderr))))
+
 ; Runtimemisc: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
 
 (rule
@@ -9723,14 +11267,14 @@
  (alias runtest-lean)
  (targets Sharecommon.status Sharecommon.stdout Sharecommon.stderr)
  (deps Sharecommon.exe stderr.rules (sandbox always) Sharecommon.native.status
-  Sharecommon.native.stdout Sharecommon.native.stderr)
+  Sharecommon.stdout.expected Sharecommon.native.stderr)
  (locks test_program)
  (action
   (progn
    (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -normalise stderr.rules -name Sharecommon -o Sharecommon ./Sharecommon.exe)
    (run diff -u Sharecommon.native.status Sharecommon.status)
-   (run diff -u Sharecommon.native.stdout Sharecommon.stdout)
+   (run diff -u Sharecommon.stdout.expected Sharecommon.stdout)
    (run diff -u Sharecommon.native.stderr Sharecommon.stderr))))
 
 ; Sharecost: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9910,14 +11454,14 @@
  (alias runtest-lean)
  (targets Sharedstate.status Sharedstate.stdout Sharedstate.stderr)
  (deps Sharedstate.exe stderr.rules (sandbox always) Sharedstate.native.status
-  Sharedstate.native.stdout Sharedstate.native.stderr)
+  Sharedstate.stdout.expected Sharedstate.native.stderr)
  (locks test_program)
  (action
   (progn
    (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -normalise stderr.rules -name Sharedstate -o Sharedstate ./Sharedstate.exe)
    (run diff -u Sharedstate.native.status Sharedstate.status)
-   (run diff -u Sharedstate.native.stdout Sharedstate.stdout)
+   (run diff -u Sharedstate.stdout.expected Sharedstate.stdout)
    (run diff -u Sharedstate.native.stderr Sharedstate.stderr))))
 
 ; Sleepsender: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
@@ -11015,15 +12559,14 @@
  (alias runtest-lean)
  (targets Versions.status Versions.stdout Versions.stderr)
  (deps Versions.exe stderr.rules (sandbox always) Versions.native.status
-  Versions.native.stdout Versions.native.stderr
-  %{project_root}/lean/tools/lean-toolchain)
+  Versions.native.stdout Versions.native.stderr %{project_root}/lean/VERSION)
  (locks test_program)
  (action
   (progn
    (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -normalise stderr.rules -name Versions -o Versions ./Versions.exe)
-   (run %{exe:tools/lean_test.exe} if-release
-  %{project_root}/lean/tools/lean-toolchain Versions sh -c
+   (run %{exe:tools/lean_test.exe} if-release %{project_root}/lean/VERSION
+  Versions sh -c
   "diff -u Versions.native.status Versions.status && diff -u Versions.native.stdout Versions.stdout && diff -u Versions.native.stderr Versions.stderr"))))
 
 ; Widescalars: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
@@ -11674,6 +13217,24 @@
    (run diff -u ../Tasks.native.stderr Tasks.stderr))))
 
 )
+
+; The Lean library of the tests that import all of Lean
+
+(rule
+ (enabled_if
+  (and (= %{context_name} main) (<> %{env:LEAN_TEST_IMPORT_ALL=} "")))
+ (targets (dir lean_lib_all))
+ (deps lean_backend.key)
+ (action
+  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
+  -lean-make-library lean_lib_all -lean-modules Init,Lean)))
+
+(rule
+ (enabled_if
+  (and (= %{context_name} main) (= %{env:LEAN_TEST_IMPORT_ALL=} "")))
+ (alias runtest-lean)
+ (action
+  (echo "SKIP Importall: it compiles most of Lean's library, which takes about an hour; set LEAN_TEST_IMPORT_ALL to run it\n")))
 
 ; Apppath: the stress runs with the setting small_minor_heap
 
@@ -14663,6 +16224,96 @@
    (run diff -u Handles.stdout.wanted Handles.domain_stacks.3.stdout)
    (run diff -u Handles.native.stderr Handles.domain_stacks.3.stderr)))))
 
+; Heldtasks: the stress runs with the setting small_minor_heap
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (deps Heldtasks.exe stderr.rules (sandbox always) Heldtasks.native.status
+  Heldtasks.native.stdout Heldtasks.native.stderr Heldtasks.status)
+ (locks test_program)
+ (action
+  (setenv OCAMLRUNPARAM s=512
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Heldtasks -o Heldtasks.small_minor_heap.1
+  ./Heldtasks.exe)
+   (run diff -u Heldtasks.native.status Heldtasks.small_minor_heap.1.status)
+   (run diff -u Heldtasks.native.stdout Heldtasks.small_minor_heap.1.stdout)
+   (run diff -u Heldtasks.native.stderr Heldtasks.small_minor_heap.1.stderr)
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Heldtasks -o Heldtasks.small_minor_heap.2
+  ./Heldtasks.exe)
+   (run diff -u Heldtasks.native.status Heldtasks.small_minor_heap.2.status)
+   (run diff -u Heldtasks.native.stdout Heldtasks.small_minor_heap.2.stdout)
+   (run diff -u Heldtasks.native.stderr Heldtasks.small_minor_heap.2.stderr)
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Heldtasks -o Heldtasks.small_minor_heap.3
+  ./Heldtasks.exe)
+   (run diff -u Heldtasks.native.status Heldtasks.small_minor_heap.3.status)
+   (run diff -u Heldtasks.native.stdout Heldtasks.small_minor_heap.3.stdout)
+   (run diff -u Heldtasks.native.stderr Heldtasks.small_minor_heap.3.stderr)))))
+
+; Heldtasks: the stress runs with the setting compacting
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (deps Heldtasks.exe stderr.rules (sandbox always) Heldtasks.native.status
+  Heldtasks.native.stdout Heldtasks.native.stderr Heldtasks.status)
+ (locks test_program)
+ (action
+  (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Heldtasks -o Heldtasks.compacting.1
+  ./Heldtasks.exe)
+   (run diff -u Heldtasks.native.status Heldtasks.compacting.1.status)
+   (run diff -u Heldtasks.native.stdout Heldtasks.compacting.1.stdout)
+   (run diff -u Heldtasks.native.stderr Heldtasks.compacting.1.stderr)
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Heldtasks -o Heldtasks.compacting.2
+  ./Heldtasks.exe)
+   (run diff -u Heldtasks.native.status Heldtasks.compacting.2.status)
+   (run diff -u Heldtasks.native.stdout Heldtasks.compacting.2.stdout)
+   (run diff -u Heldtasks.native.stderr Heldtasks.compacting.2.stderr)
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Heldtasks -o Heldtasks.compacting.3
+  ./Heldtasks.exe)
+   (run diff -u Heldtasks.native.status Heldtasks.compacting.3.status)
+   (run diff -u Heldtasks.native.stdout Heldtasks.compacting.3.stdout)
+   (run diff -u Heldtasks.native.stderr Heldtasks.compacting.3.stderr)))))
+
+; Heldtasks: the stress runs with the setting domain_stacks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (deps Heldtasks.exe stderr.rules (sandbox always) Heldtasks.native.status
+  Heldtasks.native.stdout Heldtasks.native.stderr Heldtasks.status)
+ (locks test_program)
+ (action
+  (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Heldtasks -o Heldtasks.domain_stacks.1
+  ./Heldtasks.exe)
+   (run diff -u Heldtasks.native.status Heldtasks.domain_stacks.1.status)
+   (run diff -u Heldtasks.native.stdout Heldtasks.domain_stacks.1.stdout)
+   (run diff -u Heldtasks.native.stderr Heldtasks.domain_stacks.1.stderr)
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Heldtasks -o Heldtasks.domain_stacks.2
+  ./Heldtasks.exe)
+   (run diff -u Heldtasks.native.status Heldtasks.domain_stacks.2.status)
+   (run diff -u Heldtasks.native.stdout Heldtasks.domain_stacks.2.stdout)
+   (run diff -u Heldtasks.native.stderr Heldtasks.domain_stacks.2.stderr)
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Heldtasks -o Heldtasks.domain_stacks.3
+  ./Heldtasks.exe)
+   (run diff -u Heldtasks.native.status Heldtasks.domain_stacks.3.status)
+   (run diff -u Heldtasks.native.stdout Heldtasks.domain_stacks.3.stdout)
+   (run diff -u Heldtasks.native.stderr Heldtasks.domain_stacks.3.stderr)))))
+
 ; Heldwait: the stress runs with the setting small_minor_heap
 
 (rule
@@ -16391,6 +18042,183 @@
    (run diff -u Ptrequality.native.stdout Ptrequality.domain_stacks.3.stdout)
    (run diff -u Ptrequality.native.stderr Ptrequality.domain_stacks.3.stderr)))))
 
+; Refdrop: the stress runs with the setting small_minor_heap
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (deps Refdrop.exe stderr.rules (sandbox always) Refdrop.native.status
+  Refdrop.native.stdout Refdrop.native.stderr Refdrop.status)
+ (locks test_program)
+ (action
+  (setenv OCAMLRUNPARAM s=512
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Refdrop -o Refdrop.small_minor_heap.1
+  ./Refdrop.exe)
+   (run diff -u Refdrop.native.status Refdrop.small_minor_heap.1.status)
+   (run diff -u Refdrop.native.stdout Refdrop.small_minor_heap.1.stdout)
+   (run diff -u Refdrop.native.stderr Refdrop.small_minor_heap.1.stderr)
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Refdrop -o Refdrop.small_minor_heap.2
+  ./Refdrop.exe)
+   (run diff -u Refdrop.native.status Refdrop.small_minor_heap.2.status)
+   (run diff -u Refdrop.native.stdout Refdrop.small_minor_heap.2.stdout)
+   (run diff -u Refdrop.native.stderr Refdrop.small_minor_heap.2.stderr)
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Refdrop -o Refdrop.small_minor_heap.3
+  ./Refdrop.exe)
+   (run diff -u Refdrop.native.status Refdrop.small_minor_heap.3.status)
+   (run diff -u Refdrop.native.stdout Refdrop.small_minor_heap.3.stdout)
+   (run diff -u Refdrop.native.stderr Refdrop.small_minor_heap.3.stderr)))))
+
+; Refdrop: the stress runs with the setting compacting
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (deps Refdrop.exe stderr.rules (sandbox always) Refdrop.native.status
+  Refdrop.native.stdout Refdrop.native.stderr Refdrop.status)
+ (locks test_program)
+ (action
+  (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Refdrop -o Refdrop.compacting.1 ./Refdrop.exe)
+   (run diff -u Refdrop.native.status Refdrop.compacting.1.status)
+   (run diff -u Refdrop.native.stdout Refdrop.compacting.1.stdout)
+   (run diff -u Refdrop.native.stderr Refdrop.compacting.1.stderr)
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Refdrop -o Refdrop.compacting.2 ./Refdrop.exe)
+   (run diff -u Refdrop.native.status Refdrop.compacting.2.status)
+   (run diff -u Refdrop.native.stdout Refdrop.compacting.2.stdout)
+   (run diff -u Refdrop.native.stderr Refdrop.compacting.2.stderr)
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Refdrop -o Refdrop.compacting.3 ./Refdrop.exe)
+   (run diff -u Refdrop.native.status Refdrop.compacting.3.status)
+   (run diff -u Refdrop.native.stdout Refdrop.compacting.3.stdout)
+   (run diff -u Refdrop.native.stderr Refdrop.compacting.3.stderr)))))
+
+; Refdrop: the stress runs with the setting domain_stacks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (deps Refdrop.exe stderr.rules (sandbox always) Refdrop.native.status
+  Refdrop.native.stdout Refdrop.native.stderr Refdrop.status)
+ (locks test_program)
+ (action
+  (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Refdrop -o Refdrop.domain_stacks.1
+  ./Refdrop.exe)
+   (run diff -u Refdrop.native.status Refdrop.domain_stacks.1.status)
+   (run diff -u Refdrop.native.stdout Refdrop.domain_stacks.1.stdout)
+   (run diff -u Refdrop.native.stderr Refdrop.domain_stacks.1.stderr)
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Refdrop -o Refdrop.domain_stacks.2
+  ./Refdrop.exe)
+   (run diff -u Refdrop.native.status Refdrop.domain_stacks.2.status)
+   (run diff -u Refdrop.native.stdout Refdrop.domain_stacks.2.stdout)
+   (run diff -u Refdrop.native.stderr Refdrop.domain_stacks.2.stderr)
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Refdrop -o Refdrop.domain_stacks.3
+  ./Refdrop.exe)
+   (run diff -u Refdrop.native.status Refdrop.domain_stacks.3.status)
+   (run diff -u Refdrop.native.stdout Refdrop.domain_stacks.3.stdout)
+   (run diff -u Refdrop.native.stderr Refdrop.domain_stacks.3.stderr)))))
+
+; Refhandoff: the stress runs with the setting small_minor_heap
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (deps Refhandoff.exe stderr.rules (sandbox always) Refhandoff.native.status
+  Refhandoff.native.stdout Refhandoff.native.stderr Refhandoff.status)
+ (locks test_program)
+ (action
+  (setenv OCAMLRUNPARAM s=512
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Refhandoff -o Refhandoff.small_minor_heap.1
+  ./Refhandoff.exe)
+   (run diff -u Refhandoff.native.status Refhandoff.small_minor_heap.1.status)
+   (run diff -u Refhandoff.native.stdout Refhandoff.small_minor_heap.1.stdout)
+   (run diff -u Refhandoff.native.stderr Refhandoff.small_minor_heap.1.stderr)
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Refhandoff -o Refhandoff.small_minor_heap.2
+  ./Refhandoff.exe)
+   (run diff -u Refhandoff.native.status Refhandoff.small_minor_heap.2.status)
+   (run diff -u Refhandoff.native.stdout Refhandoff.small_minor_heap.2.stdout)
+   (run diff -u Refhandoff.native.stderr Refhandoff.small_minor_heap.2.stderr)
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Refhandoff -o Refhandoff.small_minor_heap.3
+  ./Refhandoff.exe)
+   (run diff -u Refhandoff.native.status Refhandoff.small_minor_heap.3.status)
+   (run diff -u Refhandoff.native.stdout Refhandoff.small_minor_heap.3.stdout)
+   (run diff -u Refhandoff.native.stderr Refhandoff.small_minor_heap.3.stderr)))))
+
+; Refhandoff: the stress runs with the setting compacting
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (deps Refhandoff.exe stderr.rules (sandbox always) Refhandoff.native.status
+  Refhandoff.native.stdout Refhandoff.native.stderr Refhandoff.status)
+ (locks test_program)
+ (action
+  (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Refhandoff -o Refhandoff.compacting.1
+  ./Refhandoff.exe)
+   (run diff -u Refhandoff.native.status Refhandoff.compacting.1.status)
+   (run diff -u Refhandoff.native.stdout Refhandoff.compacting.1.stdout)
+   (run diff -u Refhandoff.native.stderr Refhandoff.compacting.1.stderr)
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Refhandoff -o Refhandoff.compacting.2
+  ./Refhandoff.exe)
+   (run diff -u Refhandoff.native.status Refhandoff.compacting.2.status)
+   (run diff -u Refhandoff.native.stdout Refhandoff.compacting.2.stdout)
+   (run diff -u Refhandoff.native.stderr Refhandoff.compacting.2.stderr)
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Refhandoff -o Refhandoff.compacting.3
+  ./Refhandoff.exe)
+   (run diff -u Refhandoff.native.status Refhandoff.compacting.3.status)
+   (run diff -u Refhandoff.native.stdout Refhandoff.compacting.3.stdout)
+   (run diff -u Refhandoff.native.stderr Refhandoff.compacting.3.stderr)))))
+
+; Refhandoff: the stress runs with the setting domain_stacks
+
+(rule
+ (enabled_if (= %{context_name} main))
+ (alias runtest-lean)
+ (deps Refhandoff.exe stderr.rules (sandbox always) Refhandoff.native.status
+  Refhandoff.native.stdout Refhandoff.native.stderr Refhandoff.status)
+ (locks test_program)
+ (action
+  (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
+  (progn
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Refhandoff -o Refhandoff.domain_stacks.1
+  ./Refhandoff.exe)
+   (run diff -u Refhandoff.native.status Refhandoff.domain_stacks.1.status)
+   (run diff -u Refhandoff.native.stdout Refhandoff.domain_stacks.1.stdout)
+   (run diff -u Refhandoff.native.stderr Refhandoff.domain_stacks.1.stderr)
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Refhandoff -o Refhandoff.domain_stacks.2
+  ./Refhandoff.exe)
+   (run diff -u Refhandoff.native.status Refhandoff.domain_stacks.2.status)
+   (run diff -u Refhandoff.native.stdout Refhandoff.domain_stacks.2.stdout)
+   (run diff -u Refhandoff.native.stderr Refhandoff.domain_stacks.2.stderr)
+   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
+  -normalise stderr.rules -name Refhandoff -o Refhandoff.domain_stacks.3
+  ./Refhandoff.exe)
+   (run diff -u Refhandoff.native.status Refhandoff.domain_stacks.3.status)
+   (run diff -u Refhandoff.native.stdout Refhandoff.domain_stacks.3.stdout)
+   (run diff -u Refhandoff.native.stderr Refhandoff.domain_stacks.3.stderr)))))
+
 ; Refpoll: the stress runs with the setting small_minor_heap
 
 (rule
@@ -16952,7 +18780,7 @@
  (enabled_if (= %{context_name} main))
  (alias runtest-lean)
  (deps Sharecommon.exe stderr.rules (sandbox always) Sharecommon.native.status
-  Sharecommon.native.stdout Sharecommon.native.stderr Sharecommon.status)
+  Sharecommon.stdout.expected Sharecommon.native.stderr Sharecommon.status)
  (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512
@@ -16961,19 +18789,22 @@
   -normalise stderr.rules -name Sharecommon -o Sharecommon.small_minor_heap.1
   ./Sharecommon.exe)
    (run diff -u Sharecommon.native.status Sharecommon.small_minor_heap.1.status)
-   (run diff -u Sharecommon.native.stdout Sharecommon.small_minor_heap.1.stdout)
+   (run diff -u Sharecommon.stdout.expected
+  Sharecommon.small_minor_heap.1.stdout)
    (run diff -u Sharecommon.native.stderr Sharecommon.small_minor_heap.1.stderr)
    (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecommon -o Sharecommon.small_minor_heap.2
   ./Sharecommon.exe)
    (run diff -u Sharecommon.native.status Sharecommon.small_minor_heap.2.status)
-   (run diff -u Sharecommon.native.stdout Sharecommon.small_minor_heap.2.stdout)
+   (run diff -u Sharecommon.stdout.expected
+  Sharecommon.small_minor_heap.2.stdout)
    (run diff -u Sharecommon.native.stderr Sharecommon.small_minor_heap.2.stderr)
    (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecommon -o Sharecommon.small_minor_heap.3
   ./Sharecommon.exe)
    (run diff -u Sharecommon.native.status Sharecommon.small_minor_heap.3.status)
-   (run diff -u Sharecommon.native.stdout Sharecommon.small_minor_heap.3.stdout)
+   (run diff -u Sharecommon.stdout.expected
+  Sharecommon.small_minor_heap.3.stdout)
    (run diff -u Sharecommon.native.stderr Sharecommon.small_minor_heap.3.stderr)))))
 
 ; Sharecommon: the stress runs with the setting compacting
@@ -16982,7 +18813,7 @@
  (enabled_if (= %{context_name} main))
  (alias runtest-lean)
  (deps Sharecommon.exe stderr.rules (sandbox always) Sharecommon.native.status
-  Sharecommon.native.stdout Sharecommon.native.stderr Sharecommon.status)
+  Sharecommon.stdout.expected Sharecommon.native.stderr Sharecommon.status)
  (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
@@ -16991,19 +18822,19 @@
   -normalise stderr.rules -name Sharecommon -o Sharecommon.compacting.1
   ./Sharecommon.exe)
    (run diff -u Sharecommon.native.status Sharecommon.compacting.1.status)
-   (run diff -u Sharecommon.native.stdout Sharecommon.compacting.1.stdout)
+   (run diff -u Sharecommon.stdout.expected Sharecommon.compacting.1.stdout)
    (run diff -u Sharecommon.native.stderr Sharecommon.compacting.1.stderr)
    (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecommon -o Sharecommon.compacting.2
   ./Sharecommon.exe)
    (run diff -u Sharecommon.native.status Sharecommon.compacting.2.status)
-   (run diff -u Sharecommon.native.stdout Sharecommon.compacting.2.stdout)
+   (run diff -u Sharecommon.stdout.expected Sharecommon.compacting.2.stdout)
    (run diff -u Sharecommon.native.stderr Sharecommon.compacting.2.stderr)
    (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecommon -o Sharecommon.compacting.3
   ./Sharecommon.exe)
    (run diff -u Sharecommon.native.status Sharecommon.compacting.3.status)
-   (run diff -u Sharecommon.native.stdout Sharecommon.compacting.3.stdout)
+   (run diff -u Sharecommon.stdout.expected Sharecommon.compacting.3.stdout)
    (run diff -u Sharecommon.native.stderr Sharecommon.compacting.3.stderr)))))
 
 ; Sharecommon: the stress runs with the setting domain_stacks
@@ -17012,7 +18843,7 @@
  (enabled_if (= %{context_name} main))
  (alias runtest-lean)
  (deps Sharecommon.exe stderr.rules (sandbox always) Sharecommon.native.status
-  Sharecommon.native.stdout Sharecommon.native.stderr Sharecommon.status)
+  Sharecommon.stdout.expected Sharecommon.native.stderr Sharecommon.status)
  (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
@@ -17021,19 +18852,19 @@
   -normalise stderr.rules -name Sharecommon -o Sharecommon.domain_stacks.1
   ./Sharecommon.exe)
    (run diff -u Sharecommon.native.status Sharecommon.domain_stacks.1.status)
-   (run diff -u Sharecommon.native.stdout Sharecommon.domain_stacks.1.stdout)
+   (run diff -u Sharecommon.stdout.expected Sharecommon.domain_stacks.1.stdout)
    (run diff -u Sharecommon.native.stderr Sharecommon.domain_stacks.1.stderr)
    (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecommon -o Sharecommon.domain_stacks.2
   ./Sharecommon.exe)
    (run diff -u Sharecommon.native.status Sharecommon.domain_stacks.2.status)
-   (run diff -u Sharecommon.native.stdout Sharecommon.domain_stacks.2.stdout)
+   (run diff -u Sharecommon.stdout.expected Sharecommon.domain_stacks.2.stdout)
    (run diff -u Sharecommon.native.stderr Sharecommon.domain_stacks.2.stderr)
    (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharecommon -o Sharecommon.domain_stacks.3
   ./Sharecommon.exe)
    (run diff -u Sharecommon.native.status Sharecommon.domain_stacks.3.status)
-   (run diff -u Sharecommon.native.stdout Sharecommon.domain_stacks.3.stdout)
+   (run diff -u Sharecommon.stdout.expected Sharecommon.domain_stacks.3.stdout)
    (run diff -u Sharecommon.native.stderr Sharecommon.domain_stacks.3.stderr)))))
 
 ; Sharecost: the stress runs with the setting small_minor_heap
@@ -17354,7 +19185,7 @@
  (enabled_if (= %{context_name} main))
  (alias runtest-lean)
  (deps Sharedstate.exe stderr.rules (sandbox always) Sharedstate.native.status
-  Sharedstate.native.stdout Sharedstate.native.stderr Sharedstate.status)
+  Sharedstate.stdout.expected Sharedstate.native.stderr Sharedstate.status)
  (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512
@@ -17363,19 +19194,22 @@
   -normalise stderr.rules -name Sharedstate -o Sharedstate.small_minor_heap.1
   ./Sharedstate.exe)
    (run diff -u Sharedstate.native.status Sharedstate.small_minor_heap.1.status)
-   (run diff -u Sharedstate.native.stdout Sharedstate.small_minor_heap.1.stdout)
+   (run diff -u Sharedstate.stdout.expected
+  Sharedstate.small_minor_heap.1.stdout)
    (run diff -u Sharedstate.native.stderr Sharedstate.small_minor_heap.1.stderr)
    (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedstate -o Sharedstate.small_minor_heap.2
   ./Sharedstate.exe)
    (run diff -u Sharedstate.native.status Sharedstate.small_minor_heap.2.status)
-   (run diff -u Sharedstate.native.stdout Sharedstate.small_minor_heap.2.stdout)
+   (run diff -u Sharedstate.stdout.expected
+  Sharedstate.small_minor_heap.2.stdout)
    (run diff -u Sharedstate.native.stderr Sharedstate.small_minor_heap.2.stderr)
    (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedstate -o Sharedstate.small_minor_heap.3
   ./Sharedstate.exe)
    (run diff -u Sharedstate.native.status Sharedstate.small_minor_heap.3.status)
-   (run diff -u Sharedstate.native.stdout Sharedstate.small_minor_heap.3.stdout)
+   (run diff -u Sharedstate.stdout.expected
+  Sharedstate.small_minor_heap.3.stdout)
    (run diff -u Sharedstate.native.stderr Sharedstate.small_minor_heap.3.stderr)))))
 
 ; Sharedstate: the stress runs with the setting compacting
@@ -17384,7 +19218,7 @@
  (enabled_if (= %{context_name} main))
  (alias runtest-lean)
  (deps Sharedstate.exe stderr.rules (sandbox always) Sharedstate.native.status
-  Sharedstate.native.stdout Sharedstate.native.stderr Sharedstate.status)
+  Sharedstate.stdout.expected Sharedstate.native.stderr Sharedstate.status)
  (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
@@ -17393,19 +19227,19 @@
   -normalise stderr.rules -name Sharedstate -o Sharedstate.compacting.1
   ./Sharedstate.exe)
    (run diff -u Sharedstate.native.status Sharedstate.compacting.1.status)
-   (run diff -u Sharedstate.native.stdout Sharedstate.compacting.1.stdout)
+   (run diff -u Sharedstate.stdout.expected Sharedstate.compacting.1.stdout)
    (run diff -u Sharedstate.native.stderr Sharedstate.compacting.1.stderr)
    (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedstate -o Sharedstate.compacting.2
   ./Sharedstate.exe)
    (run diff -u Sharedstate.native.status Sharedstate.compacting.2.status)
-   (run diff -u Sharedstate.native.stdout Sharedstate.compacting.2.stdout)
+   (run diff -u Sharedstate.stdout.expected Sharedstate.compacting.2.stdout)
    (run diff -u Sharedstate.native.stderr Sharedstate.compacting.2.stderr)
    (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedstate -o Sharedstate.compacting.3
   ./Sharedstate.exe)
    (run diff -u Sharedstate.native.status Sharedstate.compacting.3.status)
-   (run diff -u Sharedstate.native.stdout Sharedstate.compacting.3.stdout)
+   (run diff -u Sharedstate.stdout.expected Sharedstate.compacting.3.stdout)
    (run diff -u Sharedstate.native.stderr Sharedstate.compacting.3.stderr)))))
 
 ; Sharedstate: the stress runs with the setting domain_stacks
@@ -17414,7 +19248,7 @@
  (enabled_if (= %{context_name} main))
  (alias runtest-lean)
  (deps Sharedstate.exe stderr.rules (sandbox always) Sharedstate.native.status
-  Sharedstate.native.stdout Sharedstate.native.stderr Sharedstate.status)
+  Sharedstate.stdout.expected Sharedstate.native.stderr Sharedstate.status)
  (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
@@ -17423,19 +19257,19 @@
   -normalise stderr.rules -name Sharedstate -o Sharedstate.domain_stacks.1
   ./Sharedstate.exe)
    (run diff -u Sharedstate.native.status Sharedstate.domain_stacks.1.status)
-   (run diff -u Sharedstate.native.stdout Sharedstate.domain_stacks.1.stdout)
+   (run diff -u Sharedstate.stdout.expected Sharedstate.domain_stacks.1.stdout)
    (run diff -u Sharedstate.native.stderr Sharedstate.domain_stacks.1.stderr)
    (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedstate -o Sharedstate.domain_stacks.2
   ./Sharedstate.exe)
    (run diff -u Sharedstate.native.status Sharedstate.domain_stacks.2.status)
-   (run diff -u Sharedstate.native.stdout Sharedstate.domain_stacks.2.stdout)
+   (run diff -u Sharedstate.stdout.expected Sharedstate.domain_stacks.2.stdout)
    (run diff -u Sharedstate.native.stderr Sharedstate.domain_stacks.2.stderr)
    (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_STRESS_TIMEOUT=1200}
   -normalise stderr.rules -name Sharedstate -o Sharedstate.domain_stacks.3
   ./Sharedstate.exe)
    (run diff -u Sharedstate.native.status Sharedstate.domain_stacks.3.status)
-   (run diff -u Sharedstate.native.stdout Sharedstate.domain_stacks.3.stdout)
+   (run diff -u Sharedstate.stdout.expected Sharedstate.domain_stacks.3.stdout)
    (run diff -u Sharedstate.native.stderr Sharedstate.domain_stacks.3.stderr)))))
 
 ; Sleepsender: the stress runs with the setting small_minor_heap

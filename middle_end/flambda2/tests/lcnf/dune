@@ -1,7 +1,7 @@
 ; The tests of the Lean backend: Lean code compiled by OxCaml, compared with
 ; the same code compiled by Lean's native backend. They run under the alias
 ; runtest-lean, in the main context, and need the Lean toolchain named in
-; lean/tools/lean-toolchain: LEAN is its lean executable (by default lean) and
+; lean/VERSION: LEAN is its lean executable (by default lean) and
 ; LEANC its leanc (by default leanc).
 
 ; Every command that compiles or links Lean code runs the compiler through
