@@ -3772,6 +3772,50 @@ let array_element_contains_value = array_element_exists_value (fun _ -> true)
 let array_element_must_be_scanned =
   array_element_exists_value (fun vk -> not (value_kind_is_gc_ignorable vk))
 
+type array_element_error =
+  | Void_in_array
+  | Vector_in_product_array
+  | Mixed_product of Jkind_types.Sort.base
+
+let check_array_element_layout layout =
+  match layout with
+  (* Only the whole element can represent a split wide vector. *)
+  | Punboxed_product
+      ([| Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128 |]
+      | [| Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128;
+           Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128 |]) ->
+    Ok ()
+  | Punboxed_product layouts ->
+    let scanned = array_element_must_be_scanned layout in
+    let non_scannable sort =
+      if scanned then Some (Mixed_product sort) else None
+    in
+    let rec error = function
+      | Pvalue _ -> None
+      | Punboxed_product layouts -> Iarray.find_map error layouts
+      | Punboxed_vector _ | Punboxed_mask -> Some Vector_in_product_array
+      | Punboxed_float Unboxed_float64 -> non_scannable Float64
+      | Punboxed_float Unboxed_float32 -> non_scannable Float32
+      | Punboxed_or_untagged_integer Untagged_int8 -> non_scannable Bits8
+      | Punboxed_or_untagged_integer Untagged_int16 -> non_scannable Bits16
+      | Punboxed_or_untagged_integer Unboxed_int32 -> non_scannable Bits32
+      | Punboxed_or_untagged_integer Unboxed_int64 -> non_scannable Bits64
+      | Punboxed_or_untagged_integer Unboxed_nativeint -> non_scannable Word
+      | Punboxed_or_untagged_integer Untagged_int ->
+        non_scannable Untagged_immediate
+      | Pvoid -> Some Void_in_array
+      | Psplicevar id -> fatal_error_unevaluated_splice_var id
+      | Ptop | Pbottom -> Misc.fatal_error "Invalid product layout"
+    in
+    begin match Iarray.find_map error layouts with
+    | None -> Ok ()
+    | Some err -> Error err
+    end
+  | Pvoid -> Error Void_in_array
+  | Pvalue _ | Psplicevar _ | Punboxed_float _ | Punboxed_or_untagged_integer _
+  | Punboxed_vector _ | Punboxed_mask -> Ok ()
+  | Ptop | Pbottom -> Misc.fatal_error "Invalid array layout"
+
 let may_allocate_in_region lam =
   (* loop_region raises, if the lambda might allocate in parent region *)
   let rec loop_region lam =

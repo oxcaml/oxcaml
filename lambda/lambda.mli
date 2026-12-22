@@ -718,6 +718,8 @@ val must_be_value : layout -> value_kind
 
 val generic_value : value_kind
 
+val layout_of_const_sort : Jkind.Sort.Const.t -> layout
+
 (* This is the layout of ocaml values used as arguments to or returned from
    primitives for this [extern_repr].  So the legacy [Unboxed_float] - which is
    a float that is unboxed before being passed to a C function - is mapped to
@@ -1538,6 +1540,14 @@ val try_to_find_location : lambda -> scoped_location
 val try_to_find_debuginfo : lambda -> Debuginfo.t
 
 val primitive_can_raise : primitive -> bool
+
+type array_element_error =
+  | Void_in_array
+  | Vector_in_product_array
+  | Mixed_product of Jkind_types.Sort.base
+
+(** Check that the element can be stored in an array. *)
+val check_array_element_layout : layout -> (unit, array_element_error) result
 
 val array_element_must_be_scanned : layout -> bool
 val array_element_contains_value : layout -> bool

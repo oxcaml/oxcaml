@@ -780,17 +780,14 @@ let expect_not_missing ~loc ~reason (a : 'a Or_missing.t) : 'a =
       Location.print_loc_in_lowercase loc reason
 
 let array_of_template_layout ~loc elt_layout =
-  let rec check_product ~scanned = function
-    | Pvalue _ -> ()
-    | Punboxed_product layouts -> Iarray.iter (check_product ~scanned) layouts
-    | Punboxed_vector _ | Punboxed_mask ->
-      raise_error ~loc Unsupported_vector_in_product_array
-    | (Punboxed_float _ | Punboxed_or_untagged_integer _) as non_scannable ->
-      if scanned
-      then raise_error ~loc (Mixed_product_array { elt_layout; non_scannable })
-    | Pvoid -> raise_error ~loc Unsupported_void_in_array
-    | Ptop | Pbottom | Psplicevar _ -> Misc.fatal_error "Invalid product layout"
-  in
+  (match check_array_element_layout elt_layout with
+  | Ok () -> ()
+  | Error Void_in_array -> raise_error ~loc Unsupported_void_in_array
+  | Error Vector_in_product_array ->
+    raise_error ~loc Unsupported_vector_in_product_array
+  | Error (Mixed_product sort) ->
+    let non_scannable = layout_of_const_sort (Jkind.Sort.Const.base sort) in
+    raise_error ~loc (Mixed_product_array { elt_layout; non_scannable }));
   match elt_layout with
   | Pvalue _ ->
     (* The layout arguments lambda uses to instantiate kind templates come from
@@ -802,24 +799,10 @@ let array_of_template_layout ~loc elt_layout =
      *)
     generic_array
   | Punboxed_float _ | Punboxed_or_untagged_integer _ | Punboxed_vector _
-  | Punboxed_mask ->
+  | Punboxed_mask | Punboxed_product _ ->
     Array_elt_layout elt_layout
-  | Punboxed_product
-      ( [| Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128 |]
-      | [| Punboxed_vector Unboxed_vec128;
-           Punboxed_vector Unboxed_vec128;
-           Punboxed_vector Unboxed_vec128;
-           Punboxed_vector Unboxed_vec128
-        |] ) ->
-    (* Split 256- and 512-bit vectors are only permitted at the root of the
-       element layout. *)
-    Array_elt_layout elt_layout
-  | Punboxed_product _ ->
-    let scanned = array_element_must_be_scanned elt_layout in
-    check_product ~scanned elt_layout;
-    Array_elt_layout elt_layout
-  | Pvoid -> raise_error ~loc Unsupported_void_in_array
-  | Ptop | Pbottom | Psplicevar _ -> Misc.fatal_error "Invalid array layout"
+  | Pvoid | Ptop | Pbottom | Psplicevar _ ->
+    Misc.fatal_error "Invalid array layout"
 
 let rec eval_structured_const env old_const =
   match old_const with
