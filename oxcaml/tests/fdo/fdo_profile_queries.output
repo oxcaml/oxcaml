@@ -1,0 +1,12 @@
+entry of g: 1000 in 1000..1000
+branch of g: 1000 in 1000..1000
+branch of g inlined at c1: 900 in 900..900
+branch of g inlined at c2: 100 in 100..100
+branch of g inlined at c3: 0 in 0..0
+branch of g inlined at c1 of another body: in 0..1000
+other arm of the branch: 0 in 0..0
+branch of another body of g: in 0..
+branch of g inlined at c2, with lost context: 40 in 30..40
+branch of g, with lost context: 40 in 40..40
+g: same; g edited: changed; h: unknown
+truncated profile: error
