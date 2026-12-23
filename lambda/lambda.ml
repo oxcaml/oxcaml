@@ -941,11 +941,16 @@ let mixed_block_of_block_shape (shape : block_shape) : mixed_block_shape option
 let is_uniform_block_shape (shape : block_shape) : bool =
   Option.is_none (mixed_block_of_block_shape shape)
 
+let rec unboxed_product_elements : layout -> layout iarray option = function
+  | Punboxed_product elements -> Some elements
+  | Paddressable layout -> unboxed_product_elements layout
+  | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
+  | Punboxed_vector _ | Punboxed_mask | Pvoid | Pbottom | Psplicevar _ ->
+    None
+
 let singleton_product_shape_for_bytecode (shape : mixed_block_shape) =
   match shape with
-  | [| (Punboxed_product elements | Paddressable (Punboxed_product elements)) |]
-    ->
-    Some elements
+  | [| layout |] -> unboxed_product_elements layout
   | _ -> None
 
 let rec is_addressable = function
