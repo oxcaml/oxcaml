@@ -88,8 +88,6 @@ module Constant : sig
 
   val char : char -> t
 
-  val untagged_char : int -> t
-
   val string : string -> string option -> t
 
   val float : string -> t

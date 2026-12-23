@@ -31,10 +31,6 @@ module Uid = Shape.Uid
 type constant =
     Const_int of int
   | Const_char of char
-  | Const_untagged_char of Numbers.Int8.t
-    (** [Int8.t] is used instead of [char] since untagged chars have layout
-        [bits8], which are expected to be sign-extended, and [char] is
-        zero-extended. *)
   | Const_string of string * Location.t * string option
   | Const_float of string
   | Const_float32 of string

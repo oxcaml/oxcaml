@@ -160,7 +160,6 @@ and constant = Parsetree.constant =
           Suffixes except ['l'], ['L'] and ['n'] are rejected by the typechecker
       *)
   | Pconst_char of char  (** Character such as ['c']. *)
-  | Pconst_untagged_char of char (** Untagged character such as [#'c']. *)
   | Pconst_string of string * location * string option
       (** Constant string such as ["constant"] or
           [{delim|other constant|delim}].
@@ -1560,8 +1559,6 @@ class virtual map =
             let a = self#string a in
             let b = self#char b in Pconst_unboxed_integer (a, b)
         | Pconst_char a -> let a = self#char a in Pconst_char a
-        | Pconst_untagged_char a ->
-            let a = self#char a in Pconst_untagged_char a
         | Pconst_string (a, b, c) ->
             let a = self#string a in
             let b = self#location b in
@@ -2848,7 +2845,6 @@ class virtual iter =
         | Pconst_integer (a, b) -> (self#string a; self#option self#char b)
         | Pconst_unboxed_integer (a, b) -> (self#string a; self#char b)
         | Pconst_char a -> self#char a
-        | Pconst_untagged_char a -> self#char a
         | Pconst_string (a, b, c) ->
             (self#string a; self#location b; self#option self#string c)
         | Pconst_float (a, b) -> (self#string a; self#option self#char b)
@@ -3772,7 +3768,6 @@ class virtual ['acc] fold =
         | Pconst_unboxed_integer (a, b) ->
             let acc = self#string a acc in let acc = self#char b acc in acc
         | Pconst_char a -> self#char a acc
-        | Pconst_untagged_char a -> self#char a acc
         | Pconst_string (a, b, c) ->
             let acc = self#string a acc in
             let acc = self#location b acc in
@@ -4955,8 +4950,6 @@ class virtual ['acc] fold_map =
             ((Pconst_unboxed_integer (a, b)), acc)
         | Pconst_char a ->
             let (a, acc) = self#char a acc in ((Pconst_char a), acc)
-        | Pconst_untagged_char a ->
-            let (a, acc) = self#char a acc in ((Pconst_untagged_char a), acc)
         | Pconst_string (a, b, c) ->
             let (a, acc) = self#string a acc in
             let (b, acc) = self#location b acc in
@@ -6570,8 +6563,6 @@ class virtual ['ctx] map_with_context =
             let a = self#string ctx a in
             let b = self#char ctx b in Pconst_unboxed_integer (a, b)
         | Pconst_char a -> let a = self#char ctx a in Pconst_char a
-        | Pconst_untagged_char a ->
-            let a = self#char ctx a in Pconst_untagged_char a
         | Pconst_string (a, b, c) ->
             let a = self#string ctx a in
             let b = self#location ctx b in
@@ -8011,8 +8002,6 @@ class virtual ['res] lift =
             self#constr "Pconst_unboxed_integer" [a; b]
         | Pconst_char a ->
             let a = self#char a in self#constr "Pconst_char" [a]
-        | Pconst_untagged_char a ->
-            let a = self#char a in self#constr "Pconst_untagged_char" [a]
         | Pconst_string (a, b, c) ->
             let a = self#string a in
             let b = self#location b in
@@ -9648,10 +9637,6 @@ class virtual ['ctx,'res] lift_map_with_context =
             let a = self#char ctx a in
             ((Pconst_char (Stdlib.fst a)),
               (self#constr ctx "Pconst_char" [Stdlib.snd a]))
-        | Pconst_untagged_char a ->
-            let a = self#char ctx a in
-            ((Pconst_untagged_char (Stdlib.fst a)),
-              (self#constr ctx "Pconst_untagged_char" [Stdlib.snd a]))
         | Pconst_string (a, b, c) ->
             let a = self#string ctx a in
             let b = self#location ctx b in
