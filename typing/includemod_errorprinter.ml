@@ -396,8 +396,9 @@ let maybe_print_mode_r ~is_modal mode =
       let mode = mode |> zap_axis_to_ceil ax in
       print_out_mode ax mode
 
-let print_modes ?in_structure ax (modes : Includemod.modes) =
-  let (P ax) : Mode.With_regionality.Axis.packed = ax in
+let zap_modes
+  : type a. a Mode.With_regionality.Axis.t -> Includemod.modes -> a * a
+  = fun ax modes ->
   let mode1, mode2 =
     match modes with
     | All -> assert false
@@ -405,15 +406,12 @@ let print_modes ?in_structure ax (modes : Includemod.modes) =
         Mode.With_regionality.disallow_right mode1,
         Mode.With_regionality.disallow_left mode2
   in
-  let mode1 =
-    mode1
-    (* error printing, so mutation doesn't need to be backtracked *)
-    |> zap_axis_to_floor ax
-  in
-  let mode2 =
-    mode2
-    |> zap_axis_to_ceil ax
-  in
+  (* error printing, so mutation doesn't need to be backtracked *)
+  zap_axis_to_floor ax mode1, zap_axis_to_ceil ax mode2
+
+let print_modes ?in_structure ax (modes : Includemod.modes) =
+  let (P ax) : Mode.With_regionality.Axis.packed = ax in
+  let mode1, mode2 = zap_modes ax modes in
   print_out_mode ?in_structure ax mode1, print_out_mode ?in_structure ax mode2
 
 let maybe_print_modes ?in_structure ~is_modal (modes : Includemod.modes) =
@@ -1151,9 +1149,22 @@ let rec module_type ?subject ~expansion_token ~eqmode ~env ~before ~ctx
       module_type_symptom ~eqmode ~expansion_token ~env ~before ~ctx
         diff.symptom
   | (Signature _ | Functor (Result _)) when expansion_token ->
+      let modes_differ =
+        (not eqmode)
+        &&
+        match Is_modal.module_type_symptom diff.symptom with
+        | None -> false
+        | Some (P ax) ->
+            let mode1, mode2 = zap_modes ax diff.modes in
+            not (Mode.With_regionality.Const.equal_axis ax mode1 mode2)
+      in
       let before =
         match is_named_modtype diff.got, is_named_modtype diff.expected,
               diff.symptom with
+        | false, false, _ when modes_differ ->
+            dwith_context ctx
+              (condensed_module_types ~subject ~eqmode ~env:env.i_env diff)
+            :: before
         | false, false, Signature _ -> before
         | false, false, _ ->
             let inner = inner () in

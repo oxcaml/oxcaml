@@ -1384,6 +1384,10 @@ Lines 3-5, characters 17-3:
 4 |   let (f @ nonportable) = M1.f
 5 | end
 Error: Signature mismatch:
+       Modules do not match:
+         this module @ nonportable
+       is not included in
+         the expected module type @ portable
        Values do not match:
          val f : 'a -> 'a (* in a structure at nonportable *)
        is not included in
@@ -1425,6 +1429,10 @@ Line 2, characters 12-13:
 2 | module N = (M : sig class foo : object end end @ portable)
                 ^
 Error: Signature mismatch:
+       Modules do not match:
+         M @ nonportable
+       is not included in
+         the expected module type @ portable
        Class declarations foo do not match:
        First is "nonportable"
          because it contains the class "foo" defined as the class at line 1, characters 32-54

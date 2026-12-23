@@ -767,6 +767,10 @@ Line 6, characters 6-7:
 6 | end = M
           ^
 Error: Signature mismatch:
+       Modules do not match:
+         this module @ static
+       is not included in
+         the expected module type @ dynamic
        Values do not match:
          val poly_ id : 'a -> 'a @@ dynamic (* in a structure at static *)
        is not included in

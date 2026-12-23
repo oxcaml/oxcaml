@@ -807,6 +807,9 @@ module type S = sig
 
       (** Prints a constant on any axis. *)
       val print_axis : 'a Axis.t -> Fmt.formatter -> 'a -> unit
+
+      (** Whether two constants on the same axis are equal. *)
+      val equal_axis : 'a Axis.t -> 'a -> 'a -> bool
     end
 
     (** Existentially holds a mode together with its axis. *)

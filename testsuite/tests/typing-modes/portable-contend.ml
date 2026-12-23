@@ -316,6 +316,10 @@ Lines 3-6, characters 6-3:
 5 |   let bar () = let _ = r.a in ()
 6 | end
 Error: Signature mismatch:
+       Modules do not match:
+         this module @ shareable
+       is not included in
+         the expected module type @ nonportable
        Values do not match:
          val bar : unit -> unit (* in a structure at shareable *)
        is not included in
@@ -342,6 +346,10 @@ Lines 3-6, characters 6-3:
 5 |   let bar () = r.a <- best_bytes ()
 6 | end
 Error: Signature mismatch:
+       Modules do not match:
+         this module @ corruptible
+       is not included in
+         the expected module type @ nonportable
        Values do not match:
          val bar : unit -> unit (* in a structure at corruptible *)
        is not included in

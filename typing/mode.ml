@@ -7575,6 +7575,12 @@ module Mode_with (Areality : Areality) = struct
       | Comonadic ax -> Comonadic.Const.Per_axis.le ax m1 m2
       | Monadic ax -> Monadic.Const.Per_axis.le ax m1 m2
 
+    let equal_axis : type a. a Axis.t -> a -> a -> bool =
+     fun ax m1 m2 ->
+      match ax with
+      | Comonadic ax -> Comonadic.Const.Per_axis.equal ax m1 m2
+      | Monadic ax -> Monadic.Const.Per_axis.equal ax m1 m2
+
     let min_axis : type a. a Axis.t -> a = function
       | Comonadic ax -> Comonadic.Const.Per_axis.min ax
       | Monadic ax -> Monadic.Const.Per_axis.min ax
