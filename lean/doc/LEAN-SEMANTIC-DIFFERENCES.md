@@ -641,6 +641,11 @@ The result of each of these is undefined, as with
   written later. Lean drops it.
 - **The label of `timeit` and of `allocprof`, and the message of an
   uncaught error,** are written whole. Lean stops at the first NUL byte.
+  `allocprof` prints Lean's advice to build Lean with `RUNTIME_STATS=ON`,
+  which does not apply here: the runtime has no such statistics.
+- **A child that inherits a standard stream in non-blocking mode** gets
+  it in that mode, and a read by a child such as `cat` fails with
+  `EAGAIN`. Lean makes the stream blocking for the child.
 - **C libraries other than glibc.** The runtime follows glibc's streams
   on every system. Lean on macOS is known to differ in three ways. A
   `read` at the end of a file returns nothing until a `rewind`, even if
