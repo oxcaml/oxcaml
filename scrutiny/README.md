@@ -53,9 +53,8 @@ backend/debug/dwarf/call_sites/SCRUTINY
   unaffected. Both `-experimental-universe=<level>` and
   `-experimental-universe <level>` are accepted.
 - Features excluded from universes (see "Review levels and universes") are
-  the exception: a universe neither enables nor disables them, wherever it
-  appears on the command line. Only their own `-experimental-<name>` and
-  `-no-experimental-<name>` flags change their selection.
+  exempt from the above. These features are only toggled via their own
+  `-{,no-}experimental-<name>` flags.
 - The default test suite runs with every experimental flag off, unless
   explicitly overridden.
 - When a feature is promoted (enabled by default), its flag is renamed
@@ -90,12 +89,12 @@ feature under this workflow.
 
 The flag enables that bundle, including its register-allocation parameter
 settings, then selects `-experimental-universe=ai-reviewed`. These remain
-separate operations: selecting a universe affects only registered features,
-and not those excluded from universes.
-In particular, `-experimental-universe=none` after the testing preset disables
-registered features but leaves the older bundle enabled. Individual flags
-retain their normal command-line ordering: a later feature flag overrides the
-preset, and a later preset replaces earlier feature selections.
+separate operations: selecting a universe affects only registered features not
+excluded from universes. In particular, `-experimental-universe=none` after the
+testing preset disables registered features but leaves the older bundle enabled.
+Individual flags retain their normal command-line ordering: a later feature
+flag overrides the preset, and a later preset replaces earlier feature
+selections.
 
 The preset is intended for CI, regression tests and fuzzing, not as an
 optimization level. Registered features need not be optimizations. Tests using
@@ -302,7 +301,8 @@ received. Values:
 
 - `ai:<model>:<effort>`: reviewed by the named model at the given effort;
   the pair must appear in `scrutiny/models`
-- `human`: fully reviewed by a maintainer, to the usual standard
+- `human`: fully reviewed by a maintainer (separate from the author), to the
+  usual standard
 
 At least one `ai:` entry is required; there is no "unreviewed" state, because
 nothing unreviewed is merged.
@@ -343,10 +343,9 @@ It enforces:
 - `scrutiny/models` follows the format above, with valid model and effort
   tokens, no duplicate entries, and no unknown retirement markers or extra
   fields.
-- Every `SCRUTINY` file parses and has exactly one `flag`, one `level` and
-  one `universe` line, with no unknown keys; its `universe` is `included` or
-  `excluded`; no two give the same name; no name is `all`,
-  `universe`, or `optimizations`; neither generated option
+- Every `SCRUTINY` file parses and has exactly one `flag`, one `level`, and
+  one `universe` line, with no unknown keys; no two give the same name;
+  no name is `all`, `universe`, or `optimizations`; neither generated option
   (`-experimental-<name>` or `-no-experimental-<name>`) collides with an
   existing driver option; no `SCRUTINY` lies under another registered
   directory.
