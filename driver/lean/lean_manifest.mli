@@ -45,12 +45,13 @@
     compiled. *)
 type error =
   | Incomplete_module of { file : string; olean : string; missing : string }
-      (** A manifest lists [olean], the [.olean] file of a module, and no
-          manifest lists [missing], a file of the unit of that module. *)
+      (** A manifest or an option [-H-file] lists [olean], the [.olean] file of
+          a module, and neither lists [missing], a file of the unit of that
+          module. *)
   | Unlisted_cmx of { file : string; olean : string; found : string }
-      (** A manifest lists [olean], the [.olean] file of a module, and no
-          manifest lists the [.cmx] file of the unit of that module. OxCaml
-          finds that file in a directory, as [found]. *)
+      (** A manifest or an option [-H-file] lists [olean], the [.olean] file of
+          a module, and neither lists the [.cmx] file of the unit of that
+          module. OxCaml finds that file in a directory, as [found]. *)
   | Link_failed of { file : string; link : string; reason : string }
       (** The symbolic link [link] cannot be created. [reason] is the system's
           description of the error. *)

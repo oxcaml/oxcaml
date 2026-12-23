@@ -39,7 +39,8 @@
 
 (** The errors of the lookups. *)
 type error =
-  | Runtime_not_found  (** [Lean_runtime] is not on the load path. *)
+  | Runtime_not_found
+      (** [Lean_runtime] is not on the visible part of the load path. *)
   | Interface_of_import_not_found of string
       (** The interface of the imported unit of this name is not found. *)
   | Import_is_not_a_unit of string
@@ -56,7 +57,7 @@ val runtime_field : source_file:string -> string -> int option
     the module block of [Lean_runtime], of the value of the given name. That
     function returns [None] if [Lean_runtime] has no such value, or if the value
     is a primitive. The application to [source_file] raises {!Error} if
-    [Lean_runtime] is not on the load path. *)
+    [Lean_runtime] is not on the visible part of the load path. *)
 
 val imported_unit :
   source_file:string ->

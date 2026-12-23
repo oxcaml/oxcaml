@@ -33,9 +33,10 @@
     option that prints it, and the check that the Lean in use is that version.
 *)
 
-(** The Lean in use is not the version that the compiler needs. [executable] is
-    the Lean executable, and [found] is the lines that [lean --version] printed.
-*)
+(** The lines that [lean --version] printed are not the single line that the
+    version of Lean that the compiler needs prints. A second line, or a carriage
+    return at the end of the line, is an error too. [executable] is the Lean
+    executable, and [found] is those lines. *)
 type error = Other_version of { executable : string; found : string list }
 
 exception Error of error
@@ -51,9 +52,11 @@ val option : string * Arg.spec * string
     compiler needs and exits. *)
 
 val check : string list -> unit
-(** [check lines] fails unless [lines], which [lean --version] printed, describe
-    the toolchain that the compiler needs, or a Lean built from the sources of
-    that toolchain. The version numbers must be those of the toolchain. So must
-    the description of the version and the commit, if Lean printed them. A Lean
-    built from source prints the description [pre], and prints a commit only if
-    it was built in a Git repository. *)
+(** [check lines] fails unless [lines], which [lean --version] printed, are one
+    line that describes the toolchain that the compiler needs, or a Lean built
+    from the sources of that toolchain. The version numbers must be those of the
+    toolchain. The description of the version must be that of the toolchain, or
+    [pre], which a Lean built from source prints unless its build sets another.
+    The commit, if Lean printed one, must be that of the toolchain. A Lean built
+    outside a Git repository prints none, and the check then accepts a build of
+    other sources with the same version numbers. *)

@@ -43,14 +43,17 @@ type error =
       unit : string;
       component : string;
     }
-      (** [component] is the first component of [name] that {!check_module_name}
-          does not accept. *)
+      (** [component] is the first component of [name] that is empty, that has a
+          character other than an ASCII letter, a digit, an underscore or an
+          apostrophe, or that comes first in [name] and does not start with a
+          letter. *)
   | Ambiguous_module_name of { file : string; name : string; unit : string }
       (** A component of [name] starts or ends with an underscore, or has two
           consecutive underscores. [unit] could then be the unit of another
           module. *)
   | Reserved_module_root of { file : string; name : string; root : string }
-      (** [name] starts with [root], a component reserved for the modules of the
+      (** The first component of [name] is [root], or [root] with a lower-case
+          first letter. [root] is a component reserved for the modules of the
           Lean toolchain and of the exporter. *)
   | Colon_in_name of { what : string; dir : string }
       (** The directory [dir], described by [what], has a colon in its name. *)
@@ -58,8 +61,10 @@ type error =
       (** The directory [dir] contains both [upper] and [lower], the two names
           that a file of one unit can have. *)
   | Manifest of string
-      (** [-I-manifest] or [-H-manifest] is given to the command that makes a
-          Lean library, which the string describes. *)
+      (** [-I-manifest] or [-H-manifest] is given to a command that exports the
+          modules of a Lean library, which the string describes:
+          [-lean-export-library], or [-lean-make-library] without
+          [-lean-from-export]. *)
 
 exception Error of error
 (** Raised by {!module_components}, {!check_module_name}, {!unit_file},
@@ -228,8 +233,8 @@ val add_runtime_directories : unit -> unit
     is given. *)
 
 val check_no_manifest : string -> unit
-(** Rejects -I-manifest and -H-manifest for the command that makes a Lean
-    library, which the argument describes. The entries of a manifest take
-    precedence over directories in the load path, so an entry could replace a
-    file of a unit of the library while the library is made. A compilation and a
-    link accept manifests (see {!Lean_manifest}). *)
+(** Rejects -I-manifest and -H-manifest for a command that exports the modules
+    of a Lean library, which the argument describes. The entries of a manifest
+    take precedence over directories in the load path, so an entry could replace
+    a file of a unit of the library while the library is made. A compilation and
+    a link accept manifests (see {!Lean_manifest}). *)

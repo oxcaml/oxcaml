@@ -143,7 +143,7 @@ type error =
           library is made. *)
   | Library_without_modules of { option : string; dir : string }
       (** [option], which names the directory [dir] of a new library or export,
-          is given without [-lean-modules]. *)
+          is given and [-lean-modules] names no module. *)
   | Library_not_empty of { option : string; dir : string }
       (** [dir], which [option] names for a new library or export, exists and is
           not an empty directory. *)
@@ -196,7 +196,8 @@ type error =
       (** With [-lean-deps], the [.lean] file is one that the driver compiles as
           OxCaml code: it is given with [-impl] or [-intf], or is an interface
           according to [-intf-suffix]. *)
-  | Missing_file of string  (** With [-lean-deps], the file does not exist. *)
+  | Missing_file of string
+      (** With [-lean-deps], the file does not exist or cannot be reached. *)
   | Incompatible_options of { flag : string; other : string; why : string }
       (** The options [flag] and [other] are both given. [why] is the reason for
           which they cannot be, as the message words it. *)
@@ -215,8 +216,8 @@ type error =
           that does not link a program. *)
 
 exception Error of error
-(** Raised by the functions of this module, except {!compilers} and
-    {!link_inputs}. *)
+(** Raised by the functions of this module, except {!compilers}, {!link_inputs}
+    and {!report_error}. *)
 
 val report_error : Format.formatter -> error -> unit
 (** Prints the message of an error, for the user of the compiler. The driver
@@ -390,7 +391,8 @@ val make_library_from_export : compilers -> exported:string -> string -> unit
 val print_dependencies : Compenv.input_file list -> unit
 (** Prints the Lean modules imported by each of the given files, for
     [-lean-deps]. The function fails if there is no file, or if one of them is
-    not a [.lean] file that the driver compiles as Lean. *)
+    not a [.lean] file that the driver compiles as Lean. The function runs Lean,
+    and does not check its version as a compilation does. *)
 
 val check_flags : inputs:Compenv.input_file list -> unit
 (** Fails if incompatible Lean options are given, if [-lean-make-library] or

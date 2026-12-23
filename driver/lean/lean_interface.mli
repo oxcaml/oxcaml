@@ -53,10 +53,10 @@
     of a type of another unit is computed from the description of that unit, as
     the interface of that unit names it. *)
 
-(** The errors of the descriptions from which an interface is written.
-    [module_name] is the Lean module whose interface is written. [type_name] is
-    a Lean type that the interface names, and [unit] is the unit of that type.
-*)
+(** The errors of the descriptions from which an interface is written. Unless
+    the comment of the constructor says otherwise, [module_name] is the Lean
+    module whose interface is written, [type_name] is a Lean type that the
+    interface names, and [unit] is the unit of that type. *)
 type error =
   | Description_not_found of {
       module_name : string;

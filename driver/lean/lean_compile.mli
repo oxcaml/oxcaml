@@ -42,7 +42,7 @@ type error =
   | Print_types  (** [-i] is given. *)
   | Interface_not_found of string
       (** The compiled interface of the unit, which is the file of this name,
-          does not exist. *)
+          does not exist or cannot be reached. *)
   | Marker_not_found
       (** The interface [Lean_from_lcnf] of the Lean runtime is not on the load
           path. *)
@@ -101,5 +101,8 @@ val implementation :
     [required_units], even if its code does not refer to them. [library_unit] is
     as for {!lcnf_to_cmm}. Raises {!Error}, reported at [source_file], if the
     file cannot be compiled with the options of the command, if the compiled
-    interface of the unit does not exist, or if the Lean runtime is not on the
+    interface of the unit does not exist or cannot be reached, or if the
+    interface [Lean_from_lcnf] of the Lean runtime is not on the load path.
+    Raises {!Lean_lookup.Error} if a lookup of {!Lean_lookup} fails:
+    [Lean_runtime], unlike [Lean_from_lcnf], must be on the visible part of the
     load path. *)

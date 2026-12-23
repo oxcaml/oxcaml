@@ -48,9 +48,10 @@ type error =
           use are [expected] (see {!check_versions}). *)
   | Library_version_mismatch of string
       (** The Lean library of this name records other versions than those in
-          use. *)
+          use, or has no record of versions. *)
   | Export_version_mismatch of string
-      (** The export of this name records other versions than those in use. *)
+      (** The export of this name records other versions than those in use, or
+          has no record of versions. *)
   | Invalid_main_word of {
       file : string;
       word : string;
@@ -76,15 +77,18 @@ type error =
       unit : string;
       mli : string;
     }
-      (** The Lean module [name] of [file] and the Lean module [other] have the
-          same unit [unit], and [mli] is the interface generated for [other]. *)
+      (** [mli], the interface of [unit], the unit of the Lean module [name] of
+          [file], has the first line of an interface generated for the Lean
+          module [other]. Two modules that have the same unit lead to this, and
+          so does a copy of the interface of [other]. *)
   | Not_generated of { mli : string; header : string }
       (** The driver would replace [mli], whose first line is not [header], the
           first line of the interface that the driver generates for the module.
       *)
   | Hand_written_interface of { file : string; mli : string; cmi : string }
-      (** [mli] is an interface for the module of [file] that the driver did not
-          generate. [cmi] is the compiled interface that the driver would write.
+      (** [mli], the interface beside [file] or at the output prefix, does not
+          start with the line that the driver generates for the module of
+          [file]. [cmi] is the compiled interface that the driver would write.
       *)
   | Unreadable_runtime_archive of string
       (** The archive of the Lean runtime, which has this name, cannot be read.
@@ -94,9 +98,10 @@ type error =
           not record the interface [Lean_from_lcnf]. *)
   | Foreign_lean_from_lcnf of { file : string; found : string }
       (** The unit compiled from [file] does not import the interface
-          [Lean_from_lcnf] of the Lean runtime under the digest that the runtime
-          records. [found] is the file that the load path has for that
-          interface, if it has one. *)
+          [Lean_from_lcnf] of the Lean runtime under the digest that the archive
+          of the runtime records, or no archive of the runtime is found. [found]
+          is the file that the load path has for that interface, or the words
+          [the search path] if it has none. *)
   | Missing_unit_file of {
       unit : string;
       name : string;
@@ -107,8 +112,9 @@ type error =
           the directories [search]. [listed] is the path that the load path
           gives for [name], if the file of that path does not exist. *)
   | No_files_record of { file : string; unit : string; deps : string }
-      (** [deps], the [.lean-deps] file of [unit], does not record the files
-          that the compilation of the unit wrote. *)
+      (** [deps], the [.lean-deps] file of [unit], does not record a file that
+          the compilation of the unit wrote, or has no list of the compilations
+          that the unit needs. *)
   | Other_compilation of {
       file : string;
       unit : string;
@@ -116,20 +122,22 @@ type error =
       found : string;
       deps : string;
     }
-      (** [found], the file with the extension [extension] that is read for
-          [unit], is not the file that the compilation recorded in [deps] wrote.
-      *)
+      (** [found] is the path found for the file of [unit] with the extension
+          [extension]. The file is not the one that the compilation recorded in
+          [deps] wrote, or the path has no file where the record has one. *)
   | Changed_during_command of { file : string; changed : string }
-      (** The file [changed] changed while the command ran. *)
+      (** The file [changed] changed while the command ran, or the driver could
+          not read it, or list its directory, before Lean ran. *)
   | Stale_needed of {
       file : string;
       unit : string;
       needed : string;
       deps : string;
     }
-      (** [unit] was compiled against another compilation of the Lean module of
-          the unit [needed] than the one that this compilation uses. [deps] is
-          the file that records the compilation that [unit] needs. *)
+      (** [deps] records the compilation of the Lean module of the unit [needed]
+          against which [unit] was compiled. It is not the one that this
+          compilation uses, or that another unit of this compilation needs, or
+          the Lean directory records no compilation of [needed]. *)
   | Unit_file_changed of {
       file : string;
       unit : string;
@@ -142,9 +150,9 @@ type error =
       *)
   | Record_of_other_version of { file : string; unit : string; record : string }
       (** [record], the record of [unit], does not identify the compilation of
-          the unit. Another version of the compiler wrote it. [record] is the
-          [.lean-deps] file of the unit where a compilation with [-lean-library]
-          needs the unit. *)
+          the unit. The record is incomplete, or another version of the compiler
+          wrote it. [record] is the [.lean-deps] file of the unit where a
+          compilation with [-lean-library] needs the unit. *)
 
 exception Error of error
 (** Raised by the functions of this module that read or check a file. *)

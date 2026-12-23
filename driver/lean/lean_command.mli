@@ -36,10 +36,13 @@
     was run for. *)
 type error =
   | Lean_not_found of { what : string; executable : string }
-      (** The Lean executable [executable] is not found. *)
+      (** The command that runs the Lean executable [executable] ends with
+          status 127, with which the shell reports that it does not find the
+          executable. *)
   | Lean_failed of { what : string; status : int; command : string }
-      (** Lean exits with [status], which is not zero. [command] is the command
-          that was run. *)
+      (** [command], the command that runs Lean, ends with [status], which is
+          neither 0 nor 127. It is the status of the shell, which did not run
+          Lean if [status] is 126. *)
   | Exporter_not_found of { files : string list; candidates : string list }
       (** None of the directories [candidates] contains all of [files], which
           are source files of the Lean programs that the driver runs. *)
@@ -55,8 +58,11 @@ type error =
 
 exception Error of error
 (** Raised by the functions of this module when a command that runs Lean fails,
-    when a file that they need is missing, or when an argument of [-leanopt] is
-    refused. *)
+    when a file that they need is missing, when a symbolic link of
+    {!exporter_modules_directory} cannot be created, or when an argument of
+    [-leanopt] is refused. {!print_imports} raises [Compenv.Exit_with_status 2]
+    instead when its program fails with a status other than 127, since that
+    program reports its own errors. *)
 
 val report_error : Format.formatter -> error -> unit
 (** Prints the message of an error, for the user of the compiler. The driver
