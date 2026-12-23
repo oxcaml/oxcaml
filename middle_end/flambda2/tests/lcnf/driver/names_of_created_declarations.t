@@ -145,7 +145,8 @@ such a name.
   exit 2
   Rename keep._redArg.
 
-A name that is close to one of these forms is accepted. So are the names of
+A name that is close to one of these forms is accepted, such as
+keep.spec_x, which has no number. So are the names of
 the constants that Lean itself adds for a recursive function
 (count._unsafe_rec), for a type with a computed field (Tree._impl) and for
 the constructor index of a type (Tree.ctorIdx._impl).
@@ -154,7 +155,7 @@ the constructor index of a type (Tree.ctorIdx._impl).
   > @[noinline] def keep.redArg (n : Nat) : Nat := n + 1
   > @[noinline] def keep._lam_x (n : Nat) : Nat := n + 2
   > @[noinline] def keep._closed (n : Nat) : Nat := n + 3
-  > @[noinline] def keep.spec_0 (n : Nat) : Nat := n + 4
+  > @[noinline] def keep.spec_x (n : Nat) : Nat := n + 4
   > @[noinline] def keep._boxed_const (n : Nat) : Nat := n + 5
   > partial def count (n : Nat) : Nat :=
   >   if n == 0 then 0 else count (n - 1) + 1
@@ -167,7 +168,7 @@ the constructor index of a type (Tree.ctorIdx._impl).
   >     | .node l r => l.size + r.size
   > def main (args : List String) : IO Unit :=
   >   let n := args.length
-  >   IO.println [keep.redArg n, keep._lam_x n, keep._closed n, keep.spec_0 n,
+  >   IO.println [keep.redArg n, keep._lam_x n, keep._closed n, keep.spec_x n,
   >     keep._boxed_const n, count (n + 3), (Tree.node .leaf .leaf).size,
   >     (Tree.node .leaf .leaf).ctorIdx]
   > END
@@ -175,49 +176,79 @@ the constructor index of a type (Tree.ctorIdx._impl).
   $ ./formsnear.exe
   [1, 2, 3, 4, 5, 3, 2, 1]
 
-Lean's compiler ends the name of a specialisation with the component
-spec_N, which the name of a constant can have. With the constants g.spec_0
-and h.spec_0, it makes two declarations under the name
-f._at_.g.spec_0._at_.h.spec_0.spec_0. One is f, specialised for the
+The name of a specialisation is the name of the specialised declaration,
+_at_, the name of the declaration that calls it, and spec_N. A constant
+with a component spec_N is rejected as one with _at_ is, so that such a
+name has one reading. With the constants g.spec_0 and h.spec_0, Lean's
+compiler makes two declarations under the name
+f._at_.g.spec_0._at_.h.spec_0.spec_2. One is f, specialised for the
 specialisation of g.spec_0 for h. It takes an A. The other is the
-specialisation of f for g, specialised for h.spec_0. It takes a B. Lean
-prints the same code for the two, and OxCaml numbers the constructor z of A
-and that of B differently. A module in which Lean compiled two declarations
-under one name is rejected, whatever the code of the two. The message names
-the constants to rename. The option that accepts unsafe casts does not
-accept the module.
+specialisation of f for g, specialised for h.spec_0. It takes a B. The
+functions h and h.spec_0 call each other, so Lean compiles them together
+and keeps one of the two declarations: its stored code has the name once.
+OxCaml numbers the constructor z of A and that of B differently, so the
+second number of the program would be 2, where the theorem states 4. The
+module is rejected for the constant g.spec_0, also with the option that
+accepts unsafe casts.
 
-  $ cat > Formtwice.lean <<'END'
+  $ cat > Formmutual.lean <<'END'
   > inductive A where
-  >   | x
-  >   | y (n : Nat)
-  >   | z
-  > inductive B where
   >   | x
   >   | y
   >   | z
   >   | more (n : Nat)
+  > inductive B where
+  >   | x
+  >   | y (n : Nat)
+  >   | z
   > @[specialize, noinline]
-  > def f {α : Type} (k : α → Nat) (x : α) : Nat := k x + k x
-  > @[nospecialize] def g (k : B → Nat) (x : B) : Nat := f k x
-  > @[specialize, noinline]
-  > def g.spec_0 (k : A → Nat) (x : A) : Nat := f k x + 1
-  > @[noinline] def h (x : A) := g.spec_0 (fun m => m.ctorIdx) x
-  > @[noinline] def h.spec_0 (x : B) := g (fun m => m.ctorIdx) x
+  > def f {α : Type} (k : α → Nat) (v : α) : Nat := k v + k v
+  > @[nospecialize] def g (k : B → Nat) (v : B) : Nat := f k v
+  > @[specialize, noinline] def g.spec_0 (k : A → Nat) (v : A) : Nat :=
+  >   f (fun m => k m + 1) v + f (fun m => k m + 2) v + f k v + 1
+  > mutual
+  > @[noinline] def h (v : A) : Nat → Nat
+  >   | 0 => g.spec_0 (fun m => m.ctorIdx) v
+  >   | n + 1 => h.spec_0 .x n
+  > @[noinline] def h.spec_0 (v : B) : Nat → Nat
+  >   | 0 => g (fun m => m.ctorIdx) v
+  >   | n + 1 => h .x n
+  > end
+  > theorem h_z : h .z 0 = 19 ∧ h.spec_0 .z 0 = 4 := by decide
   > def main (args : List String) : IO Unit := do
-  >   IO.println (h (if args.isEmpty then .z else .x))
-  >   IO.println (h.spec_0 (if args.isEmpty then .z else .x))
+  >   IO.println (h .z args.length)
+  >   IO.println (h.spec_0 .z args.length)
   > END
-  $ reject Formtwice 'Lean compiled two declarations under the name'
+  $ reject Formmutual 'gives a name with the component spec_0 to code'
   exit 2
-  Lean compiled two declarations under the name
-  $ grep -o -F 'Formtwice.lean:16:0: module Formtwice, declaration f._at_' \
-  >   Formtwice.log
-  Formtwice.lean:16:0: module Formtwice, declaration f._at_
-  $ grep -o -F 'the name f._at_.g.spec_0._at_.h.spec_0.spec_0 in' Formtwice.log
-  the name f._at_.g.spec_0._at_.h.spec_0.spec_0 in
-  $ grep -o -F 'Rename g.spec_0 and h.spec_0.' Formtwice.log
-  Rename g.spec_0 and h.spec_0.
-  $ reject Formtwice 'Rename g.spec_0 and h.spec_0.' -lean-allow-unsafe-casts
+  gives a name with the component spec_0 to code
+  $ grep -o -F \
+  >   'Formmutual.lean:13:0: module Formmutual, declaration g.spec_0' \
+  >   Formmutual.log
+  Formmutual.lean:13:0: module Formmutual, declaration g.spec_0
+  $ grep -o -F 'Rename g.spec_0.' Formmutual.log
+  Rename g.spec_0.
+  $ reject Formmutual 'Rename g.spec_0.' -lean-allow-unsafe-casts
   exit 2
-  Rename g.spec_0 and h.spec_0.
+  Rename g.spec_0.
+
+A module in which Lean compiled two declarations under one name is
+rejected, whatever the code of the two. Here a metaprogram compiles twice a
+second time. The exporter is run on the compiled files of its modules,
+which the compilations above leave in the Lean directory.
+
+  $ cat > Formagain.lean <<'END'
+  > import Lean
+  > @[noinline] def twice (n : Nat) : Nat := n + n
+  > run_meta Lean.Compiler.compile #[``twice]
+  > END
+  $ LEAN_PATH=_lean "${LEAN:-lean}" -o Formagain.olean Formagain.lean
+  $ LEAN_PATH=_lean:. "${LEAN:-lean}" --run \
+  >   ../../../../../lean/tools/LcnfExport.lean Formagain Formagain.lcnf \
+  >   > Formagain.log 2>&1
+  [1]
+  $ grep -o -F 'Lean compiled two declarations under the name twice in' \
+  >   Formagain.log
+  Lean compiled two declarations under the name twice in
+  $ grep -o -F 'Rename twice, or remove the second compilation.' Formagain.log
+  Rename twice, or remove the second compilation.
