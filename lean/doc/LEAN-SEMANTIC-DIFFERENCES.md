@@ -589,7 +589,7 @@ The result of each of these is undefined, as with
 | **Child processes**: the exit status of a child that nothing waits for | collected when the child exits | collected when the program next starts or waits for a child; the child is a zombie until then |
 | **Reading ahead on standard input** | one block (4 or 8 KiB) | up to 64 KiB, so a child that inherits standard input while the program runs starts further on |
 | **Running out of memory**: an allocation failure that is fatal in OxCaml's runtime | `INTERNAL PANIC: out of memory`, exit status 1 | `Fatal error: Out of memory`, SIGABRT |
-| `Handle.read` or `IO.getRandomBytes` with a count that cannot be allocated | internal panic, or the "not enough memory" error for a count within 24 of 2^64 | the "not enough memory" error for a count above 2^49 - 9; otherwise `Handle.read` returns the available bytes |
+| `Handle.read` or `IO.getRandomBytes` with a count that cannot be allocated | internal panic, or the "not enough memory" error for a count within 24 of 2^64 | the "not enough memory" error for a count above 2^49 - 9; otherwise `Handle.read` returns the available bytes; on a handle that cannot read, the "bad file descriptor" error |
 | **Stack overflow** | Lean's message, SIGABRT | the same, or SIGBUS on the main domain while another domain is starting |
 | **Exit from a task**: `IO.Process.exit`, or an internal panic without `LEAN_ABORT_ON_PANIC`, on a domain other than the main one | runs the functions registered with `atexit` | flushes standard output and standard error, and does not run the functions that an OxCaml host program registered with `at_exit` |
 | **SIGPIPE in an initialiser**: a write to a closed pipe before `main` starts and before an `initialize` declaration first starts a child | an error that the initialiser can catch | SIGPIPE ends the program |
@@ -599,7 +599,13 @@ The result of each of these is undefined, as with
   at all if that is when the handle is closed:
   `IO.FS.writeFile "/dev/full" "x"` succeeds in Lean. The writes of two
   handles that append to one file arrive in the order of the writes, and
-  in Lean in the order of the flushes.
+  in Lean in the order of the flushes. After a write fails (a full disk, a
+  file size limit), its bytes stay in the buffer, and each later write,
+  even an empty one, `rewind` or `truncate` tries to write them again.
+  Lean drops them.
+- **A prompt on a terminal.** When standard input and output are
+  terminals, every read of standard input first flushes standard output.
+  Lean flushes it only if the read needs more input from the terminal.
 - **`getLine` on input that does not block.** When only part of a line
   has arrived, `getLine` fails with `EAGAIN`, and a later call returns
   the whole line. In Lean every later `getLine` on that stream fails too.

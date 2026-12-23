@@ -458,6 +458,11 @@ is `lean/tools/LcnfExport`.
   or compile a module that only Lake built once, as a unit of Lean's
   libraries. When that module changes, the program mixes old and new
   code, with no message. `-lean-library` rejects both.
+- **A script given with `-lean` that changes the output of `--version`**,
+  by a carriage return or another line, is rejected as another version of
+  Lean.
+- **`-lean-deps` does not check the version of Lean** that it runs. The
+  compilation of the file does.
 - **Files of another build of the compiler are not all rejected.** The
   format of `.cmx` and `.cmxa` files changed without new magic numbers,
   and the version of the records stayed. A file of an OxCaml unit from
