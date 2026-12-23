@@ -49,8 +49,9 @@ type error =
       { decl : Lcnf.Name.t;
         params : int
       }
-      (** The declaration [decl] has [params] parameters, which is more than an
-          OxCaml function can have. *)
+      (** The declaration [decl] has [params] parameters, which is more than
+          [Lambda.max_arity ()], the most that the translator gives one
+          function. *)
   | Runtime_lacks of string
       (** The runtime has no function of this name, which the compiler calls. *)
   | Unbound_variable of Lcnf.Var.t
@@ -88,9 +89,9 @@ type error =
   | In_declaration of Lcnf.Name.t * error
       (** An error in the declaration of this name. *)
 
-(** Raised by {!error}, which the translator calls. The location is
-    [Location.none] until {!in_declaration} or {!in_file} gives the error one.
-*)
+(** Raised by {!error}, which the translator calls. The location is the one
+    given to {!error}. Without one, it is [Location.none] until
+    {!in_declaration} or {!in_file} gives the error one. *)
 exception Error of Location.t * error
 
 (** Raises {!Error}. Without a location, the error is located by the enclosing

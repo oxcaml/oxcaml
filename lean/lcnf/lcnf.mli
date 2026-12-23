@@ -37,7 +37,8 @@
 
 (** The name of a declaration, of a constructor or of an inductive type. *)
 module Name : sig
-  (** A Lean name, kept as it is written in the file (see {!encoded}). *)
+  (** A Lean name, kept as the bytes that its string in the file denotes (see
+      {!encoded}). *)
   type t
 
   (** Names are compared as they are written in the file, and printed as Lean
@@ -148,8 +149,9 @@ type value = private
   | Erased_value  (** A value that Lean erased, such as a type or a proof. *)
   | Ap of Var.t * arg list  (** Application of a closure. *)
   | Mk of ctor * arg list
-      (** A value of the constructor, built with its object fields. The scalar
-          fields are set by the [Uset] and [Sset] that follow. *)
+      (** A value of the constructor, built with its object fields. The [Uset]
+          and [Sset] that follow set its scalar fields, except those whose value
+          Lean erased, which the translator sets to zero. *)
   | Plain_object of int * arg list
       (** An object with the given tag that is not a constructor of an inductive
           type. Lean creates these to contain the fields that do not fit into a
@@ -224,9 +226,10 @@ type body = private
       (** Defined by the named OxCaml compilation unit, which was compiled from
           another Lean module. *)
   | Extern_unsupported of string
-      (** An external function that is not declared with the name of a C
-          function. The string is the reason for which it is unsupported, worded
-          to follow the name of the declaration. *)
+      (** An external declaration, a function or a constant, that is not
+          declared with the name of a C function. The string is the reason for
+          which it is unsupported, worded to follow the name of the declaration.
+      *)
 
 (** Lean's inlining attributes. *)
 type inline_attribute =
