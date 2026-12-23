@@ -1,5 +1,5 @@
 (* TEST
-   flags = "-extension-universe alpha -w -181-220";
+   flags = "-extension-universe alpha -extension proofs -w -181-220";
    include stdlib_upstream_compatible;
    include stdlib_stable;
    expect;
@@ -2142,4 +2142,102 @@ val f : 'a * 'b -> #('a addr_imm * 'b addr_imm) = <fun>
 let f ({ contents = (x as deref_ a) as y }) = #(x, a, y)
 [%%expect{|
 val f : 'a ref -> #('a * 'a addr * 'a) = <fun>
+|}]
+
+(**********)
+(* assume_safe_ *)
+
+let f x = assume_safe_ x
+[%%expect{|
+val f : 'a -> 'a = <fun>
+|}]
+
+let apply f x = assume_safe_ f x
+[%%expect{|
+val apply : ('a -> 'b) -> 'a -> 'b = <fun>
+|}]
+
+let lambda f = assume_safe_ fun x -> f x
+[%%expect{|
+val lambda : ('a -> 'b) -> 'a -> 'b = <fun>
+|}]
+
+let nested x = assume_safe_ assume_safe_ assume_safe_ x
+[%%expect{|
+val nested : 'a -> 'a = <fun>
+|}]
+
+let labeled x = let f ~x = x in f ~x:(assume_safe_ x)
+[%%expect{|
+val labeled : 'a -> 'a = <fun>
+|}]
+
+let ctor_field x = Some (assume_safe_ x)
+[%%expect{|
+val ctor_field : 'a -> 'a option = <fun>
+|}]
+
+type ('a, 'b) pair = Pair of 'a * 'b
+let ctor_fields x y = Pair (assume_safe_ (x, y))
+[%%expect{|
+type ('a, 'b) pair = Pair of 'a * 'b
+Line 2, characters 22-48:
+2 | let ctor_fields x y = Pair (assume_safe_ (x, y))
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The constructor "Pair" expects 2 argument(s),
+       but is applied here to 1 argument(s)
+|}]
+
+let cons head tail = head :: assume_safe_ tail
+[%%expect{|
+val cons : 'a -> 'a list/2 -> 'a list/2 = <fun>
+|}]
+
+(**********)
+(* proven_safe_ *)
+
+let f x = proven_safe_ x
+[%%expect{|
+val f : 'a -> 'a = <fun>
+|}]
+
+let apply f x = proven_safe_ f x
+[%%expect{|
+val apply : ('a -> 'b) -> 'a -> 'b = <fun>
+|}]
+
+let lambda f = proven_safe_ fun x -> f x
+[%%expect{|
+val lambda : ('a -> 'b) -> 'a -> 'b = <fun>
+|}]
+
+let nested x = proven_safe_ proven_safe_ proven_safe_ x
+[%%expect{|
+val nested : 'a -> 'a = <fun>
+|}]
+
+let labeled x = let f ~x = x in f ~x:(proven_safe_ x)
+[%%expect{|
+val labeled : 'a -> 'a = <fun>
+|}]
+
+let ctor_field x = Some (proven_safe_ x)
+[%%expect{|
+val ctor_field : 'a -> 'a option = <fun>
+|}]
+
+type ('a, 'b) pair = Pair of 'a * 'b
+let ctor_fields x y = Pair (proven_safe_ (x, y))
+[%%expect{|
+type ('a, 'b) pair = Pair of 'a * 'b
+Line 2, characters 22-48:
+2 | let ctor_fields x y = Pair (proven_safe_ (x, y))
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The constructor "Pair" expects 2 argument(s),
+       but is applied here to 1 argument(s)
+|}]
+
+let cons head tail = head :: proven_safe_ tail
+[%%expect{|
+val cons : 'a -> 'a list/2 -> 'a list/2 = <fun>
 |}]

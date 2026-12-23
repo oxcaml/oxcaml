@@ -11,3 +11,11 @@ Line 1, characters 0-25:
     ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The extension "laws" is disabled and cannot be used
 |}]
+
+(* The [proofs] extension allows [assume_safe]. *)
+let assume = assume_safe_ 42
+let proven = proven_safe_ 42
+[%%expect {|
+val assume : int = 42
+val proven : int = 42
+|}]

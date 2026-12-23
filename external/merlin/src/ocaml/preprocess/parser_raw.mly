@@ -1109,6 +1109,7 @@ let merloc startpos ?endpos x =
 %token AND [@symbol "and"]
 %token AS [@symbol "as"]
 %token ASSERT [@symbol "assert"]
+%token ASSUME_SAFE [@symbol "assume_safe_"]
 %token BACKQUOTE [@symbol "`"]
 %token BANG [@symbol "!"]
 %token BAR [@symbol "|"]
@@ -1221,6 +1222,7 @@ let merloc startpos ?endpos x =
 %token PLUSEQ [@symbol "+="]
 %token <string> PREFIXOP [@cost 2] [@recovery "!+"][@printer Printf.sprintf "PREFIXOP(%S)"] [@symbol "!+" (* chosen with care; see above *)]
 %token PRIVATE [@symbol "private"]
+%token PROVEN_SAFE [@symbol "proven_safe_"]
 %token QUESTION [@symbol "?"]
 %token QUOTE [@symbol "'"]
 %token RBRACE [@symbol "}"]
@@ -3063,6 +3065,10 @@ fun_:
       { Exp.attr $1 $2 }
   | EXCLAVE seq_expr
      { mkexp_exclave ~loc:$sloc ~kwd_loc:($loc($1)) $2 }
+  | PROVEN_SAFE seq_expr
+     { Exp.safe ~loc:(make_loc $sloc) Proven_safe $2 }
+  | ASSUME_SAFE seq_expr
+     { Exp.safe ~loc:(make_loc $sloc) Assumed_safe $2 }
 ;
 %public %inline expr :
   | or_function(fun_expr) { $1 }

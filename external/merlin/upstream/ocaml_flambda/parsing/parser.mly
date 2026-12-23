@@ -1000,6 +1000,7 @@ let maybe_pmod_constraint mode expr =
 %token AND                    "and"
 %token AS                     "as"
 %token ASSERT                 "assert"
+%token ASSUME_SAFE            "assume_safe_"
 %token BACKQUOTE              "`"
 %token BANG                   "!"
 %token BAR                    "|"
@@ -1112,6 +1113,7 @@ let maybe_pmod_constraint mode expr =
 %token PLUSEQ                 "+="
 %token <string> PREFIXOP      "!+" (* chosen with care; see above *)
 %token PRIVATE                "private"
+%token PROVEN_SAFE            "proven_safe_"
 %token QUESTION               "?"
 %token QUOTE                  "'"
 %token RBRACE                 "}"
@@ -2911,6 +2913,10 @@ fun_expr:
       { Exp.attr $1 $2 }
   | EXCLAVE seq_expr
      { mkexp_exclave ~loc:$sloc ~kwd_loc:($loc($1)) $2 }
+  | PROVEN_SAFE seq_expr
+     { Exp.safe ~loc:(make_loc $sloc) Proven_safe $2 }
+  | ASSUME_SAFE seq_expr
+     { Exp.safe ~loc:(make_loc $sloc) Assumed_safe $2 }
 ;
 %inline expr:
   | or_function(fun_expr) { $1 }

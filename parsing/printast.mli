@@ -34,3 +34,4 @@ val structure: int -> formatter -> structure -> unit
 val payload: int -> formatter -> payload -> unit
 val core_type: int -> formatter -> core_type -> unit
 val extension_constructor: int -> formatter -> extension_constructor -> unit
+val why_safe: formatter -> Asttypes.why_safe -> unit

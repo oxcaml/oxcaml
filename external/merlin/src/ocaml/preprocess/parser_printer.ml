@@ -49,6 +49,7 @@ let print_symbol = function
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_QUOTED_STRING_EXPR) -> "QUOTED_STRING_EXPR"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_QUOTE) -> "'"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_QUESTION) -> "?"
+  | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_PROVEN_SAFE) -> "proven_safe_"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_PRIVATE) -> "private"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_PREFIXOP) -> "!+" (* chosen with care; see above *)
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_POLY) -> "poly_"
@@ -172,6 +173,7 @@ let print_symbol = function
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_BACKQUOTE) -> "`"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_ATAT) -> "@@"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_AT) -> "@"
+  | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_ASSUME_SAFE) -> "assume_safe_"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_ASSERT) -> "assert"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_AS) -> "as"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_ANDOP) -> "ANDOP"
@@ -502,6 +504,7 @@ let print_value (type a) : a MenhirInterpreter.symbol -> a -> string = function
   | MenhirInterpreter.T MenhirInterpreter.T_QUOTED_STRING_EXPR -> (string_of_quoted_STRING)
   | MenhirInterpreter.T MenhirInterpreter.T_QUOTE -> (fun _ -> "'")
   | MenhirInterpreter.T MenhirInterpreter.T_QUESTION -> (fun _ -> "?")
+  | MenhirInterpreter.T MenhirInterpreter.T_PROVEN_SAFE -> (fun _ -> "proven_safe_")
   | MenhirInterpreter.T MenhirInterpreter.T_PRIVATE -> (fun _ -> "private")
   | MenhirInterpreter.T MenhirInterpreter.T_PREFIXOP -> (Printf.sprintf "PREFIXOP(%S)")
   | MenhirInterpreter.T MenhirInterpreter.T_POLY -> (fun _ -> "poly_")
@@ -625,6 +628,7 @@ let print_value (type a) : a MenhirInterpreter.symbol -> a -> string = function
   | MenhirInterpreter.T MenhirInterpreter.T_BACKQUOTE -> (fun _ -> "`")
   | MenhirInterpreter.T MenhirInterpreter.T_ATAT -> (fun _ -> "@@")
   | MenhirInterpreter.T MenhirInterpreter.T_AT -> (fun _ -> "@")
+  | MenhirInterpreter.T MenhirInterpreter.T_ASSUME_SAFE -> (fun _ -> "assume_safe_")
   | MenhirInterpreter.T MenhirInterpreter.T_ASSERT -> (fun _ -> "assert")
   | MenhirInterpreter.T MenhirInterpreter.T_AS -> (fun _ -> "as")
   | MenhirInterpreter.T MenhirInterpreter.T_ANDOP -> (fun _ -> "ANDOP")
@@ -954,6 +958,7 @@ let print_token = function
   | QUOTED_STRING_EXPR v -> print_value (MenhirInterpreter.T MenhirInterpreter.T_QUOTED_STRING_EXPR) v
   | QUOTE -> print_value (MenhirInterpreter.T MenhirInterpreter.T_QUOTE) ()
   | QUESTION -> print_value (MenhirInterpreter.T MenhirInterpreter.T_QUESTION) ()
+  | PROVEN_SAFE -> print_value (MenhirInterpreter.T MenhirInterpreter.T_PROVEN_SAFE) ()
   | PRIVATE -> print_value (MenhirInterpreter.T MenhirInterpreter.T_PRIVATE) ()
   | PREFIXOP v -> print_value (MenhirInterpreter.T MenhirInterpreter.T_PREFIXOP) v
   | POLY -> print_value (MenhirInterpreter.T MenhirInterpreter.T_POLY) ()
@@ -1077,6 +1082,7 @@ let print_token = function
   | BACKQUOTE -> print_value (MenhirInterpreter.T MenhirInterpreter.T_BACKQUOTE) ()
   | ATAT -> print_value (MenhirInterpreter.T MenhirInterpreter.T_ATAT) ()
   | AT -> print_value (MenhirInterpreter.T MenhirInterpreter.T_AT) ()
+  | ASSUME_SAFE -> print_value (MenhirInterpreter.T MenhirInterpreter.T_ASSUME_SAFE) ()
   | ASSERT -> print_value (MenhirInterpreter.T MenhirInterpreter.T_ASSERT) ()
   | AS -> print_value (MenhirInterpreter.T MenhirInterpreter.T_AS) ()
   | ANDOP v -> print_value (MenhirInterpreter.T MenhirInterpreter.T_ANDOP) v
@@ -1119,6 +1125,7 @@ let token_of_terminal (type a) (t : a MenhirInterpreter.terminal) (v : a) : toke
   | MenhirInterpreter.T_QUOTED_STRING_EXPR -> QUOTED_STRING_EXPR v
   | MenhirInterpreter.T_QUOTE -> QUOTE
   | MenhirInterpreter.T_QUESTION -> QUESTION
+  | MenhirInterpreter.T_PROVEN_SAFE -> PROVEN_SAFE
   | MenhirInterpreter.T_PRIVATE -> PRIVATE
   | MenhirInterpreter.T_PREFIXOP -> PREFIXOP v
   | MenhirInterpreter.T_POLY -> POLY
@@ -1242,6 +1249,7 @@ let token_of_terminal (type a) (t : a MenhirInterpreter.terminal) (v : a) : toke
   | MenhirInterpreter.T_BACKQUOTE -> BACKQUOTE
   | MenhirInterpreter.T_ATAT -> ATAT
   | MenhirInterpreter.T_AT -> AT
+  | MenhirInterpreter.T_ASSUME_SAFE -> ASSUME_SAFE
   | MenhirInterpreter.T_ASSERT -> ASSERT
   | MenhirInterpreter.T_AS -> AS
   | MenhirInterpreter.T_ANDOP -> ANDOP v
