@@ -163,7 +163,7 @@ def main (args : List String) : IO UInt32 := do
       -- built either, since that would run the installers of compiler passes
       -- (`@[cpass]`), which are code of the user's modules. Those passes are
       -- therefore not applied.
-      initSearchPath (← findSysroot)
+      initSearchPath (← getBuildDir)
       let mut env ← importModules imports {}
       for ext in ← persistentEnvExtensionsRef.get do
         if ext.name == `Lean.Compiler.LCNF.passManagerExt then continue

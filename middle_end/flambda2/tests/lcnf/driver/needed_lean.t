@@ -85,3 +85,14 @@ written NUMBERS and TOOLCHAIN in the output below.
   Lean (version NUMBERS-pre
   status 2
   TOOLCHAIN, whose name ocamlopt
+
+The exporter reads the modules of Lean's libraries in the toolchain of
+the Lean that runs it, as the elaboration does. The variable LEAN_SYSROOT,
+which lake env sets, does not change that. Here it names an empty
+directory.
+
+  $ mkdir sysroot
+  $ echo 'def sysrootProbe : Nat := 1' > Sysrootprobe.lean
+  $ LEAN_SYSROOT=$PWD/sysroot ocamlopt_lean -O3 -I _lean -c Sysrootprobe.lean
+  $ ls Sysrootprobe.cmx
+  Sysrootprobe.cmx
