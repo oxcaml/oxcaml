@@ -52,9 +52,9 @@
    one, at any point in a loop. The results of the index are therefore trusted
    only as follows. An entry found through the index is compared with the object
    itself, and an object is taken to have no entry only if nothing has moved
-   since the index was last correct. Bringing the index up to date allocates
-   nothing, so that it cannot itself trigger the next compaction, however often
-   the collector compacts. If other domains cause compactions faster than the
+   since the index was last correct. After reading the count of compactions,
+   [settle] allocates nothing, so that it cannot itself trigger the next one,
+   however often they occur. If other domains cause compactions faster than the
    index can keep up, the entries are instead searched one by one, which
    requires no address.
 
@@ -520,9 +520,9 @@ let id (x : Obj.t) : int =
     remember cache x id;
     id
 
-(* The table finds its keys by address in the same way as the table above. A
-   value is stored as the option that [find] returns, so that [find] allocates
-   nothing. *)
+(* The table finds its keys by address in the same way as the table above. The
+   option that [find] returns is stored as the value, so [find] does not
+   allocate it. *)
 module Map = struct
   module Strong_table = Table (Strong_keys)
 

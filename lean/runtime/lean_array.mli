@@ -77,7 +77,8 @@ val pop : t -> t
 
 (** An array with the same elements, stored in new leaves. No other array
     contains these leaves, and none of them appears more than once in the
-    result. *)
+    result. The exception is the leaf of an empty array, which has no fields and
+    is shared by all empty arrays. *)
 val copy : t -> t
 
 (** Applies the function to the blocks that contain the elements of the array,

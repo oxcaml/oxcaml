@@ -45,9 +45,9 @@
    from an object of the runtime that has no mark and is not an external object
    (such as a child process), and such an object must keep its identity. Such an
    object always contains a value that is kept unchanged, and is therefore never
-   equal to another object. A promise is kept unchanged for the reason given for
-   [Lean_block.Promise]: a constructor that contains the same task would look
-   identical to it. *)
+   equal to another object. A promise is kept unchanged while it is unresolved,
+   for the reason given for [Lean_block.Promise]. Once resolved, it is shared as
+   a constructor. *)
 
 type shape =
   | Kept

@@ -30,7 +30,7 @@
 
 (* Lean's [Runtime.deepCopy], modelled on [lean_runtime_deep_copy] in Lean's
    [runtime/io.cpp]. Returns a copy of everything reachable from a value. The
-   copy preserves the internal sharing of the original and has no block in
+   copy keeps the sharing of objects in the original and has no objects in
    common with it, except in the case described for [pending].
 
    As in Lean, constructors, arrays, strings, numbers and closures are copied,

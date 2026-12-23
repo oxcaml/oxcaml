@@ -87,7 +87,7 @@ val nat_of_decimal : string -> nat option
 
 (** The natural number denoted by the decimal digits of a string between two
     byte offsets, ignoring underscores. The characters between the offsets must
-    be digits and underscores, with at least one digit. *)
+    be digits and underscores, and the first must be a digit. *)
 val nat_of_digits : string -> int -> int -> nat
 
 (** As [nat_of_decimal], for an [Int]. The digits may be preceded by [-]. *)
@@ -128,5 +128,7 @@ val index : nat -> int
 val count : nat -> limit:int -> int
 
 (** As [count], for elements of one word each. Lean reads their number from a
-    [Nat] below [2^below_bits]. *)
+    [Nat] below [2^below_bits]. A number from [2^61 - 3] to [2^below_bits - 1]
+    ends the program with Lean's panic for an integer overflow, not with the
+    out-of-memory error. *)
 val count_words : nat -> limit:int -> below_bits:int -> int

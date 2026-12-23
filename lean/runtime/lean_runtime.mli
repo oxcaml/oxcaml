@@ -555,7 +555,7 @@ val lean_internal_get_default_verbose : unit -> int#
 val lean_internal_get_believer_trust_level : unit -> int#
 
 (** A copy of everything reachable from a value, or an error describing what
-    could not be copied: [Runtime.deepCopy]. The copy shares no block with the
+    could not be copied: [Runtime.deepCopy]. The copy shares no object with the
     value, with the exception described for [Lean_copy.copy]. *)
 val lean_runtime_deep_copy : 'a -> 'a io
 

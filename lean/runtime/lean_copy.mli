@@ -29,11 +29,13 @@
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** Lean's [Runtime.deepCopy]. Returns a copy of everything reachable from a
-    value. The copy preserves the internal sharing of the original and has no
-    block in common with it, with one exception. If a thunk or task is reachable
-    from its own value through a second thunk or task whose value is the first
-    one itself, the copy of the second one contains the original of the first
-    (see [Runtime.deepCopy] in lean/doc/LEAN-SEMANTIC-DIFFERENCES.md). The error
-    describes what could not be copied: a reference, an external object, a thunk
-    or task that has no value, or a promise that has not been resolved. *)
+    value. The copy preserves the sharing of objects in the original and has no
+    object in common with it, with one exception. If a thunk or task is
+    reachable from its own value through a second thunk or task whose value is
+    the first one itself, the copy of the second one contains the original of
+    the first (see [Runtime.deepCopy] in lean/doc/LEAN-SEMANTIC-DIFFERENCES.md).
+    Blocks of the representation that are not objects, such as marks and the
+    leaf of an empty array, are shared. The error describes what could not be
+    copied: a reference, an external object, a thunk or task that has no value,
+    or a promise that has not been resolved. *)
 val copy : Lean_value.t -> (Lean_value.t, string) result
