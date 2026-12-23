@@ -25,7 +25,7 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** Tasks and promises: the functions of Lean's [Task] and [IO.Promise], and

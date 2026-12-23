@@ -26,7 +26,7 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** The functions of [Lean_nat] that Lean code calls. [Lean_nat] and
