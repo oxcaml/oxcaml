@@ -181,7 +181,8 @@ case throughout a declaration compiled under
 that Lean compiled together with the declaration.
 
 Lean left in place every computation that uses one that it left in place, so
-such a computation is not looked up.
+such a computation is not looked up, unless Lean created closed terms for the
+declaration (`certain`): every binding is then looked up.
 
 `ExtractClosed.shouldExtractLetValue` answers here for the environment that
 the exporter loaded, and Lean asked it in the environment in which it
