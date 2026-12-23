@@ -49,8 +49,9 @@ later.
   immutable tree. `set`, `push`, `pop`, `swap` and `ByteArray.shrink`
   take time proportional to the logarithm of the size, and allocate,
   whether or not the old array is used again. In Lean they take constant
-  time when the reference count is one, and copy the array otherwise. A
-  string is never updated in place either: each append copies it.
+  time when the reference count is one (amortised for `push`, which
+  copies a full array), and copy the array otherwise. A string is never
+  updated in place either: each append copies it.
 - **Elements of arrays.** A replaced or popped element is released when
   the last array that contains it is collected, not at the update.
 - **Capacities.** `Array.emptyWithCapacity`, `ByteArray.emptyWithCapacity`
@@ -74,6 +75,15 @@ later.
   assign no number. The address of a scalar differs from Lean's for a
   negative `Int`, and for a constructor without fields that follows a
   constructor with fields.
+- **One object here, two in Lean:**
+  - a function taken as a value in two modules;
+  - a string literal, also where Lean makes a new string at each
+    evaluation (`set_option compiler.extract_closed false`);
+  - a shared array after an update that changes nothing (`swap i i`,
+    `pop` of an empty array, a `copySlice` of no bytes, `markLinear`).
+
+  `ptrEq` is then true where Lean's is false, and `withPtrEq` does not
+  call its comparison, so a `dbgTrace` in it prints nothing.
 - **Scalars.** OxCaml integers have 63 bits. A `Nat` from 2^62 to
   2^63 - 1 is a block here and a scalar in Lean. An `Int` beyond 32 bits
   that fits in 63 bits with its sign is a scalar here and a block in
@@ -553,6 +563,11 @@ The result of each of these is undefined, as with
     indefinitely.
 - **`IO.getTID`** is the process identifier plus the number of the domain,
   and can change across a wait when tasks run in fibers.
+- **Heartbeats** (`IO.getNumHeartbeats`, `IO.setNumHeartbeats`,
+  `IO.addHeartbeats`) count the words that the domain allocates in its
+  minor heap. The first force of a thunk that tasks share is counted,
+  where Lean leaves the count as it was. Two threads of one domain share
+  the count, where Lean has one for each.
 - **End of program.** When `main` returns, the program resolves the
   promises that a collection finds dropped, runs the queued tasks, and
   waits while a task is queued or running. It collects again during the
@@ -598,6 +613,11 @@ The result of each of these is undefined, as with
 | **Exit from a task**: `IO.Process.exit`, or an internal panic without `LEAN_ABORT_ON_PANIC`, on a domain other than the main one | runs the functions registered with `atexit` | flushes standard output and standard error, and does not run the functions that an OxCaml host program registered with `at_exit` |
 | **SIGPIPE in an initialiser**: a write to a closed pipe before `main` starts and before an `initialize` declaration first starts a child | an error that the initialiser can catch | SIGPIPE ends the program |
 
+- **Standard input read by Lean code, then through OxCaml's `stdin`.**
+  At exit, the runtime gives back to a file on standard input the bytes
+  read ahead, counted at Lean's last read: also those that OxCaml code
+  consumed afterwards, which the next reader of the open file reads
+  again. Read it through one of the two.
 - **Writes to a handle** are flushed immediately, so the write reports an
   error of the file. Lean reports it when its buffer is flushed, and not
   at all if that is when the handle is closed:
@@ -619,6 +639,8 @@ The result of each of these is undefined, as with
   non-blocking and full, a write or a flush fails with `EAGAIN`, as in
   Lean. The output that could not be written stays in the buffer and is
   written later. Lean drops it.
+- **The label of `timeit` and of `allocprof`, and the message of an
+  uncaught error,** are written whole. Lean stops at the first NUL byte.
 - **C libraries other than glibc.** The runtime follows glibc's streams
   on every system. Lean on macOS is known to differ in three ways. A
   `read` at the end of a file returns nothing until a `rewind`, even if

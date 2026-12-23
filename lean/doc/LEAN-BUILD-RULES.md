@@ -42,13 +42,16 @@ does not detect ("What is not checked").
 | `-lean-library L FILES -o prog` | `L`, Lean's toolchain, the compiler's installation, `FILES`, the object file of each (`P.o`, or `X.a` for `X.cmxa`), `P.lean-user` of each `.cmx` file compiled from Lean, `P.cmi` of the last file if the driver generates the entry point | `prog` |
 
 - A compilation also writes `P.cmti` with `-bin-annot` and `P.s` with
-  `-S`, and replaces an output that exists. Lean also writes the file
-  that an option given with `-leanopt` names, as
-  `-Dtrace.profiler.output=FILE` does: that file is a further target of
-  the rule. No command writes anything else, except in a temporary
-  directory. A command that a signal ends does not remove that directory,
-  or the directory of links that it creates for manifests: give each
-  command its own `TMPDIR`, and remove that.
+  `-S`, and replaces an output that exists. With `-bin-annot-cms` it
+  writes `P.cmsi`, and with `-save-ir-after` or `-save-ir-before` saved
+  code such as `P.cmir-linear`: further targets of the rule, which the
+  driver neither checks nor removes. Lean also writes the file that an
+  option given with `-leanopt` names, as `-Dtrace.profiler.output=FILE`
+  does: that file is a further target of the rule. No command writes
+  anything else, except in a temporary directory. A command that a
+  signal ends does not remove that directory, or the directory of links
+  that it creates for manifests: give each command its own `TMPDIR`, and
+  remove that.
 - A setting of `OCAMLPARAM` can change what a command reads and writes
   (`I`, `bin-annot`, `lean`). `lean-root` can change the name of the
   module: the command then fails or, without `-o`, writes other files.

@@ -352,6 +352,14 @@ is `lean/tools/LcnfExport`.
   more than the exporter writes, without giving a wrong interface. A type
   nested 300,000 deep ends the compiler with `Stack overflow`, without the
   file and the place.
+- **On macOS for arm64, a C function of the program can read an integer
+  argument wrongly** if it has ten or more, one of them narrower than 64
+  bits. A call of an `@[extern "f"]` function passes each as a 64-bit
+  word, and the C convention of that system packs those on the stack by
+  their size. Linux is not affected. This was not run on a Mac.
+- **The symbol of a declaration `x` of a module `M` is that of the unit
+  of a module `M.lean_x`.** A program with both ends the compiler with a
+  fatal error (`Cannot define symbol ...`). Rename the module.
 
 ### Runtime
 
@@ -391,6 +399,8 @@ is `lean/tools/LcnfExport`.
   a condition variable of `Std.Sync` waits for a promise. The waiting
   domains then make timed collections.
 - **Conversion of large numbers to and from decimal is quadratic.**
+- **`Runtime.deepCopy` of OxCaml data that contains `Null`** (of
+  `or_null`) fails with the error "external objects cannot be copied".
 - **The unused half of the word of a `Float32` field in a mixed block is
   not cleared**, so `Lean_share_common` (see D2) may leave equal records
   as distinct objects.

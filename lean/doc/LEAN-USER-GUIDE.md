@@ -421,7 +421,15 @@ Lean code does not check for it.
     on. A value of type `Lean_value.token` or `Lean_value.erased` from
     Lean code can be a closure. It must not be compared, hashed or
     serialised (see "Compilation" in `LEAN-SEMANTIC-DIFFERENCES.md`).
-13. **A string that is not valid UTF-8**, also in a field or as the
+13. **`compare`, `=` or `Hashtbl.hash` on a handle, a child process, a
+    lock or a condition variable of Lean** (`IO.FS.Handle`,
+    `IO.Process.Child`, `Std.BaseMutex`, `Std.Condvar`). The result is
+    not stable: a hash table loses the key after a collection. Compare
+    with `==`, and keep a key of your own.
+14. **A lazy value passed for a type parameter.** Once it is forced, the
+    collector can replace it by its content, whose number for Lean code
+    (`withPtrAddr`, `ptrAddrUnsafe`) can then change. Pass the content.
+15. **A string that is not valid UTF-8**, also in a field or as the
     result of a function. Lean's string functions terminate on such a
     string and stay inside it, but their results are not specified (see
     "Values and functions that OxCaml code supplies" in
@@ -567,6 +575,8 @@ toolchain (`Init`, `Std`, `Lean`, `Lake`), or of another module if its
 name starts with `lean_` or is that of a function of the C mathematical
 library. A call to any other `@[extern]` function is compiled as a call
 to a C function of the same name, which the program must define to link.
+An `@[extern c inline "..."]` declaration, with a C expression in place
+of a name, is not supported: write a named C function.
 
 With `-lean-stub-missing-externs`, such a module compiles, and the
 program fails only if it reaches that code. Warning 223
