@@ -57,17 +57,24 @@ val lean_io_hard_link : string -> string -> unit Lean_io_error.io
 val lean_chmod : string -> int# -> unit Lean_io_error.io
 
 (** The entries of a directory, as pairs of the path of the directory and the
-    name of the entry. For [Lean_runtime]. *)
+    name of the entry. Invalid UTF-8 in a name is replaced by U+FFFD. For
+    [Lean_runtime]. *)
 val read_dir_entries : string -> (string * string) list Lean_io_error.io
 
 (** The working directory of the process: [IO.currentDir]. *)
 val lean_io_current_dir : unit -> string Lean_io_error.io
 
 (** The canonical absolute path of a file, with symbolic links resolved:
-    [IO.FS.realPath]. As in Lean, any failure is reported as no such file. *)
+    [IO.FS.realPath]. As in Lean, a failure to resolve the path is reported as
+    no such file, and a NUL byte in the path as an invalid argument. Invalid
+    UTF-8 in the result is replaced by U+FFFD, so the result may not name the
+    file. *)
 val lean_io_realpath : string -> string Lean_io_error.io
 
-(** The canonical absolute path of the program being run: [IO.appPath]. *)
+(** The path of the program being run: [IO.appPath]. On Linux it is the target
+    of [/proc/self/exe], which has [(deleted)] appended once the file of the
+    program has been removed. Elsewhere it is the name that the program was
+    started with, without its symbolic links. *)
 val lean_io_app_path : unit -> string Lean_io_error.io
 
 (** Lean's [IO.FS.SystemTime] and [IO.FS.Metadata], which Lean code reads. *)

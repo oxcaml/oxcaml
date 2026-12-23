@@ -415,7 +415,7 @@ let mode_of_int mode =
   | 4 -> Append
   | _ -> invalid_arg "Lean_handle.mode_of_int"
 
-(* Files are opened as C's [fopen] opens them. *)
+(* The flags that C's [fopen] gives to [open]. *)
 let open_flags : mode -> Unix.open_flag list = function
   | Read -> [O_RDONLY]
   | Write -> [O_WRONLY; O_CREAT; O_TRUNC]

@@ -30,10 +30,15 @@
 
 (** The orderings of Lean's kernel on terms. *)
 
-(** A total order on terms that compares their hashes first: [Expr.quickLt].
-    Unlike Lean's order, it also orders the integers and syntax in metadata. *)
+(** An order on terms that compares their constructors, then their hashes and
+    then their structure: [Expr.quickLt]. It is total up to [Expr.eqv]: two
+    terms that differ only in the names and kinds of their binders are not
+    ordered. Unlike Lean's order, it also orders the integers and syntax in
+    metadata. *)
 val lean_expr_quick_lt : Lean_expr_core.expr -> Lean_expr_core.expr -> int#
 
-(** A total order on terms by structure: [Expr.lt]. Unlike Lean's order, it also
-    orders the integers and syntax in metadata. *)
+(** An order on terms by structure: [Expr.lt]. It is total up to [Expr.eqv]: two
+    terms that differ only in the names and kinds of their binders are not
+    ordered. Unlike Lean's order, it also orders the integers and syntax in
+    metadata. *)
 val lean_expr_lt : Lean_expr_core.expr -> Lean_expr_core.expr -> int#

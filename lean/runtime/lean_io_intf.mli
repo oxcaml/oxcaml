@@ -32,10 +32,14 @@
     [Lean_runtime] include this signature. *)
 
 (** The functions that Lean code calls for input and output and for processes,
-    each under the name that its [@[extern]] declaration has in Lean.
-    [Lean_runtime] describes how they are called and how their arguments are
-    represented. As in Lean, a function that takes a path returns an error if
-    the path contains a NUL byte. *)
+    each under the name that its [@[extern]] declaration has in Lean. Two
+    functions have no such declaration: [Lean_program] calls
+    [lean_io_mark_end_initialization], and the compiler emits the calls to
+    [oxcaml_run_init]. [Lean_runtime] describes how they are called and how
+    their arguments are represented. As in Lean, a function that takes a path
+    returns an error if the path contains a NUL byte.
+    [lean_io_process_set_current_dir] does so too, where Lean uses the part of
+    the path before that byte. *)
 module type S = sig
   (** The result of an [IO] action: see [Lean_io.io]. *)
   type 'a io
@@ -68,7 +72,9 @@ module type S = sig
   (** The standard output of the running task: [IO.getStdout]. Unless it has
       been replaced, this is a stream that writes to the standard output of the
       process, one complete write at a time. The output reaches the descriptor
-      when C's [stdout] would write it. *)
+      when C's [stdout] would write it. If standard input and standard output
+      are terminals, every read of standard input also flushes it first, where C
+      does so only for a read that asks the terminal for input. *)
   val lean_get_stdout : unit -> stream
 
   (** The standard error of the running task: [IO.getStderr]. Unless it has been
@@ -77,18 +83,21 @@ module type S = sig
   val lean_get_stderr : unit -> stream
 
   (** Replaces the standard input of the running task and returns the old one:
-      [IO.setStdin]. The stream moves with the task from one domain to another,
-      and other tasks keep their own. *)
+      [IO.setStdin]. The stream moves with the task from one domain to another.
+      Other tasks keep their own, except that a synchronous task, and without a
+      pool every task, shares the streams of the code that runs it. *)
   val lean_get_set_stdin : stream -> stream
 
   (** Replaces the standard output of the running task and returns the old one:
-      [IO.setStdout]. The stream moves with the task from one domain to another,
-      and other tasks keep their own. *)
+      [IO.setStdout]. The stream moves with the task from one domain to another.
+      Other tasks keep their own, except that a synchronous task, and without a
+      pool every task, shares the streams of the code that runs it. *)
   val lean_get_set_stdout : stream -> stream
 
   (** Replaces the standard error of the running task and returns the old one:
-      [IO.setStderr]. The stream moves with the task from one domain to another,
-      and other tasks keep their own. *)
+      [IO.setStderr]. The stream moves with the task from one domain to another.
+      Other tasks keep their own, except that a synchronous task, and without a
+      pool every task, shares the streams of the code that runs it. *)
   val lean_get_set_stderr : stream -> stream
 
   (** {1 Handles}
@@ -97,15 +106,18 @@ module type S = sig
 
   (** Opens the file at a path in an [IO.FS.Mode]: [IO.FS.Handle.mk]. The modes
       are [read], [write], [writeNew], [readWrite] and [append], numbered from
-      0, and the file is opened as C's [fopen] opens it. Writes are flushed
-      immediately. The handle is closed once a collection has found it
+      0, and the file is opened with the flags that C's [fopen] uses. As in
+      Lean, a handle in [append] mode is at position 0 until its first write,
+      where a stream of C's [fopen] can start at the end of the file. Writes are
+      flushed immediately. The handle is closed once a collection has found it
       unreachable, whereas Lean closes it as soon as it is unreachable. *)
   val lean_io_prim_handle_mk : string -> int# -> handle io
 
   (** Reads from a handle until the given number of bytes has been read or the
       input ends, as C's [fread] does: [IO.FS.Handle.read]. The result is empty
       at the end of the input. As in Lean, a number too large for a byte array
-      is an [ENOMEM] error. *)
+      is an [ENOMEM] error, except on a handle that cannot read, where the error
+      is [EBADF] and Lean's is still [ENOMEM]. *)
   val lean_io_prim_handle_read :
     handle -> nativeint_u -> Lean_sarray.Byte_array.t io
 
@@ -116,11 +128,15 @@ module type S = sig
   val lean_io_prim_handle_get_line : handle -> String.t io
 
   (** Writes the bytes to a handle and flushes it: [IO.FS.Handle.write]. An
-      empty write succeeds even on a handle that cannot write. *)
+      empty write succeeds even on a handle that cannot write. On a handle that
+      can write, it flushes the bytes that a failed write left in the buffer,
+      and fails if that flush fails. *)
   val lean_io_prim_handle_write : handle -> Lean_sarray.Byte_array.t -> unit io
 
   (** Writes the string to a handle and flushes it: [IO.FS.Handle.putStr]. An
-      empty write succeeds even on a handle that cannot write. *)
+      empty write succeeds even on a handle that cannot write. On a handle that
+      can write, it flushes the bytes that a failed write left in the buffer,
+      and fails if that flush fails. *)
   val lean_io_prim_handle_put_str : handle -> string -> unit io
 
   (** Flushes a handle: [IO.FS.Handle.flush]. Writes are already flushed
@@ -188,10 +204,16 @@ module type S = sig
   val lean_io_current_dir : unit -> string io
 
   (** The canonical absolute path of a file, with symbolic links resolved:
-      [IO.FS.realPath]. As in Lean, any failure is reported as no such file. *)
+      [IO.FS.realPath]. As in Lean, a failure to resolve the path is reported as
+      no such file, and a NUL byte in the path as an invalid argument. Invalid
+      UTF-8 in the result is replaced by U+FFFD, so the result may not name the
+      file. *)
   val lean_io_realpath : string -> string io
 
-  (** The canonical absolute path of the program being run: [IO.appPath]. *)
+  (** The path of the program being run: [IO.appPath]. On Linux it is the target
+      of [/proc/self/exe], which has [(deleted)] appended once the file of the
+      program has been removed. Elsewhere it is the name that the program was
+      started with, without its symbolic links. *)
   val lean_io_app_path : unit -> string io
 
   (** The metadata of a file, following symbolic links:
@@ -247,10 +269,11 @@ module type S = sig
   val lean_io_process_child_pid : stdio_config -> child -> int#
 
   (** The standard input of a child, and the child without it:
-      [IO.Process.Child.takeStdin]. The result is always [Ok]. The caller must
-      keep the returned child and drop the one passed in. The pipe is closed,
-      and the child sees the end of its input, once a collection has found the
-      handle unreachable. *)
+      [IO.Process.Child.takeStdin]. The result is always [Ok]. The standard
+      input is a handle if it is a pipe, and [()] otherwise. For a pipe, the
+      caller must keep the returned child and drop the one passed in. The pipe
+      is closed, and the child sees the end of its input, once a collection has
+      found the handle unreachable. *)
   val lean_io_process_child_take_stdin :
     ('a : any). stdio_config -> child -> (Lean_value.t * child, 'a) result
 

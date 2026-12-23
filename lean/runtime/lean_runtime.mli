@@ -236,7 +236,9 @@ val lean_expr_instantiate_rev_range :
 
 (** A term with each free variable or metavariable that is an element of the
     array replaced by a bound variable: [Expr.abstract]. The last element of the
-    array becomes the innermost bound variable. *)
+    array becomes the innermost bound variable. An element that is neither a
+    free variable nor a metavariable replaces nothing, and keeps its place in
+    the numbering. *)
 val lean_expr_abstract :
   Lean_expr.expr -> Lean_expr.expr lean_array -> Lean_expr.expr
 
@@ -249,9 +251,9 @@ val lean_expr_abstract_range :
     where that result is not [None]: [Expr.replace]. A term is visited before
     its subterms, and the subterms of a replaced term are not visited. A shared
     subterm that is too shallow for the traversal to record it is visited at
-    each occurrence. A deeper one is visited again only if its entry has been
-    dropped from the cache, which keeps eight entries for each hash (see
-    [Lean_expr_core.Cache]). *)
+    each occurrence that the traversal reaches. A deeper one is visited again,
+    with its subterms, only if its entry has been dropped from the cache, which
+    keeps eight entries for each hash (see [Lean_expr_core.Cache]). *)
 val lean_replace_expr :
   (Lean_expr.expr -> Lean_expr.expr option) -> Lean_expr.expr -> Lean_expr.expr
 
@@ -271,9 +273,12 @@ val lean_find_ext_expr :
   Lean_expr.expr option
 
 (** A term with each level parameter whose name is in the list of names replaced
-    by the level at the same position in the list of levels:
-    [Expr.instantiateLevelParams]. If one list is longer than the other, its
-    extra elements are ignored. *)
+    by the level at the same position in the list of levels: the primitive of
+    [Expr.instantiateLevelParams], which Lean calls only if neither list is
+    empty. If one list is longer than the other, its extra elements are ignored.
+    As in Lean, each [max] and [imax] that has a parameter is simplified, even
+    if no parameter in it was replaced (see
+    [Lean_level.level_instantiate_params]). *)
 val lean_expr_instantiate_level_params :
   Lean_expr.expr ->
   Lean_expr.name list ->
@@ -301,12 +306,17 @@ val lean_expr_eqv_budgeted :
 val lean_expr_equal_budgeted :
   Lean_expr.expr -> Lean_expr.expr -> nativeint_u -> int#
 
-(** A total order on terms that compares their hashes first: [Expr.quickLt].
-    Unlike Lean's order, it also orders the integers and syntax in metadata. *)
+(** An order on terms that compares their constructors, then their hashes and
+    then their structure: [Expr.quickLt]. It is total up to [Expr.eqv]: two
+    terms that differ only in the names and kinds of their binders are not
+    ordered. Unlike Lean's order, it also orders the integers and syntax in
+    metadata. *)
 val lean_expr_quick_lt : Lean_expr.expr -> Lean_expr.expr -> int#
 
-(** A total order on terms by structure: [Expr.lt]. Unlike Lean's order, it also
-    orders the integers and syntax in metadata. *)
+(** An order on terms by structure: [Expr.lt]. It is total up to [Expr.eqv]: two
+    terms that differ only in the names and kinds of their binders are not
+    ordered. Unlike Lean's order, it also orders the integers and syntax in
+    metadata. *)
 val lean_expr_lt : Lean_expr.expr -> Lean_expr.expr -> int#
 
 (** A string representation of a term, for debugging: [Expr.dbgToString]. As in

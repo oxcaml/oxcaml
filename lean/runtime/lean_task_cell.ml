@@ -152,7 +152,7 @@ let result cell =
 let apply (f : value) (x : Lean_value.t) : Lean_value.t =
   (of_value (carried f) : Lean_value.t -> Lean_value.t) x
 
-(* As [apply], for a closure that returns an [IO] action, which is then run. *)
+(* As [apply], for a closure that returns a [BaseIO] action, run afterwards. *)
 let apply_io (f : value) (x : Lean_value.t) : Lean_value.t =
   (of_value (carried f) : Lean_value.t -> unit -> Lean_value.t) x ()
 

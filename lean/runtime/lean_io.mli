@@ -79,8 +79,10 @@ type 'a io = 'a Lean_io_error.io
 
 (** Lean's [IO.FS.Stream], with the same fields in the same order. Lean code
     creates and reads values of this type. Each field is an action, or a
-    function that returns one. An action here is a closure, which takes [()] in
-    place of Lean's world. The argument of [read] is a [USize]: the largest
+    function that returns one. An action here is a closure, whose last parameter
+    takes the place of Lean's world. The runtime passes [()] for it, and
+    compiled Lean code passes the closure of an erased value, so a field must
+    not use that argument. The argument of [read] is a [USize]: the largest
     number of bytes to read. *)
 type stream = Lean_stream.stream =
   { flush : unit -> unit io;
@@ -162,7 +164,9 @@ val make_valid_utf_8 : string -> string
 
 (** The entries of a directory other than [.] and [..], as pairs of the path of
     the directory and the name of the entry, in the order in which the system
-    returns them. For [Lean_runtime], which makes Lean's array of them. *)
+    returns them. As in Lean, invalid UTF-8 in a name is replaced by U+FFFD, so
+    two entries can have the same name. For [Lean_runtime], which makes Lean's
+    array of them. *)
 val read_dir_entries : string -> (string * string) list io
 
 (** After this is called, starting a process leaves the handling of [SIGPIPE]

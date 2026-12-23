@@ -38,7 +38,9 @@ type handle
 
 (** Opens the file at a path in an [IO.FS.Mode]: [IO.FS.Handle.mk]. The modes
     are [read], [write], [writeNew], [readWrite] and [append], numbered from 0,
-    and the file is opened as C's [fopen] opens it. Writes are flushed
+    and the file is opened with the flags that C's [fopen] uses. As in Lean, a
+    handle in [append] mode is at position 0 until its first write, where a
+    stream of C's [fopen] can start at the end of the file. Writes are flushed
     immediately. The handle is closed once a collection has found it
     unreachable, which may be some time after it becomes unreachable, whereas
     Lean closes it immediately. *)
@@ -60,12 +62,16 @@ val lean_io_prim_handle_read :
 val lean_io_prim_handle_get_line : handle -> String.t Lean_io_error.io
 
 (** Writes the bytes to a handle and flushes it: [IO.FS.Handle.write]. An empty
-    write succeeds even on a handle that cannot write. *)
+    write succeeds even on a handle that cannot write. On a handle that can
+    write, it flushes the bytes that a failed write left in the buffer, and
+    fails if that flush fails. *)
 val lean_io_prim_handle_write :
   handle -> Lean_sarray.Byte_array.t -> unit Lean_io_error.io
 
 (** Writes the string to a handle and flushes it: [IO.FS.Handle.putStr]. An
-    empty write succeeds even on a handle that cannot write. *)
+    empty write succeeds even on a handle that cannot write. On a handle that
+    can write, it flushes the bytes that a failed write left in the buffer, and
+    fails if that flush fails. *)
 val lean_io_prim_handle_put_str : handle -> string -> unit Lean_io_error.io
 
 (** Flushes a handle: [IO.FS.Handle.flush]. Writes are already flushed

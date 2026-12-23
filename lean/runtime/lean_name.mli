@@ -69,7 +69,8 @@ val mk_str : name -> String.t -> name
 (** A name with a numeric component appended, and its hash: [Name.num]. *)
 val mk_num : name -> Lean_nat.nat -> name
 
-(** Whether two names are equal. Their hashes are compared first, as in Lean. *)
+(** Whether two names are equal. The hashes of two names that have the same
+    constructor are compared before their components. *)
 val name_eq : name -> name -> bool
 
 (** Lean's [Name.cmp]: component by component from the root, a number being less

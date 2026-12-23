@@ -505,8 +505,8 @@ let lean_io_process_child_kill (_ : stdio_config) child force : unit io =
 
 let lean_io_process_child_pid (_ : stdio_config) child = untag child.process.pid
 
-(* The caller must keep [rest], the child without its standard input, and drop
-   [child], which holds the handle of that input. Once the handle is
+(* For a pipe, the caller has to keep [rest], the child without its standard
+   input, and drop [child], which holds its handle. Once the handle is
    unreachable, the pipe is closed and the child sees the end of its input. If
    this function were inlined, the compiler could read the other fields from
    [child] instead of [rest], keeping [child] and the pipe alive. The test

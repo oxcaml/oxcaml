@@ -82,8 +82,9 @@ module Int_u : sig
       does. *)
   external mul : int# -> int# -> int# = "%int#_mul"
 
-  (** The quotient of two untagged integers, rounded towards zero. The divisor
-      must not be zero. This is not checked. *)
+  (** The quotient of two untagged integers, rounded towards zero. The quotient
+      of [min_int] and -1 is [min_int]. The divisor must not be zero. This is
+      not checked. *)
   external unsafe_div : int# -> int# -> int# = "%int#_unsafe_div"
 
   (** The remainder of the division of [unsafe_div], which has the sign of the

@@ -36,11 +36,12 @@
     field. The [data] and [hash] fields are Lean's computed fields. The
     functions below rely on these fields, so names, levels and terms are private
     types. OxCaml code creates names and terms with the functions below, which
-    compute those fields. OxCaml code cannot create a level: levels are created
-    by compiled Lean code and by [lean_expr_instantiate_level_params]. The types
-    and functions are those of [Lean_name], [Lean_level], [Lean_expr_core],
-    [Lean_expr_eq], [Lean_expr_order] and [Lean_expr_print]. Each has here the
-    comment of its definition. *)
+    compute those fields. This interface has no function that creates a level:
+    levels are created by compiled Lean code and by
+    [lean_expr_instantiate_level_params]. The types and functions are those of
+    [Lean_name], [Lean_level], [Lean_expr_core], [Lean_expr_eq],
+    [Lean_expr_order] and [Lean_expr_print]. Each has here the comment of its
+    definition. *)
 
 (** Lean's [Name]: see [Lean_name.name]. [hash] is the hash that Lean caches.
     The type is private: OxCaml code creates a name with [anonymous], [mk_str]
@@ -232,7 +233,8 @@ val mk_str : name -> String.t -> name
 (** A name with a numeric component appended, and its hash: [Name.num]. *)
 val mk_num : name -> Lean_nat.nat -> name
 
-(** Whether two names are equal. Their hashes are compared first, as in Lean. *)
+(** Whether two names are equal. The hashes of two names that have the same
+    constructor are compared before their components. *)
 val name_eq : name -> name -> bool
 
 (** {2 Levels} *)
@@ -317,7 +319,9 @@ val lean_expr_instantiate_rev_range :
 
 (** A term with each free variable or metavariable that is an element of the
     array replaced by a bound variable: [Expr.abstract]. The last element of the
-    array becomes the innermost bound variable. *)
+    array becomes the innermost bound variable. An element that is neither a
+    free variable nor a metavariable replaces nothing, and keeps its place in
+    the numbering. *)
 val lean_expr_abstract : expr -> Lean_array.t -> expr
 
 (** As [lean_expr_abstract], using only the given number of leading elements of
@@ -328,9 +332,9 @@ val lean_expr_abstract_range : expr -> Lean_nat.nat -> Lean_array.t -> expr
     where that result is not [None]: [Expr.replace]. A term is visited before
     its subterms, and the subterms of a replaced term are not visited. A shared
     subterm that is too shallow for the traversal to record it is visited at
-    each occurrence. A deeper one is visited again only if its entry has been
-    dropped from the cache, which keeps eight entries for each hash (see
-    [Lean_expr_core.Cache]). *)
+    each occurrence that the traversal reaches. A deeper one is visited again,
+    with its subterms, only if its entry has been dropped from the cache, which
+    keeps eight entries for each hash (see [Lean_expr_core.Cache]). *)
 val lean_replace_expr : (expr -> expr option) -> expr -> expr
 
 (** The first subterm that satisfies the predicate, if there is one:
@@ -345,9 +349,12 @@ val lean_find_expr : (expr -> bool) -> expr -> expr option
 val lean_find_ext_expr : (expr -> find_step) -> expr -> expr option
 
 (** A term with each level parameter whose name is in the list of names replaced
-    by the level at the same position in the list of levels:
-    [Expr.instantiateLevelParams]. If one list is longer than the other, its
-    extra elements are ignored. *)
+    by the level at the same position in the list of levels: the primitive of
+    [Expr.instantiateLevelParams], which Lean calls only if neither list is
+    empty. If one list is longer than the other, its extra elements are ignored.
+    As in Lean, each [max] and [imax] that has a parameter is simplified, even
+    if no parameter in it was replaced (see
+    [Lean_level.level_instantiate_params]). *)
 val lean_expr_instantiate_level_params : expr -> name list -> level list -> expr
 
 (** {2 Equality} *)
@@ -373,12 +380,17 @@ val lean_expr_equal_budgeted : expr -> expr -> nativeint_u -> int#
 
 (** {2 Orderings} *)
 
-(** A total order on terms that compares their hashes first: [Expr.quickLt].
-    Unlike Lean's order, it also orders the integers and syntax in metadata. *)
+(** An order on terms that compares their constructors, then their hashes and
+    then their structure: [Expr.quickLt]. It is total up to [Expr.eqv]: two
+    terms that differ only in the names and kinds of their binders are not
+    ordered. Unlike Lean's order, it also orders the integers and syntax in
+    metadata. *)
 val lean_expr_quick_lt : expr -> expr -> int#
 
-(** A total order on terms by structure: [Expr.lt]. Unlike Lean's order, it also
-    orders the integers and syntax in metadata. *)
+(** An order on terms by structure: [Expr.lt]. It is total up to [Expr.eqv]: two
+    terms that differ only in the names and kinds of their binders are not
+    ordered. Unlike Lean's order, it also orders the integers and syntax in
+    metadata. *)
 val lean_expr_lt : expr -> expr -> int#
 
 (** {2 Printing} *)

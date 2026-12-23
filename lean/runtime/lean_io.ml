@@ -34,7 +34,7 @@
 
    An [IO] action takes the "world", which has no runtime representation and so
    is not passed to the functions here. An action represented as a closure (in
-   the fields of a stream, for example) takes a unit value instead. A [BaseIO]
+   the fields of a stream, for example) takes a value in its place. A [BaseIO]
    action returns its result. An [IO] action returns [Ok result] or [Error
    error], which has the same layout as Lean's [EST.Out].
 

@@ -98,9 +98,10 @@ val lean_io_process_child_kill :
 val lean_io_process_child_pid : stdio_config -> child -> int#
 
 (** The standard input of a child, and the child without it:
-    [IO.Process.Child.takeStdin]. The caller must keep the returned child and
-    drop the one passed in. The pipe is closed, and the child sees the end of
-    its input, once a collection has found the handle unreachable. *)
+    [IO.Process.Child.takeStdin]. The standard input is a handle if it is a
+    pipe, and [()] otherwise. For a pipe, the caller must keep the returned
+    child and drop the one passed in. The pipe is closed, and the child sees the
+    end of its input, once a collection has found the handle unreachable. *)
 val lean_io_process_child_take_stdin :
   ('a : any). stdio_config -> child -> (Lean_value.t * child, 'a) result
 

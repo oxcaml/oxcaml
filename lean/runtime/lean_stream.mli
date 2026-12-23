@@ -52,8 +52,8 @@ type stream =
 
 (** The standard input of the running task: [IO.getStdin]. Unless it has been
     replaced, this is a stream that reads the standard input of the process, one
-    task at a time. As in C, a read first flushes standard output if both are
-    terminals. *)
+    task at a time. A read first flushes standard output if both are terminals.
+    C does so only for a read that asks the terminal for input. *)
 val lean_get_stdin : unit -> stream
 
 (** The standard output of the running task: [IO.getStdout]. Unless it has been
@@ -61,7 +61,8 @@ val lean_get_stdin : unit -> stream
     process, one complete write at a time. The output reaches the descriptor
     when C's [stdout] would write it: after each line on a terminal, and
     otherwise each time a buffer of the size that C uses for the file is full.
-*)
+    If standard input and standard output are terminals, every read of standard
+    input also flushes it first. *)
 val lean_get_stdout : unit -> stream
 
 (** The standard error of the running task: [IO.getStderr]. Unless it has been
@@ -70,18 +71,21 @@ val lean_get_stdout : unit -> stream
 val lean_get_stderr : unit -> stream
 
 (** Replaces the standard input of the running task and returns the old one:
-    [IO.setStdin]. The stream moves with the task from one domain to another,
-    and other tasks keep their own. *)
+    [IO.setStdin]. The stream moves with the task from one domain to another.
+    Other tasks keep their own, except that a synchronous task, and without a
+    pool every task, shares the streams of the code that runs it. *)
 val lean_get_set_stdin : stream -> stream
 
 (** Replaces the standard output of the running task and returns the old one:
-    [IO.setStdout]. The stream moves with the task from one domain to another,
-    and other tasks keep their own. *)
+    [IO.setStdout]. The stream moves with the task from one domain to another.
+    Other tasks keep their own, except that a synchronous task, and without a
+    pool every task, shares the streams of the code that runs it. *)
 val lean_get_set_stdout : stream -> stream
 
 (** Replaces the standard error of the running task and returns the old one:
-    [IO.setStderr]. The stream moves with the task from one domain to another,
-    and other tasks keep their own. *)
+    [IO.setStderr]. The stream moves with the task from one domain to another.
+    Other tasks keep their own, except that a synchronous task, and without a
+    pool every task, shares the streams of the code that runs it. *)
 val lean_get_set_stderr : stream -> stream
 
 (** The standard output of the process is flushed without failing, wherever

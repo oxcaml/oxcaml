@@ -118,7 +118,7 @@ type priority =
           finishes. *)
 
 (** What a waiting task does when it runs. [f] is a Lean closure. With [io], [f]
-    returns an [IO] action, and the job runs that action too. *)
+    returns a [BaseIO] action, and the job runs that action too. *)
 type job =
   | Run of value  (** A closure to apply to [()]. *)
   | Map of
