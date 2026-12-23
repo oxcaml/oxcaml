@@ -25,11 +25,10 @@ module Kind = struct
 
   let all = [Entry; Callsite; Branch]
 
-  (* What precedes the parenthesised contents of an annotation of this kind. *)
   let keyword = function
-    | Entry -> "fdo_entry_annotation"
-    | Callsite -> "callsite_counter"
-    | Branch -> "fdo_annotation"
+    | Entry -> Fdo_annotation.Keyword.entry
+    | Callsite -> Fdo_annotation.Keyword.callsite
+    | Branch -> Fdo_annotation.Keyword.edge
 
   let to_string = function
     | Entry -> "entry"
@@ -43,9 +42,7 @@ module Annotation = struct
       contents : string
     }
 
-  let to_string { kind; contents } =
-    let contents = if String.equal contents "" then "<none>" else contents in
-    Kind.to_string kind ^ ": " ^ contents
+  let to_string { kind; contents } = Kind.to_string kind ^ ": " ^ contents
 end
 
 (* The index just after the string literal starting at [i]. *)
@@ -68,14 +65,6 @@ let closing_paren dump i =
   in
   go i ~depth:0
 
-(* The dump is printed with line breaks and indentation, which can fall inside
-   an annotation. *)
-let normalize_spaces s =
-  String.split_on_char '\n' s
-  |> List.map String.trim
-  |> List.filter (fun s -> not (String.equal s ""))
-  |> String.concat " "
-
 (* The annotation starting at [i], if any, with the index just after it. *)
 let annotation_at dump i =
   List.find_map
@@ -87,9 +76,7 @@ let annotation_at dump i =
         && String.equal (String.sub dump i (String.length prefix)) prefix
       then
         let close = closing_paren dump start in
-        let contents =
-          normalize_spaces (String.sub dump start (close - start))
-        in
+        let contents = String.sub dump start (close - start) in
         Some ({ Annotation.kind; contents }, close + 1)
       else None)
     Kind.all
@@ -135,7 +122,9 @@ let suffix s i = String.sub s i (String.length s - i)
    specializations. *)
 let end_of_function contents =
   let rec digits i =
-    match contents.[i] with '0' .. '9' -> digits (i + 1) | _ -> i
+    if i < String.length contents
+    then match contents.[i] with '0' .. '9' -> digits (i + 1) | _ -> i
+    else i
   in
   let rec specializations i =
     if String.starts_with ~prefix:"@(" (suffix contents i)
@@ -157,16 +146,22 @@ module Interior_counters = struct
   (* The function and body hash of an annotation, and the position of its
      counter in the body if it is an interior counter. *)
   let of_annotation ({ kind; contents } : Annotation.t) =
-    let function_end = end_of_function contents in
-    let function_ = String.sub contents 0 function_end in
-    let rest = suffix contents function_end in
+    let function_ contents = String.sub contents 0 (end_of_function contents) in
     match kind with
-    | Entry ->
-      let prefix = " body_hash:" in
-      if String.starts_with ~prefix rest
-      then Some (function_ ^ ":" ^ suffix rest (String.length prefix), None)
-      else None
+    | Entry -> (
+      (* The body hash comes first, then the function's own entry counter. *)
+      let prefix = "body_hash:" in
+      match String.index_opt contents ' ' with
+      | Some space when String.starts_with ~prefix contents ->
+        let body_hash =
+          String.sub contents (String.length prefix)
+            (space - String.length prefix)
+        in
+        Some (function_ (suffix contents (space + 1)) ^ ":" ^ body_hash, None)
+      | Some _ | None -> None)
     | Callsite | Branch ->
+      let function_ = function_ contents in
+      let rest = suffix contents (String.length function_) in
       let edge = suffix rest 1 in
       if String.starts_with ~prefix:"module(" edge
       then None
