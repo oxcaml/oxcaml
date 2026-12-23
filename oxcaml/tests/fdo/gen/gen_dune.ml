@@ -198,9 +198,8 @@ let backend ~sources ~(configs : named_flags list) ~ir_dump =
           ["compare-sets"; dump config source "cmm"; dump config source "ir"] ]
   in
   (* [-dcfg] prints the CFG after each pass that runs, so optional passes set in
-     CI's OCAMLPARAM (like [vectorize]) duplicate the listing, and [use-ssa]
-     drops counters before SSA carries them. Command-line flags cannot override
-     settings after [_] in OCAMLPARAM. *)
+     CI's OCAMLPARAM (like [vectorize]) duplicate the listing. Command-line
+     flags cannot override settings after [_] in OCAMLPARAM. *)
   expect "backend"
     [ without_ocamlparam
         (List.concat_map
@@ -214,7 +213,8 @@ let tests =
       [ "fdo_counters";
         "cmm_switch_counters";
         "selection_counters";
-        "simplify_terminator_counters" ];
+        "simplify_terminator_counters";
+        "ssa_counters" ];
     expect "function_ids"
       (let original = fexpr ~pass:"raw" "function_ids.ml" in
        let edited =
@@ -257,7 +257,11 @@ let tests =
       ~configs:
         [ { name = "default"; flags = [] };
           { name = "o3"; flags = ["-O3"] };
-          { name = "o3_merge_blocks"; flags = ["-O3"; "-cfg-merge-blocks"] } ]
+          { name = "o3_merge_blocks"; flags = ["-O3"; "-cfg-merge-blocks"] };
+          (* [-ssa-validate] checks that the Cfg converted from SSA has the
+             counters of the one selected from Cmm. *)
+          { name = "ssa"; flags = ["-use-ssa"; "-ssa-validate"] };
+          { name = "o3_ssa"; flags = ["-O3"; "-use-ssa"; "-ssa-validate"] } ]
       ~ir_dump:"-dcfg";
     codegen
       ~sources:

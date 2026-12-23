@@ -77,10 +77,11 @@ let print_parameter ppf (var, typ) =
 
 let print ppf (g : Ssa.finished Ssa.graph) =
   let function_info = Ssa.function_info g in
-  Format.fprintf ppf "SSA for %s(%a) : %a@.@." function_info.sym_name
+  Format.fprintf ppf "SSA for %s(%a) : %a%a@.@." function_info.sym_name
     (Format.pp_print_list
        ~pp_sep:(fun ppf () -> Format.fprintf ppf ", ")
        print_parameter)
-    function_info.parameters Printcmm.machtype function_info.ret_type;
+    function_info.parameters Printcmm.machtype function_info.ret_type
+    Fdo_annotation.print_entry function_info.fdo_entry_annotation;
   List.iter (print_block ppf) (Ssa.blocks g);
   Format.fprintf ppf "@."
