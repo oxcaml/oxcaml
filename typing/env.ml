@@ -1352,16 +1352,24 @@ let reset_declaration_caches () =
   Types.Uid.Tbl.clear !used_labels;
   ()
 
+let reset_cache_hooks = ref []
+
+let add_reset_cache_hook f = reset_cache_hooks := f :: !reset_cache_hooks
+
+let run_reset_cache_hooks () = List.iter (fun f -> f ()) !reset_cache_hooks
+
 let reset_cache ~preserve_persistent_env =
   Current_unit.unset ();
   if not preserve_persistent_env then
     Persistent_env.clear !persistent_env;
   reset_declaration_caches ();
+  run_reset_cache_hooks ();
   ()
 
 let reset_cache_toplevel () =
   Persistent_env.clear_missing !persistent_env;
   reset_declaration_caches ();
+  run_reset_cache_hooks ();
   ()
 
 (* get_components *)

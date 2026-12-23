@@ -1242,13 +1242,134 @@ and value_kind_tuple env ~loc ~visited ~depth ~num_nodes_visited elements =
     in
     num_nodes_visited, tuple_kind constructor_shape
 
+(* Cache for top-level [value_kind] queries.
+
+   Only types built from type constructors, tuples and arrows are cached,
+   keyed on their structure: the paths, the shape of the arguments and of
+   tuple elements, and nothing about arrows (an arrow is always [Pgenval] and
+   non-null, whatever its argument and result types; tuple labels are
+   ignored too). For such a type, [value_kind] reads nothing but the
+   declarations reachable from those paths, so the result is the same in
+   every environment that binds the paths to the same declarations:
+   - Environments with local constraints (GADT equations) are not cached.
+   - Paths rooted in global or predefined identifiers denote the same
+     declarations in every environment of a compilation unit.
+   - For other paths, the entry records the declaration each was bound to,
+     and a lookup only hits if the environment binds them to the same
+     (physically equal) declarations.
+   The search depth and node limits of [value_kind] are relative to the
+   top-level type, so caching only top-level queries doesn't change the
+   result. Failures are not cached. The cache is emptied by
+   [Env.reset_cache] and [Env.reset_cache_toplevel]. *)
+module Value_kind_cache : sig
+  val find_or_compute :
+    Env.t -> type_expr -> (unit -> value_kind) -> value_kind
+end = struct
+  type key =
+    | Constr of Path.t * key list
+    | Tuple of key list
+    | Arrow
+
+  module Tbl = Hashtbl.Make (struct
+    type t = key
+
+    let rec equal k1 k2 =
+      match k1, k2 with
+      | Constr (p1, args1), Constr (p2, args2) ->
+        Path.same p1 p2 && List.equal equal args1 args2
+      | Tuple elts1, Tuple elts2 -> List.equal equal elts1 elts2
+      | Arrow, Arrow -> true
+      | (Constr _ | Tuple _ | Arrow), _ -> false
+
+    let rec hash = function
+      | Constr (path, args) ->
+        List.fold_left
+          (fun acc arg -> Hashtbl.hash (acc, hash arg))
+          (Path.hash path) args
+      | Tuple elts ->
+        List.fold_left (fun acc elt -> Hashtbl.hash (acc, hash elt)) 1 elts
+      | Arrow -> 2
+  end)
+
+  type entry =
+    { local_decls : (Path.t * Types.type_declaration) list;
+      result : value_kind
+    }
+
+  let table = Local_store.s_table Tbl.create 256
+
+  let () = Env.add_reset_cache_hook (fun () -> Tbl.reset !table)
+
+  let max_key_size = 16
+
+  exception Not_cacheable
+
+  let rec is_global_path : Path.t -> bool = function
+    | Pident id -> Ident.is_global_or_predef id
+    | Pdot (p, _) | Pextra_ty (p, _) -> is_global_path p
+    | Papply (p1, p2) -> is_global_path p1 && is_global_path p2
+
+  (* The key of [ty] and the paths in it that aren't global. *)
+  let key_of_type ty =
+    let size = ref 0 in
+    let local_paths = ref [] in
+    let rec key ty =
+      incr size;
+      if !size > max_key_size then raise Not_cacheable;
+      match get_desc ty with
+      | Tconstr (path, args, _) ->
+        if not (is_global_path path) then
+          local_paths := path :: !local_paths;
+        Constr (path, List.map key args)
+      | Ttuple elts -> Tuple (List.map (fun (_, ty) -> key ty) elts)
+      | Tarrow _ -> Arrow
+      | _ -> raise Not_cacheable
+    in
+    let ty =
+      match get_desc ty with
+      | Tpoly (ty, []) -> ty
+      | _ -> ty
+    in
+    match key ty with
+    | key -> Some (key, !local_paths)
+    | exception Not_cacheable -> None
+
+  let bound_to_same_decls env local_decls =
+    List.for_all
+      (fun (path, decl) ->
+         match Env.find_type path env with
+         | decl' -> decl == decl'
+         | exception Not_found -> false)
+      local_decls
+
+  let find_or_compute env ty compute =
+    if Env.has_local_constraints env then compute ()
+    else
+      match key_of_type ty with
+      | None -> compute ()
+      | Some (key, local_paths) ->
+        match Tbl.find_opt !table key with
+        | Some { local_decls; result }
+          when bound_to_same_decls env local_decls ->
+          result
+        | Some _ | None ->
+          let result = compute () in
+          (match
+             List.map (fun path -> path, Env.find_type path env) local_paths
+           with
+           | local_decls -> Tbl.replace !table key { local_decls; result }
+           | exception Not_found -> ());
+          result
+end
+
 let value_kind env loc ty =
   try
-    let (_num_nodes_visited, value_kind) =
-      value_kind env ~loc ~visited:Numbers.Int.Set.empty ~depth:0
-        ~num_nodes_visited:0 ty
-    in
-    value_kind
+    Value_kind_cache.find_or_compute env ty (fun () ->
+      let (_num_nodes_visited, value_kind) =
+        value_kind env ~loc ~visited:Numbers.Int.Set.empty ~depth:0
+          ~num_nodes_visited:0 ty
+      in
+      value_kind)
   with
   | Missing_cmi_fallback ->
     raise (Error (loc, Non_value_layout (env, ty, None)))

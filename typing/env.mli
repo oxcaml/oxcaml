@@ -711,6 +711,10 @@ val reset_cache: preserve_persistent_env:bool -> unit
 (* To be called before each toplevel phrase. *)
 val reset_cache_toplevel: unit -> unit
 
+(* Register a function to be called by [reset_cache] and
+   [reset_cache_toplevel], to clear caches kept outside this module. *)
+val add_reset_cache_hook: (unit -> unit) -> unit
+
 (* Remember the current compilation unit. *)
 val set_current_unit: Unit_info.t -> unit
 val get_current_unit : unit -> Unit_info.t option
