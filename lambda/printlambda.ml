@@ -64,22 +64,6 @@ let vector_width = function
   | Boxed_vec256 -> "256"
   | Boxed_vec512 -> "512"
 
-let rec product_elements layouts =
-  "["
-  ^ String.concat "; "
-      (Misc.Stdlib.Iarray.to_list_map product_element layouts)
-  ^ "]"
-
-and product_element = function
-  | Pvalue { raw_kind = Pintval; _ } -> "int"
-  | Pvalue _ -> "addr"
-  | Punboxed_float f -> unboxed_float f
-  | Punboxed_vector v -> unboxed_vector v
-  | Punboxed_or_untagged_integer i -> unboxed_integer i
-  | Punboxed_product layouts -> product_elements layouts
-  | Punboxed_mask | Ptop | Pbottom | Pvoid | Psplicevar _ ->
-    Misc.fatal_error "Printlambda: invalid product array element"
-
 let array_mut = function
   | Mutable -> "array"
   | Immutable | Immutable_unique -> "iarray"
@@ -137,7 +121,7 @@ and raw_value_kind ppf rk =
   | Pgenval -> fprintf ppf "value"
   | Pintval -> fprintf ppf "int"
   | Pboxedfloatval bf -> fprintf ppf "%s" (boxed_float bf)
-  | Parrayval elt_kind -> fprintf ppf "%sarray" (array_representation elt_kind)
+  | Parrayval repr -> fprintf ppf "array<%s>" (array_representation repr)
   | Pboxedintval bi -> fprintf ppf "%s" (boxed_integer bi)
   | Pboxedvectorval bv -> fprintf ppf "%s" (boxed_vector bv)
   | Pboxedmaskval -> fprintf ppf "mask"
@@ -153,35 +137,11 @@ and value_kind ppf vk =
       or_null_suffix nullable
       raw_value_kind raw_kind
 
-and array_representation repr = array_access ~read:"" ~write:"" repr
-
-(* Only print modes that affect the generated code. *)
-and array_access ~read ~write repr =
-  match repr with
-  | Array_unspecialized -> "unspecialized" ^ read ^ write
-  | Array_addr -> "addr" ^ write
+and array_representation = function
+  | Array_unspecialized -> "unspecialized"
+  | Array_addr -> "addr"
   | Array_gc_ignorable -> "gcignorableaddr"
-  | Array_elt_layout (Psplicevar _ as l) ->
-    asprintf "template%s%s %a" read write layout l
-  | Array_elt_layout l when is_int_layout l -> "int"
-  | Array_elt_layout (Pvalue _) ->
-    begin match is_flat_float_array repr with
-    | Always_flat_float -> "float" ^ read
-    | Dynamic_flat_float -> "gen" ^ read ^ write
-    | Never_flat_float -> "addr" ^ write
-    end
-  | Array_elt_layout (Punboxed_product layouts as l) ->
-    let prefix =
-      if array_element_must_be_scanned l then "scannableproduct" ^ write
-      else "ignorableproduct"
-    in
-    prefix ^ " " ^ product_elements layouts
-  | Array_elt_layout (Punboxed_float f) -> unboxed_float f
-  | Array_elt_layout (Punboxed_or_untagged_integer i) -> unboxed_integer i
-  | Array_elt_layout (Punboxed_vector v) -> unboxed_vector v
-  | Array_elt_layout Punboxed_mask -> "unboxed_mask"
-  | Array_elt_layout (Ptop | Pbottom | Pvoid) ->
-    Misc.fatal_error "Printlambda: invalid array element"
+  | Array_elt_layout l -> asprintf "%a" layout l
 
 and layout ppf lay_ =
   match lay_ with
@@ -212,14 +172,16 @@ let block_shape ppf shape = match shape with
       else fprintf ppf "@ %a" mixed_block_shape shape
 
 let array_ref_kind ppf (repr, mode) =
-  let read = match mode with Alloc_heap -> "" | Alloc_local -> "(local)" in
-  pp_print_string ppf (array_access ~read ~write:"" repr)
+  pp_print_string ppf (array_representation repr);
+  match mode with
+  | Alloc_heap -> ()
+  | Alloc_local -> pp_print_string ppf "(local)"
 
 let array_set_kind ppf (repr, mode) =
-  let write =
-    match mode with Modify_heap -> "" | Modify_maybe_stack -> "(local)"
-  in
-  pp_print_string ppf (array_access ~read:"" ~write repr)
+  pp_print_string ppf (array_representation repr);
+  match mode with
+  | Modify_heap -> ()
+  | Modify_maybe_stack -> pp_print_string ppf "(local)"
 
 let layout_annotation ppf lay_ =
   match lay_ with
@@ -247,8 +209,8 @@ let return_kind ppf (mode, kind) =
     | Pintval -> fprintf ppf ": int@ "
     | Pboxedfloatval bf ->
       fprintf ppf ": %s%s%s@ " smode (boxed_float bf) or_null_suffix
-    | Parrayval elt_kind ->
-      fprintf ppf ": %s%sarray%s@ " smode (array_representation elt_kind)
+    | Parrayval repr ->
+      fprintf ppf ": %sarray<%s>%s@ " smode (array_representation repr)
         or_null_suffix
     | Pboxedintval bi ->
       fprintf ppf ": %s%s%s@ " smode (boxed_integer bi) or_null_suffix

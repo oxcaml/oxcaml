@@ -14,11 +14,11 @@
  }
 *)
 
-(* Lambda output:
- * (let (f/261 = (function a/263[addrarray] (array.get[gen] a/263 0)))
- *   (makeblock 0 f/261))
- *)
-(* The [gen] annotation on array.get is expected: the [get] function is typed as
+(* Lambda output with flat float arrays:
+ * (let (f/0 = (function a/0[value<array<addr>>]
+ *               (array.get[? indexed by int] a/0 0)))
+ *   (makeblock 0 f/0)) *)
+(* The [?] annotation on array.get is expected: the [get] function is typed as
    'a array -> 'a, and it's only during simplification of local functions that
    its body is brought back into the body of [f], without changing the
    annotations. Regular inlining would have caused the same situation. *)
