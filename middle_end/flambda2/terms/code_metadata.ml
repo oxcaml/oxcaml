@@ -39,7 +39,7 @@ type t =
     cost_metrics : Cost_metrics.t;
     inlining_arguments : Inlining_arguments.t;
     dbg : Debuginfo.t;
-    fdo_entry_annotation : Fdo_annotation.With_body_hash.t;
+    fdo_entry_annotation : Fdo_annotation.Entry.t option;
     is_tupled : bool;
     is_my_closure_used : bool;
     inlining_decision : Function_decl_inlining_decision_type.t;
@@ -162,7 +162,7 @@ type 'a create_type =
   cost_metrics:Cost_metrics.t ->
   inlining_arguments:Inlining_arguments.t ->
   dbg:Debuginfo.t ->
-  fdo_entry_annotation:Fdo_annotation.With_body_hash.t ->
+  fdo_entry_annotation:Fdo_annotation.Entry.t option ->
   is_tupled:bool ->
   is_my_closure_used:bool ->
   inlining_decision:Function_decl_inlining_decision_type.t ->
@@ -312,7 +312,7 @@ let [@ocamlformat "disable"] print ppf
       @[<hov 1>(cost_metrics@ %a)@]@ \
       @[<hov 1>(inlining_arguments@ %a)@]@ \
       @[<hov 1>%t(dbg@ %a)%t@]@ \
-      @[<hov 1>(fdo_entry_annotation@ %a)@]@ \
+      @[<hov 1>(%s@ %a)@]@ \
       @[<hov 1>%t(is_tupled@ %b)%t@]@ \
       @[<hov 1>(is_my_closure_used@ %b)@]@ \
       %a\
@@ -404,7 +404,8 @@ let [@ocamlformat "disable"] print ppf
     Flambda_colours.debuginfo
     Debuginfo.print_compact dbg
     Flambda_colours.pop
-    Fdo_annotation.With_body_hash.print fdo_entry_annotation
+    Fdo_annotation.Keyword.entry
+    (Misc.Stdlib.Option.print Fdo_annotation.Entry.print) fdo_entry_annotation
     (if is_tupled
     then Flambda_colours.none
     else Flambda_colours.elide)
@@ -643,7 +644,7 @@ let approx_equal
   && Cost_metrics.equal cost_metrics1 cost_metrics2
   && Inlining_arguments.equal inlining_arguments1 inlining_arguments2
   && Int.equal (Debuginfo.compare dbg1 dbg2) 0
-  && Fdo_annotation.With_body_hash.equal fdo_entry_annotation1
+  && Option.equal Fdo_annotation.Entry.equal fdo_entry_annotation1
        fdo_entry_annotation2
   && Bool.equal is_tupled1 is_tupled2
   && Bool.equal is_my_closure_used1 is_my_closure_used2
