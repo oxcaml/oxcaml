@@ -25,6 +25,11 @@ to_cmm.constructs.cmx.dump:
   branch: "Constructs.loop":0:ffb5c364:3:branch "Constructs.loop":0:ffb5c364:6:call
   call: "Constructs.loop":0:ffb5c364:7:call
   branch: "Constructs.loop":0:ffb5c364:2:branch
+  entry: body_hash:16665463 "Constructs.compare":0
+  branch: "Constructs.compare":0:16665463:2:branch
+  call: "Constructs.compare":0:16665463:6:call
+  branch: "Constructs.compare":0:16665463:3:branch
+  call: "Constructs.compare":0:16665463:7:call
 only in to_cmm_fast_path/constructs.simplify.fl:
 only in to_cmm_fast_path.constructs.cmx.dump:
 to_cmm_fast_path.constructs.cmx.dump:
@@ -54,5 +59,10 @@ to_cmm_fast_path.constructs.cmx.dump:
   branch: "Constructs.loop":0:ffb5c364:3:branch "Constructs.loop":0:ffb5c364:6:call
   call: "Constructs.loop":0:ffb5c364:7:call
   branch: "Constructs.loop":0:ffb5c364:2:branch
+  entry: body_hash:16665463 "Constructs.compare":0
+  branch: "Constructs.compare":0:16665463:2:branch
+  call: "Constructs.compare":0:16665463:6:call
+  branch: "Constructs.compare":0:16665463:3:branch
+  call: "Constructs.compare":0:16665463:7:call
 only in to_cmm_o3_reaper/simplify.reaper.fl:
 only in to_cmm_o3_reaper.simplify.cmx.dump:
