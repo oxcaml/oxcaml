@@ -205,6 +205,32 @@ let backend ~sources ~(configs : named_flags list) ~ir_dump =
        configs
     @ [annotations ["list"; dump (List.hd configs) (List.hd sources) "ir"]])
 
+(* Compare each source's Linear counters against its decoded ELF metadata, then
+   print the decoded metadata for [print]. *)
+let metadata ~sources ~print =
+  let decoded source =
+    "metadata." ^ Filename.chop_extension source ^ ".metadata"
+  in
+  let compare source =
+    let path ext = "metadata/" ^ Filename.chop_extension source ^ ext in
+    let linear = dump_file (path ".cmx") in
+    compile ~output:(path ".cmx")
+      ~flags:["-O3"; "-fdo-metadata"; "-fdo-metadata-names"; "-dlinear"]
+      ~stderr:linear source
+    @ [ run ["%{bin:ocamlopt.opt}"; "-o"; path ".exe"; path ".cmx"];
+        field "with-stdout-to"
+          [ Atom (decoded source);
+            run
+              [ "%{bin:oxcaml-fdo-decode}";
+                "-dump-metadata";
+                "-binary";
+                path ".exe" ] ];
+        annotations ["compare-sets"; linear; decoded source] ]
+  in
+  expect ~requires:amd64_linux "metadata"
+    (List.concat_map compare sources
+    @ List.map (fun source -> run ["cat"; decoded source]) print)
+
 let tests =
   [ units
       [ "fdo_counters";
@@ -262,6 +288,11 @@ let tests =
           { name = "ssa"; flags = ["-use-ssa"; "-ssa-validate"] };
           { name = "o3_ssa"; flags = ["-O3"; "-use-ssa"; "-ssa-validate"] } ]
       ~ir_dump:"-dlinear";
+    (* The decoded metadata has every Linear counter, except for instructions
+       deleted by peephole optimisation. [actions.ml] covers every action. *)
+    metadata
+      ~sources:["actions.ml"; "constructs.ml"; "simplify.ml"]
+      ~print:["actions.ml"];
     codegen
       ~sources:
         [ "body_hash.ml";
