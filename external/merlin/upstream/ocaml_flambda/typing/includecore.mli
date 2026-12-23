@@ -138,6 +138,7 @@ type type_mismatch =
   | Unsafe_mode_crossing of unsafe_mode_crossing_mismatch
 
 type law_mismatch =
+  | Law_flag_mismatch
   | Law_arity of { impl : int; intf : int }
   | Law_parameter_types of
       { parameter : string; error : Errortrace.equality_error }

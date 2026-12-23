@@ -4187,6 +4187,7 @@ let tree_of_law_declaration id decl =
   let tree = tree_of_law_clause decl in
   Osig_law
     { olaw_name = Ident.name id;
+      olaw_flag = decl.law_flag;
       olaw_params;
       olaw_assumptions = List.map tree decl.law_assumptions;
       olaw_conclusion = tree decl.law_conclusion }
