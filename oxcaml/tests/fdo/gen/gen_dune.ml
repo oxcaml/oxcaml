@@ -152,6 +152,12 @@ module Traced = struct
     run
       (("%{bin:oxcaml-fdo-decode}" :: args)
       @ ["-perf-script-output"; lbr t; "-binary"; exe t])
+
+  let profile t = path t ".fdo"
+
+  let decode_profile t =
+    [ decode t ["-o"; profile t];
+      run ["%{bin:oxcaml-fdo-decode}"; "-dump"; profile t; "-binary"; exe t] ]
 end
 
 (* {2 Tests} *)
@@ -169,19 +175,31 @@ let enabled_if requires =
       | [] -> main_context
       | requires -> List (Atom "and" :: main_context :: requires)) ]
 
-(* Run [actions] and compare what they print with [name ^ ".output"]. The test
-   only runs where the conditions [requires] hold. *)
-let expect ?(requires = []) name actions =
-  let output = name ^ ".output" and corrected = name ^ ".output.corrected" in
-  [ field "rule"
-      [ enabled_if requires;
-        field "action" [field "with-stdout-to" [Atom corrected; progn actions]]
-      ];
-    field "rule"
-      [ field "alias" [Atom "runtest"];
-        enabled_if requires;
-        field "deps" (atoms [output; corrected]);
-        field "action" [field "diff" (atoms [output; corrected])] ] ]
+(* For each [name, actions] of [outputs], run [actions] and compare what they
+   print with [name ^ ".output"]. The actions run in order in one rule, so that
+   they can share files. The tests only run where the conditions [requires]
+   hold. *)
+let expect_all ?(requires = []) outputs =
+  let corrected name = name ^ ".output.corrected" in
+  field "rule"
+    [ enabled_if requires;
+      field "action"
+        [ progn
+            (List.map
+               (fun (name, actions) ->
+                 field "with-stdout-to" [Atom (corrected name); progn actions])
+               outputs) ] ]
+  :: List.map
+       (fun (name, _) ->
+         let output = name ^ ".output" in
+         field "rule"
+           [ field "alias" [Atom "runtest"];
+             enabled_if requires;
+             field "deps" (atoms [output; corrected name]);
+             field "action" [field "diff" (atoms [output; corrected name])] ])
+       outputs
+
+let expect ?requires name actions = expect_all ?requires [name, actions]
 
 (* Run each program [name ^ ".ml"]; its output is compared as in [expect]. The
    programs can use the module [Test_ir]. *)
@@ -285,6 +303,18 @@ let metadata ~sources ~print =
     (List.concat_map compare sources
     @ List.map (fun source -> run ["cat"; decoded source]) print)
 
+(* The stages of the traced program [name ^ ".ml"]. The output of a stage is
+   compared with [<name>.<stage>.output]. [profile] prints the profile decoded
+   from the trace. *)
+let traced name =
+  let traced = { Traced.dir = name; source = name ^ ".ml" } in
+  let stage stage actions = name ^ "." ^ stage, actions in
+  expect_all ~requires:amd64_linux
+    [ stage "profile"
+        (Traced.compile_with_metadata traced
+        @ Traced.trace traced
+        @ Traced.decode_profile traced) ]
+
 let tests =
   [ units
       [ "fdo_counters";
@@ -294,7 +324,8 @@ let tests =
         "ssa_counters";
         "cfg_to_linear_counters";
         "metadata_format";
-        "perf_script_parsing" ];
+        "perf_script_parsing";
+        "fdo_profile_queries" ];
     expect "function_ids"
       (let original = fexpr ~pass:"raw" "function_ids.ml" in
        let edited =
@@ -358,6 +389,8 @@ let tests =
        @ Traced.compile_with_metadata traced
        @ Traced.trace traced ~without_metadata:[fold]
        @ [Traced.decode traced ["-dump-trace"]]);
+    traced "specialize";
+    traced "jump_table";
     codegen
       ~sources:
         [ "body_hash.ml";
