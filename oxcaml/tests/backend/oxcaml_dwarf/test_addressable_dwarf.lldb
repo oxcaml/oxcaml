@@ -8,4 +8,22 @@
 (lldb) c
 (lldb) b Test_addressable_dwarf.f_rec_record
 (lldb) c
+(lldb) b Test_addressable_dwarf.f_i8_inh
+(lldb) c
+(lldb) b Test_addressable_dwarf.f_f64_inh
+(lldb) c
+(lldb) b Test_addressable_dwarf.f_f32_inh
+(lldb) c
+(lldb) b Test_addressable_dwarf.f_void_inh
+(lldb) c
+(lldb) b Test_addressable_dwarf.f_i8
+(lldb) c
+(lldb) b Test_addressable_dwarf.f_inh_wrapping_addr
+(lldb) c
+(lldb) b Test_addressable_dwarf.f_inh_wrapping_inh
+(lldb) c
+(lldb) b Test_addressable_dwarf.f_pair_inh
+(lldb) c
+(lldb) b Test_addressable_dwarf.f_void_and_inh
+(lldb) c
 (lldb) quit

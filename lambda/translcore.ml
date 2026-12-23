@@ -1094,62 +1094,66 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
       in
       let sem = add_barrier_to_read (transl_unique_barrier ubr) sem in
       let prim_and_args =
-        match record_repres with
-          Record_boxed
-        | Record_inlined (_, Constructor_uniform_value, Variant_boxed) ->
-          let immediate_or_pointer, _ = maybe_pointer e in
-          if Types.is_atomic lbl.lbl_mut
-          then
-            Some
-              (Patomic_load_field { immediate_or_pointer },
-               [targ;
-                Lconst (Const_base (Const_int (
-                  field_offset_for_label lbl record_repres)))])
-          else
-            Some (Pfield (lbl.lbl_pos, immediate_or_pointer, sem), [targ])
-        | Record_unboxed | Record_inlined (_, _, Variant_unboxed) -> None
-        | Record_float ->
-          let locality_mode =
-            match float with
-            | Boxing (locality_mode, _) -> locality_mode
-            | Non_boxing _ -> assert false
-          in
-          let mode = transl_typed_locality_mode_r locality_mode in
-          Some (Pfloatfield (lbl.lbl_pos, sem, mode), [targ])
-        | Record_ufloat ->
-          Some (Pufloatfield (lbl.lbl_pos, sem), [targ])
-        | Record_inlined (_, Constructor_uniform_value, Variant_extensible) ->
-          let immediate_or_pointer, _ = maybe_pointer e in
-          if Types.is_atomic lbl.lbl_mut
-          then
-            Some
-              (Patomic_load_field { immediate_or_pointer },
-               [targ;
-                Lconst (Const_base (Const_int (
-                  field_offset_for_label lbl record_repres)))])
-          else
-            Some (Pfield (lbl.lbl_pos + 1, immediate_or_pointer, sem), [targ])
-        | Record_inlined (_, Constructor_mixed _, Variant_extensible) ->
-            (* CR layouts v5.9: support this *)
-            fatal_error
-              "Mixed inlined records not supported for extensible variants"
-        | Record_inlined (_, Constructor_mixed shape, Variant_boxed)
-          (* CR layouts v5: once all-void records are allowed, handle
-             constructors with all-void inline records, which are stored as
-             immediates *)
-        | Record_mixed shape ->
-          let shape =
-            refine_mixed_field_nullability e.exp_env e.exp_type shape
-              lbl.lbl_pos
-          in
-          if Types.is_atomic lbl.lbl_mut then
-            Some
-              (Patomic_load_mixed_field { index = lbl.lbl_pos; shape }, [targ])
-          else
-            Some (Pmixedfield ([lbl.lbl_pos], shape, sem), [targ])
-        | Record_inlined (_, _, Variant_with_null) -> assert false
-        | Record_inlined (_, Constructor_immediate_all_void, _) ->
-          fatal_error "transl_exp0: immediate record representation"
+        match Lambda.record_box_layout record_repres with
+        | Some layout -> Some (Punbox layout, [targ])
+        | None ->
+          match record_repres with
+            Record_boxed
+          | Record_inlined (_, Constructor_uniform_value, Variant_boxed) ->
+            let immediate_or_pointer, _ = maybe_pointer e in
+            if Types.is_atomic lbl.lbl_mut
+            then
+              Some
+                (Patomic_load_field { immediate_or_pointer },
+                 [targ;
+                  Lconst (Const_base (Const_int (
+                    field_offset_for_label lbl record_repres)))])
+            else
+              Some (Pfield (lbl.lbl_pos, immediate_or_pointer, sem), [targ])
+          | Record_unboxed | Record_inlined (_, _, Variant_unboxed) -> None
+          | Record_float ->
+            let locality_mode =
+              match float with
+              | Boxing (locality_mode, _) -> locality_mode
+              | Non_boxing _ -> assert false
+            in
+            let mode = transl_typed_locality_mode_r locality_mode in
+            Some (Pfloatfield (lbl.lbl_pos, sem, mode), [targ])
+          | Record_ufloat ->
+            Some (Pufloatfield (lbl.lbl_pos, sem), [targ])
+          | Record_inlined (_, Constructor_uniform_value, Variant_extensible) ->
+            let immediate_or_pointer, _ = maybe_pointer e in
+            if Types.is_atomic lbl.lbl_mut
+            then
+              Some
+                (Patomic_load_field { immediate_or_pointer },
+                 [targ;
+                  Lconst (Const_base (Const_int (
+                    field_offset_for_label lbl record_repres)))])
+            else
+              Some (Pfield (lbl.lbl_pos + 1, immediate_or_pointer, sem), [targ])
+          | Record_inlined (_, Constructor_mixed _, Variant_extensible) ->
+              (* CR layouts v5.9: support this *)
+              fatal_error
+                "Mixed inlined records not supported for extensible variants"
+          | Record_inlined (_, Constructor_mixed shape, Variant_boxed)
+            (* CR layouts v5: once all-void records are allowed, handle
+               constructors with all-void inline records, which are stored as
+               immediates *)
+          | Record_mixed shape ->
+            let shape =
+              refine_mixed_field_nullability e.exp_env e.exp_type shape
+                lbl.lbl_pos
+            in
+            if Types.is_atomic lbl.lbl_mut then
+              Some
+                (Patomic_load_mixed_field { index = lbl.lbl_pos; shape },
+                 [targ])
+            else
+              Some (Pmixedfield ([lbl.lbl_pos], shape, sem), [targ])
+          | Record_inlined (_, _, Variant_with_null) -> assert false
+          | Record_inlined (_, Constructor_immediate_all_void, _) ->
+            fatal_error "transl_exp0: immediate record representation"
       in
       begin match prim_and_args with
       | None -> targ
@@ -2933,98 +2937,104 @@ and transl_record ~scopes loc env mode fields repres opt_init_expr =
       then Mutable
       else Immutable in
     let lam =
-      try
-        if mut = Mutable then raise Not_constant;
-        let cl = List.map extract_constant ll in
-        match repres with
-        | Record_boxed -> Lconst(Const_block(0, cl))
-        | Record_inlined (Ordinary {runtime_tag},
-                          Constructor_uniform_value, Variant_boxed) ->
-            Lconst(Const_block(runtime_tag, cl))
-        | Record_unboxed | Record_inlined (_, _, Variant_unboxed) ->
-            Lconst(match cl with [v] -> v | _ -> assert false)
-        | Record_float ->
-            Lconst(Const_float_block(List.map extract_float cl))
-        | Record_mixed shape
-          when Mixed_product_bytes.shape_is_all_value shape ->
-            (* See Note [Constant all-value mixed records]. *)
-            raise Not_constant
-        | Record_mixed shape ->
-            if Clflags.target_is_native () then
-              Lconst(Const_mixed_block(0, shape, cl))
-            else
-              (* CR layouts v5.9: Structured constants for mixed blocks should
-                 be supported in bytecode. See symtable.ml for the difficulty.
+      match Lambda.record_box_layout repres with
+      | Some layout ->
+          (* Even a constant must follow the layout's boxing convention. *)
+          Lprim (Pbox (layout, Option.get mode), ll, of_location ~scopes loc)
+      | None ->
+        try
+          if mut = Mutable then raise Not_constant;
+          let cl = List.map extract_constant ll in
+          match repres with
+          | Record_boxed -> Lconst(Const_block(0, cl))
+          | Record_inlined (Ordinary {runtime_tag},
+                            Constructor_uniform_value, Variant_boxed) ->
+              Lconst(Const_block(runtime_tag, cl))
+          | Record_unboxed | Record_inlined (_, _, Variant_unboxed) ->
+              Lconst(match cl with [v] -> v | _ -> assert false)
+          | Record_float ->
+              Lconst(Const_float_block(List.map extract_float cl))
+          | Record_mixed shape
+            when Mixed_product_bytes.shape_is_all_value shape ->
+              (* See Note [Constant all-value mixed records]. *)
+              raise Not_constant
+          | Record_mixed shape ->
+              if Clflags.target_is_native () then
+                Lconst(Const_mixed_block(0, shape, cl))
+              else
+                (* CR layouts v5.9: Structured constants for mixed blocks should
+                   be supported in bytecode. See symtable.ml for the difficulty.
+                *)
+                raise Not_constant
+          | Record_inlined
+              (Ordinary { runtime_tag = _; _ }, Constructor_mixed shape,
+               Variant_boxed)
+            when Mixed_product_bytes.shape_is_all_value shape ->
+              (* See Note [Constant all-value mixed records]. *)
+              raise Not_constant
+          | Record_inlined (_, Constructor_mixed _, Variant_boxed)
+          | Record_ufloat ->
+              (* CR layouts v5.1: We should support structured constants for
+                 blocks containing unboxed float literals.
               *)
               raise Not_constant
-        | Record_inlined
-            (Ordinary { runtime_tag = _; _ }, Constructor_mixed shape,
-             Variant_boxed)
-          when Mixed_product_bytes.shape_is_all_value shape ->
-            (* See Note [Constant all-value mixed records]. *)
-            raise Not_constant
-        | Record_inlined (_, Constructor_mixed _, Variant_boxed)
-        | Record_ufloat ->
-            (* CR layouts v5.1: We should support structured constants for
-               blocks containing unboxed float literals.
-            *)
-            raise Not_constant
-        | Record_inlined (_, _, (Variant_extensible | Variant_with_null))
-        | Record_inlined ((Extension _ | Null), _, _) ->
-            raise Not_constant
-        | Record_inlined (_, Constructor_immediate_all_void, _) ->
-          fatal_error "transl_record: unexpected immediate representation"
-      with Not_constant ->
-        let loc = of_location ~scopes loc in
-        match repres with
-          Record_boxed ->
-            let shape = List.map must_be_value shape in
-            Lprim(Pmakeblock(0, mut,
-                             Lambda.block_shape_of_value_kinds (Some shape),
-                             Option.get mode), ll, loc)
-        | Record_inlined (Ordinary {runtime_tag},
-                          Constructor_uniform_value, Variant_boxed) ->
-            let shape = List.map must_be_value shape in
-            Lprim(Pmakeblock(runtime_tag, mut,
-                             Lambda.block_shape_of_value_kinds (Some shape),
-                             Option.get mode), ll, loc)
-        | Record_unboxed | Record_inlined (Ordinary _, _, Variant_unboxed) ->
-            (match ll with [v] -> v | _ -> assert false)
-        | Record_float ->
-            Lprim(Pmakefloatblock (mut, Option.get mode), ll, loc)
-        | Record_ufloat ->
-            Lprim(Pmakeufloatblock (mut, Option.get mode), ll, loc)
-        | Record_inlined (Extension _,
-                          Constructor_mixed _, Variant_extensible) ->
-            (* CR layouts v5.9: support this *)
-            fatal_error
-              "Mixed inlined records not supported for extensible variants"
-        | Record_inlined (Extension path,
-                          Constructor_uniform_value, Variant_extensible) ->
-            let shape = List.map must_be_value shape in
-            let slot = transl_extension_path loc env path in
-            Lprim(Pmakeblock(0,
-                             mut,
-                             Lambda.block_shape_of_value_kinds
-                               (Some (Lambda.generic_value :: shape)),
-                             Option.get mode),
-                  slot :: ll, loc)
-        | Record_inlined (Extension _, _, (Variant_unboxed | Variant_boxed))
-        | Record_inlined (Ordinary _, _, Variant_extensible) ->
-            assert false
-        | Record_mixed shape ->
-            Lprim (Pmakeblock (0, mut, Shape shape, Option.get mode), ll, loc)
-        | Record_inlined (Ordinary { runtime_tag },
-                          Constructor_mixed shape, Variant_boxed) ->
-            (* CR layouts v5: once all-void records are allowed, handle
-              constructors with all-void inline records, which are stored as
-              immediates *)
-            Lprim (Pmakeblock (runtime_tag, mut, Shape shape, Option.get mode),
-                   ll, loc)
-        | Record_inlined (_, _, Variant_with_null) -> assert false
-        | Record_inlined (Null, _, _) -> assert false
-        | Record_inlined (_, Constructor_immediate_all_void, _) ->
-          fatal_error "transl_record: unexpected immediate representation"
+          | Record_inlined (_, _, (Variant_extensible | Variant_with_null))
+          | Record_inlined ((Extension _ | Null), _, _) ->
+              raise Not_constant
+          | Record_inlined (_, Constructor_immediate_all_void, _) ->
+            fatal_error "transl_record: unexpected immediate representation"
+        with Not_constant ->
+          let loc = of_location ~scopes loc in
+          match repres with
+            Record_boxed ->
+              let shape = List.map must_be_value shape in
+              Lprim(Pmakeblock(0, mut,
+                               Lambda.block_shape_of_value_kinds (Some shape),
+                               Option.get mode), ll, loc)
+          | Record_inlined (Ordinary {runtime_tag},
+                            Constructor_uniform_value, Variant_boxed) ->
+              let shape = List.map must_be_value shape in
+              Lprim(Pmakeblock(runtime_tag, mut,
+                               Lambda.block_shape_of_value_kinds (Some shape),
+                               Option.get mode), ll, loc)
+          | Record_unboxed | Record_inlined (Ordinary _, _, Variant_unboxed) ->
+              (match ll with [v] -> v | _ -> assert false)
+          | Record_float ->
+              Lprim(Pmakefloatblock (mut, Option.get mode), ll, loc)
+          | Record_ufloat ->
+              Lprim(Pmakeufloatblock (mut, Option.get mode), ll, loc)
+          | Record_inlined (Extension _,
+                            Constructor_mixed _, Variant_extensible) ->
+              (* CR layouts v5.9: support this *)
+              fatal_error
+                "Mixed inlined records not supported for extensible variants"
+          | Record_inlined (Extension path,
+                            Constructor_uniform_value, Variant_extensible) ->
+              let shape = List.map must_be_value shape in
+              let slot = transl_extension_path loc env path in
+              Lprim(Pmakeblock(0,
+                               mut,
+                               Lambda.block_shape_of_value_kinds
+                                 (Some (Lambda.generic_value :: shape)),
+                               Option.get mode),
+                    slot :: ll, loc)
+          | Record_inlined (Extension _, _, (Variant_unboxed | Variant_boxed))
+          | Record_inlined (Ordinary _, _, Variant_extensible) ->
+              assert false
+          | Record_mixed shape ->
+              Lprim (Pmakeblock (0, mut, Shape shape, Option.get mode), ll, loc)
+          | Record_inlined (Ordinary { runtime_tag },
+                            Constructor_mixed shape, Variant_boxed) ->
+              (* CR layouts v5: once all-void records are allowed, handle
+                constructors with all-void inline records, which are stored as
+                immediates *)
+              Lprim
+                (Pmakeblock (runtime_tag, mut, Shape shape, Option.get mode),
+                 ll, loc)
+          | Record_inlined (_, _, Variant_with_null) -> assert false
+          | Record_inlined (Null, _, _) -> assert false
+          | Record_inlined (_, Constructor_immediate_all_void, _) ->
+            fatal_error "transl_record: unexpected immediate representation"
     in
     begin match opt_init_expr with
       None -> lam

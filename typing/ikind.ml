@@ -1283,13 +1283,15 @@ let type_decl_rhs_kind_poly (ctx : Solver.ctx) (decl : Types.type_declaration) :
        body. *)
     | _ when type_decl_allows_any_crossing decl -> use_decl_jkind ()
     | Types.Type_abstract _ | Types.Type_open -> use_decl_jkind ()
+    | Types.Type_record ([{ ld_inherit = Inherited; _ }], _, _) ->
+      (* CR box: Be more precise than just [value] when we give boxed records
+         [box] kinds. *)
+      use_decl_jkind ()
     | Types.Type_record (lbls, rep, _umc_opt) ->
       let base =
         let base_lat, source =
           match rep with
           | Types.Record_unboxed -> Axis_lattice.immediate, "unboxed records"
-          (* CR box: This will no longer be [non_float] once we update the
-             representation of singleton float64 records *)
           | _ -> Axis_lattice.immutable_data, "boxed records"
         in
         Ldd.const base_lat |> decl_base_provenance ctx source

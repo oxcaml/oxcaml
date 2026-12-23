@@ -467,6 +467,11 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
             Mixed_block_shape.Field_for_printing.of_shape shape ~index:pos
           with
           | Void -> Void_field
+          | Singleton _
+            when not (is_real_block obj) || O.tag obj = Obj.double_tag ->
+              (* A singleton mixed record may itself be an immediate or a
+                 boxed float, rather than a block containing the field. *)
+              Abstract_field
           | Unboxed_product | Singleton _
             when not (Clflags.target_is_native ()) ->
               (* Only native code reorders a mixed block's fields; bytecode

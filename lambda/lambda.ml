@@ -996,6 +996,17 @@ let unboxed_product_boxed_like elems =
      [layout]). *)
   | None | Some (_ :: _ :: _) -> None
 
+let boxed_like = function
+  | Punboxed_product elements -> unboxed_product_boxed_like elements
+  | layout -> if is_addressable layout then None else Some layout
+
+let record_box_layout = function
+  | Record_mixed [| layout |] when Option.is_some (boxed_like layout) ->
+    Some layout
+  | Record_mixed _ | Record_boxed | Record_unboxed | Record_inlined _
+  | Record_float | Record_ufloat ->
+    None
+
 let rec equal_ignorable_product_element_kind k1 k2 =
   match k1, k2 with
   | Pint_ignorable, Pint_ignorable -> true
@@ -3149,7 +3160,11 @@ let primitive_may_allocate : primitive -> locality_mode option = function
   | Punbox_mask -> None
   | Pbox_mask m -> Some m
   | Punbox_unit -> None
-  | Pbox (_, m) -> Some m
+  | Pbox (_, m) ->
+    (* CR box: [Pbox] doesn't actually allocate when its layout boxes as an
+       immediate, so this over-approximates. As a result, [stack_] is accepted
+       on such boxes / [inherit] records. *)
+    Some m
   | Pjoin_vec256 | Psplit_vec256 ->
     (* Aborts in bytecode, unboxed in native code *)
     None

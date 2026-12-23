@@ -1003,9 +1003,12 @@ and record_representation =
      but operations on these (e.g., projection, update) work with unboxed floats
      rather than boxed floats. *)
   | Record_mixed of mixed_product_shape
-  (* The record contains a mix of values and unboxed elements. The block
-     is tagged such that polymorphic operations will not work.
-  *)
+  (* The record contains a mix of values and unboxed elements. Ordinarily is a
+     tagged block (so that polymorphic operations do not work), but singleton
+     [inherit] records are represented as [box]es of the field (perhaps as
+     tagged immediates). *)
+  (* CR zeisbach: Consider renaming [Record_mixed] to [Record_product]
+     in both Types and Lambda. *)
   | Record_dummy of { represent_as_float_array : bool }
   (* Note [Record_dummy]:
      We typecheck type declarations before updating their kinds, yet some record

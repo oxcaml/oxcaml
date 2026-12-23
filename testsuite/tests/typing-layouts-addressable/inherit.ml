@@ -206,13 +206,61 @@ Error: This variant or record definition does not match that of type "t"
        This is an inherit field and the original is not.
 |}]
 
-(* CR zeisbach: add tests that confirm these work. *)
+(* The most precise kinds that these currently have. *)
+(* CR box: Boxed records with an [inherit] field get kind [value], with no mode
+   crossing. We should give them more precise kinds. *)
+type t : value (* non_pointer *) = { inherit a : int8# }
+type u : bits8 = t#
 
-type t = { inherit a : int8# }
+type w : value (* non_pointer64 *) = { inherit w : int32_u }
+
+(* Not a flat float record, so it has an unboxed version *)
+type tf : value = { inherit x : float }
+type uf : value = tf#
+
 [%%expect{|
 type t = { inherit a : int8#; }
+type u = t#
+type w = { inherit w : int32_u; }
+type tf = { inherit x : float; }
+type uf = tf#
 |}]
 
+(* Must be rejected *)
+type t : value non_float = { inherit x : float# }
+[%%expect{|
+Line 1, characters 0-49:
+1 | type t : value non_float = { inherit x : float# }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "t" is value
+         because it's a boxed record type.
+       But the layout of type "t" must be a sublayout of value non_float
+         because of the annotation on the declaration of the type t.
+       Note: The kinds mutable_data, immutable_data, and sync_data have
+       the layout value non_float.
+|}]
+
+type ('a : any) tp : value (* any box *) = { inherit a : 'a }
+type ('a : any) up : any with 'a = 'a tp#
+[%%expect{|
+type ('a : any) tp = { inherit a : 'a; }
+type ('a : any) up = 'a tp#
+|}]
+
+(* CR box: This should succeed once we give refine the type of [tp] above,
+   and we look through properly. *)
+type ti : value non_pointer = int8# tp
+[%%expect{|
+Line 1, characters 0-38:
+1 | type ti : value non_pointer = int8# tp
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "int8# tp" is value
+         because of the definition of tp at line 1, characters 0-61.
+       But the layout of type "int8# tp" must be a sublayout of
+           value non_pointer
+         because of the definition of ti at line 1, characters 0-38.
+       Note: The layout of immediate is value non_pointer.
+|}]
 
 type t = { a : int; inherit b : int8# }
 [%%expect{|

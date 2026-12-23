@@ -1979,8 +1979,8 @@ let rec classify_layout_for_boxing ~machine_width ~prim_name (layout : L.layout)
       "classify_layout_for_boxing: %s: vector or mask layout %a should have \
        been rejected by [Slambda.check_box_layout]"
       prim_name Printlambda.layout layout
-  | Punboxed_product elements -> (
-    match L.unboxed_product_boxed_like elements with
+  | Punboxed_product _ -> (
+    match L.boxed_like layout with
     (* Unarization erases the void components, leaving only [boxed_like]. *)
     | Some boxed_like ->
       classify_layout_for_boxing ~machine_width ~prim_name boxed_like
