@@ -69,13 +69,15 @@ val lean_task_get_own : 'a Lean_task.t -> 'a
 
 (** Creates a task, with the given priority, that applies the function to the
     value of a task: [Task.map]. If the flag is not 0, the new task is
-    synchronous and runs in the domain where the given task finishes. *)
+    synchronous and runs in the domain where the given task finishes, or in the
+    calling domain if that task has already finished. *)
 val lean_task_map :
   ('a -> 'b) -> 'a Lean_task.t -> nat -> int# -> 'b Lean_task.t
 
 (** The task returned by the function for the value of a task, with the given
     priority: [Task.bind]. If the flag is not 0, the function is synchronous and
-    runs in the domain where the given task finishes. *)
+    runs in the domain where the given task finishes, or in the calling domain
+    if that task has already finished. *)
 val lean_task_bind :
   'a Lean_task.t -> ('a -> 'b Lean_task.t) -> nat -> int# -> 'b Lean_task.t
 
@@ -86,14 +88,14 @@ val lean_io_as_task : (unit -> 'a) -> nat -> 'a Lean_task.t
 (** Creates a task, with the given priority, that runs the action returned by
     the function for the value of a task: [BaseIO.mapTask]. If the flag is not
     0, the new task is synchronous and runs in the domain where the given task
-    finishes. *)
+    finishes, or in the calling domain if that task has already finished. *)
 val lean_io_map_task :
   ('a -> unit -> 'b) -> 'a Lean_task.t -> nat -> int# -> 'b Lean_task.t
 
 (** The task returned by the action that the function returns for the value of a
     task, with the given priority: [BaseIO.bindTask]. If the flag is not 0, the
-    action is synchronous and runs in the domain where the given task finishes.
-*)
+    action is synchronous and runs in the domain where the given task finishes,
+    or in the calling domain if that task has already finished. *)
 val lean_io_bind_task :
   'a Lean_task.t ->
   ('a -> unit -> 'b Lean_task.t) ->

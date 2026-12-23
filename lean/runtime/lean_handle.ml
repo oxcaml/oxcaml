@@ -183,9 +183,9 @@ let sweep () =
     ~finally:(fun () -> Atomic.decr sweeps)
     (fun () -> Mutex.protect sweep_lock closing)
 
-(* [handles] is swept when it has grown to twice its size at the last sweep, so
-   that it does not keep the handles closed by their finalisers indefinitely. On
-   average, the creation of each handle pays for examining one other. *)
+(* [handles] is swept once more handles have been added than the last sweep
+   kept, and more than 100, so that the handles that their finalisers closed do
+   not stay in it. On average, a new handle pays for examining one other. *)
 let rec register entry =
   let all = Atomic.get handles in
   if not (Atomic.compare_and_set handles all (entry :: all))

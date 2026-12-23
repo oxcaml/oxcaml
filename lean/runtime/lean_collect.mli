@@ -43,10 +43,11 @@
     run by the domain that created it, at its next poll. *)
 type 'a registry : value mod portable contended with 'a
 
-(** Creates an empty registry. [register] reports that a sweep is due once the
-    registry has more than twice as many entries as it had after the last sweep,
-    or than [min_sweep] if that is larger. On average, the registration of each
-    object therefore pays for examining a bounded number of others. *)
+(** Creates an empty registry. [register] reports that a sweep is due if the
+    registry had, before the new entry, more than twice as many entries as after
+    the last sweep, or than twice [min_sweep] if that is larger. The count of
+    entries is approximate while a sweep runs. On average, the registration of
+    each object therefore pays for examining a bounded number of others. *)
 val registry : min_sweep:int -> 'a registry
 
 (** [register registry ~owner contents] adds the object [owner] to the registry.

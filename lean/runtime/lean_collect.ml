@@ -42,7 +42,7 @@ type 'a entry =
 
 type 'a registry =
   { entries : 'a entry list Atomic.t;
-    registered : int Atomic.t; (* The number of entries. *)
+    registered : int Atomic.t; (* The number of entries, or close to it. *)
     swept : int Atomic.t;
         (* The number of entries when the registry was last swept. *)
     min_sweep : int
