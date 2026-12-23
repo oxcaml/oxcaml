@@ -238,7 +238,7 @@ let define_constant acc t (env : E.t)
   | Compute constant_code ->
     compute (fun env -> Lcnf_expr.code acc t env constant_code)
   | Force { index; ids } ->
-    (* The constant is used here for the first time. *)
+    (* An earlier constant may have forced this one. *)
     compute (fun env ->
         let force = Calls.force_call env decl.name ids in
         Calls.bind_forced acc t env hint ~index force ~body:(fun boxed ->

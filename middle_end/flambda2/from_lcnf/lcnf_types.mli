@@ -32,7 +32,8 @@
 (** The representation of Lean's types of values: kinds, arities and which
     parameters are passed. *)
 
-(** [Void] is only expected as the type of a parameter (see {!param_arity}). *)
+(** [Void] has the kind of a value. It is the type of some results and local
+    variables, and of parameters that are not passed (see {!param_arity}). *)
 val kind_of_ty : Lcnf.ty -> Flambda_kind.With_subkind.t
 
 (** The arity of a result of the given type: a single value. *)
