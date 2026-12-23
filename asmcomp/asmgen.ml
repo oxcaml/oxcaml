@@ -430,11 +430,19 @@ let reorder_blocks_random ppf_dump cl =
 (* The counts of the blocks from the FDO profile, computed only for what uses
    them. *)
 let use_fdo_profile ppf_dump cl =
-  (match Oxcaml_flags.fdo_profile () with
-  | Some profile when !Oxcaml_flags.dump_fdo ->
-    Cfg_fdo_counts.dump ppf_dump (Cfg_fdo_counts.compute profile cl)
-  | Some _ | None -> ());
-  cl
+  let dump = !Oxcaml_flags.dump_fdo
+  and reorder_blocks = !Oxcaml_flags.fdo_reorder_blocks in
+  match Oxcaml_flags.fdo_profile () with
+  | Some profile when dump || reorder_blocks ->
+    let counts = Cfg_fdo_counts.compute profile cl in
+    if dump then Cfg_fdo_counts.dump ppf_dump counts;
+    if reorder_blocks
+    then (
+      Cfg_fdo_layout.reorder_blocks counts cl;
+      if dump then Cfg_fdo_layout.dump ppf_dump counts cl;
+      pass_dump_cfg_if ppf_dump Oxcaml_flags.dump_cfg "After cfg_fdo_layout" cl)
+    else cl
+  | Some _ | None -> cl
 
 let block_layout ppf_dump cl =
   match !Oxcaml_flags.cfg_block_layout with

@@ -35,6 +35,17 @@ type t
 
 val compute : Fdo_profile.t -> Cfg_with_layout.t -> t
 
+(** Returns [true] if the profiled build had the function (counts may be 0). *)
+val is_profiled : t -> bool
+
+val block_count : t -> Label.t -> int64
+
+(** Returns a block's normal (non-exception) successors and edge counts. *)
+val successor_edge_weights : t -> Label.t -> (Label.t * int64) list
+
+(** Prints a block's 1-based position in the layout passed to {!compute}. *)
+val print_block : t -> Format.formatter -> Label.t -> unit
+
 (** Prints block and edge counts for [-dfdo]. Blocks are numbered by their
     position in the layout. *)
 val dump : Format.formatter -> t -> unit
