@@ -1159,11 +1159,12 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
        an unboxed product would result in unintended aliasing. Atomic fields are
        restricted to layout [value_or_null], so this check is purely defensive.
     *)
-    | Patomic_load_idx { layout = Punboxed_product _ }
-    | Patomic_set_idx { layout = Punboxed_product _; _ }
-    | Patomic_exchange_idx { layout = Punboxed_product _; _ }
-    | Patomic_compare_exchange_idx { layout = Punboxed_product _; _ }
-    | Patomic_compare_set_idx { layout = Punboxed_product _; _ } ->
+    | Patomic_load_idx { layout }
+    | Patomic_set_idx { layout; _ }
+    | Patomic_exchange_idx { layout; _ }
+    | Patomic_compare_exchange_idx { layout; _ }
+    | Patomic_compare_set_idx { layout; _ }
+      when Option.is_some (Lambda.unboxed_product_elements layout) ->
       Misc.fatal_errorf
         "Blambda_of_lambda: primitive %a may not be used with unboxed products"
         Printlambda.primitive primitive

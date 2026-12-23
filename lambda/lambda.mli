@@ -1402,6 +1402,9 @@ val is_uniform_block_shape : block_shape -> bool
    there's a splice variable *)
 val mixed_block_of_block_shape : block_shape -> mixed_block_shape option
 
+(** Get the elements of an unboxed product, looking through [Paddressable]. *)
+val unboxed_product_elements : layout -> layout iarray option
+
 (** In bytecode, a block whose only field is an unboxed product, like
     [{ p : #(int * int) }], stores the fields of that product directly, just
     like [{ x : int; y : int }]. This maintains the invariant that values of
