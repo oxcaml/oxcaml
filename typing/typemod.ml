@@ -3599,6 +3599,15 @@ let wrap_constraint_package env mark arg mty mode explicit =
     try
       Includemod.modtypes ~loc:arg.mod_loc env ~mark ~modes mty1 mty2
     with Includemod.Error msg ->
+      (* Only relabel the error, so that it names the packed module. *)
+      let msg : Includemod.explanation =
+        match arg.mod_desc, msg with
+        | Tmod_ident (p, _),
+          (env, In_Module_type ({ symptom = Signature _; _ } as diff)) ->
+            let got = Mty_strengthen (diff.got, p, Not_aliasable) in
+            env, In_Module_type { diff with got }
+        | _ -> msg
+      in
       Error.log_or_raise arg.mod_loc env (Not_included msg);
       Tcoerce_none
   in

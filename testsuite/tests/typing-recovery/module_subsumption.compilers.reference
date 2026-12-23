@@ -153,7 +153,7 @@ File "module_subsumption.ml", line 60, characters 16-17:
 60 | let p = (module W : T)
                      ^
   Signature mismatch:
-  Modules do not match: this module is not included in T
+  Modules do not match: W is not included in T
   The type t is required but not provided
   File "module_subsumption.ml", line 10, characters 20-26:
     Expected declaration
