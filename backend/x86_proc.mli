@@ -77,6 +77,13 @@ val current_output_pos : unit -> output_pos
 
 val output_range : from_pos:output_pos -> to_pos:output_pos -> asm_line list
 
+(** Return whether the line at the given position has been deleted. *)
+val deleted : output_pos -> bool
+
+val insert_label_before : output_pos -> Asm_targets.Asm_label.t -> unit
+
+val insert_label_after : output_pos -> Asm_targets.Asm_label.t -> unit
+
 val peephole_optimize_from : output_pos -> unit
 
 (** Code emission *)

@@ -173,6 +173,12 @@ val llvm_path : string option ref
 val llvm_flags : string ref
 
 val fdo_counters : bool ref
+val fdo_metadata : bool ref
+
+(** Return [true] if [-fdo-counters] or a flag that implies it is enabled. *)
+val fdo_counters_enabled : unit -> bool
+
+val fdo_metadata_names : bool ref
 
 module Flambda2 : sig
   val debug : bool ref
