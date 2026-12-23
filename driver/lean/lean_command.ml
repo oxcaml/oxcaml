@@ -56,8 +56,10 @@ let lean_not_found ~what =
 
 (* The command that runs Lean with [arguments], and with its standard output
    redirected to [stdout] if given. Lean looks up the modules imported by a
-   module in the directories of [path]. The exporter locates Lean's libraries
-   by running [lean], so the directory of the executable must be in PATH. *)
+   module in the directories of [path]. The directory of the executable comes
+   first in PATH: a [lean] that the command runs is looked up there first.
+   The exporter does not run [lean]. It reads Lean's libraries in the
+   toolchain of the executable that runs it. *)
 let lean_command ~path ?stdout arguments =
   let executable = !Oxcaml_flags.Lean.executable in
   let search =

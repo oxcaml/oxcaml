@@ -4,9 +4,8 @@ Lean changes: a pass that has changed gives declarations that the rerun no
 longer reproduces, and the exporter prints each of them with the cause.
 
 The exporter is run on the compiled files of its modules, which a
-compilation leaves in the Lean directory. It looks for lean on the path.
+compilation leaves in the Lean directory.
 
-  $ case ${LEAN:-lean} in */*) PATH=$(dirname "$LEAN"):$PATH ;; esac
   $ echo 'def indexProbe : Nat := 1' > Indexprobe.lean
   $ ocamlopt_lean -O3 -I _lean -c Indexprobe.lean
   $ LEAN_PATH=_lean "${LEAN:-lean}" --run \

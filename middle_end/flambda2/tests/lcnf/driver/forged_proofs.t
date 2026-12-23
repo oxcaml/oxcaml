@@ -604,10 +604,8 @@ Lean's libraries are trusted. Array.foldl, in the program above, is
 implemented by an unsafe function that uses lcProof. Many declarations of
 Lake depend on axioms that Lake declares. A module that uses one is
 accepted. The exporter is run on the compiled files of its modules, which a
-compilation leaves in the Lean directory, and exports this module alone. It
-looks for lean on the path.
+compilation leaves in the Lean directory, and exports this module alone.
 
-  $ case ${LEAN:-lean} in */*) PATH=$(dirname "$LEAN"):$PATH ;; esac
   $ cat > Proofslake.lean <<'END'
   > import Lake
   > def configs : Lake.FacetConfigMap := Lake.initFacetConfigs

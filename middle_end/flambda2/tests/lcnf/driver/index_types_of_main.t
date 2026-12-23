@@ -1,9 +1,7 @@
 The check of index types accepts what the export accepts. Lean moves the
 index out of main into a closed term, which the export leaves in main and
-does not lower. The exporter, which the check runs directly, looks for lean
-on the path.
+does not lower. The check runs the exporter directly.
 
-  $ case ${LEAN:-lean} in */*) PATH=$(dirname "$LEAN"):$PATH ;; esac
   $ cat > Indexofmain.lean <<'END'
   > inductive Mixed where | none | one (n : Nat) | some
   > @[noinline] def ofNat (n : Nat) : Mixed := if n == 0 then .none else .one n

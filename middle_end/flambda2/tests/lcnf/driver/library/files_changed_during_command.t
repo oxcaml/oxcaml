@@ -7,10 +7,8 @@ before the exporter reads it. In the second case, two commands compile A to
 one prefix, and the second runs between the export and the compilation of
 the first. A file of a module that the command does not need is never an
 error. Where the names of files ignore case, as on macOS, the first message
-names the file A.lean-deps. The exporter looks for lean beside interleave and
-then on the path.
+names the file A.lean-deps.
 
-  $ case ${LEAN:-lean} in */*) PATH=$(dirname "$LEAN"):$PATH ;; esac
   $ rm -rf race
   $ mkdir -p race/src1 race/src2 race/out
   $ for i in 1 2; do
