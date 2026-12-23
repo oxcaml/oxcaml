@@ -1320,6 +1320,10 @@ let find_pers_mod ~allow_hidden name ~allow_excess_args =
   Persistent_env.find ~allow_hidden !persistent_env read_sign_of_cmi name
     ~allow_excess_args
 
+let find_pers_mod_no_args ~allow_hidden head ~allow_excess_args =
+  Persistent_env.find_no_args ~allow_hidden !persistent_env read_sign_of_cmi
+    head ~allow_excess_args
+
 let check_pers_mod ~allow_hidden ~loc name =
   Persistent_env.check ~allow_hidden !persistent_env read_sign_of_cmi ~loc name
 
@@ -1434,26 +1438,36 @@ let find_ident_module id env =
   | Mod_local (data, _) -> data
   | Mod_unbound _ -> raise Not_found
   | Mod_persistent { bound_to } ->
-      match Ident.to_global (persistent_ident id bound_to) with
-      | Some global_name ->
-          let allow_excess_args =
-            (* This may be a global that arose by substituting instance
-               arguments into an overapproximated instance name, so we have to
-               allow it to have more arguments than expected. For example, if
-               [foo.ml] is compiled with [-parameter P] and says
-               [module Alias = M], we assume that [m.ml] was (or will be)
-               compiled with [-parameter P] as well, sa [foo.cmi] will record
-               [M{P}] as an approximate elaboration of [M]. Then if [bar.ml]
-               refers to [Foo[P:Int]], we substitute in [Foo]'s signature and
-               get [module Alias = M[P:Int]] whether or not [M] takes [P].) *)
-            (* CR-someday lmaurer: This does mean that the original alias may
-               have had too many arguments and we'll never have checked them.
-               One solution would be to remember somewhere what the user
-               actually typed in addition to the approximation. *)
-            true
-          in
-          find_pers_mod ~allow_hidden:true ~allow_excess_args global_name
-      | None -> Misc.fatal_errorf "Not global: %a" Ident.print id
+      let allow_excess_args =
+        (* This may be a global that arose by substituting instance
+           arguments into an overapproximated instance name, so we have to
+           allow it to have more arguments than expected. For example, if
+           [foo.ml] is compiled with [-parameter P] and says
+           [module Alias = M], we assume that [m.ml] was (or will be)
+           compiled with [-parameter P] as well, sa [foo.cmi] will record
+           [M{P}] as an approximate elaboration of [M]. Then if [bar.ml]
+           refers to [Foo[P:Int]], we substitute in [Foo]'s signature and
+           get [module Alias = M[P:Int]] whether or not [M] takes [P].) *)
+        (* CR-someday lmaurer: This does mean that the original alias may
+           have had too many arguments and we'll never have checked them.
+           One solution would be to remember somewhere what the user
+           actually typed in addition to the approximation. *)
+        true
+      in
+      match bound_to with
+      | Some intf ->
+          find_pers_mod_no_args ~allow_hidden:true ~allow_excess_args
+            (Compilation_unit.Name.to_string intf)
+      | None ->
+          if Ident.is_global id && not (Ident.is_instance id) then
+            (* Avoid allocating a [Global_module.Name.t] *)
+            find_pers_mod_no_args ~allow_hidden:true ~allow_excess_args
+              (Ident.name id)
+          else
+            match Ident.to_global id with
+            | Some global_name ->
+                find_pers_mod ~allow_hidden:true ~allow_excess_args global_name
+            | None -> Misc.fatal_errorf "Not global: %a" Ident.print id
 
 let rec find_module_components path env =
   match path with

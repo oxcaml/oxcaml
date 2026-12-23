@@ -23,6 +23,7 @@ module CU = Compilation_unit
 module Consistbl_data = Import_info.Intf.Nonalias.Kind
 module Consistbl = Consistbl.Make (CU.Name) (Consistbl_data)
 module Style = Misc.Style
+module String_tbl = Misc.Stdlib.String.Tbl
 
 let add_delayed_check_forward = ref (fun _ -> assert false)
 
@@ -154,6 +155,9 @@ type 'a t = {
   persistent_names : (Global_module.Name.t, pers_name) Hashtbl.t;
   persistent_structures :
     (Global_module.Name.t, 'a pers_struct_info) Hashtbl.t;
+  persistent_structures_no_args : 'a pers_struct_info String_tbl.t;
+  (* The entries of [persistent_structures] whose name has no arguments,
+     keyed by the head of the name, for cheaper lookups *)
   locals_bound_to_runtime_parameters : unit Ident.Tbl.t;
   imported_units: CU.Name.Set.t ref;
   imported_opaque_units: CU.Name.Set.t ref;
@@ -169,6 +173,7 @@ let empty () = {
   imports = Hashtbl.create 17;
   persistent_names = Hashtbl.create 17;
   persistent_structures = Hashtbl.create 17;
+  persistent_structures_no_args = String_tbl.create 17;
   locals_bound_to_runtime_parameters = Ident.Tbl.create 17;
   imported_units = ref CU.Name.Set.empty;
   imported_opaque_units = ref CU.Name.Set.empty;
@@ -185,6 +190,7 @@ let clear penv =
     imports;
     persistent_names;
     persistent_structures;
+    persistent_structures_no_args;
     locals_bound_to_runtime_parameters;
     imported_units;
     imported_opaque_units;
@@ -198,6 +204,7 @@ let clear penv =
   Hashtbl.clear imports;
   Hashtbl.clear persistent_names;
   Hashtbl.clear persistent_structures;
+  String_tbl.clear persistent_structures_no_args;
   Ident.Tbl.clear locals_bound_to_runtime_parameters;
   imported_units := CU.Name.Set.empty;
   imported_opaque_units := CU.Name.Set.empty;
@@ -236,8 +243,22 @@ let find_import_info_in_cache {imports; _} import =
   | Missing -> None
   | Found imp -> Some imp
 
-let find_info_in_cache {persistent_structures; _} name =
-  match Hashtbl.find persistent_structures name with
+let add_pers_struct penv (name : Global_module.Name.t) ps =
+  Hashtbl.add penv.persistent_structures name ps;
+  match name with
+  | { head; args = [] } ->
+      String_tbl.add penv.persistent_structures_no_args head ps
+  | { head = _; args = _ :: _ } -> ()
+
+let find_pers_struct_in_cache penv (name : Global_module.Name.t) =
+  match name with
+  | { head; args = [] } ->
+      String_tbl.find penv.persistent_structures_no_args head
+  | { head = _; args = _ :: _ } ->
+      Hashtbl.find penv.persistent_structures name
+
+let find_info_in_cache penv name =
+  match find_pers_struct_in_cache penv name with
   | exception Not_found -> None
   | ps -> Some ps
 
@@ -824,7 +845,7 @@ type 'a sig_reader =
    Checks that OCaml source is allowed to refer to this module. *)
 
 let acknowledge_new_pers_struct penv modname pers_name val_of_pers_sig =
-  let {persistent_structures; locals_bound_to_runtime_parameters; _} = penv in
+  let {locals_bound_to_runtime_parameters; _} = penv in
   let import = pers_name.pn_import in
   let global = pers_name.pn_global in
   let signature, mode = pers_name.pn_sign in
@@ -876,7 +897,7 @@ let acknowledge_new_pers_struct penv modname pers_name val_of_pers_sig =
       ps_canonical = true;
     }
   in
-  Hashtbl.add persistent_structures modname ps;
+  add_pers_struct penv modname ps;
   begin match binding with
   | Runtime_parameter id -> Ident.Tbl.add locals_bound_to_runtime_parameters id ()
   | Constant _ -> ()
@@ -886,17 +907,16 @@ let acknowledge_new_pers_struct penv modname pers_name val_of_pers_sig =
 let acknowledge_pers_struct penv modname pers_name val_of_pers_sig =
   (* This is the same dance that [acknowledge_pers_name] does. See comments
      there. *)
-  let {persistent_structures; _} = penv in
   let canonical_modname = Global_module.to_name pers_name.pn_global in
   let ps =
-    match Hashtbl.find_opt persistent_structures canonical_modname with
-    | Some ps -> ps
-    | None ->
+    match find_pers_struct_in_cache penv canonical_modname with
+    | ps -> ps
+    | exception Not_found ->
         acknowledge_new_pers_struct penv canonical_modname pers_name
           val_of_pers_sig
   in
   if not (Global_module.Name.equal modname canonical_modname) then
-    Hashtbl.add persistent_structures modname { ps with ps_canonical = false };
+    add_pers_struct penv modname { ps with ps_canonical = false };
   ps
 
 let read_pers_struct penv check intf cmi =
@@ -907,8 +927,7 @@ let read_pers_struct penv check intf cmi =
 
 let find_pers_struct
     ~allow_hidden penv val_of_pers_sig ~check name ~allow_excess_args =
-  let {persistent_structures; _} = penv in
-  match Hashtbl.find persistent_structures name with
+  match find_pers_struct_in_cache penv name with
   | ps -> check_visibility ~allow_hidden ps.ps_name_info.pn_import; ps
   | exception Not_found ->
       let pers_name =
@@ -1017,10 +1036,18 @@ let find ~allow_hidden penv f name ~allow_excess_args =
   (find_pers_struct ~allow_hidden ~allow_excess_args penv f ~check:true
      name).ps_val
 
+let find_no_args ~allow_hidden penv f head ~allow_excess_args =
+  match String_tbl.find penv.persistent_structures_no_args head with
+  | ps ->
+      check_visibility ~allow_hidden ps.ps_name_info.pn_import;
+      ps.ps_val
+  | exception Not_found ->
+      find ~allow_hidden penv f (Global_module.Name.create_no_args head)
+        ~allow_excess_args
+
 let check ~allow_hidden penv f ~loc name =
-  let {persistent_structures; _} = penv in
   let persistent_structure_visible =
-    match Hashtbl.find persistent_structures name with
+    match find_pers_struct_in_cache penv name with
     | ps ->
         begin
           match
@@ -1135,8 +1162,10 @@ let is_bound_to_runtime_parameter {locals_bound_to_runtime_parameters; _} id =
 let parameters {param_imports; _} =
   Param_set.elements !param_imports
 
-let looked_up {persistent_structures; _} modname =
-  Hashtbl.mem persistent_structures modname
+let looked_up penv modname =
+  match find_pers_struct_in_cache penv modname with
+  | _ -> true
+  | exception Not_found -> false
 
 let is_imported_opaque {imported_opaque_units; _} s =
   CU.Name.Set.mem s !imported_opaque_units

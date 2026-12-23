@@ -147,6 +147,11 @@ val find_import : 'a t -> Compilation_unit.Name.t -> import
 val find : allow_hidden:bool -> 'a t -> 'a sig_reader
   -> Global_module.Name.t -> allow_excess_args:bool -> 'a
 
+(* [find_no_args ... head ...] is [find ... (Global_module.Name.create_no_args
+   head) ...], without allocating the name when the module is cached *)
+val find_no_args : allow_hidden:bool -> 'a t -> 'a sig_reader
+  -> string -> allow_excess_args:bool -> 'a
+
 val find_in_cache : 'a t -> Global_module.Name.t -> 'a option
 
 val check : allow_hidden:bool -> 'a t -> 'a sig_reader
