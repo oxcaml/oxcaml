@@ -312,14 +312,25 @@ is `lean/tools/LcnfExport`.
     `compiler.small`, can be rejected.
   - The rerun covers every loaded module that computes an index, once in
     each run of the exporter that needs the type of one.
-- **The search for the closed terms of a function that the rerun lifted
-  can take exponential time**: the work doubles with each binding of a
-  chain `let a1 := a0 + a0`, `let a2 := a1 + a1`.
+- **The search for the closed terms of a declaration that has one can
+  take exponential time and memory**: the work doubles with each binding
+  of a chain `let a1 := a0 + a0`, `let a2 := a1 + a1`.
 - **`@[export c]` on a declaration without code is counted.** With `api`
   marked `@[implemented_by impl]` and `@[export c]`, and `impl` marked
   `@[export c]` too, a call through `@[extern "c"]` becomes a call of an
   external function, and the link fails with an undefined reference to
   `c`.
+- **A call through `@[extern "c"]` reaches the `@[export c]` definition
+  only if both have the same parameters without the erased ones.** Lean's
+  C code keeps an erased parameter of an exported definition: one program
+  that Lean links fails to link here, and one that Lean's C compiler
+  rejects links.
+- **A constructor `C` with more than 255 pointer fields is wrongly
+  rejected** where a macro declares it, and in most cases where the first
+  constructor of its type is `C.spill`, with pointer fields only.
+- **The exporter reduces the type of a state within its own limits**: a
+  module that raises `maxRecDepth`, and that Lean compiles, can be
+  rejected, with a message that suggests that option.
 - **`compiler.postponeCompile` true at the end of a file with `module`.**
   Lean writes no `.ir` data for the module. The file is rejected, although
   Lean compiles it. The message names the files that Lean did not write,
@@ -437,6 +448,9 @@ is `lean/tools/LcnfExport`.
 - **A link looks up twice a `.cmx` file that is not at the path given**,
   and can find two files: the program then has stale code, or does not
   run Lean's `main`.
+- **A manifest entry that gives the `.cmx` file of a Lean unit under a
+  name without that extension** (`Status.cmxa`, `Status`) is linked as an
+  ordinary unit: its `main` does not run, and the link reports nothing.
 - **The exporter that `OCAMLLIB` or an `-I` directory gives** is not
   checked to be the compiler's own.
 - **The driver writes a file of the Lean directory through a symbolic
@@ -463,6 +477,8 @@ is `lean/tools/LcnfExport`.
   Lean.
 - **`-lean-deps` does not check the version of Lean** that it runs. The
   compilation of the file does.
+- **`ocamlnat` lists the Lean options of `ocamlopt`**, accepts them and
+  ignores them.
 - **Files of another build of the compiler are not all rejected.** The
   format of `.cmx` and `.cmxa` files changed without new magic numbers,
   and the version of the records stayed. A file of an OxCaml unit from
@@ -472,7 +488,10 @@ is `lean/tools/LcnfExport`.
   file again when the compiler changes.
 - **A link of a program reads each `.cmx` file of its command line once
   more than the linker does**, and twice more if it finds a unit compiled
-  from Lean.
+  from Lean. In a link without any Lean unit, the alerts for libraries in
+  directories that the compiler adds by itself can come in another order,
+  another of two errors can come first, and with a limit of 128 open
+  files a link of about 70 loose `.cmx` files fails.
 - **With `-lean-library`, a compilation tests several files in each `-I`
   directory for each needed library unit**, which a network file system
   can make slow.

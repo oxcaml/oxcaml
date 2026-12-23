@@ -92,9 +92,11 @@ minute or two for a few dozen library modules.
 The compiler writes, replaces and removes files in this directory. The
 directory must be empty or have been created by the compiler, in which
 case it contains `MADE-BY-OCAMLOPT`. Any other directory is an error. Use
-a dedicated directory, not `-lean-dir .`. A hand-written `.mli` or `.ml`
-file in the directory is never replaced by a generated file. The path of
-the directory must not contain a colon.
+a dedicated directory, not `-lean-dir .`. The interface of a module that
+the command compiles never replaces a hand-written `.mli` file in the
+directory: the command fails. That of a unit of Lean's libraries that a
+later compilation needs replaces one, without a message. The path of the
+directory must not contain a colon.
 
 ### The files of a module
 
@@ -571,7 +573,8 @@ program fails only if it reaches that code. Warning 223
 (`lean-unsupported`, enabled by default) reports each missing primitive
 and each unsupported construct, once for each declaration that uses it,
 and each declaration that the module uses for which Lean provided no
-code.
+code. A second one on the same path through a declaration is not
+reported: the translator stops at the first.
 
 In a module of Lean's libraries, such a call always compiles, without a
 warning, and fails when it is reached, with a message that names the
@@ -631,6 +634,11 @@ file.
   `-extension-universe no_extensions`,
   `-extension-universe upstream_compatible` or `-disable-all-extensions`
   (also as `disable-all-extensions=1` in `OCAMLPARAM`).
+- **Without effect**: `-experimental-lean-driver`,
+  `-experimental-lean-from-lcnf`, `-experimental-lean-lcnf`,
+  `-experimental-lean-runtime` and their `-no-` forms, which the help
+  lists. They record the state of review of the four directories of the
+  backend, and enable and disable nothing.
 
 ## What works
 

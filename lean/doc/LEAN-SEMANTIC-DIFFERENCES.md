@@ -298,6 +298,11 @@ The result of each of these is undefined, as with
 
 - A value that is cast to an opaque type and cast back to a type other
   than its own. The field of `NonScalar` can also be read as a `Nat`.
+- An `unsafeCast` between two applications of a type to different values,
+  or two results of a family of types, whose erased fields are at
+  different positions. The fields are compared without the erased ones,
+  so a field is read at another type: a `Nat` as a `UInt8`, or an erased
+  value as a `Nat`.
 - A proof or a value that unsafe code makes. Lean's kernel unfolds an
   unsafe declaration without a check that it ends, so unsafe code can
   prove any statement: `unsafe def forged : A = B := forged`,
@@ -444,7 +449,9 @@ The result of each of these is undefined, as with
     expensive, panics, traces or does not terminate. A subterm that
     `main` shares with a later declaration is computed once for each.
     None of this applies to a `main` to which a declaration of its module
-    refers.
+    refers. An `[init]` attribute that names `main` is not such a
+    reference: the constant subterms of that `main` are computed once
+    more than in Lean, with the same values.
   - A boxed constant (`_boxed_const`) is computed at first use, and in
     Lean when its module is initialised.
   - Several tasks that first use a closed term at the same time may each
@@ -644,7 +651,9 @@ The result of each of these is undefined, as with
   `Lean.Compiler.FFI` returns are empty, apart from the include directory
   that `getCFlags` adds. The build type is `Release`, even if that of the
   toolchain is not. The option `interpreter.prefer_native` does not
-  exist.
+  exist. `Lean.Internal.isMultiThread` is true if the process may have
+  more than one domain, so it is false under `OCAMLRUNPARAM=d=1`. Lean's
+  value is a fact of its build.
 
 ## Values and functions that OxCaml code supplies
 
