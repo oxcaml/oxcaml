@@ -44,21 +44,17 @@ let read file =
   in
   List.fold_left
     (fun t (item : Types.signature_item) ->
-      match item with
+      match[@ocaml.warning "-fragile-match"] item with
       | Sig_value (id, { val_type; val_kind = Val_reg _; _ }, _) ->
         { t with values = String_map.add (Ident.name id) val_type t.values }
       | Sig_type (id, { type_params = []; type_manifest = Some ty; _ }, _, _) ->
         { t with abbreviations = (id, ty) :: t.abbreviations }
-      | Sig_value
-          ( _,
-            { val_kind =
-                Val_prim _ | Val_mut _ | Val_ivar _ | Val_self _ | Val_anc _;
-              _
-            },
-            _ )
-      | Sig_type _ | Sig_typext _ | Sig_module _ | Sig_modtype _ | Sig_class _
-      | Sig_class_type _ | Sig_jkind _ ->
-        t)
+      (* Every other item is ignored: a value that is not a regular one, a type
+         that is not an abbreviation without parameters, and an item of any
+         other kind. Only values and such types are read here, so the case is a
+         wildcard and the warning for fragile matches is disabled: a new
+         constructor of [Types.signature_item] then needs no case. *)
+      | _ -> t)
     { values = String_map.empty; abbreviations = [] }
     signature
 
