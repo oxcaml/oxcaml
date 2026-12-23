@@ -1,0 +1,3 @@
+(executable
+ (name fdo_annotations)
+ (libraries ocamlcommon))

@@ -118,7 +118,8 @@ let simplify_self_tail_call dacc apply self_cont ~down_to_up =
 let add_fdo_orphans_of_inlined_call dacc apply ~callee's_code_metadata =
   let entry_annotation =
     Code_metadata.fdo_entry_annotation callee's_code_metadata
-    |> Fdo_annotation.With_body_hash.annotation
+    |> Option.fold ~none:Fdo_annotation.empty
+         ~some:Fdo_annotation.Entry.counters
     |> DE.rewrite_fdo_annotation (DA.denv dacc)
   in
   DA.map_flow_acc dacc
@@ -833,7 +834,7 @@ let simplify_direct_partial_application ~simplify_expr dacc apply
               ~cost_metrics:cost_metrics_of_body
               ~inlining_arguments:(DE.inlining_arguments (DA.denv dacc))
               ~dbg
-              ~fdo_entry_annotation:Fdo_annotation.With_body_hash.empty
+              ~fdo_entry_annotation:None
                 (* The eta-expanded function doesn't exist in the source, so
                    shouldn't have counters. *)
               ~is_tupled:false

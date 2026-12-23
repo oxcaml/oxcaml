@@ -70,6 +70,4 @@ let likelihood_printing_scale annots =
 let print scale ppf { likelihood; fdo_annotation } =
   if Likelihood.worth_printing scale likelihood
   then Format.fprintf ppf "@ likelihood(%a)" (Likelihood.print scale) likelihood;
-  if not (Fdo_annotation.is_empty fdo_annotation)
-  then
-    Format.fprintf ppf "@ fdo_annotation%a" Fdo_annotation.print fdo_annotation
+  Fdo_annotation.print_edge ppf fdo_annotation

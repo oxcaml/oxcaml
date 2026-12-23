@@ -49,7 +49,7 @@ val fdo_enter_function :
   t -> parent:t -> binder:Ident.t option -> Lambda.lfunction -> t
 
 (** The FDO entry annotation (counter + body hash) of the function of [t]. *)
-val fdo_entry_annotation : t -> Fdo_annotation.With_body_hash.t
+val fdo_entry_annotation : t -> Fdo_annotation.Entry.t option
 
 (** The FDO counter of a call of the source program at the given location (see
     [Fdo_instrumentation.call]). *)
