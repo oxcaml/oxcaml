@@ -148,9 +148,9 @@ val lean_string_compare : string -> string -> int#
 (** Whether two strings have the same bytes over a range, given an offset into
     each and a length: [String.Slice.Pattern.Internal.memcmpStr]. A range that
     extends beyond the end of either string compares as different. So do two
-    ranges of which one starts and ends at a character boundary and the other
-    does not, which only strings that are not valid UTF-8 can have with the same
-    bytes. *)
+    ranges that are not empty, of which one starts and ends at a character
+    boundary and the other does not, which only strings that are not valid UTF-8
+    can have with the same bytes. *)
 val lean_string_memcmp : string -> string -> nat -> nat -> nat -> int#
 
 (** Whether the range of bytes of the first string comes before that of the

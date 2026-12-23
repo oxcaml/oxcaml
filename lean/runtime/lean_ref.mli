@@ -43,8 +43,8 @@ val get : t -> Lean_value.t
 (** Empties the reference until [put] fills it again. Until then, [get], [take]
     and [swap] wait. A task that calls one of them on a reference that it has
     itself emptied waits until other code calls [put], whereas Lean ends the
-    program with the internal panic "null reference read" if no other thread can
-    reach the reference. *)
+    program with the internal panic "null reference read" unless it has marked
+    the reference as shared between threads or as persistent. *)
 val take : t -> Lean_value.t
 
 (** Fills the reference without waiting. This is how a reference is given back

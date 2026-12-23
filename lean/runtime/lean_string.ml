@@ -81,7 +81,7 @@ let[@inline] utf8_size c =
    encoding of that character. *)
 let decode_slow s i c =
   let size = String.length s in
-  (* The byte [k] places after [i], with its two highest bits inverted. It is
+  (* The byte [k] places after [i], with only its highest bit inverted. It is
      below 0x40 if and only if the byte continues a character, and its six
      lowest bits are then those of the byte. *)
   let cont k = byte_at s (i + k) lxor 0x80 in

@@ -144,16 +144,16 @@ let hold = Context.hold
 let release = Context.release
 
 (* Calls [Pool.drain_dropped ()], unless the code running in this thread holds a
-   reference or a thunk ([Context.held]), for which a callback could wait
-   indefinitely. In that case an idle worker, a wait that holds nothing or the
-   end of the program resolves the dropped promises instead. *)
+   reference, a thunk or a lock ([Context.held]), for which a callback could
+   wait indefinitely. In that case an idle worker, a wait that holds nothing or
+   the end of the program resolves the dropped promises. *)
 let drain_if_free () = if Context.held () = 0 then Pool.drain_dropped ()
 
 (* As [drain_if_free], for a domain that sleeps until its wait ends. If the code
-   running in the domain holds a reference or a thunk, the dropped promises are
-   left to a worker of the pool, which is created if every worker is occupied.
-   Otherwise the wait would not end if it were for one of those promises and the
-   pool had no worker to spare. *)
+   running in the domain holds a reference, a thunk or a lock, the dropped
+   promises are left to a worker of the pool, which is created if all are
+   occupied. Otherwise the wait would not end if it were for one of those
+   promises and the pool had no worker to spare. *)
 let drain_or_leave () =
   if Context.held () = 0
   then Pool.drain_dropped ()
@@ -519,8 +519,8 @@ let[@inline never] promise_result (promise : 'a promise) : 'a option t =
    Dropped promises are resolved, and so the callbacks on them run, in only
    three places. The first is a domain that waits for a task ([wait_for],
    [worker_waits], [outside_waits]) while the code running there holds no
-   reference or thunk ([Context.held], [drain_if_free]). The second is an idle
-   worker of the pool, which a wait that holds something asks for
+   reference, thunk or lock ([Context.held], [drain_if_free]). The second is an
+   idle worker of the pool, which a wait that holds one asks for
    ([drain_or_leave]). The third is [finalize] itself. They are never resolved
    where Lean code may hold a lock of the runtime (on a reference being
    modified, a thunk being forced or a handle that it has locked), such as in

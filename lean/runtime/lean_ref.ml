@@ -35,12 +35,12 @@
    [take] and [swap] wait while it is empty. A [take] followed by a [put], which
    is how Lean implements [modify], is therefore atomic.
 
-   Lean's runtime reads and writes a reference directly while only one thread
-   can reach it, which it knows from a mark in the header of the reference.
-   There is no such mark here (see [Lean_task_cell.value]). One difference
-   follows. Lean ends the program with the internal panic "null reference read"
-   when a reference that only one thread can reach is read, taken or swapped
-   while it is empty. Here the operation waits, as it does in Lean for a shared
+   Lean's runtime reads and writes a reference directly unless a mark in the
+   header of the reference shows that it might be shared between threads or is
+   persistent. There is no such mark here (see [Lean_task_cell.value]). One
+   difference follows. Lean ends the program with the internal panic "null
+   reference read" when a reference without the mark is read, taken or swapped
+   while it is empty. Here the operation waits, as it does in Lean for a marked
    reference. Only a task that empties a reference with the unsafe
    [ST.Ref.take], and uses the reference again before the [put], can observe the
    difference.
@@ -106,7 +106,7 @@ let[@inline] put t value =
   Atomic.Loc.set [%atomic.loc t.value] value;
   Lean_task.release ()
 
-(* The write fails if another domain has written to the reference since it was
+(* The write fails if the value of the reference is no longer the one that was
    read. *)
 let[@inline] swap t value =
   let old = Atomic.Loc.get [%atomic.loc t.value] in

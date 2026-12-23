@@ -35,9 +35,9 @@
     code. Part of it belongs to the thread: whether it is a worker of the pool,
     and whether it is counted as asleep. The rest belongs to the task that the
     thread is running: the task itself, its redirected streams, and the number
-    of references and thunks that it holds. A task in a fiber may move from one
-    domain to another at each wait, and that part of the state moves with it
-    ([suspended], [slice]). *)
+    of references, thunks and locks that it holds. A task in a fiber may move
+    from one domain to another at each wait, and that part of the state moves
+    with it ([suspended], [slice]). *)
 
 open Lean_task_cell
 
@@ -80,10 +80,10 @@ val fall_asleep : unit -> bool
 (** Records that the thread is no longer counted as asleep. *)
 val wake_up : unit -> unit
 
-(** The number of references and thunks held by the code running in this thread:
-    references taken and not yet put back, and thunks being forced. The count
-    belongs to the running task, and moves with a task that is removed from the
-    domain.
+(** The number of references, thunks and locks held by the code running in this
+    thread: references taken and not yet put back, thunks being forced, and
+    locks of [Lean_sync] that are held or requested. The count belongs to the
+    running task, and moves with a task that is removed from the domain.
 
     The count exists because a thread that waits for a task runs the synchronous
     callbacks of dropped promises on its own stack. A wait inside

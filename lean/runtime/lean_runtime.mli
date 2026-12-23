@@ -114,8 +114,8 @@ val lean_st_ref_put : Lean_ref.t -> Lean_value.t -> unit
     and is therefore atomic. Until the put, reading, taking or swapping the
     reference waits. A task that does so on a reference that it has itself
     emptied waits until other code calls [lean_st_ref_put], whereas Lean ends
-    the program with the internal panic "null reference read" if no other thread
-    can reach the reference. *)
+    the program with the internal panic "null reference read" unless it has
+    marked the reference as shared between threads or as persistent. *)
 val lean_st_ref_take : Lean_ref.t -> Lean_value.t
 
 (** Whether two references are the same reference, as 1 or 0:
@@ -599,9 +599,10 @@ val lean_void_mk : 'a -> unit
 
 (** Raises [Failure] with the message. Under [-lean-stub-missing-externs], the
     compiler calls this in place of a function that is missing from this
-    runtime. Until [Lean_program.start] (see [lean_io_initializing]), the
-    message also states that the call was reached before it. In a Lean program
-    that is while the modules of the program are initialised. *)
+    runtime. Until [Lean_program.start] or [Lean_program.start_in_host] (see
+    [lean_io_initializing]), the message also states that the call was reached
+    before [Lean_program.start]. In a Lean program that is while the modules of
+    the program are initialised. *)
 val oxcaml_missing_extern : string -> Lean_value.t
 
 (** As [oxcaml_missing_extern], for a closure that the compiler creates from

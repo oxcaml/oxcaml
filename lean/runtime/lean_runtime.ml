@@ -390,10 +390,10 @@ let[@inline] lean_void_mk (_ : 'a) = ()
    A module computes its constants when it is initialised, whether or not the
    program uses them. A failure at that point stops the program before [main],
    in a declaration that the program may not name, so the message states when
-   the call was reached. [lean_io_initializing] holds until
-   [Lean_program.start]. An OxCaml program that never calls it runs Lean code in
-   that state long after the modules were initialised, so the message names
-   [Lean_program.start]. *)
+   the call was reached. [lean_io_initializing] holds until [Lean_program.start]
+   or [Lean_program.start_in_host]. An OxCaml program that calls neither runs
+   Lean code in that state long after the modules were initialised, so the
+   message names [Lean_program.start]. *)
 let[@inline never] oxcaml_missing_extern message : Lean_value.t =
   let message =
     if tag (lean_io_initializing ()) <> 0
