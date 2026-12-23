@@ -91,7 +91,7 @@ let () =
           [ ( 0
             , block
                 []
-                [ Let (a, Block (0, [||], NotArray, Immutable)) ]
+                [ Let (a, Block (0, [||], Plain_block, Immutable)) ]
                 (Branch (1, [ a ])) )
           ; 1, block [ p1 ] [] (Branch (2, [ p1 ]))
           ; 2, block [ p2 ] [] (Return p2)

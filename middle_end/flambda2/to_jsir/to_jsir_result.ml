@@ -418,6 +418,7 @@ let external_symbol_var t symbol =
   | None ->
     let t, expr = external_symbol_lookup t symbol in
     let var = Jsir.Var.fresh () in
+    Jsir.Var.set_kind var Value;
     let t = add_entry_prelude_instr t (Let (var, expr)) in
     ( { t with external_symbols = Symbol.Map.add symbol var t.external_symbols },
       var )
@@ -431,7 +432,8 @@ let code_export t code_id =
 
 let find_code t code_id = Code_id.Map.find_opt code_id t.codes
 
-let declare_code t code_id ~arity ~loc =
+let declare_code t code_id ~param_kinds ~result_kind ~loc =
+  let arity = List.length param_kinds in
   if Code_id.Map.mem code_id t.codes
   then
     Misc.fatal_errorf "The code ID %a is already declared" Code_id.print code_id;
@@ -444,7 +446,10 @@ let declare_code t code_id ~arity ~loc =
         import_compilation_unit t (Code_id.get_compilation_unit code_id)
       in
       add_entry_prelude_instr t
-        (Let (code_var, External_code { name = code_name code_id; arity }))
+        (Let
+           ( code_var,
+             External_code
+               { name = code_name code_id; param_kinds; result_kind } ))
   in
   let code = { code_var; arity; loc } in
   { t with codes = Code_id.Map.add code_id code t.codes }, code
@@ -473,7 +478,15 @@ let bind_invalid_code t ~arity =
   let t = end_block_with_last_exn t (Raise (exn, `Normal)) in
   let var = Jsir.Var.fresh () in
   let code : Jsir.expr =
-    Code { params; cont = addr, []; hint = None; loc = None; export = None }
+    Code
+      { params;
+        cont = addr, [];
+        hint = None;
+        loc = None;
+        export = None;
+        param_kinds = List.init arity (fun _ : Jsir.Kind.t -> Value);
+        result_kind = Value
+      }
   in
   add_entry_prelude_instr t (Let (var, code)), var
 

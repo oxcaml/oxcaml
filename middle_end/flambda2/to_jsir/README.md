@@ -91,23 +91,48 @@ For WebAssembly, we use wasm_of_ocaml's portable integer representation, where i
 
 | Flambda kind       | JavaScript                                                                                                                                                                                       | WebAssembly                                            |
 |--------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------|
-| `Tagged_immediate` | Untagged 32-bit integer (via `Number`)                                                                                                                                                           | Untagged 63-bit integer                                |
-| `Naked_immediate`  | Untagged 32-bit integer (via `Number`)                                                                                                                                                           | Untagged 63-bit integer                                |
-| `Naked_int8`       | Untagged 32-bit integer (via `Number`), always kept sign-extended to 8 bits                                                                                                                      | Untagged 63-bit integer, always kept sign-extended to 8 bits  |
-| `Naked_int16`      | Untagged 32-bit integer (via `Number`), always kept sign-extended to 16 bits                                                                                                                     | Untagged 63-bit integer, always kept sign-extended to 16 bits |
-| `Naked_nativeint`  | Untagged 32-bit integer (via `Number`)                                                                                                                                                           | Boxed 64-bit integer                                   |
-| `Naked_int32`      | Untagged 32-bit integer (via `Number`)                                                                                                                                                           | Boxed 32-bit integer                                   |
-| `Naked_int64`      | Untagged 64-bit integer (via [`MlInt64`](https://github.com/oxcaml/js_of_ocaml/blob/master/runtime/js/int64.js) )                                                                                | Boxed 64-bit integer                                   |
-| `Naked_float32`    | Untagged 64-bit float (via `Number`), where operations are performed in 64-bit precesion then [rounded down](https://github.com/oxcaml/js_of_ocaml/blob/master/runtime/js/float32.js) to the nearest 32-bit result | Boxed 32-bit float                                     |
-| `Naked_float`      | Untagged 64-bit float (via `Number`)                                                                                                                                                             | Boxed 64-bit float                                     |
+| `Tagged_immediate` | Untagged 32-bit integer (via `Number`)                                                                                                                                                           | 63-bit integer, as a value: `i31` or boxed `i64`    |
+| `Naked_immediate`  | Untagged 32-bit integer (via `Number`)                                                                                                                                                           | 63-bit integer (`i64`)                                 |
+| `Naked_int8`       | Untagged 32-bit integer (via `Number`), always kept sign-extended to 8 bits                                                                                                                      | 63-bit integer (`i64`), always kept sign-extended to 8 bits  |
+| `Naked_int16`      | Untagged 32-bit integer (via `Number`), always kept sign-extended to 16 bits                                                                                                                     | 63-bit integer (`i64`), always kept sign-extended to 16 bits |
+| `Naked_nativeint`  | Untagged 32-bit integer (via `Number`)                                                                                                                                                           | 64-bit integer (`i64`)                                 |
+| `Naked_int32`      | Untagged 32-bit integer (via `Number`)                                                                                                                                                           | 32-bit integer (`i32`)                                 |
+| `Naked_int64`      | Untagged 64-bit integer (via [`MlInt64`](https://github.com/oxcaml/js_of_ocaml/blob/master/runtime/js/int64.js) )                                                                                | 64-bit integer (`i64`)                                 |
+| `Naked_float32`    | Untagged 64-bit float (via `Number`), where operations are performed in 64-bit precesion then [rounded down](https://github.com/oxcaml/js_of_ocaml/blob/master/runtime/js/float32.js) to the nearest 32-bit result | 32-bit float (`f32`)                                   |
+| `Naked_float`      | Untagged 64-bit float (via `Number`)                                                                                                                                                             | 64-bit float (`f64`)                                   |
 
-Hence `Tag_immediate` and `Untag_immediate` are identities in JSIR: all integers are untagged. Similarly, `Box_number` and `Unbox_number` are also identities: in JavaScript, everything is represented as the `Number` type (with the exception of `Naked_int64`, which are just three `Number`s under the hood), and in WebAssembly, boxed numbers are structs at the level of JSIR, which wasm_of_ocaml unboxes where it can.
+In JavaScript, all numbers are untagged and unboxed (`Number`, except `Naked_int64` via `MlInt64`), so `js_of_ocaml` erases `Tag_immediate`, `Untag_immediate`, `Box_number` and `Unbox_number` when reading a JSIR file.
+
+In WebAssembly, `wasm_of_ocaml` uses Flambda's kinds directly instead of running type inference: the representation of a variable is given by its kind.
+- Direct calls pass naked arguments unboxed (`f64`, `f32`, `i32`, `i64`), including across compilation units. Indirect calls through closures take and return values.
+- A function with a naked result normally returns it unboxed. If a chain of tail calls can reach a closure call or leave the compilation unit, the function body returns a boxed result instead. This lets each caller forward the result without keeping a stack frame to convert it. Exported functions with naked results provide both entry points (one is a wrapper), so callers in other units need not know which convention the body uses.
+- A `Tagged_immediate` is always a value, like any other `Value`: an integer is only unboxed as a `Naked_immediate`. Tagging is not free, so for WebAssembly Flambda does the arithmetic and comparisons of tagged integers on naked immediates, between `Untag_immediate` and `Tag_immediate` (`Flambda_features.naked_int_arith`). The simplifier removes the conversions it can and unboxes integers along control flow, as it does for boxed numbers. `to_jsir` reuses the naked immediate that a tagged immediate was tagged from or untagged to (`To_jsir_env.naked_immediate`), for instance where a primitive takes a tagged index.
+- `to_jsir` delays the tagging of an integer that is used once until that use (`To_jsir_env.add_delayed_tag`), so that the paths which do not use it as a value do not tag it.
+- Under `Flambda_features.naked_int_arith`, the simplifier folds the shifts of naked immediates as it folds those of tagged immediates (a shift by 63 is specified), since a shift of tagged integers is then one of naked immediates.
+- Numbers are converted where Flambda converts them (`Tag_immediate`, `Untag_immediate`, `Box_number`, `Unbox_number`), and where a value meets a fixed representation: the arguments and result of a closure or of a runtime primitive, and the fields of blocks other than [mixed blocks](#mixed-blocks).
+- `Untag_immediate` traps on a non-integer. For example, a JavaScript `undefined` returned as `unit` can be passed around as a value, but comparing it with `()` can cause Flambda to untag it.
+- `wasm_of_ocaml --disable flambda-kinds` falls back to type inference and changes the direct calling convention. The Wasm linker checks that separately compiled JSIR units, including the standard library, agree on this flag.
 
 Beware - immediates are 32 bits in JavaScript, instead of 63 or 31!
 
 Smallints (`Naked_int8` and `Naked_int16`) follow the same convention as bytecode and Cmm, where they are stored sign-extended.
 This means that JavaScript stubs receive exactly the same values for `int8#`/`int16#` arguments as they do in bytecode, and must likewise return sign-extended values.
 Conversions between smallints and other integers go through ints (e.g. `caml_int32_of_int`), which are identities in JavaScript.
+
+## Mixed blocks
+In JavaScript, a mixed block is an ordinary block. In WebAssembly, it is a struct whose flat fields are unboxed: `to_jsir` puts the shape of the block (the kind of each field) on the `Block` which allocates it and on the `Field` and `Set_field` which access it. This does not depend on `--disable flambda-kinds`.
+- The struct holds the tag and the operations of its shape, which the runtime uses for `Obj.tag`, `Obj.size`, `Obj.dup`, block indices and atomic fields.
+- `compare`, `Hashtbl.hash` and `Marshal` raise `Invalid_argument`, as in native code.
+- The dummy block of a recursive definition forwards to the block it is updated with (`caml_mixed_forward`), as the runtime does not know the shape.
+- A compilation unit whose block is mixed is registered behind an ordinary block, as the global of a unit has the type of ordinary blocks.
+- Blocks of floats are float arrays, not mixed blocks.
+
+## Arrays of unboxed numbers
+In JavaScript, an array of unboxed numbers is an ordinary array. In WebAssembly, the elements of an array of `int#`, `int8#`, `int16#`, `int32#`, `int64#`, `nativeint#` or `float32#` are stored unboxed: `to_jsir` gives their kind on the `Block` which allocates the array and through the primitives of `Jsir.Unboxed_array`. Arrays of `float#` are float arrays, and arrays of unboxed products are ordinary arrays of boxed numbers.
+- The runtime allocates these arrays with `caml_make_unboxed_int64_array` and the like. Bytecode programs share the runtime and keep blocks of boxed numbers (`caml_make_unboxed_int64_vect_bytecode`).
+- `caml_array_blit` accepts these arrays, as libraries declare it as the bytecode version of the unboxed blits.
+- `compare`, `Hashtbl.hash` and `Marshal` raise `Invalid_argument`, as in native code, where these arrays are mixed blocks.
+- Block index accesses pass the field kind (0 for values, 1–8 for unboxed numbers) to the runtime. This lets it box or unbox `int#` and `nativeint#` elements that share a Wasm array type with `int32#` or `int64#`.
 
 ## Void parameters
 Flambda erases void parameters and arguments. Native code still counts them in the arity of closures and of generic applications, but the only arity that `js_of_ocaml` and `wasm_of_ocaml` know is the number of values passed.
@@ -117,7 +142,8 @@ Parameters with a non-void component, such as `#(int * void)`, and the arguments
 ## Block indices
 JSIR blocks have the same flattened and reordered layout as native blocks. However, these blocks
 are represented as JavaScript arrays, and thus each (unarised) element always occupies one slot.
-In particular, arrays are never packed, and so always occupy the same number of slots as their length.
+In particular, an array always occupies the same number of slots as its length (in WebAssembly,
+where the arrays of small unboxed numbers are packed, an index is still the position of an element).
 
 We treat every slot as being 8 bytes wide. This means that the indexing behaviour differs
 compared to native code: for example, accessing the second element of a packed `int32# array` will
@@ -142,6 +168,12 @@ The following are not yet supported in JSIR translation, and will raise an excep
 
 1. SIMD/vector types: `vec128`, `vec256` and `vec512`
 
+### WebAssembly representation
+- Field accesses take a slow path on [recursive mixed blocks and on the mixed block of another unit](#mixed-blocks).
+- `Obj.field` and `Obj.set_field` (`%obj_field`, `%obj_set_field`) trap on [mixed blocks](#mixed-blocks) and on [arrays of unboxed numbers](#arrays-of-unboxed-numbers). `Obj.with_tag`, `Obj.raw_field` and `Obj.set_raw_field` raise `Failure`.
+- `caml_array_sub`, `caml_array_append`, `caml_array_concat` and `caml_array_fill` trap on [arrays of unboxed numbers](#arrays-of-unboxed-numbers).
+- `Obj.tag` of an array of `nativeint#` or `int#` is the tag of an array of `int64#`, and `Obj.size` of an [array of unboxed numbers](#arrays-of-unboxed-numbers) is its length.
+
 ## External stub behaviour
 For `external` declarations containing both bytecode and native names, the JSIR pass uses the **bytecode** name for most cases, and such JavaScript stubs are compatible with the existing `js_of_ocaml` stubs.
 However, when **unboxed products** or **void** are involved (as arguments or return type), we instead use the **native** name. In this case, we use a slightly different convention to that of both existing JS/bytecode stubs and native C stubs:
@@ -158,7 +190,7 @@ The JSIR pass attaches the same hints, computed from Flambda instead (see [`Opti
 
 | Hint | Attached to |
 |------|-------------|
-| `Vectlength` kind | `Array_length`: `Float` for flat float arrays, `Value` for every other array (an ordinary block in JSIR), `Generic` when Flambda does not know. |
+| `Vectlength` kind | `Array_length`: `Float` for flat float arrays, `Value` for every other array which is an ordinary block, `Generic` when Flambda does not know. |
 | Closure hints | Every `Closure` (`Code` for WebAssembly), from the metadata of its code: the representation of its parameters and result (from the arities), its `inline` attribute (`Available_inline` is `Hint_inline`) and whether it is a functor. |
 | `Hint_unsafe` | String, bytes and bigstring accesses of 16 bits or more (`String_or_bigstring_load`, `Bytes_or_bigstring_set`). Flambda inserts the bounds checks itself, so these accesses are always unsafe and call the unchecked runtime primitives (`caml_string_get16u`, ...), as `js_of_ocaml` does for bytecode accesses with this hint. Signed accesses load the unsigned value and sign-extend it. The runtime only provides the unchecked 16- and 64-bit bigstring accessors for OCaml >= 5.6, so those still call the checked ones. |
 | `Hint_bigarray` | `Bigarray_load`, `Bigarray_set` and byte accesses to bigstrings (`caml_ba_get_raw_unsafe`, `caml_ba_set_raw_unsafe`), giving the kind and layout of the bigarray. |

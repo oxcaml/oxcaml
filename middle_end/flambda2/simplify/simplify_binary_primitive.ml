@@ -1021,7 +1021,44 @@ let simplify_phys_equal (op : P.equality_comparison) dacc ~original_term dbg
         | None, None -> None)
       | None, _ | _, None -> None
     in
+    let let_ bound named ~body =
+      Expr.create_let
+        (Let.create
+           (Bound_pattern.singleton bound)
+           named ~free_names_of_body:Unknown ~body)
+    in
+    let is_a_tagged_immediate ty =
+      match T.prove_is_a_tagged_immediate typing_env ty with
+      | Proved () -> true
+      | Unknown -> false
+    in
     match bool_and_constant with
+    | None
+      when Flambda_features.naked_int_arith ()
+           && is_a_tagged_immediate arg1_ty
+           && is_a_tagged_immediate arg2_ty ->
+      (* Where the arithmetic of tagged integers is done on naked immediates, so
+         is the equality of two values which are both known to be tagged
+         immediates: comparing integers as values is slower there. *)
+      let untag arg =
+        let untagged = Variable.create "untagged" K.naked_immediate in
+        ( Simple.var untagged,
+          Bound_var.create untagged Flambda_debug_uid.none
+            (Bound_var.name_mode result_var),
+          Named.create_prim (Unary (Untag_immediate, arg)) dbg )
+      in
+      let untagged1, bound1, untag1 = untag arg1 in
+      let untagged2, bound2, untag2 = untag arg2 in
+      let op : _ P.comparison = match op with Eq -> Eq | Neq -> Neq in
+      let comparison =
+        Named.create_prim
+          (Binary
+             (Int_comp (Naked_immediate, Yielding_bool op), untagged1, untagged2))
+          dbg
+      in
+      SPR.create_rewritten (fun ~body ->
+          let_ bound1 untag1
+            ~body:(let_ bound2 untag2 ~body:(let_ result_var comparison ~body)))
     | None ->
       let dacc =
         DA.add_variable dacc result_var (T.these_naked_immediates bools)
@@ -1031,12 +1068,6 @@ let simplify_phys_equal (op : P.equality_comparison) dacc ~original_term dbg
       let untag = Named.create_prim (Unary (Untag_immediate, bool)) dbg in
       let constant_is_true =
         Target_ocaml_int.equal imm (Target_ocaml_int.one machine_width)
-      in
-      let let_ bound named ~body =
-        Expr.create_let
-          (Let.create
-             (Bound_pattern.singleton bound)
-             named ~free_names_of_body:Unknown ~body)
       in
       SPR.create_rewritten (fun ~body ->
           match op, constant_is_true with

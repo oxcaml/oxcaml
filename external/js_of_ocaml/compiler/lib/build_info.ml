@@ -208,6 +208,10 @@ let kind_of_string s =
 
 type t = string StringMap.t
 
+(* This flag changes the calling convention between Wasm units compiled from
+   JSIR. It does not affect the runtime or units compiled from bytecode. *)
+let flambda_kinds_key = "flambda-kinds"
+
 let kind t =
   match StringMap.find "kind" t with
   | exception Not_found -> `Unknown
@@ -219,8 +223,15 @@ let create kind =
     | "" -> Compiler_version.s
     | v -> Printf.sprintf "%s+%s" Compiler_version.s v
   in
-  get_values (config_keys (Config.target ()))
-  @ [ "version", version; "kind", string_of_kind kind ]
+  let target = Config.target () in
+  let entries = get_values (config_keys target) in
+  let entries =
+    match target, kind with
+    | `Wasm, `Jsir ->
+        (flambda_kinds_key, string_of_bool (Config.Flag.flambda_kinds ())) :: entries
+    | `JavaScript, _ | `Wasm, (`Runtime | `Exe | `Cmo | `Cma | `Unknown) -> entries
+  in
+  entries @ [ "version", version; "kind", string_of_kind kind ]
   |> List.fold_left ~init:StringMap.empty ~f:(fun acc (k, v) -> StringMap.add k v acc)
 
 let with_kind t kind = StringMap.add "kind" (string_of_kind kind) t
@@ -273,18 +284,21 @@ let merge target fname1 info1 fname2 info2 =
       info1
       info2
   else
-    (* Also check that version match *)
-    let matching_keys = "version" :: List.map ~f:config_key_name (config_keys target) in
+    let matching_keys =
+      flambda_kinds_key :: "version" :: List.map ~f:config_key_name (config_keys target)
+    in
     StringMap.merge
       (fun k v1 v2 ->
         match k, List.mem ~eq:String.equal k matching_keys, v1, v2 with
         | "kind", _, v1, v2 ->
             if Option.equal String.equal v1 v2 then v1 else Some (string_of_kind `Unknown)
-        | _, true, Some v1, Some v2 when String.equal v1 v2 -> Some v1
+        | _, _, Some v1, Some v2 when String.equal v1 v2 -> Some v1
+        (* An archive inherits the ABI even if only some of its units use it. *)
+        | (key, true, Some v, None | key, true, None, Some v)
+          when String.equal key flambda_kinds_key -> Some v
         | key, true, v1, v2 ->
             raise
               (Incompatible_build_info { key; first = fname1, v1; second = fname2, v2 })
-        | _, _, Some v1, Some v2 when String.equal v1 v2 -> Some v1
         (* ignore info that are present on one side only or have a different value *)
         | _, false, Some _, Some _ -> None
         | _, false, None, Some _ | _, false, Some _, None -> None
@@ -298,8 +312,18 @@ let configure t =
       (fun k v acc ->
         match k with
         | "version" | "kind" -> acc
+        | k when String.equal k flambda_kinds_key -> acc
         | _ -> (k, v) :: acc)
       t
       []
   in
   set_values (config_keys (Config.target ())) entries
+
+let merge_wasm (fname1, info1) (fname2, info2) =
+  let info = merge `Wasm fname1 info1 fname2 info2 in
+  (* Name the first file that records the ABI, not the runtime, in a later
+     diagnostic. All files merged so far agree on the other checked keys. *)
+  if
+    (not (StringMap.mem flambda_kinds_key info1)) && StringMap.mem flambda_kinds_key info2
+  then fname2, info
+  else fname1, info

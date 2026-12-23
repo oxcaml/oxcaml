@@ -66,6 +66,21 @@ type t
 val var_type : t -> Code.Var.t -> typ
 
 val return_type : t -> Code.Var.t -> typ
+(** Result type of the function body. A [Code] with a naked result may
+    return a value to preserve tail calls. *)
+
+val definition_type : t -> Code.Var.t -> typ option
+(** The type of the expression that the variable is bound to, when its result
+    must be converted to the type of the variable. Always [None] for the types
+    inferred by {!f}. *)
+
+val kind_type : Code.Kind.t -> typ
+(** The type of a variable of this kind. *)
+
+val is_value_type : typ -> bool
+
+val boxed_type : typ -> typ
+(** The type of the boxed values of an unboxed type. *)
 
 val reset : unit -> unit
 
@@ -78,3 +93,8 @@ val f :
   -> deadcode_sentinel:Code.Var.t
   -> Code.program
   -> t
+
+val from_flambda_kinds : deadcode_sentinel:Code.Var.t -> Code.program -> t
+(** The types of a program of the OxCaml JSIR backend, given by the Flambda
+    kinds of its variables ({!Code.Var.get_kind}) and of the parameters and
+    results of its [Code], without the inference of {!f}. *)

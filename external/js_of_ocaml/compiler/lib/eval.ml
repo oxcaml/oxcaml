@@ -372,6 +372,7 @@ let eval_prim ~target x =
           Some (Int (Targetint.of_int_exn (Targetint.num_bits ())))
       | "caml_sys_const_big_endian", [ _ ] -> Some (Int Targetint.zero)
       | "caml_sys_const_naked_pointers_checked", [ _ ] -> Some (Int Targetint.zero)
+      | _, [ c ] when Option.is_some (Code.Number_conversion.of_prim_name name) -> Some c
       | _ -> None)
   | _ -> None
 
@@ -619,9 +620,20 @@ let eval_instr update_count inline_constant ~target info i =
   | Let (x, Prim (Extern ("caml_atomic_load_field", _), [ Pv o; f ])) -> (
       match the_int info f with
       | None -> [ i ]
-      | Some i ->
-          incr update_count;
-          [ Let (x, Field (o, Targetint.to_int_exn i, Non_float)) ])
+      | Some n -> (
+          let field field_type =
+            incr update_count;
+            [ Let (x, Field (o, Targetint.to_int_exn n, field_type)) ]
+          in
+          (* In WebAssembly, a mixed block of the OxCaml JSIR backend is not
+             an ordinary block. The primitive deals with any block. *)
+          match Config.target (), Flow.Info.def info o with
+          | `JavaScript, _ -> field Non_float
+          | `Wasm, Some (Block (_, _, (Array | Plain_block | Unknown), _)) ->
+              field Non_float
+          | `Wasm, Some (Block (_, _, Unboxed_array _, _)) -> [ i ]
+          | `Wasm, Some (Block (_, _, Mixed_block shape, _)) -> field (Mixed shape)
+          | `Wasm, _ -> [ i ]))
   | Let (x, Prim (IsInt, [ y ])) -> (
       match is_int info y with
       | Unknown -> [ i ]
@@ -678,7 +690,7 @@ let eval_instr update_count inline_constant ~target info i =
       in
       incr update_count;
       [ Let (jsoo, Constant (String backend_name))
-      ; Let (x, Block (0, [| jsoo |], NotArray, Immutable))
+      ; Let (x, Block (0, [| jsoo |], Plain_block, Immutable))
       ]
   | Let
       ( _

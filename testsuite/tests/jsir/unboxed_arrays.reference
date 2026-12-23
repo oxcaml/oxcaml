@@ -1,0 +1,196 @@
+int64# make: 7 7 7 7 7
+int64# set: -2 -1 0 1 101
+int64# large: 305460984 -1 0 1 101
+int64#: index out of bounds
+int64#: index out of bounds
+int64#: index out of bounds
+int64# literal: 10 20 30
+int64# static: 1 2 3
+int64# empty:
+int64# lengths: 5 3 3 0
+int64# patterns: 60 6 -1
+int64# blit: 305460984 10 20 30 101
+int64# blit forwards: 305460984 305460984 10 20 30
+int64# blit backwards: 10 20 30 20 30
+int64# runtime blit: 10 20 30 20 30
+int64# runtime blit backwards: 20 30 20 30 30
+int64# runtime blit forwards: 20 20 30 20 30
+int64# runtime blit of nothing: 20 20 30 20 30
+int64# sub: 20 30 20
+int64# sub of nothing:
+int64# copy: 77 20 30 20 30
+int64# copied: 20 20 30 20 30
+int64# append: 10 20 30 20 20 30 20 30
+int64# append to a literal: 1 2 3 30
+int64# append nothing:
+int64# concat: 10 20 30 20 20 30 20 30 1 2 3
+int64# make empty:
+int64# sum: 3149488
+nativeint# make: 7 7 7 7 7
+nativeint# set: -2 -1 0 1 101
+nativeint# large: 305460984 -1 0 1 101
+nativeint#: index out of bounds
+nativeint#: index out of bounds
+nativeint#: index out of bounds
+nativeint# literal: 10 20 30
+nativeint# static: 1 2 3
+nativeint# empty:
+nativeint# lengths: 5 3 3 0
+nativeint# patterns: 60 6 -1
+nativeint# blit: 305460984 10 20 30 101
+nativeint# blit forwards: 305460984 305460984 10 20 30
+nativeint# blit backwards: 10 20 30 20 30
+nativeint# runtime blit: 10 20 30 20 30
+nativeint# runtime blit backwards: 20 30 20 30 30
+nativeint# runtime blit forwards: 20 20 30 20 30
+nativeint# runtime blit of nothing: 20 20 30 20 30
+nativeint# sub: 20 30 20
+nativeint# sub of nothing:
+nativeint# copy: 77 20 30 20 30
+nativeint# copied: 20 20 30 20 30
+nativeint# append: 10 20 30 20 20 30 20 30
+nativeint# append to a literal: 1 2 3 30
+nativeint# append nothing:
+nativeint# concat: 10 20 30 20 20 30 20 30 1 2 3
+nativeint# make empty:
+nativeint# sum: 3149488
+int32# make: 7 7 7 7 7
+int32# set: -2 -1 0 1 101
+int32# large: 305460984 -1 0 1 101
+int32#: index out of bounds
+int32#: index out of bounds
+int32#: index out of bounds
+int32# literal: 10 20 30
+int32# static: 1 2 3
+int32# empty:
+int32# lengths: 5 3 3 0
+int32# patterns: 60 6 -1
+int32# blit: 305460984 10 20 30 101
+int32# blit forwards: 305460984 305460984 10 20 30
+int32# blit backwards: 10 20 30 20 30
+int32# runtime blit: 10 20 30 20 30
+int32# runtime blit backwards: 20 30 20 30 30
+int32# runtime blit forwards: 20 20 30 20 30
+int32# runtime blit of nothing: 20 20 30 20 30
+int32# sub: 20 30 20
+int32# sub of nothing:
+int32# copy: 77 20 30 20 30
+int32# copied: 20 20 30 20 30
+int32# append: 10 20 30 20 20 30 20 30
+int32# append to a literal: 1 2 3 30
+int32# append nothing:
+int32# concat: 10 20 30 20 20 30 20 30 1 2 3
+int32# make empty:
+int32# sum: 3149488
+float32# make: 7 7 7 7 7
+float32# set: -2 -1 0 1 101
+float32# large: 305460992 -1 0 1 101
+float32#: index out of bounds
+float32#: index out of bounds
+float32#: index out of bounds
+float32# literal: 10 20 30
+float32# static: 1 2 3
+float32# empty:
+float32# lengths: 5 3 3 0
+float32# patterns: 60 6 -1
+float32# blit: 305460992 10 20 30 101
+float32# blit forwards: 305460992 305460992 10 20 30
+float32# blit backwards: 10 20 30 20 30
+float32# runtime blit: 10 20 30 20 30
+float32# runtime blit backwards: 20 30 20 30 30
+float32# runtime blit forwards: 20 20 30 20 30
+float32# runtime blit of nothing: 20 20 30 20 30
+float32# sub: 20 30 20
+float32# sub of nothing:
+float32# copy: 77 20 30 20 30
+float32# copied: 20 20 30 20 30
+float32# append: 10 20 30 20 20 30 20 30
+float32# append to a literal: 1 2 3 30
+float32# append nothing:
+float32# concat: 10 20 30 20 20 30 20 30 1 2 3
+float32# make empty:
+float32# sum: 3149488
+int# make: 7 7 7 7 7
+int# set: -2 -1 0 1 101
+int# large: 305460984 -1 0 1 101
+int#: index out of bounds
+int#: index out of bounds
+int#: index out of bounds
+int# literal: 10 20 30
+int# static: 1 2 3
+int# empty:
+int# lengths: 5 3 3 0
+int# patterns: 60 6 -1
+int# blit: 305460984 10 20 30 101
+int# blit forwards: 305460984 305460984 10 20 30
+int# blit backwards: 10 20 30 20 30
+int# runtime blit: 10 20 30 20 30
+int# runtime blit backwards: 20 30 20 30 30
+int# runtime blit forwards: 20 20 30 20 30
+int# runtime blit of nothing: 20 20 30 20 30
+int# sub: 20 30 20
+int# sub of nothing:
+int# copy: 77 20 30 20 30
+int# copied: 20 20 30 20 30
+int# append: 10 20 30 20 20 30 20 30
+int# append to a literal: 1 2 3 30
+int# append nothing:
+int# concat: 10 20 30 20 20 30 20 30 1 2 3
+int# make empty:
+int# sum: 3149488
+int16# make: 7 7 7 7 7
+int16# set: -2 -1 0 1 101
+int16# large: -2312 -1 0 1 101
+int16#: index out of bounds
+int16#: index out of bounds
+int16#: index out of bounds
+int16# literal: 10 20 30
+int16# static: 1 2 3
+int16# empty:
+int16# lengths: 5 3 3 0
+int16# patterns: 60 6 -1
+int16# blit: -2312 10 20 30 101
+int16# blit forwards: -2312 -2312 10 20 30
+int16# blit backwards: 10 20 30 20 30
+int16# runtime blit: 10 20 30 20 30
+int16# runtime blit backwards: 20 30 20 30 30
+int16# runtime blit forwards: 20 20 30 20 30
+int16# runtime blit of nothing: 20 20 30 20 30
+int16# sub: 20 30 20
+int16# sub of nothing:
+int16# copy: 77 20 30 20 30
+int16# copied: 20 20 30 20 30
+int16# append: 10 20 30 20 20 30 20 30
+int16# append to a literal: 1 2 3 30
+int16# append nothing:
+int16# concat: 10 20 30 20 20 30 20 30 1 2 3
+int16# make empty:
+int16# sum: 3149488
+int8# make: 7 7 7 7 7
+int8# set: -2 -1 0 1 101
+int8# large: -8 -1 0 1 101
+int8#: index out of bounds
+int8#: index out of bounds
+int8#: index out of bounds
+int8# literal: 10 20 30
+int8# static: 1 2 3
+int8# empty:
+int8# lengths: 5 3 3 0
+int8# patterns: 60 6 -1
+int8# blit: -8 10 20 30 101
+int8# blit forwards: -8 -8 10 20 30
+int8# blit backwards: 10 20 30 20 30
+int8# runtime blit: 10 20 30 20 30
+int8# runtime blit backwards: 20 30 20 30 30
+int8# runtime blit forwards: 20 20 30 20 30
+int8# runtime blit of nothing: 20 20 30 20 30
+int8# sub: 20 30 20
+int8# sub of nothing:
+int8# copy: 77 20 30 20 30
+int8# copied: 20 20 30 20 30
+int8# append: 10 20 30 20 20 30 20 30
+int8# append to a literal: 1 2 3 30
+int8# append nothing:
+int8# concat: 10 20 30 20 20 30 20 30 1 2 3
+int8# make empty:
+int8# sum: 3149488

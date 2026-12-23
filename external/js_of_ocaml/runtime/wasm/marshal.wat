@@ -40,6 +40,8 @@
    (import "string" "caml_string_concat"
       (func $caml_string_concat
          (param (ref eq)) (param (ref eq)) (result (ref eq))))
+   (import "obj" "caml_is_mixed_block"
+      (func $caml_is_mixed_block (param (ref eq)) (result i32)))
    (import "obj" "caml_is_closure"
       (func $caml_is_closure (param (ref eq)) (result i32)))
    (import "effect" "caml_is_continuation"
@@ -1399,6 +1401,7 @@
    (@string $cont_value "output_value: continuation value")
    (@string $js_value "output_value: abstract value (JavaScript value)")
    (@string $abstract_value "output_value: abstract value")
+   (@string $mixed_block "output_value: mixed block")
    (@string $cust_value "output_value: abstract value (Custom)")
 
    (func $extern_rec (param $s (ref $extern_state)) (param $v (ref eq))
@@ -1533,6 +1536,8 @@
                (then (call $caml_invalid_argument (global.get $cont_value))))
             (if (ref.test (ref $js) (local.get $v))
                (then (call $caml_invalid_argument (global.get $js_value))))
+            (if (call $caml_is_mixed_block (local.get $v))
+               (then (call $caml_invalid_argument (global.get $mixed_block))))
             (call $caml_invalid_argument (global.get $abstract_value)))
          ;; next_item
          (block $done

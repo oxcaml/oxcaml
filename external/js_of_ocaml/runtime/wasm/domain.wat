@@ -16,6 +16,15 @@
 ;; Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 
 (module
+   (type $block (array (mut (ref eq))))
+
+   (import "obj" "caml_mixed_field_cell"
+      (func $caml_mixed_field_cell
+         (param (ref eq)) (param (ref eq)) (result (ref $block))))
+   (import "obj" "caml_mixed_field_store"
+      (func $caml_mixed_field_store
+         (param (ref eq)) (param (ref eq)) (param (ref $block)) (param (ref eq))
+         (result (ref eq))))
    (import "obj" "caml_callback_1"
       (func $caml_callback_1
          (param (ref eq)) (param (ref eq)) (result (ref eq))))
@@ -24,7 +33,6 @@
    (import "sync" "caml_ml_mutex_unlock"
       (func $caml_ml_mutex_unlock (param (ref eq)) (result (ref eq))))
 
-   (type $block (array (mut (ref eq))))
    (type $bytes (array (mut i8)))
 
    (@if $portable-int
@@ -58,11 +66,22 @@
          (else
             (ref.i31 (i32.const 0)))))
 
-   (func (export "caml_atomic_cas_field")
+   (func $caml_atomic_cas_field (export "caml_atomic_cas_field")
       (param $ref (ref eq)) (param $i (ref eq)) (param $o (ref eq))
       (param $n (ref eq)) (result (ref eq))
       (local $b (ref $block))
       (local $j i32)
+      (local $mixed_cell (ref $block))
+      ;; A field of a mixed block: do the operation on a copy of the field.
+      (if (i32.eqz (ref.test (ref $block) (local.get $ref)))
+         (then
+            (local.set $mixed_cell
+               (call $caml_mixed_field_cell (local.get $ref) (local.get $i)))
+            (return
+               (call $caml_mixed_field_store (local.get $ref) (local.get $i)
+                  (local.get $mixed_cell)
+                  (call $caml_atomic_cas_field (local.get $mixed_cell)
+                     (ref.i31 (i32.const 0)) (local.get $o) (local.get $n))))))
       (local.set $j
          ;; Compiler-generated atomic field index; always an [i31].
          ;; lint-ignore-start manual-portability-handling-unsafe
@@ -106,8 +125,19 @@
    (func (export "caml_atomic_load") (param $b (ref eq)) (result (ref eq))
       (array.get $block (ref.cast (ref $block) (local.get $b)) (i32.const 1)))
 
-   (func (export "caml_atomic_load_field")
+   (func $caml_atomic_load_field (export "caml_atomic_load_field")
       (param $b (ref eq)) (param $i (ref eq)) (result (ref eq))
+      (local $mixed_cell (ref $block))
+      ;; A field of a mixed block: do the operation on a copy of the field.
+      (if (i32.eqz (ref.test (ref $block) (local.get $b)))
+         (then
+            (local.set $mixed_cell
+               (call $caml_mixed_field_cell (local.get $b) (local.get $i)))
+            (return
+               (call $caml_mixed_field_store (local.get $b) (local.get $i)
+                  (local.get $mixed_cell)
+                  (call $caml_atomic_load_field (local.get $mixed_cell)
+                     (ref.i31 (i32.const 0)))))))
       ;; Compiler-generated atomic field index; always an [i31].
       ;; lint-ignore-start manual-portability-handling-unsafe
       (array.get $block (ref.cast (ref $block) (local.get $b))
@@ -134,12 +164,23 @@
       ))
       (local.get $old))
 
-   (func (export "caml_atomic_fetch_add_field")
+   (func $caml_atomic_fetch_add_field (export "caml_atomic_fetch_add_field")
       (param $ref (ref eq)) (param $i (ref eq)) (param $n (ref eq))
       (result (ref eq))
       (local $b (ref $block))
       (local $old (ref eq))
       (local $j i32)
+      (local $mixed_cell (ref $block))
+      ;; A field of a mixed block: do the operation on a copy of the field.
+      (if (i32.eqz (ref.test (ref $block) (local.get $ref)))
+         (then
+            (local.set $mixed_cell
+               (call $caml_mixed_field_cell (local.get $ref) (local.get $i)))
+            (return
+               (call $caml_mixed_field_store (local.get $ref) (local.get $i)
+                  (local.get $mixed_cell)
+                  (call $caml_atomic_fetch_add_field (local.get $mixed_cell)
+                     (ref.i31 (i32.const 0)) (local.get $n))))))
       (local.set $j
          ;; Compiler-generated atomic field index; always an [i31].
          ;; lint-ignore-start manual-portability-handling-unsafe
@@ -270,12 +311,23 @@
       (array.set $block (local.get $b) (i32.const 1) (local.get $v))
       (local.get $r))
 
-   (func (export "caml_atomic_exchange_field")
+   (func $caml_atomic_exchange_field (export "caml_atomic_exchange_field")
       (param $ref (ref eq)) (param $i (ref eq)) (param $v (ref eq))
       (result (ref eq))
       (local $b (ref $block))
       (local $r (ref eq))
       (local $j i32)
+      (local $mixed_cell (ref $block))
+      ;; A field of a mixed block: do the operation on a copy of the field.
+      (if (i32.eqz (ref.test (ref $block) (local.get $ref)))
+         (then
+            (local.set $mixed_cell
+               (call $caml_mixed_field_cell (local.get $ref) (local.get $i)))
+            (return
+               (call $caml_mixed_field_store (local.get $ref) (local.get $i)
+                  (local.get $mixed_cell)
+                  (call $caml_atomic_exchange_field (local.get $mixed_cell)
+                     (ref.i31 (i32.const 0)) (local.get $v))))))
       (local.set $j
          ;; Compiler-generated atomic field index; always an [i31].
          ;; lint-ignore-start manual-portability-handling-unsafe
@@ -433,12 +485,23 @@
       (call $caml_failwith (global.get $tick_not_implemented))
       (ref.i31 (i32.const 0)))
 
-   (func (export "caml_atomic_add_field")
+   (func $caml_atomic_add_field (export "caml_atomic_add_field")
       (param $ref (ref eq)) (param $field (ref eq)) (param $i (ref eq))
       (result (ref eq))
       (local $b (ref $block))
       (local $idx i32)
       (local $old (ref eq))
+      (local $mixed_cell (ref $block))
+      ;; A field of a mixed block: do the operation on a copy of the field.
+      (if (i32.eqz (ref.test (ref $block) (local.get $ref)))
+         (then
+            (local.set $mixed_cell
+               (call $caml_mixed_field_cell (local.get $ref) (local.get $field)))
+            (return
+               (call $caml_mixed_field_store (local.get $ref) (local.get $field)
+                  (local.get $mixed_cell)
+                  (call $caml_atomic_add_field (local.get $mixed_cell)
+                     (ref.i31 (i32.const 0)) (local.get $i))))))
       (local.set $b (ref.cast (ref $block) (local.get $ref)))
       (local.set $idx
          ;; Compiler-generated atomic field index; always an [i31].
@@ -461,12 +524,23 @@
       ))
       (ref.i31 (i32.const 0)))
 
-   (func (export "caml_atomic_sub_field")
+   (func $caml_atomic_sub_field (export "caml_atomic_sub_field")
       (param $ref (ref eq)) (param $field (ref eq)) (param $i (ref eq))
       (result (ref eq))
       (local $b (ref $block))
       (local $idx i32)
       (local $old (ref eq))
+      (local $mixed_cell (ref $block))
+      ;; A field of a mixed block: do the operation on a copy of the field.
+      (if (i32.eqz (ref.test (ref $block) (local.get $ref)))
+         (then
+            (local.set $mixed_cell
+               (call $caml_mixed_field_cell (local.get $ref) (local.get $field)))
+            (return
+               (call $caml_mixed_field_store (local.get $ref) (local.get $field)
+                  (local.get $mixed_cell)
+                  (call $caml_atomic_sub_field (local.get $mixed_cell)
+                     (ref.i31 (i32.const 0)) (local.get $i))))))
       (local.set $b (ref.cast (ref $block) (local.get $ref)))
       (local.set $idx
          ;; Compiler-generated atomic field index; always an [i31].
@@ -489,12 +563,23 @@
       ))
       (ref.i31 (i32.const 0)))
 
-   (func (export "caml_atomic_land_field")
+   (func $caml_atomic_land_field (export "caml_atomic_land_field")
       (param $ref (ref eq)) (param $field (ref eq)) (param $i (ref eq))
       (result (ref eq))
       (local $b (ref $block))
       (local $idx i32)
       (local $old (ref eq))
+      (local $mixed_cell (ref $block))
+      ;; A field of a mixed block: do the operation on a copy of the field.
+      (if (i32.eqz (ref.test (ref $block) (local.get $ref)))
+         (then
+            (local.set $mixed_cell
+               (call $caml_mixed_field_cell (local.get $ref) (local.get $field)))
+            (return
+               (call $caml_mixed_field_store (local.get $ref) (local.get $field)
+                  (local.get $mixed_cell)
+                  (call $caml_atomic_land_field (local.get $mixed_cell)
+                     (ref.i31 (i32.const 0)) (local.get $i))))))
       (local.set $b (ref.cast (ref $block) (local.get $ref)))
       (local.set $idx
          ;; Compiler-generated atomic field index; always an [i31].
@@ -517,12 +602,23 @@
       ))
       (ref.i31 (i32.const 0)))
 
-   (func (export "caml_atomic_lor_field")
+   (func $caml_atomic_lor_field (export "caml_atomic_lor_field")
       (param $ref (ref eq)) (param $field (ref eq)) (param $i (ref eq))
       (result (ref eq))
       (local $b (ref $block))
       (local $idx i32)
       (local $old (ref eq))
+      (local $mixed_cell (ref $block))
+      ;; A field of a mixed block: do the operation on a copy of the field.
+      (if (i32.eqz (ref.test (ref $block) (local.get $ref)))
+         (then
+            (local.set $mixed_cell
+               (call $caml_mixed_field_cell (local.get $ref) (local.get $field)))
+            (return
+               (call $caml_mixed_field_store (local.get $ref) (local.get $field)
+                  (local.get $mixed_cell)
+                  (call $caml_atomic_lor_field (local.get $mixed_cell)
+                     (ref.i31 (i32.const 0)) (local.get $i))))))
       (local.set $b (ref.cast (ref $block) (local.get $ref)))
       (local.set $idx
          ;; Compiler-generated atomic field index; always an [i31].
@@ -545,12 +641,23 @@
       ))
       (ref.i31 (i32.const 0)))
 
-   (func (export "caml_atomic_lxor_field")
+   (func $caml_atomic_lxor_field (export "caml_atomic_lxor_field")
       (param $ref (ref eq)) (param $field (ref eq)) (param $i (ref eq))
       (result (ref eq))
       (local $b (ref $block))
       (local $idx i32)
       (local $old (ref eq))
+      (local $mixed_cell (ref $block))
+      ;; A field of a mixed block: do the operation on a copy of the field.
+      (if (i32.eqz (ref.test (ref $block) (local.get $ref)))
+         (then
+            (local.set $mixed_cell
+               (call $caml_mixed_field_cell (local.get $ref) (local.get $field)))
+            (return
+               (call $caml_mixed_field_store (local.get $ref) (local.get $field)
+                  (local.get $mixed_cell)
+                  (call $caml_atomic_lxor_field (local.get $mixed_cell)
+                     (ref.i31 (i32.const 0)) (local.get $i))))))
       (local.set $b (ref.cast (ref $block) (local.get $ref)))
       (local.set $idx
          ;; Compiler-generated atomic field index; always an [i31].
@@ -573,12 +680,24 @@
       ))
       (ref.i31 (i32.const 0)))
 
-   (func (export "caml_atomic_compare_exchange_field")
+   (func $caml_atomic_compare_exchange_field
+      (export "caml_atomic_compare_exchange_field")
       (param $ref (ref eq)) (param $field (ref eq)) (param $o (ref eq))
       (param $n (ref eq)) (result (ref eq))
       (local $b (ref $block))
       (local $idx i32)
       (local $old (ref eq))
+      (local $mixed_cell (ref $block))
+      ;; A field of a mixed block: do the operation on a copy of the field.
+      (if (i32.eqz (ref.test (ref $block) (local.get $ref)))
+         (then
+            (local.set $mixed_cell
+               (call $caml_mixed_field_cell (local.get $ref) (local.get $field)))
+            (return
+               (call $caml_mixed_field_store (local.get $ref) (local.get $field)
+                  (local.get $mixed_cell)
+                  (call $caml_atomic_compare_exchange_field (local.get $mixed_cell)
+                     (ref.i31 (i32.const 0)) (local.get $o) (local.get $n))))))
       (local.set $b (ref.cast (ref $block) (local.get $ref)))
       (local.set $idx
          ;; Compiler-generated atomic field index; always an [i31].
@@ -600,11 +719,22 @@
       ))
       (local.get $old))
 
-   (func (export "caml_atomic_set_field")
+   (func $caml_atomic_set_field (export "caml_atomic_set_field")
       (param $ref (ref eq)) (param $field (ref eq)) (param $v (ref eq))
       (result (ref eq))
       (local $b (ref $block))
       (local $idx i32)
+      (local $mixed_cell (ref $block))
+      ;; A field of a mixed block: do the operation on a copy of the field.
+      (if (i32.eqz (ref.test (ref $block) (local.get $ref)))
+         (then
+            (local.set $mixed_cell
+               (call $caml_mixed_field_cell (local.get $ref) (local.get $field)))
+            (return
+               (call $caml_mixed_field_store (local.get $ref) (local.get $field)
+                  (local.get $mixed_cell)
+                  (call $caml_atomic_set_field (local.get $mixed_cell)
+                     (ref.i31 (i32.const 0)) (local.get $v))))))
       (local.set $b (ref.cast (ref $block) (local.get $ref)))
       (local.set $idx
          ;; Compiler-generated atomic field index; always an [i31].

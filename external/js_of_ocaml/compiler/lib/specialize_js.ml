@@ -124,7 +124,7 @@ let specialize_instr opt_count ~target info i =
                     | Some _ | None -> raise Exit
                   in
                   [ k; Pv v ]
-              | Some (Constant (Tuple (0, [| String k; v |], (NotArray | Unknown))))
+              | Some (Constant (Tuple (0, [| String k; v |], (Plain_block | Unknown))))
                 when String.is_valid_utf_8 k ->
                   [ Pc (NativeString (Native_string.of_string k)); Pc v ]
               | Some _ | None -> raise Exit)

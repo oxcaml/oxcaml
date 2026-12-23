@@ -82,6 +82,7 @@ let jsir_file ?(target = Code.Js) ?(whole_program = false) ~name ~imports body :
         { start = 0; blocks = Code.Addr.Map.singleton 0 block; free_pc = 1 }
   ; last_var
   ; var_names = []
+  ; var_kinds = []
   ; imported_compilation_units = imports
   ; exported_compilation_unit = name
   ; force_link = false

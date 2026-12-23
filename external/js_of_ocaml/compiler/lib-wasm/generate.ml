@@ -38,10 +38,17 @@ module Generate (Target : Target_sig.S) = struct
           (** Excludes the extra closure parameter. *)
         ; export : string option
         ; params : Var.t list
+        ; result_kind : Code.Kind.t
         }
+        (** The Wasm function has the same name as the code variable. With
+            Flambda kinds, its signature is given by the kinds of the
+            parameters and by the type of the result in [types]
+            ([Typing.return_type]), which may be boxed. *)
     | Imported_code of
         { name : string
         ; arity : int
+        ; param_kinds : Code.Kind.t list
+        ; result_kind : Code.Kind.t
         }
 
   type ctx =
@@ -50,6 +57,8 @@ module Generate (Target : Target_sig.S) = struct
     ; global_flow_info : Global_flow.info
     ; fun_info : Call_graph_analysis.t
     ; types : Typing.t
+    ; flambda_kinds : bool
+          (** Whether [types] comes from [Typing.from_flambda_kinds]. *)
     ; blocks : block Addr.Map.t
     ; closures : Closure_conversion.closure Var.Map.t
     ; codes : code Var.Hashtbl.t
@@ -57,7 +66,16 @@ module Generate (Target : Target_sig.S) = struct
           (** Maps raw export name to its code variable. *)
     ; directly_called_codes : unit Var.Hashtbl.t
     ; direct_functions : Var.t Var.Hashtbl.t
-          (** Maps a code variable to its specialized unboxed Wasm function. *)
+          (** Without Flambda kinds, maps a code variable to its specialized
+              unboxed Wasm function; see [code_direct_function]. *)
+    ; closure_functions : Var.t Var.Hashtbl.t
+          (** With Flambda kinds, maps a code variable whose signature is not
+              uniform to the Wasm function of its closures, which takes and
+              returns values; see [closure_function]. *)
+    ; extra_functions : W.module_field list ref
+    ; mixed_ops : Var.t String.Hashtbl.t
+          (** Maps the name of a mixed block shape to the global which holds
+              its operations; see [mixed_ops]. *)
     ; code_free_variables : Var.Set.t
           (** Toplevel variables referenced by [Code] bodies. *)
     ; global_context : Code_generation.context
@@ -65,6 +83,10 @@ module Generate (Target : Target_sig.S) = struct
     }
 
   let code_export_name name = "code:" ^ name
+
+  (* The entry of an exported code with a naked result which returns it
+     boxed (see [export_code]). *)
+  let boxed_code_export_name name = "code-boxed:" ^ name
 
   let not_a_code_variable c =
     failwith
@@ -78,18 +100,25 @@ module Generate (Target : Target_sig.S) = struct
     | Some (Local_code { arity; _ } | Imported_code { arity; _ }) -> arity
     | None -> not_a_code_variable c
 
-  let code_function ctx c =
-    match Var.Hashtbl.find_opt ctx.codes c with
-    | Some (Local_code _) -> return c
-    | Some (Imported_code { name; arity }) -> (
-        match String.Hashtbl.find_opt ctx.exported_codes name with
-        | Some c' -> return c'
-        | None ->
-            register_import
-              ~import_module:"OCaml"
-              ~name:(code_export_name name)
-              (Fun (Type.func_type arity)))
-    | None -> not_a_code_variable c
+  let unboxed_type ty : W.value_type option =
+    match ty with
+    | Typing.Number (Nativeint, Unboxed) when Config.Flag.portable_int () -> Some I64
+    | Int (Large_normalized | Large_unnormalized) | Number (Int64, Unboxed) -> Some I64
+    | Int (Small_normalized | Small_unnormalized) | Number ((Int32 | Nativeint), Unboxed) ->
+        Some I32
+    | Number (Float, Unboxed) -> Some F64
+    | Number (Float32, Unboxed) -> Some F32
+    | _ -> None
+
+  let wasm_type ty = Option.value ~default:Type.value (unboxed_type ty)
+
+  (* The types of the parameters (without the closure) and of the result of
+     an [External_code], for direct calls. Without Flambda kinds, the code is
+     exported with the uniform signature. *)
+  let imported_code_types ctx ~param_kinds ~result_kind =
+    if ctx.flambda_kinds
+    then List.map ~f:Typing.kind_type param_kinds, Typing.kind_type result_kind
+    else List.map ~f:(fun _ -> Typing.Top) param_kinds, Typing.Top
 
   let label_index context pc =
     let rec index_rec context pc i =
@@ -638,7 +667,54 @@ module Generate (Target : Target_sig.S) = struct
   let lift_float_bin_op op f g =
     float32_of_float (op (float_of_float32 f) (float_of_float32 g))
 
+  (* Arrays of unboxed numbers of the OxCaml JSIR backend: how the elements
+     of a given kind are stored, and the type that they have where they are
+     read and written (8-bit and 16-bit integers are packed). *)
+  let unboxed_array_storage (kind : Code.Kind.t) : W.storage_type * Typing.typ =
+    match kind with
+    | Naked_int8 -> Packed I8, Int Small_normalized
+    | Naked_int16 -> Packed I16, Int Small_normalized
+    | Naked_immediate | Naked_int32 | Naked_int64 | Naked_nativeint | Naked_float32 ->
+        let typ = Typing.kind_type kind in
+        Value (wasm_type typ), typ
+    | Value | Tagged_immediate | Naked_float -> assert false
+
   let typed_primitives_registration = lazy (
+    List.iter Code.Unboxed_array.kinds ~f:(fun kind ->
+        let name = Code.Unboxed_array.kind_name kind in
+        let storage, access_typ = unboxed_array_storage kind in
+        let typ = Typing.kind_type kind in
+        let index_typ, index =
+          if Config.Flag.portable_int () then int_ln, Arith64.to_i32 else int_n, Fun.id
+        in
+        register_bin_prim
+          (Code.Unboxed_array.prim_name kind Get)
+          `Mutable
+          ~ty:index_typ
+          ~ret_typ:typ
+          (fun x y ->
+            convert
+              ~from:access_typ
+              ~into:typ
+              (Memory.unboxed_array_get ~name storage x (index y)));
+        register_tern_prim
+          (Code.Unboxed_array.prim_name kind Set)
+          ~ty:index_typ
+          ~tz:typ
+          (fun x y z ->
+            seq
+              (Memory.unboxed_array_set
+                 ~name
+                 storage
+                 x
+                 (index y)
+                 (convert ~from:typ ~into:access_typ z))
+              Value.unit);
+        register_un_prim
+          (Code.Unboxed_array.prim_name kind Length)
+          `Pure
+          ~ret_typ:int_n
+          (Memory.unboxed_array_length ~name storage));
     if Config.Flag.portable_int ()
     then
       register_bin_prim
@@ -962,7 +1038,12 @@ module Generate (Target : Target_sig.S) = struct
       register_bin_prim "%int_asr" `Pure ~tx:int_ln ~ty:int_lu ~ret_typ:int_ln Value64.int_asr
     else
     register_bin_prim "%int_asr" `Pure ~tx:int_n ~ty:int_u ~ret_typ:int_n Value.int_asr;
-    register_un_prim "%direct_obj_tag" `Pure ~ret_typ:(Int Ref) Memory.tag;
+    register_un_prim "%direct_obj_tag" `Pure ~ret_typ:(Int Ref) Memory.block_tag;
+    register_bin_prim
+      "caml_atomic_load_field"
+      `Mutator
+      ~ty:int_n
+      Memory.atomic_load_field;
     if Config.Flag.portable_int ()
     then
       register_bin_prim_ctx "caml_check_bound" ~ty:int_ln (fun context x y ->
@@ -2791,6 +2872,32 @@ module Generate (Target : Target_sig.S) = struct
         match l with
         | [ ta; i; j; k; v ] -> caml_ba_float32_set_n ~ctx ~context ta [ i; j; k ] v
         | _ -> invalid_arity "caml_ba_float32_set_3" l ~expected:5);
+    (* [Box_number] and [Unbox_number] take and return unboxed numbers, which
+       are boxed when put in a variable which holds a value. [Tag_immediate]
+       returns a value and [Untag_immediate] takes one. *)
+    List.iter Code.Number_conversion.all ~f:(fun conversion ->
+        let name = Code.Number_conversion.prim_name conversion in
+        let typ =
+          match (conversion : Code.Number_conversion.t) with
+          | Box Float | Unbox Float -> float_u
+          | Box Float32 | Unbox Float32 -> float32_u
+          | Box Int32 | Unbox Int32 -> int32_u
+          | Box Int64 | Unbox Int64 -> int64_u
+          | Box Nativeint | Unbox Nativeint -> nativeint_u
+          | Tag_immediate | Untag_immediate ->
+              if Config.Flag.portable_int () then int_ln else int_sn
+        in
+        match conversion with
+        | Box _ | Unbox _ | Untag_immediate ->
+            register_un_prim name `Pure ~typ ~ret_typ:typ Fun.id
+        | Tag_immediate ->
+            (* A tagged immediate is always a value. *)
+            register_prim name `Pure ~ret_typ:(Int Ref) (fun ctx _ _ l ->
+                match l with
+                | [ x ] ->
+                    let from = get_type ctx x in
+                    convert ~from ~into:(Int Ref) (transl_prim_arg ctx ~typ:from x)
+                | l -> invalid_arity name l ~expected:1));
     register_un_prim "caml_is_null" `Pure ~ret_typ:int_n (fun x ->
         let* x = x in
         let* null =
@@ -2799,29 +2906,139 @@ module Generate (Target : Target_sig.S) = struct
         return (W.RefEq (x, GlobalGet null)))
     )
 
-  let unboxed_type ty : W.value_type option =
-    match ty with
-    | Typing.Number (Nativeint, Unboxed) when Config.Flag.portable_int () -> Some I64
-    | Int (Large_normalized | Large_unnormalized) | Number (Int64, Unboxed) -> Some I64
-    | Int (Small_normalized | Small_unnormalized) | Number ((Int32 | Nativeint), Unboxed) ->
-        Some I32
-    | Number (Float, Unboxed) -> Some F64
-    | Number (Float32, Unboxed) -> Some F32
-    | _ -> None
-
   let rec without_closure params =
     match params with
     | [] | [ _ ] -> []
     | p :: params -> p :: without_closure params
 
+  (* The types of the parameters (without the closure) and of the result of
+     the Wasm function of a code of this module. Without Flambda kinds, the
+     function has the uniform signature. *)
+  let local_code_types ctx c ~params ~arity =
+    if ctx.flambda_kinds
+    then
+      ( List.map ~f:(fun p -> Typing.var_type ctx.types p) (without_closure params)
+      , Typing.return_type ctx.types c )
+    else List.init ~len:arity ~f:(fun _ -> Typing.Top), Typing.Top
+
+  (* Call a local body directly. For an import, select the entry that
+     returns the representation the caller needs. *)
+  let rec code_entry ctx c ~boxed_result =
+    match Var.Hashtbl.find_opt ctx.codes c with
+    | Some (Local_code { params; arity; _ }) ->
+        let param_types, result_type = local_code_types ctx c ~params ~arity in
+        return (c, param_types, result_type)
+    | Some (Imported_code { name; param_kinds; result_kind; arity = _ }) -> (
+        match String.Hashtbl.find_opt ctx.exported_codes name with
+        | Some c -> code_entry ctx c ~boxed_result
+        | None ->
+            let param_types, result_type =
+              imported_code_types ctx ~param_kinds ~result_kind
+            in
+            let name, result_type =
+              if boxed_result && not (Typing.is_value_type result_type)
+              then boxed_code_export_name name, Typing.boxed_type result_type
+              else code_export_name name, result_type
+            in
+            let* f =
+              register_import
+                ~import_module:"OCaml"
+                ~name
+                (Fun
+                   { W.params = List.map ~f:wasm_type param_types @ [ Type.value ]
+                   ; result = [ wasm_type result_type ]
+                   })
+            in
+            return (f, param_types, result_type))
+    | None -> not_a_code_variable c
+
+  (* Each pair of types describes a conversion: towards the callee for
+     arguments, away from it for the result. *)
+  let add_adapter ctx ~name ~exported_name ~callee ~params ~result =
+    let from_result, into_result = result in
+    let params = List.map ~f:(fun conversion -> Var.fresh (), conversion) params in
+    let closure = Var.fresh () in
+    let body =
+      let* () = no_event in
+      let* () =
+        List.fold_left
+          ~f:(fun acc (x, (from, _)) ->
+            let* () = acc in
+            let* _ = add_var ?typ:(unboxed_type from) x in
+            return ())
+          ~init:(return ())
+          params
+      in
+      let* _ = add_var closure in
+      let* args =
+        expression_list (fun (x, (from, into)) -> convert ~from ~into (load x)) params
+      in
+      let* closure = load closure in
+      let* e =
+        convert
+          ~from:from_result
+          ~into:into_result
+          (return (W.Call (callee, args @ [ closure ])))
+      in
+      instr (W.Return (Some e))
+    in
+    let param_names = List.map ~f:fst params @ [ closure ] in
+    let locals, body = function_body ~context:ctx.global_context ~param_names ~body in
+    ctx.extra_functions :=
+      W.Function
+        { name
+        ; exported_name
+        ; typ = None
+        ; signature =
+            { W.params =
+                List.map ~f:(fun (_, (from, _)) -> wasm_type from) params @ [ Type.value ]
+            ; result = [ wasm_type into_result ]
+            }
+        ; param_names
+        ; locals
+        ; body
+        }
+      :: !(ctx.extra_functions)
+
+  (* Closure entries take and return values. A wrapper can tail-call a
+     boxed-result body even when it needs to unbox the arguments first. *)
+  let closure_function ctx c =
+    let* callee, param_types, result_type = code_entry ctx c ~boxed_result:true in
+    if not ctx.flambda_kinds
+    then return callee
+    else
+      match Var.Hashtbl.find_opt ctx.closure_functions callee with
+      | Some f -> return f
+      | None ->
+          let unboxed typ = Option.is_some (unboxed_type typ) in
+          let f =
+            if unboxed result_type || List.exists ~f:unboxed param_types
+            then (
+              let name = Var.fork c in
+              add_adapter
+                ctx
+                ~name
+                ~exported_name:None
+                ~callee
+                ~params:(List.map ~f:(fun typ -> Typing.Top, typ) param_types)
+                ~result:(result_type, Typing.Top);
+              name)
+            else callee
+          in
+          Var.Hashtbl.replace ctx.closure_functions callee f;
+          return f
+
   (* When a [Code] has local [Apply_code] calls and at least one unboxed
      parameter or return value, its body is compiled into a specialized Wasm
      function returned here. Closures and cross-unit exports call a boxed
-     wrapper under the code variable's own name (see [code_wrapper]). *)
+     wrapper under the code variable's own name (see [code_wrapper]). With
+     Flambda kinds, the signature of the function of a [Code] is given by its
+     kinds instead, and its closures use [closure_function]. *)
   let code_direct_function ctx c ~params =
     let unboxed typ = Option.is_some (unboxed_type typ) in
     if
-      Typing.can_unbox_parameters ctx.fun_info c
+      (not ctx.flambda_kinds)
+      && Typing.can_unbox_parameters ctx.fun_info c
       && Var.Hashtbl.mem ctx.directly_called_codes c
       && (unboxed (Typing.return_type ctx.types c)
          || List.exists
@@ -2898,7 +3115,7 @@ module Generate (Target : Target_sig.S) = struct
            c
            arity
            slot.arity);
-    let* f = code_function ctx c in
+    let* f = closure_function ctx c in
     return (slot, f)
 
   let translate_set_of_closures ctx x ~function_slots ~value_slots =
@@ -2972,20 +3189,203 @@ module Generate (Target : Target_sig.S) = struct
       | None -> Value.unit
     in
     match Var.Hashtbl.find_opt ctx.codes code with
-    | Some (Local_code { params; _ }) ->
+    | Some (Local_code { params; _ }) when not ctx.flambda_kinds ->
         apply_local_code ctx x ~code ~params ~closure ~args
-    | Some (Imported_code _) | None ->
-        let* f = code_function ctx code in
-        let* args = expression_list (fun x -> load_and_box ctx x) args in
+    | Some (Local_code _ | Imported_code _) | None ->
+        (* A call in tail position of a code which returns its result boxed
+           binds a value. *)
+        let* f, param_types, result_type =
+          code_entry
+            ctx
+            code
+            ~boxed_result:(Typing.is_value_type (Typing.var_type ctx.types x))
+        in
+        let* args =
+          expression_list
+            Fun.id
+            (List.map2
+               ~f:(fun a typ ->
+                 convert ~from:(Typing.var_type ctx.types a) ~into:typ (load a))
+               args
+               param_types)
+        in
         let* closure = closure in
-        return (W.Call (f, args @ [ closure ]))
+        convert
+          ~from:result_type
+          ~into:(Typing.var_type ctx.types x)
+          (return (W.Call (f, args @ [ closure ])))
 
   let box_number_if_needed ctx x e =
     match Typing.var_type ctx.types x with
     | Number (n, Boxed) as into -> convert ~from:(Number (n, Unboxed)) ~into e
     | _ -> e
 
-  let rec translate_expr ctx context x e =
+  let unbox_result ctx x e =
+    convert ~from:Typing.Top ~into:(Typing.var_type ctx.types x) e
+
+  (* Mixed blocks of the OxCaml JSIR backend. The fields of a block of a
+     given shape have the types of their kinds, whether Flambda kinds are
+     used for the variables or not. *)
+
+  let mixed_field_type (shape : Code.mixed_block_shape) n = Typing.kind_type shape.(n)
+
+  let mixed_field_types shape =
+    List.init ~len:(Array.length shape) ~f:(fun n -> wasm_type (mixed_field_type shape n))
+
+  let mixed_shape_name (shape : Code.mixed_block_shape) =
+    String.init (Array.length shape) ~f:(fun n ->
+        match shape.(n) with
+        | Value | Tagged_immediate -> 'v'
+        | Naked_immediate -> 'i'
+        | Naked_int8 -> 'b'
+        | Naked_int16 -> 's'
+        | Naked_int32 -> 'w'
+        | Naked_int64 -> 'l'
+        | Naked_nativeint -> 'n'
+        | Naked_float32 -> 'g'
+        | Naked_float -> 'f')
+
+  (* Share only the checked struct reference, not the result of a field
+     load. The first access still performs the check on every execution of
+     the basic block. *)
+  let mixed_base ctx bases x ~name : Target_sig.mixed_base =
+    match Var.Map.find_opt x !bases with
+    | Some (shape, local) when String.equal shape name -> Reuse local
+    | Some _ | None ->
+        let save_as =
+          if ctx.live.(Var.idx x) <= 1
+          then None
+          else
+            let local = Var.fresh_n "mixed" in
+            bases := Var.Map.add x (name, local) !bases;
+            Some local
+        in
+        Resolve { value = load_and_box ctx x; save_as }
+
+  (* A write through an alias can redirect a dummy or a unit's forwarding
+     block. Writes to the mixed struct itself cannot redirect its base. *)
+  let invalidates_mixed_bases (i : Code.instr) =
+    match i with
+    | Assign _ | Offset_ref _ | Array_set _ | Set_field (_, _, (Non_float | Float), _) ->
+        true
+    | Set_field (_, _, Mixed _, _) | Event _ -> false
+    | Let (_, e) -> (
+        match e with
+        | Apply _ | Apply_code _ | Special _ -> true
+        | Prim (Extern (name, _), _) -> (
+            match Primitive.kind name with
+            | `Pure -> false
+            | `Mutable | `Mutator -> true)
+        | Prim ((Vectlength _ | Array_get | Not | IsInt | Eq | Neq | Lt | Le | Ult), _)
+        | Constant _
+        | Field _
+        | Block _
+        | Closure _
+        | Code _
+        | External_code _
+        | Set_of_closures _
+        | Project_function_slot _
+        | Project_value_slot _ -> false)
+
+  let mixed_function ctx name ~signature ~param_names ~body =
+    let locals, body = function_body ~context:ctx.global_context ~param_names ~body in
+    ctx.extra_functions :=
+      W.Function
+        { name; exported_name = None; typ = None; signature; param_names; locals; body }
+      :: !(ctx.extra_functions)
+
+  (* The operations of a shape, for the runtime: reading and writing a field
+     as a value (for [Obj] and block indices), and copying a block. *)
+  let mixed_ops ctx (shape : Code.mixed_block_shape) =
+    let name = mixed_shape_name shape in
+    match String.Hashtbl.find_opt ctx.mixed_ops name with
+    | Some ops -> return (W.GlobalGet ops)
+    | None ->
+        let field_types = mixed_field_types shape in
+        let fields = List.init ~len:(Array.length shape) ~f:(fun n -> n) in
+        let is_field i n =
+          let* i = load i in
+          return (W.BinOp (I32 Eq, i, Const (I32 (Int32.of_int n))))
+        in
+        let no_result = { W.params = []; result = [] } in
+        let get = Var.fresh_n ("mixed_get_" ^ name) in
+        (let x, i = Var.fresh (), Var.fresh () in
+         mixed_function
+           ctx
+           get
+           ~signature:Type.mixed_get_type
+           ~param_names:[ x; i ]
+           ~body:
+             (let* () = no_event in
+              let* _ = add_var x in
+              let* _ = add_var ~typ:I32 i in
+              let* () =
+                List.fold_left fields ~init:(return ()) ~f:(fun acc n ->
+                    let* () = acc in
+                    if_
+                      no_result
+                      (is_field i n)
+                      (let* e =
+                         convert
+                           ~from:(mixed_field_type shape n)
+                           ~into:Top
+                           (Memory.mixed_field ~name field_types (Direct (load x)) n)
+                       in
+                       instr (W.Return (Some e)))
+                      (return ()))
+              in
+              instr W.Unreachable));
+        let set = Var.fresh_n ("mixed_set_" ^ name) in
+        (let x, i, v = Var.fresh (), Var.fresh (), Var.fresh () in
+         mixed_function
+           ctx
+           set
+           ~signature:Type.mixed_set_type
+           ~param_names:[ x; i; v ]
+           ~body:
+             (let* () = no_event in
+              let* _ = add_var x in
+              let* _ = add_var ~typ:I32 i in
+              let* _ = add_var v in
+              let* () =
+                List.fold_left fields ~init:(return ()) ~f:(fun acc n ->
+                    let* () = acc in
+                    if_
+                      no_result
+                      (is_field i n)
+                      (let* () =
+                         Memory.set_mixed_field
+                           ~name
+                           field_types
+                           (Direct (load x))
+                           n
+                           (convert ~from:Top ~into:(mixed_field_type shape n) (load v))
+                       in
+                       instr (W.Return None))
+                      (return ()))
+              in
+              instr W.Unreachable));
+        let dup = Var.fresh_n ("mixed_dup_" ^ name) in
+        (let x = Var.fresh () in
+         mixed_function
+           ctx
+           dup
+           ~signature:Type.mixed_dup_type
+           ~param_names:[ x ]
+           ~body:
+             (let* () = no_event in
+              let* _ = add_var x in
+              let* e = Memory.mixed_dup ~name field_types (load x) in
+              instr (W.Return (Some e))));
+        let value_prefix_size =
+          Array.fold_left shape ~init:0 ~f:(fun n kind ->
+              if Code.Kind.is_value_or_tagged_immediate kind then n + 1 else n)
+        in
+        let ops = Var.fresh_n ("mixed_ops_" ^ name) in
+        String.Hashtbl.add ctx.mixed_ops name ops;
+        Memory.mixed_ops ~size:(Array.length shape) ~value_prefix_size ~get ~set ~dup ops
+
+  let rec translate_expr ctx context ~mixed_bases x e =
     let int_n, int_u = int_sn, int_su in
     match e with
     | Apply { f; args; exact; _ } ->
@@ -3032,16 +3432,45 @@ module Generate (Target : Target_sig.S) = struct
                   (load funct)
               in
               let* args = expression_list (fun x -> load_and_box ctx x) args in
-              match funct with
-              | W.RefFunc g -> return (W.Call (g, args @ [ closure ]))
-              | _ -> return (W.Call_ref (ty, funct, args @ [ closure ])))
+              (* The closure is called with the uniform calling convention.
+                 With Flambda kinds, the result is unboxed when the variable
+                 has a naked kind (the result of a [float# -> float#]
+                 function, for instance). *)
+              unbox_result
+                ctx
+                x
+                (match funct with
+                | W.RefFunc g -> return (W.Call (g, args @ [ closure ]))
+                | _ -> return (W.Call_ref (ty, funct, args @ [ closure ]))))
         else
           let* apply =
             need_apply_fun ~cps:(Var.Set.mem x ctx.in_cps) ~arity:(List.length args)
           in
           let* args = expression_list (fun x -> load_and_box ctx x) args in
-          return (W.Call (apply, args @ [ closure ]))
-    | Block (tag, a, _, _) ->
+          unbox_result ctx x (return (W.Call (apply, args @ [ closure ])))
+    | Block (tag, a, Mixed_block shape, _) ->
+        assert (Array.length a = Array.length shape);
+        Memory.allocate_mixed
+          ~name:(mixed_shape_name shape)
+          (mixed_field_types shape)
+          ~ops:(mixed_ops ctx shape)
+          ~tag
+          (expression_list
+             (fun n ->
+               convert
+                 ~from:(Typing.var_type ctx.types a.(n))
+                 ~into:(mixed_field_type shape n)
+                 (load a.(n)))
+             (List.init ~len:(Array.length a) ~f:(fun n -> n)))
+    | Block (_, a, Unboxed_array kind, _) ->
+        let storage, typ = unboxed_array_storage kind in
+        Memory.allocate_unboxed_array
+          ~name:(Code.Unboxed_array.kind_name kind)
+          storage
+          (expression_list
+             (fun y -> convert ~from:(Typing.var_type ctx.types y) ~into:typ (load y))
+             (Array.to_list a))
+    | Block (tag, a, (Array | Plain_block | Unknown), _) ->
         if tag = 254
         then
           Memory.allocate_float_array
@@ -3060,6 +3489,14 @@ module Generate (Target : Target_sig.S) = struct
         Memory.float_array_get
           (load_and_box ctx y)
           (return (W.Const (I32 (Int32.of_int n))))
+        |> box_number_if_needed ctx x
+    | Field (y, n, Mixed shape) ->
+        let name = mixed_shape_name shape in
+        Memory.mixed_field
+          ~name
+          (mixed_field_types shape)
+          (mixed_base ctx mixed_bases y ~name)
+          n
         |> box_number_if_needed ctx x
     | Closure _ ->
         Closure.translate
@@ -3154,7 +3591,7 @@ module Generate (Target : Target_sig.S) = struct
         in
         seq
           (let* v = v in
-           let* v_block = Value.as_block (return v) in
+           let* v_block = Memory.unit_block (return v) in
            let* () = instr (W.GlobalSet (x, v_block)) in
            let* f =
              register_import ~name:"caml_register_global" (Fun (Type.primitive_type 2))
@@ -3281,7 +3718,7 @@ module Generate (Target : Target_sig.S) = struct
                 else Value.check_is_int x
             | Vectlength kind, [ x ] -> (
                 match kind with
-                | Generic -> Memory.gen_array_length x
+                | Generic -> Memory.gen_array_length ~any_block:true x
                 | Value -> Memory.array_length x
                 | Float ->
                     (* We use a generic array for empty float arrays. *)
@@ -3293,7 +3730,7 @@ module Generate (Target : Target_sig.S) = struct
             | (Not | Lt | Le | Eq | Neq | Ult | Array_get | IsInt | Vectlength _), _ ->
                 assert false))
 
-  and translate_instr ctx context i =
+  and translate_instr ctx context ~mixed_bases i =
     let int_n = int_sn in
     match i with
     | Assign (x, y) ->
@@ -3307,16 +3744,19 @@ module Generate (Target : Target_sig.S) = struct
           (convert ~from:(Typing.var_type ctx.types y) ~into:tx (load y))
     | Let (_, (Code _ | External_code _)) ->
         (* Code variables represent Wasm functions (defined in
-           [translate_function] or imported in [code_function]), not values. *)
+           [translate_function] or imported in [code_entry]), not values. *)
         return ()
     | Let (x, e) ->
         if ctx.live.(Var.idx x) = 0
-        then drop (translate_expr ctx context x e)
+        then drop (translate_expr ctx context ~mixed_bases x e)
         else
+          let e = translate_expr ctx context ~mixed_bases x e in
           store
             ?typ:(unboxed_type (Typing.var_type ctx.types x))
             x
-            (translate_expr ctx context x e)
+            (match Typing.definition_type ctx.types x with
+            | Some from -> convert ~from ~into:(Typing.var_type ctx.types x) e
+            | None -> e)
     | Set_field (x, n, Non_float, y) ->
         Memory.set_field (load_and_box ctx x) n (load_and_box ctx y)
     | Set_field (x, n, Float, y) ->
@@ -3324,6 +3764,17 @@ module Generate (Target : Target_sig.S) = struct
           (load_and_box ctx x)
           (return (W.Const (I32 (Int32.of_int n))))
           (convert ~from:(Typing.var_type ctx.types y) ~into:float_u (load y))
+    | Set_field (x, n, Mixed shape, y) ->
+        let name = mixed_shape_name shape in
+        Memory.set_mixed_field
+          ~name
+          (mixed_field_types shape)
+          (mixed_base ctx mixed_bases x ~name)
+          n
+          (convert
+             ~from:(Typing.var_type ctx.types y)
+             ~into:(mixed_field_type shape n)
+             (load y))
     | Offset_ref (x, n) when Config.Flag.portable_int () ->
         Memory.set_field
           (load x)
@@ -3347,11 +3798,16 @@ module Generate (Target : Target_sig.S) = struct
     | Event loc -> event loc
 
   and translate_instrs ctx context l =
-    match l with
-    | [] -> return ()
-    | i :: rem ->
-        let* () = translate_instr ctx context i in
-        translate_instrs ctx context rem
+    let mixed_bases = ref Var.Map.empty in
+    let rec loop = function
+      | [] -> return ()
+      | i :: rem ->
+          if (not (Var.Map.is_empty !mixed_bases)) && invalidates_mixed_bases i
+          then mixed_bases := Var.Map.empty;
+          let* () = translate_instr ctx context ~mixed_bases i in
+          loop rem
+    in
+    loop l
 
   let parallel_renaming ~ctx params args =
     let rec visit visited prev s m x l =
@@ -3523,18 +3979,20 @@ module Generate (Target : Target_sig.S) = struct
       ~context
 
   (* A [Code] takes its closure as the last element of [params] and reads
-     free variables from globals rather than a closure environment. *)
+     free variables from globals rather than a closure environment. Returns
+     the export name of the code, if any, the kind of its result, and its
+     specialized function, if any (see [code_direct_function]). *)
   let code_translation ctx f ~params =
     match Var.Hashtbl.find_opt ctx.codes f with
-    | Some (Local_code { arity; export; params = _ }) ->
+    | Some (Local_code { arity; export; params = _; result_kind }) ->
         assert (arity = List.length params - 1);
-        Some (export, code_direct_function ctx f ~params)
+        Some (export, result_kind, code_direct_function ctx f ~params)
     | Some (Imported_code _) -> assert false
     | None -> None
 
   let code_signature ctx code ~params ~return_type =
     match code with
-    | Some (_, Some _) ->
+    | Some (_, _, Some _) ->
         (* [params] already ends with the closure, whose type is boxed. *)
         { W.params =
             List.map
@@ -3546,6 +4004,33 @@ module Generate (Target : Target_sig.S) = struct
         ; result = [ Option.value ~default:Type.value (unboxed_type return_type) ]
         }
     | _ -> Type.func_type (List.length params - 1)
+
+  (* Export both result conventions for naked results. Return the export
+     name for the body and add a one-call adapter for the other entry. *)
+  let export_code ctx f ~params ~export ~result_kind =
+    let result_type = Typing.kind_type result_kind in
+    if (not ctx.flambda_kinds) || Typing.is_value_type result_type
+    then code_export_name export
+    else
+      let param_types, body_result_type =
+        local_code_types ctx f ~params ~arity:(List.length params - 1)
+      in
+      let body_name, adapter_name, adapter_result_type =
+        if Typing.is_value_type body_result_type
+        then boxed_code_export_name export, code_export_name export, result_type
+        else
+          ( code_export_name export
+          , boxed_code_export_name export
+          , Typing.boxed_type result_type )
+      in
+      add_adapter
+        ctx
+        ~name:(Var.fork f)
+        ~exported_name:(Some adapter_name)
+        ~callee:f
+        ~params:(List.map ~f:(fun typ -> typ, typ) param_types)
+        ~result:(body_result_type, adapter_result_type);
+      body_name
 
   let translate_function
       p
@@ -3566,7 +4051,7 @@ module Generate (Target : Target_sig.S) = struct
     let code = Option.bind name_opt ~f:(fun f -> code_translation ctx f ~params) in
     let return_type =
       match name_opt, code with
-      | Some _, Some (_, None) -> Typing.Top
+      | Some _, Some (_, _, None) when not ctx.flambda_kinds -> Typing.Top
       | Some f, _ -> Typing.return_type ctx.types f
       | None, _ -> Typing.Top
     in
@@ -3666,7 +4151,7 @@ module Generate (Target : Target_sig.S) = struct
               let* e = convert ~from:(Typing.var_type ctx.types x) ~into:int_n (load x) in
               instr (Br_table (e, List.map ~f:dest l, dest a.(len - 1)))
           | Raise (x, _) -> (
-              let* e = load x in
+              let* e = load_and_box ctx x in
               let* tag = register_import ~name:exception_name (Tag Type.value) in
               match fall_through with
               | `Catch -> instr (Push e)
@@ -3785,7 +4270,7 @@ module Generate (Target : Target_sig.S) = struct
     in
     let acc =
       match name_opt, code with
-      | Some f, Some (export, Some direct) ->
+      | Some f, Some (export, _, Some direct) ->
           code_wrapper ctx f ~direct ~params ~export :: acc
       | _ -> acc
     in
@@ -3794,19 +4279,28 @@ module Generate (Target : Target_sig.S) = struct
       { name =
           (match name_opt, code with
           | None, _ -> toplevel_name
-          | Some _, Some (_, Some direct) -> direct
+          | Some _, Some (_, _, Some direct) -> direct
           | Some x, _ -> x)
       ; exported_name =
           (match name_opt, code with
           | None, _ -> Option.map ~f:(fun name -> name ^ ".init") unit_name
-          | Some _, Some (export, None) -> Option.map ~f:code_export_name export
-          | Some _, (Some (_, Some _) | None) -> None)
+          | Some f, Some (export, result_kind, None) ->
+              Option.map export ~f:(fun export ->
+                  export_code ctx f ~params ~export ~result_kind)
+          | Some _, (Some (_, _, Some _) | None) -> None)
       ; typ = None
       ; signature =
           (match name_opt with
           | None -> Type.primitive_type param_count
           | Some _ when Option.is_some code ->
-              code_signature ctx code ~params ~return_type
+              if ctx.flambda_kinds
+              then
+                (* [params] ends with the closure, which is a value. *)
+                { W.params =
+                    List.map ~f:(fun x -> wasm_type (Typing.var_type ctx.types x)) params
+                ; result = [ wasm_type return_type ]
+                }
+              else code_signature ctx code ~params ~return_type
           | Some f ->
               if Typing.can_unbox_parameters ctx.fun_info f
               then
@@ -3921,7 +4415,7 @@ module Generate (Target : Target_sig.S) = struct
     let directly_called_codes = Var.Hashtbl.create 128 in
     let collect i =
       match i with
-      | Let (c, Code { params; export; _ }) ->
+      | Let (c, Code { params; export; result_kind; _ }) ->
           let arity = List.length params - 1 in
           if arity < 1
           then
@@ -3931,15 +4425,19 @@ module Generate (Target : Target_sig.S) = struct
                  Var.print
                  c
                  arity);
-          Var.Hashtbl.replace codes c (Local_code { arity; export; params });
+          Var.Hashtbl.replace codes c (Local_code { arity; export; params; result_kind });
           Option.iter export ~f:(fun name ->
               if String.Hashtbl.mem exported_codes name
               then
                 failwith
                   (Format.asprintf "Code %a: export %S is defined twice." Var.print c name);
               String.Hashtbl.replace exported_codes name c)
-      | Let (c, External_code { name; arity }) ->
-          Var.Hashtbl.replace codes c (Imported_code { name; arity })
+      | Let (c, External_code { name; param_kinds; result_kind }) ->
+          Var.Hashtbl.replace
+            codes
+            c
+            (Imported_code
+               { name; arity = List.length param_kinds; param_kinds; result_kind })
       | Let (_, Apply_code { code; _ }) ->
           Var.Hashtbl.replace directly_called_codes code ()
       | _ -> ()
@@ -3957,7 +4455,8 @@ module Generate (Target : Target_sig.S) = struct
 *)
       ~global_flow_info
       ~fun_info
-      ~types =
+      ~types
+      ~flambda_kinds =
     global_context.unit_name <- unit_name;
     let { Closure_conversion.program = p; closures; code_free_variables } =
       Closure_conversion.f p
@@ -3972,12 +4471,16 @@ module Generate (Target : Target_sig.S) = struct
       ; global_flow_info
       ; fun_info
       ; types
+      ; flambda_kinds
       ; blocks = p.blocks
       ; closures
       ; codes
       ; exported_codes
       ; directly_called_codes
       ; direct_functions = Var.Hashtbl.create 128
+      ; closure_functions = Var.Hashtbl.create 128
+      ; extra_functions = ref []
+      ; mixed_ops = String.Hashtbl.create 16
       ; code_free_variables
       ; global_context
       ; at_toplevel = false
@@ -3991,6 +4494,7 @@ module Generate (Target : Target_sig.S) = struct
           translate_function p ctx name_opt ~toplevel_name ~unit_name params cont cloc)
         []
     in
+    let functions = !(ctx.extra_functions) @ functions in
     let functions =
       List.concat_map
         ~f:(fun f ->
@@ -4129,17 +4633,37 @@ let init = G.init
 
 let start () = make_context ~value_type:Gc_target.Type.value
 
-let f ~context ~unit_name p ~live_vars ~in_cps ~deadcode_sentinel ~global_flow_data =
+let f
+    ?(flambda_kinds = false)
+    ~context
+    ~unit_name
+    p
+    ~live_vars
+    ~in_cps
+    ~deadcode_sentinel
+    ~global_flow_data =
   let global_flow_state, global_flow_info = global_flow_data in
   let fun_info = Call_graph_analysis.f p global_flow_info in
+  let flambda_kinds = flambda_kinds && Config.Flag.flambda_kinds () in
   let types =
-    Typing.f ~global_flow_state ~global_flow_info ~fun_info ~deadcode_sentinel p
+    if flambda_kinds
+    then Typing.from_flambda_kinds ~deadcode_sentinel p
+    else Typing.f ~global_flow_state ~global_flow_info ~fun_info ~deadcode_sentinel p
   in
   let t = Timer.make () in
   let p = Structure.norm p in
   let p = fix_switch_branches p in
   let res =
-    G.f ~context ~unit_name ~live_vars ~in_cps ~global_flow_info ~fun_info ~types p
+    G.f
+      ~context
+      ~unit_name
+      ~live_vars
+      ~in_cps
+      ~global_flow_info
+      ~fun_info
+      ~types
+      ~flambda_kinds
+      p
   in
   if times () then Format.eprintf "  code gen.: %a@." Timer.print t;
   res

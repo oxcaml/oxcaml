@@ -92,3 +92,7 @@ val merge : [ `JavaScript | `Wasm ] -> string -> t -> string -> t -> t
 val kind : t -> kind
 
 val configure : t -> unit
+
+val merge_wasm : string * t -> string * t -> string * t
+(** Like [merge `Wasm], retaining a filename for diagnostics when folding over
+    a mix of inputs with and without a JSIR calling convention. *)

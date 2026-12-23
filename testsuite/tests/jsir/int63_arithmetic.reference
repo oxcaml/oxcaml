@@ -1,0 +1,22 @@
+add: true true -2
+div of wrapped: true -2305843009213693952
+sub: 4611686018427387903 -4611686018427387904
+mul: -2 true 0
+div, mod by -1: -4611686018427387904 0
+div, mod of negative: -3 -1 1
+abs: -4611686018427387904
+incr: -4611686018427387904
+decr: 4611686018427387903
+shifts by 63: -1 0 0
+constant shifts by 63: -1 0 0
+shifts: -4611686018427387904 4611686018427387903 -1
+lnot, lxor: -6 -6
+bswap16: 65279 65279 13330 30806
+comparisons: true true true -1
+index out of bounds
+index out of bounds
+index out of bounds
+index out of bounds
+index out of bounds
+for: -10
+hash: 69827754

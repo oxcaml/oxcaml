@@ -23,7 +23,7 @@ Entry point: 0
   v70 = fun(v69){16 ()} [hint:(int)->int]
   v73 = imm{tag=0; 0 = v8; 1 = v13; 2 = v21; 3 = v33; 4 = v43; 5 = v47; 6 = v57; 7 = v2; 8 = v64}
   v75 = CONST{0}
-  v76 = v13!(v75)
+  v76:tagged_immediate = v13!(v75)
   branch 17 (v76)
 
 ==== 1 (v88) ====
@@ -32,7 +32,7 @@ Entry point: 0
 
 ==== 2 () ====
   v5 = CONST{1}
-  v6 = v57!~(v5, v1)
+  v6:tagged_immediate = v57!~(v5, v1)
   return v6
 
 ==== 3 () ====
@@ -41,19 +41,19 @@ Entry point: 0
 
 ==== 4 () ====
   v15 = CONST{41}
-  v16 = v8!(v15)
+  v16:tagged_immediate = v8!(v15)
   branch 5 (v16)
 
-==== 5 (v14) ====
+==== 5 (v14:tagged_immediate) ====
   v17 = v14 + 1
   return v17
 
 ==== 6 () ====
   v23 = CONST{0}
-  v24 = v20~(v23)
+  v24:tagged_immediate = v20~(v23)
   branch 7 (v24)
 
-==== 7 (v22) ====
+==== 7 (v22:tagged_immediate) ====
   v25 = v22 + 1
   return v25
 
@@ -62,7 +62,7 @@ Entry point: 0
   return v30
 
 ==== 9 () ====
-  v34 = v21!(v29)
+  v34:tagged_immediate = v21!(v29)
   return v34
 
 ==== 10 () ====
@@ -80,7 +80,7 @@ Entry point: 0
 
 ==== 13 (v48) ====
   v51 = CONST{2}
-  v52 = v48(v51)
+  v52:tagged_immediate = v48(v51)
   return v52
 
 ==== 14 () ====
@@ -89,33 +89,33 @@ Entry point: 0
 
 ==== 15 () ====
   v65 = CONST{5}
-  v66 = v2!(v65)
+  v66:tagged_immediate = v2!(v65)
   return v66
 
 ==== 16 () ====
   v71 = CONST{8}
   return v71
 
-==== 17 (v74) ====
+==== 17 (v74:tagged_immediate) ====
   v78 = CONST{0}
-  v79 = v33!(v78)
+  v79:tagged_immediate = v33!(v78)
   branch 18 (v79)
 
-==== 18 (v77) ====
-  v81 = v21!~(v70)
+==== 18 (v77:tagged_immediate) ====
+  v81:tagged_immediate = v21!~(v70)
   branch 19 (v81)
 
-==== 19 (v80) ====
+==== 19 (v80:tagged_immediate) ====
   v83 = CONST{0}
-  v84 = v47!(v83)
+  v84:tagged_immediate = v47!(v83)
   branch 20 (v84)
 
-==== 20 (v82) ====
+==== 20 (v82:tagged_immediate) ====
   v86 = CONST{0}
-  v87 = v64!(v86)
+  v87:tagged_immediate = v64!(v86)
   branch 21 (v87)
 
-==== 21 (v85) ====
+==== 21 (v85:tagged_immediate) ====
   branch 1 (v73)
 
 

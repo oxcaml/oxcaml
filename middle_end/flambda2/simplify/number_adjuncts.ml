@@ -328,7 +328,11 @@ module For_naked_immediates : Int_number_kind = struct
       match machine_width t with
       | Thirty_two -> 31
       | Thirty_two_no_gc_tag_bit -> 32
-      | Sixty_four -> 63
+      | Sixty_four ->
+        (* When the shifts of tagged integers are done on naked immediates, they
+           must be folded in the same way (see [For_tagged_immediates]): a shift
+           by 63 is specified. *)
+        if Flambda_features.naked_int_arith () then 64 else 63
 
     let shift_left t shift =
       let machine_width = Target_ocaml_int.machine_width t in

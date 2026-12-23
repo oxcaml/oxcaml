@@ -22,6 +22,8 @@
    (import "obj" "object_tag" (global $object_tag i32))
    (import "obj" "caml_obj_tag"
       (func $caml_obj_tag (param (ref eq)) (result (ref eq))))
+   (import "obj" "caml_is_mixed_block"
+      (func $caml_is_mixed_block (param (ref eq)) (result i32)))
    (import "obj" "caml_is_closure"
       (func $caml_is_closure (param (ref eq)) (result i32)))
    (import "obj" "null" (global $null_value (ref eq)))
@@ -222,6 +224,7 @@
       (local.get $res))
 
    (@string $abstract_value "compare: abstract value")
+   (@string $mixed_block_value "compare: mixed block value")
    (@string $functional_value "compare: functional value")
    (@string $continuation_value "compare: continuation value")
 
@@ -661,6 +664,11 @@
             (if (i32.eqz (local.get $res))
                (then
                   (call $clear_compare_stack)
+                  (if (i32.or (call $caml_is_mixed_block (local.get $v1))
+                         (call $caml_is_mixed_block (local.get $v2)))
+                     (then
+                        (call $caml_invalid_argument
+                           (global.get $mixed_block_value))))
                   (call $caml_invalid_argument (global.get $abstract_value))))
             (return (local.get $res)))
          (if (call $compare_stack_is_not_empty (local.get $stack))

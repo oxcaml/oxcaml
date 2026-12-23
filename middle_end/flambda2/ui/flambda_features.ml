@@ -133,6 +133,11 @@ let jsir_inlining_disabled () =
   | Some Js -> true
   | Some Wasm | None -> false
 
+let naked_int_arith () =
+  match Clflags.jsir_target () with
+  | Some Wasm -> true
+  | Some Js | None -> false
+
 let opaque () = !Clflags.opaque
 
 let float_const_prop () = !Clflags.float_const_prop

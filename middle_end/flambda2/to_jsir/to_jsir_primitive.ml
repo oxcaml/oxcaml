@@ -28,13 +28,20 @@
 
 open! Jsoo_imports.Import
 
-exception Primitive_not_supported
+let primitive_not_supported prim =
+  Misc.fatal_errorf
+    "The primitive %a is not supported for JavaScript/WASM compilation."
+    Flambda_primitive.print prim
+
+let is_wasm () =
+  match Clflags.jsir_target_exn () with Wasm -> true | Js -> false
 
 (** Convert a [Simple.t] into a [Jsir.prim_arg]. *)
 let prim_arg ~env ~res simple =
   Simple.pattern_match' simple
     ~var:(fun name ~coercion:_ ->
-      Jsir.Pv (To_jsir_env.get_var_exn env name), res)
+      let var, res = To_jsir_shared.var ~env ~res name in
+      Jsir.Pv var, res)
     ~symbol:(fun symbol ~coercion:_ ->
       let var, res = To_jsir_env.get_symbol_exn env ~res symbol in
       Jsir.Pv var, res)
@@ -177,6 +184,54 @@ let use_prim' ~env ~res prim simples =
   let args, res = prim_args ~env ~res simples in
   use_prim ~env ~res prim args
 
+let delayed_tag ~env simple =
+  Simple.pattern_match' simple
+    ~var:(fun name ~coercion:_ -> To_jsir_env.delayed_tag env name)
+    ~symbol:(fun _ ~coercion:_ -> None)
+    ~const:(fun _ -> None)
+
+let tag_immediate ~env ~res x =
+  let prim = Jsir.Number_conversion.prim Tag_immediate in
+  match Clflags.jsir_target_exn (), prim_arg ~env ~res x with
+  | Wasm, (Pv naked, res) ->
+    let tagged, env, res = use_prim0 ~env ~res prim [Pv naked] in
+    Some tagged, To_jsir_env.add_naked_immediate env ~tagged ~naked, res
+  | Wasm, ((Pc _ as arg), res) | Js, (arg, res) -> use_prim ~env ~res prim [arg]
+
+let untag_immediate ~env ~res x =
+  let prim = Jsir.Number_conversion.prim Untag_immediate in
+  match delayed_tag ~env x with
+  | Some naked -> Some naked, env, res
+  | None -> (
+    match Clflags.jsir_target_exn (), prim_arg ~env ~res x with
+    | Wasm, (Pv tagged, res) -> (
+      match To_jsir_env.naked_immediate env tagged with
+      | Some naked -> Some naked, env, res
+      | None ->
+        let naked, env, res = use_prim0 ~env ~res prim [Pv tagged] in
+        Jsir.Var.set_kind naked Naked_immediate;
+        Some naked, To_jsir_env.add_naked_immediate env ~tagged ~naked, res)
+    | Wasm, ((Pc _ as arg), res) | Js, (arg, res) ->
+      use_prim ~env ~res prim [arg])
+
+let untagged_arg ~env ~res simple : Jsir.prim_arg * _ * _ =
+  match Clflags.jsir_target_exn (), prim_arg ~env ~res simple with
+  | Wasm, (Pv _, _) -> (
+    match untag_immediate ~env ~res simple with
+    | Some naked, env, res -> Pv naked, env, res
+    | None, _, _ -> Misc.fatal_error "To_jsir_primitive.untagged_arg")
+  | Wasm, ((Pc _ as arg), res) | Js, (arg, res) -> arg, env, res
+
+let tag_int_result ~env ~res var =
+  match Clflags.jsir_target_exn () with
+  | Js -> Some var, env, res
+  | Wasm ->
+    Jsir.Var.set_kind var Naked_immediate;
+    let tagged, env, res =
+      use_prim0 ~env ~res (Jsir.Number_conversion.prim Tag_immediate) [Pv var]
+    in
+    Some tagged, To_jsir_env.add_naked_immediate env ~tagged ~naked:var, res
+
 (* Smallints ([Naked_int8] and [Naked_int16]) are 32-bit integers that are
    always kept sign-extended, as in bytecode and Cmm. Operations whose result
    might not fit must therefore be followed by [sign_extend]. *)
@@ -187,6 +242,15 @@ let smallint_bits (kind : Flambda_kind.Standard_int.t) =
   | Tagged_immediate | Naked_immediate | Naked_int32 | Naked_int64
   | Naked_nativeint ->
     None
+
+let tagged_as_int (kind : Flambda_kind.Standard_int.t) =
+  match kind, Clflags.jsir_target_exn () with
+  | Tagged_immediate, Wasm -> true
+  | Tagged_immediate, Js
+  | ( ( Naked_immediate | Naked_int8 | Naked_int16 | Naked_int32 | Naked_int64
+      | Naked_nativeint ),
+      (Js | Wasm) ) ->
+    false
 
 let int_const n : Jsir.prim_arg = Pc (Int (Targetint.of_int_exn n))
 
@@ -258,18 +322,27 @@ let checked_block_index_base ~env ~res base =
   let base, res = prim_arg ~env ~res base in
   use_prim0 ~env ~res (Extern ("caml_check_idx_base", None)) [base]
 
-let read_offset ~env ~res ~base ~offset =
+let block_index_access ~kind name args : Jsir.prim * Jsir.prim_arg list =
+  match Clflags.jsir_target_exn () with
+  | Js -> Extern ("caml_array_unsafe_" ^ name, None), args
+  | Wasm ->
+    ( Extern ("caml_block_index_" ^ name, None),
+      args @ [int_const (To_jsir_target.block_index_kind kind)] )
+
+let read_offset ~env ~res ~kind ~base ~offset =
   let base, env, res = checked_block_index_base ~env ~res base in
   let index, env, res = field_index_of_byte_offset ~env ~res offset in
-  use_prim ~env ~res (Extern ("caml_array_unsafe_get", None)) [Pv base; Pv index]
+  let prim, args = block_index_access ~kind "get" [Pv base; Pv index] in
+  use_prim ~env ~res prim args
 
-let write_offset ~env ~res ~base ~offset new_value =
+let write_offset ~env ~res ~kind ~base ~offset new_value =
   let base, env, res = checked_block_index_base ~env ~res base in
   let index, env, res = field_index_of_byte_offset ~env ~res offset in
   let new_value, res = prim_arg ~env ~res new_value in
-  use_prim ~env ~res
-    (Extern ("caml_array_unsafe_set", None))
-    [Pv base; Pv index; new_value]
+  let prim, args =
+    block_index_access ~kind "set" [Pv base; Pv index; new_value]
+  in
+  use_prim ~env ~res prim args
 
 let atomic_field ~env ~res
     (offset_units : Flambda_primitive.atomic_offset_units) extern_name ~base
@@ -288,7 +361,7 @@ let atomic_field ~env ~res
   let rest, res = prim_args ~env ~res rest in
   use_prim ~env ~res (Extern (extern_name, None)) (base :: offset :: rest)
 
-let nullary_exn ~env ~res (f : Flambda_primitive.nullary_primitive) =
+let nullary_exn ~env ~res ~prim (f : Flambda_primitive.nullary_primitive) =
   (* CR-someday selee: we should be able to stop passing in [unit] to nullary
      primitives once we drop bytecode support, by modifying the JSOO runtime. *)
   let use_prim' name =
@@ -300,7 +373,7 @@ let nullary_exn ~env ~res (f : Flambda_primitive.nullary_primitive) =
     (* For phantom lets, which are kept around for debugging information for
        pieces of code that were optimised away. *)
     no_op ~env ~res
-  | Probe_is_enabled _ -> raise Primitive_not_supported
+  | Probe_is_enabled _ -> primitive_not_supported prim
   | Enter_inlined_apply _ ->
     (* CR selee: we should eventually use this debuginfo *)
     no_op ~env ~res
@@ -329,28 +402,64 @@ let check_tag ~env ~res x ~tag =
   let var = Jsir.Var.fresh () in
   Some var, env, To_jsir_result.add_instr_exn res (Let (var, expr))
 
-let block_access_kind_exn (kind : Flambda_primitive.Block_access_kind.t) :
+let mixed_block_shape ~prim shape =
+  To_jsir_target.mixed_block_shape shape ~unsupported:(fun () ->
+      primitive_not_supported prim)
+
+let block_access_kind_exn ~prim (kind : Flambda_primitive.Block_access_kind.t) :
     Jsir.field_type =
   match kind with
   | Values _ -> Non_float
   | Naked_floats _ -> Float
-  | Mixed { field_kind = Value_prefix _; _ } -> Non_float
-  | Mixed
-      { field_kind =
-          Flat_suffix
-            ( Naked_float | Naked_float32 | Naked_immediate | Naked_int8
-            | Naked_int16 | Naked_int32 | Naked_int64 | Naked_nativeint );
-        _
-      } ->
-    (* Mixed blocks are ordinary blocks in JSIR, whose flat fields hold boxed
-       numbers. [Float] would mean a flat float array for wasm_of_ocaml. *)
-    Non_float
   | Mixed
       { field_kind =
           Flat_suffix (Naked_vec128 | Naked_vec256 | Naked_vec512 | Naked_mask);
         _
       } ->
-    raise Primitive_not_supported
+    primitive_not_supported prim
+  | Mixed
+      { field_kind =
+          ( Value_prefix _
+          | Flat_suffix
+              ( Naked_float | Naked_float32 | Naked_immediate | Naked_int8
+              | Naked_int16 | Naked_int32 | Naked_int64 | Naked_nativeint ) );
+        shape;
+        _
+      } -> (
+    match mixed_block_shape ~prim shape with
+    | Some shape -> Mixed shape
+    | None -> Non_float)
+
+type unboxed_array_access =
+  | Load of Flambda_primitive.Array_load_kind.t
+  | Set of Flambda_primitive.Array_set_kind.t
+
+let unboxed_array_access_kind_exn ~prim (kind : Flambda_primitive.Array_kind.t)
+    access : Jsir.Kind.t =
+  let access_kind : Flambda_primitive.Array_kind.t option =
+    match access with
+    | Load Naked_float32s | Set Naked_float32s -> Some Naked_float32s
+    | Load Naked_ints | Set Naked_ints -> Some Naked_ints
+    | Load Naked_int8s | Set Naked_int8s -> Some Naked_int8s
+    | Load Naked_int16s | Set Naked_int16s -> Some Naked_int16s
+    | Load Naked_int32s | Set Naked_int32s -> Some Naked_int32s
+    | Load Naked_int64s | Set Naked_int64s -> Some Naked_int64s
+    | Load Naked_nativeints | Set Naked_nativeints -> Some Naked_nativeints
+    | Load
+        ( Immediates | Gc_ignorable_values | Values | Naked_floats
+        | Naked_vec128s | Naked_vec256s | Naked_vec512s | Naked_masks )
+    | Set
+        ( Immediates | Gc_ignorable_values | Values _ | Naked_floats
+        | Naked_vec128s | Naked_vec256s | Naked_vec512s | Naked_masks ) ->
+      None
+  in
+  match To_jsir_target.unboxed_array_kind kind, access_kind with
+  | Some jsir_kind, Some access_kind
+    when Flambda_primitive.Array_kind.compare kind access_kind = 0 ->
+    jsir_kind
+  | (Some _ | None), (Some _ | None) ->
+    (* A vector load or store *)
+    primitive_not_supported prim
 
 let check_my_closure ~env x =
   (* It is not possible to project values out of other functions' closures in
@@ -423,7 +532,22 @@ let project_value_slot ~env ~res ~project_from ~value_slot x =
     | None, (Some _ | None) | Some _, None ->
       projection_from_dead_slot ~env ~res)
 
-let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
+let boxable_number (kind : Flambda_kind.Boxable_number.t) :
+    Jsir.Number_conversion.number option =
+  match kind with
+  | Naked_float -> Some Float
+  | Naked_float32 -> Some Float32
+  | Naked_int32 -> Some Int32
+  | Naked_int64 -> Some Int64
+  | Naked_nativeint -> Some Nativeint
+  | Naked_vec128 | Naked_vec256 | Naked_vec512 | Naked_mask ->
+    (* No SIMD *)
+    None
+
+let number_conversion ~env ~res conversion x =
+  use_prim' ~env ~res (Jsir.Number_conversion.prim conversion) [x]
+
+let unary_exn ~env ~res ~prim (f : Flambda_primitive.unary_primitive) x =
   let use_prim' prim = use_prim' ~env ~res prim [x] in
   match f with
   | Block_load { kind; mut = _; field } ->
@@ -432,7 +556,7 @@ let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
       match prim_arg ~env ~res x with
       | Pv v, res ->
         ( Jsir.Field
-            (v, Target_ocaml_int.to_int field, block_access_kind_exn kind),
+            (v, Target_ocaml_int.to_int field, block_access_kind_exn ~prim kind),
           res )
       | Pc _, _res -> Misc.fatal_error "Block_load on constant"
     in
@@ -446,24 +570,37 @@ let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
   | Get_tag ->
     let var, env, res = get_tag ~env ~res x in
     Some var, env, res
-  | Array_length kind ->
-    let kind : Optimization_hint.array_kind =
+  | Array_length kind -> (
+    let unboxed_array =
       match kind with
-      | Float_array_opt_dynamic -> Generic
-      | Array_kind Naked_floats -> Float
-      | Array_kind
-          ( Immediates | Gc_ignorable_values | Values | Naked_float32s
-          | Naked_ints | Naked_int8s | Naked_int16s | Naked_int32s
-          | Naked_int64s | Naked_nativeints | Naked_masks | Unboxed_product _ )
-        ->
-        (* Every array other than a flat float array is an ordinary block in
-           JSIR (see [Make_array]) *)
-        Value
-      | Array_kind (Naked_vec128s | Naked_vec256s | Naked_vec512s) ->
-        (* No SIMD *)
-        raise Primitive_not_supported
+      | Array_kind kind -> To_jsir_target.unboxed_array_kind kind
+      | Float_array_opt_dynamic -> None
     in
-    use_prim' (Vectlength kind)
+    match unboxed_array with
+    | Some kind ->
+      let var, env, res =
+        use_prim0' ~env ~res (Jsir.Unboxed_array.prim kind Length) [x]
+      in
+      tag_int_result ~env ~res var
+    | None ->
+      let kind : Optimization_hint.array_kind =
+        match kind with
+        | Float_array_opt_dynamic -> Generic
+        | Array_kind Naked_floats -> Float
+        | Array_kind
+            ( Immediates | Gc_ignorable_values | Values | Naked_float32s
+            | Naked_ints | Naked_int8s | Naked_int16s | Naked_int32s
+            | Naked_int64s | Naked_nativeints | Naked_masks | Unboxed_product _
+              ) ->
+          (* In JavaScript, every array other than a flat float array is an
+             ordinary block (see [Make_array]) *)
+          Value
+        | Array_kind (Naked_vec128s | Naked_vec256s | Naked_vec512s) ->
+          (* No SIMD *)
+          primitive_not_supported prim
+      in
+      let var, env, res = use_prim0' ~env ~res (Vectlength kind) [x] in
+      tag_int_result ~env ~res var)
   | Bigarray_length { dimension } ->
     let x, res = prim_arg ~env ~res x in
     use_prim ~env ~res
@@ -475,9 +612,8 @@ let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
   | Opaque_identity { middle_end_only = false; kind : Flambda_kind.t = _ } ->
     (* CR selee: treating these as the identity for now *)
     identity ~env ~res x
-  | Int_arith (kind, Not) ->
+  | Int_arith (kind, Not) -> (
     let extern_name = with_int_prefix ~kind "xor" ~percent_for_imms:true in
-    let x, res = prim_arg ~env ~res x in
     let minus_one =
       Reg_width_const.of_int_of_kind
         (To_jsir_target.machine_width ())
@@ -485,7 +621,16 @@ let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
         (-1)
       |> To_jsir_shared.reg_width_const
     in
-    use_prim ~env ~res (Extern (extern_name, None)) [x; Pc minus_one]
+    let prim : Jsir.prim = Extern (extern_name, None) in
+    match kind with
+    | Tagged_immediate ->
+      let x, env, res = untagged_arg ~env ~res x in
+      let var, env, res = use_prim0 ~env ~res prim [x; Pc minus_one] in
+      tag_int_result ~env ~res var
+    | Naked_immediate | Naked_int8 | Naked_int16 | Naked_int32 | Naked_int64
+    | Naked_nativeint ->
+      let x, res = prim_arg ~env ~res x in
+      use_prim ~env ~res prim [x; Pc minus_one])
   | Int_arith (kind, Swap_byte_endianness) -> (
     match kind with
     | Naked_int8 -> identity ~env ~res x
@@ -506,6 +651,15 @@ let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
     let extern_name = with_float_suffix ~bitwidth op_name in
     use_prim' (Extern (extern_name, None))
   | Num_conv { src; dst } -> (
+    let use_prim' prim =
+      match src with
+      | Tagged_immediate ->
+        let x, env, res = untagged_arg ~env ~res x in
+        use_prim ~env ~res prim [x]
+      | Naked_immediate | Naked_int8 | Naked_int16 | Naked_int32 | Naked_int64
+      | Naked_nativeint | Naked_float32 | Naked_float ->
+        use_prim' prim
+    in
     let caml_of src dst =
       use_prim' (Extern (Format.sprintf "caml_%s_of_%s" src dst, None))
     in
@@ -521,7 +675,14 @@ let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
     (* Narrowing conversions to smallints: convert to a 32-bit integer first (if
        needed) and then sign-extend. *)
     let narrow ~bits =
-      let x, res = prim_arg ~env ~res x in
+      let x, env, res =
+        match src with
+        | Tagged_immediate -> untagged_arg ~env ~res x
+        | Naked_immediate | Naked_int8 | Naked_int16 | Naked_int32 | Naked_int64
+        | Naked_nativeint | Naked_float32 | Naked_float ->
+          let x, res = prim_arg ~env ~res x in
+          x, env, res
+      in
       sign_extend ~env ~res ~bits x
     in
     let narrow_via extern_name ~bits =
@@ -530,7 +691,26 @@ let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
       in
       sign_extend ~env ~res ~bits (Pv var)
     in
+    (* In WebAssembly, an integer result is a naked immediate, which is
+       tagged. *)
+    let tag_result (var, env, res) =
+      match var, dst with
+      | Some var, Tagged_immediate -> tag_int_result ~env ~res var
+      | ( Some _,
+          ( Naked_immediate | Naked_int8 | Naked_int16 | Naked_int32
+          | Naked_int64 | Naked_nativeint | Naked_float32 | Naked_float ) )
+      | None, _ ->
+        var, env, res
+    in
+    let caml_of src dst = tag_result (caml_of src dst) in
+    let caml_to src dst = tag_result (caml_to src dst) in
     match src, dst with
+    | (Naked_int8 | Naked_int16), Tagged_immediate when is_wasm () ->
+      tag_immediate ~env ~res x
+    | Tagged_immediate, Naked_immediate when is_wasm () ->
+      untag_immediate ~env ~res x
+    | Naked_immediate, Tagged_immediate when is_wasm () ->
+      tag_immediate ~env ~res x
     | Naked_int8, (Naked_int8 | Naked_int16 | Tagged_immediate | Naked_immediate)
     | Naked_int16, (Naked_int16 | Tagged_immediate | Naked_immediate) ->
       (* Smallints are kept sign-extended, so widening is the identity *)
@@ -595,14 +775,18 @@ let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
     | Naked_nativeint, Naked_float -> caml_to "nativeint" "float"
     | Naked_nativeint, Naked_int32 -> caml_to "nativeint" "int32"
     | Naked_nativeint, Naked_int64 -> caml_of "int64" "nativeint")
-  | Boolean_not (Tagged_bool | Naked_bool) -> use_prim' Not
+  | Boolean_not Naked_bool -> use_prim' Not
+  | Boolean_not Tagged_bool ->
+    let x, env, res = untagged_arg ~env ~res x in
+    let var, env, res = use_prim0 ~env ~res Not [x] in
+    tag_int_result ~env ~res var
   | Reinterpret_64_bit_word reinterpret -> (
     let int63 () =
       match Clflags.jsir_target_exn () with
       | Wasm -> ()
       | Js ->
         (* JS doesn't have tagged int63 since it's a 32-bit target *)
-        raise Primitive_not_supported
+        primitive_not_supported prim
     in
     let one : Jsir.prim_arg = Pc (Int64 1L) in
     match reinterpret with
@@ -635,9 +819,16 @@ let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
   | Reinterpret_32_bit_word Unboxed_float32_as_unboxed_int32 ->
     use_prim' (Extern ("caml_float32_to_bits_bytecode", None))
   | Reinterpret_boxed_vector -> identity ~env ~res x
-  | Unbox_number _ | Box_number _ | Untag_immediate | Tag_immediate ->
-    (* everything is untagged and "unboxed" in JS: see README *)
-    identity ~env ~res x
+  | Box_number (kind, _alloc_mode) -> (
+    match boxable_number kind with
+    | Some number -> number_conversion ~env ~res (Box number) x
+    | None -> identity ~env ~res x)
+  | Unbox_number kind -> (
+    match boxable_number kind with
+    | Some number -> number_conversion ~env ~res (Unbox number) x
+    | None -> identity ~env ~res x)
+  | Tag_immediate -> tag_immediate ~env ~res x
+  | Untag_immediate -> untag_immediate ~env ~res x
   | Project_function_slot { move_from; move_to } ->
     project_function_slot ~env ~res ~move_from ~move_to x
   | Project_value_slot { project_from; value_slot } ->
@@ -665,20 +856,26 @@ let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
   | Get_header ->
     (* CR selee: check [js_of_ocaml/compiler/tests_check_prim/main.output], this
        primitive ("caml_get_header") seems to be missing from jsoo *)
-    raise Primitive_not_supported
+    primitive_not_supported prim
   | Peek _ ->
     (* Unsupported in bytecode *)
-    raise Primitive_not_supported
+    primitive_not_supported prim
   | Make_lazy { lazy_tag; alloc_region = _ } ->
     let tag = Flambda_primitive.Lazy_block_tag.to_tag lazy_tag in
     let expr, env, res =
-      To_jsir_shared.block ~env ~res ~tag ~mut:Mutable ~fields:[x]
+      To_jsir_shared.block ~env ~res ~tag ~mut:Mutable ~fields:[x] ()
     in
     let var = Jsir.Var.fresh () in
     Some var, env, To_jsir_result.add_instr_exn res (Let (var, expr))
 
-let binary_exn ~env ~res (f : Flambda_primitive.binary_primitive) x y =
+let binary_exn ~env ~res ~prim (f : Flambda_primitive.binary_primitive) x y =
   let use_prim' prim = use_prim' ~env ~res prim [x; y] in
+  (* For primitives which take [y] as an integer. *)
+  let use_prim_with_int' prim =
+    let x, res = prim_arg ~env ~res x in
+    let y, env, res = untagged_arg ~env ~res y in
+    use_prim ~env ~res prim [x; y]
+  in
   match f with
   | Block_set { kind; init = _; field } ->
     let x, res =
@@ -687,32 +884,37 @@ let binary_exn ~env ~res (f : Flambda_primitive.binary_primitive) x y =
       | Pc _, _res -> Misc.fatal_error "Block_set on constant"
     in
     let y, res = To_jsir_shared.simple ~env ~res y in
+    let field_type = block_access_kind_exn ~prim kind in
     ( None,
       env,
       To_jsir_result.add_instr_exn res
-        (Set_field
-           (x, Target_ocaml_int.to_int field, block_access_kind_exn kind, y)) )
+        (Set_field (x, Target_ocaml_int.to_int field, field_type, y)) )
   | Array_load (kind, load_kind, _mut) -> (
-    match kind, load_kind with
-    | (Naked_vec128s | Naked_vec256s | Naked_vec512s), _
-    | _, (Naked_vec128s | Naked_vec256s | Naked_vec512s) ->
-      (* No SIMD *)
-      raise Primitive_not_supported
-    | Naked_floats, Naked_floats ->
-      use_prim' (Extern ("caml_floatarray_unsafe_get", None))
-    | ( Naked_floats,
-        ( Immediates | Gc_ignorable_values | Values | Naked_float32s
-        | Naked_ints | Naked_int8s | Naked_int16s | Naked_int32s | Naked_int64s
-        | Naked_nativeints | Naked_masks ) ) ->
-      Misc.fatal_errorf "Array_load: cannot load %a from a float array"
-        Flambda_primitive.Array_load_kind.print load_kind
-    | ( ( Immediates | Gc_ignorable_values | Values | Naked_float32s
-        | Naked_ints | Naked_int8s | Naked_int16s | Naked_int32s | Naked_int64s
-        | Naked_nativeints | Naked_masks | Unboxed_product _ ),
-        ( Immediates | Gc_ignorable_values | Values | Naked_floats
-        | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
-        | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_masks ) ) ->
-      use_prim' Array_get)
+    match To_jsir_target.unboxed_array_kind kind with
+    | Some _ ->
+      let kind = unboxed_array_access_kind_exn ~prim kind (Load load_kind) in
+      use_prim_with_int' (Jsir.Unboxed_array.prim kind Get)
+    | None -> (
+      match kind, load_kind with
+      | (Naked_vec128s | Naked_vec256s | Naked_vec512s), _
+      | _, (Naked_vec128s | Naked_vec256s | Naked_vec512s) ->
+        (* No SIMD *)
+        primitive_not_supported prim
+      | Naked_floats, Naked_floats ->
+        use_prim_with_int' (Extern ("caml_floatarray_unsafe_get", None))
+      | ( Naked_floats,
+          ( Immediates | Gc_ignorable_values | Values | Naked_float32s
+          | Naked_ints | Naked_int8s | Naked_int16s | Naked_int32s
+          | Naked_int64s | Naked_nativeints | Naked_masks ) ) ->
+        Misc.fatal_errorf "Array_load: cannot load %a from a float array"
+          Flambda_primitive.Array_load_kind.print load_kind
+      | ( ( Immediates | Gc_ignorable_values | Values | Naked_float32s
+          | Naked_ints | Naked_int8s | Naked_int16s | Naked_int32s
+          | Naked_int64s | Naked_nativeints | Naked_masks | Unboxed_product _ ),
+          ( Immediates | Gc_ignorable_values | Values | Naked_floats
+          | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
+          | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_masks ) ) ->
+        use_prim_with_int' Array_get))
   | String_or_bigstring_load (value, width) -> (
     (* Flambda inserts the bounds checks itself, so these loads can always use
        the unchecked primitives. *)
@@ -745,15 +947,14 @@ let binary_exn ~env ~res (f : Flambda_primitive.binary_primitive) x y =
     | Single -> load (wide_load Getf32)
     | Sixty_four -> load (wide_load Get64)
     | One_twenty_eight _ | Two_fifty_six _ | Five_twelve _ | Mask ->
-      raise Primitive_not_supported)
+      primitive_not_supported prim)
   | Bigarray_load (_dims, kind, layout) ->
     (* The index calculation is already done in Flambda, so the raw accessor
        only needs the resulting offset. *)
     use_prim'
       (Extern ("caml_ba_get_raw_unsafe", Some (bigarray_hint ~kind ~layout)))
-  | Phys_equal comparison ->
-    let prim : Jsir.prim = match comparison with Eq -> Eq | Neq -> Neq in
-    use_prim' prim
+  | Phys_equal Eq -> use_prim' Eq
+  | Phys_equal Neq -> use_prim' Neq
   | Int_arith (kind, op) -> (
     let op_name =
       match op with
@@ -778,6 +979,11 @@ let binary_exn ~env ~res (f : Flambda_primitive.binary_primitive) x y =
       Extern (with_int_prefix ~kind op_name ~percent_for_imms, None)
     in
     match smallint_bits kind, op with
+    | None, _ when tagged_as_int kind && percent_for_imms ->
+      let x, env, res = untagged_arg ~env ~res x in
+      let y, env, res = untagged_arg ~env ~res y in
+      let var, env, res = use_prim0 ~env ~res prim [x; y] in
+      tag_int_result ~env ~res var
     | None, _ | Some _, (And | Or | Xor | Mod Signed) ->
       (* Bitwise operations on sign-extended operands yield sign-extended
          results, and a signed remainder is always smaller in magnitude than the
@@ -813,6 +1019,11 @@ let binary_exn ~env ~res (f : Flambda_primitive.binary_primitive) x y =
       Extern (with_int_prefix ~kind op_name ~percent_for_imms:true, None)
     in
     match smallint_bits kind, op with
+    | None, _ when tagged_as_int kind ->
+      let x, env, res = untagged_arg ~env ~res x in
+      let y, res = prim_arg ~env ~res y in
+      let var, env, res = use_prim0 ~env ~res prim [x; y] in
+      tag_int_result ~env ~res var
     | None, _ | Some _, Asr -> use_prim' prim
     | Some bits, Lsl ->
       let var, env, res = use_prim0' ~env ~res prim [x; y] in
@@ -849,8 +1060,21 @@ let binary_exn ~env ~res (f : Flambda_primitive.binary_primitive) x y =
         | Naked_nativeint, Wasm -> boxed Nativeint
         | Naked_int64, _ -> boxed Int64
       in
-      let x, res = prim_arg ~env ~res x in
-      let y, res = prim_arg ~env ~res y in
+      let x, y, env, res =
+        match kind, comparison with
+        | Tagged_immediate, (Lt _ | Gt _ | Le _ | Ge _) ->
+          let x, env, res = untagged_arg ~env ~res x in
+          let y, env, res = untagged_arg ~env ~res y in
+          x, y, env, res
+        | Tagged_immediate, (Eq | Neq)
+        | ( ( Naked_immediate | Naked_int8 | Naked_int16 | Naked_int32
+            | Naked_int64 | Naked_nativeint ),
+            _ ) ->
+          (* Values are compared for equality as they are. *)
+          let x, res = prim_arg ~env ~res x in
+          let y, res = prim_arg ~env ~res y in
+          x, y, env, res
+      in
       (* Unsigned comparisons: ints have the [Ult] primitive, and the other
          kinds get their sign bits flipped and are compared as signed. *)
       let unsigned_lt x y =
@@ -938,45 +1162,66 @@ let binary_exn ~env ~res (f : Flambda_primitive.binary_primitive) x y =
       ~offset:y []
   | Bigarray_get_alignment _ ->
     (* Only used for SIMD *)
-    raise Primitive_not_supported
+    primitive_not_supported prim
   | Poke _ ->
     (* Unsupported in bytecode *)
-    raise Primitive_not_supported
-  | Read_offset _ -> read_offset ~env ~res ~base:x ~offset:y
+    primitive_not_supported prim
+  | Read_offset (kind, _) -> read_offset ~env ~res ~kind ~base:x ~offset:y
 
-let ternary_exn ~env ~res (f : Flambda_primitive.ternary_primitive) x y z =
+let ternary_exn ~env ~res ~prim (f : Flambda_primitive.ternary_primitive) x y z
+    =
   let use_prim' prim = use_prim' ~env ~res prim [x; y; z] in
   match f with
   | Array_set (kind, set_kind) -> (
-    match kind, set_kind with
-    | (Naked_vec128s | Naked_vec256s | Naked_vec512s), _
-    | _, (Naked_vec128s | Naked_vec256s | Naked_vec512s) ->
-      (* No SIMD *)
-      raise Primitive_not_supported
-    | Naked_floats, Naked_floats ->
-      use_prim' (Extern ("caml_floatarray_unsafe_set", None))
-    | ( Naked_floats,
-        ( Immediates | Gc_ignorable_values | Values _ | Naked_float32s
-        | Naked_ints | Naked_int8s | Naked_int16s | Naked_int32s | Naked_int64s
-        | Naked_nativeints | Naked_masks ) ) ->
-      Misc.fatal_errorf "Array_set: cannot store %a into a flat float array"
-        Flambda_primitive.Array_set_kind.print set_kind
-    | ( ( Immediates | Gc_ignorable_values | Values | Naked_float32s
-        | Naked_ints | Naked_int8s | Naked_int16s | Naked_int32s | Naked_int64s
-        | Naked_nativeints | Naked_masks | Unboxed_product _ ),
-        ( Immediates | Gc_ignorable_values | Values _ | Naked_floats
-        | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
-        | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_masks ) ) ->
-      let arr, res =
-        match prim_arg ~env ~res x with
-        | Pv v, res -> v, res
-        | Pc _, _res -> Misc.fatal_error "Array_set on constant"
-      in
-      let index, res = To_jsir_shared.simple ~env ~res y in
-      let new_value, res = To_jsir_shared.simple ~env ~res z in
-      ( None,
-        env,
-        To_jsir_result.add_instr_exn res (Array_set (arr, index, new_value)) ))
+    match To_jsir_target.unboxed_array_kind kind with
+    | Some _ ->
+      let kind = unboxed_array_access_kind_exn ~prim kind (Set set_kind) in
+      let x, res = prim_arg ~env ~res x in
+      let y, env, res = untagged_arg ~env ~res y in
+      let z, res = prim_arg ~env ~res z in
+      use_prim ~env ~res (Jsir.Unboxed_array.prim kind Set) [x; y; z]
+    | None -> (
+      match kind, set_kind with
+      | (Naked_vec128s | Naked_vec256s | Naked_vec512s), _
+      | _, (Naked_vec128s | Naked_vec256s | Naked_vec512s) ->
+        (* No SIMD *)
+        primitive_not_supported prim
+      | Naked_floats, Naked_floats ->
+        let x, res = prim_arg ~env ~res x in
+        let y, env, res = untagged_arg ~env ~res y in
+        let z, res = prim_arg ~env ~res z in
+        use_prim ~env ~res
+          (Extern ("caml_floatarray_unsafe_set", None))
+          [x; y; z]
+      | ( Naked_floats,
+          ( Immediates | Gc_ignorable_values | Values _ | Naked_float32s
+          | Naked_ints | Naked_int8s | Naked_int16s | Naked_int32s
+          | Naked_int64s | Naked_nativeints | Naked_masks ) ) ->
+        Misc.fatal_errorf "Array_set: cannot store %a into a flat float array"
+          Flambda_primitive.Array_set_kind.print set_kind
+      | ( ( Immediates | Gc_ignorable_values | Values | Naked_float32s
+          | Naked_ints | Naked_int8s | Naked_int16s | Naked_int32s
+          | Naked_int64s | Naked_nativeints | Naked_masks | Unboxed_product _ ),
+          ( Immediates | Gc_ignorable_values | Values _ | Naked_floats
+          | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
+          | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_masks ) ) ->
+        let arr, res =
+          match prim_arg ~env ~res x with
+          | Pv v, res -> v, res
+          | Pc _, _res -> Misc.fatal_error "Array_set on constant"
+        in
+        let index, env, res =
+          match untagged_arg ~env ~res y with
+          | Pv index, env, res -> index, env, res
+          | Pc _, env, _ ->
+            let index, res = To_jsir_shared.simple ~env ~res y in
+            index, env, res
+        in
+        let new_value, res = To_jsir_shared.simple ~env ~res z in
+        ( None,
+          env,
+          To_jsir_result.add_instr_exn res (Array_set (arr, index, new_value)) )
+      ))
   | Bytes_or_bigstring_set (value, width) ->
     (* As for [String_or_bigstring_load], these stores are always unsafe. *)
     let string_like_value : Flambda_primitive.string_like_value =
@@ -990,7 +1235,7 @@ let ternary_exn ~env ~res (f : Flambda_primitive.ternary_primitive) x y z =
       | _, One_twenty_eight _ | _, Two_fifty_six _ | _, Five_twelve _ | _, Mask
         ->
         (* No SIMD *)
-        raise Primitive_not_supported
+        primitive_not_supported prim
       | Bytes, (Eight | Eight_signed) -> Extern ("caml_bytes_unsafe_set", None)
       | Bigstring, (Eight | Eight_signed) ->
         Extern ("caml_ba_set_raw_unsafe", Some bigstring_hint)
@@ -1028,7 +1273,8 @@ let ternary_exn ~env ~res (f : Flambda_primitive.ternary_primitive) x y z =
   | Atomic_exchange (offset_units, _, _) ->
     atomic_field ~env ~res offset_units "caml_atomic_exchange_field" ~base:x
       ~offset:y [z]
-  | Write_offset _ -> write_offset ~env ~res ~base:x ~offset:y z
+  | Write_offset (_, kind, _) ->
+    write_offset ~env ~res ~kind ~base:x ~offset:y z
 
 let quaternary_exn ~env ~res (f : Flambda_primitive.quaternary_primitive) w x y
     z =
@@ -1040,17 +1286,23 @@ let quaternary_exn ~env ~res (f : Flambda_primitive.quaternary_primitive) w x y
     atomic_field ~env ~res offset_units "caml_atomic_compare_exchange_field"
       ~base:w ~offset:x [y; z]
 
-let variadic_exn ~env ~res (f : Flambda_primitive.variadic_primitive) xs =
+let variadic_exn ~env ~res ~prim (f : Flambda_primitive.variadic_primitive) xs =
   match f with
   | Begin_region _ | Begin_try_region _ -> no_op ~env ~res
   | Make_block (kind, mut, _alloc_mode) ->
-    let tag =
+    let tag, block_type =
       match kind with
-      | Values (tag, _with_subkind) -> Tag.Scannable.to_tag tag
-      | Mixed (tag, _mixed_block_shape) -> Tag.Scannable.to_tag tag
-      | Naked_floats -> Tag.double_array_tag
+      | Values (tag, _with_subkind) -> Tag.Scannable.to_tag tag, None
+      | Mixed (tag, shape) ->
+        ( Tag.Scannable.to_tag tag,
+          Option.map
+            (fun shape -> Jsir.Mixed_block shape)
+            (mixed_block_shape ~prim shape) )
+      | Naked_floats -> Tag.double_array_tag, None
     in
-    let expr, env, res = To_jsir_shared.block ~env ~res ~tag ~mut ~fields:xs in
+    let expr, env, res =
+      To_jsir_shared.block ?block_type ~env ~res ~tag ~mut ~fields:xs ()
+    in
     let var = Jsir.Var.fresh () in
     Some var, env, To_jsir_result.add_instr_exn res (Let (var, expr))
   | Make_array (kind, mut, _mode) ->
@@ -1081,37 +1333,61 @@ let variadic_exn ~env ~res (f : Flambda_primitive.variadic_primitive) xs =
       | Unboxed_product _ -> 0
       | Naked_vec128s | Naked_vec256s | Naked_vec512s ->
         (* No SIMD *)
-        raise Primitive_not_supported
+        primitive_not_supported prim
     in
     let mutability : Jsir.mutability =
       match mut with
       | Mutable -> Maybe_mutable
       | Immutable | Immutable_unique -> Immutable
     in
+    let block_type : Jsir.block_type =
+      match To_jsir_target.unboxed_array_kind kind with
+      | Some kind -> Unboxed_array kind
+      | None -> Array
+    in
     let xs, res = To_jsir_shared.simples ~env ~res xs in
     let var = Jsir.Var.fresh () in
     ( Some var,
       env,
       To_jsir_result.add_instr_exn res
-        (Let (var, Block (tag, Array.of_list xs, Array, mutability))) )
+        (Let (var, Block (tag, Array.of_list xs, block_type, mutability))) )
 
 let primitive ~env ~res (prim : Flambda_primitive.t) =
-  try
-    match prim with
-    | Nullary f -> nullary_exn ~env ~res f
-    | Unary (f, x) -> unary_exn ~env ~res f x
-    | Binary (f, x, y) -> binary_exn ~env ~res f x y
-    | Ternary (f, x, y, z) -> ternary_exn ~env ~res f x y z
-    | Quaternary (f, w, x, y, z) -> quaternary_exn ~env ~res f w x y z
-    | Variadic (f, xs) -> variadic_exn ~env ~res f xs
-  with Primitive_not_supported ->
-    Misc.fatal_errorf
-      "The primitive %a is not supported for JavaScript/WASM compilation."
-      Flambda_primitive.print prim
+  match prim with
+  | Nullary f -> nullary_exn ~env ~res ~prim f
+  | Unary (f, x) -> unary_exn ~env ~res ~prim f x
+  | Binary (f, x, y) -> binary_exn ~env ~res ~prim f x y
+  | Ternary (f, x, y, z) -> ternary_exn ~env ~res ~prim f x y z
+  | Quaternary (f, w, x, y, z) -> quaternary_exn ~env ~res f w x y z
+  | Variadic (f, xs) -> variadic_exn ~env ~res ~prim f xs
+
+(* The externals which do not have the same results in WebAssembly as for
+   bytecode programs, which share the runtime. *)
+let extern_name name =
+  match name with
+  | "caml_alloc_dummy_mixed" when is_wasm () ->
+    (* A mixed block is a struct. *)
+    "caml_alloc_dummy_mixed_struct"
+  | "caml_make_untagged_int_vect_bytecode" when is_wasm () ->
+    (* An array of unboxed numbers has unboxed elements. *)
+    "caml_make_untagged_int_array"
+  | "caml_make_untagged_int8_vect_bytecode" when is_wasm () ->
+    "caml_make_untagged_int8_array"
+  | "caml_make_untagged_int16_vect_bytecode" when is_wasm () ->
+    "caml_make_untagged_int16_array"
+  | "caml_make_unboxed_int32_vect_bytecode" when is_wasm () ->
+    "caml_make_unboxed_int32_array"
+  | "caml_make_unboxed_int64_vect_bytecode" when is_wasm () ->
+    "caml_make_unboxed_int64_array"
+  | "caml_make_unboxed_nativeint_vect_bytecode" when is_wasm () ->
+    "caml_make_unboxed_nativeint_array"
+  | "caml_make_unboxed_float32_vect_bytecode" when is_wasm () ->
+    "caml_make_unboxed_float32_array"
+  | _ -> name
 
 let extern ~env ~res symbol args =
   let args, res = prim_args ~env ~res args in
-  let name = Symbol.linkage_name_as_string symbol in
+  let name = extern_name (Symbol.linkage_name_as_string symbol) in
   (* CR-someday selee: Bytecode attaches [Hint_primitive] to the calls of
      externals whose native name differs from the bytecode one, recording the
      name and the representations of the arguments and result. Flambda doesn't

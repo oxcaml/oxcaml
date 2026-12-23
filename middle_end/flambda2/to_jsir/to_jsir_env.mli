@@ -220,6 +220,24 @@ val set_my_closure : t -> Variable.t -> Jsir.Var.t -> t
 
 val is_my_closure : t -> Variable.t -> bool
 
+(** For WebAssembly: record that the variable [naked] holds the untagged integer
+    of the tagged immediate [tagged]. *)
+val add_naked_immediate : t -> tagged:Jsir.Var.t -> naked:Jsir.Var.t -> t
+
+val naked_immediate : t -> Jsir.Var.t -> Jsir.Var.t option
+
+val add_delayed_tag : t -> Variable.t -> naked:Jsir.Var.t -> t
+
+val delayed_tag : t -> Variable.t -> Jsir.Var.t option
+
+val remove_delayed_tag : t -> Variable.t -> t
+
+val delayed_tags : t -> (Variable.t * Jsir.Var.t) list
+
+(** [with_static_definitions scope ~from] keeps the lexical bindings of [scope]
+    but takes the symbols, code IDs and associated closure slots from [from]. *)
+val with_static_definitions : t -> from:t -> t
+
 (** Number of JSIR parameters (excluding the closure). *)
 val code_arity : Code_metadata.t -> int
 

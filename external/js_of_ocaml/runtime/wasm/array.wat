@@ -27,6 +27,23 @@
       (import "portableint" "checked_portable_int_val_32"
          (func $size_val (param (ref eq)) (result i32)))
    ))
+   (@if $portable-int
+   (@then
+      (import "portableint" "val_portable_int"
+         (func $val_portable_int (param i64) (result (ref eq))))
+      (import "nativeint" "Nativeint_val"
+         (func $Nativeint_val (param (ref eq)) (result i64))))
+   (@else
+      (import "nativeint" "Nativeint_val"
+         (func $Nativeint_val (param (ref eq)) (result i32)))))
+   (import "int32" "Int32_val"
+      (func $Int32_val (param (ref eq)) (result i32)))
+   (import "int64" "Int64_val"
+      (func $Int64_val (param (ref eq)) (result i64)))
+   (import "float32" "box_float32"
+      (func $box_float32 (param f32) (result (ref eq))))
+   (import "float32" "unbox_float32"
+      (func $unbox_float32 (param (ref eq)) (result f32)))
    (import "fail" "caml_invalid_argument"
       (func $caml_invalid_argument (param (ref eq))))
    (import "int32" "caml_copy_int32"
@@ -172,6 +189,316 @@
          (@if $portable-int
          (@then (call $caml_copy_nativeint (i64.const 0)))
          (@else (call $caml_copy_nativeint (i32.const 0))))))
+
+   ;; Arrays of unboxed numbers of the OxCaml JSIR backend, whose elements
+   ;; are stored unboxed (see [Type.unboxed_array_type] in the compiler). The
+   ;; arrays of bytecode programs are blocks of boxed numbers instead. The
+   ;; elements are 64-bit integers for [int64#] (and for [nativeint#] and
+   ;; [int#] with 63-bit integers), 32-bit integers for [int32#] (and for
+   ;; [nativeint#] and [int#] otherwise), and so on. These types are not
+   ;; final, which keeps the arrays of 8-bit integers apart from strings.
+   (type $unboxed_i64_array (sub (array (mut i64))))
+   (type $unboxed_i32_array (sub (array (mut i32))))
+   (type $unboxed_f32_array (sub (array (mut f32))))
+   (type $unboxed_i16_array (sub (array (mut i16))))
+   (type $unboxed_i8_array (sub (array (mut i8))))
+
+   (func $unboxed_array_size (param $n (ref eq)) (result i32)
+      (local $sz i32)
+      (@if $portable-int
+      (@then (local.set $sz (call $size_val (local.get $n))))
+      (@else
+      (local.set $sz (i31.get_s (ref.cast (ref i31) (local.get $n))))
+      ))
+      (if (i32.ge_u (local.get $sz) (i32.const 0x7ffffff))
+         (then (call $caml_invalid_argument (global.get $Array_make))))
+      (local.get $sz))
+
+   (func $make_unboxed_i64_array (export "caml_make_unboxed_int64_array")
+      (param $n (ref eq)) (result (ref eq))
+      (array.new $unboxed_i64_array (i64.const 0)
+         (call $unboxed_array_size (local.get $n))))
+
+   (func $make_unboxed_i32_array (export "caml_make_unboxed_int32_array")
+      (param $n (ref eq)) (result (ref eq))
+      (array.new $unboxed_i32_array (i32.const 0)
+         (call $unboxed_array_size (local.get $n))))
+
+   (func (export "caml_make_unboxed_nativeint_array")
+      (export "caml_make_untagged_int_array")
+      (param $n (ref eq)) (result (ref eq))
+      (@if $portable-int
+      (@then (return_call $make_unboxed_i64_array (local.get $n)))
+      (@else (return_call $make_unboxed_i32_array (local.get $n)))))
+
+   (func (export "caml_make_unboxed_float32_array")
+      (param $n (ref eq)) (result (ref eq))
+      (array.new $unboxed_f32_array (f32.const 0)
+         (call $unboxed_array_size (local.get $n))))
+
+   (func (export "caml_make_untagged_int16_array")
+      (param $n (ref eq)) (result (ref eq))
+      (array.new $unboxed_i16_array (i32.const 0)
+         (call $unboxed_array_size (local.get $n))))
+
+   (func (export "caml_make_untagged_int8_array")
+      (param $n (ref eq)) (result (ref eq))
+      (array.new $unboxed_i8_array (i32.const 0)
+         (call $unboxed_array_size (local.get $n))))
+
+   ;; The length of an array of unboxed numbers, and -1 for any other value.
+   (func $caml_unboxed_array_length (export "caml_unboxed_array_length")
+      (param $v (ref eq)) (result i32)
+      (drop (block $not_i64 (result (ref eq))
+         (return
+            (array.len
+               (br_on_cast_fail $not_i64 (ref eq) (ref $unboxed_i64_array)
+                  (local.get $v))))))
+      (drop (block $not_i32 (result (ref eq))
+         (return
+            (array.len
+               (br_on_cast_fail $not_i32 (ref eq) (ref $unboxed_i32_array)
+                  (local.get $v))))))
+      (drop (block $not_f32 (result (ref eq))
+         (return
+            (array.len
+               (br_on_cast_fail $not_f32 (ref eq) (ref $unboxed_f32_array)
+                  (local.get $v))))))
+      (drop (block $not_i16 (result (ref eq))
+         (return
+            (array.len
+               (br_on_cast_fail $not_i16 (ref eq) (ref $unboxed_i16_array)
+                  (local.get $v))))))
+      (drop (block $not_i8 (result (ref eq))
+         (return
+            (array.len
+               (br_on_cast_fail $not_i8 (ref eq) (ref $unboxed_i8_array)
+                  (local.get $v))))))
+      (i32.const -1))
+
+   ;; The tag that the array has in native code, where it depends on the
+   ;; length of the array. The arrays of [nativeint#] and [int#] cannot be
+   ;; told apart from the ones of [int64#] and [int32#], and have their tags.
+   (func (export "caml_unboxed_array_tag") (param $v (ref eq)) (result i32)
+      (local $r i32)
+      (drop (block $not_i64 (result (ref eq))
+         (drop
+            (br_on_cast_fail $not_i64 (ref eq) (ref $unboxed_i64_array)
+               (local.get $v)))
+         (return (i32.const 1))))
+      (drop (block $not_i32 (result (ref eq))
+         (return
+            (i32.add (i32.const 2)
+               (i32.and (i32.const 1)
+                  (array.len
+                     (br_on_cast_fail $not_i32 (ref eq)
+                        (ref $unboxed_i32_array) (local.get $v))))))))
+      (drop (block $not_f32 (result (ref eq))
+         (return
+            (i32.add (i32.const 4)
+               (i32.and (i32.const 1)
+                  (array.len
+                     (br_on_cast_fail $not_f32 (ref eq)
+                        (ref $unboxed_f32_array) (local.get $v))))))))
+      (drop (block $not_i16 (result (ref eq))
+         (local.set $r
+            (i32.and (i32.const 3)
+               (array.len
+                  (br_on_cast_fail $not_i16 (ref eq) (ref $unboxed_i16_array)
+                     (local.get $v)))))
+         (return
+            (if (result i32) (local.get $r)
+               (then (i32.sub (i32.const 16) (local.get $r)))
+               (else (i32.const 12))))))
+      (drop (block $not_i8 (result (ref eq))
+         (local.set $r
+            (i32.and (i32.const 7)
+               (array.len
+                  (br_on_cast_fail $not_i8 (ref eq) (ref $unboxed_i8_array)
+                     (local.get $v)))))
+         (return
+            (if (result i32) (local.get $r)
+               (then (i32.sub (i32.const 24) (local.get $r)))
+               (else (i32.const 16))))))
+      (i32.const -1))
+
+   ;; A copy of an array of unboxed numbers.
+   (func (export "caml_unboxed_array_dup") (param $v (ref eq)) (result (ref eq))
+      (local $a64 (ref $unboxed_i64_array))
+      (local $b64 (ref $unboxed_i64_array))
+      (local $a32 (ref $unboxed_i32_array))
+      (local $b32 (ref $unboxed_i32_array))
+      (local $af32 (ref $unboxed_f32_array))
+      (local $bf32 (ref $unboxed_f32_array))
+      (local $a16 (ref $unboxed_i16_array))
+      (local $b16 (ref $unboxed_i16_array))
+      (local $a8 (ref $unboxed_i8_array)) (local $b8 (ref $unboxed_i8_array))
+      (local $len i32)
+      (drop (block $not_i64 (result (ref eq))
+         (local.set $a64
+            (br_on_cast_fail $not_i64 (ref eq) (ref $unboxed_i64_array)
+               (local.get $v)))
+         (local.set $len (array.len (local.get $a64)))
+         (local.set $b64
+            (array.new $unboxed_i64_array (i64.const 0) (local.get $len)))
+         (array.copy $unboxed_i64_array $unboxed_i64_array
+            (local.get $b64) (i32.const 0) (local.get $a64) (i32.const 0)
+            (local.get $len))
+         (return (local.get $b64))))
+      (drop (block $not_i32 (result (ref eq))
+         (local.set $a32
+            (br_on_cast_fail $not_i32 (ref eq) (ref $unboxed_i32_array)
+               (local.get $v)))
+         (local.set $len (array.len (local.get $a32)))
+         (local.set $b32
+            (array.new $unboxed_i32_array (i32.const 0) (local.get $len)))
+         (array.copy $unboxed_i32_array $unboxed_i32_array
+            (local.get $b32) (i32.const 0) (local.get $a32) (i32.const 0)
+            (local.get $len))
+         (return (local.get $b32))))
+      (drop (block $not_f32 (result (ref eq))
+         (local.set $af32
+            (br_on_cast_fail $not_f32 (ref eq) (ref $unboxed_f32_array)
+               (local.get $v)))
+         (local.set $len (array.len (local.get $af32)))
+         (local.set $bf32
+            (array.new $unboxed_f32_array (f32.const 0) (local.get $len)))
+         (array.copy $unboxed_f32_array $unboxed_f32_array
+            (local.get $bf32) (i32.const 0) (local.get $af32) (i32.const 0)
+            (local.get $len))
+         (return (local.get $bf32))))
+      (drop (block $not_i16 (result (ref eq))
+         (local.set $a16
+            (br_on_cast_fail $not_i16 (ref eq) (ref $unboxed_i16_array)
+               (local.get $v)))
+         (local.set $len (array.len (local.get $a16)))
+         (local.set $b16
+            (array.new $unboxed_i16_array (i32.const 0) (local.get $len)))
+         (array.copy $unboxed_i16_array $unboxed_i16_array
+            (local.get $b16) (i32.const 0) (local.get $a16) (i32.const 0)
+            (local.get $len))
+         (return (local.get $b16))))
+      (local.set $a8 (ref.cast (ref $unboxed_i8_array) (local.get $v)))
+      (local.set $len (array.len (local.get $a8)))
+      (local.set $b8
+         (array.new $unboxed_i8_array (i32.const 0) (local.get $len)))
+      (array.copy $unboxed_i8_array $unboxed_i8_array
+         (local.get $b8) (i32.const 0) (local.get $a8) (i32.const 0)
+         (local.get $len))
+      (local.get $b8))
+
+   ;; The Wasm array type determines how to box or unbox an element, except
+   ;; that [int#] (kind 1) and [nativeint#] (kind 6) share the array type of
+   ;; [int32#] or [int64#]. See [To_jsir_target.block_index_kind].
+   (func (export "caml_unboxed_array_get")
+      (param $v (ref eq)) (param $i i32) (param $kind i32) (result (ref eq))
+      (local $l i64) (local $n i32)
+      (drop (block $not_i64 (result (ref eq))
+         (local.set $l
+            (array.get $unboxed_i64_array
+               (br_on_cast_fail $not_i64 (ref eq) (ref $unboxed_i64_array)
+                  (local.get $v))
+               (local.get $i)))
+         (@if $portable-int
+         (@then
+            (if (i32.eq (local.get $kind) (i32.const 1))
+               (then (return_call $val_portable_int (local.get $l))))
+            (if (i32.eq (local.get $kind) (i32.const 6))
+               (then (return_call $caml_copy_nativeint (local.get $l))))))
+         (return_call $caml_copy_int64 (local.get $l))))
+      (drop (block $not_i32 (result (ref eq))
+         (local.set $n
+            (array.get $unboxed_i32_array
+               (br_on_cast_fail $not_i32 (ref eq) (ref $unboxed_i32_array)
+                  (local.get $v))
+               (local.get $i)))
+         (@if (not $portable-int)
+         (@then
+            (if (i32.eq (local.get $kind) (i32.const 1))
+               (then (return (ref.i31 (local.get $n)))))
+            (if (i32.eq (local.get $kind) (i32.const 6))
+               (then (return_call $caml_copy_nativeint (local.get $n))))))
+         (return_call $caml_copy_int32 (local.get $n))))
+      (drop (block $not_f32 (result (ref eq))
+         (return_call $box_float32
+            (array.get $unboxed_f32_array
+               (br_on_cast_fail $not_f32 (ref eq) (ref $unboxed_f32_array)
+                  (local.get $v))
+               (local.get $i)))))
+      (drop (block $not_i16 (result (ref eq))
+         (return
+            (ref.i31
+               (array.get_s $unboxed_i16_array
+                  (br_on_cast_fail $not_i16 (ref eq) (ref $unboxed_i16_array)
+                     (local.get $v))
+                  (local.get $i))))))
+      (ref.i31
+         (array.get_s $unboxed_i8_array
+            (ref.cast (ref $unboxed_i8_array) (local.get $v))
+            (local.get $i))))
+
+   (func $small_int_val (param $x (ref eq)) (result i32)
+      (@if $portable-int
+      (@then (call $portable_int_val_32 (local.get $x)))
+      (@else (i31.get_s (ref.cast (ref i31) (local.get $x))))))
+
+   (func (export "caml_unboxed_array_set")
+      (param $v (ref eq)) (param $i i32) (param $kind i32) (param $x (ref eq))
+      (local $a64 (ref $unboxed_i64_array))
+      (local $a32 (ref $unboxed_i32_array))
+      (drop (block $not_i64 (result (ref eq))
+         (local.set $a64
+            (br_on_cast_fail $not_i64 (ref eq) (ref $unboxed_i64_array)
+               (local.get $v)))
+         (@if $portable-int
+         (@then
+            (if (i32.eq (local.get $kind) (i32.const 1))
+               (then
+                  (array.set $unboxed_i64_array (local.get $a64) (local.get $i)
+                     (call $portable_int_val (local.get $x)))
+                  (return)))
+            (if (i32.eq (local.get $kind) (i32.const 6))
+               (then
+                  (array.set $unboxed_i64_array (local.get $a64) (local.get $i)
+                     (call $Nativeint_val (local.get $x)))
+                  (return)))))
+         (array.set $unboxed_i64_array (local.get $a64) (local.get $i)
+            (call $Int64_val (local.get $x)))
+         (return)))
+      (drop (block $not_i32 (result (ref eq))
+         (local.set $a32
+            (br_on_cast_fail $not_i32 (ref eq) (ref $unboxed_i32_array)
+               (local.get $v)))
+         (@if (not $portable-int)
+         (@then
+            (if (i32.eq (local.get $kind) (i32.const 1))
+               (then
+                  (array.set $unboxed_i32_array (local.get $a32) (local.get $i)
+                     (call $small_int_val (local.get $x)))
+                  (return)))
+            (if (i32.eq (local.get $kind) (i32.const 6))
+               (then
+                  (array.set $unboxed_i32_array (local.get $a32) (local.get $i)
+                     (call $Nativeint_val (local.get $x)))
+                  (return)))))
+         (array.set $unboxed_i32_array (local.get $a32) (local.get $i)
+            (call $Int32_val (local.get $x)))
+         (return)))
+      (drop (block $not_f32 (result (ref eq))
+         (array.set $unboxed_f32_array
+            (br_on_cast_fail $not_f32 (ref eq) (ref $unboxed_f32_array)
+               (local.get $v))
+            (local.get $i) (call $unbox_float32 (local.get $x)))
+         (return)))
+      (drop (block $not_i16 (result (ref eq))
+         (array.set $unboxed_i16_array
+            (br_on_cast_fail $not_i16 (ref eq) (ref $unboxed_i16_array)
+               (local.get $v))
+            (local.get $i) (call $small_int_val (local.get $x)))
+         (return)))
+      (array.set $unboxed_i8_array
+         (ref.cast (ref $unboxed_i8_array) (local.get $v))
+         (local.get $i) (call $small_int_val (local.get $x))))
 
    (@string $makearray_dynamic_nothing
       "%makearray_dynamic: the only array that can be initialized with nothing is a zero-length array")
@@ -676,6 +1003,52 @@
       ))
       (ref.i31 (i32.const 0)))
 
+   ;; The blit of arrays of unboxed numbers (see above), which libraries do
+   ;; with [caml_array_blit].
+   (func $unboxed_array_blit
+      (param $a1 (ref eq)) (param $i1 i32) (param $a2 (ref eq)) (param $i2 i32)
+      (param $len i32)
+      (local $s64 (ref $unboxed_i64_array))
+      (local $s32 (ref $unboxed_i32_array))
+      (local $sf32 (ref $unboxed_f32_array))
+      (local $s16 (ref $unboxed_i16_array))
+      (drop (block $not_i64 (result (ref eq))
+         (local.set $s64
+            (br_on_cast_fail $not_i64 (ref eq) (ref $unboxed_i64_array)
+               (local.get $a1)))
+         (array.copy $unboxed_i64_array $unboxed_i64_array
+            (ref.cast (ref $unboxed_i64_array) (local.get $a2)) (local.get $i2)
+            (local.get $s64) (local.get $i1) (local.get $len))
+         (return)))
+      (drop (block $not_i32 (result (ref eq))
+         (local.set $s32
+            (br_on_cast_fail $not_i32 (ref eq) (ref $unboxed_i32_array)
+               (local.get $a1)))
+         (array.copy $unboxed_i32_array $unboxed_i32_array
+            (ref.cast (ref $unboxed_i32_array) (local.get $a2)) (local.get $i2)
+            (local.get $s32) (local.get $i1) (local.get $len))
+         (return)))
+      (drop (block $not_f32 (result (ref eq))
+         (local.set $sf32
+            (br_on_cast_fail $not_f32 (ref eq) (ref $unboxed_f32_array)
+               (local.get $a1)))
+         (array.copy $unboxed_f32_array $unboxed_f32_array
+            (ref.cast (ref $unboxed_f32_array) (local.get $a2)) (local.get $i2)
+            (local.get $sf32) (local.get $i1) (local.get $len))
+         (return)))
+      (drop (block $not_i16 (result (ref eq))
+         (local.set $s16
+            (br_on_cast_fail $not_i16 (ref eq) (ref $unboxed_i16_array)
+               (local.get $a1)))
+         (array.copy $unboxed_i16_array $unboxed_i16_array
+            (ref.cast (ref $unboxed_i16_array) (local.get $a2)) (local.get $i2)
+            (local.get $s16) (local.get $i1) (local.get $len))
+         (return)))
+      (array.copy $unboxed_i8_array $unboxed_i8_array
+         (ref.cast (ref $unboxed_i8_array) (local.get $a2)) (local.get $i2)
+         (ref.cast (ref $unboxed_i8_array) (local.get $a1)) (local.get $i1)
+         (local.get $len)))
+
    (func (export "caml_array_blit")
       (param $a1 (ref eq)) (param $i1 (ref eq))
       (param $a2 (ref eq)) (param $i2 (ref eq))
@@ -689,6 +1062,16 @@
       (@else
       (local.set $len (i31.get_s (ref.cast (ref i31) (local.get $vlen))))
       ))
+      (if (i32.eqz (ref.test (ref $block) (local.get $a1)))
+         (then
+            (if (i32.ge_s (call $caml_unboxed_array_length (local.get $a1))
+                   (i32.const 0))
+               (then
+                  (call $unboxed_array_blit
+                     (local.get $a1) (call $small_int_val (local.get $i1))
+                     (local.get $a2) (call $small_int_val (local.get $i2))
+                     (local.get $len))
+                  (return (ref.i31 (i32.const 0)))))))
       (@if $portable-int
       (@then
          (if (local.get $len)

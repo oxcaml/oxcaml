@@ -727,7 +727,14 @@ let convert_lambda_index_to_standard_int_or_float
 
 let convert_index_to_tagged_int ~index ~(index_kind : Lambda.array_index_kind) =
   match index_kind with
-  | Ptagged_int_index -> index
+  | Ptagged_int_index ->
+    if Flambda_features.naked_int_arith ()
+    then
+      (* The index is tagged again where it is used, from its naked immediate,
+         so that a variable which is only used as an index need not be kept
+         tagged (e.g. along a loop). *)
+      H.Prim (Unary (Tag_immediate, untag_int index))
+    else index
   | Punboxed_or_untagged_integer_index ubint ->
     H.Prim
       (Unary
@@ -737,14 +744,22 @@ let convert_index_to_tagged_int ~index ~(index_kind : Lambda.array_index_kind) =
              },
            index ))
 
+let untag_index_if_needed ~index ~(index_kind : Lambda.array_index_kind) :
+    I_or_f.t * H.simple_or_prim =
+  match index_kind with
+  | Ptagged_int_index when Flambda_features.naked_int_arith () ->
+    Naked_immediate, untag_int index
+  | Ptagged_int_index | Punboxed_or_untagged_integer_index _ ->
+    convert_lambda_index_to_standard_int_or_float index_kind, index
+
 let convert_index_to_naked_nativeint ~index
     ~(index_kind : Lambda.array_index_kind) =
-  let src = convert_lambda_index_to_standard_int_or_float index_kind in
+  let src, index = untag_index_if_needed ~index ~index_kind in
   H.Prim (Unary (Num_conv { src; dst = Naked_nativeint }, index))
 
 let convert_index_to_naked_int64 ~index ~(index_kind : Lambda.array_index_kind)
     =
-  let src = convert_lambda_index_to_standard_int_or_float index_kind in
+  let src, index = untag_index_if_needed ~index ~index_kind in
   H.Prim (Unary (Num_conv { src; dst = Naked_int64 }, index))
 
 let check_non_negative_imm imm prim_name =
@@ -788,7 +803,22 @@ let check_bound ~(index_kind : Lambda.array_index_kind) ~(bound_kind : I.t)
         | Naked_int16 | Naked_int8 ) ) ->
       Naked_nativeint
   in
+  let comp_kind : I.t =
+    match comp_kind with
+    | Tagged_immediate when Flambda_features.naked_int_arith () ->
+      Naked_immediate
+    | Tagged_immediate | Naked_immediate | Naked_int8 | Naked_int16
+    | Naked_int32 | Naked_int64 | Naked_nativeint ->
+      comp_kind
+  in
   let conv x ~src =
+    (* Where the arithmetic of tagged integers is done on naked immediates, a
+       tagged integer is untagged first, whichever kind it is compared at. *)
+    let x, src =
+      if I.equal src I.Tagged_immediate && Flambda_features.naked_int_arith ()
+      then untag_int x, I.Naked_immediate
+      else x, src
+    in
     if I.equal src comp_kind
     then x
     else
@@ -1725,7 +1755,9 @@ let integral_width scalar =
     (* Although the compiler would still work without it, we special-case tagged
        integers since since flambda has operators that operate directly on
        them. *)
-    I.Tagged_immediate
+    if Flambda_features.naked_int_arith ()
+    then I.Naked_immediate
+    else I.Tagged_immediate
   | Value (Taggable (Int8 | Int16) as width) | Naked (Taggable _ as width) ->
     of_width width
   | Value (Boxable _ as width) | Naked (Boxable _ as width) -> of_width width
@@ -2826,11 +2858,12 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     [tag_int (Unary (Is_int { variant_only }, arg))]
   | Pisnull, [[arg]] -> [tag_int (Unary (Is_null, arg))]
   | Pisout, [[arg1]; [arg2]] ->
-    [ tag_int
-        (Binary
-           ( Int_comp (I.Tagged_immediate, Yielding_bool (Lt Unsigned)),
-             arg1,
-             arg2 )) ]
+    let kind, arg1, arg2 =
+      if Flambda_features.naked_int_arith ()
+      then I.Naked_immediate, untag_int arg1, untag_int arg2
+      else I.Tagged_immediate, arg1, arg2
+    in
+    [tag_int (Binary (Int_comp (kind, Yielding_bool (Lt Unsigned)), arg1, arg2))]
   | Pfield (index, _int_or_ptr, sem), [[arg]] ->
     (* CR mshinwell: make use of the int-or-ptr flag (new in OCaml 5)? *)
     let imm = Target_ocaml_int.of_int machine_width index in
@@ -3048,11 +3081,21 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
              block ))
     in
     let new_ref_value =
-      H.Prim
-        (Binary
-           ( Int_arith (Tagged_immediate, Add),
-             Simple (Simple.const_int (Target_ocaml_int.of_int machine_width n)),
-             old_ref_value ))
+      let n = Target_ocaml_int.of_int machine_width n in
+      if Flambda_features.naked_int_arith ()
+      then
+        H.Prim
+          (tag_int
+             (Binary
+                ( Int_arith (Naked_immediate, Add),
+                  Simple (Simple.untagged_const_int n),
+                  untag_int old_ref_value )))
+      else
+        H.Prim
+          (Binary
+             ( Int_arith (Tagged_immediate, Add),
+               Simple (Simple.const_int n),
+               old_ref_value ))
     in
     [ Binary
         ( Block_set

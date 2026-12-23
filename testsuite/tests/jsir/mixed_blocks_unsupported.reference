@@ -1,0 +1,18 @@
+with_tag, mixed block: raised Failure("Obj.with_tag: mixed blocks are not supported")
+with_tag, array: raised Failure("Obj.with_tag: mixed blocks are not supported")
+with_tag, recursive mixed block: raised Failure("Obj.with_tag: mixed blocks are not supported")
+raw_field, mixed block: raised Failure("Obj.raw_field: mixed blocks are not supported")
+raw_field, array: raised Failure("Obj.raw_field: mixed blocks are not supported")
+raw_field, recursive mixed block: raised Failure("Obj.raw_field: mixed blocks are not supported")
+set_raw_field, mixed block: raised Failure("Obj.set_raw_field: mixed blocks are not supported")
+set_raw_field, array: raised Failure("Obj.set_raw_field: mixed blocks are not supported")
+set_raw_field, recursive mixed block: raised Failure("Obj.set_raw_field: mixed blocks are not supported")
+truncate, mixed block: raised Failure("Obj.truncate is not supported")
+truncate, array: raised Failure("Obj.truncate is not supported")
+truncate, recursive mixed block: raised Failure("Obj.truncate is not supported")
+double_field, mixed block: raised Invalid_argument("index out of bounds")
+double_field, array: raised Invalid_argument("index out of bounds")
+double_field, recursive mixed block: raised Invalid_argument("index out of bounds")
+reachable_words, mixed block: 0
+reachable_words, array: 0
+reachable_words, recursive mixed block: 0

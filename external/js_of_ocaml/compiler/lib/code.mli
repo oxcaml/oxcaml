@@ -36,6 +36,30 @@ module Addr : sig
   module Hashtbl : Hashtbl.S with type key = t
 end
 
+(** The Flambda kind of a variable of the OxCaml JSIR backend, which
+    determines its representation in WebAssembly. *)
+module Kind : sig
+  type t =
+    | Value
+    | Tagged_immediate
+    | Naked_immediate
+    | Naked_int8
+    | Naked_int16
+    | Naked_int32
+    | Naked_int64
+    | Naked_nativeint
+    | Naked_float32
+    | Naked_float
+
+  val to_string : t -> string
+
+  val print : Format.formatter -> t -> unit
+
+  val equal : t -> t -> bool
+
+  val is_value_or_tagged_immediate : t -> bool
+end
+
 module Var : sig
   type t [@@ocaml.immediate]
 
@@ -66,6 +90,17 @@ module Var : sig
   val propagate_name : t -> t -> unit
 
   val forget_generated_name : t -> unit
+
+  val get_kind : t -> Kind.t option
+  (** The Flambda kind recorded for a variable by the OxCaml JSIR backend.
+      Like names, kinds are kept in mutable state and are inherited by
+      {!fork}. *)
+
+  val set_kind : t -> Kind.t -> unit
+
+  val print_with_kind : Format.formatter -> t -> unit
+  (** Like {!print}, followed by the kind of the variable if it is not
+      [Value]. *)
 
   val reset : unit -> unit
 
@@ -133,10 +168,19 @@ type prim =
   | Le
   | Ult
 
-type array_or_not =
+type mixed_block_shape = Kind.t array
+
+type block_type =
   | Array
-  | NotArray
+  | Plain_block
   | Unknown
+  | Mixed_block of mixed_block_shape
+      (** Only for [Block], emitted by the OxCaml JSIR backend for
+          wasm_of_ocaml. Its fields must be accessed with [Mixed]. *)
+  | Unboxed_array of Kind.t
+      (** Only for [Block], emitted by the OxCaml JSIR backend for
+          wasm_of_ocaml: an array of unboxed numbers of this kind, which must
+          be accessed with the primitives of {!Unboxed_array}. *)
 
 module Native_string : sig
   type t = private
@@ -160,7 +204,7 @@ type constant =
   | Int32 of Int32.t  (** Only produced when compiling to WebAssembly. *)
   | Int64 of Int64.t
   | NativeInt of Targetnativeint.t
-  | Tuple of int * constant array * array_or_not
+  | Tuple of int * constant array * block_type
   | Null_
 
 module Constant : sig
@@ -193,6 +237,7 @@ type mutability =
 type field_type =
   | Non_float
   | Float
+  | Mixed of mixed_block_shape  (** A field of a [Mixed_block] of this shape. *)
 
 type yielding_kind =
   | Unyielding
@@ -220,7 +265,7 @@ type expr =
            [Unknown] is used for calls emitted by passes that run after
            [Partial_cps_analysis], which fails if it encounters [Unknown]. *)
       }
-  | Block of int * Var.t array * array_or_not * mutability
+  | Block of int * Var.t array * block_type * mutability
   | Field of Var.t * int * field_type
   | Closure of
       Var.t list * cont * (Optimization_hint.closure_hint option * Parse_info.t option)
@@ -235,6 +280,8 @@ type expr =
       ; hint : Optimization_hint.closure_hint option
       ; loc : Parse_info.t option
       ; export : string option
+      ; param_kinds : Kind.t list
+      ; result_kind : Kind.t
       }
       (** A closed function, bound only in toplevel code. Its bound variable is
           a code variable, not a value: it may only appear as a function
@@ -244,11 +291,19 @@ type expr =
           parameter, so the arity is [List.length params - 1]. Free variables
           of the body must be bound in toplevel code or be code variables. When
           [export = Some name], other compilation units may reference this code
-          via [External_code { name; _ }]. *)
+          via [External_code { name; _ }]. [param_kinds] are the Flambda kinds
+          of the parameters other than the closure, and [result_kind] the kind
+          of the result, which are used as the calling convention for
+          [Apply_code]. Closures of the code are always called with the uniform
+          calling convention, where all arguments and the result are values. *)
   | External_code of
       { name : string
-      ; arity : int
+      ; param_kinds : Kind.t list
+      ; result_kind : Kind.t
       }
+      (** External code exported by another compilation unit as [name], whose
+          [param_kinds] and [result_kind] must be those of the exported
+          [Code]. *)
   | Set_of_closures of
       { function_slots : (function_slot * Var.t) list
       ; value_slots : (int * Var.t) list
@@ -296,6 +351,44 @@ val function_of_expr : expr -> function_ option
 val is_flambda_closure_expr : expr -> bool
 (** [true] for [Code], [External_code], [Set_of_closures],
     [Project_function_slot], [Project_value_slot], and [Apply_code]. *)
+
+module Number_conversion : sig
+  type number =
+    | Float
+    | Float32
+    | Int32
+    | Int64
+    | Nativeint
+
+  type t =
+    | Box of number
+    | Unbox of number
+    | Tag_immediate
+    | Untag_immediate
+
+  val all : t list
+
+  val prim_name : t -> string
+
+  val of_prim_name : string -> t option
+
+  val prim : t -> prim
+end
+
+module Unboxed_array : sig
+  type op =
+    | Get  (** array, index *)
+    | Set  (** array, index, element *)
+    | Length  (** array *)
+
+  val kinds : Kind.t list
+
+  val kind_name : Kind.t -> string
+
+  val prim_name : Kind.t -> op -> string
+
+  val prim : Kind.t -> op -> prim
+end
 
 val flambda_closures_not_supported : unit -> 'a
 
@@ -367,13 +460,11 @@ type jsir_file =
   { target : jsir_target
   ; program : Marshalable_program.t
   ; last_var : int
-        (** Highest variable index used in [program]. [Var] keeps this in mutable
-            state, so the OxCaml JSIR backend must communicate it to
-            [js_of_ocaml] to keep the two in sync. *)
+        (** Highest variable index used in [program]. *)
   ; var_names : (Var.t * Variable_name.t) list
-        (** The names of the variables of [program]. [Var] keeps these in
-            mutable state too, so the OxCaml JSIR backend must communicate them
-            to [js_of_ocaml]. *)
+        (** The names of the variables of [program]. *)
+  ; var_kinds : (Var.t * Kind.t) list
+        (** The Flambda kinds of the variables of [program]. *)
   ; imported_compilation_units : string list
         (** Full paths of the compilation units that must be linked, and
             initialised, before [program]: those whose symbols it fetches from

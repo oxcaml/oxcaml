@@ -373,13 +373,13 @@ let create_object table =
   of_repr (set_id obj)
 
 let create_object_opt obj_0 table =
-  if (magic obj_0 : bool) then obj_0 else begin
+  if Obj.is_int (Obj.repr obj_0) then begin
     (* XXX Appel de [obj_block] | Call to [obj_block]  *)
     let obj = Obj.new_block Obj.object_tag table.size in
     (* XXX Appel de [caml_modify] | Call to [caml_modify] *)
     Obj.set_field obj 0 (Obj.repr table.methods);
     of_repr (set_id obj)
-  end
+  end else obj_0
 
 let rec iter_f obj =
   function
@@ -392,18 +392,18 @@ let run_initializers obj table =
     iter_f obj inits
 
 let run_initializers_opt obj_0 obj table =
-  if (magic obj_0 : bool) then obj else begin
+  if Obj.is_int (Obj.repr obj_0) then begin
     let inits = table.initializers in
     if inits <> [] then iter_f obj inits;
     obj
-  end
+  end else obj
 
 let create_object_and_run_initializers obj_0 table =
-  if (magic obj_0 : bool) then obj_0 else begin
+  if Obj.is_int (Obj.repr obj_0) then begin
     let obj = create_object table in
     run_initializers obj table;
     obj
-  end
+  end else obj_0
 
 (* Equivalent primitive below
 let sendself obj lab =

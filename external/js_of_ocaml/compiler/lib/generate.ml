@@ -1676,11 +1676,12 @@ let remove_unused_tail_args ctx exact trampolined args =
 
 let keep_name x = not (Code.Var.generated_name x)
 
-(* [nested] is the expression for [x = Block (tag, a, array_or_not, _)], see
+(* [nested] is the expression for [x = Block (tag, a, block_type, _)], see
    [list_chain]. *)
-let list_cell ctx x ~tag ~array_or_not a contents ~nested =
-  match array_or_not, a, contents with
-  | (NotArray | Unknown), [| _; tl_var |], [ J.Element hd; J.Element tl ] when tag = 0 ->
+let list_cell ctx x ~tag ~block_type a contents ~nested =
+  match block_type, a, contents with
+  | (Plain_block | Unknown), [| _; tl_var |], [ J.Element hd; J.Element tl ] when tag = 0
+    ->
       let chain =
         match Var.Hashtbl.find_opt ctx.Ctx.list_chains tl_var with
         | Some chain when phys_equal chain.expr tl ->
@@ -1718,7 +1719,7 @@ let rec translate_expr ctx loc x e level : (_ * J.statement_list) Expr_builder.t
       let* args = list_map (access ~ctx) args in
       let* f = access ~ctx f in
       return (apply_fun ctx f args exact trampolined in_cps loc, [])
-  | Block (tag, a, array_or_not, _mut) ->
+  | Block (tag, a, block_type, _mut) ->
       let* contents =
         list_map
           (fun x ->
@@ -1736,11 +1737,11 @@ let rec translate_expr ctx loc x e level : (_ * J.statement_list) Expr_builder.t
       in
       let cell = x in
       let x =
-        match array_or_not with
-        | Array -> Mlvalue.Array.make ~tag ~args:contents
-        | NotArray | Unknown -> Mlvalue.Block.make ~tag ~args:contents
+        match block_type with
+        | Array | Unboxed_array _ -> Mlvalue.Array.make ~tag ~args:contents
+        | Plain_block | Unknown | Mixed_block _ -> Mlvalue.Block.make ~tag ~args:contents
       in
-      let x = list_cell ctx cell ~tag ~array_or_not a contents ~nested:x in
+      let x = list_cell ctx cell ~tag ~block_type a contents ~nested:x in
       return (x, [])
   | Field (x, n, _) ->
       let* cx = access ~ctx x in

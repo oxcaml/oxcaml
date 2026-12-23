@@ -96,6 +96,10 @@ module Flag : sig
   val disable : string -> unit
 
   val portable_int : unit -> bool
+
+  val flambda_kinds : unit -> bool
+  (** Whether wasm_of_ocaml types the programs of the OxCaml JSIR backend with
+      their Flambda kinds, instead of inferring types. *)
 end
 
 (** This module contains parameters that may be modified through command-line flags. *)

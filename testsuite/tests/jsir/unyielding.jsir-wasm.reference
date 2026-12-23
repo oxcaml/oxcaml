@@ -1,136 +1,154 @@
 Entry point: 0
 
 ==== 0 () ====
-  v1 = code(v2, v3){2 ()} [export:camlUnyielding__partial_add_9_9_code] [hint:(int)->int]
-  v7 = code(v8, v9){3 ()} [export:camlUnyielding__f_0_12_code] [hint:(int)->int never_inline]
-  v11 = set_of_closures{fun@0/1 = v7}
-  v12 = "caml_register_symbol"("Unyielding", "camlUnyielding__f_1", v11) 
-  v13 = code(v14, v15){4 ()} [export:camlUnyielding__call_unyielding_1_13_code] [hint:(int)->int never_inline]
-  v20 = set_of_closures{fun@0/1 = v13}
-  v21 = "caml_register_symbol"("Unyielding", "camlUnyielding__call_unyielding_2", v20) 
-  v22 = code(v23, v24){6 ()} [export:camlUnyielding__call_yielding_2_14_code] [hint:(value)->int never_inline]
-  v29 = set_of_closures{fun@0/1 = v22}
-  v30 = "caml_register_symbol"("Unyielding", "camlUnyielding__call_yielding_3", v29) 
-  v31 = code(v32, v33){8 ()} [hint:(int)->int]
-  v35 = set_of_closures{fun@0/1 = v31}
-  v36 = code(v37, v38){9 ()} [export:camlUnyielding__call_with_unyielding_arg_3_15_code] [hint:(int)->int never_inline]
-  v40 = set_of_closures{fun@0/1 = v36}
-  v41 = "caml_register_symbol"("Unyielding", "camlUnyielding__call_with_unyielding_arg_4", v40) 
-  v42 = code(v43, v44){10 ()} [hint:(int)->int]
-  v47 = code(v48, v49){11 ()} [export:camlUnyielding__curried_5_17_code] [hint:(int)->value never_inline]
-  v51 = set_of_closures{fun@0/1 = v47}
-  v52 = "caml_register_symbol"("Unyielding", "camlUnyielding__curried_6", v51) 
-  v53 = code(v54, v55){12 ()} [export:camlUnyielding__over_app_7_19_code] [hint:(int)->int never_inline]
-  v61 = set_of_closures{fun@0/1 = v53}
-  v62 = "caml_register_symbol"("Unyielding", "camlUnyielding__over_app_7", v61) 
-  v63 = code(v65, v64, v66){14 ()} [export:camlUnyielding__add_8_20_code] [hint:(int,int)->int never_inline]
-  v68 = set_of_closures{fun@0/2 = v63}
-  v69 = "caml_register_symbol"("Unyielding", "camlUnyielding__add_8", v68) 
-  v70 = set_of_closures{fun@0/1 = v1; 1 = v68}
-  v71 = "caml_register_symbol"("Unyielding", "camlUnyielding__partial_add_9", v70) 
-  v72 = code(v73, v74){15 ()} [export:camlUnyielding__partial_app_10_21_code] [hint:(int)->int never_inline]
-  v78 = set_of_closures{fun@0/1 = v72}
-  v79 = "caml_register_symbol"("Unyielding", "camlUnyielding__partial_app_10", v78) 
-  v80 = code(v81, v82){16 ()} [hint:(int)->int]
-  v84 = set_of_closures{fun@0/1 = v80}
-  v85 = imm{tag=0; 0 = v11; 1 = v20; 2 = v29; 3 = v40; 4 = v51; 5 = v61; 6 = v68; 7 = v70; 8 = v78}
-  v87 = CONST{0}
-  v88 = v13!!(v87)
-  branch 17 (v88)
+  v1 = code(v2, v3){2 ()} : (tagged_immediate) -> tagged_immediate [export:camlUnyielding__partial_add_9_9_code] [hint:(int)->int]
+  v7 = code(v8, v9){3 ()} : (tagged_immediate) -> tagged_immediate [export:camlUnyielding__f_0_12_code] [hint:(int)->int never_inline]
+  v13 = set_of_closures{fun@0/1 = v7}
+  v14 = "caml_register_symbol"("Unyielding", "camlUnyielding__f_1", v13) 
+  v15 = code(v16, v17){4 ()} : (tagged_immediate) -> tagged_immediate [export:camlUnyielding__call_unyielding_1_13_code] [hint:(int)->int never_inline]
+  v25 = set_of_closures{fun@0/1 = v15}
+  v26 = "caml_register_symbol"("Unyielding", "camlUnyielding__call_unyielding_2", v25) 
+  v27 = code(v28, v29){7 ()} : (value) -> tagged_immediate [export:camlUnyielding__call_yielding_2_14_code] [hint:(value)->int never_inline]
+  v37 = set_of_closures{fun@0/1 = v27}
+  v38 = "caml_register_symbol"("Unyielding", "camlUnyielding__call_yielding_3", v37) 
+  v39 = code(v40, v41){10 ()} : (tagged_immediate) -> tagged_immediate [hint:(int)->int]
+  v43 = set_of_closures{fun@0/1 = v39}
+  v44 = code(v45, v46){11 ()} : (tagged_immediate) -> tagged_immediate [export:camlUnyielding__call_with_unyielding_arg_3_15_code] [hint:(int)->int never_inline]
+  v48 = set_of_closures{fun@0/1 = v44}
+  v49 = "caml_register_symbol"("Unyielding", "camlUnyielding__call_with_unyielding_arg_4", v48) 
+  v50 = code(v51, v52){12 ()} : (tagged_immediate) -> tagged_immediate [hint:(int)->int]
+  v58 = code(v59, v60){13 ()} : (tagged_immediate) -> value [export:camlUnyielding__curried_5_17_code] [hint:(int)->value never_inline]
+  v62 = set_of_closures{fun@0/1 = v58}
+  v63 = "caml_register_symbol"("Unyielding", "camlUnyielding__curried_6", v62) 
+  v64 = code(v65, v66){14 ()} : (tagged_immediate) -> tagged_immediate [export:camlUnyielding__over_app_7_19_code] [hint:(int)->int never_inline]
+  v72 = set_of_closures{fun@0/1 = v64}
+  v73 = "caml_register_symbol"("Unyielding", "camlUnyielding__over_app_7", v72) 
+  v74 = code(v76, v75, v77){16 ()} : (tagged_immediate, tagged_immediate) -> tagged_immediate [export:camlUnyielding__add_8_20_code] [hint:(int,int)->int never_inline]
+  v82 = set_of_closures{fun@0/2 = v74}
+  v83 = "caml_register_symbol"("Unyielding", "camlUnyielding__add_8", v82) 
+  v84 = set_of_closures{fun@0/1 = v1; 1 = v82}
+  v85 = "caml_register_symbol"("Unyielding", "camlUnyielding__partial_add_9", v84) 
+  v86 = code(v87, v88){17 ()} : (tagged_immediate) -> tagged_immediate [export:camlUnyielding__partial_app_10_21_code] [hint:(int)->int never_inline]
+  v92 = set_of_closures{fun@0/1 = v86}
+  v93 = "caml_register_symbol"("Unyielding", "camlUnyielding__partial_app_10", v92) 
+  v94 = code(v95, v96){18 ()} : (tagged_immediate) -> tagged_immediate [hint:(int)->int]
+  v98 = set_of_closures{fun@0/1 = v94}
+  v99 = imm{tag=0; 0 = v13; 1 = v25; 2 = v37; 3 = v48; 4 = v62; 5 = v72; 6 = v82; 7 = v84; 8 = v92}
+  v101 = CONST{0}
+  v102:tagged_immediate = v15!!(v101)
+  branch 19 (v102)
 
-==== 1 (v100) ====
-  v101 = "caml_register_global"(v100, "Unyielding")
+==== 1 (v114) ====
+  v115 = "caml_register_global"(v114, "Unyielding")
   stop
 
 ==== 2 () ====
   v4 = project_value_slot(v3, fun@0/1 -> 1)
   v5 = CONST{1}
-  v6 = v4!~(v5, v2)
+  v6:tagged_immediate = v4!~(v5, v2)
   return v6
 
 ==== 3 () ====
-  v10 = v8 + 1
-  return v10
+  v10:naked_immediate = "%untag_immediate"(v8) 
+  v11:naked_immediate = v10 + 1
+  v12 = "%tag_immediate"(v11) 
+  return v12
 
 ==== 4 () ====
-  v17 = CONST{41}
-  v18 = v7!!(v17)
-  branch 5 (v18)
+  v20 = CONST{41}
+  v21:tagged_immediate = v7!!(v20)
+  branch 6 (v21)
 
-==== 5 (v16) ====
-  v19 = v16 + 1
-  return v19
+==== 5 (v18:naked_immediate) ====
+  v23:naked_immediate = v18 + 1
+  v24 = "%tag_immediate"(v23) 
+  return v24
 
-==== 6 () ====
-  v26 = CONST{0}
-  v27 = v23~(v26)
-  branch 7 (v27)
+==== 6 (v19:tagged_immediate) ====
+  v22:naked_immediate = "%untag_immediate"(v19) 
+  branch 5 (v22)
 
-==== 7 (v25) ====
-  v28 = v25 + 1
-  return v28
+==== 7 () ====
+  v32 = CONST{0}
+  v33:tagged_immediate = v28~(v32)
+  branch 9 (v33)
 
-==== 8 () ====
-  v34 = CONST{7}
-  return v34
+==== 8 (v30:naked_immediate) ====
+  v35:naked_immediate = v30 + 1
+  v36 = "%tag_immediate"(v35) 
+  return v36
 
-==== 9 () ====
-  v39 = v22!!(v35)
-  return v39
+==== 9 (v31:tagged_immediate) ====
+  v34:naked_immediate = "%untag_immediate"(v31) 
+  branch 8 (v34)
 
 ==== 10 () ====
-  v45 = project_value_slot(v44, fun@0/1 -> 1)
-  v46 = v45 + v43
-  return v46
+  v42 = CONST{7}
+  return v42
 
 ==== 11 () ====
-  v50 = set_of_closures{fun@0/1 = v42; 1 = v48}
-  return v50
+  v47:tagged_immediate = v27!!(v43)
+  return v47
 
 ==== 12 () ====
-  v57 = CONST{1}
-  v58 = v47!!(v57)
-  branch 13 (v58)
+  v53 = project_value_slot(v52, fun@0/1 -> 1)
+  v54:naked_immediate = "%untag_immediate"(v51) 
+  v55:naked_immediate = "%untag_immediate"(v53) 
+  v56:naked_immediate = v55 + v54
+  v57 = "%tag_immediate"(v56) 
+  return v57
 
-==== 13 (v56) ====
-  v59 = CONST{2}
-  v60 = v56(v59)
-  return v60
+==== 13 () ====
+  v61 = set_of_closures{fun@0/1 = v50; 1 = v59}
+  return v61
 
 ==== 14 () ====
-  v67 = v65 + v64
-  return v67
+  v68 = CONST{1}
+  v69 = v58!!(v68)
+  branch 15 (v69)
 
-==== 15 () ====
-  v75 = CONST{5}
-  v76 = CONST{1}
-  v77 = v63!!(v76, v75)
-  return v77
+==== 15 (v67) ====
+  v70 = CONST{2}
+  v71:tagged_immediate = v67(v70)
+  return v71
 
 ==== 16 () ====
-  v83 = CONST{8}
-  return v83
+  v78:naked_immediate = "%untag_immediate"(v75) 
+  v79:naked_immediate = "%untag_immediate"(v76) 
+  v80:naked_immediate = v79 + v78
+  v81 = "%tag_immediate"(v80) 
+  return v81
 
-==== 17 (v86) ====
-  v90 = CONST{0}
-  v91 = v36!!(v90)
-  branch 18 (v91)
+==== 17 () ====
+  v89 = CONST{5}
+  v90 = CONST{1}
+  v91:tagged_immediate = v74!!(v90, v89)
+  return v91
 
-==== 18 (v89) ====
-  v93 = v22!!(v84)
-  branch 19 (v93)
+==== 18 () ====
+  v97 = CONST{8}
+  return v97
 
-==== 19 (v92) ====
-  v95 = CONST{0}
-  v96 = v53!!(v95)
-  branch 20 (v96)
+==== 19 (v100:tagged_immediate) ====
+  v104 = CONST{0}
+  v105:tagged_immediate = v44!!(v104)
+  branch 20 (v105)
 
-==== 20 (v94) ====
-  v98 = CONST{0}
-  v99 = v72!!(v98)
-  branch 21 (v99)
+==== 20 (v103:tagged_immediate) ====
+  v107:tagged_immediate = v27!!(v98)
+  branch 21 (v107)
 
-==== 21 (v97) ====
-  branch 1 (v85)
+==== 21 (v106:tagged_immediate) ====
+  v109 = CONST{0}
+  v110:tagged_immediate = v64!!(v109)
+  branch 22 (v110)
+
+==== 22 (v108:tagged_immediate) ====
+  v112 = CONST{0}
+  v113:tagged_immediate = v86!!(v112)
+  branch 23 (v113)
+
+==== 23 (v111:tagged_immediate) ====
+  branch 1 (v99)
 
 

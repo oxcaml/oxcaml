@@ -924,14 +924,15 @@ let link ~output_file ~linkall ~enable_source_maps ~embedded_files ~files =
       Build_info.configure bi;
       ignore
         (List.fold_left
-           ~init:bi
-           ~f:(fun bi (file', (bi', _)) ->
+           ~init:(file, bi)
+           ~f:(fun acc (file', (bi', _)) ->
              (match Build_info.kind bi' with
              | `Runtime ->
                  failwith "The runtime file should be listed first on the command line."
              | _ -> ());
-             Build_info.merge `Wasm file bi file' bi')
-           r));
+             Build_info.merge_wasm acc (file', bi'))
+           r
+          : string * Build_info.t));
   if times () then Format.eprintf "    reading information: %a@." Timer.print t;
   let t1 = Timer.make () in
   let missing, files_to_link =
@@ -1141,10 +1142,11 @@ let make_library ~linkall ~output_file ~enable_source_maps ~files =
       (match info with
       | (file, bi, _) :: r ->
           Build_info.configure bi;
-          List.fold_left
-            ~init:bi
-            ~f:(fun bi (file', bi', _) -> Build_info.merge `Wasm file bi file' bi')
-            r
+          snd
+            (List.fold_left
+               ~init:(file, bi)
+               ~f:(fun acc (file', bi', _) -> Build_info.merge_wasm acc (file', bi'))
+               r)
       | [] -> Build_info.create `Cma)
       `Cma
   in

@@ -120,6 +120,8 @@ module Flag = struct
 
   let portable_int = o ~name:"portable-int" ~default:false
 
+  let flambda_kinds = o ~name:"flambda-kinds" ~default:true
+
   let split_toplevel = o ~name:"split-toplevel" ~default:true
 end
 
