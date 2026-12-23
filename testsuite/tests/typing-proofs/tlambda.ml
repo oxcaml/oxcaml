@@ -101,10 +101,11 @@ end
 [%%expect{|
 (let
   (F =
-     (assume_safe_
-       (sealed F
-         (function {nlocal = 0} X is_a_functor never_inline never_loop
-           (let (X =a X) (makeblock 0))))))
+     (sealed F
+       (assume_safe_
+         (sealed F
+           (function {nlocal = 0} X is_a_functor never_inline never_loop
+             (let (X =a X) (makeblock 0)))))))
   (makeblock 0 F))
 |}]
 ;;
@@ -142,3 +143,12 @@ end
   (makeblock 0 F))
 |}]
 ;;
+
+(* Unpacked modules are sealed: *)
+module _ = struct
+  module type M = sig end
+  module M = (val (module struct end : M))
+end
+[%%expect{|
+(let (M = (sealed M (sealed M (makeblock 0)))) (makeblock 0 M))
+|}]
