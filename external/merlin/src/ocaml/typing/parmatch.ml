@@ -167,7 +167,6 @@ let all_coherent column =
     | Constant c1, Constant c2 -> begin
         match c1, c2 with
         | Const_char _, Const_char _
-        | Const_untagged_char _, Const_untagged_char _
         | Const_int _, Const_int _
         | Const_int8 _, Const_int8 _
         | Const_int16 _, Const_int16 _
@@ -191,7 +190,6 @@ let all_coherent column =
         | Const_unboxed_float32 _, Const_unboxed_float32 _
         | Const_string _, Const_string _ -> true
         | ( Const_char _
-          | Const_untagged_char _
           | Const_int _
           | Const_int8 _
           | Const_int16 _
@@ -344,7 +342,6 @@ let const_compare x y =
     |Const_int32 _
     |Const_int64 _
     |Const_nativeint _
-    |Const_untagged_char _
     |Const_untagged_int _
     |Const_untagged_int8 _
     |Const_untagged_int16 _
@@ -979,7 +976,7 @@ let full_match closing env =  match env with
           (fun (tag,f) ->
             row_field_repr f = Rabsent || List.mem tag fields)
           (row_fields row)
-  | Constant (Const_char _ | Const_untagged_char _
+  | Constant (Const_char _
             | Const_int8 _ | Const_untagged_int8 _ | Const_untagged_uint8 _) ->
       List.length env = 0x1_00
   | Constant (Const_int16 _ | Const_untagged_int16 _
@@ -1248,16 +1245,6 @@ let build_other ext env =
             ~make:(fun i -> Const_char (Char.chr i))
             [ 'a', 'z' ; 'A', 'Z' ; '0', '9' ;
               ' ', '~' ; Char.chr 0 , Char.chr 255] d env
-      | Constant Const_untagged_char _ ->
-          build_exhaustable_constant
-            ~to_int:Fun.id
-            ~proj:(function Constant(Const_untagged_char c) ->
-                              Numbers.Int8.to_int c
-                          | _ -> assert false)
-            ~make:(fun i -> Const_untagged_char (Numbers.Int8.of_int_exn i))
-            [ Char.code 'a', Char.code 'z' ; Char.code 'A', Char.code 'Z' ;
-              Char.code '0', Char.code '9' ; Char.code ' ', Char.code '~' ;
-              0, 0x7f ; -0x80, -1 ] d env
       | Constant Const_int _ ->
           build_other_constant
             (function Constant(Const_int i) -> i | _ -> assert false)
@@ -2510,7 +2497,7 @@ let inactive ~partial pat =
             | Const_int _ | Const_char _ | Const_float _ | Const_float32 _
             | Const_unboxed_float _ | Const_unboxed_float32 _
             | Const_int8 _ | Const_int16 _ | Const_int32 _ | Const_int64 _
-            | Const_nativeint _ | Const_untagged_char _
+            | Const_nativeint _
             | Const_untagged_int8 _ | Const_untagged_int16 _
             | Const_unboxed_int32 _ | Const_unboxed_int64 _
             | Const_untagged_int _ | Const_unboxed_nativeint _
