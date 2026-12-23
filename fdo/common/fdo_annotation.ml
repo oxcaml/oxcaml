@@ -99,10 +99,16 @@ module Keyword = struct
   let callsite = "callsite_counter"
 
   let entry = "fdo_entry_annotation"
+
+  let fallthrough = "fallthrough_annotation"
 end
 
 let print_edge ppf t =
   if not (is_empty t) then Format.fprintf ppf " %s%a" Keyword.edge print t
+
+let print_fallthrough ppf t =
+  if not (is_empty t)
+  then Format.fprintf ppf " %s%a" Keyword.fallthrough print t
 
 let print_callsite_counter ppf = function
   | None -> ()

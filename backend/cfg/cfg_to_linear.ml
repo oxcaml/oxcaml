@@ -139,6 +139,19 @@ let mk_float_cond ~lt ~eq ~gt ~uo =
   | false, false, false, true -> Must_be_last
   | true, false, false, true -> Must_be_last
 
+let linear_successor ({ target; fdo_annotation } : Cfg.successor) : L.successor
+    =
+  { target; fdo_annotation }
+
+let annotation_of_edges_to (successors : Cfg.successor list) target =
+  List.filter_map
+    (fun (successor : Cfg.successor) ->
+      if Label.equal successor.target target
+      then Some successor.fdo_annotation
+      else None)
+    successors
+  |> Fdo_annotation.union
+
 let linearize_terminator (func : string)
     (terminator : Cfg.terminator Cfg.instruction)
     ~(next : Linear_utils.labelled_insn) ~has_epilogue :
@@ -155,32 +168,58 @@ let linearize_terminator (func : string)
     if not (Label.equal next.label lbl) then d @ [L.Lbranch lbl] else d
   in
   let single d = [d], None in
+  let annotation_of =
+    annotation_of_edges_to (Cfg.branch_successors terminator.desc)
+  in
+  (* Conditional branches to the targets of [tests] in turn, then a jump or a
+     fallthrough to [last]. Also attaches FDO counters. *)
+  let cascade tests ~last =
+    let num_tests = List.length tests in
+    List.mapi
+      (fun i (test, target) : L.instruction_desc ->
+        Lcondbranch
+          { test;
+            taken = { target; fdo_annotation = annotation_of target };
+            fallthrough_annotation =
+              (if i = num_tests - 1
+               then annotation_of last
+               else
+                 Fdo_annotation.empty
+                 (* Counters are carried by the branches further down the
+                    line *))
+          })
+      tests
+    @ branch_or_fallthrough [] last
+  in
   let emit_bool (c1, l1) (c2, l2) =
     (* c1 must be the inverse of c2 *)
     match Label.equal l1 next.label, Label.equal l2 next.label with
     | true, true -> []
-    | false, true -> [L.Lcondbranch (c1, l1)]
-    | true, false -> [L.Lcondbranch (c2, l2)]
+    | false, true -> cascade [c1, l1] ~last:l2
+    | true, false -> cascade [c2, l2] ~last:l1
     | false, false ->
-      if Label.equal l1 l2
-      then [L.Lbranch l1]
-      else [L.Lcondbranch (c1, l1); L.Lbranch l2]
+      if Label.equal l1 l2 then [L.Lbranch l1] else cascade [c1, l1] ~last:l2
   in
   let desc_list, tailrec_label =
     match terminator.desc with
     | Return -> [L.Lreturn], None
     | Raise kind -> [L.Lraise kind], None
-    | Tailcall_func (Indirect _) -> [L.Lcall_op Ltailcall_ind], None
-    | Tailcall_func (Direct { sym = func_symbol; callsite_counter = _ }) ->
-      [L.Lcall_op (Ltailcall_imm { func = func_symbol })], None
+    | Tailcall_func (Indirect { callees = _; callsite_counter }) ->
+      [L.Lcall_op (Ltailcall_ind { callsite_counter })], None
+    | Tailcall_func (Direct { sym = func_symbol; callsite_counter }) ->
+      ( [L.Lcall_op (Ltailcall_imm { func = func_symbol; callsite_counter })],
+        None )
     | Tailcall_self { destination } ->
       ( [ L.Lcall_op
             (Ltailcall_imm
-               { func = Cmm.local_symbol ~ty:Cmm.typ_code_pointer func }) ],
+               { func = Cmm.local_symbol ~ty:Cmm.typ_code_pointer func;
+                 callsite_counter = None
+               }) ],
         Some destination )
-    | Call_no_return (Indirect _) -> single (L.Lcall_op Lcall_ind)
-    | Call_no_return (Direct { sym = func; callsite_counter = _ }) ->
-      single (L.Lcall_op (Lcall_imm { func }))
+    | Call_no_return (Indirect { callees = _; callsite_counter }) ->
+      single (L.Lcall_op (Lcall_ind { callsite_counter }))
+    | Call_no_return (Direct { sym = func; callsite_counter }) ->
+      single (L.Lcall_op (Lcall_imm { func; callsite_counter }))
     | External_call_no_return
         { func_symbol;
           alloc;
@@ -218,9 +257,10 @@ let linearize_terminator (func : string)
     | Call { op; label_after } ->
       let op : Linear.call_operation =
         match op with
-        | Indirect _ -> Lcall_ind
-        | Direct { sym = func_symbol; callsite_counter = _ } ->
-          Lcall_imm { func = func_symbol }
+        | Indirect { callees = _; callsite_counter } ->
+          Lcall_ind { callsite_counter }
+        | Direct { sym = func_symbol; callsite_counter } ->
+          Lcall_imm { func = func_symbol; callsite_counter }
       in
       branch_or_fallthrough [L.Lcall_op op] label_after, None
     | Prim { op; label_after } ->
@@ -249,11 +289,7 @@ let linearize_terminator (func : string)
       in
       branch_or_fallthrough [L.Lcall_op op] label_after, None
     | Switch successors ->
-      single
-        (L.Lswitch
-           (Array.map
-              (fun (successor : Cfg.successor) -> successor.target)
-              successors))
+      single (L.Lswitch (Array.map linear_successor successors))
     | Never -> Misc.fatal_error "Cannot linearize terminator: Never"
     | Always label -> branch_or_fallthrough [] label, None
     | Parity_test { ifso; ifnot } ->
@@ -306,18 +342,26 @@ let linearize_terminator (func : string)
             Misc.fatal_error
               "Illegal branch: more than one successor label that must be last"
         in
-        let branches =
+        let tests =
           List.filter_map
             (fun (c, lbl) ->
               if Label.equal lbl last
               then None
-              else Some (L.Lcondbranch (Ifloattest (width, c), lbl)))
+              else Some (Operation.Ifloattest (width, c), lbl))
             any
         in
-        branches @ branch_or_fallthrough [] last, None
+        cascade tests ~last, None
       | _ -> assert false)
-    | Int_test { lt; eq; gt; imm; is_signed } -> (
-      let lt = lt.target and eq = eq.target and gt = gt.target in
+    | Int_test
+        { lt = lt_successor;
+          eq = eq_successor;
+          gt = gt_successor;
+          imm;
+          is_signed
+        } -> (
+      let lt = lt_successor.target
+      and eq = eq_successor.target
+      and gt = gt_successor.target in
       let successor_labels =
         Label.Set.singleton lt |> Label.Set.add gt |> Label.Set.add eq
       in
@@ -345,11 +389,21 @@ let linearize_terminator (func : string)
         if Label.Set.cardinal cond_successor_labels = 2 && can_emit_Lcondbranch3
         then
           (* generates one cmp instruction for all conditional jumps here *)
-          let find l = if Label.equal next.label l then None else Some l in
-          [L.Lcondbranch3 (find lt, find eq, find gt)], None
+          let find (successor : Cfg.successor) =
+            if Label.equal next.label successor.target
+            then None
+            else Some (linear_successor successor)
+          in
+          ( [ L.Lcondbranch3
+                { lt = find lt_successor;
+                  eq = find eq_successor;
+                  gt = find gt_successor;
+                  fallthrough_annotation = annotation_of next.label
+                } ],
+            None )
         else
-          let init = branch_or_fallthrough [] last in
-          ( Label.Set.fold
+          let tests =
+            Label.Set.fold
               (fun lbl acc ->
                 match
                   Scalar.Integer_comparison.create is_signed
@@ -367,9 +421,10 @@ let linearize_terminator (func : string)
                     | None -> Operation.Iinttest comp
                     | Some n -> Operation.Iinttest_imm (comp, n)
                   in
-                  L.Lcondbranch (test, lbl) :: acc)
-              cond_successor_labels init,
-            None )
+                  (test, lbl) :: acc)
+              cond_successor_labels []
+          in
+          cascade tests ~last, None
       | _ -> assert false)
   in
   let desc_list =
@@ -541,6 +596,7 @@ let run cfg_with_layout =
     fun_tailrec_entry_point_label = !tailrec_label;
     fun_fast = not (List.mem Cfg.Reduce_code_size cfg.fun_codegen_options);
     fun_dbg = cfg.fun_dbg;
+    fun_fdo_entry_annotation = cfg.fun_fdo_entry_annotation;
     fun_contains_calls = cfg.fun_contains_calls;
     fun_num_stack_slots = cfg.fun_num_stack_slots;
     fun_frame_required = cfg.fun_frame_required;
