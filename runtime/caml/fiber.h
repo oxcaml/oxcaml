@@ -194,7 +194,14 @@ struct stack_info {
 
 /* Stack layout for native code. Stack grows downwards.
  *
+ * To prevent every stack from starting at the same offset, guarded stacks are
+ * "colored" with a variable amount of padding. See below for details.
+ *
  * +------------------------+
+ * [ if guard pages:
+ * .   (padding for color)  .
+ * +------------------------+
+ * ]
  * |  struct stack_handler  |
  * +------------------------+ <--- 16-aligned
  * | pad word (amd64-no-fp) |
@@ -220,6 +227,25 @@ struct stack_info {
  * ]
  * |   struct stack_info    |
  * +------------------------+ <--- Caml_state->current_stack
+ *
+ * Why guarded stacks need coloring:
+ *
+ * Set-associative caches and TLBs index into sets using low address
+ * bits. Without varying the starting offset, corresponding locations share
+ * those index bits and map into the same set, evicting each other even when
+ * most of the cache or TLB is unused. Varying the starting offset spreads
+ * stacks across different sets, improving utilization.
+ *
+ * This problem is specific to guarded stacks, which place each fiber stack into
+ * its own mmap region (typically 8MiB). Because every mapping is at least 4KiB
+ * page-aligned, stacks share the same intra-page cache-line bits (bits 6..11
+ * with 64B lines). Recent versions of Linux will align mappings of 2MiB or
+ * larger to 2MiB boundaries, so consecutive large stacks share their low
+ * virtual page bits (bits 12..20) as well. Sharing these low address bits
+ * leaves fewer unique bits to select distinct sets, causing L1 conflicts even
+ * for smaller stacks and L2/L3 and STLB conflicts for large ones.
+ *
+ * See [alloc_for_stack] in [fiber.c] for the coloring scheme.
  */
 
 #include "asm_offsets.h"

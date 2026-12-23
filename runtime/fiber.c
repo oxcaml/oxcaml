@@ -154,6 +154,34 @@ uintnat caml_max_guarded_stacks = 1024; /* Xmax_guarded_stacks */
    continuations then keep their guarded stacks. */
 uintnat caml_idle_stacks = 0; /* Xidle_stacks */
 
+/* Ensure 16-byte alignment of [struct stack_handler*]. */
+#define Stack_handler_alignment 16
+
+#ifdef STACK_GUARD_PAGES
+#define Stack_base_trailer_bsize \
+  round_up_p2(sizeof(struct stack_handler), Stack_handler_alignment)
+
+/* Maximum number of page colors for hugepage-aligned guarded stacks.
+   127 is prime and therefore coprime to every power-of-2 line-color
+   count (e.g. 32 on 4KiB page / 64B cache-line systems, 16 on 4KiB
+   page / 128B cache-line systems) and decorrelates page and
+   cache-line offsets across architectures.  To avoid waste, we cap
+   the padding at 1/4 of a hugepage and 1/16 of the stack size so
+   smaller stacks keep almost all of their usable depth. */
+#define Stack_max_page_colors 127
+
+static uintnat stack_max_color_pages(size_t stack_bsize)
+{
+  if (caml_plat_hugepagesize <= 4 * caml_plat_pagesize)
+    return 0;
+  uintnat max_pages = caml_plat_hugepagesize / (4 * caml_plat_pagesize);
+  uintnat cap_by_size = stack_bsize / (16 * caml_plat_pagesize);
+  if (max_pages > Stack_max_page_colors) max_pages = Stack_max_page_colors;
+  if (max_pages > cap_by_size) max_pages = cap_by_size;
+  return max_pages;
+}
+#endif
+
 uintnat caml_get_init_stack_wsize (int context)
 {
   uintnat init_stack_wsize = 0;
@@ -189,8 +217,16 @@ uintnat caml_get_init_stack_wsize (int context)
       && stack_wsize > Wsize_bsize(caml_plat_hugepagesize)) {
     /* round down to multiple of hugepage size */
     stack_wsize &= ~(Wsize_bsize(caml_plat_hugepagesize) - 1);
+#ifdef STACK_GUARD_PAGES
+    /* 3 pages cover the guard page, the trailer, and up to half a page
+       of line-color padding; reserve additional pages for page-color
+       padding so mapping sizes remain uniform. */
+    uintnat color_pages = stack_max_color_pages(Bsize_wsize(stack_wsize));
+    stack_wsize -= (3 + color_pages) * Wsize_bsize(caml_plat_pagesize);
+#else
     /* 3 pages is enough to cover the overhead */
     stack_wsize -= 3 * Wsize_bsize(caml_plat_pagesize);
+#endif
   }
 
   return stack_wsize;
@@ -224,9 +260,6 @@ static uintnat round_up_p2(uintnat x, uintnat p2)
    well-defined), but other fields are uninitialised */
 Caml_inline struct stack_info* alloc_for_stack (mlsize_t wosize, int64_t id)
 {
-  /* Ensure 16-byte alignment of the [struct stack_handler*]. */
-  const int stack_alignment = 16;
-
   /* Ensure we have room to offset Stack_high. */
   wosize += Stack_padding_word;
 
@@ -246,7 +279,7 @@ Caml_inline struct stack_info* alloc_for_stack (mlsize_t wosize, int64_t id)
   si->handler =
     (struct stack_handler*)
     round_up_p2((uintnat)si + sizeof(struct stack_info)
-      + sizeof(value) * wosize, stack_alignment);
+      + sizeof(value) * wosize, Stack_handler_alignment);
 
   return si;
 #elif defined(STACK_GUARD_PAGES)
@@ -261,16 +294,54 @@ Caml_inline struct stack_info* alloc_for_stack (mlsize_t wosize, int64_t id)
    * overflow exception accordingly.
    */
   size_t page_size = caml_plat_pagesize;
-  size_t len = Bsize_wsize(wosize);
-  uintnat trailer_size = round_up_p2(sizeof(struct stack_handler),
-    stack_alignment);
-  len += trailer_size;
+  size_t stack_bsize = Bsize_wsize(wosize);
+  uintnat base_trailer = Stack_base_trailer_bsize;
 
-  // We need one more page for the guard page. [struct stack_info] is
-  // allocated separately so that embedded continuations remain at a stable
-  // address if the mapping is released during stack idling.
-  len += page_size;
-  len = caml_mem_round_up_mapping_size(len);
+  /* Compute the mapping length without coloring so every mapping in a
+     stack_cache size class has the exact same length (required by
+     [stack_wake]).  We need one more page for the guard page;
+     [struct stack_info] is allocated separately so embedded
+     continuations remain at a stable address if the mapping is
+     released during stack idling. */
+  size_t min_len = stack_bsize + base_trailer + page_size;
+  size_t len = caml_mem_round_up_mapping_size(min_len);
+  size_t padding = len - min_len;
+
+  /* Apply a "coloring" to the top of the stack to spread it across
+     different sets in the L1D, L2, and L3 caches and the STLB. The
+     color has two components 1) a cache-line offset within the top page
+     and, for large mappings only 2) a page offset. For large mappings,
+     we avoid faulting the pages above [stack->handler] so they do not
+     contribute to RSS. Both offsets stay within [padding] so [len]
+     never depends on the color. */
+  static atomic_uintnat stack_color_seq = 0;
+  uintnat color_id =
+    atomic_fetch_add_explicit(&stack_color_seq, 1, memory_order_relaxed);
+
+  uintnat page_color = 0;
+  if (caml_plat_hugepagesize > 4 * caml_plat_pagesize
+      && len >= (size_t)caml_plat_hugepagesize) {
+    uintnat max_page_colors = stack_max_color_pages(len);
+    size_t page_padding = padding > page_size / 2 ? padding - page_size / 2 : 0;
+    uintnat avail_page_colors = page_padding / page_size + 1;
+    if (max_page_colors > avail_page_colors)
+      max_page_colors = avail_page_colors;
+    if (max_page_colors > 1) {
+      page_color = (color_id % max_page_colors) * page_size;
+      padding -= page_color;
+    }
+  }
+
+  size_t line_padding = padding < page_size / 2 ? padding : page_size / 2;
+  uintnat max_line_colors = line_padding / Cache_line_bsize + 1;
+  uintnat half_page_lines = (page_size / 2) / Cache_line_bsize;
+  if (max_line_colors > half_page_lines) max_line_colors = half_page_lines;
+  uintnat line_color =
+    max_line_colors > 1
+      ? (color_id % max_line_colors) * Cache_line_bsize
+      : 0;
+
+  uintnat trailer_size = base_trailer + line_color + page_color;
 
   void* alloc =
     caml_stat_alloc_noexc(sizeof(struct stack_info) + Cache_line_bsize - 1);
@@ -286,6 +357,8 @@ Caml_inline struct stack_info* alloc_for_stack (mlsize_t wosize, int64_t id)
 
   // Mapping layout (higher addresses are at the top):
   //
+  // -------------------- <- [stack->base] + [stack->size]
+  // padding for color (page_color + line_color)
   // --------------------
   // struct stack_handler
   // -------------------- <- [stack->handler], 16-aligned
@@ -341,7 +414,7 @@ Caml_inline struct stack_info* alloc_for_stack (mlsize_t wosize, int64_t id)
 
   stack->size = len;
   stack->handler = (struct stack_handler*)((char*)mapping + len - trailer_size);
-  CAMLassert(((uintnat) stack->handler) % stack_alignment == 0);
+  CAMLassert(((uintnat) stack->handler) % Stack_handler_alignment == 0);
 
   return stack;
 #else
@@ -355,7 +428,7 @@ Caml_inline struct stack_info* alloc_for_stack (mlsize_t wosize, int64_t id)
   stack->handler =
     (struct stack_handler*)
     round_up_p2((uintnat)stack + sizeof(struct stack_info) +
-      sizeof(value) * wosize, stack_alignment);
+      sizeof(value) * wosize, Stack_handler_alignment);
   return stack;
 #endif /* USE_MMAP_MAP_STACK, STACK_GUARD_PAGES */
 }
@@ -1895,6 +1968,15 @@ static void stack_wake(struct stack_info* idle, struct stack_info* donor,
   CAMLassert(idle->magic == 42);
 
   size_t data_bytes = (char*)idle->handler - (char*)idle->sp;
+  /* Every mapping in the same size class has the same [size], so if
+     [donor] has more color padding than the mapping [idle] was idled
+     from, dropping the donor's color padding guarantees the copy fits. */
+  CAMLassert(donor->size == idle->size);
+  if ((size_t)((char*)donor->handler - (char*)Stack_base(donor)) < data_bytes) {
+    donor->handler =
+      (struct stack_handler*)((char*)donor->base + donor->size
+                              - Stack_base_trailer_bsize);
+  }
   char* new_sp = (char*)donor->handler - data_bytes;
   CAMLassert(new_sp >= (char*)Stack_base(donor));
   memcpy(new_sp, idle->sp, data_bytes + sizeof(struct stack_handler));
