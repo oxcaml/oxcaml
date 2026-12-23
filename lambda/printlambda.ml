@@ -1633,7 +1633,7 @@ let rec lam ppf = function
         | Assumed_safe -> "assume"
       in
       fprintf ppf "@[<2>(%s_safe_@ %a)@]" why lam expr
-  | Lsealed (mty, expr) ->
+  | Lsealed (_, mty, expr) ->
       fprintf ppf "@[<2>(sealed %a@ %a)@]" Printtyp.modtype mty lam expr
 
 and sequence ppf = function

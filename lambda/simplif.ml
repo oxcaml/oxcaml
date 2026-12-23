@@ -1042,7 +1042,7 @@ let annotated_result_layout ~recurse = function
   | Lifused (_, body)
   | Lexclave body
   | Lsafe (_, body)
-  | Lsealed (_, body) ->
+  | Lsealed (_, _, body) ->
       recurse body
   | Lprim (prim, _, _) ->
       (* [Lambda.primitive_result_layout] is not available in bytecode, where

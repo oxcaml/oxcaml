@@ -268,7 +268,7 @@ let compute_static_size lam =
     | Levent (e, _) ->
       compute_expression_size env e
     | Lifused _ -> Constant
-    | Lregion (e, _) | Lsafe (_, e) | Lsealed (_, e) ->
+    | Lregion (e, _) | Lsafe (_, e) | Lsealed (_, _, e) ->
       compute_expression_size env e
     | Lexclave _ ->
       (* Lexclave should only occur in tail position of a function.

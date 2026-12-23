@@ -1316,7 +1316,7 @@ let rec eval_lam ?name ctx env old_lambda : halves =
           }
     }
   | Linstantiate old_apply -> eval_instantiate ctx env old_apply
-  | Lsafe (_, body) | Lsealed (_, body) -> eval_lam ?name ctx env body
+  | Lsafe (_, body) | Lsealed (_, _, body) -> eval_lam ?name ctx env body
 
 and eval_lfunction ctx env
     ({ kind;

@@ -1099,7 +1099,7 @@ type lambda =
   | Lsafe of why_safe * lambda
   (** An unsafe operation claimed to be safe, by proof or by assumption. *)
   (* [Lsealed] should only exist in the tlambda stage. *)
-  | Lsealed of Types.module_type * lambda
+  | Lsealed of Env.summary * Types.module_type * lambda
   (** A sealed module. Proofs (e.g. for [Lsafe] above) can see only its module
       type, not its implementation. *)
 

@@ -1292,7 +1292,7 @@ type lambda =
   | Ltemplate of lfunction
   | Linstantiate of lambda_apply
   | Lsafe of why_safe * lambda
-  | Lsealed of Types.module_type * lambda
+  | Lsealed of Env.summary * Types.module_type * lambda
 
 and rec_binding = {
   id : Ident.t;
@@ -1407,7 +1407,7 @@ let rec try_to_find_location lam =
   | Lregion (lam, _)
   | Lexclave lam
   | Lsafe (_, lam)
-  | Lsealed (_, lam)
+  | Lsealed (_, _, lam)
   | Ltrywith (lam, _, _, _, _) ->
     try_to_find_location lam
   | Lvar _ | Lmutvar _ | Lconst _ | Lletrec _ | Lstaticraise (_, []) ->
@@ -1982,7 +1982,7 @@ let shallow_iter ~tail ~non_tail:f = function
       f body
   | Linstantiate {ap_func = fn; ap_args = args} ->
       f fn; List.iter f args
-  | Lsafe (_, e) | Lsealed (_, e) ->
+  | Lsafe (_, e) | Lsealed (_, _, e) ->
       tail e
 
 let iter_head_constructor f l =
@@ -2083,7 +2083,7 @@ let rec free_variables = function
       free_variables_lfun tmpl
   | Linstantiate {ap_func = fn; ap_args = args} ->
       free_variables_list (free_variables fn) args
-  | Lsafe (_, e) | Lsealed (_, e) ->
+  | Lsafe (_, e) | Lsealed (_, _, e) ->
       free_variables e
 
 and free_variables_list set exprs =
@@ -2321,7 +2321,7 @@ let rec free_sort_vars = function
         (sort_vars_of_list sort_vars_of_layout
            (kinst_result_layout :: kinst_args))
         (free_sort_vars fn)
-  | Lsafe (_, e) | Lsealed (_, e) ->
+  | Lsafe (_, e) | Lsealed (_, _, e) ->
       free_sort_vars e
 
 and free_sort_vars_list set exprs =
@@ -2726,8 +2726,8 @@ let build_substs update_env ?(freshen_bound_variables = false) s =
         Lexclave (subst s l e)
     | Lsafe (why, e) ->
         Lsafe (why, subst s l e)
-    | Lsealed (mty, e) ->
-        Lsealed (mty, subst s l e)
+    | Lsealed (env, mty, e) ->
+        Lsealed (env, mty, subst s l e)
   and subst_list s l li = List.map (subst s l) li
   and subst_decl s l decl = { decl with def = subst_lfun s l decl.def }
   and subst_lfun s l lf =
@@ -2997,9 +2997,9 @@ let shallow_map ~tail ~non_tail:f lam =
   | Lsafe (why, old_e) ->
       let new_e = tail old_e in
       if old_e == new_e then lam else Lsafe (why, new_e)
-  | Lsealed (mty, old_e) ->
+  | Lsealed (env, mty, old_e) ->
       let new_e = tail old_e in
-      if old_e == new_e then lam else Lsealed (mty, new_e)
+      if old_e == new_e then lam else Lsealed (env, mty, new_e)
 
 let map f =
   let rec g lam = f (shallow_map ~tail:g ~non_tail:g lam) in
