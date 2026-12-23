@@ -789,6 +789,8 @@ alloc_size_class_stack_noexc(mlsize_t wosize, int cache_bucket, value hval,
   stack->is_task = false;
   /* Preemptible fibers own TLS state; see fiber.h. */
   stack->tls_state = preemptible ? Atom(0) : Val_null;
+  stack->exposed = NULL;
+  stack->uses = NULL;
   stack->cont_header = Embedded_cont_hd;
   stack->cont_last_fiber = Val_ptr(NULL);
   stack->cont_gc_regs = NULL;
@@ -886,13 +888,13 @@ static int get_local_ix(caml_local_arenas* loc, value v)
 }
 
 
-/* If it visits an unmarked local block,
+/* If it visits an unmarked local block which is not exposed,
       returns the index of the containing arena
    Otherwise returns -1.
    Temporarily marks local blocks with colors.GARBAGE
     (which is not otherwise the color of reachable blocks) */
 static int visit(scanning_action f, void* fdata,
-                 struct caml_local_arenas* locals,
+                 struct caml_local_arenas* locals, intnat exposed_sp,
                  struct global_heap_state colors,
                  value* p)
 {
@@ -932,6 +934,11 @@ static int visit(scanning_action f, void* fdata,
     ix = get_local_ix(locals, vblock);
 
     if (ix != -1) {
+      struct caml_local_arena arena = locals->arenas[ix];
+      if ((char*)Hp_val(vblock) - (arena.base + arena.length) >= exposed_sp)
+        /* Exposed blocks are live anyway, and must not be marked */
+        return -1;
+
       /* Mark this unmarked local */
       *Hp_val(vblock) = With_status_hd(hd, colors.GARBAGE);
     }
@@ -961,9 +968,58 @@ static void fill_arena_free_space(struct caml_local_arena arena, intnat sp)
 }
 #endif
 
-static void scan_local_allocations(scanning_action f, void* fdata,
-                                   caml_local_arenas* loc, uintnat local_sp)
+/* The [local_sp] of the youngest exposed block of [stack] */
+Caml_inline intnat stack_exposed_sp(struct stack_info* stack)
 {
+  return stack->exposed == NULL ? 0 : stack->exposed->sp;
+}
+
+/* Scan all blocks exposed by [e]. Other domains may be using the blocks, and
+   in a minor GC another domain may be scanning them too. */
+CAMLno_tsan /* May race with mutations, like [volatile_load_uninstrumented] */
+static void scan_exposed_blocks(scanning_action f, void* fdata,
+                                struct stack_exposure* e)
+{
+  int arena_ix = e->arena_count - 1;
+  struct caml_local_arena arena = e->arenas[arena_ix];
+  intnat sp = e->sp;
+
+  while (sp < 0) {
+    header_t* hp = (header_t*)(arena.base + arena.length + sp), hd = *hp;
+
+    if (hd == Local_uninit_hd) {
+      CAMLassert(arena_ix > 0);
+      arena = e->arenas[--arena_ix];
+      continue;
+    }
+    CAMLassert(Color_hd(hd) == NOT_MARKABLE);
+    if (Scannable_hd(hd)) {
+      mlsize_t i = 0, scannable_wosize = Scannable_wosize_hd(hd);
+      if (Tag_hd(hd) == Closure_tag)
+        i = Start_env_closinfo(Closinfo_val(Val_hp(hp)));
+      for (; i < scannable_wosize; i++) {
+        volatile value* p = Op_val(Val_hp(hp)) + i;
+        value v = *p;
+        if (!Is_block(v)) continue;
+        if (!Is_young(v)) {
+          value vblock = v;
+          if (Tag_val(vblock) == Infix_tag) vblock -= Infix_offset_val(vblock);
+          /* Continuations are NOT_MARKABLE, but must be scanned */
+          if (Has_status_val(vblock, NOT_MARKABLE) && !Is_embedded_cont(vblock))
+            continue;
+        }
+        f(fdata, v, p);
+      }
+    }
+    sp += Bhsize_hd(hd);
+  }
+}
+
+static void scan_local_allocations(scanning_action f, void* fdata,
+                                   caml_local_arenas* loc, uintnat local_sp,
+                                   struct stack_exposure* exposed)
+{
+  const intnat exposed_sp = exposed == NULL ? 0 : exposed->sp;
   int arena_ix;
   intnat sp;
   struct caml_local_arena arena;
@@ -979,7 +1035,7 @@ static void scan_local_allocations(scanning_action f, void* fdata,
   fill_arena_free_space(arena, sp);
 #endif
 
-  while (sp < 0) {
+  while (sp < exposed_sp) {
     header_t* hp = (header_t*)(arena.base + arena.length + sp), hd = *hp;
     intnat i;
 
@@ -1003,6 +1059,10 @@ static void scan_local_allocations(scanning_action f, void* fdata,
           Field(Val_hp(hp), i) = Debug_free_local;
       }
 #endif
+      /* If this block is later exposed then we would scan it, but by then
+         its pointers may be stale. */
+      if (Scannable_hd(hd))
+        *hp = (hd & ~(header_t)0xff) | Abstract_tag;
       sp += Bhsize_hd(hd);
       continue;
     }
@@ -1023,7 +1083,7 @@ static void scan_local_allocations(scanning_action f, void* fdata,
 
     for (; i < scannable_wosize; i++) {
       value *p = Op_val(Val_hp(hp)) + i;
-      int marked_ix = visit(f, fdata, loc, colors, p);
+      int marked_ix = visit(f, fdata, loc, exposed_sp, colors, p);
       if (marked_ix != -1) {
         struct caml_local_arena a = loc->arenas[marked_ix];
         intnat newsp = (char*)*p - (a.base + a.length);
@@ -1040,6 +1100,8 @@ static void scan_local_allocations(scanning_action f, void* fdata,
     }
     sp += Bhsize_hd(hd);
   }
+
+  if (exposed != NULL) scan_exposed_blocks(f, fdata, exposed);
 }
 
 
@@ -1048,6 +1110,7 @@ Caml_inline void scan_stack_frames(
   struct stack_info* stack, value* gc_regs,
   struct caml_local_arenas* locals)
 {
+  const intnat exposed_sp = stack_exposed_sp(stack);
   char * sp;
   uintnat retaddr;
   value * regs;
@@ -1080,7 +1143,7 @@ next_chunk:
           for (int i = 0; bitmap; i++, bitmap >>= 1) {
             if (bitmap & 1) {
               root = regs + caml_frame_hot_regs[i];
-              visit (f, fdata, locals, colors, root);
+              visit (f, fdata, locals, exposed_sp, colors, root);
             }
           }
         }
@@ -1090,7 +1153,7 @@ next_chunk:
           for (int i = 0; bits != 0; i++, bits >>= 1) {
             if (bits & 1) {
               root = (value *)(sp + ((uintnat)byte * 8 + i) * sizeof(value));
-              visit (f, fdata, locals, colors, root);
+              visit (f, fdata, locals, exposed_sp, colors, root);
             }
           }
         }
@@ -1104,7 +1167,7 @@ next_chunk:
           } else {
             root = (value *)(sp + ofs);
           }
-          visit (f, fdata, locals, colors, root);
+          visit (f, fdata, locals, exposed_sp, colors, root);
         }
       } else {
         const unsigned char *p = d + Frame_live_ofs;
@@ -1116,7 +1179,7 @@ next_chunk:
           } else {
             root = (value *)(sp + ofs);
           }
-          visit (f, fdata, locals, colors, root);
+          visit (f, fdata, locals, exposed_sp, colors, root);
         }
       }
       /* Move to next frame */
@@ -1151,7 +1214,7 @@ void caml_scan_stack(
     f(fdata, Stack_handle_tick(stack), &Stack_handle_tick(stack));
     f(fdata, stack->tls_state, &stack->tls_state);
 
-    scan_local_allocations(f, fdata, locals, stack->local_sp);
+    scan_local_allocations(f, fdata, locals, stack->local_sp, stack->exposed);
     if (fflags & SCANNING_TRIM_LOCAL_ARENAS)
       caml_trim_local_arenas(stack);
 
@@ -1319,6 +1382,7 @@ CAMLexport void caml_do_local_roots (
 {
 #ifdef NATIVE_CODE
   caml_local_arenas* locals = caml_refresh_locals(current_stack);
+  intnat exposed_sp = stack_exposed_sp(current_stack);
 #endif
 
   caml_dynamic_cache_scan_roots(dynamic_bindings, f, fflags, fdata);
@@ -1331,7 +1395,10 @@ CAMLexport void caml_do_local_roots (
        segment we need to find the appropriate local arenas. */
     while (c_stack != NULL && (uintnat)c_stack < (uintnat)lr) {
       c_stack = c_stack->prev;
-      if (c_stack != NULL) locals = caml_refresh_locals(c_stack->stack);
+      if (c_stack != NULL) {
+        locals = caml_refresh_locals(c_stack->stack);
+        exposed_sp = stack_exposed_sp(c_stack->stack);
+      }
     }
 #endif
     for (int i = 0; i < lr->ntables; i++){
@@ -1339,7 +1406,7 @@ CAMLexport void caml_do_local_roots (
         value *sp = &(lr->tables[i][j]);
         if (*sp != 0) {
 #ifdef NATIVE_CODE
-          visit (f, fdata, locals, caml_global_heap_state, sp);
+          visit (f, fdata, locals, exposed_sp, caml_global_heap_state, sp);
 #else
           f (fdata, *sp, sp);
 #endif
@@ -1466,6 +1533,8 @@ int caml_try_realloc_stack(asize_t required_space)
   new_stack->dynamic = old_stack->dynamic;
   new_stack->is_task = old_stack->is_task;
   new_stack->tls_state = old_stack->tls_state;
+  new_stack->exposed = old_stack->exposed;
+  new_stack->uses = old_stack->uses;
 
   // Detach locals stack, dynamic bindings, and TLS state from old_stack
   old_stack->local_arenas = NULL;
@@ -1475,6 +1544,8 @@ int caml_try_realloc_stack(asize_t required_space)
   old_stack->dynamic = Val_null;
   old_stack->is_task = false;
   old_stack->tls_state = Val_null;
+  old_stack->exposed = NULL;
+  old_stack->uses = NULL;
 
 #ifdef NATIVE_CODE
   /* There's no need to do another pass rewriting from
@@ -1804,9 +1875,238 @@ void caml_fiber_switched(void)
   caml_tls_update_cache();
 }
 
+/**** Sharing local blocks between fibers (see caml/fiber.h) ****/
+
+/* The dirty exposures, linked by [dirty_next] and [dirty_prev]. */
+static caml_plat_mutex dirty_exposures_lock = CAML_PLAT_MUTEX_INITIALIZER;
+static _Atomic(struct stack_exposure*) dirty_exposures = NULL;
+
+/* Must be called with [dirty_exposures_lock] held. */
+static void exposure_unlink_with_lock(struct stack_exposure* e)
+{
+  if (e->dirty_prev == NULL)
+    atomic_store_relaxed(&dirty_exposures, e->dirty_next);
+  else
+    e->dirty_prev->dirty_next = e->dirty_next;
+  if (e->dirty_next != NULL) e->dirty_next->dirty_prev = e->dirty_prev;
+  atomic_store_relaxed(&e->dirty, 0);
+}
+
+void caml_unwind_exposures(struct stack_info* stack,
+                           struct stack_exposure* exposed,
+                           struct stack_use* uses)
+{
+  while (stack->exposed != exposed) {
+    struct stack_exposure* e = stack->exposed;
+    CAMLassert(e != NULL);
+    stack->exposed = e->outer;
+    /* No one else can be using [e] now, so [dirty] can only be cleared by a
+       minor GC. */
+    if (atomic_load_acquire(&e->dirty)) {
+      caml_plat_lock_blocking(&dirty_exposures_lock);
+      exposure_unlink_with_lock(e);
+      caml_plat_unlock(&dirty_exposures_lock);
+    }
+  }
+  stack->uses = uses;
+}
+
+static int exposure_contains(struct stack_exposure* e, value v)
+{
+  for (int i = e->arena_count - 1; i >= 0; i--) {
+    struct caml_local_arena arena = e->arenas[i];
+    char* top = arena.base + arena.length;
+    char* start = i == e->arena_count - 1 ? top + e->sp : arena.base;
+    if (start <= (char*)v && (char*)v < top) return 1;
+  }
+  return 0;
+}
+
+/* A set of exposures which are yet to be searched. */
+#define PENDING_INIT_CAPACITY 16
+struct pending_exposures {
+  int count;
+  int capacity;
+  struct stack_exposure** elts; /* [init], or allocated if it was too small */
+  struct stack_exposure* init[PENDING_INIT_CAPACITY];
+};
+
+static void pending_add_uses(struct pending_exposures* p,
+                             struct stack_use* uses)
+{
+  for (; uses != NULL; uses = uses->outer) {
+    int i = 0;
+    while (i < p->count && p->elts[i] != uses->exposure) i++;
+    if (i < p->count) continue;
+    if (p->count == p->capacity) {
+      size_t bsize = p->capacity * sizeof(p->elts[0]);
+      struct stack_exposure** elts =
+        caml_stat_resize_noexc(p->elts == p->init ? NULL : p->elts, 2 * bsize);
+      if (elts == NULL)
+        caml_fatal_error("out of memory searching for a shared local block");
+      if (p->elts == p->init) memcpy(elts, p->init, bsize);
+      p->elts = elts;
+      p->capacity *= 2;
+    }
+    p->elts[p->count++] = uses->exposure;
+  }
+}
+
+/* The exposure of [v] which the current fiber or one of its ancestors is
+   using, perhaps via other exposures, or NULL. */
+static struct stack_exposure* find_exposure_to_fiber(value v)
+{
+  struct stack_exposure* found = NULL;
+  struct pending_exposures p;
+  p.count = 0;
+  p.capacity = PENDING_INIT_CAPACITY;
+  p.elts = p.init;
+
+  for (struct stack_info* stack = Caml_state->current_stack;
+       stack != NULL;
+       stack = Stack_parent(stack))
+    pending_add_uses(&p, stack->uses);
+
+  while (p.count > 0) {
+    /* Search the deepest first, so that we never add one again after we have
+       searched it: that would take exponential time. */
+    int deepest = 0;
+    for (int i = 1; i < p.count; i++)
+      if (p.elts[i]->depth > p.elts[deepest]->depth) deepest = i;
+    struct stack_exposure* e = p.elts[deepest];
+    p.elts[deepest] = p.elts[--p.count];
+    if (exposure_contains(e, v)) {
+      found = e;
+      break;
+    }
+    pending_add_uses(&p, e->uses);
+  }
+
+  if (p.elts != p.init) caml_stat_free(p.elts);
+  return found;
+}
+
+int caml_is_exposed_to_fiber(value v)
+{
+  return find_exposure_to_fiber(v) != NULL;
+}
+
+void caml_dirty_exposure(value v)
+{
+  struct stack_exposure* e = find_exposure_to_fiber(v);
+  if (e == NULL || atomic_load_relaxed(&e->dirty)) return;
+
+  caml_plat_lock_blocking(&dirty_exposures_lock);
+  if (!atomic_load_relaxed(&e->dirty)) {
+    struct stack_exposure* next = atomic_load_relaxed(&dirty_exposures);
+    e->dirty_prev = NULL;
+    e->dirty_next = next;
+    if (next != NULL) next->dirty_prev = e;
+    atomic_store_relaxed(&dirty_exposures, e);
+    atomic_store_release(&e->dirty, 1);
+  }
+  caml_plat_unlock(&dirty_exposures_lock);
+}
+
+void caml_scan_dirty_exposures(scanning_action f, void* fdata)
+{
+#ifdef NATIVE_CODE
+  while (atomic_load_relaxed(&dirty_exposures) != NULL) {
+    caml_plat_lock_blocking(&dirty_exposures_lock);
+    struct stack_exposure* e = atomic_load_relaxed(&dirty_exposures);
+    if (e != NULL) exposure_unlink_with_lock(e);
+    caml_plat_unlock(&dirty_exposures_lock);
+    if (e != NULL) scan_exposed_blocks(f, fdata, e);
+  }
+#endif
+}
+
+/* The primitives of [Stack_ptr]. A [Stack_ptr.t] is the address of the
+   exposure, tagged so that the GC ignores it. If there are no locals stacks
+   then it is instead the value itself. */
+
+#if defined(NATIVE_CODE) && defined(STACK_ALLOCATION)
+
+CAMLprim value caml_stack_ptr_expose(value v)
+{
+  CAMLnoalloc;
+  struct stack_info* stack = Caml_state->current_stack;
+  /* This allocation can add an arena, so allow for one more. */
+  int max_arenas =
+    1 + (stack->local_arenas == NULL ? 0 : stack->local_arenas->count);
+  value block =
+    caml_alloc_local_reserved(
+      Wsize_bsize(sizeof(struct stack_exposure)
+                  + max_arenas * sizeof(struct caml_local_arena)),
+      0, Reserved_mixed_block_scannable_wosize_native(1));
+  struct stack_exposure* e = (struct stack_exposure*)block;
+  caml_local_arenas* locals = stack->local_arenas;
+
+  e->exposed_value = v;
+  e->outer = stack->exposed;
+  e->uses = stack->uses;
+  e->depth = 0;
+  for (struct stack_use* use = stack->uses; use != NULL; use = use->outer)
+    if (e->depth <= use->exposure->depth) e->depth = use->exposure->depth + 1;
+  e->sp = Caml_state->local_sp;
+  atomic_store_relaxed(&e->dirty, 0);
+  e->dirty_next = NULL;
+  e->dirty_prev = NULL;
+  e->arena_count = locals->count;
+  CAMLassert(e->arena_count <= max_arenas);
+  for (int i = 0; i < locals->count; i++) e->arenas[i] = locals->arenas[i];
+
+  stack->exposed = e;
+  return Val_ptr(e);
+}
+
+CAMLprim value caml_stack_ptr_unexpose(value ptr)
+{
+  CAMLnoalloc;
+  struct stack_info* stack = Caml_state->current_stack;
+  struct stack_exposure* e = Ptr_val(ptr);
+  CAMLassert(stack->exposed == e);
+  caml_unwind_exposures(stack, e->outer, e->uses);
+  return Val_unit;
+}
+
+CAMLprim value caml_stack_ptr_use(value ptr)
+{
+  CAMLnoalloc;
+  struct stack_info* stack = Caml_state->current_stack;
+  value block =
+    caml_alloc_local(Wsize_bsize(sizeof(struct stack_use)), Abstract_tag);
+  struct stack_use* use = (struct stack_use*)block;
+  use->exposure = Ptr_val(ptr);
+  use->outer = stack->uses;
+  stack->uses = use;
+  return use->exposure->exposed_value;
+}
+
+CAMLprim value caml_stack_ptr_unuse(value unit)
+{
+  CAMLnoalloc;
+  struct stack_info* stack = Caml_state->current_stack;
+  CAMLassert(stack->uses != NULL);
+  stack->uses = stack->uses->outer;
+  return Val_unit;
+}
+
+#else
+
+CAMLprim value caml_stack_ptr_expose(value v) { return v; }
+CAMLprim value caml_stack_ptr_unexpose(value ptr) { return Val_unit; }
+CAMLprim value caml_stack_ptr_use(value ptr) { return ptr; }
+CAMLprim value caml_stack_ptr_unuse(value unit) { return Val_unit; }
+
+#endif
+
 void caml_free_stack (struct stack_info* stack)
 {
   CAMLnoalloc;
+
+  /* An async exn may free a stack with exposures. */
+  caml_unwind_exposures(stack, NULL, NULL);
 
 #ifdef STACK_GUARD_PAGES
   CAMLassert(stack->idled_from_high == NULL);

@@ -71,6 +71,34 @@ function caml_obj_is_stack(_x) {
   return 0;
 }
 
+//Provides: caml_stack_ptr_expose
+//Version: >= 5.2
+//If: oxcaml
+function caml_stack_ptr_expose(x) {
+  return x;
+}
+
+//Provides: caml_stack_ptr_unexpose
+//Version: >= 5.2
+//If: oxcaml
+function caml_stack_ptr_unexpose(_x) {
+  return 0;
+}
+
+//Provides: caml_stack_ptr_use
+//Version: >= 5.2
+//If: oxcaml
+function caml_stack_ptr_use(x) {
+  return x;
+}
+
+//Provides: caml_stack_ptr_unuse
+//Version: >= 5.2
+//If: oxcaml
+function caml_stack_ptr_unuse(_x) {
+  return 0;
+}
+
 //Provides: caml_succ_scannable_prefix_len
 //Version: >= 5.2
 //If: oxcaml

@@ -231,6 +231,22 @@ typedef value (callback_stub)(caml_domain_state* state,
 
 callback_stub caml_callback_asm, caml_callback2_asm, caml_callback3_asm;
 
+/* An async exn skips the code which would have restored the state of the
+   locals stack. */
+Caml_inline value call_stub(callback_stub* stub, caml_domain_state* state,
+                            value closure, value* args)
+{
+  intnat local_sp = state->local_sp;
+  struct stack_exposure* exposed = state->current_stack->exposed;
+  struct stack_use* uses = state->current_stack->uses;
+  value res = stub(state, closure, args);
+  if (Is_exception_result(res)) {
+    caml_unwind_exposures(state->current_stack, exposed, uses);
+    state->local_sp = local_sp;
+  }
+  return res;
+}
+
 static value callback(value closure, value arg)
 {
   Caml_check_caml_state();
@@ -244,7 +260,7 @@ static value callback(value closure, value arg)
 
     Begin_roots2(hexn, heff);
     caml_update_young_limit_after_c_call(domain_state);
-    res = caml_callback_asm(domain_state, closure, &arg);
+    res = call_stub(caml_callback_asm, domain_state, closure, &arg);
     End_roots();
 
     restore_stack_handlers(domain_state, hexn, heff);
@@ -252,7 +268,7 @@ static value callback(value closure, value arg)
     return res;
   } else {
     caml_update_young_limit_after_c_call(domain_state);
-    return caml_callback_asm(domain_state, closure, &arg);
+    return call_stub(caml_callback_asm, domain_state, closure, &arg);
   }
 }
 
@@ -272,7 +288,7 @@ static value callback2(value closure, value arg1, value arg2)
     Begin_roots2(hexn, heff);
     value args[] = {arg1, arg2};
     caml_update_young_limit_after_c_call(domain_state);
-    res = caml_callback2_asm(domain_state, closure, args);
+    res = call_stub(caml_callback2_asm, domain_state, closure, args);
     End_roots();
 
     restore_stack_handlers(domain_state, hexn, heff);
@@ -281,7 +297,7 @@ static value callback2(value closure, value arg1, value arg2)
   } else {
     value args[] = {arg1, arg2};
     caml_update_young_limit_after_c_call(domain_state);
-    return caml_callback2_asm(domain_state, closure, args);
+    return call_stub(caml_callback2_asm, domain_state, closure, args);
   }
 }
 
@@ -300,7 +316,7 @@ static value callback3(value closure, value arg1, value arg2, value arg3)
     Begin_roots2(hexn, heff);
     value args[] = {arg1, arg2, arg3};
     caml_update_young_limit_after_c_call(domain_state);
-    res = caml_callback3_asm(domain_state, closure, args);
+    res = call_stub(caml_callback3_asm, domain_state, closure, args);
     End_roots();
 
     restore_stack_handlers(domain_state, hexn, heff);
@@ -309,7 +325,7 @@ static value callback3(value closure, value arg1, value arg2, value arg3)
   } else {
     value args[] = {arg1, arg2, arg3};
     caml_update_young_limit_after_c_call(domain_state);
-    return caml_callback3_asm(domain_state, closure, args);
+    return call_stub(caml_callback3_asm, domain_state, closure, args);
   }
 }
 

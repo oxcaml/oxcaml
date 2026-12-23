@@ -333,6 +333,68 @@ CAMLprim value caml_atomic_load (value ref)
 }
 
 
+/* Whether [v] is in the local arenas of the current fiber or one of its
+   ancestors. */
+static int is_on_running_stack (value v)
+{
+  // We elide a call to caml_refresh_locals here for speed, since we never
+  // read the local sp.
+
+  /* [v] may be allocated on the local stack of the current fiber or any of
+     its ancestors. The ancestors are suspended beneath the current fiber, so
+     their local stacks are live and scanned by the GC. */
+  for (struct stack_info* stack = Caml_state->current_stack;
+       stack != NULL;
+       stack = Stack_parent(stack)) {
+
+    struct caml_local_arenas* loc = stack->local_arenas;
+    if (loc == NULL) continue;
+
+    /* Search local arenas, starting from the largest (last) */
+    for (int i = 0; i < loc->count; i++) {
+      struct caml_local_arena arena = loc->arenas[i];
+      if (arena.base <= (char*)v && (char*)v < arena.base + arena.length)
+        return 1;
+    }
+  }
+
+  return 0;
+}
+
+Caml_noinline static int write_barrier_stack_slow(
+  value obj, value old_val, value new_val)
+{
+  if (is_on_running_stack(obj)) {
+    /* The GC scans the stacks of running fibers as roots. But the owner may
+       be about to join a suspended continuation: see fiber.h. */
+    if (Is_block_and_young(new_val)) caml_dirty_exposure(obj);
+    return 0;
+  }
+
+  /* The owner of [obj] may be suspended on the major heap: see the comment on
+     sharing local blocks in fiber.h. */
+  if (Is_block(old_val) && !Is_young(old_val) && caml_marking_started())
+    caml_darken(Caml_state, old_val, 0);
+  if (Is_block_and_young(new_val)) caml_dirty_exposure(obj);
+  return 1;
+}
+
+/* The write barrier for [obj] on a locals stack. Returns whether that is the
+   stack of a fiber which is neither the current one nor an ancestor. (May
+   return 0 for such a stack if neither value is a block.) */
+Caml_inline int write_barrier_stack(value obj, value old_val, value new_val)
+{
+  if (!Is_block(old_val) && !Is_block(new_val)) return 0;
+  /* The common case: [obj] is in the current fiber's newest arena, and is not
+     exposed. */
+  intnat ofs = (char*)obj - (char*)Caml_state->local_top;
+  struct stack_exposure* exposed = Caml_state->current_stack->exposed;
+  if (Caml_state->local_limit <= ofs
+      && ofs <= (exposed == NULL ? 0 : exposed->sp))
+    return 0;
+  return write_barrier_stack_slow(obj, old_val, new_val);
+}
+
 /* [write_barrier] and several other functions in this file ([caml_modify],
    [caml_atomic_exchange_field], etc.) each have two variants:
 
@@ -350,6 +412,7 @@ Caml_inline void write_barrier_local(
        (cf. [caml_modify_local]). */
     CAMLassert(caml_is_stack(obj)
       || (!Is_block(old_val) && !Is_block(new_val)));
+    write_barrier_stack(obj, old_val, new_val);
   } else {
     write_barrier(obj, field, old_val, new_val);
   }
@@ -562,28 +625,7 @@ CAMLexport int caml_is_stack (value v)
   if (!Is_block(v)) return 0;
   if (Color_hd(Hd_val(v)) != NOT_MARKABLE) return 0;
 
-  // We elide a call to caml_refresh_locals here for speed, since we never
-  // read the local sp.
-
-  /* [v] may be allocated on the local stack of the current fiber or any of
-     its ancestors. The ancestors are suspended beneath the current fiber, so
-     their local stacks are live and scanned by the GC. */
-  for (struct stack_info* stack = Caml_state->current_stack;
-       stack != NULL;
-       stack = Stack_parent(stack)) {
-
-    struct caml_local_arenas* loc = stack->local_arenas;
-    if (loc == NULL) continue;
-
-    /* Search local arenas, starting from the largest (last) */
-    for (int i = 0; i < loc->count; i++) {
-      struct caml_local_arena arena = loc->arenas[i];
-      if (arena.base <= (char*)v && (char*)v < arena.base + arena.length)
-        return 1;
-    }
-  }
-
-  return 0;
+  return is_on_running_stack(v) || caml_is_exposed_to_fiber(v);
 }
 
 /* This version of [caml_modify] may additionally be used to mutate
@@ -598,7 +640,13 @@ CAMLexport void caml_modify_local (value obj, intnat i, value val)
        values are involved. */
     CAMLassert(caml_is_stack(obj)
       || (!Is_block(val) && !Is_block(Field(obj, i))));
-    Field(obj, i) = val;
+    if (write_barrier_stack(obj, Field(obj, i), val)) {
+      /* The owner's stack may be being marked: see Note [MM] above */
+      atomic_thread_fence(memory_order_acquire);
+      atomic_store_release(&Op_atomic_val(obj)[i], val);
+    } else {
+      Field(obj, i) = val;
+    }
   } else {
     caml_modify(&Field(obj, i), val);
   }
@@ -661,11 +709,17 @@ uintnat caml_free_local_arenas(caml_local_arenas* s) {
   return bsize;
 }
 
-/* Free the local arenas of [stack] which hold no allocated block. */
+/* Free the local arenas of [stack] which hold no allocated block, except
+   those which are older than an exposure. */
 static void local_arenas_free_empty(struct stack_info* stack)
 {
   caml_local_arenas* s = stack->local_arenas;
   if (s == NULL) return;
+
+  /* [struct stack_exposure] has pointers to the arenas which are older than
+     it, even the empty ones. */
+  intnat exposed_count =
+    stack->exposed == NULL ? 0 : stack->exposed->arena_count;
 
   /* Walk the allocated blocks from the newest, at [local_sp] in the
      newest arena, to the oldest. A [Local_uninit_hd] header means
@@ -689,7 +743,7 @@ static void local_arenas_free_empty(struct stack_info* stack)
       sp += Bhsize_hd(hd);
     }
 
-    if (!in_use) {
+    if (!in_use && i >= exposed_count) {
       caml_stat_free(arena->base);
       CAML_EV_COUNTER(EV_C_LOCAL_ARENA_FREED, arena->length);
       freed_bsize += arena->length;

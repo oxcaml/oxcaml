@@ -19,6 +19,7 @@
 #include <string.h>
 #include "caml/alloc.h"
 #include "caml/fail.h"
+#include "caml/fiber.h"
 #include "caml/memory.h"
 #include "caml/misc.h"
 #include "caml/mlvalues.h"
@@ -1085,6 +1086,19 @@ CAMLprim value caml_uniform_array_blit(
     return Val_unit;
   CAMLassert (Tag_val(a1) != Double_array_tag);
   CAMLassert (Tag_val(a2) != Double_array_tag);
+  if (!Is_young(a2) && caml_is_exposed_to_fiber(a2)) {
+    /* Destination is on a locals stack but shared between fibers, so it needs
+       a barrier. */
+    intnat len = Long_val(n), o1 = Long_val(ofs1), o2 = Long_val(ofs2);
+    if (a1 == a2 && o1 < o2) {
+      for (intnat i = len - 1; i >= 0; i--)
+        caml_modify_local(a2, o2 + i, Field(a1, o1 + i));
+    } else {
+      for (intnat i = 0; i < len; i++)
+        caml_modify_local(a2, o2 + i, Field(a1, o1 + i));
+    }
+    return Val_unit;
+  }
   if (Is_young(a2) || caml_is_stack(a2)) {
     /* Arrays of values, destination is local or in young generation.
        Here too we can do a direct copy since this cannot create
@@ -1721,8 +1735,12 @@ CAMLprim value caml_uniform_array_fill(
      implementation of that function for a description of GC
      invariants we need to enforce.*/
   fp = &Field(array, ofs);
-  if (Is_young(array) || caml_is_stack(array)) {
+  if (Is_young(array)
+      || (caml_is_stack(array) && !caml_is_exposed_to_fiber(array))) {
     for (; len > 0; len--, fp++) *fp = val;
+  } else if (caml_is_stack(array)) {
+    /* On a locals stack, but shared between fibers */
+    for (; len > 0; len--, ofs++) caml_modify_local(array, ofs, val);
   } else {
     int is_val_young_block = Is_block(val) && Is_young(val);
     for (; len > 0; len--, fp++) {

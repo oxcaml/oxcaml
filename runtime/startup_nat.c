@@ -145,6 +145,12 @@ value caml_startup_common(char_os const * const * argv, int pooling)
   caml_sys_init(exe_name, argv);
   caml_maybe_expand_stack();
   res = caml_start_program(Caml_state);
+  if (Is_exception_result(res)) {
+    /* Restore the state of the locals stack, for [at_exit] callbacks. See
+       [call_stub] in callback.c. */
+    caml_unwind_exposures(Caml_state->current_stack, NULL, NULL);
+    Caml_state->local_sp = 0;
+  }
   /* ignore distinction between async and normal,
      it's an uncaught exception either way */
   Caml_state->raising_async_exn = 0;

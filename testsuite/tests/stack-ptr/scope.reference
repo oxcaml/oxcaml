@@ -1,0 +1,40 @@
+mutation, minor: ok
+mutation, major slice: ok
+mutation, full major: ok
+mutation, compact: ok
+end while dirty, minor: ok
+end while dirty, major slice: ok
+end while dirty, full major: ok
+end while dirty, compact: ok
+unreachable from parent, minor: ok
+unreachable from parent, major slice: ok
+unreachable from parent, full major: ok
+unreachable from parent, compact: ok
+dead blocks, minor: ok
+dead blocks, major slice: ok
+dead blocks, full major: ok
+dead blocks, compact: ok
+nested, minor: ok
+nested, major slice: ok
+nested, full major: ok
+nested, compact: ok
+many uses, minor: ok
+many uses, major slice: ok
+many uses, full major: ok
+many uses, compact: ok
+several arenas, minor: ok
+several arenas, major slice: ok
+several arenas, full major: ok
+several arenas, compact: ok
+arrays, minor: ok
+arrays, major slice: ok
+arrays, full major: ok
+arrays, compact: ok
+reperform, minor: ok
+reperform, major slice: ok
+reperform, full major: ok
+reperform, compact: ok
+exceptions, minor: ok
+exceptions, major slice: ok
+exceptions, full major: ok
+exceptions, compact: ok

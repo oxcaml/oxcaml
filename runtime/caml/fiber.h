@@ -25,6 +25,7 @@
 #include "misc.h"
 #include "mlvalues.h"
 #include "dynamic.h"
+#include "gc.h"
 #include "roots.h"
 #include "platform.h"
 #include <stddef.h>
@@ -161,6 +162,11 @@ struct stack_info {
   /* Whether the fiber was allocated by [caml_alloc_stack_preemptible]. */
   bool is_preemptible;
 
+  /* Sharing of local blocks between fibers; see the comment on [struct
+     stack_exposure]. */
+  struct stack_exposure* exposed; /* innermost exposure of this stack */
+  struct stack_use* uses;         /* innermost use by this fiber */
+
 #ifdef STACK_GUARD_PAGES
   /* The base address of ordinary stack region for a non-idled stack or malloced
      buffer for an idled stack. */
@@ -170,6 +176,84 @@ struct stack_info {
      [caml_stat_free]. */
   void* alloc;
 #endif
+};
+
+/* Sharing local blocks between fibers
+
+   [Stack_ptr.expose v ~f] lets other fibers, on any domain, use the local
+   value [v] until it returns. It records a [struct stack_exposure] on the
+   locals stack of the calling fiber (the owner). [Stack_ptr.use] records a
+   [struct stack_use] on the locals stack of the fiber which uses the value.
+
+   The library which calls these must ensure that:
+
+   - each use returns or raises before its exposure does. A use in a
+     continuation which has been dropped never ends.
+   - while there are uses, the owner is running or is in a continuation
+     which the GC can reach.
+   - a fiber only exposes, or stores to, local values which are its own or
+     which it is itself using. In particular, being a descendant of the owner
+     is not enough.
+   - pointers between local blocks go from a region to the same region or an
+     enclosing one, where the region of a use is inside that of its exposure.
+     (Modes ensure this, except in unsafe code.)
+
+   All blocks on the owner's locals stack which are at least as old as the
+   exposure are "exposed", and the GC treats them all as live. So:
+
+   - Only scanning the owner's stack scans its exposed blocks. Scanning a
+     fiber which uses them ignores the pointers to them, as it does for any
+     other block which is NOT_MARKABLE and not in the fiber's own arenas.
+     This finds everything, even a block which the owner can no longer
+     reach because a mutation left the user with the only pointer to it.
+   - Scanning does not write to the headers of exposed blocks. This matters
+     because the owner's continuation can be marked while a fiber on another
+     domain uses the blocks.
+
+   A dead block may hold pointers which an earlier GC did not update, so
+   scanning makes each dead scannable block unscannable, in case it is
+   later exposed.
+
+   A fiber can mutate exposed blocks while the owner is suspended in a
+   continuation on the major heap, so these writes need a barrier
+   ([caml_modify_local] in memory.c), which does two things:
+
+   - It darkens the old value during marking, as [caml_modify] does. The
+     owner's stack may not have been marked yet.
+   - If the new value is young, it marks the exposure as dirty. The next
+     minor GC scans the blocks of each dirty exposure, as it may not
+     otherwise scan the owner's stack. This includes a running owner, as its
+     stack joins a suspended continuation if it reperforms an effect.
+     (caml_reperform handles that too, by recording the continuation with
+     [caml_record_dirty_suspended_stack].) */
+
+/* A use, in an [Abstract_tag] local block. Immutable. */
+struct stack_use {
+  struct stack_exposure* exposure;
+  struct stack_use* outer; /* enclosing use by the same fiber, or NULL */
+};
+
+/* An exposure, in a mixed local block of which only [exposed_value] is
+   scannable. It describes the exposed blocks without reference to the owner's
+   [struct stack_info], which can move, and whose [local_arenas] other fibers
+   cannot safely read. Immutable, except for the fields for dirtiness. */
+struct stack_exposure {
+  value exposed_value;
+  struct stack_exposure* outer; /* enclosing exposure of this stack, or NULL */
+  struct stack_use* uses;       /* [uses] of the owner; the exposed blocks may
+                                   point to the blocks of these exposures */
+  intnat depth;                 /* greater than that of any exposure in
+                                   [uses] */
+  intnat sp;                    /* local_sp of this block, the youngest which
+                                   is exposed */
+  /* Protected by a global lock, but [dirty] can be read without it. */
+  atomic_uintnat dirty;
+  struct stack_exposure* dirty_next;
+  struct stack_exposure* dirty_prev;
+  /* The arenas which hold the exposed blocks: the first [arena_count] of
+     the stack. [caml_trim_local_arenas] does not free these. */
+  intnat arena_count;
+  struct caml_local_arena arenas[];
 };
 
 #ifdef STACK_GUARD_PAGES
@@ -531,6 +615,23 @@ CAMLextern uintnat caml_get_init_stack_wsize(int context);
 void caml_change_max_stack_size (uintnat new_max_wsize);
 void caml_maybe_expand_stack(void);
 CAMLextern void caml_free_stack(struct stack_info* stk);
+
+/* End exposures and uses of [stack] until [exposed] and [uses] are the
+   innermost. */
+void caml_unwind_exposures(struct stack_info* stack,
+                           struct stack_exposure* exposed,
+                           struct stack_use* uses);
+
+/* Whether [v] is a local block of another fiber which this fiber, or one of
+   its ancestors, is using. */
+int caml_is_exposed_to_fiber(value v);
+
+/* Mark as dirty the exposure of [v] which this fiber is using, if any. */
+void caml_dirty_exposure(value v);
+
+/* Scan the blocks of all dirty exposures, and make them clean. Called in
+   parallel by the domains in a minor GC. */
+void caml_scan_dirty_exposures(scanning_action f, void* fdata);
 
 /* Walk the parent chain of a running [stack] to find the nearest TLS. */
 struct stack_info* caml_tls_find_owner(struct stack_info* stack);

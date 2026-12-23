@@ -195,7 +195,8 @@ CAMLextern wchar_t* caml_stat_wcsconcat(int n, ...);
 #endif
 
 /* Whether a value is allocated on the local stack of the current fiber or
-   one of its ancestors. */
+   one of its ancestors, or of a fiber which has shared it with one of those
+   (see fiber.h). */
 CAMLextern int caml_is_stack(value);
 
 

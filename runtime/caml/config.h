@@ -196,15 +196,15 @@ typedef uint64_t uintnat;
    (must match sizeof(struct stack_info) from fiber.h) */
 #ifdef STACK_GUARD_PAGES
 #ifdef ARCH_SIXTYFOUR
-#define Stack_ctx_words (26 + 1)
+#define Stack_ctx_words (26 + 1 + 2)
 #else
-#define Stack_ctx_words (26 + 2)
+#define Stack_ctx_words (26 + 2 + 2)
 #endif
 #else
 #ifdef ARCH_SIXTYFOUR
-#define Stack_ctx_words (24 + 1)
+#define Stack_ctx_words (24 + 1 + 2)
 #else
-#define Stack_ctx_words (24 + 2)
+#define Stack_ctx_words (24 + 2 + 2)
 #endif
 #endif
 

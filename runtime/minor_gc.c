@@ -705,6 +705,10 @@ caml_empty_minor_heap_promote(caml_domain_state* domain,
     }
   }
 
+  /* Local blocks which other fibers have mutated, on stacks which this GC may
+     not otherwise scan. */
+  caml_scan_dirty_exposures(&oldify_one, &st);
+
   #ifdef DEBUG
     caml_global_barrier(participating_count);
     /* At this point all domains should have gone through all remembered set

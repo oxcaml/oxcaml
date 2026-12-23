@@ -124,6 +124,22 @@
       (param (ref eq)) (result (ref eq))
       (ref.i31 (i32.const 0)))
 
+   (func (export "caml_stack_ptr_expose")
+      (param $x (ref eq)) (result (ref eq))
+      (local.get $x))
+
+   (func (export "caml_stack_ptr_unexpose")
+      (param (ref eq)) (result (ref eq))
+      (ref.i31 (i32.const 0)))
+
+   (func (export "caml_stack_ptr_use")
+      (param $x (ref eq)) (result (ref eq))
+      (local.get $x))
+
+   (func (export "caml_stack_ptr_unuse")
+      (param (ref eq)) (result (ref eq))
+      (ref.i31 (i32.const 0)))
+
    (func (export "caml_succ_scannable_prefix_len")
       (param (ref eq)) (result (ref eq))
       (ref.i31 (i32.const 0)))
