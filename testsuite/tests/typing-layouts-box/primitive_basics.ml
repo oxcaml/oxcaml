@@ -61,9 +61,6 @@ val eq_i64 : int64_u -> int64_u -> bool = <fun>
 val eq_n : nativeint_u -> nativeint_u -> bool = <fun>
 |}]
 
-(* CR box: when we have [inherit] on boxed records, we can add this to the
-   invariants checked by the property-based tests. *)
-
 (* [int64_u] and [nativeint_u] are addressable, so they are boxed like a record
    with a single field. *)
 

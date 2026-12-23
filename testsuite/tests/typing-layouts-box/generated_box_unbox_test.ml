@@ -30,6 +30,10 @@ external unbox : ('a : any). ('a box[@local_opt]) -> ('a[@local_opt])
 
 external globalize : 'a @ local -> 'a = "%obj_dup"
 
+(* A boxed record whose only field is [inherit] is like a nominal version of
+   [box], without the type equalities. *)
+type ('a : any) inh = { inherit a : 'a }
+
 (* The only seed. The generator also chooses the types with it. *)
 let () = Random.init 0xb0c5
 
@@ -41,7 +45,12 @@ let check name what ok = if not ok then failwith (name ^ ": failed " ^ what)
 external hide : ('a[@local_opt]) -> ('a[@local_opt]) = "%opaque"
 
 (* The number of random inputs that each test runs on *)
-let num_draws = 10
+let num_draws = 100
+
+(* Moves the values allocated so far to the major heap, which checks that
+   the GC can scan them. Compacting also moves them within the major heap, but
+   is much slower, so we only do it on the first draw of each test. *)
+let collect draw = if draw = 0 then Gc.compact () else Gc.minor ()
 
 (* Whether two values are the same immediate, or blocks with the same header.
    Polymorphic comparison cannot be used for this, as it raises on mixed
@@ -54,24 +63,42 @@ let same_shape (a : Obj.t) (b : Obj.t) =
     && Obj.size a = Obj.size b
     && Obj.Uniform_or_mixed.(repr (of_block a) = repr (of_block b))
 
-(* Checks that boxing and unboxing are inverses, and that boxing/unboxing is
-   the same as constructing the boxed/unboxed version directly. *)
+(* Checks that [{ a = u } : u inh] is laid out like [box u]: they have the same
+   shape, and reading either one as the other gives back [u]. *)
+let check_inherit name ~boxed ~inherit_u ~inherit_is_u ~unbox_is_u i =
+  let r = inherit_u i in
+  check name "{ a = u } has the shape of box u"
+    (same_shape (Obj.repr r) (Obj.repr boxed));
+  check name "{ a = u }.a = u" (inherit_is_u (hide r) i);
+  (* magic, since we don't have type equalities for [inh] *)
+  check name "(box u).a = u" (inherit_is_u (Obj.magic (hide boxed)) i);
+  check name "unbox { a = u } = u" (unbox_is_u (Obj.magic (hide r)) i)
+
+(* Checks that boxing and unboxing are inverses, that boxing/unboxing is
+   the same as constructing the boxed/unboxed version directly, and that
+   [inh] is laid out like [box]. *)
 let test_pair name ~mk_b ~(eq_b : 'b @ local -> 'b @ local -> bool) ~box_u
     ~(box_u_local : int -> 'b @ local)
-    ~(unbox_is_u : 'b @ local -> int -> bool) ~rebox =
-  for _ = 1 to num_draws do
+    ~(unbox_is_u : 'b @ local -> int -> bool) ~rebox ~inherit_u ~inherit_is_u
+    =
+  for draw = 0 to num_draws - 1 do
     let i = Random.bits () in
     let b = mk_b i in
     let boxed = hide (box_u i) in
-    Gc.compact ();
+    collect draw;
     check name "box u = b" (eq_b boxed b);
     check name "box u has the shape of b"
       (same_shape (Obj.repr boxed) (Obj.repr b));
     check name "unbox b = u" (unbox_is_u (hide b) i);
     check name "unbox (box u) = u" (unbox_is_u boxed i);
-    (* CR box: once we have boxed [inherit] records, confirm that [box b] has
-       the same representation as the record whose field is [b]. *)
+    check_inherit name ~boxed ~inherit_u ~inherit_is_u ~unbox_is_u i;
+    check name "{ a = u } = b" (eq_b (Obj.magic (hide (inherit_u i))) b);
     check name "unbox (box b) = b" (eq_b (unbox (hide (box b))) b);
+    check_inherit (name ^ " box") ~boxed:(hide (box b))
+      ~inherit_u:(fun _ -> { a = b })
+      ~inherit_is_u:(fun r _ -> let { a } = r in eq_b a b && eq_b r.a b)
+      ~unbox_is_u:(fun r _ -> eq_b (unbox r) b)
+      i;
     check name "box (unbox b) = b" (eq_b (rebox (hide b)) b);
     let boxed @ local = hide (box_u_local i) in
     check name "local: box u = b" (eq_b boxed b);
@@ -80,15 +107,17 @@ let test_pair name ~mk_b ~(eq_b : 'b @ local -> 'b @ local -> bool) ~box_u
     check name "local: unbox (box b) = b" (eq_b (unbox boxed_b) b)
   done
 
-(* Test that boxing followed by unboxing is the identity. This is the most we
-   can test for a type that cannot be unboxed or constructed directly. *)
+(* Test that boxing followed by unboxing is the identity, and that [inh] is
+   laid out like [box]. This is the most we can test for a type that cannot
+   be unboxed or constructed directly. *)
 let test_abstract name ~box_u ~(box_u_local : int -> 'ub @ local)
-    ~(unbox_is_u : 'ub @ local -> int -> bool) =
-  for _ = 1 to num_draws do
+    ~(unbox_is_u : 'ub @ local -> int -> bool) ~inherit_u ~inherit_is_u =
+  for draw = 0 to num_draws - 1 do
     let i = Random.bits () in
     let boxed = hide (box_u i) in
-    Gc.compact ();
+    collect draw;
     check name "unbox (box u) = u" (unbox_is_u boxed i);
+    check_inherit name ~boxed ~inherit_u ~inherit_is_u ~unbox_is_u i;
     let boxed @ local = hide (box_u_local i) in
     check name "local: unbox (box u) = u" (unbox_is_u boxed i)
   done
@@ -158,6 +187,11 @@ let () =
     ~box_u:(fun i -> box (mk_float_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_float_u i))
     ~unbox_is_u:(fun b i -> eq_float_u (unbox b) (mk_float_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_float_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_float_u i in
+      eq_float_u a u && eq_float_u r.a u)
     ~rebox:(fun b -> box (unbox b : float#))
 
 let () =
@@ -165,6 +199,11 @@ let () =
     ~box_u:(fun i -> box (mk_int_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_int_u i))
     ~unbox_is_u:(fun b i -> eq_int_u (unbox b) (mk_int_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_int_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_int_u i in
+      eq_int_u a u && eq_int_u r.a u)
     ~rebox:(fun b -> box (unbox b : int#))
 
 let () =
@@ -172,6 +211,11 @@ let () =
     ~box_u:(fun i -> box (mk_int8_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_int8_u i))
     ~unbox_is_u:(fun b i -> eq_int8_u (unbox b) (mk_int8_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_int8_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_int8_u i in
+      eq_int8_u a u && eq_int8_u r.a u)
     ~rebox:(fun b -> box (unbox b : int8#))
 
 let () =
@@ -179,6 +223,11 @@ let () =
     ~box_u:(fun i -> box (mk_int16_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_int16_u i))
     ~unbox_is_u:(fun b i -> eq_int16_u (unbox b) (mk_int16_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_int16_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_int16_u i in
+      eq_int16_u a u && eq_int16_u r.a u)
     ~rebox:(fun b -> box (unbox b : int16#))
 
 let () =
@@ -186,6 +235,11 @@ let () =
     ~box_u:(fun i -> box (mk_bool_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_bool_u i))
     ~unbox_is_u:(fun b i -> eq_bool_u (unbox b) (mk_bool_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_bool_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_bool_u i in
+      eq_bool_u a u && eq_bool_u r.a u)
     ~rebox:(fun b -> box (unbox b : bool#))
 
 let () =
@@ -193,6 +247,11 @@ let () =
     ~box_u:(fun i -> box (mk_unit_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_unit_u i))
     ~unbox_is_u:(fun b i -> eq_unit_u (unbox b) (mk_unit_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_unit_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_unit_u i in
+      eq_unit_u a u && eq_unit_u r.a u)
     ~rebox:(fun b -> box (unbox b : unit#))
 
 let () =
@@ -200,18 +259,33 @@ let () =
     ~box_u:(fun i -> box (mk_int32_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_int32_u i))
     ~unbox_is_u:(fun b i -> eq_int32_u (unbox b) (mk_int32_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_int32_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_int32_u i in
+      eq_int32_u a u && eq_int32_u r.a u)
 
 let () =
   test_abstract "float32_u"
     ~box_u:(fun i -> box (mk_float32_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_float32_u i))
     ~unbox_is_u:(fun b i -> eq_float32_u (unbox b) (mk_float32_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_float32_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_float32_u i in
+      eq_float32_u a u && eq_float32_u r.a u)
 
 let () =
   test_abstract "int64_u"
     ~box_u:(fun i -> box (mk_int64_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_int64_u i))
     ~unbox_is_u:(fun b i -> eq_int64_u (unbox b) (mk_int64_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_int64_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_int64_u i in
+      eq_int64_u a u && eq_int64_u r.a u)
 
 let () =
   test_abstract "nativeint_u"
@@ -219,6 +293,11 @@ let () =
     ~box_u_local:(fun i -> exclave_ box (mk_nativeint_u i))
     ~unbox_is_u:(fun b i ->
       eq_nativeint_u (unbox b) (mk_nativeint_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_nativeint_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_nativeint_u i in
+      eq_nativeint_u a u && eq_nativeint_u r.a u)
 
 (* Boxed records with a single field *)
 
@@ -235,6 +314,11 @@ let () =
     ~box_u:(fun i -> box (mk_t0_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t0_u i))
     ~unbox_is_u:(fun b i -> eq_t0_u (unbox b) (mk_t0_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t0_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t0_u i in
+      eq_t0_u a u && eq_t0_u r.a u)
     ~rebox:(fun b -> box (unbox b : t0#))
 
 type t1 = { a1 : string }
@@ -250,6 +334,11 @@ let () =
     ~box_u:(fun i -> box (mk_t1_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t1_u i))
     ~unbox_is_u:(fun b i -> eq_t1_u (unbox b) (mk_t1_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t1_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t1_u i in
+      eq_t1_u a u && eq_t1_u r.a u)
     ~rebox:(fun b -> box (unbox b : t1#))
 
 type t2 = { mutable a2 : int option }
@@ -265,6 +354,11 @@ let () =
     ~box_u:(fun i -> box (mk_t2_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t2_u i))
     ~unbox_is_u:(fun b i -> eq_t2_u (unbox b) (mk_t2_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t2_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t2_u i in
+      eq_t2_u a u && eq_t2_u r.a u)
     ~rebox:(fun b -> box (unbox b : t2#))
 
 type t3 = { mutable a3 : float# }
@@ -280,6 +374,11 @@ let () =
     ~box_u:(fun i -> box (mk_t3_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t3_u i))
     ~unbox_is_u:(fun b i -> eq_t3_u (unbox b) (mk_t3_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t3_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t3_u i in
+      eq_t3_u a u && eq_t3_u r.a u)
     ~rebox:(fun b -> box (unbox b : t3#))
 
 type t4 = { a4 : int# }
@@ -295,6 +394,11 @@ let () =
     ~box_u:(fun i -> box (mk_t4_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t4_u i))
     ~unbox_is_u:(fun b i -> eq_t4_u (unbox b) (mk_t4_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t4_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t4_u i in
+      eq_t4_u a u && eq_t4_u r.a u)
     ~rebox:(fun b -> box (unbox b : t4#))
 
 type t5 = { a5 : int8# }
@@ -310,6 +414,11 @@ let () =
     ~box_u:(fun i -> box (mk_t5_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t5_u i))
     ~unbox_is_u:(fun b i -> eq_t5_u (unbox b) (mk_t5_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t5_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t5_u i in
+      eq_t5_u a u && eq_t5_u r.a u)
     ~rebox:(fun b -> box (unbox b : t5#))
 
 type t6 = { mutable a6 : int16# }
@@ -325,6 +434,11 @@ let () =
     ~box_u:(fun i -> box (mk_t6_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t6_u i))
     ~unbox_is_u:(fun b i -> eq_t6_u (unbox b) (mk_t6_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t6_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t6_u i in
+      eq_t6_u a u && eq_t6_u r.a u)
     ~rebox:(fun b -> box (unbox b : t6#))
 
 type t7 = { a7 : bool# }
@@ -340,6 +454,11 @@ let () =
     ~box_u:(fun i -> box (mk_t7_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t7_u i))
     ~unbox_is_u:(fun b i -> eq_t7_u (unbox b) (mk_t7_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t7_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t7_u i in
+      eq_t7_u a u && eq_t7_u r.a u)
     ~rebox:(fun b -> box (unbox b : t7#))
 
 type t8 = { a8 : unit# }
@@ -355,6 +474,11 @@ let () =
     ~box_u:(fun i -> box (mk_t8_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t8_u i))
     ~unbox_is_u:(fun b i -> eq_t8_u (unbox b) (mk_t8_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t8_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t8_u i in
+      eq_t8_u a u && eq_t8_u r.a u)
     ~rebox:(fun b -> box (unbox b : t8#))
 
 type t9 = { a9 : int32_u }
@@ -370,6 +494,11 @@ let () =
     ~box_u:(fun i -> box (mk_t9_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t9_u i))
     ~unbox_is_u:(fun b i -> eq_t9_u (unbox b) (mk_t9_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t9_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t9_u i in
+      eq_t9_u a u && eq_t9_u r.a u)
     ~rebox:(fun b -> box (unbox b : t9#))
 
 type t10 = { a10 : float32_u }
@@ -385,6 +514,11 @@ let () =
     ~box_u:(fun i -> box (mk_t10_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t10_u i))
     ~unbox_is_u:(fun b i -> eq_t10_u (unbox b) (mk_t10_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t10_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t10_u i in
+      eq_t10_u a u && eq_t10_u r.a u)
     ~rebox:(fun b -> box (unbox b : t10#))
 
 type t11 = { mutable a11 : int64_u }
@@ -400,6 +534,11 @@ let () =
     ~box_u:(fun i -> box (mk_t11_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t11_u i))
     ~unbox_is_u:(fun b i -> eq_t11_u (unbox b) (mk_t11_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t11_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t11_u i in
+      eq_t11_u a u && eq_t11_u r.a u)
     ~rebox:(fun b -> box (unbox b : t11#))
 
 type t12 = { a12 : nativeint_u }
@@ -415,6 +554,11 @@ let () =
     ~box_u:(fun i -> box (mk_t12_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t12_u i))
     ~unbox_is_u:(fun b i -> eq_t12_u (unbox b) (mk_t12_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t12_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t12_u i in
+      eq_t12_u a u && eq_t12_u r.a u)
     ~rebox:(fun b -> box (unbox b : t12#))
 
 (* Random products *)
@@ -429,6 +573,11 @@ let () =
     ~box_u:(fun i -> box (mk_u13 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u13 i))
     ~unbox_is_u:(fun b i -> eq_u13 (unbox b) (mk_u13 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u13 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u13 i in
+      eq_u13 a u && eq_u13 r.a u)
 
 type t14 = { a14 : u13 }
 let mk_t14 i : t14 = { a14 = mk_u13 i }
@@ -443,6 +592,11 @@ let () =
     ~box_u:(fun i -> box (mk_t14_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t14_u i))
     ~unbox_is_u:(fun b i -> eq_t14_u (unbox b) (mk_t14_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t14_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t14_u i in
+      eq_t14_u a u && eq_t14_u r.a u)
     ~rebox:(fun b -> box (unbox b : t14#))
 
 type t15 = { a15 : string; b15 : unit# }
@@ -458,6 +612,11 @@ let () =
     ~box_u:(fun i -> box (mk_t15_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t15_u i))
     ~unbox_is_u:(fun b i -> eq_t15_u (unbox b) (mk_t15_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t15_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t15_u i in
+      eq_t15_u a u && eq_t15_u r.a u)
     ~rebox:(fun b -> box (unbox b : t15#))
 
 type t16 = { mutable a16 : unit#; b16 : int8# }
@@ -473,6 +632,11 @@ let () =
     ~box_u:(fun i -> box (mk_t16_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t16_u i))
     ~unbox_is_u:(fun b i -> eq_t16_u (unbox b) (mk_t16_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t16_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t16_u i in
+      eq_t16_u a u && eq_t16_u r.a u)
     ~rebox:(fun b -> box (unbox b : t16#))
 
 type t17 = { a17 : int8# }
@@ -488,6 +652,11 @@ let () =
     ~box_u:(fun i -> box (mk_t17_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t17_u i))
     ~unbox_is_u:(fun b i -> eq_t17_u (unbox b) (mk_t17_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t17_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t17_u i in
+      eq_t17_u a u && eq_t17_u r.a u)
     ~rebox:(fun b -> box (unbox b : t17#))
 
 type u18 = #{ a18 : int8#; b18 : int }
@@ -500,6 +669,11 @@ let () =
     ~box_u:(fun i -> box (mk_u18 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u18 i))
     ~unbox_is_u:(fun b i -> eq_u18 (unbox b) (mk_u18 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u18 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u18 i in
+      eq_u18 a u && eq_u18 r.a u)
 
 type p19_u = #(int8# * int64_u)
 let mk_p19_u i : p19_u = #(mk_int8_u i, mk_int64_u (i + 1))
@@ -519,6 +693,11 @@ let () =
     ~box_u:(fun i -> box (mk_p19_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p19_u i))
     ~unbox_is_u:(fun b i -> eq_p19_u (unbox b) (mk_p19_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p19_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p19_u i in
+      eq_p19_u a u && eq_p19_u r.a u)
     ~rebox:(fun b -> box (unbox b : p19_u))
 
 type t20 = { a20 : int16#; b20 : int#; c20 : int8# }
@@ -536,6 +715,11 @@ let () =
     ~box_u:(fun i -> box (mk_t20_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t20_u i))
     ~unbox_is_u:(fun b i -> eq_t20_u (unbox b) (mk_t20_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t20_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t20_u i in
+      eq_t20_u a u && eq_t20_u r.a u)
     ~rebox:(fun b -> box (unbox b : t20#))
 
 type t21 = { mutable a21 : u18; b21 : int; c21 : p19_u; mutable d21 : t20# }
@@ -565,6 +749,11 @@ let () =
     ~box_u:(fun i -> box (mk_t21_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t21_u i))
     ~unbox_is_u:(fun b i -> eq_t21_u (unbox b) (mk_t21_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t21_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t21_u i in
+      eq_t21_u a u && eq_t21_u r.a u)
     ~rebox:(fun b -> box (unbox b : t21#))
 
 type u22 = #{ a22 : t21#; b22 : bool# }
@@ -577,6 +766,11 @@ let () =
     ~box_u:(fun i -> box (mk_u22 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u22 i))
     ~unbox_is_u:(fun b i -> eq_u22 (unbox b) (mk_u22 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u22 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u22 i in
+      eq_u22 a u && eq_u22 r.a u)
 
 type t23 = { a23 : float# }
 let mk_t23 i : t23 = { a23 = mk_float_u i }
@@ -591,6 +785,11 @@ let () =
     ~box_u:(fun i -> box (mk_t23_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t23_u i))
     ~unbox_is_u:(fun b i -> eq_t23_u (unbox b) (mk_t23_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t23_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t23_u i in
+      eq_t23_u a u && eq_t23_u r.a u)
     ~rebox:(fun b -> box (unbox b : t23#))
 
 type p24_u = #(int * int16#)
@@ -611,6 +810,11 @@ let () =
     ~box_u:(fun i -> box (mk_p24_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p24_u i))
     ~unbox_is_u:(fun b i -> eq_p24_u (unbox b) (mk_p24_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p24_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p24_u i in
+      eq_p24_u a u && eq_p24_u r.a u)
     ~rebox:(fun b -> box (unbox b : p24_u))
 
 type u25 = #{ a25 : p24_u }
@@ -623,6 +827,11 @@ let () =
     ~box_u:(fun i -> box (mk_u25 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u25 i))
     ~unbox_is_u:(fun b i -> eq_u25 (unbox b) (mk_u25 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u25 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u25 i in
+      eq_u25 a u && eq_u25 r.a u)
 
 type u26 = #{ inherit a26 : u25 }
 let mk_u26 i : u26 = #{ a26 = mk_u25 i }
@@ -634,6 +843,11 @@ let () =
     ~box_u:(fun i -> box (mk_u26 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u26 i))
     ~unbox_is_u:(fun b i -> eq_u26 (unbox b) (mk_u26 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u26 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u26 i in
+      eq_u26 a u && eq_u26 r.a u)
 
 type p27_u = #(int32_u * float * int)
 let mk_p27_u i : p27_u = #(mk_int32_u i, mk_float (i + 1), mk_int (i + 2))
@@ -653,6 +867,11 @@ let () =
     ~box_u:(fun i -> box (mk_p27_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p27_u i))
     ~unbox_is_u:(fun b i -> eq_p27_u (unbox b) (mk_p27_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p27_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p27_u i in
+      eq_p27_u a u && eq_p27_u r.a u)
     ~rebox:(fun b -> box (unbox b : p27_u))
 
 type u28 = #{ inherit a28 : p27_u }
@@ -665,6 +884,11 @@ let () =
     ~box_u:(fun i -> box (mk_u28 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u28 i))
     ~unbox_is_u:(fun b i -> eq_u28 (unbox b) (mk_u28 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u28 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u28 i in
+      eq_u28 a u && eq_u28 r.a u)
 
 type p29_u = #(u28 * string)
 let mk_p29_u i : p29_u = #(mk_u28 i, mk_string (i + 3))
@@ -684,6 +908,11 @@ let () =
     ~box_u:(fun i -> box (mk_p29_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p29_u i))
     ~unbox_is_u:(fun b i -> eq_p29_u (unbox b) (mk_p29_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p29_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p29_u i in
+      eq_p29_u a u && eq_p29_u r.a u)
     ~rebox:(fun b -> box (unbox b : p29_u))
 
 type u30 = #{ inherit a30 : int option }
@@ -696,6 +925,11 @@ let () =
     ~box_u:(fun i -> box (mk_u30 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u30 i))
     ~unbox_is_u:(fun b i -> eq_u30 (unbox b) (mk_u30 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u30 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u30 i in
+      eq_u30 a u && eq_u30 r.a u)
 
 type u31 = #{ a31 : float#; b31 : float#; c31 : u30 }
 let mk_u31 i : u31 =
@@ -708,6 +942,11 @@ let () =
     ~box_u:(fun i -> box (mk_u31 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u31 i))
     ~unbox_is_u:(fun b i -> eq_u31 (unbox b) (mk_u31 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u31 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u31 i in
+      eq_u31 a u && eq_u31 r.a u)
 
 type t32 = { mutable a32 : u31; b32 : int64_u }
 let mk_t32 i : t32 = { a32 = mk_u31 i; b32 = mk_int64_u (i + 3) }
@@ -722,6 +961,11 @@ let () =
     ~box_u:(fun i -> box (mk_t32_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t32_u i))
     ~unbox_is_u:(fun b i -> eq_t32_u (unbox b) (mk_t32_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t32_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t32_u i in
+      eq_t32_u a u && eq_t32_u r.a u)
     ~rebox:(fun b -> box (unbox b : t32#))
 
 type t33 = { a33 : string }
@@ -737,6 +981,11 @@ let () =
     ~box_u:(fun i -> box (mk_t33_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t33_u i))
     ~unbox_is_u:(fun b i -> eq_t33_u (unbox b) (mk_t33_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t33_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t33_u i in
+      eq_t33_u a u && eq_t33_u r.a u)
     ~rebox:(fun b -> box (unbox b : t33#))
 
 type t34 = { a34 : int option; b34 : float; c34 : int8# }
@@ -756,6 +1005,11 @@ let () =
     ~box_u:(fun i -> box (mk_t34_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t34_u i))
     ~unbox_is_u:(fun b i -> eq_t34_u (unbox b) (mk_t34_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t34_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t34_u i in
+      eq_t34_u a u && eq_t34_u r.a u)
     ~rebox:(fun b -> box (unbox b : t34#))
 
 type p35_u = #(unit# * float#)
@@ -776,6 +1030,11 @@ let () =
     ~box_u:(fun i -> box (mk_p35_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p35_u i))
     ~unbox_is_u:(fun b i -> eq_p35_u (unbox b) (mk_p35_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p35_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p35_u i in
+      eq_p35_u a u && eq_p35_u r.a u)
     ~rebox:(fun b -> box (unbox b : p35_u))
 
 type p36_u = #(int64_u * string * float32_u)
@@ -797,6 +1056,11 @@ let () =
     ~box_u:(fun i -> box (mk_p36_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p36_u i))
     ~unbox_is_u:(fun b i -> eq_p36_u (unbox b) (mk_p36_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p36_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p36_u i in
+      eq_p36_u a u && eq_p36_u r.a u)
     ~rebox:(fun b -> box (unbox b : p36_u))
 
 type p37_u = #(t34# * p35_u * p36_u)
@@ -817,6 +1081,11 @@ let () =
     ~box_u:(fun i -> box (mk_p37_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p37_u i))
     ~unbox_is_u:(fun b i -> eq_p37_u (unbox b) (mk_p37_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p37_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p37_u i in
+      eq_p37_u a u && eq_p37_u r.a u)
     ~rebox:(fun b -> box (unbox b : p37_u))
 
 type u38 = #{ a38 : int64_u; b38 : int64_u; c38 : int option }
@@ -832,6 +1101,11 @@ let () =
     ~box_u:(fun i -> box (mk_u38 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u38 i))
     ~unbox_is_u:(fun b i -> eq_u38 (unbox b) (mk_u38 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u38 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u38 i in
+      eq_u38 a u && eq_u38 r.a u)
 
 type t39 = { a39 : t33#; b39 : p37_u; mutable c39 : u38 }
 let mk_t39 i : t39 =
@@ -848,6 +1122,11 @@ let () =
     ~box_u:(fun i -> box (mk_t39_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t39_u i))
     ~unbox_is_u:(fun b i -> eq_t39_u (unbox b) (mk_t39_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t39_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t39_u i in
+      eq_t39_u a u && eq_t39_u r.a u)
     ~rebox:(fun b -> box (unbox b : t39#))
 
 type u40 = #{ a40 : int64_u; b40 : int# }
@@ -860,6 +1139,11 @@ let () =
     ~box_u:(fun i -> box (mk_u40 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u40 i))
     ~unbox_is_u:(fun b i -> eq_u40 (unbox b) (mk_u40 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u40 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u40 i in
+      eq_u40 a u && eq_u40 r.a u)
 
 type u41 = #{ inherit a41 : int32_u }
 let mk_u41 i : u41 = #{ a41 = mk_int32_u i }
@@ -871,6 +1155,11 @@ let () =
     ~box_u:(fun i -> box (mk_u41 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u41 i))
     ~unbox_is_u:(fun b i -> eq_u41 (unbox b) (mk_u41 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u41 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u41 i in
+      eq_u41 a u && eq_u41 r.a u)
 
 type p42_u = #(int * int# * string)
 let mk_p42_u i : p42_u = #(mk_int i, mk_int_u (i + 1), mk_string (i + 2))
@@ -890,6 +1179,11 @@ let () =
     ~box_u:(fun i -> box (mk_p42_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p42_u i))
     ~unbox_is_u:(fun b i -> eq_p42_u (unbox b) (mk_p42_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p42_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p42_u i in
+      eq_p42_u a u && eq_p42_u r.a u)
     ~rebox:(fun b -> box (unbox b : p42_u))
 
 type p43_u = #(string * u41 * p42_u)
@@ -910,6 +1204,11 @@ let () =
     ~box_u:(fun i -> box (mk_p43_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p43_u i))
     ~unbox_is_u:(fun b i -> eq_p43_u (unbox b) (mk_p43_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p43_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p43_u i in
+      eq_p43_u a u && eq_p43_u r.a u)
     ~rebox:(fun b -> box (unbox b : p43_u))
 
 type t44 = { a44 : string; b44 : int option; c44 : p43_u }
@@ -929,6 +1228,11 @@ let () =
     ~box_u:(fun i -> box (mk_t44_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t44_u i))
     ~unbox_is_u:(fun b i -> eq_t44_u (unbox b) (mk_t44_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t44_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t44_u i in
+      eq_t44_u a u && eq_t44_u r.a u)
     ~rebox:(fun b -> box (unbox b : t44#))
 
 type p45_u = #(unit# * int# * bool#)
@@ -949,6 +1253,11 @@ let () =
     ~box_u:(fun i -> box (mk_p45_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p45_u i))
     ~unbox_is_u:(fun b i -> eq_p45_u (unbox b) (mk_p45_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p45_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p45_u i in
+      eq_p45_u a u && eq_p45_u r.a u)
     ~rebox:(fun b -> box (unbox b : p45_u))
 
 type t46 = { a46 : int32_u; b46 : int#; c46 : int option }
@@ -968,6 +1277,11 @@ let () =
     ~box_u:(fun i -> box (mk_t46_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t46_u i))
     ~unbox_is_u:(fun b i -> eq_t46_u (unbox b) (mk_t46_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t46_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t46_u i in
+      eq_t46_u a u && eq_t46_u r.a u)
     ~rebox:(fun b -> box (unbox b : t46#))
 
 type p47_u = #(int16# * int * int32_u)
@@ -988,6 +1302,11 @@ let () =
     ~box_u:(fun i -> box (mk_p47_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p47_u i))
     ~unbox_is_u:(fun b i -> eq_p47_u (unbox b) (mk_p47_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p47_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p47_u i in
+      eq_p47_u a u && eq_p47_u r.a u)
     ~rebox:(fun b -> box (unbox b : p47_u))
 
 type t48 = { a48 : int64_u }
@@ -1003,6 +1322,11 @@ let () =
     ~box_u:(fun i -> box (mk_t48_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t48_u i))
     ~unbox_is_u:(fun b i -> eq_t48_u (unbox b) (mk_t48_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t48_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t48_u i in
+      eq_t48_u a u && eq_t48_u r.a u)
     ~rebox:(fun b -> box (unbox b : t48#))
 
 type p49_u = #(p47_u * t48#)
@@ -1023,6 +1347,11 @@ let () =
     ~box_u:(fun i -> box (mk_p49_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p49_u i))
     ~unbox_is_u:(fun b i -> eq_p49_u (unbox b) (mk_p49_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p49_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p49_u i in
+      eq_p49_u a u && eq_p49_u r.a u)
     ~rebox:(fun b -> box (unbox b : p49_u))
 
 type u50 = #{ inherit a50 : p49_u }
@@ -1035,6 +1364,11 @@ let () =
     ~box_u:(fun i -> box (mk_u50 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u50 i))
     ~unbox_is_u:(fun b i -> eq_u50 (unbox b) (mk_u50 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u50 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u50 i in
+      eq_u50 a u && eq_u50 r.a u)
 
 type u51 = #{ a51 : nativeint_u; b51 : int option; c51 : float32_u }
 let mk_u51 i : u51 =
@@ -1051,6 +1385,11 @@ let () =
     ~box_u:(fun i -> box (mk_u51 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u51 i))
     ~unbox_is_u:(fun b i -> eq_u51 (unbox b) (mk_u51 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u51 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u51 i in
+      eq_u51 a u && eq_u51 r.a u)
 
 type t52 = { a52 : nativeint_u; mutable b52 : bool#; mutable c52 : int16# }
 let mk_t52 i : t52 =
@@ -1069,6 +1408,11 @@ let () =
     ~box_u:(fun i -> box (mk_t52_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t52_u i))
     ~unbox_is_u:(fun b i -> eq_t52_u (unbox b) (mk_t52_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t52_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t52_u i in
+      eq_t52_u a u && eq_t52_u r.a u)
     ~rebox:(fun b -> box (unbox b : t52#))
 
 type p53_u = #(u51 * t52#)
@@ -1089,6 +1433,11 @@ let () =
     ~box_u:(fun i -> box (mk_p53_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p53_u i))
     ~unbox_is_u:(fun b i -> eq_p53_u (unbox b) (mk_p53_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p53_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p53_u i in
+      eq_p53_u a u && eq_p53_u r.a u)
     ~rebox:(fun b -> box (unbox b : p53_u))
 
 type u54 = #{ inherit a54 : int option }
@@ -1101,6 +1450,11 @@ let () =
     ~box_u:(fun i -> box (mk_u54 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u54 i))
     ~unbox_is_u:(fun b i -> eq_u54 (unbox b) (mk_u54 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u54 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u54 i in
+      eq_u54 a u && eq_u54 r.a u)
 
 type p55_u = #(int# * int * int64_u)
 let mk_p55_u i : p55_u = #(mk_int_u i, mk_int (i + 1), mk_int64_u (i + 2))
@@ -1120,6 +1474,11 @@ let () =
     ~box_u:(fun i -> box (mk_p55_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p55_u i))
     ~unbox_is_u:(fun b i -> eq_p55_u (unbox b) (mk_p55_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p55_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p55_u i in
+      eq_p55_u a u && eq_p55_u r.a u)
     ~rebox:(fun b -> box (unbox b : p55_u))
 
 type u56 = #{ inherit a56 : p55_u }
@@ -1132,6 +1491,11 @@ let () =
     ~box_u:(fun i -> box (mk_u56 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u56 i))
     ~unbox_is_u:(fun b i -> eq_u56 (unbox b) (mk_u56 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u56 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u56 i in
+      eq_u56 a u && eq_u56 r.a u)
 
 type t57 = { a57 : p53_u; b57 : float32_u; c57 : u54; d57 : u56 }
 let mk_t57 i : t57 =
@@ -1160,6 +1524,11 @@ let () =
     ~box_u:(fun i -> box (mk_t57_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t57_u i))
     ~unbox_is_u:(fun b i -> eq_t57_u (unbox b) (mk_t57_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t57_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t57_u i in
+      eq_t57_u a u && eq_t57_u r.a u)
     ~rebox:(fun b -> box (unbox b : t57#))
 
 type u58 = #{ inherit a58 : bool# }
@@ -1172,6 +1541,11 @@ let () =
     ~box_u:(fun i -> box (mk_u58 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u58 i))
     ~unbox_is_u:(fun b i -> eq_u58 (unbox b) (mk_u58 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u58 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u58 i in
+      eq_u58 a u && eq_u58 r.a u)
 
 type u59 = #{ inherit a59 : u58 }
 let mk_u59 i : u59 = #{ a59 = mk_u58 i }
@@ -1183,6 +1557,11 @@ let () =
     ~box_u:(fun i -> box (mk_u59 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u59 i))
     ~unbox_is_u:(fun b i -> eq_u59 (unbox b) (mk_u59 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u59 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u59 i in
+      eq_u59 a u && eq_u59 r.a u)
 
 type t60 = { mutable a60 : int64_u }
 let mk_t60 i : t60 = { a60 = mk_int64_u i }
@@ -1197,6 +1576,11 @@ let () =
     ~box_u:(fun i -> box (mk_t60_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t60_u i))
     ~unbox_is_u:(fun b i -> eq_t60_u (unbox b) (mk_t60_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t60_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t60_u i in
+      eq_t60_u a u && eq_t60_u r.a u)
     ~rebox:(fun b -> box (unbox b : t60#))
 
 type u61 = #{ a61 : t60#; b61 : int64_u }
@@ -1209,6 +1593,11 @@ let () =
     ~box_u:(fun i -> box (mk_u61 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u61 i))
     ~unbox_is_u:(fun b i -> eq_u61 (unbox b) (mk_u61 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u61 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u61 i in
+      eq_u61 a u && eq_u61 r.a u)
 
 type t62 = { a62 : u59; b62 : nativeint_u; mutable c62 : u61 }
 let mk_t62 i : t62 =
@@ -1225,6 +1614,11 @@ let () =
     ~box_u:(fun i -> box (mk_t62_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t62_u i))
     ~unbox_is_u:(fun b i -> eq_t62_u (unbox b) (mk_t62_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t62_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t62_u i in
+      eq_t62_u a u && eq_t62_u r.a u)
     ~rebox:(fun b -> box (unbox b : t62#))
 
 type p63_u = #(int * int32_u * int#)
@@ -1245,6 +1639,11 @@ let () =
     ~box_u:(fun i -> box (mk_p63_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p63_u i))
     ~unbox_is_u:(fun b i -> eq_p63_u (unbox b) (mk_p63_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p63_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p63_u i in
+      eq_p63_u a u && eq_p63_u r.a u)
     ~rebox:(fun b -> box (unbox b : p63_u))
 
 type p64_u = #(p63_u * unit#)
@@ -1265,6 +1664,11 @@ let () =
     ~box_u:(fun i -> box (mk_p64_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p64_u i))
     ~unbox_is_u:(fun b i -> eq_p64_u (unbox b) (mk_p64_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p64_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p64_u i in
+      eq_p64_u a u && eq_p64_u r.a u)
     ~rebox:(fun b -> box (unbox b : p64_u))
 
 type u65 = #{ a65 : float; b65 : int32_u }
@@ -1277,6 +1681,11 @@ let () =
     ~box_u:(fun i -> box (mk_u65 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u65 i))
     ~unbox_is_u:(fun b i -> eq_u65 (unbox b) (mk_u65 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u65 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u65 i in
+      eq_u65 a u && eq_u65 r.a u)
 
 type t66 = { a66 : unit#; b66 : float#; mutable c66 : string }
 let mk_t66 i : t66 =
@@ -1293,6 +1702,11 @@ let () =
     ~box_u:(fun i -> box (mk_t66_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t66_u i))
     ~unbox_is_u:(fun b i -> eq_t66_u (unbox b) (mk_t66_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t66_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t66_u i in
+      eq_t66_u a u && eq_t66_u r.a u)
     ~rebox:(fun b -> box (unbox b : t66#))
 
 type u67 = #{ a67 : int#; b67 : float32_u; c67 : nativeint_u }
@@ -1310,6 +1724,11 @@ let () =
     ~box_u:(fun i -> box (mk_u67 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u67 i))
     ~unbox_is_u:(fun b i -> eq_u67 (unbox b) (mk_u67 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u67 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u67 i in
+      eq_u67 a u && eq_u67 r.a u)
 
 type p68_u = #(int option * int * int#)
 let mk_p68_u i : p68_u = #(mk_int_option i, mk_int (i + 1), mk_int_u (i + 2))
@@ -1329,6 +1748,11 @@ let () =
     ~box_u:(fun i -> box (mk_p68_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p68_u i))
     ~unbox_is_u:(fun b i -> eq_p68_u (unbox b) (mk_p68_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p68_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p68_u i in
+      eq_p68_u a u && eq_p68_u r.a u)
     ~rebox:(fun b -> box (unbox b : p68_u))
 
 type u69 = #{ a69 : t66#; b69 : u67; c69 : p68_u }
@@ -1342,6 +1766,11 @@ let () =
     ~box_u:(fun i -> box (mk_u69 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u69 i))
     ~unbox_is_u:(fun b i -> eq_u69 (unbox b) (mk_u69 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u69 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u69 i in
+      eq_u69 a u && eq_u69 r.a u)
 
 type u70 = #{ a70 : int#; b70 : int#; c70 : nativeint_u }
 let mk_u70 i : u70 =
@@ -1356,6 +1785,11 @@ let () =
     ~box_u:(fun i -> box (mk_u70 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u70 i))
     ~unbox_is_u:(fun b i -> eq_u70 (unbox b) (mk_u70 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u70 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u70 i in
+      eq_u70 a u && eq_u70 r.a u)
 
 type t71 = { a71 : u69; b71 : bool#; mutable c71 : u70 }
 let mk_t71 i : t71 =
@@ -1372,6 +1806,11 @@ let () =
     ~box_u:(fun i -> box (mk_t71_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t71_u i))
     ~unbox_is_u:(fun b i -> eq_t71_u (unbox b) (mk_t71_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t71_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t71_u i in
+      eq_t71_u a u && eq_t71_u r.a u)
     ~rebox:(fun b -> box (unbox b : t71#))
 
 type t72 = { mutable a72 : int32_u }
@@ -1387,6 +1826,11 @@ let () =
     ~box_u:(fun i -> box (mk_t72_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t72_u i))
     ~unbox_is_u:(fun b i -> eq_t72_u (unbox b) (mk_t72_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t72_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t72_u i in
+      eq_t72_u a u && eq_t72_u r.a u)
     ~rebox:(fun b -> box (unbox b : t72#))
 
 type p73_u = #(bool# * t72# * float)
@@ -1407,6 +1851,11 @@ let () =
     ~box_u:(fun i -> box (mk_p73_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p73_u i))
     ~unbox_is_u:(fun b i -> eq_p73_u (unbox b) (mk_p73_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p73_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p73_u i in
+      eq_p73_u a u && eq_p73_u r.a u)
     ~rebox:(fun b -> box (unbox b : p73_u))
 
 type p74_u = #(int8# * nativeint_u * int option)
@@ -1429,6 +1878,11 @@ let () =
     ~box_u:(fun i -> box (mk_p74_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p74_u i))
     ~unbox_is_u:(fun b i -> eq_p74_u (unbox b) (mk_p74_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p74_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p74_u i in
+      eq_p74_u a u && eq_p74_u r.a u)
     ~rebox:(fun b -> box (unbox b : p74_u))
 
 type u75 = #{ inherit a75 : float }
@@ -1441,6 +1895,11 @@ let () =
     ~box_u:(fun i -> box (mk_u75 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u75 i))
     ~unbox_is_u:(fun b i -> eq_u75 (unbox b) (mk_u75 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u75 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u75 i in
+      eq_u75 a u && eq_u75 r.a u)
 
 type t76 = { mutable a76 : p74_u; b76 : bool#; c76 : u75 }
 let mk_t76 i : t76 =
@@ -1457,6 +1916,11 @@ let () =
     ~box_u:(fun i -> box (mk_t76_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t76_u i))
     ~unbox_is_u:(fun b i -> eq_t76_u (unbox b) (mk_t76_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t76_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t76_u i in
+      eq_t76_u a u && eq_t76_u r.a u)
     ~rebox:(fun b -> box (unbox b : t76#))
 
 type p77_u = #(p73_u * t76#)
@@ -1477,6 +1941,11 @@ let () =
     ~box_u:(fun i -> box (mk_p77_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p77_u i))
     ~unbox_is_u:(fun b i -> eq_p77_u (unbox b) (mk_p77_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p77_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p77_u i in
+      eq_p77_u a u && eq_p77_u r.a u)
     ~rebox:(fun b -> box (unbox b : p77_u))
 
 type u78 = #{ a78 : int8# }
@@ -1489,6 +1958,11 @@ let () =
     ~box_u:(fun i -> box (mk_u78 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u78 i))
     ~unbox_is_u:(fun b i -> eq_u78 (unbox b) (mk_u78 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u78 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u78 i in
+      eq_u78 a u && eq_u78 r.a u)
 
 type t79 = { mutable a79 : float; mutable b79 : unit# }
 let mk_t79 i : t79 = { a79 = mk_float i; b79 = mk_unit_u (i + 1) }
@@ -1503,6 +1977,11 @@ let () =
     ~box_u:(fun i -> box (mk_t79_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t79_u i))
     ~unbox_is_u:(fun b i -> eq_t79_u (unbox b) (mk_t79_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t79_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t79_u i in
+      eq_t79_u a u && eq_t79_u r.a u)
     ~rebox:(fun b -> box (unbox b : t79#))
 
 type u80 = #{ a80 : float# }
@@ -1515,6 +1994,11 @@ let () =
     ~box_u:(fun i -> box (mk_u80 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u80 i))
     ~unbox_is_u:(fun b i -> eq_u80 (unbox b) (mk_u80 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u80 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u80 i in
+      eq_u80 a u && eq_u80 r.a u)
 
 type t81 = { a81 : u80 }
 let mk_t81 i : t81 = { a81 = mk_u80 i }
@@ -1529,6 +2013,11 @@ let () =
     ~box_u:(fun i -> box (mk_t81_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t81_u i))
     ~unbox_is_u:(fun b i -> eq_t81_u (unbox b) (mk_t81_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t81_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t81_u i in
+      eq_t81_u a u && eq_t81_u r.a u)
     ~rebox:(fun b -> box (unbox b : t81#))
 
 type t82 = { mutable a82 : int#; b82 : t81# }
@@ -1544,6 +2033,11 @@ let () =
     ~box_u:(fun i -> box (mk_t82_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t82_u i))
     ~unbox_is_u:(fun b i -> eq_t82_u (unbox b) (mk_t82_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t82_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t82_u i in
+      eq_t82_u a u && eq_t82_u r.a u)
     ~rebox:(fun b -> box (unbox b : t82#))
 
 type p83_u = #(bool# * float * int)
@@ -1564,6 +2058,11 @@ let () =
     ~box_u:(fun i -> box (mk_p83_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p83_u i))
     ~unbox_is_u:(fun b i -> eq_p83_u (unbox b) (mk_p83_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p83_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p83_u i in
+      eq_p83_u a u && eq_p83_u r.a u)
     ~rebox:(fun b -> box (unbox b : p83_u))
 
 type u84 = #{ inherit a84 : int option }
@@ -1576,6 +2075,11 @@ let () =
     ~box_u:(fun i -> box (mk_u84 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u84 i))
     ~unbox_is_u:(fun b i -> eq_u84 (unbox b) (mk_u84 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u84 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u84 i in
+      eq_u84 a u && eq_u84 r.a u)
 
 type u85 = #{ inherit a85 : int option }
 let mk_u85 i : u85 = #{ a85 = mk_int_option i }
@@ -1587,6 +2091,11 @@ let () =
     ~box_u:(fun i -> box (mk_u85 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u85 i))
     ~unbox_is_u:(fun b i -> eq_u85 (unbox b) (mk_u85 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u85 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u85 i in
+      eq_u85 a u && eq_u85 r.a u)
 
 type p86_u = #(unit# * u84 * u85)
 let mk_p86_u i : p86_u = #(mk_unit_u i, mk_u84 (i + 1), mk_u85 (i + 2))
@@ -1606,6 +2115,11 @@ let () =
     ~box_u:(fun i -> box (mk_p86_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p86_u i))
     ~unbox_is_u:(fun b i -> eq_p86_u (unbox b) (mk_p86_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p86_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p86_u i in
+      eq_p86_u a u && eq_p86_u r.a u)
     ~rebox:(fun b -> box (unbox b : p86_u))
 
 type u87 = #{ a87 : nativeint_u; b87 : int#; c87 : bool# }
@@ -1621,6 +2135,11 @@ let () =
     ~box_u:(fun i -> box (mk_u87 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u87 i))
     ~unbox_is_u:(fun b i -> eq_u87 (unbox b) (mk_u87 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u87 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u87 i in
+      eq_u87 a u && eq_u87 r.a u)
 
 type p88_u = #(int32_u * int)
 let mk_p88_u i : p88_u = #(mk_int32_u i, mk_int (i + 1))
@@ -1640,6 +2159,11 @@ let () =
     ~box_u:(fun i -> box (mk_p88_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p88_u i))
     ~unbox_is_u:(fun b i -> eq_p88_u (unbox b) (mk_p88_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p88_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p88_u i in
+      eq_p88_u a u && eq_p88_u r.a u)
     ~rebox:(fun b -> box (unbox b : p88_u))
 
 type p89_u = #(u87 * int option * p88_u)
@@ -1660,6 +2184,11 @@ let () =
     ~box_u:(fun i -> box (mk_p89_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p89_u i))
     ~unbox_is_u:(fun b i -> eq_p89_u (unbox b) (mk_p89_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p89_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p89_u i in
+      eq_p89_u a u && eq_p89_u r.a u)
     ~rebox:(fun b -> box (unbox b : p89_u))
 
 type u90 = #{ a90 : int option; b90 : int# }
@@ -1672,6 +2201,11 @@ let () =
     ~box_u:(fun i -> box (mk_u90 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u90 i))
     ~unbox_is_u:(fun b i -> eq_u90 (unbox b) (mk_u90 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u90 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u90 i in
+      eq_u90 a u && eq_u90 r.a u)
 
 type u91 = #{ a91 : u90; b91 : int64_u; c91 : int16# }
 let mk_u91 i : u91 =
@@ -1684,6 +2218,11 @@ let () =
     ~box_u:(fun i -> box (mk_u91 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u91 i))
     ~unbox_is_u:(fun b i -> eq_u91 (unbox b) (mk_u91 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u91 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u91 i in
+      eq_u91 a u && eq_u91 r.a u)
 
 type t92 = { a92 : p86_u; b92 : p89_u; c92 : bool#; mutable d92 : u91 }
 let mk_t92 i : t92 =
@@ -1712,6 +2251,11 @@ let () =
     ~box_u:(fun i -> box (mk_t92_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t92_u i))
     ~unbox_is_u:(fun b i -> eq_t92_u (unbox b) (mk_t92_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t92_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t92_u i in
+      eq_t92_u a u && eq_t92_u r.a u)
     ~rebox:(fun b -> box (unbox b : t92#))
 
 type u93 = #{ a93 : int#; b93 : float# }
@@ -1724,6 +2268,11 @@ let () =
     ~box_u:(fun i -> box (mk_u93 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u93 i))
     ~unbox_is_u:(fun b i -> eq_u93 (unbox b) (mk_u93 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u93 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u93 i in
+      eq_u93 a u && eq_u93 r.a u)
 
 type u94 = #{ inherit a94 : string }
 let mk_u94 i : u94 = #{ a94 = mk_string i }
@@ -1735,6 +2284,11 @@ let () =
     ~box_u:(fun i -> box (mk_u94 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u94 i))
     ~unbox_is_u:(fun b i -> eq_u94 (unbox b) (mk_u94 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u94 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u94 i in
+      eq_u94 a u && eq_u94 r.a u)
 
 type p95_u = #(float32_u * int8#)
 let mk_p95_u i : p95_u = #(mk_float32_u i, mk_int8_u (i + 1))
@@ -1754,6 +2308,11 @@ let () =
     ~box_u:(fun i -> box (mk_p95_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p95_u i))
     ~unbox_is_u:(fun b i -> eq_p95_u (unbox b) (mk_p95_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p95_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p95_u i in
+      eq_p95_u a u && eq_p95_u r.a u)
     ~rebox:(fun b -> box (unbox b : p95_u))
 
 type p96_u = #(float32_u * float# * nativeint_u)
@@ -1776,6 +2335,11 @@ let () =
     ~box_u:(fun i -> box (mk_p96_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p96_u i))
     ~unbox_is_u:(fun b i -> eq_p96_u (unbox b) (mk_p96_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p96_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p96_u i in
+      eq_p96_u a u && eq_p96_u r.a u)
     ~rebox:(fun b -> box (unbox b : p96_u))
 
 type p97_u = #(u94 * p95_u * p96_u)
@@ -1796,6 +2360,11 @@ let () =
     ~box_u:(fun i -> box (mk_p97_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p97_u i))
     ~unbox_is_u:(fun b i -> eq_p97_u (unbox b) (mk_p97_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p97_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p97_u i in
+      eq_p97_u a u && eq_p97_u r.a u)
     ~rebox:(fun b -> box (unbox b : p97_u))
 
 type u98 = #{ a98 : int8#; b98 : int# }
@@ -1808,6 +2377,11 @@ let () =
     ~box_u:(fun i -> box (mk_u98 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u98 i))
     ~unbox_is_u:(fun b i -> eq_u98 (unbox b) (mk_u98 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u98 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u98 i in
+      eq_u98 a u && eq_u98 r.a u)
 
 type t99 = { a99 : int; mutable b99 : int16#; c99 : int option }
 let mk_t99 i : t99 =
@@ -1826,6 +2400,11 @@ let () =
     ~box_u:(fun i -> box (mk_t99_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t99_u i))
     ~unbox_is_u:(fun b i -> eq_t99_u (unbox b) (mk_t99_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t99_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t99_u i in
+      eq_t99_u a u && eq_t99_u r.a u)
     ~rebox:(fun b -> box (unbox b : t99#))
 
 type p100_u = #(u98 * float32_u * t99#)
@@ -1846,6 +2425,11 @@ let () =
     ~box_u:(fun i -> box (mk_p100_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p100_u i))
     ~unbox_is_u:(fun b i -> eq_p100_u (unbox b) (mk_p100_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p100_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p100_u i in
+      eq_p100_u a u && eq_p100_u r.a u)
     ~rebox:(fun b -> box (unbox b : p100_u))
 
 type t101 =
@@ -1879,6 +2463,11 @@ let () =
     ~box_u:(fun i -> box (mk_t101_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t101_u i))
     ~unbox_is_u:(fun b i -> eq_t101_u (unbox b) (mk_t101_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t101_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t101_u i in
+      eq_t101_u a u && eq_t101_u r.a u)
     ~rebox:(fun b -> box (unbox b : t101#))
 
 type t102 =
@@ -1909,6 +2498,11 @@ let () =
     ~box_u:(fun i -> box (mk_t102_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t102_u i))
     ~unbox_is_u:(fun b i -> eq_t102_u (unbox b) (mk_t102_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t102_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t102_u i in
+      eq_t102_u a u && eq_t102_u r.a u)
     ~rebox:(fun b -> box (unbox b : t102#))
 
 type u103 = #{ inherit a103 : t102# }
@@ -1921,6 +2515,11 @@ let () =
     ~box_u:(fun i -> box (mk_u103 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u103 i))
     ~unbox_is_u:(fun b i -> eq_u103 (unbox b) (mk_u103 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u103 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u103 i in
+      eq_u103 a u && eq_u103 r.a u)
 
 type p104_u = #(u103 * float * bool#)
 let mk_p104_u i : p104_u = #(mk_u103 i, mk_float (i + 4), mk_bool_u (i + 5))
@@ -1940,6 +2539,11 @@ let () =
     ~box_u:(fun i -> box (mk_p104_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p104_u i))
     ~unbox_is_u:(fun b i -> eq_p104_u (unbox b) (mk_p104_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p104_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p104_u i in
+      eq_p104_u a u && eq_p104_u r.a u)
     ~rebox:(fun b -> box (unbox b : p104_u))
 
 type p105_u = #(nativeint_u * float * nativeint_u)
@@ -1962,6 +2566,11 @@ let () =
     ~box_u:(fun i -> box (mk_p105_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p105_u i))
     ~unbox_is_u:(fun b i -> eq_p105_u (unbox b) (mk_p105_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p105_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p105_u i in
+      eq_p105_u a u && eq_p105_u r.a u)
     ~rebox:(fun b -> box (unbox b : p105_u))
 
 type u106 = #{ inherit a106 : p105_u }
@@ -1974,6 +2583,11 @@ let () =
     ~box_u:(fun i -> box (mk_u106 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u106 i))
     ~unbox_is_u:(fun b i -> eq_u106 (unbox b) (mk_u106 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u106 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u106 i in
+      eq_u106 a u && eq_u106 r.a u)
 
 type p107_u = #(u106 * int32_u)
 let mk_p107_u i : p107_u = #(mk_u106 i, mk_int32_u (i + 3))
@@ -1993,6 +2607,11 @@ let () =
     ~box_u:(fun i -> box (mk_p107_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p107_u i))
     ~unbox_is_u:(fun b i -> eq_p107_u (unbox b) (mk_p107_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p107_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p107_u i in
+      eq_p107_u a u && eq_p107_u r.a u)
     ~rebox:(fun b -> box (unbox b : p107_u))
 
 type u108 = #{ a108 : int32_u }
@@ -2005,6 +2624,11 @@ let () =
     ~box_u:(fun i -> box (mk_u108 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u108 i))
     ~unbox_is_u:(fun b i -> eq_u108 (unbox b) (mk_u108 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u108 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u108 i in
+      eq_u108 a u && eq_u108 r.a u)
 
 type t109 = { a109 : int16#; b109 : u108 }
 let mk_t109 i : t109 = { a109 = mk_int16_u i; b109 = mk_u108 (i + 1) }
@@ -2019,6 +2643,11 @@ let () =
     ~box_u:(fun i -> box (mk_t109_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t109_u i))
     ~unbox_is_u:(fun b i -> eq_t109_u (unbox b) (mk_t109_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t109_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t109_u i in
+      eq_t109_u a u && eq_t109_u r.a u)
     ~rebox:(fun b -> box (unbox b : t109#))
 
 type u110 = #{ inherit a110 : float32_u }
@@ -2031,6 +2660,11 @@ let () =
     ~box_u:(fun i -> box (mk_u110 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u110 i))
     ~unbox_is_u:(fun b i -> eq_u110 (unbox b) (mk_u110 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u110 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u110 i in
+      eq_u110 a u && eq_u110 r.a u)
 
 type p111_u = #(int16# * int * float)
 let mk_p111_u i : p111_u = #(mk_int16_u i, mk_int (i + 1), mk_float (i + 2))
@@ -2050,6 +2684,11 @@ let () =
     ~box_u:(fun i -> box (mk_p111_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_p111_u i))
     ~unbox_is_u:(fun b i -> eq_p111_u (unbox b) (mk_p111_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_p111_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_p111_u i in
+      eq_p111_u a u && eq_p111_u r.a u)
     ~rebox:(fun b -> box (unbox b : p111_u))
 
 type t112 = { a112 : string; mutable b112 : float; mutable c112 : nativeint_u }
@@ -2073,6 +2712,11 @@ let () =
     ~box_u:(fun i -> box (mk_t112_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t112_u i))
     ~unbox_is_u:(fun b i -> eq_t112_u (unbox b) (mk_t112_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t112_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t112_u i in
+      eq_t112_u a u && eq_t112_u r.a u)
     ~rebox:(fun b -> box (unbox b : t112#))
 
 type t113 = { a113 : p111_u; b113 : t112#; mutable c113 : string; d113 : int8# }
@@ -2102,6 +2746,11 @@ let () =
     ~box_u:(fun i -> box (mk_t113_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t113_u i))
     ~unbox_is_u:(fun b i -> eq_t113_u (unbox b) (mk_t113_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t113_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t113_u i in
+      eq_t113_u a u && eq_t113_u r.a u)
     ~rebox:(fun b -> box (unbox b : t113#))
 
 type u114 = #{ a114 : u110; b114 : t113# }
@@ -2114,6 +2763,11 @@ let () =
     ~box_u:(fun i -> box (mk_u114 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u114 i))
     ~unbox_is_u:(fun b i -> eq_u114 (unbox b) (mk_u114 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u114 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u114 i in
+      eq_u114 a u && eq_u114 r.a u)
 
 type u115 = #{ a115 : bool#; b115 : float#; c115 : int64_u }
 let mk_u115 i : u115 =
@@ -2128,6 +2782,11 @@ let () =
     ~box_u:(fun i -> box (mk_u115 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u115 i))
     ~unbox_is_u:(fun b i -> eq_u115 (unbox b) (mk_u115 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u115 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u115 i in
+      eq_u115 a u && eq_u115 r.a u)
 
 type u116 = #{ a116 : int; b116 : int#; c116 : u115 }
 let mk_u116 i : u116 =
@@ -2140,6 +2799,11 @@ let () =
     ~box_u:(fun i -> box (mk_u116 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u116 i))
     ~unbox_is_u:(fun b i -> eq_u116 (unbox b) (mk_u116 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u116 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u116 i in
+      eq_u116 a u && eq_u116 r.a u)
 
 type u117 = #{ inherit a117 : float32_u }
 let mk_u117 i : u117 = #{ a117 = mk_float32_u i }
@@ -2151,6 +2815,11 @@ let () =
     ~box_u:(fun i -> box (mk_u117 i))
     ~box_u_local:(fun i -> exclave_ box (mk_u117 i))
     ~unbox_is_u:(fun b i -> eq_u117 (unbox b) (mk_u117 i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_u117 i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_u117 i in
+      eq_u117 a u && eq_u117 r.a u)
 
 type t118 =
   { a118 : float#; b118 : u116; c118 : u117; mutable d118 : int option }
@@ -2180,4 +2849,9 @@ let () =
     ~box_u:(fun i -> box (mk_t118_u i))
     ~box_u_local:(fun i -> exclave_ box (mk_t118_u i))
     ~unbox_is_u:(fun b i -> eq_t118_u (unbox b) (mk_t118_u i) [@nontail])
+    ~inherit_u:(fun i -> { a = (mk_t118_u i) })
+    ~inherit_is_u:(fun r i ->
+      let { a } = r in
+      let u = mk_t118_u i in
+      eq_t118_u a u && eq_t118_u r.a u)
     ~rebox:(fun b -> box (unbox b : t118#))
