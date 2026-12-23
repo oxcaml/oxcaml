@@ -112,6 +112,7 @@ let bindir_rules config file =
         ["chamelon";
          "generate_cached_generic_functions";
          "ocamlfilt";
+         "oxcaml-fdo-decode";
          "oxfuzzer"]
       in
       let oxcaml_complete_exe_tools =
