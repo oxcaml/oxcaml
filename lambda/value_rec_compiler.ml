@@ -270,6 +270,8 @@ let compute_static_size lam =
     | Lifused _ -> Constant
     | Lregion (e, _) ->
       compute_expression_size env e
+    | Lsafe (_, e) ->
+      compute_expression_size env e
     | Lexclave _ ->
       (* Lexclave should only occur in tail position of a function.
          Since we only compute sizes for let-bound definitions, we should never
@@ -883,6 +885,15 @@ let rec split_static_function lfun block_var local_idents lam :
     (* The new expression returns the closure block instead of the function *)
     ignore layout_fun;
     Lregion (lam, layout_block)
+  | Lsafe _ as l ->
+    let loc =
+      Lambda.try_to_find_location l
+      |> Debuginfo.Scoped_location.to_location
+    in
+    Location.raise_errorf
+      ~loc
+      "This recursive definition is not statically a syntactic function, so it \
+       needs to be split, but that could move some code out of this safe region"
   | Lmutvar _
   | Lconst _
   | Lapply _

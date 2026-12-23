@@ -1626,6 +1626,13 @@ let rec lam ppf = function
         apply_inlined_attribute ap.ap_inlined
         apply_specialised_attribute ap.ap_specialised
         apply_probe ap.ap_probe
+  | Lsafe (why, expr) ->
+      let why =
+        match why with
+        | Proven_safe _ -> "proven"
+        | Assumed_safe -> "assume"
+      in
+      fprintf ppf "@[<2>(%s_safe_@ %a)@]" why lam expr
 
 and sequence ppf = function
   | Lsequence(l1, l2) ->

@@ -805,7 +805,7 @@ let rec choice ctx t =
         let+ lam = choice ctx ~tail ~region_depth:(region_depth - 1) lam in
         Lexclave lam
     | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
-    | Linstantiate _ ->
+    | Linstantiate _ | Lsafe _ ->
       fatal_error_invalid_constructor t
 
   and choice_apply ctx ~tail ~region_depth apply =
@@ -876,7 +876,7 @@ let rec choice ctx t =
                  * not track this information. *)
                 List.for_all2 (fun (param : lparam) arg ->
                     is_heap_mode param.mode
-                    || outlives_region ctx arg) 
+                    || outlives_region ctx arg)
                   specialized.params args
           in
           {
