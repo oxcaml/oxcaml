@@ -208,8 +208,8 @@ type body = private
       (** The code of a function, or of a constant if the declaration has no
           parameters. *)
   | Once of code
-      (** A constant whose computation has no effects, and which does not have
-          to be computed unless it is used. This is a closed term that Lean
+      (** A constant whose computation Lean treats as pure, and which does not
+          have to be computed unless it is used. This is a closed term that Lean
           extracted from the declarations that use it, or a constant scalar that
           Lean boxed. *)
   | Extern of
