@@ -1102,7 +1102,9 @@ and low_bits ~bits ~dbg x =
              leaves the highest `max left right` bits in a different state. It
              doesn't matter if we use a logical or arithmetic right shift in the
              end because the topmost bits are wrong anyway. *)
-          if left >= right
+          if left = right
+          then low_bits ~bits ~dbg x
+          else if left > right
           then low_bits ~bits (lsl_const0 x (left - right) dbg) ~dbg
           else low_bits ~bits ~dbg (asr_const x (right - left) dbg)
         | x -> (
