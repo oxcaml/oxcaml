@@ -42,7 +42,7 @@ module Name : sig
   type t
 
   (** Names are compared as they are written in the file, and printed as Lean
-      prints them. *)
+      prints them without quoting their components. *)
   include Identifiable.S with type t := t
 
   (** The name as written in the file. Distinct names are written differently.
@@ -52,8 +52,9 @@ module Name : sig
       only of digits. The anonymous name is [\@]. *)
   val encoded : t -> string
 
-  (** The name as Lean prints it, for people to read. Most names are unchanged
-      from the file. *)
+  (** The name as Lean prints it without quoting its components, for people to
+      read. Two names can therefore have the same printed form. Most names are
+      unchanged from the file. *)
   val display : t -> string
 end
 
