@@ -550,7 +550,22 @@
        (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
         -no-cfg-stack-checks -O3 -fdo-profile specialize/specialize.fdo -dfdo
         -color never -o specialize/counts/specialize.cmx %{dep:specialize.ml}))
-      (run cat specialize.counts.specialize.cmx.dump)))))))
+      (run cat specialize.counts.specialize.cmx.dump))))
+   (with-stdout-to
+    specialize.layout.output.corrected
+    (setenv
+     OCAMLPARAM
+     ""
+     (progn
+      (run mkdir -p specialize/layout)
+      (with-stderr-to
+       specialize.layout.specialize.cmx.dump
+       (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+        -no-cfg-stack-checks -O3 -fdo-profile specialize/specialize.fdo
+        -fdo-reorder-blocks -dfdo -color never -o
+        specialize/layout/specialize.cmx %{dep:specialize.ml}))
+      (run grep -e "FDO block frequencies" -e "layout:"
+       specialize.layout.specialize.cmx.dump)))))))
 
 (rule
  (alias runtest)
@@ -571,6 +586,16 @@
    (= %{architecture} "amd64")))
  (deps specialize.counts.output specialize.counts.output.corrected)
  (action (diff specialize.counts.output specialize.counts.output.corrected)))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (deps specialize.layout.output specialize.layout.output.corrected)
+ (action (diff specialize.layout.output specialize.layout.output.corrected)))
 
 (rule
  (enabled_if
@@ -611,7 +636,22 @@
        (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
         -no-cfg-stack-checks -O3 -fdo-profile jump_table/jump_table.fdo -dfdo
         -color never -o jump_table/counts/jump_table.cmx %{dep:jump_table.ml}))
-      (run cat jump_table.counts.jump_table.cmx.dump)))))))
+      (run cat jump_table.counts.jump_table.cmx.dump))))
+   (with-stdout-to
+    jump_table.layout.output.corrected
+    (setenv
+     OCAMLPARAM
+     ""
+     (progn
+      (run mkdir -p jump_table/layout)
+      (with-stderr-to
+       jump_table.layout.jump_table.cmx.dump
+       (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+        -no-cfg-stack-checks -O3 -fdo-profile jump_table/jump_table.fdo
+        -fdo-reorder-blocks -dfdo -color never -o
+        jump_table/layout/jump_table.cmx %{dep:jump_table.ml}))
+      (run grep -e "FDO block frequencies" -e "layout:"
+       jump_table.layout.jump_table.cmx.dump)))))))
 
 (rule
  (alias runtest)
@@ -632,6 +672,16 @@
    (= %{architecture} "amd64")))
  (deps jump_table.counts.output jump_table.counts.output.corrected)
  (action (diff jump_table.counts.output jump_table.counts.output.corrected)))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (deps jump_table.layout.output jump_table.layout.output.corrected)
+ (action (diff jump_table.layout.output jump_table.layout.output.corrected)))
 
 (rule
  (enabled_if
