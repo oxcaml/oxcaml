@@ -512,6 +512,7 @@
  (action (diff decode_trace.output decode_trace.output.corrected)))
 
 (rule
+ (targets specialize.fdo)
  (enabled_if
   (and
    (= %{context_name} "main")
@@ -533,10 +534,9 @@
        -no-cfg-stack-checks -ccopt -no-pie -o specialize/specialize.exe
        %{dep:tools/singlestep_profiler.o} specialize/specialize.cmx)
       (system "./specialize/specialize.exe specialize/specialize.lbr")
-      (run %{bin:oxcaml-fdo-decode} -o specialize/specialize.fdo
-       -perf-script-output specialize/specialize.lbr -binary
-       specialize/specialize.exe)
-      (run %{bin:oxcaml-fdo-decode} -dump specialize/specialize.fdo -binary
+      (run %{bin:oxcaml-fdo-decode} -o specialize.fdo -perf-script-output
+       specialize/specialize.lbr -binary specialize/specialize.exe)
+      (run %{bin:oxcaml-fdo-decode} -dump specialize.fdo -binary
        specialize/specialize.exe))))
    (with-stdout-to
     specialize.counts.output.corrected
@@ -548,8 +548,8 @@
       (with-stderr-to
        specialize.counts.specialize.cmx.dump
        (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-        -no-cfg-stack-checks -O3 -fdo-profile specialize/specialize.fdo -dfdo
-        -color never -o specialize/counts/specialize.cmx %{dep:specialize.ml}))
+        -no-cfg-stack-checks -O3 -fdo-profile specialize.fdo -dfdo -color never
+        -o specialize/counts/specialize.cmx %{dep:specialize.ml}))
       (run cat specialize.counts.specialize.cmx.dump))))
    (with-stdout-to
     specialize.layout.output.corrected
@@ -561,11 +561,26 @@
       (with-stderr-to
        specialize.layout.specialize.cmx.dump
        (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-        -no-cfg-stack-checks -O3 -fdo-profile specialize/specialize.fdo
-        -fdo-reorder-blocks -dfdo -color never -o
-        specialize/layout/specialize.cmx %{dep:specialize.ml}))
+        -no-cfg-stack-checks -O3 -fdo-profile specialize.fdo -fdo-reorder-blocks
+        -dfdo -color never -o specialize/layout/specialize.cmx
+        %{dep:specialize.ml}))
       (run grep -e "FDO block frequencies" -e "layout:"
-       specialize.layout.specialize.cmx.dump)))))))
+       specialize.layout.specialize.cmx.dump))))
+   (with-stdout-to
+    specialize.call_graph.output.corrected
+    (setenv
+     OCAMLPARAM
+     ""
+     (progn
+      (run mkdir -p specialize/call_graph)
+      (with-stderr-to
+       specialize.call_graph.specialize.cmx.dump
+       (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+        -no-cfg-stack-checks -O3 -fdo-profile specialize.fdo
+        -fdo-reorder-functions -dfdo -color never -o
+        specialize/call_graph/specialize.cmx %{dep:specialize.ml}))
+      (run grep -e "FDO block frequencies" -e "call from"
+       specialize.call_graph.specialize.cmx.dump)))))))
 
 (rule
  (alias runtest)
@@ -598,6 +613,57 @@
  (action (diff specialize.layout.output specialize.layout.output.corrected)))
 
 (rule
+ (alias runtest)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (deps specialize.call_graph.output specialize.call_graph.output.corrected)
+ (action
+  (diff specialize.call_graph.output specialize.call_graph.output.corrected)))
+
+(rule
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")
+   %{bin-available:ld.lld}))
+ (action
+  (with-stdout-to
+   function_order.output.corrected
+   (setenv
+    OCAMLPARAM
+    ""
+    (progn
+     (run mkdir -p function_order)
+     (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+      -no-cfg-stack-checks -O3 -fdo-profile %{dep:specialize.fdo}
+      -fdo-reorder-blocks -fdo-reorder-functions -color never -o
+      function_order/specialize.cmx %{dep:specialize.ml})
+     (run %{bin:ocamlopt.opt} -disable-poll-insertion -fno-asan
+      -no-cfg-stack-checks -ccopt -no-pie -ccopt -fuse-ld=lld -o
+      function_order/specialize.exe %{dep:tools/singlestep_profiler.o}
+      function_order/specialize.cmx)
+     (pipe-stdout
+      (run nm -n --defined-only function_order/specialize.exe)
+      (run grep " [tT] camlSpecialize")
+      (run cut "-d " -f3)))))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")
+   %{bin-available:ld.lld}))
+ (deps function_order.output function_order.output.corrected)
+ (action (diff function_order.output function_order.output.corrected)))
+
+(rule
+ (targets jump_table.fdo)
  (enabled_if
   (and
    (= %{context_name} "main")
@@ -619,10 +685,9 @@
        -no-cfg-stack-checks -ccopt -no-pie -o jump_table/jump_table.exe
        %{dep:tools/singlestep_profiler.o} jump_table/jump_table.cmx)
       (system "./jump_table/jump_table.exe jump_table/jump_table.lbr")
-      (run %{bin:oxcaml-fdo-decode} -o jump_table/jump_table.fdo
-       -perf-script-output jump_table/jump_table.lbr -binary
-       jump_table/jump_table.exe)
-      (run %{bin:oxcaml-fdo-decode} -dump jump_table/jump_table.fdo -binary
+      (run %{bin:oxcaml-fdo-decode} -o jump_table.fdo -perf-script-output
+       jump_table/jump_table.lbr -binary jump_table/jump_table.exe)
+      (run %{bin:oxcaml-fdo-decode} -dump jump_table.fdo -binary
        jump_table/jump_table.exe))))
    (with-stdout-to
     jump_table.counts.output.corrected
@@ -634,8 +699,8 @@
       (with-stderr-to
        jump_table.counts.jump_table.cmx.dump
        (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-        -no-cfg-stack-checks -O3 -fdo-profile jump_table/jump_table.fdo -dfdo
-        -color never -o jump_table/counts/jump_table.cmx %{dep:jump_table.ml}))
+        -no-cfg-stack-checks -O3 -fdo-profile jump_table.fdo -dfdo -color never
+        -o jump_table/counts/jump_table.cmx %{dep:jump_table.ml}))
       (run cat jump_table.counts.jump_table.cmx.dump))))
    (with-stdout-to
     jump_table.layout.output.corrected
@@ -647,11 +712,26 @@
       (with-stderr-to
        jump_table.layout.jump_table.cmx.dump
        (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-        -no-cfg-stack-checks -O3 -fdo-profile jump_table/jump_table.fdo
-        -fdo-reorder-blocks -dfdo -color never -o
-        jump_table/layout/jump_table.cmx %{dep:jump_table.ml}))
+        -no-cfg-stack-checks -O3 -fdo-profile jump_table.fdo -fdo-reorder-blocks
+        -dfdo -color never -o jump_table/layout/jump_table.cmx
+        %{dep:jump_table.ml}))
       (run grep -e "FDO block frequencies" -e "layout:"
-       jump_table.layout.jump_table.cmx.dump)))))))
+       jump_table.layout.jump_table.cmx.dump))))
+   (with-stdout-to
+    jump_table.call_graph.output.corrected
+    (setenv
+     OCAMLPARAM
+     ""
+     (progn
+      (run mkdir -p jump_table/call_graph)
+      (with-stderr-to
+       jump_table.call_graph.jump_table.cmx.dump
+       (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+        -no-cfg-stack-checks -O3 -fdo-profile jump_table.fdo
+        -fdo-reorder-functions -dfdo -color never -o
+        jump_table/call_graph/jump_table.cmx %{dep:jump_table.ml}))
+      (run grep -e "FDO block frequencies" -e "call from"
+       jump_table.call_graph.jump_table.cmx.dump)))))))
 
 (rule
  (alias runtest)
@@ -682,6 +762,17 @@
    (= %{architecture} "amd64")))
  (deps jump_table.layout.output jump_table.layout.output.corrected)
  (action (diff jump_table.layout.output jump_table.layout.output.corrected)))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (deps jump_table.call_graph.output jump_table.call_graph.output.corrected)
+ (action
+  (diff jump_table.call_graph.output jump_table.call_graph.output.corrected)))
 
 (rule
  (enabled_if

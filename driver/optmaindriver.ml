@@ -100,9 +100,22 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
         if set && Option.is_none !Oxcaml_flags.fdo_profile_path then
           Compenv.fatal (flag ^ " needs -fdo-profile"))
       [ "-dfdo", !Oxcaml_flags.dump_fdo;
-        "-fdo-reorder-blocks", !Oxcaml_flags.fdo_reorder_blocks ];
+        "-fdo-reorder-blocks", !Oxcaml_flags.fdo_reorder_blocks;
+        "-fdo-reorder-functions", !Oxcaml_flags.fdo_reorder_functions ];
     (* Force loading the profile now so errors are reported before compiling. *)
     ignore (Oxcaml_flags.fdo_profile () : Fdo_profile.t option);
+    if !Oxcaml_flags.fdo_reorder_functions then begin
+      if String.equal Config.architecture "arm64" then
+        Compenv.fatal "-fdo-reorder-functions is not supported on arm64";
+      if !Oxcaml_flags.internal_assembler then
+        Compenv.fatal
+          "-fdo-reorder-functions is not supported with -internal-assembler";
+      (* The linker reorders sections, so each function needs its own. *)
+      if not Config.function_sections then
+        Compenv.fatal "OCaml has been configured without support for \
+                       -function-sections, which -fdo-reorder-functions needs";
+      Clflags.function_sections := true
+    end;
     if !Clflags.requires_metaprogramming
       && not Language_extension.(is_enabled Runtime_metaprogramming) then
         Compenv.fatal "The -requires-metaprogramming flag is only supported \
