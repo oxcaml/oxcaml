@@ -3672,7 +3672,7 @@ let register_predefined_exceptions () =
                      Symtable.init with [-index - 1] *)
                   Targetint.of_int_exn
                     (-index - 1))) )
-      ; Let (exn, Block (248, [| v_name; v_index |], NotArray, Immutable))
+      ; Let (exn, Block (248, [| v_name; v_index |], Plain_block, Immutable))
       ]
       @ register_global_instrs exn ~name:(Glob_predef (Predef name)) ?by_index [])
   |> List.concat
@@ -3722,9 +3722,6 @@ let coalesce_events (body : Code.instr list) =
       | Event _, Event _ :: _ -> rem
       | _ -> i :: rem)
 
-(* The primitives of [Code.Number_conversion] are identities in JavaScript,
-   where numbers are neither boxed nor tagged: their results are replaced
-   with their arguments. *)
 let erase_number_conversions (program : Code.program) =
   let aliases = Var.Hashtbl.create 16 in
   let is_conversion name = Option.is_some (Code.Number_conversion.of_prim_name name) in

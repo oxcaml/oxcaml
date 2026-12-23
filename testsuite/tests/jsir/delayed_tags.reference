@@ -1,0 +1,16 @@
+switch_arm false false 6
+switch_arm true true 7
+switch_arm true true 4611686018427387903
+switch_arm_once 4611686018427387903 10 30
+handler 32 -4
+handler_once 15 4611686018427387901
+handler_in_loop 12 1230
+nested_handlers 6 7 6
+nested_handlers 0 -1 -1
+loop 55 [45;21;6;0]
+loop_result 32 8 8
+closures 43 45 42
+recursive_closure 15 5
+alias 3 3 [3;3]
+alias 4611686018427387898 4611686018427387898 [4611686018427387898;4611686018427387898]
+alias_of_large true [4611686018427387903;4611686018427387903]

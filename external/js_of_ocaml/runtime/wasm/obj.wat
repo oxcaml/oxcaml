@@ -26,6 +26,18 @@
          (func $is_ocaml_portable_int (param (ref eq)) (result i32)))
    ))
    (import "fail" "caml_failwith" (func $caml_failwith (param (ref eq))))
+   (import "array" "caml_unboxed_array_length"
+      (func $caml_unboxed_array_length (param (ref eq)) (result i32)))
+   (import "array" "caml_unboxed_array_tag"
+      (func $caml_unboxed_array_tag (param (ref eq)) (result i32)))
+   (import "array" "caml_unboxed_array_dup"
+      (func $caml_unboxed_array_dup (param (ref eq)) (result (ref eq))))
+   (import "array" "caml_unboxed_array_get"
+      (func $caml_unboxed_array_get
+         (param (ref eq)) (param i32) (param i32) (result (ref eq))))
+   (import "array" "caml_unboxed_array_set"
+      (func $caml_unboxed_array_set
+         (param (ref eq)) (param i32) (param i32) (param (ref eq))))
    (import "custom" "caml_is_custom"
       (func $caml_is_custom (param (ref eq)) (result i32)))
    (import "custom" "caml_dup_custom"
@@ -51,6 +63,28 @@
       (sub $cps_closure (struct (field $func (ref $function_2)))))
 
    (type $int_array (array (mut i32)))
+
+   ;; Mixed blocks of the OxCaml JSIR backend. A mixed block is a struct whose
+   ;; type is given by its shape (see [Generate.mixed_ops] in the compiler):
+   ;; a subtype of [$mixed], followed by the fields, with the flat ones
+   ;; unboxed. [$mixed_ops] holds what the runtime needs to know about a
+   ;; shape: the number of fields and of values among them, and functions to
+   ;; read and write a field as a value and to copy a block.
+   (type $mixed_get (func (param (ref eq)) (param i32) (result (ref eq))))
+   (type $mixed_set (func (param (ref eq)) (param i32) (param (ref eq))))
+   (type $mixed_dup (func (param (ref eq)) (result (ref eq))))
+   (type $mixed_ops
+      (struct
+         (field $size i32) (field $value_prefix_size i32)
+         (field $get (ref $mixed_get)) (field $set (ref $mixed_set))
+         (field $dup (ref $mixed_dup))))
+   (type $mixed (sub (struct (field $ops (ref $mixed_ops)) (field $tag i32))))
+   ;; The dummy block of the recursive definition of a mixed block
+   ;; ([caml_alloc_dummy_mixed_struct]), which stands for the block that
+   ;; [caml_update_dummy] updates it with: the runtime cannot allocate a
+   ;; struct of the right type. This is a known limitation in the README of
+   ;; [to_jsir] in the OxCaml compiler.
+   (type $mixed_dummy (struct (field $block (mut (ref null $mixed)))))
 
    (type $dummy_closure_1
       (sub final $closure_last_arg
@@ -120,12 +154,195 @@
          (i32.wrap_i64 (local.get $n)))
    ))
 
+   ;; The mixed block that a value is or stands for, if any.
+   (func $caml_mixed_block (export "caml_mixed_block")
+      (param $v (ref eq)) (result (ref null $mixed))
+      (drop (block $not_mixed (result (ref eq))
+         (return
+            (br_on_cast_fail $not_mixed (ref eq) (ref $mixed) (local.get $v)))))
+      (drop (block $not_dummy (result (ref eq))
+         (return
+            (ref.as_non_null
+               (struct.get $mixed_dummy $block
+                  (br_on_cast_fail $not_dummy (ref eq) (ref $mixed_dummy)
+                     (local.get $v)))))))
+      (ref.null $mixed))
+
+   ;; An array of unboxed numbers (see array.wat) is a mixed block in native
+   ;; code.
+   (func $caml_is_mixed_block (export "caml_is_mixed_block")
+      (param $v (ref eq)) (result i32)
+      (if (i32.eqz (ref.is_null (call $caml_mixed_block (local.get $v))))
+         (then (return (i32.const 1))))
+      (i32.ge_s (call $caml_unboxed_array_length (local.get $v)) (i32.const 0)))
+
+   ;; Called where a value was expected to be a mixed block of a given shape
+   ;; and is not. It is then a dummy block, or the block that a compilation
+   ;; unit whose block is a mixed block is registered behind: an ordinary
+   ;; block with the tag of forward blocks (see [Memory.unit_block] in the
+   ;; compiler). Any other value is a type error, which traps.
+   (func (export "caml_mixed_forward") (param $v (ref eq)) (result (ref eq))
+      (local $b (ref $block))
+      (drop (block $not_unit (result (ref eq))
+         (local.set $b
+            (br_on_cast_fail $not_unit (ref eq) (ref $block) (local.get $v)))
+         (if (ref.eq (array.get $block (local.get $b) (i32.const 0))
+                (ref.i31 (global.get $forward_tag)))
+            (then (return (array.get $block (local.get $b) (i32.const 1)))))
+         (unreachable)))
+      (ref.as_non_null
+         (struct.get $mixed_dummy $block
+            (ref.cast (ref $mixed_dummy) (local.get $v)))))
+
+   ;; The size of a block which is neither an ordinary block nor a float
+   ;; array (for [Obj.size]).
+   (func (export "caml_block_size") (param $v (ref eq)) (result i32)
+      (local $len i32)
+      (local.set $len (call $caml_unboxed_array_length (local.get $v)))
+      (if (i32.ge_s (local.get $len) (i32.const 0))
+         (then (return (local.get $len))))
+      (struct.get $mixed_ops $size
+         (struct.get $mixed $ops
+            (ref.as_non_null (call $caml_mixed_block (local.get $v))))))
+
+   ;; The tag of a block which is not an array.
+   (func (export "caml_mixed_tag") (param $v (ref eq)) (result (ref eq))
+      (ref.i31
+         (struct.get $mixed $tag
+            (ref.as_non_null (call $caml_mixed_block (local.get $v))))))
+
+   (func $mixed_get (param $m (ref $mixed)) (param $i i32) (result (ref eq))
+      (return_call_ref $mixed_get (local.get $m) (local.get $i)
+         (struct.get $mixed_ops $get (struct.get $mixed $ops (local.get $m)))))
+
+   (func $mixed_set (param $m (ref $mixed)) (param $i i32) (param $v (ref eq))
+      (return_call_ref $mixed_set (local.get $m) (local.get $i) (local.get $v)
+         (struct.get $mixed_ops $set (struct.get $mixed $ops (local.get $m)))))
+
+   ;; Block indices: the base is a block, a float array, a mixed block or an
+   ;; array of unboxed numbers, and the index is the position of a field.
+   ;; [$kind] selects how to box array elements (see [caml_unboxed_array_get]).
+   (func (export "caml_block_index_get")
+      (param $base (ref eq)) (param $idx (ref eq)) (param $kind (ref eq))
+      (result (ref eq))
+      (local $i i32)
+      (local.set $i
+         (@if $portable-int
+         (@then (call $array_index_or_size (local.get $idx)))
+         (@else
+         ;; lint-ignore-start manual-portability-handling-unsafe
+         (i31.get_u (ref.cast (ref i31) (local.get $idx)))
+         ;; lint-ignore-end manual-portability-handling-unsafe
+         )))
+      (drop (block $not_block (result (ref eq))
+         (return
+            (array.get $block
+               (br_on_cast_fail $not_block (ref eq) (ref $block)
+                  (local.get $base))
+               (i32.add (local.get $i) (i32.const 1))))))
+      (drop (block $not_float_array (result (ref eq))
+         (return
+            (struct.new $float
+               (array.get $float_array
+                  (br_on_cast_fail $not_float_array (ref eq) (ref $float_array)
+                     (local.get $base))
+                  (local.get $i))))))
+      (if (i32.ge_s (call $caml_unboxed_array_length (local.get $base))
+             (i32.const 0))
+         (then
+            (return_call $caml_unboxed_array_get (local.get $base)
+               (local.get $i)
+               ;; lint-ignore-start manual-portability-handling-unsafe
+               (i31.get_u (ref.cast (ref i31) (local.get $kind))))))
+               ;; lint-ignore-end manual-portability-handling-unsafe
+      (return_call $mixed_get
+         (ref.as_non_null (call $caml_mixed_block (local.get $base)))
+         (local.get $i)))
+
+   (func (export "caml_block_index_set")
+      (param $base (ref eq)) (param $idx (ref eq)) (param $v (ref eq))
+      (param $kind (ref eq)) (result (ref eq))
+      (local $i i32)
+      (local.set $i
+         (@if $portable-int
+         (@then (call $array_index_or_size (local.get $idx)))
+         (@else
+         ;; lint-ignore-start manual-portability-handling-unsafe
+         (i31.get_u (ref.cast (ref i31) (local.get $idx)))
+         ;; lint-ignore-end manual-portability-handling-unsafe
+         )))
+      (drop (block $not_block (result (ref eq))
+         (array.set $block
+            (br_on_cast_fail $not_block (ref eq) (ref $block)
+               (local.get $base))
+            (i32.add (local.get $i) (i32.const 1))
+            (local.get $v))
+         (return (ref.i31 (i32.const 0)))))
+      (drop (block $not_float_array (result (ref eq))
+         (array.set $float_array
+            (br_on_cast_fail $not_float_array (ref eq) (ref $float_array)
+               (local.get $base))
+            (local.get $i)
+            (struct.get $float 0 (ref.cast (ref $float) (local.get $v))))
+         (return (ref.i31 (i32.const 0)))))
+      (if (i32.ge_s (call $caml_unboxed_array_length (local.get $base))
+             (i32.const 0))
+         (then
+            (call $caml_unboxed_array_set (local.get $base) (local.get $i)
+               ;; lint-ignore-start manual-portability-handling-unsafe
+               (i31.get_u (ref.cast (ref i31) (local.get $kind)))
+               ;; lint-ignore-end manual-portability-handling-unsafe
+               (local.get $v))
+            (return (ref.i31 (i32.const 0)))))
+      (call $mixed_set
+         (ref.as_non_null (call $caml_mixed_block (local.get $base)))
+         (local.get $i) (local.get $v))
+      (ref.i31 (i32.const 0)))
+
+   ;; For the atomic operations on a field of a mixed block (domain.wat): a
+   ;; block which holds the field, and the store of its contents back into
+   ;; the field. [caml_mixed_field_store] returns [$res].
+   (func (export "caml_mixed_field_cell")
+      (param $v (ref eq)) (param $idx (ref eq)) (result (ref $block))
+      (array.new_fixed $block 2 (ref.i31 (i32.const 0))
+         (call $mixed_get
+            (ref.as_non_null (call $caml_mixed_block (local.get $v)))
+            ;; Compiler-generated atomic field index; always an [i31].
+            ;; lint-ignore-start manual-portability-handling-unsafe
+            (i31.get_u (ref.cast (ref i31) (local.get $idx))))))
+            ;; lint-ignore-end manual-portability-handling-unsafe
+
+   (func (export "caml_mixed_field_store")
+      (param $v (ref eq)) (param $idx (ref eq)) (param $cell (ref $block))
+      (param $res (ref eq)) (result (ref eq))
+      (call $mixed_set
+         (ref.as_non_null (call $caml_mixed_block (local.get $v)))
+         ;; Compiler-generated atomic field index; always an [i31].
+         ;; lint-ignore-start manual-portability-handling-unsafe
+         (i31.get_u (ref.cast (ref i31) (local.get $idx)))
+         ;; lint-ignore-end manual-portability-handling-unsafe
+         (array.get $block (local.get $cell) (i32.const 1)))
+      (local.get $res))
+
    (func (export "caml_obj_is_stack")
       (param (ref eq)) (result (ref eq))
       (ref.i31 (i32.const 0)))
 
    (func (export "caml_succ_scannable_prefix_len")
-      (param (ref eq)) (result (ref eq))
+      (param $v (ref eq)) (result (ref eq))
+      (block $not_mixed
+         (return
+            (ref.i31
+               (i32.add
+                  (struct.get $mixed_ops $value_prefix_size
+                     (struct.get $mixed $ops
+                        (br_on_null $not_mixed
+                           (call $caml_mixed_block (local.get $v)))))
+                  (i32.const 1)))))
+      ;; An array of unboxed numbers is a mixed block without values.
+      (if (i32.ge_s (call $caml_unboxed_array_length (local.get $v))
+             (i32.const 0))
+         (then (return (ref.i31 (i32.const 1)))))
       (ref.i31 (i32.const 0)))
 
    (@string $unique_words_unsupported
@@ -180,6 +397,12 @@
                           (i32.const 1))))
                  ))
 
+   ;; The OxCaml JSIR backend calls this instead of [caml_alloc_dummy_mixed],
+   ;; as its mixed blocks are structs.
+   (func (export "caml_alloc_dummy_mixed_struct")
+      (param (ref eq)) (param (ref eq)) (result (ref eq))
+      (struct.new $mixed_dummy (ref.null $mixed)))
+
    (func $caml_update_dummy (export "caml_update_dummy")
       (param $dummy (ref eq)) (param $newval (ref eq)) (result (ref eq))
       (local $dst (ref $block)) (local $fdst (ref $float_array))
@@ -187,6 +410,12 @@
       (local $c1 (ref $dummy_closure_1)) (local $c2 (ref $dummy_closure_2))
       (local $c3 (ref $dummy_closure_3)) (local $c4 (ref $dummy_closure_4))
       (local $ccps (ref $cps_dummy_closure))
+      (drop (block $not_mixed_dummy (result (ref eq))
+         (struct.set $mixed_dummy $block
+            (br_on_cast_fail $not_mixed_dummy (ref eq) (ref $mixed_dummy)
+               (local.get $dummy))
+            (ref.as_non_null (call $caml_mixed_block (local.get $newval))))
+         (return (ref.i31 (i32.const 0)))))
       (drop (block $not_block (result (ref eq))
          (local.set $dst
             (br_on_cast_fail $not_block (ref eq) (ref $block)
@@ -265,6 +494,7 @@
       (local $orig (ref $block)) (local $res (ref $block))
       (local $forig (ref $float_array)) (local $fres (ref $float_array))
       (local $s (ref $bytes)) (local $s' (ref $bytes))
+      (local $m (ref $mixed))
       (local $len i32)
       ;; Handle null values for or_null
       (if (ref.eq (local.get $v) (global.get $null_value))
@@ -309,6 +539,15 @@
             (local.get $s') (i32.const 0) (local.get $s) (i32.const 0)
             (local.get $len))
          (return (local.get $s'))))
+      (block $not_mixed
+         (local.set $m
+            (br_on_null $not_mixed (call $caml_mixed_block (local.get $v))))
+         (return_call_ref $mixed_dup (local.get $m)
+            (struct.get $mixed_ops $dup
+               (struct.get $mixed $ops (local.get $m)))))
+      (if (i32.ge_s (call $caml_unboxed_array_length (local.get $v))
+             (i32.const 0))
+         (then (return_call $caml_unboxed_array_dup (local.get $v))))
       (drop (block $not_float (result (ref eq))
          (return
             (struct.new $float
@@ -317,9 +556,13 @@
                      (local.get $v)))))))
       (call $caml_dup_custom (local.get $v)))
 
+   (@string $with_tag_mixed "Obj.with_tag: mixed blocks are not supported")
+
    (func (export "caml_obj_with_tag")
       (param $tg (ref eq)) (param $v (ref eq)) (result (ref eq))
       (local $res (ref eq))
+      (if (call $caml_is_mixed_block (local.get $v))
+         (then (call $caml_failwith (global.get $with_tag_mixed))))
       (local.set $res (call $caml_obj_dup (local.get $v)))
       (array.set $block (ref.cast (ref $block) (local.get $res)) (i32.const 0)
          (local.get $tg))
@@ -359,6 +602,7 @@
 
    (func $caml_obj_tag (export "caml_obj_tag")
       (param $v (ref eq)) (result (ref eq))
+      (local $unboxed_array_tag i32)
       (if (ref.eq (local.get $v) (global.get $null_value))
          (then (return (ref.i31 (i32.const 1010)))))
       (@if $portable-int
@@ -376,6 +620,16 @@
               (i32.const 0)))))
       (if (ref.test (ref $bytes) (local.get $v))
          (then (return (ref.i31 (global.get $string_tag)))))
+      (block $not_mixed
+         (return
+            (ref.i31
+               (struct.get $mixed $tag
+                  (br_on_null $not_mixed
+                     (call $caml_mixed_block (local.get $v)))))))
+      (local.set $unboxed_array_tag
+         (call $caml_unboxed_array_tag (local.get $v)))
+      (if (i32.ge_s (local.get $unboxed_array_tag) (i32.const 0))
+         (then (return (ref.i31 (local.get $unboxed_array_tag)))))
       (if (ref.test (ref $float) (local.get $v))
          (then (return (ref.i31 (global.get $float_tag)))))
       (if (ref.test (ref $float_array) (local.get $v))
@@ -460,8 +714,14 @@
    (func (export "caml_obj_is_shared") (param (ref eq)) (result (ref eq))
       (ref.i31 (i32.const 1)))
 
+   (@string $raw_field_mixed "Obj.raw_field: mixed blocks are not supported")
+   (@string $set_raw_field_mixed
+      "Obj.set_raw_field: mixed blocks are not supported")
+
    (func (export "caml_obj_raw_field")
       (param $o (ref eq)) (param $i (ref eq)) (result (ref eq))
+      (if (call $caml_is_mixed_block (local.get $o))
+         (then (call $caml_failwith (global.get $raw_field_mixed))))
       (@if $portable-int
       (@then
          (if (ref.test (ref $block) (local.get $o))
@@ -485,6 +745,8 @@
    (func (export "caml_obj_set_raw_field")
       (param $o (ref eq)) (param $i (ref eq)) (param $v (ref eq))
       (result (ref eq))
+      (if (call $caml_is_mixed_block (local.get $o))
+         (then (call $caml_failwith (global.get $set_raw_field_mixed))))
       (@if $portable-int
       (@then
          (if (ref.test (ref $block) (local.get $o))

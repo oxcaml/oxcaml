@@ -75,6 +75,13 @@ val debug : unit -> bool
 
 val jsir_inlining_disabled : unit -> bool
 
+(** Whether the arithmetic and comparisons of tagged integers are done on naked
+    immediates, between an untagging and a tagging. This is the case for
+    WebAssembly, where a tagged integer is a value ([i31], or a boxed [i64]) and
+    tagging is not free: the simplifier then removes the conversions it can, and
+    unboxes integers along control flow. *)
+val naked_int_arith : unit -> bool
+
 val opaque : unit -> bool
 
 val float_const_prop : unit -> bool

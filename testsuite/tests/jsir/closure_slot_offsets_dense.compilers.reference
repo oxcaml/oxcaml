@@ -4,105 +4,130 @@ Entry point: 0
   v1 = CONST{"Closure_slot_offsets_dense.Wrong_result"}
   v2 = "caml_register_symbol"("Closure_slot_offsets_dense", "camlClosure_slot_offsets_dense__immstring_0", v1) 
   v3 = code(v4, v5){2 ()} : (tagged_immediate) -> tagged_immediate [hint:(int)->int]
-  v14 = code(v15, v16){5 ()} : (tagged_immediate) -> tagged_immediate [hint:(int)->int]
-  v12 = code(v22, v23){8 ()} : (tagged_immediate) -> tagged_immediate [hint:(int)->int]
-  v29 = code(v31, v30, v32){11 ()} : (tagged_immediate, tagged_immediate) -> value [export:camlClosure_slot_offsets_dense__make_0_4_code] [hint:(int,int)->value never_inline]
-  v36 = set_of_closures{fun@0/2 = v29}
-  v37 = "caml_register_symbol"("Closure_slot_offsets_dense", "camlClosure_slot_offsets_dense__make_2", v36) 
-  v39 = "caml_fresh_oo_id"(0) 
-  branch 12 (v39)
+  v19 = code(v20, v21){5 ()} : (tagged_immediate) -> tagged_immediate [hint:(int)->int]
+  v17 = code(v29, v30){8 ()} : (tagged_immediate) -> tagged_immediate [hint:(int)->int]
+  v38 = code(v40, v39, v41){11 ()} : (tagged_immediate, tagged_immediate) -> value [export:camlClosure_slot_offsets_dense__make_0_4_code] [hint:(int,int)->value never_inline]
+  v45 = set_of_closures{fun@0/2 = v38}
+  v46 = "caml_register_symbol"("Closure_slot_offsets_dense", "camlClosure_slot_offsets_dense__make_2", v45) 
+  v48 = "caml_fresh_oo_id"(0) 
+  branch 12 (v48)
 
-==== 1 (v63) ====
-  v64 = "caml_register_global"(v63, "Closure_slot_offsets_dense")
+==== 1 (v80) ====
+  v81 = "caml_register_global"(v80, "Closure_slot_offsets_dense")
   stop
 
 ==== 2 () ====
   v6 = project_value_slot(v5, fun@0/1 -> 4)
   v7 = project_value_slot(v5, fun@0/1 -> 3)
   v8 = project_function_slot(v5, fun@0/1 -> fun@2/1)
-  v9:naked_immediate = v4 === 0
-  if v9 then 4 () else 3 ()
+  v9:naked_immediate = "%untag_immediate"(v4) 
+  v10:naked_immediate = v9 === 0
+  if v10 then 4 () else 3 ()
 
 ==== 3 () ====
-  v11 = v4 - 1
-  v13:tagged_immediate = v12!!(v11) [closure:v8]
-  return v13
+  v15:naked_immediate = v9 - 1
+  v16 = "%tag_immediate"(v15) 
+  v18:tagged_immediate = v17!!(v16) [closure:v8]
+  return v18
 
 ==== 4 () ====
-  v10 = v6 + v7
-  return v10
+  v11:naked_immediate = "%untag_immediate"(v7) 
+  v12:naked_immediate = "%untag_immediate"(v6) 
+  v13:naked_immediate = v12 + v11
+  v14 = "%tag_immediate"(v13) 
+  return v14
 
 ==== 5 () ====
-  v17 = project_value_slot(v16, fun@1/1 -> 3)
-  v18 = project_function_slot(v16, fun@1/1 -> fun@0/1)
-  v19:naked_immediate = v15 === 0
-  if v19 then 7 () else 6 ()
+  v22 = project_value_slot(v21, fun@1/1 -> 3)
+  v23 = project_function_slot(v21, fun@1/1 -> fun@0/1)
+  v24:naked_immediate = "%untag_immediate"(v20) 
+  v25:naked_immediate = v24 === 0
+  if v25 then 7 () else 6 ()
 
 ==== 6 () ====
-  v20 = v15 - 1
-  v21:tagged_immediate = v3!!(v20) [closure:v18]
-  return v21
-
-==== 7 () ====
-  return v17
-
-==== 8 () ====
-  v24 = project_value_slot(v23, fun@2/1 -> 4)
-  v25 = project_function_slot(v23, fun@2/1 -> fun@1/1)
-  v26:naked_immediate = v22 === 0
-  if v26 then 10 () else 9 ()
-
-==== 9 () ====
-  v27 = v22 - 1
-  v28:tagged_immediate = v14!!(v27) [closure:v25]
+  v26:naked_immediate = v24 - 1
+  v27 = "%tag_immediate"(v26) 
+  v28:tagged_immediate = v3!!(v27) [closure:v23]
   return v28
 
+==== 7 () ====
+  return v22
+
+==== 8 () ====
+  v31 = project_value_slot(v30, fun@2/1 -> 4)
+  v32 = project_function_slot(v30, fun@2/1 -> fun@1/1)
+  v33:naked_immediate = "%untag_immediate"(v29) 
+  v34:naked_immediate = v33 === 0
+  if v34 then 10 () else 9 ()
+
+==== 9 () ====
+  v35:naked_immediate = v33 - 1
+  v36 = "%tag_immediate"(v35) 
+  v37:tagged_immediate = v19!!(v36) [closure:v32]
+  return v37
+
 ==== 10 () ====
-  return v24
+  return v31
 
 ==== 11 () ====
-  v33 = set_of_closures{fun@2/1 = v12; fun@1/1 = v14; fun@0/1 = v3; 3 = v30; 4 = v31}
-  v34 = project_function_slot(v33, fun@2/1 -> fun@1/1)
-  v35 = project_function_slot(v33, fun@2/1 -> fun@0/1)
-  return v33
+  v42 = set_of_closures{fun@2/1 = v17; fun@1/1 = v19; fun@0/1 = v3; 3 = v39; 4 = v40}
+  v43 = project_function_slot(v42, fun@2/1 -> fun@1/1)
+  v44 = project_function_slot(v42, fun@2/1 -> fun@0/1)
+  return v42
 
-==== 12 (v38) ====
-  v40 = imm{tag=248; 0 = v1; 1 = v38}
-  v41 = "caml_register_symbol"("Closure_slot_offsets_dense", "camlClosure_slot_offsets_dense__Wrong_result_1", v40) 
-  v42 = imm{tag=0; 0 = v40; 1 = v36}
-  v44 = CONST{20}
-  v45 = CONST{10}
-  v46 = v29!!(v45, v44)
-  branch 13 (v46)
+==== 12 (v47) ====
+  v49 = imm{tag=248; 0 = v1; 1 = v47}
+  v50 = "caml_register_symbol"("Closure_slot_offsets_dense", "camlClosure_slot_offsets_dense__Wrong_result_1", v49) 
+  v51 = imm{tag=0; 0 = v49; 1 = v45}
+  v53 = CONST{20}
+  v54 = CONST{10}
+  v55 = v38!!(v54, v53)
+  branch 13 (v55)
 
-==== 13 (v43) ====
-  v48 = CONST{3}
-  v49:tagged_immediate = v43(v48)
-  branch 14 (v49)
+==== 13 (v52) ====
+  v58 = CONST{3}
+  v59:tagged_immediate = v52(v58)
+  branch 15 (v59)
 
-==== 14 (v47:tagged_immediate) ====
-  v51 = CONST{2}
-  v52:tagged_immediate = v43(v51)
-  branch 15 (v52)
+==== 14 (v56:naked_immediate) ====
+  v63 = CONST{2}
+  v64:tagged_immediate = v52(v63)
+  branch 17 (v64)
 
-==== 15 (v50:tagged_immediate) ====
-  v54 = CONST{1}
-  v55:tagged_immediate = v43(v54)
-  branch 16 (v55)
+==== 15 (v57:tagged_immediate) ====
+  v60:naked_immediate = "%untag_immediate"(v57) 
+  branch 14 (v60)
 
-==== 16 (v53:tagged_immediate) ====
-  v57 = CONST{0}
-  v58:tagged_immediate = v43(v57)
-  branch 17 (v58)
+==== 16 (v61:naked_immediate) ====
+  v68 = CONST{1}
+  v69:tagged_immediate = v52(v68)
+  branch 19 (v69)
 
-==== 17 (v56:tagged_immediate) ====
-  v59 = v56 + v53
-  v60 = v59 + v50
-  v61 = v60 + v47
-  v62:naked_immediate = v61 === 70
-  if v62 then 1 (v42) else 18 ()
+==== 17 (v62:tagged_immediate) ====
+  v65:naked_immediate = "%untag_immediate"(v62) 
+  branch 16 (v65)
 
-==== 18 () ====
-  raise v40
+==== 18 (v66:naked_immediate) ====
+  v73 = CONST{0}
+  v74:tagged_immediate = v52(v73)
+  branch 21 (v74)
+
+==== 19 (v67:tagged_immediate) ====
+  v70:naked_immediate = "%untag_immediate"(v67) 
+  branch 18 (v70)
+
+==== 20 (v71:naked_immediate) ====
+  v76:naked_immediate = v71 + v66
+  v77:naked_immediate = v76 + v61
+  v78:naked_immediate = v77 + v56
+  v79:naked_immediate = v78 === 70
+  if v79 then 1 (v51) else 22 ()
+
+==== 21 (v72:tagged_immediate) ====
+  v75:naked_immediate = "%untag_immediate"(v72) 
+  branch 20 (v75)
+
+==== 22 () ====
+  raise v49
 
 

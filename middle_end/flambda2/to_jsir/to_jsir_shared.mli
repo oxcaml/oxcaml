@@ -70,6 +70,18 @@ val nativeint_to_jsir_const : Targetint_32_64.t -> Jsir.constant
 (** Convert a Flambda [Reg_width_const.t] into a [Jsir.constant]. *)
 val reg_width_const : Reg_width_const.t -> Jsir.constant
 
+(** Bind a fresh variable to the tagging of a naked immediate. *)
+val tag_immediate :
+  res:To_jsir_result.t -> Jsir.Var.t -> Jsir.Var.t * To_jsir_result.t
+
+(** The JSIR variable of a Flambda variable. This tags the variable now if its
+    tagging was delayed (see [To_jsir_env.add_delayed_tag]). *)
+val var :
+  env:To_jsir_env.t ->
+  res:To_jsir_result.t ->
+  Variable.t ->
+  Jsir.Var.t * To_jsir_result.t
+
 (** Convert a Flambda [Simple.t] into a [Jsir.Var.t], potentially by adding new
     instructions in the result. *)
 val simple :
@@ -103,9 +115,11 @@ val closure_hint : Code_metadata.t -> Optimization_hint.closure_hint option
 
 (** Make a new block. *)
 val block :
+  ?block_type:Jsir.block_type ->
   env:To_jsir_env.t ->
   res:To_jsir_result.t ->
   tag:Tag.t ->
   mut:Mutability.t ->
   fields:Simple.t list ->
+  unit ->
   Jsir.expr * To_jsir_env.t * To_jsir_result.t

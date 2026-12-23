@@ -172,7 +172,6 @@ let var_names ~first_var =
   in
   names (Var.idx (Var.last ())) []
 
-(* [Var] keeps the Flambda kinds of variables in mutable state too. *)
 let var_kinds ~first_var =
   let open Jsoo_imports.Code in
   let rec kinds i acc =

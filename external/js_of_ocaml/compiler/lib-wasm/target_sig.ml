@@ -16,6 +16,16 @@
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  *)
 
+(** How to obtain the struct of a mixed block. Only [Resolve] follows
+    forwarding pointers. [Reuse] reads a local saved by an earlier [Resolve]. *)
+type mixed_base =
+  | Direct of Code_generation.expression
+  | Resolve of
+      { value : Code_generation.expression
+      ; save_as : Wasm_ast.var option
+      }
+  | Reuse of Wasm_ast.var
+
 module type S = sig
   type expression = Code_generation.expression
 
@@ -52,9 +62,72 @@ module type S = sig
 
     val tag : expression -> expression
 
+    val block_tag : expression -> expression
+    (** The tag of a block, which may be a mixed block. *)
+
     val field : expression -> int -> expression
 
     val set_field : expression -> int -> expression -> unit Code_generation.t
+
+    (** Mixed blocks of the OxCaml JSIR backend: a struct per shape (given by
+        the Wasm types of its fields, and a [name] for it), which holds
+        operations for the runtime ([mixed_ops]), the tag and the fields. *)
+
+    val allocate_mixed :
+         name:string
+      -> Wasm_ast.value_type list
+      -> ops:expression
+      -> tag:int
+      -> Wasm_ast.expression list Code_generation.t
+      -> expression
+
+    val mixed_field :
+      name:string -> Wasm_ast.value_type list -> mixed_base -> int -> expression
+
+    val set_mixed_field :
+         name:string
+      -> Wasm_ast.value_type list
+      -> mixed_base
+      -> int
+      -> expression
+      -> unit Code_generation.t
+
+    val mixed_dup : name:string -> Wasm_ast.value_type list -> expression -> expression
+
+    val mixed_ops :
+         size:int
+      -> value_prefix_size:int
+      -> get:Wasm_ast.var
+      -> set:Wasm_ast.var
+      -> dup:Wasm_ast.var
+      -> Wasm_ast.var
+      -> expression
+    (** Binds a global to the operations of a shape: [get] and [set] access a
+        field as a value, and [dup] copies a block. *)
+
+    (** Arrays of unboxed numbers of the OxCaml JSIR backend: Wasm arrays
+        whose elements have the given storage type ([name] is a name for the
+        kind of the elements). *)
+
+    val allocate_unboxed_array :
+         name:string
+      -> Wasm_ast.storage_type
+      -> Wasm_ast.expression list Code_generation.t
+      -> expression
+
+    val unboxed_array_get :
+      name:string -> Wasm_ast.storage_type -> expression -> expression -> expression
+
+    val unboxed_array_set :
+         name:string
+      -> Wasm_ast.storage_type
+      -> expression
+      -> expression
+      -> expression
+      -> unit Code_generation.t
+
+    val unboxed_array_length :
+      name:string -> Wasm_ast.storage_type -> expression -> expression
 
     val array_get : expression -> expression -> expression
 
@@ -74,7 +147,11 @@ module type S = sig
 
     val float_array_length : expression -> expression
 
-    val gen_array_length : expression -> expression
+    val gen_array_length : ?any_block:bool -> expression -> expression
+
+    val atomic_load_field : expression -> expression -> expression
+
+    val unit_block : expression -> expression
 
     val bytes_length : expression -> expression
 
@@ -109,6 +186,12 @@ module type S = sig
     val func_type : int -> Wasm_ast.func_type
 
     val primitive_type : int -> Wasm_ast.func_type
+
+    val mixed_get_type : Wasm_ast.func_type
+
+    val mixed_set_type : Wasm_ast.func_type
+
+    val mixed_dup_type : Wasm_ast.func_type
   end
 
   module Value : sig
@@ -117,11 +200,6 @@ module type S = sig
     val val_int : expression -> expression
 
     val int_val : expression -> expression
-
-    val untag : expression -> expression
-    (** Like [int_val], but never fails: the result is nonzero when the value
-        is not an integer. For the Flambda primitive [Untag_immediate], which
-        native code applies to pointers ([if (Obj.magic x : bool) then ...]). *)
 
     val check_is_not_zero : expression -> expression
     (** Returns an int32 value *)
@@ -180,8 +258,6 @@ module type S = sig
     val val_int : expression -> expression
 
     val int_val : expression -> expression
-
-    val untag : expression -> expression
 
     val check_is_not_zero : expression -> expression
     (** Returns an int32 value *)

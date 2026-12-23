@@ -645,6 +645,9 @@ let partial_const_init x e st =
         match (Var.Hashtbl.find st.context.types ty).typ with
         | Array { typ = Value (Ref { typ = Eq; _ }); _ } -> W.RefI31 (W.Const (I32 0l))
         | Array { typ = Value F64; _ } -> W.Const (F64 0.)
+        | Array { typ = Value F32; _ } -> W.Const (F32 0.)
+        | Array { typ = Value I64; _ } -> W.Const (I64 0L)
+        | Array { typ = Value I32 | Packed _; _ } -> W.Const (I32 0l)
         | _ -> assert false
       in
       let init_args, patches, _ =

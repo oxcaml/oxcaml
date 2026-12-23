@@ -237,6 +237,73 @@ module Type = struct
   let ref_field ty =
     { W.mut = false; typ = W.Value (Ref { nullable = false; typ = Type ty }) }
 
+  (* Mixed blocks (see [Memory.allocate_mixed]). These types are also defined
+     in the runtime (obj.wat). *)
+
+  let mixed_get_type = { W.params = [ value; I32 ]; result = [ value ] }
+
+  let mixed_set_type = { W.params = [ value; I32; value ]; result = [] }
+
+  let mixed_dup_type = { W.params = [ value ]; result = [ value ] }
+
+  let mixed_ops_type =
+    register_type "mixed_ops" (fun () ->
+        let func name typ =
+          register_type name (fun () ->
+              return { supertype = None; final = true; typ = W.Func typ })
+        in
+        let* get = func "mixed_get" mixed_get_type in
+        let* set = func "mixed_set" mixed_set_type in
+        let* dup = func "mixed_dup" mixed_dup_type in
+        return
+          { supertype = None
+          ; final = true
+          ; typ =
+              W.Struct
+                [ { mut = false; typ = Value I32 }
+                ; { mut = false; typ = Value I32 }
+                ; ref_field get
+                ; ref_field set
+                ; ref_field dup
+                ]
+          })
+
+  let mixed_header_fields =
+    let* ops = mixed_ops_type in
+    return [ ref_field ops; { W.mut = false; typ = W.Value I32 } ]
+
+  let mixed_header_size = 2
+
+  let mixed_type =
+    register_type "mixed" (fun () ->
+        let* fields = mixed_header_fields in
+        return { supertype = None; final = false; typ = W.Struct fields })
+
+  let mixed_block_type ~name field_types =
+    register_type ("mixed_" ^ name) (fun () ->
+        let* mixed = mixed_type in
+        let* header = mixed_header_fields in
+        return
+          { supertype = Some mixed
+          ; final = true
+          ; typ =
+              W.Struct
+                (header
+                @ List.map ~f:(fun typ -> { W.mut = true; typ = W.Value typ }) field_types
+                )
+          })
+
+  (* Arrays of unboxed numbers of the OxCaml JSIR backend. These types are
+     not final, which keeps the arrays of 8-bit integers apart from strings.
+     They are also defined in the runtime (array.wat). *)
+  let unboxed_array_type ~name storage =
+    register_type ("unboxed_" ^ name ^ "_array") (fun () ->
+        return
+          { supertype = None
+          ; final = false
+          ; typ = W.Array { mut = true; typ = storage }
+          })
+
   let code_pointer_fields ~cps arity =
     match arity with
     | 0 ->
@@ -661,20 +728,6 @@ module Value = struct
   let int_lsr i i' = Arith.((i land const 0x7fffffffl) lsr i')
 
   let int_asr = Arith.( asr )
-
-  let untag i =
-    let* e = i in
-    match e with
-    | W.RefI31 _ -> int_val (return e)
-    | _ ->
-        let v = Code.Var.fresh () in
-        seq
-          (store v (return e))
-          (if_expr
-             I32
-             (load v >>| fun e -> W.RefTest ({ nullable = false; typ = I31 }, e))
-             (int_val (load v))
-             (Arith.const 1l))
 end
 
 module Value64 = struct
@@ -732,29 +785,6 @@ module Value64 = struct
              (load v
              >>| fun e ->
              W.StructGet (None, ty, 0, RefCast ({ nullable = false; typ = Type ty }, e))))
-
-  let untag i =
-    let* e = i in
-    match e with
-    | W.RefI31 _ -> int_val (return e)
-    | _ ->
-        let* ty = Type.large_int_type in
-        let v = Code.Var.fresh () in
-        seq
-          (store v (return e))
-          (if_expr
-             I64
-             (load v >>| fun e -> W.RefTest ({ nullable = false; typ = I31 }, e))
-             (load v
-             >>| fun e ->
-             W.I64ExtendI32 (S, I31Get (S, RefCast ({ nullable = false; typ = I31 }, e))))
-             (if_expr
-                I64
-                (load v >>| fun e -> W.RefTest ({ nullable = false; typ = Type ty }, e))
-                (load v
-                >>| fun e ->
-                W.StructGet (None, ty, 0, RefCast ({ nullable = false; typ = Type ty }, e)))
-                (return (W.Const (I64 1L)))))
 
   (* We can assume that 0 is gonna be an i31 as we canonicalize i31-fitting values in an unboxed int *)
   let check_is_not_zero i =
@@ -1024,7 +1054,9 @@ module Memory = struct
     let* e = wasm_cast float_array e in
     return (W.ArrayLen e)
 
-  let gen_array_length e =
+  (* [any_block]: the value may be a block which is not an array (for
+     [Obj.size]). The runtime gives the size of such a block. *)
+  let gen_array_length ?(any_block = false) e =
     let a = Code.Var.fresh_n "a" in
     block_expr
       { params = []; result = [ I32 ] }
@@ -1048,8 +1080,35 @@ module Memory = struct
                in
                instr (Br (1, Some e))))
        in
-       let* e = float_array_length (load a) in
-       instr (W.Push e))
+       if not any_block
+       then
+         let* e = float_array_length (load a) in
+         instr (W.Push e)
+       else
+         let* () =
+           drop
+             (block_expr
+                { params = []; result = [ Type.value ] }
+                (let* float_array = Type.float_array_type in
+                 let* a = load a in
+                 instr
+                   (Br
+                      ( 1
+                      , Some
+                          (W.ArrayLen
+                             (W.Br_on_cast_fail
+                                ( 0
+                                , { nullable = false; typ = Eq }
+                                , { nullable = false; typ = Type float_array }
+                                , a ))) ))))
+         in
+         let* f =
+           register_import
+             ~name:"caml_block_size"
+             (Fun { params = [ Type.value ]; result = [ I32 ] })
+         in
+         let* a = load a in
+         instr (W.Push (Call (f, [ a ]))))
 
   let array_get e e' = wasm_array_get e Arith.(e' + const 1l)
 
@@ -1086,6 +1145,115 @@ module Memory = struct
        in
        let* e = box_float (wasm_array_get ~ty:Type.float_array_type (load a) (load i)) in
        instr (W.Push e))
+
+  (* An atomic load of a field. The runtime deals with a block which is not
+     an array (a mixed block). *)
+  let atomic_load_field e e' =
+    let a = Code.Var.fresh_n "a" in
+    let i = Code.Var.fresh_n "i" in
+    block_expr
+      { params = []; result = [ Type.value ] }
+      (let* () = store a e in
+       let* () = store ~typ:I32 i e' in
+       let* () =
+         drop
+           (block_expr
+              { params = []; result = [ Type.value ] }
+              (let* block = Type.block_type in
+               let* a = load a in
+               let* e =
+                 wasm_array_get
+                   (return
+                      (W.Br_on_cast_fail
+                         ( 0
+                         , { nullable = false; typ = Eq }
+                         , { nullable = false; typ = Type block }
+                         , a )))
+                   Arith.(load i + const 1l)
+               in
+               instr (Br (1, Some e))))
+       in
+       let* f =
+         register_import
+           ~name:"caml_atomic_load_field"
+           (Fun { params = [ Type.value; Type.value ]; result = [ Type.value ] })
+       in
+       let* a = load a in
+       let* i = Value.val_int (load i) in
+       instr (W.Push (Call (f, [ a; i ]))))
+
+  (* The global of a compilation unit holds an ordinary block. The block of
+     a unit which is a mixed block is registered behind such a block, with the
+     tag of forward blocks, which the accesses to its fields look through
+     (see [mixed_cast]). This is a known limitation in the README of [to_jsir]. *)
+  let unit_block e =
+    let* block = Type.block_type in
+    let typ = { W.nullable = false; typ = Type block } in
+    block_expr
+      { params = []; result = [ Ref typ ] }
+      (let* e = e in
+       instr
+         (W.Push
+            (ArrayNewFixed
+               ( block
+               , [ RefI31 (Const (I32 (Int32.of_int Obj.forward_tag)))
+                 ; Br_on_cast (0, { nullable = false; typ = Eq }, typ, e)
+                 ] ))))
+
+  let allocate_unboxed_array ~name (storage : W.storage_type) l =
+    let* ty = Type.unboxed_array_type ~name storage in
+    let* l = l in
+    let len = List.length l in
+    if len <= 10_000
+    then return (W.ArrayNewFixed (ty, l))
+    else
+      (* Wasm engines may cap [array.new_fixed] at 10,000 operands. *)
+      let zero : W.expression =
+        match storage with
+        | Value I64 -> Const (I64 0L)
+        | Value F32 -> Const (F32 0.)
+        | Value I32 | Packed _ -> Const (I32 0l)
+        | Value (F64 | Ref _) -> assert false
+      in
+      let arr = Code.Var.fresh_n "arr" in
+      seq
+        (let* () =
+           store
+             ~typ:(Ref { nullable = false; typ = Type ty })
+             arr
+             (return (W.ArrayNew (ty, zero, Const (I32 (Int32.of_int len)))))
+         in
+         let rec loop i l =
+           match l with
+           | [] -> return ()
+           | h :: t ->
+               let* () =
+                 wasm_array_set
+                   ~ty:(return ty)
+                   (load arr)
+                   (Arith.const (Int32.of_int i))
+                   (return h)
+               in
+               loop (i + 1) t
+         in
+         loop 0 l)
+        (load arr)
+
+  let unboxed_array_get ~name (storage : W.storage_type) e e' =
+    let signage =
+      match storage with
+      | Packed _ -> Some W.S
+      | Value _ -> None
+    in
+    wasm_array_get ?signage ~ty:(Type.unboxed_array_type ~name storage) e e'
+
+  let unboxed_array_set ~name storage e e' e'' =
+    wasm_array_set ~ty:(Type.unboxed_array_type ~name storage) e e' e''
+
+  let unboxed_array_length ~name storage e =
+    let* ty = Type.unboxed_array_type ~name storage in
+    let* e = wasm_cast ty e in
+    return (W.ArrayLen e)
 
   let gen_array_set e e' e'' =
     let a = Code.Var.fresh_n "a" in
@@ -1129,6 +1297,129 @@ module Memory = struct
   let field e idx = wasm_array_get e (Arith.const (Int32.of_int (idx + 1)))
 
   let set_field e idx e' = wasm_array_set e (Arith.const (Int32.of_int (idx + 1))) e'
+
+  let runtime_function name =
+    register_import ~name (Fun { params = [ Type.value ]; result = [ Type.value ] })
+
+  (* The tag is in the first element of a block, and in the header of a
+     mixed block. The runtime gives the tag of the mixed block that any other
+     value stands for (see [mixed_cast]). *)
+  let block_tag e =
+    block_expr
+      { params = []; result = [ Type.value ] }
+      (let* block = Type.block_type in
+       let* mixed = Type.mixed_type in
+       let* e = e in
+       let* not_mixed =
+         block_expr
+           { params = []; result = [ Type.value ] }
+           (let* not_block =
+              block_expr
+                { params = []; result = [ Type.value ] }
+                (instr
+                   (W.Br
+                      ( 2
+                      , Some
+                          (W.ArrayGet
+                             ( None
+                             , block
+                             , W.Br_on_cast_fail
+                                 ( 0
+                                 , { nullable = false; typ = Eq }
+                                 , { nullable = false; typ = Type block }
+                                 , e )
+                             , Const (I32 0l) )) )))
+            in
+            instr
+              (W.Br
+                 ( 1
+                 , Some
+                     (W.RefI31
+                        (StructGet
+                           ( None
+                           , mixed
+                           , 1
+                           , W.Br_on_cast_fail
+                               ( 0
+                               , { nullable = false; typ = Eq }
+                               , { nullable = false; typ = Type mixed }
+                               , not_block ) ))) )))
+       in
+       let* f = runtime_function "caml_mixed_tag" in
+       instr (W.Push (Call (f, [ not_mixed ]))))
+
+  let allocate_mixed ~name field_types ~ops ~tag l =
+    let* ty = Type.mixed_block_type ~name field_types in
+    let* ops = ops in
+    let* l = l in
+    return (W.StructNew (ty, ops :: Const (I32 (Int32.of_int tag)) :: l))
+
+  (* The dummy block that [caml_alloc_dummy_mixed_struct] allocates for a recursive
+     definition is not a struct of this type, and neither is the block that a
+     compilation unit is registered behind ([unit_block]): the runtime gives
+     the block that these stand for. *)
+  let mixed_cast ty (base : Target_sig.mixed_base) =
+    match base with
+    | Direct e -> wasm_cast ty e
+    | Reuse x -> load x
+    | Resolve { value; save_as } -> (
+        let typ = { W.nullable = false; typ = Type ty } in
+        let resolved =
+          block_expr
+            { params = []; result = [ Ref typ ] }
+            (let* e = value in
+             let* f = runtime_function "caml_mixed_forward" in
+             let check = W.Br_on_cast (0, { nullable = false; typ = Eq }, typ, e) in
+             instr (W.Push (RefCast (typ, Call (f, [ check ])))))
+        in
+        match save_as with
+        | None -> resolved
+        | Some x -> tee ~typ:(Ref typ) x resolved)
+
+  let mixed_field ~name field_types base idx =
+    let* ty = Type.mixed_block_type ~name field_types in
+    let* e = mixed_cast ty base in
+    return (W.StructGet (None, ty, idx + Type.mixed_header_size, e))
+
+  let set_mixed_field ~name field_types base idx e' =
+    let* ty = Type.mixed_block_type ~name field_types in
+    let* e = mixed_cast ty base in
+    let* e' = e' in
+    instr (W.StructSet (ty, idx + Type.mixed_header_size, e, e'))
+
+  let mixed_dup ~name field_types e =
+    let* ty = Type.mixed_block_type ~name field_types in
+    let x = Code.Var.fresh () in
+    let typ = W.Ref { nullable = false; typ = Type ty } in
+    seq
+      (store ~typ x (wasm_cast ty e))
+      (let* fields =
+         expression_list
+           (fun i ->
+             let* x = load x in
+             return (W.StructGet (None, ty, i, x)))
+           (List.init
+              ~len:(Type.mixed_header_size + List.length field_types)
+              ~f:(fun i -> i))
+       in
+       return (W.StructNew (ty, fields)))
+
+  let mixed_ops ~size ~value_prefix_size ~get ~set ~dup x =
+    let* ty = Type.mixed_ops_type in
+    let* () =
+      register_global
+        x
+        { mut = false; typ = Ref { nullable = false; typ = Type ty } }
+        (W.StructNew
+           ( ty
+           , [ Const (I32 (Int32.of_int size))
+             ; Const (I32 (Int32.of_int value_prefix_size))
+             ; RefFunc get
+             ; RefFunc set
+             ; RefFunc dup
+             ] ))
+    in
+    return (W.GlobalGet x)
 
   let env_start ~no_code_pointer arity =
     if no_code_pointer

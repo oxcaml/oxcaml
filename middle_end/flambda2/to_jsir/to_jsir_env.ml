@@ -58,7 +58,9 @@ type t =
     function_slots : Jsir.Var.t Function_slot.Map.t;
     value_slots : Jsir.Var.t Value_slot.Map.t;
     traps : Continuation.t list;
-    my_closure : Variable.t option
+    my_closure : Variable.t option;
+    naked_immediates : Jsir.Var.t Jsir.Var.Map.t;
+    delayed_tags : Jsir.Var.t Variable.Map.t
   }
 
 let create ~module_symbol ~offsets ~all_code ~return_continuation
@@ -77,7 +79,9 @@ let create ~module_symbol ~offsets ~all_code ~return_continuation
     function_slots = Function_slot.Map.empty;
     value_slots = Value_slot.Map.empty;
     traps = [];
-    my_closure = None
+    my_closure = None;
+    naked_immediates = Jsir.Var.Map.empty;
+    delayed_tags = Variable.Map.empty
   }
 
 let module_symbol t = t.module_symbol
@@ -87,7 +91,13 @@ let return_continuation t = t.return_continuation
 let exn_continuation t = t.exn_continuation
 
 let enter_function_body t ~return_continuation ~exn_continuation =
-  { t with return_continuation; exn_continuation; at_unit_toplevel = false }
+  { t with
+    return_continuation;
+    exn_continuation;
+    at_unit_toplevel = false;
+    naked_immediates = Jsir.Var.Map.empty;
+    delayed_tags = Variable.Map.empty
+  }
 
 let at_unit_toplevel t = t.at_unit_toplevel
 
@@ -147,7 +157,16 @@ let get_continuation_exn t cont = Continuation.Map.find cont t.continuations
 
 let get_exn_handler_exn t cont = Continuation.Map.find cont t.exn_handlers
 
-let get_var_exn t fvar = Variable.Map.find fvar t.vars
+let delayed_tag t fvar = Variable.Map.find_opt fvar t.delayed_tags
+
+let get_var_exn t fvar =
+  if Variable.Map.mem fvar t.delayed_tags
+  then
+    Misc.fatal_errorf
+      "To_jsir_env.get_var_exn: the tagging of %a is delayed (see        \
+       [To_jsir_shared.simple])"
+      Variable.print fvar;
+  Variable.Map.find fvar t.vars
 
 let get_symbol t ~res symbol =
   match Symbol.compilation_unit symbol |> Current_unit.is_current with
@@ -243,9 +262,20 @@ let get_value_slot t vslot = Value_slot.Map.find_opt vslot t.value_slots
 
 let get_value_slot_exn t vslot = Value_slot.Map.find vslot t.value_slots
 
+let add_delayed_tag t fvar ~naked =
+  { t with delayed_tags = Variable.Map.add fvar naked t.delayed_tags }
+
+let remove_delayed_tag t fvar =
+  { t with delayed_tags = Variable.Map.remove fvar t.delayed_tags }
+
+let delayed_tags t = Variable.Map.bindings t.delayed_tags
+
 let add_var_alias_of_var_exn t ~var ~alias_of =
-  let jvar = get_var_exn t alias_of in
-  add_var t var jvar
+  match delayed_tag t alias_of with
+  | Some naked -> add_delayed_tag t var ~naked
+  | None ->
+    let jvar = get_var_exn t alias_of in
+    add_var t var jvar
 
 let add_symbol_alias_of_var_exn t ~res ~symbol ~alias_of =
   let jvar = get_var_exn t alias_of in
@@ -290,3 +320,16 @@ let is_my_closure t var =
   match t.my_closure with
   | None -> false
   | Some my_closure -> Variable.equal var my_closure
+
+let add_naked_immediate t ~tagged ~naked =
+  { t with naked_immediates = Jsir.Var.Map.add tagged naked t.naked_immediates }
+
+let naked_immediate t tagged = Jsir.Var.Map.find_opt tagged t.naked_immediates
+
+let with_static_definitions scope ~from =
+  { scope with
+    symbols = from.symbols;
+    code_ids = from.code_ids;
+    function_slots = from.function_slots;
+    value_slots = from.value_slots
+  }

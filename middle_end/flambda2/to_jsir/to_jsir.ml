@@ -29,15 +29,30 @@
 open! Flambda.Import
 open! Jsoo_imports.Import
 
+let used_at_most_once ~num_occurrences_of_bound_vars fvar =
+  match
+    (Variable.Map.find_opt fvar num_occurrences_of_bound_vars
+      : Num_occurrences.By_name_mode.t option)
+  with
+  | Some { normal = Zero | One; phantom = _ } -> true
+  | Some { normal = More_than_one; phantom = _ } | None -> false
+
 (** Bind a fresh variable to the result of translating [simple] into JSIR, and
     map [fvar] to this new variable in the environment. *)
-let create_let_simple ~env ~res fvar simple =
+let create_let_simple ~env ~res ~num_occurrences_of_bound_vars fvar simple =
   Simple.pattern_match' simple
     ~var:(fun name ~coercion:_ ->
-      let env =
-        To_jsir_env.add_var_alias_of_var_exn env ~var:fvar ~alias_of:name
-      in
-      env, res)
+      match To_jsir_env.delayed_tag env name with
+      | Some naked
+        when not (used_at_most_once ~num_occurrences_of_bound_vars fvar) ->
+        let tagged, res = To_jsir_shared.tag_immediate ~res naked in
+        let env = To_jsir_env.add_var env fvar tagged in
+        To_jsir_env.add_naked_immediate env ~tagged ~naked, res
+      | Some _ | None ->
+        let env =
+          To_jsir_env.add_var_alias_of_var_exn env ~var:fvar ~alias_of:name
+        in
+        env, res)
     ~symbol:(fun symbol ~coercion:_ ->
       To_jsir_env.add_var_alias_of_symbol_exn env ~res ~var:fvar
         ~alias_of:symbol)
@@ -56,12 +71,36 @@ let create_let_prim ~env ~res fvar prim =
   match jvar with
   | None -> env, res
   | Some jvar ->
-    (* A primitive translated as the identity gives back the variable of its
-       argument, which keeps its own kind. *)
     Option.iter
       (To_jsir_target.set_kind_if_unset jvar)
       (To_jsir_target.jsir_kind (Flambda_primitive.result_kind' prim));
     To_jsir_env.add_var env fvar jvar, res
+
+let delayed_tag ~env ~num_occurrences_of_bound_vars fvar
+    (prim : Flambda_primitive.t) =
+  match Clflags.jsir_target_exn (), prim with
+  | Js, _ -> None
+  | Wasm, (Nullary _ | Binary _ | Ternary _ | Quaternary _ | Variadic _) -> None
+  | Wasm, Unary (op, arg) ->
+    if
+      Flambda_primitive.equal_unary_primitive op Tag_immediate
+      && used_at_most_once ~num_occurrences_of_bound_vars fvar
+    then
+      Simple.pattern_match' arg
+        ~var:(fun name ~coercion:_ -> Some (To_jsir_env.get_var_exn env name))
+        ~symbol:(fun _ ~coercion:_ -> None)
+        ~const:(fun _ -> None)
+    else None
+
+let flush_delayed_tags ~env ~res =
+  List.fold_left
+    (fun (env, res) (fvar, naked) ->
+      let tagged, res = To_jsir_shared.tag_immediate ~res naked in
+      let env = To_jsir_env.remove_delayed_tag env fvar in
+      let env = To_jsir_env.add_var env fvar tagged in
+      To_jsir_env.add_naked_immediate env ~tagged ~naked, res)
+    (env, res)
+    (To_jsir_env.delayed_tags env)
 
 (** Apply the function pointed to by the variable in [f] with [args], bind the
     return value to a variable, and return the variable and the result. *)
@@ -186,16 +225,19 @@ and let_expr ~env ~res e =
           Let.print e)
 
 and let_expr_normal ~env ~res e ~(bound_pattern : Bound_pattern.t)
-    ~num_occurrences_of_bound_vars:_ ~body =
+    ~num_occurrences_of_bound_vars ~body =
   let env, res =
     match bound_pattern, Let.defining_expr e with
     | Singleton v, Simple s ->
       let fvar = Bound_var.var v in
-      create_let_simple ~env ~res fvar s
-    | Singleton v, Prim (p, dbg) ->
+      create_let_simple ~env ~res ~num_occurrences_of_bound_vars fvar s
+    | Singleton v, Prim (p, dbg) -> (
       let fvar = Bound_var.var v in
-      To_jsir_result.with_debuginfo_exn res dbg ~event_after:true ~f:(fun res ->
-          create_let_prim ~env ~res fvar p)
+      match delayed_tag ~env ~num_occurrences_of_bound_vars fvar p with
+      | Some naked -> To_jsir_env.add_delayed_tag env fvar ~naked, res
+      | None ->
+        To_jsir_result.with_debuginfo_exn res dbg ~event_after:true
+          ~f:(fun res -> create_let_prim ~env ~res fvar p))
     | Set_of_closures bound_vars, Set_of_closures (soc, _alloc_mode) -> (
       match Clflags.jsir_target_exn () with
       | Js ->
@@ -235,20 +277,14 @@ and let_cont ~env ~res (e : Flambda.Let_cont_expr.t) =
             To_jsir_result.add_instr_exn res (Let (null, Constant Null_))
           in
           To_jsir_result.add_instr_exn res
-            (Let (var, Block (0, [| null |], NotArray, Maybe_mutable))))
+            (Let (var, Block (0, [| null |], Plain_block, Maybe_mutable))))
         res extra_args_boxed
     in
     extra_args_boxed, res
   in
-  (* A note on evaluation order: let_cont k = [handler] in [body] should be more
-     interpreted like [body] where k = [handler], and control flow flows from
-     [body] to [handler]. While variables aren't captured in continuations and
-     must be passed explicitly, symbols defined in [body] are scoped in
-     [handler].
-
-     Hence, we translate [body] before [handler], but make sure that the name
-     [k] exists in the environment before translating [body] so that we can use
-     it. *)
+  (* Translate the body first: it can define symbols and code IDs that dominate
+     the handler. Local bindings and cached computations follow lexical scope,
+     not translation order. *)
   match e with
   | Non_recursive
       { handler; num_free_occurrences = _; is_applied_with_traps = _ } ->
@@ -256,16 +292,14 @@ and let_cont ~env ~res (e : Flambda.Let_cont_expr.t) =
         let handler = Non_recursive_let_cont_handler.handler handler in
         Continuation_handler.pattern_match handler
           ~f:(fun params ~handler:cont_body ->
-            let params, env = To_jsir_shared.bound_parameters ~env params in
+            let params, handler_env =
+              To_jsir_shared.bound_parameters ~env params
+            in
             let res, addr = To_jsir_result.reserve_address res in
-            let env, res =
+            let body_env, res =
               match Continuation_handler.is_exn_handler handler with
               | false ->
                 let env = To_jsir_env.add_continuation env k addr in
-                (* CR selee: we keep the environment because we need the symbols
-                   defined there, but really there should be a way to flush
-                   variables out of the environment to respect flambda scoping
-                   invariants *)
                 let env, res = expr ~env ~res body in
                 let res =
                   To_jsir_result.new_block_with_addr_exn res ~params ~addr
@@ -300,6 +334,9 @@ and let_cont ~env ~res (e : Flambda.Let_cont_expr.t) =
                 in
                 env, res
             in
+            let env =
+              To_jsir_env.with_static_definitions handler_env ~from:body_env
+            in
             expr ~env ~res cont_body))
   | Recursive handlers ->
     Recursive_let_cont_handlers.pattern_match handlers
@@ -311,6 +348,7 @@ and let_cont ~env ~res (e : Flambda.Let_cont_expr.t) =
              handlers:@ %a"
             Let_cont.print e;
         let domain = Flambda.Continuation_handlers.domain conts in
+        let env, res = flush_delayed_tags ~env ~res in
         let env, res =
           (* See explanation in [To_jsir_static_const.code]: we first reserve
              addresses representing each continuation, so that mutually
@@ -322,7 +360,8 @@ and let_cont ~env ~res (e : Flambda.Let_cont_expr.t) =
               env, res)
             (env, res) domain
         in
-        let env, res = expr ~env ~res body in
+        let body_env, res = expr ~env ~res body in
+        let env = To_jsir_env.with_static_definitions env ~from:body_env in
         let res =
           Continuation.Lmap.fold
             (fun k handler res ->
@@ -385,8 +424,6 @@ and apply_expr ~env ~res e =
         | `Branch _ -> true)
       ~f:(fun res -> apply_expr0 ~env ~res e)
   in
-  (* The result of a call of a closure, a method or an external is a value,
-     which wasm_of_ocaml unboxes when the kind is naked. *)
   let return_arity = Apply_expr.return_arity e in
   To_jsir_target.set_kind_if_unset return_var
     (To_jsir_target.result_kind return_arity);
@@ -599,7 +636,7 @@ and apply_cont0 ~env ~res apply_cont =
           (* We box these back into a regular tuple - we will unbox this at the
              application site. *)
           let args = Array.of_list args in
-          let block : Jsir.expr = Block (0, args, NotArray, Immutable) in
+          let block : Jsir.expr = Block (0, args, Plain_block, Immutable) in
           let arg = Jsir.Var.fresh () in
           arg, To_jsir_result.add_instr_exn res (Let (arg, block))
       in
@@ -701,8 +738,26 @@ and switch ~env ~res e =
         let last, res, invalid_block =
           match arm with
           | Some arm ->
-            let last, res = apply_cont0 ~env ~res (Switch_arm.action arm) in
-            last, res, invalid_block
+            let action = Switch_arm.action arm in
+            let has_delayed_tag =
+              List.exists
+                (fun arg ->
+                  Simple.pattern_match' arg
+                    ~var:(fun name ~coercion:_ ->
+                      Option.is_some (To_jsir_env.delayed_tag env name))
+                    ~symbol:(fun _ ~coercion:_ -> false)
+                    ~const:(fun _ -> false))
+                (Apply_cont.args action)
+            in
+            if has_delayed_tag
+            then
+              let res, addr = To_jsir_result.new_block res ~params:[] in
+              let last, res = apply_cont0 ~env ~res action in
+              let res = To_jsir_result.end_block_with_last_exn res last in
+              (Branch (addr, []) : Jsir.last), res, invalid_block
+            else
+              let last, res = apply_cont0 ~env ~res action in
+              last, res, invalid_block
           | None ->
             let res, addr =
               match invalid_block with

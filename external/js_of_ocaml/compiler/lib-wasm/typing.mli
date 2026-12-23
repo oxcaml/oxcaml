@@ -66,14 +66,21 @@ type t
 val var_type : t -> Code.Var.t -> typ
 
 val return_type : t -> Code.Var.t -> typ
+(** Result type of the function body. A [Code] with a naked result may
+    return a value to preserve tail calls. *)
 
-val unboxed_at_definition : t -> Code.Var.t -> bool
-(** Whether the variable is bound to an expression that evaluates to a value,
-    which must be unboxed to the type of the variable. Always [false] for the
-    types inferred by {!f}. *)
+val definition_type : t -> Code.Var.t -> typ option
+(** The type of the expression that the variable is bound to, when its result
+    must be converted to the type of the variable. Always [None] for the types
+    inferred by {!f}. *)
 
 val kind_type : Code.Kind.t -> typ
-(** The type of a parameter or of the result of a [Code], of this kind. *)
+(** The type of a variable of this kind. *)
+
+val is_value_type : typ -> bool
+
+val boxed_type : typ -> typ
+(** The type of the boxed values of an unboxed type. *)
 
 val reset : unit -> unit
 

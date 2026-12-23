@@ -109,8 +109,8 @@ let set_kind_if_unset var kind =
   | Some _ -> ()
   | None -> Jsir.Var.set_kind var kind
 
-(* Variables of the unsupported kinds (no SIMD) cannot be given a value, as the
-   primitives producing them are rejected. *)
+(* Variables of the unsupported kinds cannot be given a value, as the primitives
+   producing them are rejected. *)
 let jsir_kind_or_value kind : Jsir.Kind.t =
   match jsir_kind_with_subkind kind with Some kind -> kind | None -> Value
 
@@ -124,6 +124,51 @@ let result_kind arity : Jsir.Kind.t =
     (* No result is returned as a dummy value, and several unarised results are
        returned as a block. *)
     Value
+
+let mixed_block_shape shape ~unsupported : Jsir.mixed_block_shape option =
+  match Clflags.jsir_target_exn () with
+  | Js -> None
+  | Wasm ->
+    let field_kind kind =
+      match jsir_kind kind with Some kind -> kind | None -> unsupported ()
+    in
+    Some
+      (Array.map field_kind (Flambda_kind.Mixed_block_shape.field_kinds shape))
+
+let unboxed_array (kind : Jsir.Kind.t) : Jsir.block_type =
+  match Clflags.jsir_target_exn () with
+  | Js -> Array
+  | Wasm -> Unboxed_array kind
+
+let unboxed_array_kind (kind : Flambda_primitive.Array_kind.t) :
+    Jsir.Kind.t option =
+  match Clflags.jsir_target_exn () with
+  | Js -> None
+  | Wasm -> (
+    match kind with
+    | Naked_ints -> Some Naked_immediate
+    | Naked_int8s -> Some Naked_int8
+    | Naked_int16s -> Some Naked_int16
+    | Naked_int32s -> Some Naked_int32
+    | Naked_int64s -> Some Naked_int64
+    | Naked_nativeints -> Some Naked_nativeint
+    | Naked_float32s -> Some Naked_float32
+    | Immediates | Gc_ignorable_values | Values | Naked_floats | Naked_vec128s
+    | Naked_vec256s | Naked_vec512s | Naked_masks | Unboxed_product _ ->
+      None)
+
+let block_index_kind kind =
+  (* See [caml_unboxed_array_get/set]. *)
+  match jsir_kind_with_subkind kind with
+  | None | Some (Value | Tagged_immediate) -> 0
+  | Some Naked_immediate -> 1
+  | Some Naked_int8 -> 2
+  | Some Naked_int16 -> 3
+  | Some Naked_int32 -> 4
+  | Some Naked_int64 -> 5
+  | Some Naked_nativeint -> 6
+  | Some Naked_float32 -> 7
+  | Some Naked_float -> 8
 
 let void_placeholder_kind : Jsir.Kind.t = Tagged_immediate
 

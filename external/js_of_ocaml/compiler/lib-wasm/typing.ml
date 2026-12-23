@@ -388,6 +388,38 @@ type st =
             by [Apply_code] calls. *)
   }
 
+let unboxed_int () : typ =
+  Int (if Config.Flag.portable_int () then Large_normalized else Small_normalized)
+
+let naked_kind_type (kind : Code.Kind.t) : typ option =
+  match kind with
+  | Value | Tagged_immediate -> None
+  | Naked_immediate | Naked_int8 | Naked_int16 -> Some (unboxed_int ())
+  | Naked_int32 -> Some (Number (Int32, Unboxed))
+  | Naked_int64 -> Some (Number (Int64, Unboxed))
+  | Naked_nativeint -> Some (Number (Nativeint, Unboxed))
+  | Naked_float32 -> Some (Number (Float32, Unboxed))
+  | Naked_float -> Some (Number (Float, Unboxed))
+
+(* The type of a variable of this kind. A tagged immediate is a value
+   ([Int Ref]), which might not be an integer in WebAssembly (e.g. a JavaScript
+   [undefined] of type [unit]). *)
+let kind_type (kind : Code.Kind.t) : typ =
+  match naked_kind_type kind with
+  | Some typ -> typ
+  | None -> (
+      match kind with
+      | Tagged_immediate -> Int Ref
+      | Value
+      | Naked_immediate
+      | Naked_int8
+      | Naked_int16
+      | Naked_int32
+      | Naked_int64
+      | Naked_nativeint
+      | Naked_float32
+      | Naked_float -> Top)
+
 let rec constant_type (c : constant) =
   match c with
   | Int i -> Int (Integer.kind_of_targetint i)
@@ -526,7 +558,8 @@ let propagate st approx x : Domain.t =
       | Project_function_slot _
       | Project_value_slot _ -> Top
       | Apply_code { code; _ } -> apply_code_type st approx code
-      | Block (_, lst, _, _) ->
+      | Block (_, _, (Mixed_block _ | Unboxed_array _), _) -> Top
+      | Block (_, lst, (Array | Plain_block | Unknown), _) ->
           Tuple
             (Array.mapi
                ~f:(fun i y ->
@@ -537,6 +570,7 @@ let propagate st approx x : Domain.t =
                      Domain.limit (Domain.box (Var.Tbl.get approx y)))
                lst)
       | Field (_, _, Float) -> Number (Float, Unboxed)
+      | Field (_, n, Mixed shape) -> kind_type shape.(n)
       | Field (y, n, Non_float) -> (
           match Var.Tbl.get approx y with
           | Tuple t -> if n < Array.length t then t.(n) else Bot
@@ -736,7 +770,14 @@ let box_numbers p st types =
                         | None -> true
                         | Some (g, _) -> not (can_unbox_parameters st.fun_info g)
                       then List.iter ~f:box args
-                  | Block (tag, lst, _, _) -> if tag <> 254 then Array.iter ~f:box lst
+                  | Block (_, lst, Mixed_block shape, _) ->
+                      Array.iteri
+                        ~f:(fun n y ->
+                          if Code.Kind.is_value_or_tagged_immediate shape.(n) then box y)
+                        lst
+                  | Block (_, _, Unboxed_array _, _) -> ()
+                  | Block (tag, lst, (Array | Plain_block | Unknown), _) ->
+                      if tag <> 254 then Array.iter ~f:box lst
                   | Set_of_closures { function_slots = _; value_slots } ->
                       List.iter ~f:(fun (_, y) -> box y) value_slots
                   | Project_function_slot { closure; _ }
@@ -769,6 +810,8 @@ let box_numbers p st types =
                   | Prim ((Vectlength _ | Array_get | Not | IsInt | Lt | Le | Ult), _)
                   | Field _ | Closure _ | Constant _ | Special _ -> ())
               | Set_field (_, _, Non_float, y) | Array_set (_, _, y) -> box y
+              | Set_field (_, n, Mixed shape, y) ->
+                  if Code.Kind.is_value_or_tagged_immediate shape.(n) then box y
               | Assign _ | Offset_ref _ | Set_field (_, _, Float, _) | Event _ -> ())
             b.body;
           match b.branch with
@@ -792,10 +835,9 @@ let print_opt types global_flow_state f e =
 type t =
   { types : typ Var.Tbl.t
   ; return_types : typ Var.Hashtbl.t
-  ; unboxed_at_definition : Var.ISet.t
-        (** Variables bound to an expression that evaluates to a value, which
-            is unboxed to the type of the variable when it is bound. Only
-            used with Flambda kinds (see [from_flambda_kinds]). *)
+  ; definition_types : typ Var.Hashtbl.t
+        (** The type of the expression that a variable is bound to, when it
+            is not the type of the variable. Only used with Flambda kinds. *)
   }
 
 let f ~global_flow_state ~global_flow_info ~fun_info ~deadcode_sentinel p =
@@ -855,68 +897,68 @@ let f ~global_flow_state ~global_flow_info ~fun_info ~deadcode_sentinel p =
               (Var.Set.fold (fun x t -> Domain.join (Var.Tbl.get types x) t) s Bot))
         name_opt)
     ();
-  { types; return_types; unboxed_at_definition = Var.ISet.empty () }
+  { types; return_types; definition_types = Var.Hashtbl.create 1 }
 
-(* Types from the Flambda kinds of the OxCaml JSIR backend.
+(* Types from the Flambda kinds of the OxCaml JSIR backend. Nothing is
+   inferred: the type of a variable is given by its kind.
+   - [Value] and [Tagged_immediate] variables are values. An integer is only
+     unboxed as a [Naked_immediate], where Flambda untags it.
+   - Variables of a naked kind are unboxed numbers, except when forwarding
+     the boxed result of a tail call (see [box_tail_results]).
+   - A [Code] takes its parameters with the types of their kinds.
+   - An expression which does not produce the representation of the variable
+     it is bound to is converted there (see [definition_types]).
 
-   Flambda has already chosen the representation of every variable (its kind),
-   where numbers are boxed and unboxed ([Code.Number_conversion]), and the
-   calling convention of every [Code] (the kinds of its parameters and result).
-   The types are read off this information, instead of being inferred by [f]:
-   - a [Code] parameter and result have the type of their kind;
-   - a block parameter has the type of its kind;
-   - a variable bound by [Let] has the type of its defining expression: the
-     type of a constant, the result type of a primitive, the result kind of the
-     [Code] of an [Apply_code]... It only depends on the kind of the variable
-     where the expression can produce several representations: a number is
-     boxed if the kind of the variable is [Value], and a value is unboxed if
-     the variable has a naked kind (see [unboxed_at_definition]).
-
-   A variable without a kind, such as the ones that js_of_ocaml passes create,
-   is a value, or has the type of its defining expression. This is always
-   correct, as code generation converts a variable from its type to the type
-   expected where it is used. *)
-
-let unboxed_int () : typ =
-  Int (if Config.Flag.portable_int () then Large_normalized else Small_normalized)
-
-let naked_kind_type (kind : Code.Kind.t) : typ option =
-  match kind with
-  | Value | Tagged_immediate -> None
-  | Naked_immediate | Naked_int8 | Naked_int16 -> Some (unboxed_int ())
-  | Naked_int32 -> Some (Number (Int32, Unboxed))
-  | Naked_int64 -> Some (Number (Int64, Unboxed))
-  | Naked_nativeint -> Some (Number (Nativeint, Unboxed))
-  | Naked_float32 -> Some (Number (Float32, Unboxed))
-  | Naked_float -> Some (Number (Float, Unboxed))
-
-(* The type of a block parameter, and of a parameter or of the result of a
-   [Code]. A tagged immediate is a value, which is known to be an integer
-   ([Int Ref]): it is not unboxed, as the kind of the variable is [Value]. The
-   subkind could not be trusted for this anyway: the values of some abstract
-   immediate types are not integers in the WebAssembly runtime (the stacks
-   of [Effect], for instance). *)
-let kind_type (kind : Code.Kind.t) : typ =
-  match naked_kind_type kind with
-  | Some typ -> typ
-  | None -> (
-      match kind with
-      | Tagged_immediate -> Int Ref
-      | Value
-      | Naked_immediate
-      | Naked_int8
-      | Naked_int16
-      | Naked_int32
-      | Naked_int64
-      | Naked_nativeint
-      | Naked_float32
-      | Naked_float -> Top)
+   A variable without a kind has the type of the expression it is bound to (a
+   value, for a parameter). *)
 
 let is_value_type typ =
   match typ with
   | Top | Int Ref | Number (_, Boxed) | Tuple _ | Bigarray _ | Null | Bot -> true
   | Int (Large_normalized | Large_unnormalized | Small_normalized | Small_unnormalized)
   | Number (_, Unboxed) -> false
+
+let boxed_type = Domain.box
+
+(* A Wasm tail call must forward its result without conversion. Closures
+   return values. For imports we cannot see whether the callee tail-calls a
+   closure, so use its boxed-result entry too. Propagate this requirement
+   backwards over local direct tail calls. A chain can then switch from boxed
+   to unboxed results at most once, when it enters purely local direct code. *)
+let box_tail_results blocks ~naked_codes ~types ~return_types =
+  let callers = Var.Hashtbl.create 16 in
+  let pending = ref [] in
+  let visit caller pc () =
+    let block = Addr.Map.find pc blocks in
+    match block.branch with
+    | Return x -> (
+        match Code.last_instr block.body with
+        | Some (Let (y, Apply _)) when Var.equal x y -> pending := (caller, x) :: !pending
+        | Some (Let (y, Apply_code { code; _ })) when Var.equal x y ->
+            if Var.Hashtbl.mem naked_codes code
+            then Var.Hashtbl.add callers code (caller, x)
+            else pending := (caller, x) :: !pending
+        | _ -> ())
+    | Raise _ | Stop | Branch _ | Cond _ | Switch _ | Pushtrap _ | Poptrap _ -> ()
+  in
+  Var.Hashtbl.iter
+    (fun c pc ->
+      Code.traverse { fold = Code.fold_children_skip_try_body } (visit c) pc blocks ())
+    naked_codes;
+  let rec propagate = function
+    | [] -> ()
+    | (caller, x) :: rest ->
+        (* Retype each tail site as well as the function: otherwise the call
+           would unbox [x] and the return would immediately box it again. *)
+        Var.Tbl.set types x (boxed_type (Var.Tbl.get types x));
+        let result = Var.Hashtbl.find return_types caller in
+        if is_value_type result
+        then propagate rest
+        else (
+          Var.Hashtbl.replace return_types caller (boxed_type result);
+          propagate (List.rev_append (Var.Hashtbl.find_all callers caller) rest))
+  in
+  propagate !pending
 
 let rec set_code_parameter_types types params param_kinds =
   (* The last parameter, which has no kind, is the closure. *)
@@ -930,8 +972,9 @@ let from_flambda_kinds ~deadcode_sentinel (p : program) =
   let t = Timer.make () in
   let types = Var.Tbl.make () Top in
   let return_types = Var.Hashtbl.create 128 in
-  let unboxed_at_definition = Var.ISet.empty () in
+  let definition_types = Var.Hashtbl.create 128 in
   let defs = Var.Hashtbl.create 1024 in
+  let naked_codes = Var.Hashtbl.create 16 in
   Addr.Map.iter
     (fun _ block ->
       List.iter block.params ~f:(fun x ->
@@ -940,9 +983,11 @@ let from_flambda_kinds ~deadcode_sentinel (p : program) =
           | Some kind -> Var.Tbl.set types x (kind_type kind));
       List.iter block.body ~f:(fun i ->
           match i with
-          | Let (c, Code { params; param_kinds; result_kind; _ }) ->
+          | Let (c, Code { params; param_kinds; result_kind; cont = pc, _; _ }) ->
               set_code_parameter_types types params param_kinds;
-              Var.Hashtbl.replace return_types c (kind_type result_kind)
+              let result = kind_type result_kind in
+              Var.Hashtbl.replace return_types c result;
+              if not (is_value_type result) then Var.Hashtbl.add naked_codes c pc
           | Let (c, External_code { result_kind; _ }) ->
               Var.Hashtbl.replace return_types c (kind_type result_kind)
           | Let (x, e) -> Var.Hashtbl.replace defs x e
@@ -976,6 +1021,7 @@ let from_flambda_kinds ~deadcode_sentinel (p : program) =
       | Apply_code { code; _ } ->
           Var.Hashtbl.find_opt return_types code |> Option.value ~default:Top
       | Field (_, _, Float) -> Number (Float, Unboxed)
+      | Field (_, n, Mixed shape) -> kind_type shape.(n)
       | Prim ((Vectlength _ | Not | IsInt | Eq | Neq | Lt | Le | Ult), _) ->
           Int Small_normalized
       | Prim (Extern (prim, hint), args) -> (
@@ -997,6 +1043,14 @@ let from_flambda_kinds ~deadcode_sentinel (p : program) =
     match natural, Var.get_kind x with
     | Number (n, _), Some (Value | Tagged_immediate) -> Number (n, Boxed)
     | Number (n, _), (None | Some _) -> Number (n, Unboxed)
+    | ( Int (Small_normalized | Small_unnormalized | Large_normalized | Large_unnormalized)
+      , Some (Value | Tagged_immediate) ) ->
+        (match e with
+        | Apply _ | Apply_code _ ->
+            (* Converted by the translation of the call, as below. *)
+            ()
+        | _ -> Var.Hashtbl.replace definition_types x natural);
+        Int Ref
     | _, (None | Some (Value | Tagged_immediate)) -> natural
     | _, Some kind -> (
         if not (is_value_type natural)
@@ -1010,10 +1064,13 @@ let from_flambda_kinds ~deadcode_sentinel (p : program) =
                   (* The result of a call is converted to the type of the
                      variable by the translation of the call. *)
                   ()
-              | _ -> Var.ISet.add unboxed_at_definition x);
+              | _ -> Var.Hashtbl.replace definition_types x Top);
               typ)
   in
   Var.Hashtbl.iter (fun x _ -> ignore (var_type x : typ)) defs;
+  (* Type non-tail call results from the declared kinds before choosing which
+     function bodies return values rather than naked numbers. *)
+  box_tail_results p.blocks ~naked_codes ~types ~return_types;
   Var.Tbl.set types deadcode_sentinel (Int Small_normalized);
   if times () then Format.eprintf "  types from Flambda kinds: %a@." Timer.print t;
   if debug ()
@@ -1025,12 +1082,11 @@ let from_flambda_kinds ~deadcode_sentinel (p : program) =
         | Instr (Let (x, _)) -> Format.asprintf "{%a}" Domain.print (Var.Tbl.get types x)
         | _ -> "")
       p;
-  { types; return_types; unboxed_at_definition }
+  { types; return_types; definition_types }
 
 let var_type info x = Var.Tbl.get info.types x
 
-let unboxed_at_definition info x =
-  Var.idx x < Var.Tbl.length info.types && Var.ISet.mem info.unboxed_at_definition x
+let definition_type info x = Var.Hashtbl.find_opt info.definition_types x
 
 let return_type info f =
   Var.Hashtbl.find_opt info.return_types f |> Option.value ~default:Top

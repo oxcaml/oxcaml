@@ -1,0 +1,28 @@
+static: static 1 2.5 3.5 4 5000000000 6 7 8 9
+dynamic: dynamic 10 10.25 11 12 13 14 15 16 17
+updated: dynamic! 20 20.5 12 -12 14293651161088 -86 -121 -32760 -983
+static updated: static! 2 5 4.5 -4 428404914553618432 -94 127 -32768 -991
+copy: copy 20 20.5 12 -12 1 -86 -121 -32760 -983
+original: dynamic! 0 20.5 12 -12 14293651161088 -86 -121 -32760 -983
+Empty
+Point 1 2
+Point 3 4
+Named n 5 6
+Boxed 7 8
+Other
+Empty
+Point 3 2
+Point 7 4
+Named n 5 6
+Boxed 7 8
+Other
+tuple 1.5 2
+2 2 1 true false true
+true true
+7 3 2 true
+76 3 2 true false
+10 100 true 3
+18 1.5 bc true a 13
+z 3 42 3
+4.5 after 14
+other 2.5 2 static 1.5 11 static 2.5 11

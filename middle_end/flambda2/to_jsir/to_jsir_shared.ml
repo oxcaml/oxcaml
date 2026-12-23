@@ -102,9 +102,22 @@ let rec reg_width_const const : Jsir.constant =
     (* CR-someday selee: SIMD support *)
     Misc.fatal_errorf "Unsupported constant %a" Int_ids.Const.print const
 
+let tag_immediate ~res naked =
+  let var = Jsir.Var.fresh () in
+  Jsir.Var.set_kind var Value;
+  let expr : Jsir.expr =
+    Prim (Jsir.Number_conversion.prim Tag_immediate, [Pv naked])
+  in
+  var, To_jsir_result.add_instr_exn res (Let (var, expr))
+
+let var ~env ~res name =
+  match To_jsir_env.delayed_tag env name with
+  | Some naked -> tag_immediate ~res naked
+  | None -> To_jsir_env.get_var_exn env name, res
+
 let simple ~env ~res simple =
   Simple.pattern_match' simple
-    ~var:(fun name ~coercion:_ -> To_jsir_env.get_var_exn env name, res)
+    ~var:(fun name ~coercion:_ -> var ~env ~res name)
     ~symbol:(fun symbol ~coercion:_ ->
       To_jsir_env.get_symbol_exn env ~res symbol)
     ~const:(fun const ->
@@ -232,7 +245,7 @@ let closure_hint code_metadata : Optimization_hint.closure_hint option =
       }
   | (Some _ | None), (Some _ | None) -> None
 
-let block ~env ~res ~tag ~mut ~fields :
+let block ?(block_type = Jsir.Plain_block) ~env ~res ~tag ~mut ~fields () :
     Jsir.expr * To_jsir_env.t * To_jsir_result.t =
   let tag = Tag.to_int tag in
   let mutability : Jsir.mutability =
@@ -242,4 +255,4 @@ let block ~env ~res ~tag ~mut ~fields :
     | Immutable_unique -> Immutable
   in
   let fields, res = simples ~env ~res fields in
-  Block (tag, Array.of_list fields, NotArray, mutability), env, res
+  Block (tag, Array.of_list fields, block_type, mutability), env, res

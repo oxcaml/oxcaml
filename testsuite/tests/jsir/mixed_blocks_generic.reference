@@ -1,0 +1,26 @@
+compare: raised Invalid_argument("compare: mixed block value")
+compare with itself: 0
+equal: raised Invalid_argument("compare: mixed block value")
+less than: raised Invalid_argument("compare: mixed block value")
+compare in a block: raised Invalid_argument("compare: mixed block value")
+compare with an integer: 1
+compare recursive: 0
+hash: raised Invalid_argument("hash: mixed block value")
+hash in a block: raised Invalid_argument("hash: mixed block value")
+hash recursive: raised Invalid_argument("hash: mixed block value")
+marshal: raised Invalid_argument("output_value: mixed block")
+marshal in a block: raised Invalid_argument("output_value: mixed block")
+tags: 0 1 2 0
+sizes: 4 2 2
+record: mixed (scannable_prefix_len = 2)
+constructor: mixed (scannable_prefix_len = 1)
+inline record: mixed (scannable_prefix_len = 1)
+recursive: mixed (scannable_prefix_len = 1)
+uniform: uniform
+tuple: uniform
+dup: t 1 1 20, 10 2, false
+dup recursive: 1 false true
+ephemeron copy record: true true true
+ephemeron copy recursive: true true true
+is_block: true true
+lazy: true true

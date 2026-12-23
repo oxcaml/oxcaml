@@ -99,10 +99,7 @@ module Flag : sig
 
   val flambda_kinds : unit -> bool
   (** Whether wasm_of_ocaml types the programs of the OxCaml JSIR backend with
-      their Flambda kinds ([Typing.from_flambda_kinds]), which is the
-      default, instead of inferring types. All the compilation units of a
-      program must be compiled with the same setting, as it determines the
-      signature of the functions they export. *)
+      their Flambda kinds, instead of inferring types. *)
 end
 
 (** This module contains parameters that may be modified through command-line flags. *)

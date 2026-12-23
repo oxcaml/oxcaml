@@ -19,6 +19,10 @@
    (import "obj" "object_tag" (global $object_tag i32))
    (import "obj" "forward_tag" (global $forward_tag i32))
    (import "obj" "abstract_tag" (global $abstract_tag i32))
+   (import "obj" "caml_is_mixed_block"
+      (func $caml_is_mixed_block (param (ref eq)) (result i32)))
+   (import "fail" "caml_invalid_argument"
+      (func $caml_invalid_argument (param (ref eq))))
    (import "jsstring" "jsstring_test"
       (func $jsstring_test (param anyref) (result i32)))
    (import "jsstring" "jsstring_hash"
@@ -193,6 +197,8 @@
       (array.new $block (ref.i31 (i32.const 0)) (global.get $HASH_QUEUE_SIZE)))
 
    (type $float_array (array (mut f64)))
+
+   (@string $mixed_block_value "hash: mixed block value")
 
    (func (export "caml_hash") (export "caml_hash_exn")
       (param $count (ref eq)) (param $limit (ref eq)) (param $seed (ref eq))
@@ -413,6 +419,13 @@
                      (local.set $num (i32.sub (local.get $num) (i32.const 1)))
                      (ref.i31 (i32.const 0))))
 ))
+                  (if (call $caml_is_mixed_block (local.get $v))
+                     (then
+                        (array.fill $block (global.get $caml_hash_queue)
+                           (i32.const 0) (ref.i31 (i32.const 0))
+                           (local.get $wr))
+                        (call $caml_invalid_argument
+                           (global.get $mixed_block_value))))
                   ;; closures and continuations and other js values are ignored
                   (br $loop)))))
       ;; clear the queue to avoid a memory leak

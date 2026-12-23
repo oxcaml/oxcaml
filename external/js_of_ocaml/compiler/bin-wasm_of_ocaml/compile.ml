@@ -714,7 +714,6 @@ let run
        }
      in
      let compile_jsir (unit : Parse_bytecode.jsir_unit) cont =
-       (* The variables of the unit have Flambda kinds. *)
        compile_unit
          ~check_sourcemap:false
          ~flambda_kinds:true

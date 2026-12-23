@@ -289,6 +289,7 @@ let resolve_imports ~exporters (units : unit_ list) =
     Jsir.Var.Map.empty units
 
 let link ~register_globals (files : Jsir.jsir_file list) =
+  Jsir.Var.reset ();
   let units, var_count, addr_count =
     List.fold_left
       (fun (units, first_var, first_addr) file ->

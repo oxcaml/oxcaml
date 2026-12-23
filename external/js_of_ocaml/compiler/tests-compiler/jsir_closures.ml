@@ -570,7 +570,7 @@ let%expect_test "toplevel variable that code uses" =
           Let (a, get_symbol "a")
         ]
         Stop
-    ; block 1 [ Let (r, Block (0, [| x; a |], NotArray, Immutable)) ] (Return r)
+    ; block 1 [ Let (r, Block (0, [| x; a |], Plain_block, Immutable)) ] (Return r)
     ];
   [%expect
     {|
@@ -618,7 +618,7 @@ let%expect_test "closure in code" =
         ]
         Stop
     ; block 1 [ Let (g, Closure ([ y ], (2, []), (None, None))) ] (Return g)
-    ; block 2 [ Let (r, Block (0, [| x; y |], NotArray, Immutable)) ] (Return r)
+    ; block 2 [ Let (r, Block (0, [| x; y |], Plain_block, Immutable)) ] (Return r)
     ];
   [%expect
     {|
@@ -1174,7 +1174,7 @@ let%expect_test "loop variables that code uses" =
         1
         ([ (* A new reference is allocated at each iteration, although it is
               allocated with a constant expression. *)
-           Let (c, Block (0, [| n0 |], NotArray, Maybe_mutable))
+           Let (c, Block (0, [| n0 |], Plain_block, Maybe_mutable))
          ; (* [g] captures the value of the global of [c], which [f_code]
               reads. *)
            Let (g, Closure ([ y ], (4, []), (None, None)))
@@ -1183,8 +1183,8 @@ let%expect_test "loop variables that code uses" =
         @ next)
         branch
     ; block 2 [] Stop
-    ; block 3 [ Let (r, Block (0, [| x; c; i |], NotArray, Immutable)) ] (Return r)
-    ; block 4 [ Let (s, Block (0, [| y; c |], NotArray, Immutable)) ] (Return s)
+    ; block 3 [ Let (r, Block (0, [| x; c; i |], Plain_block, Immutable)) ] (Return r)
+    ; block 4 [ Let (s, Block (0, [| y; c |], Plain_block, Immutable)) ] (Return s)
     ];
   [%expect
     {|
@@ -1202,7 +1202,7 @@ let%expect_test "loop variables that code uses" =
         (struct.new $flambda_closure_1 (ref.func $f_code) (global.get $a)))
       (global $symbol (export "symbol:Test:f") (mut (ref eq))
         (ref.i31 (i32.const 0)))
-      (global $i (mut i64) (i64.const 0))
+      (global $i (mut (ref eq)) (ref.i31 (i32.const 0)))
       (global $c (mut (ref $block)) (global.get $a))
       (type $env_1_0
         (sub final $closure_last_arg
@@ -1215,18 +1215,10 @@ let%expect_test "loop variables that code uses" =
         (param $x (ref eq))
         (param $f_closure (ref eq))
         (result (ref eq))
-        (local $a i64)
         (local $r (ref $block))
         (local.set $r
           (array.new_fixed $block 4 (ref.i31 (i32.const 0)) (local.get $x)
-            (global.get $c)
-            (local.set $a
-              (i64.shr_s (i64.shl (global.get $i) (i64.const 1)) (i64.const 1)))
-            (if (result (ref eq))
-              (i64.lt_u (i64.add (local.get $a) (i64.const 1073741824))
-                (i64.const 2147483648))
-              (then (ref.i31 (i32.wrap_i64 (local.get $a))))
-              (else (struct.new $ocaml_large_int (local.get $a))))))
+            (global.get $c) (global.get $i)))
         (local.get $r))
       (func
         $g
@@ -1247,8 +1239,10 @@ let%expect_test "loop variables that code uses" =
         (local $g (ref $env_1_0))
         (local $b i32)
         (local $j i64)
+        (local $a (ref eq))
+        (local $c i64)
         (global.set $symbol (global.get $closure))
-        (global.set $i (i64.extend_i32_s (i32.const 0)))
+        (global.set $i (ref.i31 (i32.const 0)))
         (loop (result (ref eq))
           (global.set $c
             (array.new_fixed $block 2 (ref.i31 (i32.const 0))
@@ -1256,13 +1250,30 @@ let%expect_test "loop variables that code uses" =
           (local.set $g (struct.new $env_1_0 (ref.func $g) (global.get $c)))
           (global.set $symbol$1 (local.get $g))
           (local.set $j
-            (i64.add (global.get $i) (i64.extend_i32_s (i32.const 1))))
+            (i64.add (local.set $a (global.get $i))
+              (if (result i64) (ref.test (ref i31) (local.get $a))
+                (then
+                  (i64.extend_i32_s
+                    (i31.get_s (ref.cast (ref i31) (local.get $a)))))
+                (else
+                  (struct.get $ocaml_large_int 0
+                    (ref.cast (ref $ocaml_large_int) (local.get $a)))))
+              (i64.extend_i32_s (i32.const 1))))
           (local.set $b
             (i64.lt_s
               (i64.shr_s (i64.shl (local.get $j) (i64.const 1)) (i64.const 1))
               (i64.extend_i32_s (i32.const 2))))
           (if (result (ref eq)) (local.get $b)
-            (then (global.set $i (local.get $j)) (br 1))
+            (then
+              (local.set $c
+                (i64.shr_s (i64.shl (local.get $j) (i64.const 1)) (i64.const 1)))
+              (global.set $i
+                (if (result (ref eq))
+                  (i64.lt_u (i64.add (local.get $c) (i64.const 1073741824))
+                    (i64.const 2147483648))
+                  (then (ref.i31 (i32.wrap_i64 (local.get $c))))
+                  (else (struct.new $ocaml_large_int (local.get $c)))))
+              (br 1))
             (else (ref.i31 (i32.const 0)))))))
     |}]
 
@@ -1284,16 +1295,16 @@ let%expect_test "loop variables that code uses, at run time" =
         ; Let (g_code, code [ y; g_closure ] 4)
         ; Let (n0, Constant (int 0))
         ; Let (n100, Constant (int 100))
-        ; Let (cells, Block (0, [| n0; n0 |], NotArray, Maybe_mutable))
-        ; Let (closures, Block (0, [| n0; n0 |], NotArray, Maybe_mutable))
+        ; Let (cells, Block (0, [| n0; n0 |], Plain_block, Maybe_mutable))
+        ; Let (closures, Block (0, [| n0; n0 |], Plain_block, Maybe_mutable))
         ]
         (Branch (1, [ n0 ]))
     ; block
         ~params:[ i ]
         1
-        ([ Let (c, Block (0, [| n0 |], NotArray, Maybe_mutable))
+        ([ Let (c, Block (0, [| n0 |], Plain_block, Maybe_mutable))
          ; Array_set (cells, i, c)
-         ; Let (d, Block (0, [| i |], NotArray, Immutable))
+         ; Let (d, Block (0, [| i |], Plain_block, Immutable))
          ; Let (g, Closure ([ z ], (5, []), (None, None)))
          ; Array_set (closures, i, g)
          ]
@@ -1304,7 +1315,7 @@ let%expect_test "loop variables that code uses, at run time" =
         2
         ((* [g_code] reads the field of [t]. The optimizer replaces this field
             with [e], then with [d], which is defined in the loop. *)
-         [ Let (t, Block (0, [| e |], NotArray, Immutable))
+         [ Let (t, Block (0, [| e |], Plain_block, Immutable))
          ; Let (u, apply_code f_code [ n100 ])
          ]
         (* [f_code] has only changed the last reference. *)
@@ -1623,7 +1634,7 @@ let%expect_test "Flambda kinds: boxing, tagging and block parameters" =
           ; print j
           ; (* A naked number is boxed in a block, and unboxed when the field
                is read. *)
-            Let (block', Block (0, [| n1; sum |], NotArray, Immutable))
+            Let (block', Block (0, [| n1; sum |], Plain_block, Immutable))
           ; Let (field, Field (block', 1, Non_float))
           ; Let (unknown, extern "jsir_test_print" [ Pv n1 ])
           ])
@@ -1643,6 +1654,593 @@ let%expect_test "Flambda kinds: boxing, tagging and block parameters" =
     3
     103
     |}]
+
+(* A [Tagged_immediate] can carry a non-integer, such as the unit result of
+   a JavaScript function, as long as it is not untagged. *)
+let%expect_test "Flambda kinds: tagged immediates are values" =
+  let untagged name = kinded Naked_immediate name in
+  let succ x ~result =
+    let naked, naked_succ = untagged "naked", untagged "naked_succ" in
+    [ Let (naked, convert Untag_immediate x)
+    ; Let (naked_succ, add naked n1)
+    ; Let (result, convert Tag_immediate naked_succ)
+    ]
+  in
+  (* [succ_code ignored n = n + 1] *)
+  let succ_code = var "succ_code" in
+  let ignored = kinded Tagged_immediate "ignored" in
+  let n = kinded Tagged_immediate "n" in
+  let s = kinded Tagged_immediate "s" in
+  (* [id_code u = u] *)
+  let id_code = var "id_code" in
+  let u = kinded Tagged_immediate "u" in
+  let not_an_integer = var "not_an_integer" in
+  let f, g = var "f", var "g" in
+  let v, w, y, z = var "v", var "w", var "y", var "z" in
+  let y', z' = var "y'", var "z'" in
+  let unit_param = kinded Tagged_immediate "unit_param" in
+  let tagged_param = kinded Tagged_immediate "tagged_param" in
+  let k = kinded Tagged_immediate "k" in
+  let unit_param' = var "unit_param'" in
+  (* An integer primitive bound to a variable which is a value. *)
+  let sum = kinded Value "sum" in
+  compile_and_run
+    [ block
+        0
+        (constants
+        @ [ Let
+              ( succ_code
+              , code
+                  ~kinds:([ Tagged_immediate; Tagged_immediate ], Tagged_immediate)
+                  [ ignored; n; var "c" ]
+                  1 )
+          ; Let
+              ( id_code
+              , code ~kinds:([ Tagged_immediate ], Tagged_immediate) [ u; var "c" ] 2 )
+          ; Let (not_an_integer, Block (0, [| n100 |], Plain_block, Immutable))
+          ; Let (v, apply_code succ_code [ not_an_integer; n100 ])
+          ; print v
+          ; Let (f, set_of_closures [ slot 0 2, succ_code ] [])
+          ; Let (w, apply f [ not_an_integer; n2 ])
+          ; print w
+          ; Let (y, apply_code id_code [ not_an_integer ])
+          ; Let (y', Field (y, 0, Non_float))
+          ; print y'
+          ; Let (g, set_of_closures [ slot 0 1, id_code ] [])
+          ; Let (z, apply g [ not_an_integer ])
+          ; Let (z', Field (z, 0, Non_float))
+          ; print z'
+          ; Let (sum, add n1 n2)
+          ; print sum
+          ])
+        (Branch (3, [ not_an_integer; v ]))
+    ; block 1 (succ n ~result:s) (Return s)
+    ; block 2 [] (Return u)
+    ; ( 3
+      , { params = [ unit_param; tagged_param ]
+        ; body =
+            succ tagged_param ~result:k
+            @ [ print k
+              ; Let (unit_param', Field (unit_param, 0, Non_float))
+              ; print unit_param'
+              ]
+        ; branch = Stop
+        } )
+    ];
+  [%expect {|
+    101
+    3
+    100
+    100
+    3
+    102
+    100
+    |}]
+
+(* The signature of code only depends on its kinds, and a tagged immediate is
+   tagged where the integer is produced. *)
+let%expect_test "Flambda kinds: tagged immediates in WebAssembly" =
+  let n = kinded Tagged_immediate "n" in
+  let naked = kinded Naked_immediate "naked" in
+  let naked_double = kinded Naked_immediate "naked_double" in
+  let double = kinded Tagged_immediate "double" in
+  let double_code = var "double_code" in
+  let sum = kinded Value "sum" in
+  print_wat
+    [ block
+        0
+        (constants
+        @ [ Let
+              ( double_code
+              , code
+                  ~export:"double"
+                  ~kinds:([ Tagged_immediate ], Tagged_immediate)
+                  [ n; var "c" ]
+                  1 )
+          ; Let (sum, add n1 n2)
+          ; register_symbol "sum" sum
+          ])
+        Stop
+    ; block
+        1
+        [ Let (naked, convert Untag_immediate n)
+        ; Let (naked_double, add naked naked)
+        ; Let (double, convert Tag_immediate naked_double)
+        ]
+        (Return double)
+    ];
+  [%expect {|
+           (module
+             (global $symbol (export "symbol:Test:sum") (mut (ref eq))
+               (ref.i31 (i32.const 0)))
+             (type $ocaml_large_int (struct (field i64)))
+             (func
+               $double_code
+               (export "code:double")
+               (param $n (ref eq))
+               (param $c (ref eq))
+               (result (ref eq))
+               (local $a (ref eq))
+               (local $naked i64)
+               (local $naked_double i64)
+               (local $b i64)
+               (local $double (ref eq))
+               (local.set $a (local.get $n))
+               (local.set $naked
+                 (if (result i64) (ref.test (ref i31) (local.get $a))
+                   (then
+                     (i64.extend_i32_s (i31.get_s (ref.cast (ref i31) (local.get $a)))))
+                   (else
+                     (struct.get $ocaml_large_int 0
+                       (ref.cast (ref $ocaml_large_int) (local.get $a))))))
+               (local.set $naked_double (i64.add (local.get $naked) (local.get $naked)))
+               (local.set $b
+                 (i64.shr_s (i64.shl (local.get $naked_double) (i64.const 1))
+                   (i64.const 1)))
+               (local.set $double
+                 (if (result (ref eq))
+                   (i64.lt_u (i64.add (local.get $b) (i64.const 1073741824))
+                     (i64.const 2147483648))
+                   (then (ref.i31 (i32.wrap_i64 (local.get $b))))
+                   (else (struct.new $ocaml_large_int (local.get $b)))))
+               (local.get $double))
+             (func
+               $toplevel
+               (export "Test.init")
+               (result (ref eq))
+               (global.set $symbol (ref.i31 (i32.const 3)))
+               (ref.i31 (i32.const 0))))
+           |}]
+
+(* Mixed blocks. A mixed block is a struct whose flat fields are unboxed. The
+   shape that the instructions carry gives the type of each field, whatever
+   the kinds of the variables. *)
+
+let mixed_shape : mixed_block_shape = [| Value; Naked_float; Naked_int64 |]
+
+let%expect_test "mixed blocks" =
+  let shape : mixed_block_shape = [| Value; Naked_float |] in
+  let x = kinded Naked_float "x" in
+  let m, p = var "m", var "p" in
+  let field = kinded Naked_float "field" in
+  let double = kinded Naked_float "double" in
+  let double_code = var "double_code" in
+  print_wat
+    [ block
+        0
+        (constants
+        @ [ Let (double_code, code ~export:"double" [ p; var "c" ] 1)
+          ; Let (x, float_constant 1.5)
+          ; Let (m, Block (0, [| n1; x |], Mixed_block shape, Maybe_mutable))
+          ; register_symbol "m" m
+          ])
+        Stop
+    ; block
+        1
+        [ Let (field, Field (p, 1, Mixed shape))
+        ; Let (double, extern "caml_add_float" [ Pv field; Pv field ])
+        ; Set_field (p, 1, Mixed shape, double)
+        ]
+        (Return p)
+    ];
+  [%expect {|
+           (module
+             (import "env" "caml_mixed_forward"
+               (func $caml_mixed_forward (param (ref eq)) (result (ref eq))))
+             (type $mixed_get (func (param (ref eq) i32) (result (ref eq))))
+             (type $mixed_set (func (param (ref eq) i32 (ref eq))))
+             (type $mixed_dup (func (param (ref eq)) (result (ref eq))))
+             (type $mixed_ops
+               (struct (field i32) (field i32) (field (ref $mixed_get))
+                 (field (ref $mixed_set)) (field (ref $mixed_dup))))
+             (type $mixed (sub (struct (field (ref $mixed_ops)) (field i32))))
+             (type $mixed_vf
+               (sub final $mixed
+                 (struct (field (ref $mixed_ops)) (field i32) (field (mut (ref eq)))
+                   (field (mut f64)))))
+             (type $float (struct (field f64)))
+             (global $mixed_ops_vf (ref $mixed_ops)
+               (struct.new $mixed_ops (i32.const 2) (i32.const 1)
+                 (ref.func $mixed_get_vf) (ref.func $mixed_set_vf)
+                 (ref.func $mixed_dup_vf)))
+             (global $m (ref $mixed_vf)
+               (struct.new $mixed_vf (global.get $mixed_ops_vf) (i32.const 0)
+                 (ref.i31 (i32.const 1)) (f64.const 0x1.8p+0)))
+             (global $symbol (export "symbol:Test:m") (mut (ref eq))
+               (ref.i31 (i32.const 0)))
+             (func
+               $mixed_dup_vf
+               (param $a (ref eq))
+               (result (ref eq))
+               (local $b (ref $mixed_vf))
+               (return (local.set $b (ref.cast (ref $mixed_vf) (local.get $a)))
+                 (struct.new $mixed_vf (struct.get $mixed_vf 0 (local.get $b))
+                   (struct.get $mixed_vf 1 (local.get $b))
+                   (struct.get $mixed_vf 2 (local.get $b))
+                   (struct.get $mixed_vf 3 (local.get $b)))))
+             (func
+               $mixed_set_vf
+               (param $a (ref eq))
+               (param $b i32)
+               (param $c (ref eq))
+               (if (i32.eq (local.get $b) (i32.const 0))
+                 (then
+                   (struct.set $mixed_vf 2 (ref.cast (ref $mixed_vf) (local.get $a))
+                     (local.get $c))
+                   (return)))
+               (if (i32.eq (local.get $b) (i32.const 1))
+                 (then
+                   (struct.set $mixed_vf 3 (ref.cast (ref $mixed_vf) (local.get $a))
+                     (struct.get $float 0 (ref.cast (ref $float) (local.get $c))))
+                   (return)))
+               (unreachable))
+             (func
+               $mixed_get_vf
+               (param $a (ref eq))
+               (param $b i32)
+               (result (ref eq))
+               (if (i32.eq (local.get $b) (i32.const 0))
+                 (then
+                   (return
+                     (struct.get $mixed_vf 2 (ref.cast (ref $mixed_vf) (local.get $a))))))
+               (if (i32.eq (local.get $b) (i32.const 1))
+                 (then
+                   (return
+                     (struct.new $float
+                       (struct.get $mixed_vf 3
+                         (ref.cast (ref $mixed_vf) (local.get $a)))))))
+               (unreachable))
+             (func
+               $double_code
+               (export "code:double")
+               (param $p (ref eq))
+               (param $c (ref eq))
+               (result (ref eq))
+               (local $mixed (ref $mixed_vf))
+               (local $field f64)
+               (local $double f64)
+               (local.set $field
+                 (struct.get $mixed_vf 3
+                   (local.tee $mixed
+                     (block (result (ref $mixed_vf))
+                       (ref.cast (ref $mixed_vf)
+                         (call $caml_mixed_forward
+                           (br_on_cast 0 (ref eq) (ref $mixed_vf) (local.get $p))))))))
+               (local.set $double (f64.add (local.get $field) (local.get $field)))
+               (struct.set $mixed_vf 3 (local.get $mixed) (local.get $double))
+               (local.get $p))
+             (func
+               $toplevel
+               (export "Test.init")
+               (result (ref eq))
+               (global.set $symbol (global.get $m))
+               (ref.i31 (i32.const 0))))
+           |}]
+
+let%expect_test "mixed blocks, at run time" =
+  let x = kinded Naked_float "x" in
+  let y = kinded Naked_int64 "y" in
+  let m, copy, dummy = var "m", var "copy", var "dummy" in
+  let naked name = kinded Naked_float name in
+  let print_field ?(mixed = m) n =
+    let field = naked "field" in
+    Let (field, Field (mixed, n, Mixed mixed_shape)) :: print_float field
+  in
+  (* A variable without a kind is a value. *)
+  let boxed, value, tag, size, index_field =
+    var "boxed", var "value", var "tag", var "size", var "index_field"
+  in
+  let unboxed, unboxed', sum, converted =
+    naked "unboxed", naked "unboxed'", naked "sum", naked "converted"
+  in
+  let before, after = naked "before", naked "after" in
+  let int64 = kinded Naked_int64 "int64" in
+  compile_and_run
+    [ block
+        0
+        (constants
+        @ [ Let (x, float_constant 7.5)
+          ; Let (y, Constant (Int64 4L))
+          ; Let (m, Block (3, [| n100; x; y |], Mixed_block mixed_shape, Maybe_mutable))
+          ]
+        @ print_field 1
+        @ [ (* The field is boxed when it is read as a value, and a value is
+               unboxed when it is written to the field. *)
+            Let (boxed, Field (m, 1, Mixed mixed_shape))
+          ; Let (unboxed, convert (Unbox Float) boxed)
+          ; Let (sum, extern "caml_add_float" [ Pv unboxed; Pv x ])
+          ; Set_field (m, 1, Mixed mixed_shape, sum)
+          ]
+        @ print_field 1
+        @ [ Set_field (m, 1, Mixed mixed_shape, boxed) ]
+        @ print_field 1
+        @ [ Let (value, Field (m, 0, Mixed mixed_shape))
+          ; print value
+          ; Let (int64, Field (m, 2, Mixed mixed_shape))
+          ; Let (converted, extern "caml_int64_to_float" [ Pv int64 ])
+          ]
+        @ print_float converted
+        @ [ (* The runtime knows the tag, the size and the fields of the
+               block, and copies it. *)
+            Let (tag, extern "%direct_obj_tag" [ Pv m ])
+          ; print tag
+          ; Let
+              ( size
+              , Prim (Vectlength (Generic : Optimization_hint.array_kind), [ Pv m ]) )
+          ; print size
+          ; Let (copy, extern "caml_obj_dup" [ Pv m ])
+          ; Set_field (copy, 1, Mixed mixed_shape, sum)
+          ]
+        @ print_field 1
+        @ print_field ~mixed:copy 1
+        @ [ (* The last argument is the field kind (8 for float#). *)
+            Let
+              ( var "_"
+              , extern "caml_block_index_set" [ Pv copy; Pv n1; Pv boxed; Pc (int 8) ] )
+          ; Let (index_field, extern "caml_block_index_get" [ Pv copy; Pv n1; Pc (int 8) ])
+          ; Let (unboxed', convert (Unbox Float) index_field)
+          ]
+        @ print_float unboxed'
+        @ [ (* A recursive definition: the dummy block stands for the block
+               that it is updated with. *)
+            Let (dummy, extern "caml_alloc_dummy_mixed_struct" [ Pv n2; Pv n1 ])
+          ; Let (var "_", extern "caml_update_dummy" [ Pv dummy; Pv copy ])
+          ; Set_field (dummy, 1, Mixed mixed_shape, sum)
+          ; Let (before, Field (dummy, 1, Mixed mixed_shape))
+          ; (* A call can change which record [dummy] forwards to. *)
+            Let (var "_", extern "caml_update_dummy" [ Pv dummy; Pv m ])
+          ; Let (after, Field (dummy, 1, Mixed mixed_shape))
+          ]
+        @ print_float before
+        @ print_float after
+        @ print_field ~mixed:copy 1)
+        Stop
+    ];
+  [%expect {|
+           7
+           15
+           7
+           100
+           4
+           3
+           3
+           7
+           15
+           7
+           15
+           7
+           15
+           |}]
+
+(* Arrays of unboxed numbers. The elements are stored unboxed, in a Wasm
+   array whose type is given by the kind of the elements. *)
+
+let%expect_test "arrays of unboxed numbers" =
+  let x = kinded Naked_int64 "x" in
+  let y = kinded Naked_int64 "y" in
+  let a, p = var "a", var "p" in
+  let i = kinded Naked_immediate "i" in
+  let element = kinded Naked_int64 "element" in
+  let length = kinded Naked_immediate "length" in
+  let last = kinded Naked_immediate "last" in
+  let last_code = var "last_code" in
+  print_wat
+    [ block
+        0
+        (constants
+        @ [ Let
+              ( last_code
+              , code ~export:"last" ~kinds:([ Value ], Naked_int64) [ p; var "c" ] 1 )
+          ; Let (x, Constant (Int64 4L))
+          ; Let (y, Constant (Int64 5L))
+          ; Let (a, Block (0, [| x; y |], Unboxed_array Naked_int64, Maybe_mutable))
+          ; register_symbol "a" a
+          ])
+        Stop
+    ; block
+        1
+        [ Let (length, Prim (Unboxed_array.prim Naked_int64 Length, [ Pv p ]))
+        ; Let (i, Constant (int 1))
+        ; Let (last, extern "%int_sub" [ Pv length; Pv i ])
+        ; Let (element, Prim (Unboxed_array.prim Naked_int64 Get, [ Pv p; Pv last ]))
+        ; Let
+            ( var "_"
+            , Prim (Unboxed_array.prim Naked_int64 Set, [ Pv p; Pc (int 0); Pv element ])
+            )
+        ]
+        (Return element)
+    ];
+  [%expect {|
+           (module
+             (import "env" "int64_ops" (global $int64_ops (ref $custom_operations)))
+             (type $unboxed_int64_array (sub (array (mut i64))))
+             (global $a (ref $unboxed_int64_array)
+               (array.new_fixed $unboxed_int64_array 2 (i64.const 4) (i64.const 5)))
+             (global $symbol (export "symbol:Test:a") (mut (ref eq))
+               (ref.i31 (i32.const 0)))
+             (type $string (array (mut i8)))
+             (type $compare (func (param (ref eq) (ref eq) i32) (result i32)))
+             (type $hash (func (param (ref eq)) (result i32)))
+             (type $fixed_length (struct (field i32) (field i32)))
+             (type $serialize (func (param (ref eq) (ref eq)) (result i32 i32)))
+             (type $deserialize (func (param (ref eq)) (result (ref eq) i32)))
+             (type $dup (func (param (ref eq)) (result (ref eq))))
+             (type $custom_operations
+               (struct (field (ref $string)) (field (ref null $compare))
+                 (field (ref null $compare)) (field (ref null $hash))
+                 (field (ref null $fixed_length)) (field (ref null $serialize))
+                 (field (ref null $deserialize)) (field (ref null $dup))))
+             (type $custom (sub (struct (field (ref $custom_operations)))))
+             (type $int64
+               (sub final $custom (struct (field (ref $custom_operations)) (field i64))))
+             (func
+               $last_code
+               (export "code-boxed:last")
+               (param $a (ref eq))
+               (param $b (ref eq))
+               (result (ref eq))
+               (return
+                 (struct.new $int64 (global.get $int64_ops)
+                   (call $last_code$1 (local.get $a) (local.get $b)))))
+             (func
+               $last_code$1
+               (export "code:last")
+               (param $p (ref eq))
+               (param $c (ref eq))
+               (result i64)
+               (local $length i32)
+               (local $last i64)
+               (local $element i64)
+               (local.set $length
+                 (array.len (ref.cast (ref $unboxed_int64_array) (local.get $p))))
+               (local.set $last
+                 (i64.sub (i64.extend_i32_s (local.get $length))
+                   (i64.extend_i32_s (i32.const 1))))
+               (local.set $element
+                 (array.get $unboxed_int64_array
+                   (ref.cast (ref $unboxed_int64_array) (local.get $p))
+                   (i32.wrap_i64
+                     (i64.shr_s (i64.shl (local.get $last) (i64.const 1)) (i64.const 1)))))
+               (array.set $unboxed_int64_array
+                 (ref.cast (ref $unboxed_int64_array) (local.get $p))
+                 (i32.wrap_i64 (i64.extend_i32_s (i32.const 0))) (local.get $element))
+               (local.get $element))
+             (func
+               $toplevel
+               (export "Test.init")
+               (result (ref eq))
+               (global.set $symbol (global.get $a))
+               (ref.i31 (i32.const 0))))
+           |}]
+
+let%expect_test "arrays of unboxed numbers, at run time" =
+  let print_element kind a n =
+    let element = kinded kind "element" in
+    let converted = kinded Naked_float "converted" in
+    let conversion =
+      match kind with
+      | Naked_int64 -> "caml_int64_to_float"
+      | Naked_int32 -> "caml_int32_to_float"
+      | _ -> "caml_float_of_int"
+    in
+    [ Let (element, Prim (Unboxed_array.prim kind Get, [ Pv a; Pc (int n) ]))
+    ; Let (converted, extern conversion [ Pv element ])
+    ]
+    @ print_float converted
+  in
+  let unboxed = kinded Naked_int64 "unboxed" in
+  let unboxed_float = kinded Naked_float "unboxed_float" in
+  let x = kinded Naked_int64 "x" in
+  let y = kinded Naked_int64 "y" in
+  let small = kinded Naked_int8 "small" in
+  let a, b, bytes, copy = var "a", var "b", var "bytes", var "copy" in
+  let length, length', tag, tag', size, boxed, index_element =
+    ( var "length"
+    , var "length'"
+    , var "tag"
+    , var "tag'"
+    , var "size"
+    , var "boxed"
+    , var "index_element" )
+  in
+  compile_and_run
+    [ block
+        0
+        (constants
+        @ [ Let (x, Constant (Int64 4L))
+          ; Let (y, Constant (Int64 5L))
+          ; Let (a, Block (0, [| x; y |], Unboxed_array Naked_int64, Maybe_mutable))
+          ]
+        @ print_element Naked_int64 a 1
+        @ [ (* A variable without a kind is a value: an element is boxed when
+               it is read as a value, and a value is unboxed when it is
+               written to the array. *)
+            Let (boxed, Prim (Unboxed_array.prim Naked_int64 Get, [ Pv a; Pc (int 0) ]))
+          ; Let
+              ( var "_"
+              , Prim (Unboxed_array.prim Naked_int64 Set, [ Pv a; Pc (int 1); Pv boxed ])
+              )
+          ]
+        @ print_element Naked_int64 a 1
+        @ [ Let (length, Prim (Unboxed_array.prim Naked_int64 Length, [ Pv a ]))
+          ; print length
+          ; (* The runtime allocates and copies arrays, and knows their tags
+               and their sizes. *)
+            Let (b, extern "caml_make_unboxed_int32_array" [ Pv n100 ])
+          ; Let (length', Prim (Unboxed_array.prim Naked_int32 Length, [ Pv b ]))
+          ; print length'
+          ]
+        @ print_element Naked_int32 b 99
+        @ [ Let (copy, extern "caml_obj_dup" [ Pv a ])
+          ; Let
+              ( var "_"
+              , Prim (Unboxed_array.prim Naked_int64 Set, [ Pv copy; Pc (int 0); Pv y ])
+              )
+          ]
+        @ print_element Naked_int64 copy 0
+        @ print_element Naked_int64 a 0
+        @ [ Let (tag, extern "caml_obj_tag" [ Pv a ])
+          ; print tag
+          ; Let (size, Prim (Vectlength Generic, [ Pv b ]))
+          ; print size
+          ; (* The last argument is the element kind (5 for int64#). *)
+            Let
+              ( var "_"
+              , extern "caml_block_index_set" [ Pv a; Pv n1; Pv boxed; Pc (int 5) ] )
+          ; Let (index_element, extern "caml_block_index_get" [ Pv a; Pv n1; Pc (int 5) ])
+          ; Let (unboxed, convert (Unbox Int64) index_element)
+          ; Let (unboxed_float, extern "caml_int64_to_float" [ Pv unboxed ])
+          ]
+        @ print_float unboxed_float
+        @ [ Let
+              ( var "_"
+              , extern "caml_array_blit" [ Pv a; Pv n1; Pv copy; Pc (int 0); Pv n1 ] )
+          ]
+        @ print_element Naked_int64 copy 0
+        @ [ (* 8-bit integers are packed, and sign-extended when they are
+               read. An array of them is not a string. *)
+            Let (small, Constant (int 200))
+          ; Let (bytes, Block (0, [| small |], Unboxed_array Naked_int8, Maybe_mutable))
+          ]
+        @ print_element Naked_int8 bytes 0
+        @ [ Let (tag', extern "caml_obj_tag" [ Pv bytes ]); print tag' ])
+        Stop
+    ];
+  [%expect {|
+           5
+           4
+           2
+           100
+           0
+           5
+           4
+           1
+           100
+           4
+           4
+           -56
+           23
+           |}]
 
 let%expect_test "Flambda kinds: code and closures of another compilation unit" =
   let scale_code = var "scale_code" in

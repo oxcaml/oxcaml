@@ -19,6 +19,8 @@
    (import "obj" "abstract_tag" (global $abstract_tag i32))
    (import "obj" "caml_obj_dup"
       (func $caml_obj_dup (param (ref eq)) (result (ref eq))))
+   (import "obj" "caml_is_mixed_block"
+      (func $caml_is_mixed_block (param (ref eq)) (result i32)))
    (import "fail" "caml_invalid_argument"
       (func $caml_invalid_argument (param $arg (ref eq))))
    (@if $portable-int
@@ -170,13 +172,16 @@
                (br_on_cast_fail $no_copy (ref eq) (ref $block) (local.get $r))
                (i32.const 1)))
          ;; Copy the mutable heap blocks that can alias the original:
-         ;; ordinary blocks, bytes and float arrays. Float arrays are
-         ;; their own Wasm type, so they need an explicit test. Custom
+         ;; ordinary blocks, bytes, float arrays, and the mixed blocks and
+         ;; arrays of unboxed numbers of the OxCaml JSIR backend. These are
+         ;; their own Wasm types, so they need an explicit test. Custom
          ;; blocks are returned as is, like the native runtime.
          (if (i32.or
-                (i32.or (ref.test (ref $block) (local.get $v))
-                   (ref.test (ref $bytes) (local.get $v)))
-                (ref.test (ref $float_array) (local.get $v)))
+                (i32.or
+                   (i32.or (ref.test (ref $block) (local.get $v))
+                      (ref.test (ref $bytes) (local.get $v)))
+                   (ref.test (ref $float_array) (local.get $v)))
+                (call $caml_is_mixed_block (local.get $v)))
             (then
                (return
                   (array.new_fixed $block 2 (ref.i31 (i32.const 0))
@@ -292,13 +297,16 @@
                (br_on_cast_fail $no_copy (ref eq) (ref $block) (local.get $r))
                (i32.const 1)))
          ;; Copy the mutable heap blocks that can alias the original:
-         ;; ordinary blocks, bytes and float arrays. Float arrays are
-         ;; their own Wasm type, so they need an explicit test. Custom
+         ;; ordinary blocks, bytes, float arrays, and the mixed blocks and
+         ;; arrays of unboxed numbers of the OxCaml JSIR backend. These are
+         ;; their own Wasm types, so they need an explicit test. Custom
          ;; blocks are returned as is, like the native runtime.
          (if (i32.or
-                (i32.or (ref.test (ref $block) (local.get $v))
-                   (ref.test (ref $bytes) (local.get $v)))
-                (ref.test (ref $float_array) (local.get $v)))
+                (i32.or
+                   (i32.or (ref.test (ref $block) (local.get $v))
+                      (ref.test (ref $bytes) (local.get $v)))
+                   (ref.test (ref $float_array) (local.get $v)))
+                (call $caml_is_mixed_block (local.get $v)))
             (then
                (return
                   (array.new_fixed $block 2 (ref.i31 (i32.const 0))

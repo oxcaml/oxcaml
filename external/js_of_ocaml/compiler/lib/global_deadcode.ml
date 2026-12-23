@@ -498,7 +498,14 @@ let zero prog pure_funs sentinel live_table =
                   Array.mapi
                     ~f:(fun i v -> if IntMap.mem i fields then v else sentinel)
                     vars
-                  |> compact_vars
+                in
+                let vars =
+                  match is_array with
+                  | Mixed_block _ | Unboxed_array _ ->
+                      (* A mixed block has all the fields of its shape, and an
+                         array of unboxed numbers has a length. *)
+                      vars
+                  | Array | Plain_block | Unknown -> compact_vars vars
                 in
                 let e = Block (start, vars, is_array, mut) in
                 Let (x, e)

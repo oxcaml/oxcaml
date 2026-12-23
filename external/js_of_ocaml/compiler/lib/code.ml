@@ -69,7 +69,7 @@ module Kind = struct
 
   let equal (k : t) (k' : t) = Poly.equal k k'
 
-  let is_value k =
+  let is_value_or_tagged_immediate k =
     match k with
     | Value | Tagged_immediate -> true
     | Naked_immediate
@@ -388,10 +388,14 @@ type prim =
   | Le
   | Ult
 
-type array_or_not =
+type mixed_block_shape = Kind.t array
+
+type block_type =
   | Array
-  | NotArray
+  | Plain_block
   | Unknown
+  | Mixed_block of mixed_block_shape
+  | Unboxed_array of Kind.t
 
 module Native_string = struct
   type t =
@@ -419,7 +423,7 @@ type constant =
   | Int32 of Int32.t
   | Int64 of Int64.t
   | NativeInt of Targetnativeint.t
-  | Tuple of int * constant array * array_or_not
+  | Tuple of int * constant array * block_type
   | Null_
 
 module Constant = struct
@@ -545,6 +549,7 @@ type mutability =
 type field_type =
   | Non_float
   | Float
+  | Mixed of mixed_block_shape
 
 type yielding_kind =
   | Unyielding
@@ -563,7 +568,7 @@ type expr =
       ; exact : bool
       ; yielding : yielding_kind
       }
-  | Block of int * Var.t array * array_or_not * mutability
+  | Block of int * Var.t array * block_type * mutability
   | Field of Var.t * int * field_type
   | Closure of
       Var.t list * cont * (Optimization_hint.closure_hint option * Parse_info.t option)
@@ -677,6 +682,46 @@ module Number_conversion = struct
     List.find_opt all ~f:(fun t -> String.equal (prim_name t) name)
 
   let prim t = Extern (prim_name t, None)
+end
+
+module Unboxed_array = struct
+  type op =
+    | Get
+    | Set
+    | Length
+
+  let kinds : Kind.t list =
+    [ Naked_immediate
+    ; Naked_int8
+    ; Naked_int16
+    ; Naked_int32
+    ; Naked_int64
+    ; Naked_nativeint
+    ; Naked_float32
+    ]
+
+  let kind_name (kind : Kind.t) =
+    match kind with
+    | Naked_immediate -> "int"
+    | Naked_int8 -> "int8"
+    | Naked_int16 -> "int16"
+    | Naked_int32 -> "int32"
+    | Naked_int64 -> "int64"
+    | Naked_nativeint -> "nativeint"
+    | Naked_float32 -> "float32"
+    | Value | Tagged_immediate | Naked_float ->
+        invalid_arg "Code.Unboxed_array.kind_name"
+
+  let prim_name kind op =
+    Printf.sprintf
+      "%%unboxed_%s_array_%s"
+      (kind_name kind)
+      (match op with
+      | Get -> "get"
+      | Set -> "set"
+      | Length -> "length")
+
+  let prim kind op = Extern (prim_name kind op, None)
 end
 
 let flambda_closures_not_supported () =
@@ -933,13 +978,17 @@ module Print = struct
            | Unyielding | Unknown -> "")
           var_list
           args
-    | Block (t, a, _, mut) ->
+    | Block (t, a, block_type, mut) ->
         Format.fprintf
           f
-          "%s{tag=%d"
+          "%s%s{tag=%d"
           (match mut with
           | Immutable -> "imm"
           | Maybe_mutable -> "")
+          (match block_type with
+          | Mixed_block _ -> "mixed"
+          | Unboxed_array kind -> Kind.to_string kind ^ "_array"
+          | Array | Plain_block | Unknown -> "")
           t;
         for i = 0 to Array.length a - 1 do
           Format.fprintf f "; %d = %a" i Var.print a.(i)
@@ -947,6 +996,8 @@ module Print = struct
         Format.fprintf f "}"
     | Field (x, i, Non_float) -> Format.fprintf f "%a[%d]" Var.print x i
     | Field (x, i, Float) -> Format.fprintf f "FLOAT{%a[%d]}" Var.print x i
+    | Field (x, i, Mixed shape) ->
+        Format.fprintf f "MIXED{%a[%d]:%a}" Var.print x i Kind.print shape.(i)
     | Closure (l, c, (hint, _)) -> (
         Format.fprintf f "fun(%a){%a}" var_list l cont c;
         match hint with
@@ -1009,6 +1060,17 @@ module Print = struct
         Format.fprintf f "%a[%d] = %a" Var.print x i Var.print y
     | Set_field (x, i, Float, y) ->
         Format.fprintf f "FLOAT{%a[%d]} = %a" Var.print x i Var.print y
+    | Set_field (x, i, Mixed shape, y) ->
+        Format.fprintf
+          f
+          "MIXED{%a[%d]:%a} = %a"
+          Var.print
+          x
+          i
+          Kind.print
+          shape.(i)
+          Var.print
+          y
     | Offset_ref (x, i) -> Format.fprintf f "%a[0] += %d" Var.print x i
     | Array_set (x, y, z) ->
         Format.fprintf f "%a[%a] = %a" Var.print x Var.print y Var.print z
