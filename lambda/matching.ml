@@ -2758,6 +2758,7 @@ let get_expr_args_record ~scopes head
     Translrepr.transl_record_representation_and_sorts head.pat_env
       head.pat_loc ~labels:all_labels repres
   in
+  let box_layout = Lambda.record_box_layout lbl_repres in
   let rec make_args pos =
     if pos >= Array.length all_labels then
       rem
@@ -2775,37 +2776,42 @@ let get_expr_args_record ~scopes head
       let ubr = Translmode.transl_unique_barrier head.pat_unique_barrier in
       let sem = add_barrier_to_read ubr sem in
       let access, sort, layout =
-        match lbl_repres with
-        | Record_boxed
-        | Record_inlined (_, Constructor_uniform_value, Variant_boxed) ->
-            Lprim (Pfield (lbl.lbl_pos, ptr, sem), [ arg ], loc),
-            lbl_sort, lbl_layout
-        | Record_unboxed
-        | Record_inlined (_, _, Variant_unboxed) -> arg, sort, layout
-        | Record_float ->
-           (* TODO: could optimise to Alloc_local sometimes *)
-           Lprim (Pfloatfield (lbl.lbl_pos, sem, alloc_heap), [ arg ], loc),
-           (* Here we are projecting a boxed float from a float record. *)
-           lbl_sort, lbl_layout
-        | Record_ufloat ->
-           Lprim (Pufloatfield (lbl.lbl_pos, sem), [ arg ], loc),
-           (* Here we are projecting an unboxed float from a float record. *)
-           lbl_sort, lbl_layout
-        | Record_inlined (_, Constructor_uniform_value, Variant_extensible) ->
-            Lprim (Pfield (lbl.lbl_pos + 1, ptr, sem), [ arg ], loc),
-            lbl_sort, lbl_layout
-        | Record_inlined (_, Constructor_mixed _, Variant_extensible) ->
-            (* CR layouts v5.9: support this *)
+        match box_layout with
+        (* CR box: When [Punbox] tracks read semantics, pass [sem] here and
+           in [Translcore] for [Texp_field]. *)
+        | Some layout -> Lprim (Punbox layout, [arg], loc), lbl_sort, lbl_layout
+        | None ->
+          match lbl_repres with
+          | Record_boxed
+          | Record_inlined (_, Constructor_uniform_value, Variant_boxed) ->
+              Lprim (Pfield (lbl.lbl_pos, ptr, sem), [ arg ], loc),
+              lbl_sort, lbl_layout
+          | Record_unboxed
+          | Record_inlined (_, _, Variant_unboxed) -> arg, sort, layout
+          | Record_float ->
+             (* TODO: could optimise to Alloc_local sometimes *)
+             Lprim (Pfloatfield (lbl.lbl_pos, sem, alloc_heap), [ arg ], loc),
+             (* Here we are projecting a boxed float from a float record. *)
+             lbl_sort, lbl_layout
+          | Record_ufloat ->
+             Lprim (Pufloatfield (lbl.lbl_pos, sem), [ arg ], loc),
+             (* Here we are projecting an unboxed float from a float record. *)
+             lbl_sort, lbl_layout
+          | Record_inlined (_, Constructor_uniform_value, Variant_extensible) ->
+              Lprim (Pfield (lbl.lbl_pos + 1, ptr, sem), [ arg ], loc),
+              lbl_sort, lbl_layout
+          | Record_inlined (_, Constructor_mixed _, Variant_extensible) ->
+              (* CR layouts v5.9: support this *)
+              fatal_error
+                "Mixed inlined records not supported for extensible variants"
+          | Record_inlined (_, Constructor_mixed shape, Variant_boxed)
+          | Record_mixed shape ->
+              Lprim (Pmixedfield ([lbl.lbl_pos], shape, sem), [ arg ], loc),
+              lbl_sort, lbl_layout
+          | Record_inlined (_, _, Variant_with_null) -> assert false
+          | Record_inlined (_, Constructor_immediate_all_void, _) ->
             fatal_error
-              "Mixed inlined records not supported for extensible variants"
-        | Record_inlined (_, Constructor_mixed shape, Variant_boxed)
-        | Record_mixed shape ->
-            Lprim (Pmixedfield ([lbl.lbl_pos], shape, sem), [ arg ], loc),
-            lbl_sort, lbl_layout
-        | Record_inlined (_, _, Variant_with_null) -> assert false
-        | Record_inlined (_, Constructor_immediate_all_void, _) ->
-          fatal_error
-            "get_expr_args_record: unexpected immediate representation"
+              "get_expr_args_record: unexpected immediate representation"
       in
       let binding_kind =
         if Types.is_mutable lbl.lbl_mut then StrictOpt else Alias
@@ -2817,6 +2823,7 @@ let get_expr_args_record ~scopes head
         in
         match lbl_repres with
         | Record_boxed -> in_block (Value_field lbl.lbl_pos)
+        | Record_mixed _ when Option.is_some box_layout -> None
         | Record_mixed shape -> in_block (Mixed_field (shape, lbl.lbl_pos))
         | Record_unboxed -> deref_address
         | Record_inlined _ | Record_float | Record_ufloat -> None
