@@ -403,7 +403,7 @@ The result of each of these is undefined, as with
   declares a constant, of any kind, whose name has a component of a form
   that Lean's compiler gives to the code that it derives from another
   declaration: `_redArg`, `_lam_N`, `_elam_N`, `_closed_N`, `_boxed`,
-  `_boxed_const_N` or `_at_` (`f._redArg`, `g._at_.f.spec_0`). The
+  `_boxed_const_N`, `_at_` or `spec_N` (`f._redArg`, `g._at_.f.spec_0`). The
   compiler keeps one code for a name and does not test that it made the
   name, so the code of one declaration could run in place of another.
   `-lean-allow-unsafe-casts` does not accept such a name.

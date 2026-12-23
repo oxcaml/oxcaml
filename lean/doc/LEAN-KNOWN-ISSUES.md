@@ -430,9 +430,28 @@ is `lean/tools/LcnfExport`.
   therefore compiles again the units that depend on a unit of the Lean
   directory that it compiles again.
 - **A copy of a `.cmi` file of the Lean directory, in an `-I` directory
-  or the current directory,** is found first. It is stale once the driver
-  compiles the unit again: commands then fail ("inconsistent assumptions
-  over interface") until the Lean directory is removed.
+  or the current directory,** is found first. It is stale if the driver
+  compiles the unit again with another interface: commands then fail
+  ("inconsistent assumptions over interface") until the copy and the
+  units compiled with it are removed.
+- **A link looks up twice a `.cmx` file that is not at the path given**,
+  and can find two files: the program then has stale code, or does not
+  run Lean's `main`.
+- **The exporter that `OCAMLLIB` or an `-I` directory gives** is not
+  checked to be the compiler's own.
+- **The driver writes a file of the Lean directory through a symbolic
+  link**, and into a hard-linked copy.
+- **After a failed compilation of a module `Input`, `-lean-library`
+  accepts an importer** where `input.olean` remains or the directory
+  cannot be listed.
+- **On a file system that ignores case, a module `LAKE` is accepted**,
+  although `Lake` is a root of the toolchain.
+- **With `-lean-library`, a unit is rejected unless the directory of its
+  `.olean` file is searched before every other directory with its
+  record.**
+- **A Lean option that the compiler's parameter file sets for one
+  file**, also `lean-allow-unsafe-casts`, applies to the files after it
+  in the command.
 - **A link of a program reads each `.cmx` file of its command line once
   more than the linker does**, and twice more if it finds a unit compiled
   from Lean.

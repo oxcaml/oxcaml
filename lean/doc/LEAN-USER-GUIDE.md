@@ -742,8 +742,8 @@ the elaborator (`importModules`, `Environment.addDecl`, `Meta.isDefEq`).
   program" in `LEAN-SEMANTIC-DIFFERENCES.md`. Each message states the
   remedy, and `-lean-allow-unsafe-casts` accepts the module.
 - **Names that Lean's compiler makes.** A constant whose name has a
-  component such as `_redArg`, `_lam_0`, `_closed_0`, `_boxed` or `_at_`
-  is rejected: rename it. "Compilation" in
+  component such as `_redArg`, `_lam_0`, `_closed_0`, `_boxed`, `_at_` or
+  `spec_0` is rejected: rename it. "Compilation" in
   `LEAN-SEMANTIC-DIFFERENCES.md` lists the forms.
 - **Initialisers.** A module is rejected if it has both an initialiser
   with `[init]` and one with `[builtin_init]`, or if the order in which
