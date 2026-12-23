@@ -347,13 +347,12 @@ val compile :
     it.
 
     Errors that can be detected before anything is run are reported before
-    anything is written. If a compilation fails later, the [.lean-user] record
-    at the output prefix is left empty, so that the files that an earlier
-    compilation wrote at that prefix are not linked. With [-lean-library], the
-    record of a compilation at another prefix, such as the other spelling of the
-    unit, is not changed. A failure raises [Error], or the exception [Error] of
-    another module of [driver/lean]. The driver reports these exceptions as
-    errors. *)
+    anything is written. If a compilation fails later, the record of the unit is
+    left empty, so that the files that an earlier compilation wrote at the
+    output prefix are not linked. With [-lean-library], the record of a
+    compilation at another prefix, such as the other spelling of the unit, is
+    not changed. A failure raises [Error], or the exception [Error] of another
+    module of [driver/lean]. The driver reports these exceptions as errors. *)
 
 val export_library : option:string -> string -> string list
 (** [export_library ~option dir] exports into [dir] the modules named by

@@ -152,9 +152,9 @@ let compilers unix (module Compiler : Optcompile.S) ~lcnf_to_cmm ~argv =
    the names of a generated interface are chosen among the identifiers that
    are not keywords of the default edition (see [Lean_interface]). Neither
    does -unboxed-types, with which a type that has one constructor with one
-   field, or is a record with one field, is represented by that field. The
-   values of a type that a generated interface declares in this way are
-   blocks.
+   field, or is a record with one field, is represented by that field. In a
+   generated interface, only a type marked as [[@@unboxed]] is so
+   represented.
 
    The options that select the language extensions are not among these:
    they apply to every file of the command, and a command that disables an

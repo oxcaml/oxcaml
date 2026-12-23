@@ -130,7 +130,9 @@ val basenames_of_listed_files : unit -> string list
     and hidden entries are both listed, in no particular order, and a basename
     can occur more than once. The file of a basename is the one that {!find}
     returns. This function reads the hidden manifests that no lookup has
-    needed so far. *)
+    needed so far. The basenames of [-H-file] and [-Hx-file] are those of the
+    flags at the time of the call, so the function is to be called after
+    {!init}, with the flags unchanged since then. *)
 
 module For_testing : sig
   exception Parse_error of string

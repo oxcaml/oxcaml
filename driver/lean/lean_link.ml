@@ -442,9 +442,9 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
       then raise (Error (Output_in_library { output = target; library })))
     !Oxcaml_flags.Lean.library;
   (* The files are looked up in the load path of the linker, which the caller
-     has initialised. A link without Lean code therefore looks up each file
-     once, reads each manifest once and reports each alert once, as the linker
-     alone does. *)
+     has initialised. A link without any Lean code therefore reports each
+     alert once. The order of the alerts, and the first error, can differ from
+     the linker's. *)
   let libraries = List.map (read_archive ~lib_ext) objects in
   let unit_files = List.map (unit_file ~obj_ext) objects in
   let recorded =
