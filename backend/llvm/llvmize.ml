@@ -826,15 +826,28 @@ let int_op t (i : Cfg.basic Cfg.instruction) (op : Operation.integer_operation)
   let do_binary op =
     let typ = T.i64 in
     reject_addr_regs i.res "int_op";
-    match imm with
-    | None ->
-      let arg1 = load_reg_to_temp ~typ t i.arg.(0) in
-      let arg2 = load_reg_to_temp ~typ t i.arg.(1) in
-      emit_ins t (I.binary op ~arg1 ~arg2)
-    | Some n ->
-      let arg1 = load_reg_to_temp ~typ t i.arg.(0) in
-      let arg2 = V.of_int ~typ n in
-      emit_ins t (I.binary op ~arg1 ~arg2)
+    let arg1 = load_reg_to_temp ~typ t i.arg.(0) in
+    let arg2 =
+      match imm with
+      | None -> load_reg_to_temp ~typ t i.arg.(1)
+      | Some n -> V.of_int ~typ n
+    in
+    emit_ins t (I.binary op ~arg1 ~arg2)
+  in
+  (* Out-of-range shift counts give poison in LLVM, but an unspecified result in
+     OCaml. Here, we only use their low bits (like the hardware). *)
+  let do_shift op =
+    let typ = T.i64 in
+    reject_addr_regs i.res "int_op";
+    let arg1 = load_reg_to_temp ~typ t i.arg.(0) in
+    let arg2 =
+      match imm with
+      | None ->
+        let count = load_reg_to_temp ~typ t i.arg.(1) in
+        emit_ins t (I.binary And ~arg1:count ~arg2:(V.of_int ~typ 63))
+      | Some n -> V.of_int ~typ (n land 63)
+    in
+    emit_ins t (I.binary op ~arg1 ~arg2)
   in
   let do_unary_intrinsic_extra_args op_name extra_args =
     let typ = T.i64 in
@@ -903,9 +916,9 @@ let int_op t (i : Cfg.basic Cfg.instruction) (op : Operation.integer_operation)
       reject_addr_regs i.res "int_op";
       let arg1 = load_reg_to_temp ~typ:T.i64 t i.arg.(0) in
       emit_ins t (I.binary Xor ~arg1 ~arg2:(V.of_int ~typ:T.i64 (-1)))
-    | Ilsl -> do_binary Shl
-    | Ilsr -> do_binary Lshr
-    | Iasr -> do_binary Ashr
+    | Ilsl -> do_shift Shl
+    | Ilsr -> do_shift Lshr
+    | Iasr -> do_shift Ashr
     | Icomp comp ->
       let bool_res = int_comp t comp i ~imm in
       (* convert i1 -> i64 *)
@@ -1086,23 +1099,31 @@ let atomic t (i : Cfg.basic Cfg.instruction) (op : Cmm.atomic_op) ~size ~addr =
     in
     store_into_reg t i.res.(0) selected
 
+(* Words are accessed with the type of the register, as the chunk does not say
+   whether the word is a value: e.g. selection uses [Word_val] for the
+   initialising stores of all registers. An integer must never become a GC
+   pointer. *)
+let word_type (reg : Reg.t) ~default =
+  match reg.typ with
+  | Int | Val | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer ->
+    T.of_reg reg
+  | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask | Valx2 -> default
+
 let load t (i : Cfg.basic Cfg.instruction) (memory_chunk : Cmm.memory_chunk)
     (addr_mode : Arch.addressing_mode) =
   let ptr = load_address_from_reg t addr_mode i.arg.(0) |> cast_to_ptr t in
-  let basic typ =
-    let loaded = emit_ins t (I.load ~ptr ~typ) in
-    store_into_reg t i.res.(0) loaded
-  in
+  let load typ = emit_ins t (I.load ~ptr ~typ) in
+  let basic typ = store_into_reg t i.res.(0) (load typ) in
   let extend op ~from ~to_ =
-    let loaded = emit_ins t (I.load ~ptr ~typ:from) in
+    let loaded = load from in
     let extended = emit_ins t (I.convert op ~arg:loaded ~to_) in
     store_into_reg t i.res.(0) extended
   in
   match memory_chunk with
-  | Word_int -> basic T.i64
+  | Word_int -> basic (word_type i.res.(0) ~default:T.i64)
   | Word_static_block | Word_code_pointer | Word_out_of_heap_data_pointer ->
-    basic T.ptr
-  | Word_val -> basic T.val_ptr
+    basic (word_type i.res.(0) ~default:T.ptr)
+  | Word_val -> basic (word_type i.res.(0) ~default:T.val_ptr)
   | Byte_unsigned -> extend Zext ~from:T.i8 ~to_:T.i64
   | Byte_signed -> extend Sext ~from:T.i8 ~to_:T.i64
   | Sixteen_unsigned -> extend Zext ~from:T.i16 ~to_:T.i64
@@ -1120,20 +1141,17 @@ let load t (i : Cfg.basic Cfg.instruction) (memory_chunk : Cmm.memory_chunk)
 let store t (i : Cfg.basic Cfg.instruction) (memory_chunk : Cmm.memory_chunk)
     (addr_mode : Arch.addressing_mode) =
   let ptr = load_address_from_reg t addr_mode i.arg.(1) |> cast_to_ptr t in
-  let basic typ =
-    let to_store = load_reg_to_temp ~typ t i.arg.(0) in
-    emit_ins_no_res t (I.store ~ptr ~to_store)
-  in
+  let store to_store = emit_ins_no_res t (I.store ~ptr ~to_store) in
+  let basic typ = store (load_reg_to_temp ~typ t i.arg.(0)) in
   let trunc op to_ =
     let arg = load_reg_to_temp t i.arg.(0) in
-    let to_store = emit_ins t (I.convert op ~arg ~to_) in
-    emit_ins_no_res t (I.store ~ptr ~to_store)
+    store (emit_ins t (I.convert op ~arg ~to_))
   in
   match memory_chunk with
-  | Word_int -> basic T.i64
+  | Word_int -> basic (word_type i.arg.(0) ~default:T.i64)
   | Word_static_block | Word_code_pointer | Word_out_of_heap_data_pointer ->
-    basic T.ptr
-  | Word_val -> basic T.val_ptr
+    basic (word_type i.arg.(0) ~default:T.ptr)
+  | Word_val -> basic (word_type i.arg.(0) ~default:T.val_ptr)
   | Byte_unsigned | Byte_signed -> trunc Trunc T.i8
   | Sixteen_unsigned | Sixteen_signed -> trunc Trunc T.i16
   | Thirtytwo_signed | Thirtytwo_unsigned -> trunc Trunc T.i32
@@ -1286,7 +1304,11 @@ let basic_op t (i : Cfg.basic Cfg.instruction) (op : Operation.t) =
     | Float_of_int64 width ->
       do_conv Sitofp ~from:T.i64 ~to_:(T.of_float_width width)
     | Int64_of_float width ->
-      do_conv Fptosi ~from:(T.of_float_width width) ~to_:T.i64
+      (* Out-of-range floats give poison in LLVM, but an unspecified result in
+         OCaml. *)
+      let arg = load_reg_to_temp ~typ:(T.of_float_width width) t i.arg.(0) in
+      let converted = emit_ins t (I.convert Fptosi ~arg ~to_:T.i64) in
+      store_into_reg t i.res.(0) (emit_ins t (I.unary Freeze ~arg:converted))
     | Float_of_float32 -> do_conv Fpext ~from:T.float ~to_:T.double
     | Float32_of_float -> do_conv Fptrunc ~from:T.double ~to_:T.float
     | V128_of_scalar _ | Scalar_of_v128 _ | V256_of_scalar _ | Scalar_of_v256 _
@@ -1927,7 +1949,7 @@ let define_restore_rbp t =
            (V.zeroinitializer T.ptr)))
     t.all_trap_blocks
 
-(* Declare menitoned but not declared data items as extern *)
+(* Declare mentioned but not declared data items as extern *)
 let declare_data t =
   String.Set.diff t.referenced_symbols t.defined_symbols
   |> String.Set.iter (fun sym -> add_data_def t (LL.Data.external_ sym))
@@ -1945,7 +1967,12 @@ let init ~output_prefix ~ppf_dump =
     (not !Emitaux.binary_backend_available);
   current_compilation_unit := Some (create ~output_prefix ~ppf_dump)
 
-let close_out () = current_compilation_unit := None
+let close_out () =
+  (* CR yusumez: Functions and data are only printed in [end_assembly], so an
+     exception raised before that leaves no IR to look at. With -keep-llvmir,
+     write them as they are translated, so the file shows where compilation
+     stopped. *)
+  current_compilation_unit := None
 
 let open_out ~asm_filename ~obj_filename =
   let t = get_current_compilation_unit "open_out" in
@@ -2144,9 +2171,9 @@ let end_assembly () =
    unit granularity only. It could be controlled at the function granularity. *)
 (* CR-someday gyorsh: Avoiding the textual representation entirely by linking
    in the llvm library statically would improve compilation speed. *)
-(* CR gyorsh: assume 64-bit architecture *)
-(* CR yusumez: We ignore whether symbols are local/global. *)
+(* CR-someday gyorsh: assume 64-bit architecture *)
 (* CR-someday yusumez: support other archs than x86-64 Linux for [target_triple]. *)
+(* CR-someday yusumez: Functions are always external, regardless of [sym_global]. *)
 
 (* Error report *)
 

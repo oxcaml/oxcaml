@@ -230,7 +230,9 @@ module Instruction : sig
       label : Value.t
     }
 
-  type unary_op = Fneg
+  type unary_op =
+    | Fneg
+    | Freeze
 
   type binary_op =
     | Add

@@ -499,7 +499,9 @@ module Instruction = struct
       label : Value.t
     }
 
-  type unary_op = Fneg
+  type unary_op =
+    | Fneg
+    | Freeze
 
   type binary_op =
     (* Integer *)
@@ -603,7 +605,7 @@ module Instruction = struct
     | Or -> "or"
     | Xor -> "xor"
 
-  let unary_op_to_string = function Fneg -> "fneg"
+  let unary_op_to_string = function Fneg -> "fneg" | Freeze -> "freeze"
 
   let convert_op_to_string = function
     | Sext -> "sext"
