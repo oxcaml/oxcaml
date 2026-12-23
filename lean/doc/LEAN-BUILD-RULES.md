@@ -49,6 +49,10 @@ does not detect ("What is not checked").
   directory. A command that a signal ends does not remove that directory,
   or the directory of links that it creates for manifests: give each
   command its own `TMPDIR`, and remove that.
+- A setting of `OCAMLPARAM` can change what a command reads and writes
+  (`I`, `bin-annot`, `lean`). `lean-root` can change the name of the
+  module: the command then fails or, without `-o`, writes other files.
+  A rule sets or clears that variable.
 - A library or an export is never changed once it is made, and is read
   from the directory itself, not through manifests. A rule that names
   `L` or `E` depends on the directory as a whole.
@@ -56,11 +60,11 @@ does not detect ("What is not checked").
   other than those that made it.
 - Each command checks the files that it reads, with the exceptions stated
   below and under "What is not checked" in the guide. It fails if one is
-  missing, was written by another compiler or by a compilation that did
-  not finish, or is not the file that the compilation that it expects
-  wrote. The error names the unit or the module to compile again. An
-  error that can be detected before Lean runs is reported before anything
-  is written.
+  missing, was written with another version of the records or by a
+  compilation that did not finish, or is not the file that the
+  compilation that it expects wrote. The error names the unit or the
+  module to compile again. An error that can be detected before Lean
+  runs is reported before anything is written.
 - The commands that make a library or an export, or compile a unit of
   one, reject the options that are rejected for a Lean file (see "Options
   of OxCaml" in the guide). They compile the units with the options of
@@ -236,7 +240,7 @@ read for a module must be those that one compilation of the module wrote,
 and each of these modules must have been compiled against the
 compilations of the others that the command reads. The driver compares
 the files with the digests of `U.lean-deps`, and rejects a `U.lean-deps`
-file that an earlier version of the compiler wrote. A link applies the
+file with another version of the records. A link applies the
 same rule to the `.cmx` files that it is given (see "Linking"). For a
 unit of `L` that the file needs, the command checks one file: the `.cmi`
 file that the load path gives must be the file of `L`, or a copy of it.

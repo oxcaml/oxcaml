@@ -452,6 +452,19 @@ is `lean/tools/LcnfExport`.
 - **A Lean option that the compiler's parameter file sets for one
   file**, also `lean-allow-unsafe-casts`, applies to the files after it
   in the command.
+- **A script given with `-lean` that changes `LEAN_PATH`**
+  (`lake env lean`), with the Lean directory: the driver can export an
+  older `.olean` file of the module in place of the file just written,
+  or compile a module that only Lake built once, as a unit of Lean's
+  libraries. When that module changes, the program mixes old and new
+  code, with no message. `-lean-library` rejects both.
+- **Files of another build of the compiler are not all rejected.** The
+  format of `.cmx` and `.cmxa` files changed without new magic numbers,
+  and the version of the records stayed. A file of an OxCaml unit from
+  before that change is read as a unit compiled from Lean (a link asks
+  for its record, and `ocamlopt -a` can crash). A unit of the user from
+  another build with the same version can be accepted. Compile every
+  file again when the compiler changes.
 - **A link of a program reads each `.cmx` file of its command line once
   more than the linker does**, and twice more if it finds a unit compiled
   from Lean.

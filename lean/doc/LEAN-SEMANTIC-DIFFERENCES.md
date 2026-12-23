@@ -406,7 +406,14 @@ The result of each of these is undefined, as with
   `_boxed_const_N`, `_at_` or `spec_N` (`f._redArg`, `g._at_.f.spec_0`). The
   compiler keeps one code for a name and does not test that it made the
   name, so the code of one declaration could run in place of another.
-  `-lean-allow-unsafe-casts` does not accept such a name.
+  `-lean-allow-unsafe-casts` does not accept such a name. Ordinary code
+  can have `spec_N`, and `spec_01` is rejected too, although the
+  compiler writes no zero before a number:
+  - a theorem or a structure field (`Stack.push.spec_1`): rename it;
+  - private and hygienic declarations of a module with `spec_1` in its
+    name, which is part of theirs: rename the file or the directory,
+    although the message names a declaration;
+  - `syntax "_1" : spec`: add `(name := ...)`.
 - **A name with two declarations.** A module is rejected where a name
   that it declares or uses has two compiled declarations, whatever their
   code, in the module or among the modules loaded with it, and where an

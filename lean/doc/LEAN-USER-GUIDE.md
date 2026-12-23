@@ -67,7 +67,10 @@ ocamlopt -O3 Hi.lean main.ml -o hi
   which `ocamlopt -lean-version` prints. `lean` is found in `PATH`, or
   given with `-lean <command>`. It is an error if `lean --version`
   reports another version or another commit. A Lean built from the
-  sources of that toolchain is accepted.
+  sources of that toolchain is accepted. `<command>` must not change
+  `LEAN_PATH` (see "Driver" in `LEAN-KNOWN-ISSUES.md`). Lean's
+  libraries, or a link to them, must be at `../lib/lean` from the
+  directory of the real executable, whatever `LEAN_SYSROOT` names.
 - An OxCaml compiler. For Lean tasks to run in parallel, it must be
   configured with `--enable-multidomain --enable-poll-insertion`.
 
@@ -888,11 +891,11 @@ left by earlier commands, so a build system in which each rule declares
 the files that it reads and writes cannot use it. With `-lean-library`,
 the modules of Lean's libraries come from a library that is made once
 (`-lean-make-library`), and every other command reads and writes only
-files that its command line determines. The compilation of the module
-`A.B` to the output prefix `P`, in the directory `O`, writes
-`O/A/B.olean`, `P.lcnf`, `P.mli`, `P.lean-deps`, `P.lean-user`, `P.cmi`,
-`P.cmx` and `P.o`. With `-lean-module`, it also writes
-`O/A/B.olean.server`, `O/A/B.olean.private`, `O/A/B.ir` and
+files that its command line and `OCAMLPARAM` determine.
+The compilation of the module `A.B` to the output prefix `P`, in the
+directory `O`, writes `O/A/B.olean`, `P.lcnf`, `P.mli`, `P.lean-deps`,
+`P.lean-user`, `P.cmi`, `P.cmx` and `P.o`. With `-lean-module`, it also
+writes `O/A/B.olean.server`, `O/A/B.olean.private`, `O/A/B.ir` and
 `O/A/B.ir.sig`.
 
 `LEAN-BUILD-RULES.md` is the contract for the author of build rules: the
