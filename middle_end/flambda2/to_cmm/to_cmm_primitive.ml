@@ -286,7 +286,7 @@ let array_length ~dbg arr (kind : P.Array_kind.t) =
   | Naked_vec512s -> C.unboxed_vec512_array_length arr dbg
   | Naked_masks -> C.unboxed_mask_array_length arr dbg
   | Immediates | Gc_ignorable_values | Values | Naked_floats ->
-    (* [Paddrarray] may be a lie sometimes, but we know for certain that the bit
+    (* [Array_addr] may be a lie sometimes, but we know for certain that the bit
        width of floats is equal to the machine word width (see flambda2.ml). *)
     assert (C.wordsize_shift = C.numfloat_shift);
     C.addr_array_length arr dbg

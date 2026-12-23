@@ -18,7 +18,7 @@ module Array = Array
    has element kind [addr].
 
    In no-flat-float-array mode, an [: :] of polymorphic element type
-   specializes to [addr] rather than [gen].
+   specializes to [addr] rather than [?].
  *)
 
 let _ = [: [: :] :];;

@@ -2926,8 +2926,8 @@ let get_expr_args_array ~scopes kind head { arg; mut; _ } rem =
     else
       (* TODO: The resulting float should be allocated to at the mode of the
          array pattern, once that's available *)
-      let ref_kind = Lambda.(array_ref_kind alloc_heap kind) in
-      let result_layout = element_layout_of_array_kind kind in
+      let ref_kind = kind, Lambda.alloc_heap in
+      let result_layout = array_element_layout kind in
       let am_mut = if Types.is_mutable am then Mutable else Immutable in
       { arg = Lprim
           (Parrayrefu (ref_kind, Ptagged_int_index, am_mut),
@@ -4679,7 +4679,7 @@ and do_compile_matching ~scopes value_kind repr partial ctx pmh =
             (combine_constructor value_kind ploc arg ph.pat_env
                ph.pat_unique_barrier cstr arg_partial)
       | Array (_, _, _) ->
-          let kind = Typeopt.array_pattern_kind pomega in
+          let kind = Typeopt.array_pattern_representation pomega in
           compile_test
             (divide_array ~scopes kind)
             (combine_array value_kind ploc arg kind arg_partial)

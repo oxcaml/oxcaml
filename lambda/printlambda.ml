@@ -64,24 +64,6 @@ let vector_width = function
   | Boxed_vec256 -> "256"
   | Boxed_vec512 -> "512"
 
-let rec scannable_product_element_kinds kinds =
-  "[" ^ String.concat "; " (List.map scannable_product_element_kind kinds) ^ "]"
-
-and scannable_product_element_kind = function
-  | Pint_scannable -> "int"
-  | Paddr_scannable -> "addr"
-  | Pproduct_scannable kinds -> scannable_product_element_kinds kinds
-
-let rec ignorable_product_element_kinds kinds =
-  "[" ^ String.concat "; " (List.map ignorable_product_element_kind kinds) ^ "]"
-
-and ignorable_product_element_kind = function
-  | Pint_ignorable -> "int"
-  | Punboxedfloat_ignorable f -> unboxed_float f
-  | Punboxedvector_ignorable v -> unboxed_vector v
-  | Punboxedoruntaggedint_ignorable i -> unboxed_integer i
-  | Pproduct_ignorable kinds -> ignorable_product_element_kinds kinds
-
 let array_mut = function
   | Mutable -> "array"
   | Immutable | Immutable_unique -> "iarray"
@@ -139,7 +121,7 @@ and raw_value_kind ppf rk =
   | Pgenval -> fprintf ppf "value"
   | Pintval -> fprintf ppf "int"
   | Pboxedfloatval bf -> fprintf ppf "%s" (boxed_float bf)
-  | Parrayval elt_kind -> fprintf ppf "%sarray" (array_kind elt_kind)
+  | Parrayval repr -> fprintf ppf "array<%s>" (array_representation repr)
   | Pboxedintval bi -> fprintf ppf "%s" (boxed_integer bi)
   | Pboxedvectorval bv -> fprintf ppf "%s" (boxed_vector bv)
   | Pboxedmaskval -> fprintf ppf "mask"
@@ -155,22 +137,11 @@ and value_kind ppf vk =
       or_null_suffix nullable
       raw_value_kind raw_kind
 
-and array_kind = function
-  | Pgenarray -> "gen"
-  | Paddrarray -> "addr"
-  | Pgcignorableaddrarray -> "gcignorableaddr"
-  | Pintarray -> "int"
-  | Pfloatarray -> "float"
-  | Punboxedfloatarray f -> unboxed_float f
-  | Punboxedoruntaggedintarray i -> unboxed_integer i
-  | Punboxedvectorarray v -> unboxed_vector v
-  | Punboxedmaskarray -> "unboxed_mask"
-  | Pgcscannableproductarray kinds ->
-    "scannableproduct " ^ scannable_product_element_kinds kinds
-  | Pgcignorableproductarray kinds ->
-    "ignorableproduct " ^ ignorable_product_element_kinds kinds
-  | Ptemplatearray l -> asprintf "template %a" layout l
-  | Punspecializedarray -> "unspecialized"
+and array_representation = function
+  | Array_unspecialized -> "unspecialized"
+  | Array_addr -> "addr"
+  | Array_gc_ignorable -> "gcignorableaddr"
+  | Array_elt_layout l -> asprintf "%a" layout l
 
 and layout ppf lay_ =
   match lay_ with
@@ -200,58 +171,17 @@ let block_shape ppf shape = match shape with
       if Iarray.for_all ((=) (Pvalue Lambda.generic_value)) shape then ()
       else fprintf ppf "@ %a" mixed_block_shape shape
 
-let array_ref_kind ppf k =
-  let pp_mode ppf = function
-    | Alloc_heap -> ()
-    | Alloc_local -> fprintf ppf "(local)"
-  in
-  match k with
-  | Pgenarray_ref mode -> fprintf ppf "gen%a" pp_mode mode
-  | Paddrarray_ref -> fprintf ppf "addr"
-  | Pgcignorableaddrarray_ref -> fprintf ppf "gcignorableaddr"
-  | Pintarray_ref -> fprintf ppf "int"
-  | Pfloatarray_ref mode -> fprintf ppf "float%a" pp_mode mode
-  | Punboxedfloatarray_ref Unboxed_float64 -> fprintf ppf "unboxed_float"
-  | Punboxedfloatarray_ref Unboxed_float32 -> fprintf ppf "unboxed_float32"
-  | Punboxedoruntaggedintarray_ref i -> pp_print_string ppf (unboxed_integer i)
-  | Punboxedvectorarray_ref Unboxed_vec128 -> fprintf ppf "unboxed_vec128"
-  | Punboxedvectorarray_ref Unboxed_vec256 -> fprintf ppf "unboxed_vec256"
-  | Punboxedvectorarray_ref Unboxed_vec512 -> fprintf ppf "unboxed_vec512"
-  | Punboxedmaskarray_ref -> fprintf ppf "unboxed_mask"
-  | Pgcscannableproductarray_ref kinds ->
-    fprintf ppf "scannableproduct %s" (scannable_product_element_kinds kinds)
-  | Pgcignorableproductarray_ref kinds ->
-    fprintf ppf "ignorableproduct %s" (ignorable_product_element_kinds kinds)
-  | Ptemplatearray_ref (l, mode) ->
-    fprintf ppf "template%a %a" pp_mode mode layout l
-  | Punspecializedarray_ref mode -> fprintf ppf "unspecialized%a" pp_mode mode
+let array_ref_kind ppf (repr, mode) =
+  pp_print_string ppf (array_representation repr);
+  match mode with
+  | Alloc_heap -> ()
+  | Alloc_local -> pp_print_string ppf "(local)"
 
-let array_set_kind ppf k =
-  let pp_mode ppf = function
-    | Modify_heap -> ()
-    | Modify_maybe_stack -> fprintf ppf "(local)"
-  in
-  match k with
-  | Pgenarray_set mode -> fprintf ppf "gen%a" pp_mode mode
-  | Paddrarray_set mode -> fprintf ppf "addr%a" pp_mode mode
-  | Pgcignorableaddrarray_set -> fprintf ppf "gcignorableaddr"
-  | Pintarray_set -> fprintf ppf "int"
-  | Pfloatarray_set -> fprintf ppf "float"
-  | Punboxedfloatarray_set Unboxed_float64 -> fprintf ppf "unboxed_float"
-  | Punboxedfloatarray_set Unboxed_float32 -> fprintf ppf "unboxed_float32"
-  | Punboxedoruntaggedintarray_set i -> pp_print_string ppf (unboxed_integer i)
-  | Punboxedvectorarray_set Unboxed_vec128 -> fprintf ppf "unboxed_vec128"
-  | Punboxedvectorarray_set Unboxed_vec256 -> fprintf ppf "unboxed_vec256"
-  | Punboxedvectorarray_set Unboxed_vec512 -> fprintf ppf "unboxed_vec512"
-  | Punboxedmaskarray_set -> fprintf ppf "unboxed_mask"
-  | Pgcscannableproductarray_set (mode, kinds) ->
-    fprintf ppf "scannableproduct%a %s" pp_mode mode
-      (scannable_product_element_kinds kinds)
-  | Pgcignorableproductarray_set kinds ->
-    fprintf ppf "ignorableproduct %s" (ignorable_product_element_kinds kinds)
-  | Ptemplatearray_set (l, mode) ->
-    fprintf ppf "template%a %a" pp_mode mode layout l
-  | Punspecializedarray_set mode -> fprintf ppf "unspecialized%a" pp_mode mode
+let array_set_kind ppf (repr, mode) =
+  pp_print_string ppf (array_representation repr);
+  match mode with
+  | Modify_heap -> ()
+  | Modify_maybe_stack -> pp_print_string ppf "(local)"
 
 let layout_annotation ppf lay_ =
   match lay_ with
@@ -279,8 +209,9 @@ let return_kind ppf (mode, kind) =
     | Pintval -> fprintf ppf ": int@ "
     | Pboxedfloatval bf ->
       fprintf ppf ": %s%s%s@ " smode (boxed_float bf) or_null_suffix
-    | Parrayval elt_kind ->
-      fprintf ppf ": %s%sarray%s@ " smode (array_kind elt_kind) or_null_suffix
+    | Parrayval repr ->
+      fprintf ppf ": %sarray<%s>%s@ " smode (array_representation repr)
+        or_null_suffix
     | Pboxedintval bi ->
       fprintf ppf ": %s%s%s@ " smode (boxed_integer bi) or_null_suffix
     | Pboxedvectorval bv ->
@@ -509,7 +440,7 @@ let primitive ppf = function
         (pp_print_iarray ~pp_sep:(fun ppf () -> fprintf ppf ", ") layout)
         layouts
   | Parray_element_size_in_bytes ak ->
-      fprintf ppf "array_element_size_in_bytes (%s)" (array_kind ak)
+      fprintf ppf "array_element_size_in_bytes (%s)" (array_representation ak)
   | Pmake_idx_field pos ->
       fprintf ppf "idx_field %d" pos
   | Pmake_idx_mixed_field (shape, pos, path) ->
@@ -520,7 +451,7 @@ let primitive ppf = function
           path
   | Pmake_idx_array (ak, ik, l, path) ->
       fprintf ppf "idx_array %s %a %a %a"
-        (array_kind ak) array_index_kind ik
+        (array_representation ak) array_index_kind ik
         layout l
         (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",") pp_print_int)
           path
@@ -544,25 +475,28 @@ let primitive ppf = function
   | Pbytesrefs -> fprintf ppf "bytes.get"
   | Pbytessets -> fprintf ppf "bytes.set"
 
-  | Parraylength k -> fprintf ppf "array.length[%s]" (array_kind k)
+  | Parraylength k -> fprintf ppf "array.length[%s]" (array_representation k)
   | Pmakearray (k, Mutable, mode) ->
-     fprintf ppf "make%sarray[%s]" (locality_mode_if_local mode) (array_kind k)
+     fprintf ppf "make%sarray[%s]" (locality_mode_if_local mode)
+       (array_representation k)
   | Pmakearray (k, Immutable, mode) ->
      fprintf ppf "make%sarray_imm[%s]" (locality_mode_if_local mode)
-       (array_kind k)
+       (array_representation k)
   | Pmakearray (k, Immutable_unique, mode) ->
       fprintf ppf "make%sarray_unique[%s]" (locality_mode_if_local mode)
-        (array_kind k)
+        (array_representation k)
   | Pmakearray_dynamic (k, mode, has_init) ->
       fprintf ppf "make%sarray_any[%s]%s" (locality_mode_if_local mode)
-        (array_kind k)
+        (array_representation k)
         (match has_init with
          | With_initializer -> ""
          | Uninitialized -> "[uninit]")
-  | Pduparray (k, Mutable) -> fprintf ppf "duparray[%s]" (array_kind k)
-  | Pduparray (k, Immutable) -> fprintf ppf "duparray_imm[%s]" (array_kind k)
+  | Pduparray (k, Mutable) ->
+      fprintf ppf "duparray[%s]" (array_representation k)
+  | Pduparray (k, Immutable) ->
+      fprintf ppf "duparray_imm[%s]" (array_representation k)
   | Pduparray (k, Immutable_unique) ->
-      fprintf ppf "duparray_unique[%s]" (array_kind k)
+      fprintf ppf "duparray_unique[%s]" (array_representation k)
   | Parrayblit { src_mutability; dst_array_set_kind } ->
       fprintf ppf "arrayblit[%s -> %a]"
         (array_mut src_mutability)

@@ -422,8 +422,16 @@ let makearray_dynamic_unboxed_product_c_stub ~name (mode : L.locality_mode) =
         L.Same_as_ocaml_repr S.scannable )
     ~is_layout_poly:false
 
+let array_initialization_kind repr (mode : L.locality_mode) : L.array_set_kind =
+  let modify_mode =
+    match mode with
+    | Alloc_heap -> L.modify_heap
+    | Alloc_local -> L.modify_maybe_stack
+  in
+  repr, modify_mode
+
 let makearray_dynamic_non_scannable_unboxed_product env
-    (lambda_array_kind : L.array_kind) (mode : L.locality_mode) ~length ~init
+    (array_repr : L.array_representation) (mode : L.locality_mode) ~length ~init
     loc =
   makearray_dynamic_unboxed_products_only_64_bit
     ~machine_width:(Env.machine_width env);
@@ -434,7 +442,7 @@ let makearray_dynamic_non_scannable_unboxed_product env
     makearray_dynamic_unboxed_product_c_stub
       ~name:"caml_makearray_dynamic_non_scannable_unboxed_product" mode
   in
-  let num_components = L.count_initializers_array_kind lambda_array_kind in
+  let num_components = L.count_array_initializers array_repr in
   (* Note that we don't check the number of unarized arguments against the
      layout; we trust the front end. If we wanted to do this, it would have to
      be done slightly later, after unarization. *)
@@ -463,17 +471,13 @@ let makearray_dynamic_non_scannable_unboxed_product env
   | None -> env, Transformed term
   | Some init ->
     initialize_array0 env loc ~length
-      (L.array_set_kind
-         (match mode with
-         | Alloc_heap -> L.modify_heap
-         | Alloc_local -> L.modify_maybe_stack)
-         lambda_array_kind)
+      (array_initialization_kind array_repr mode)
       (* There is no packing in unboxed product arrays, even if the elements are
          all float32_u or int32_u. *)
       Sixty_four_or_more ~init term
 
-let makearray_dynamic_scannable_unboxed_product0 ~machine_width
-    (lambda_array_kind : L.array_kind) (mode : L.locality_mode) ~length ~init
+let makearray_dynamic_scannable_unboxed_product ~machine_width
+    (array_repr : L.array_representation) (mode : L.locality_mode) ~length ~init
     loc =
   makearray_dynamic_unboxed_products_only_64_bit ~machine_width;
   (* Trick: use the local stack as a way of getting the variable argument list
@@ -485,7 +489,7 @@ let makearray_dynamic_scannable_unboxed_product0 ~machine_width
        stack allocation enabled";
   let args_array = Ident.create_local "args_array" in
   let args_array_duid = Lambda.debug_uid_none in
-  let array_layout = L.layout_array lambda_array_kind in
+  let array_layout = L.layout_array array_repr in
   let is_local =
     L.of_bool (match mode with Alloc_heap -> false | Alloc_local -> true)
   in
@@ -503,7 +507,7 @@ let makearray_dynamic_scannable_unboxed_product0 ~machine_width
         args_array,
         args_array_duid,
         Lprim
-          ( Pmakearray (lambda_array_kind, Immutable, L.alloc_local),
+          ( Pmakearray (array_repr, Immutable, L.alloc_local),
             [Lvar init] (* will be unarized when this term is CPS converted *),
             loc ),
         Lprim
@@ -518,179 +522,114 @@ let makearray_dynamic_scannable_unboxed_product0 ~machine_width
     | Alloc_local -> body
     | Alloc_heap -> L.Lregion (body, array_layout))
 
-let makearray_dynamic_scannable_unboxed_product env
-    (lambda_array_kind : L.array_kind) (mode : L.locality_mode) ~length ~init
-    loc =
-  let must_be_scanned =
-    match lambda_array_kind with
-    | Pgcignorableproductarray _ -> false
-    | Pgcscannableproductarray kinds ->
-      let rec must_be_scanned (kind : L.scannable_product_element_kind) =
-        match kind with
-        | Pint_scannable -> false
-        | Paddr_scannable -> true
-        | Pproduct_scannable kinds -> List.exists must_be_scanned kinds
-      in
-      List.exists must_be_scanned kinds
-    | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
-    | Punboxedfloatarray _ | Punboxedoruntaggedintarray _
-    | Punboxedvectorarray _ | Punboxedmaskarray ->
-      Misc.fatal_errorf
-        "%s: should have been sent to [makearray_dynamic_singleton]"
-        (Printlambda.array_kind lambda_array_kind)
-    | Ptemplatearray _ ->
-      Misc.fatal_error
-        "makearray_dynamic_scannable_unboxed_product: Ptemplatearray"
-    | Punspecializedarray ->
-      Misc.fatal_error
-        "makearray_dynamic_scannable_unboxed_product: Punspecializedarray"
-  in
-  if must_be_scanned
-  then
-    ( env,
-      makearray_dynamic_scannable_unboxed_product0
-        ~machine_width:(Env.machine_width env) lambda_array_kind mode ~length
-        ~init loc )
-  else
-    makearray_dynamic_non_scannable_unboxed_product env lambda_array_kind mode
-      ~length ~init:(Some init) loc
-
-let makearray_dynamic0 env (lambda_array_kind : L.array_kind)
+let makearray_dynamic0 env (array_repr : L.array_representation)
     (mode : L.locality_mode) ~length ~init loc :
     Env.t * primitive_transform_result =
   let dbg = Debuginfo.from_location loc in
   let[@inline] must_have_initializer () =
     match init with
     | Some init -> init
-    | None -> (
-      match lambda_array_kind with
-      | Pintarray | Pgcignorableproductarray _ ->
-        (* If we get here for [Pgcignorableproductarray] then a tagged immediate
-           is involved: see main [match] below. *)
-        Misc.fatal_errorf
-          "Cannot compile Pmakearray_dynamic at layout %s without an \
-           initializer; otherwise it might be possible for values of type \
-           [int] having incorrect representations to be revealed, thus \
-           breaking soundness:@ %a"
-          (Printlambda.array_kind lambda_array_kind)
-          Debuginfo.print_compact dbg
-      | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pfloatarray
-      | Punboxedfloatarray _ | Punboxedoruntaggedintarray _
-      | Punboxedvectorarray _ | Punboxedmaskarray | Pgcscannableproductarray _
-        ->
-        Misc.fatal_errorf
-          "Cannot compile Pmakearray_dynamic at layout %s without an \
-           initializer:@ %a"
-          (Printlambda.array_kind lambda_array_kind)
-          Debuginfo.print_compact dbg
-      | Ptemplatearray _ ->
-        Misc.fatal_error
-          "makearray_dynamic0: Pmakearray_dynamic on Ptemplatearray"
-      | Punspecializedarray ->
-        Misc.fatal_error
-          "makearray_dynamic0: Pmakearray_dynamic on Punspecializedarray")
+    | None ->
+      Misc.fatal_errorf
+        "Cannot compile Pmakearray_dynamic at layout %s without an \
+         initializer:@ %a"
+        (Printlambda.array_representation array_repr)
+        Debuginfo.print_compact dbg
   in
-  match lambda_array_kind with
-  | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray ->
+  let initialize =
+    initialize_array env loc ~length
+      (array_initialization_kind array_repr mode)
+      ~init
+  in
+  match array_repr with
+  | Array_addr | Array_gc_ignorable | Array_elt_layout (Pvalue _) ->
     let init = must_have_initializer () in
     ( env,
       Transformed
         (makearray_dynamic_singleton "" mode ~length
            ~init:(Some (Same_as_ocaml_repr S.scannable, L.Lvar init))
            loc) )
-  | Punboxedfloatarray Unboxed_float32 ->
+  | Array_elt_layout (Punboxed_float Unboxed_float32) ->
     makearray_dynamic_singleton_uninitialized "unboxed_float32" ~length mode loc
-    |> initialize_array env loc ~length (Punboxedfloatarray_set Unboxed_float32)
+    |> initialize
          (Thirty_two_or_less
             { width = Thirty_two;
               zero_init = Lconst (Const_base (Const_unboxed_float32 "0"))
             })
-         ~init
-  | Punboxedfloatarray Unboxed_float64 ->
+  | Array_elt_layout (Punboxed_float Unboxed_float64) ->
     makearray_dynamic_singleton_uninitialized "unboxed_float64" ~length mode loc
-    |> initialize_array env loc ~length (Punboxedfloatarray_set Unboxed_float64)
-         Sixty_four_or_more ~init
-  | Punboxedoruntaggedintarray Untagged_int ->
+    |> initialize Sixty_four_or_more
+  | Array_elt_layout (Punboxed_or_untagged_integer Untagged_int) ->
     makearray_dynamic_singleton_uninitialized "untagged_int" ~length mode loc
-    |> initialize_array env loc ~length
-         (Punboxedoruntaggedintarray_set Untagged_int) Sixty_four_or_more ~init
-  | Punboxedoruntaggedintarray Untagged_int8 ->
+    |> initialize Sixty_four_or_more
+  | Array_elt_layout (Punboxed_or_untagged_integer Untagged_int8) ->
     makearray_dynamic_singleton_uninitialized "untagged_int8" ~length mode loc
-    |> initialize_array env loc ~length
-         (Punboxedoruntaggedintarray_set Untagged_int8)
+    |> initialize
          (Thirty_two_or_less
             { width = Eight;
               zero_init =
                 Lconst (Const_base (Const_untagged_int8 Numbers.Int8.zero))
             })
-         ~init
-  | Punboxedoruntaggedintarray Untagged_int16 ->
+  | Array_elt_layout (Punboxed_or_untagged_integer Untagged_int16) ->
     makearray_dynamic_singleton_uninitialized "untagged_int16" ~length mode loc
-    |> initialize_array env loc ~length
-         (Punboxedoruntaggedintarray_set Untagged_int16)
+    |> initialize
          (Thirty_two_or_less
             { width = Sixteen;
               zero_init =
                 Lconst (Const_base (Const_untagged_int16 Numbers.Int16.zero))
             })
-         ~init
-  | Punboxedoruntaggedintarray Unboxed_int32 ->
+  | Array_elt_layout (Punboxed_or_untagged_integer Unboxed_int32) ->
     makearray_dynamic_singleton_uninitialized "unboxed_int32" ~length mode loc
-    |> initialize_array env loc ~length
-         (Punboxedoruntaggedintarray_set Unboxed_int32)
+    |> initialize
          (Thirty_two_or_less
             { width = Thirty_two;
               zero_init = Lconst (Const_base (Const_unboxed_int32 0l))
             })
-         ~init
-  | Punboxedoruntaggedintarray Unboxed_int64 ->
+  | Array_elt_layout (Punboxed_or_untagged_integer Unboxed_int64) ->
     makearray_dynamic_singleton_uninitialized "unboxed_int64" ~length mode loc
-    |> initialize_array env loc ~length
-         (Punboxedoruntaggedintarray_set Unboxed_int64) Sixty_four_or_more ~init
-  | Punboxedoruntaggedintarray Unboxed_nativeint ->
+    |> initialize Sixty_four_or_more
+  | Array_elt_layout (Punboxed_or_untagged_integer Unboxed_nativeint) ->
     makearray_dynamic_singleton_uninitialized "unboxed_nativeint" ~length mode
       loc
-    |> initialize_array env loc ~length
-         (Punboxedoruntaggedintarray_set Unboxed_nativeint) Sixty_four_or_more
-         ~init
-  | Punboxedvectorarray Unboxed_vec128 ->
+    |> initialize Sixty_four_or_more
+  | Array_elt_layout (Punboxed_vector Unboxed_vec128) ->
     makearray_dynamic_singleton_uninitialized "unboxed_vec128" ~length mode loc
-    |> initialize_array env loc ~length (Punboxedvectorarray_set Unboxed_vec128)
-         Sixty_four_or_more ~init
-  | Punboxedvectorarray Unboxed_vec256 ->
+    |> initialize Sixty_four_or_more
+  | Array_elt_layout (Punboxed_vector Unboxed_vec256) ->
     makearray_dynamic_singleton_uninitialized "unboxed_vec256" ~length mode loc
-    |> initialize_array env loc ~length (Punboxedvectorarray_set Unboxed_vec256)
-         Sixty_four_or_more ~init
-  | Punboxedvectorarray Unboxed_vec512 ->
+    |> initialize Sixty_four_or_more
+  | Array_elt_layout (Punboxed_vector Unboxed_vec512) ->
     makearray_dynamic_singleton_uninitialized "unboxed_vec512" ~length mode loc
-    |> initialize_array env loc ~length (Punboxedvectorarray_set Unboxed_vec512)
-         Sixty_four_or_more ~init
-  | Punboxedmaskarray ->
+    |> initialize Sixty_four_or_more
+  | Array_elt_layout Punboxed_mask ->
     makearray_dynamic_singleton_uninitialized "unboxed_mask" ~length mode loc
-    |> initialize_array env loc ~length Punboxedmaskarray_set Sixty_four_or_more
-         ~init
-  | Pgcscannableproductarray _ ->
-    let init = must_have_initializer () in
-    makearray_dynamic_scannable_unboxed_product env lambda_array_kind mode
-      ~length ~init loc
-  | Pgcignorableproductarray ignorable ->
-    (* Care: all (unarized) elements that are valid OCaml values, in this case
-       of type [int] or equivalent, must be initialized. This is to ensure
-       soundness in the event of a read occurring prior to initialization (e.g.
-       by ensuring that values without the bottom bit set cannot be returned at
-       type [int]). *)
-    let init =
-      if List.exists L.ignorable_product_element_kind_involves_int ignorable
-      then Some (must_have_initializer ())
-      else init
-    in
-    makearray_dynamic_non_scannable_unboxed_product env lambda_array_kind mode
-      ~length ~init loc
-  | Ptemplatearray _ -> Misc.fatal_error "makearray_dynamic0: Ptemplatearray"
-  | Punspecializedarray ->
-    Misc.fatal_error "makearray_dynamic0: Punspecializedarray"
+    |> initialize Sixty_four_or_more
+  | Array_elt_layout (Punboxed_product _ as layout) ->
+    if L.array_element_must_be_scanned layout
+    then
+      ( env,
+        makearray_dynamic_scannable_unboxed_product
+          ~machine_width:(Env.machine_width env) array_repr mode ~length
+          ~init:(must_have_initializer ()) loc )
+    else
+      (* Care: all (unarized) elements that are valid OCaml values, in this
+         case, tagged ints or GC-ignorable pointers, must be initialized. This
+         is to ensure soundness in the event of a read occurring prior to
+         initialization (e.g. by ensuring that values without the bottom bit set
+         cannot be returned at type [int]). *)
+      let init =
+        if L.array_element_contains_value layout
+        then Some (must_have_initializer ())
+        else init
+      in
+      makearray_dynamic_non_scannable_unboxed_product env array_repr mode
+        ~length ~init loc
+  | Array_elt_layout (Psplicevar _ | Ptop | Pbottom | Pvoid) ->
+    Misc.fatal_error "makearray_dynamic0: invalid element layout"
+  | Array_unspecialized ->
+    Misc.fatal_error "makearray_dynamic0: Array_unspecialized"
 
-let makearray_dynamic env (lambda_array_kind : L.array_kind)
+let makearray_dynamic env (array_repr : L.array_representation)
     (mode : L.locality_mode) (has_init : L.has_initializer) args loc :
     Env.t * primitive_transform_result =
   (* %makearray_dynamic is analogous to (from stdlib/array.ml):
@@ -698,10 +637,8 @@ let makearray_dynamic env (lambda_array_kind : L.array_kind)
    * except that it works on any layout, including unboxed products, at both
    * heap and local modes.
    * Additionally, if the initializer is omitted, an uninitialized array will
-   * be returned.  Initializers must however be provided when the array kind is
-   * Pgenarray, Paddrarray, Pgcignorableaddrarray, Pintarray, Pfloatarray or
-   * Pgcscannableproductarray; or when a Pgcignorableproductarray involves an
-   * [int].  (See comment below.)
+   * be returned. All OCaml values, including those inside products, must
+   * nevertheless have an initializer.
    *)
   let dbg = Debuginfo.from_location loc in
   let length_expr, init =
@@ -724,13 +661,11 @@ let makearray_dynamic env (lambda_array_kind : L.array_kind)
     | Some init_expr ->
       let init = Ident.create_local "init" in
       let init_duid = Lambda.debug_uid_none in
-      let element_layout = L.element_layout_of_array_kind lambda_array_kind in
+      let element_layout = L.array_element_layout array_repr in
       Some (init, init_duid, element_layout, init_expr)
   in
   let init = Option.map (fun (init, _, _, _) -> init) init_binding in
-  let env, result =
-    makearray_dynamic0 env lambda_array_kind mode ~length ~init loc
-  in
+  let env, result = makearray_dynamic0 env array_repr mode ~length ~init loc in
   let body =
     match result with
     | Transformed body -> body
@@ -760,7 +695,7 @@ let arrayblit_expanded env ~(src_mutability : L.mutable_flag)
        [float array]) to persist after simplification. We use [alloc_local] just
        in case that simplification doesn't happen for some reason (this seems
        unlikely). *)
-    L.array_ref_kind_of_array_set_kind dst_array_set_kind L.alloc_local
+    fst dst_array_set_kind, L.alloc_local
   in
   match args with
   | [src_expr; src_start_pos_expr; dst_expr; dst_start_pos_expr; length_expr] ->
@@ -871,18 +806,24 @@ let arrayblit_runtime env args loc =
 
 let arrayblit env ~src_mutability ~(dst_array_set_kind : L.array_set_kind) args
     loc =
-  match dst_array_set_kind with
-  | Pgenarray_set _ | Paddrarray_set _ | Pgcignorableaddrarray_set ->
-    (* Take advantage of various GC-related tricks in [caml_array_blit]. *)
-    arrayblit_runtime env args loc
-  | Pintarray_set | Pfloatarray_set | Punboxedfloatarray_set _
-  | Punboxedoruntaggedintarray_set _ | Punboxedvectorarray_set _
-  | Punboxedmaskarray_set | Pgcscannableproductarray_set _
-  | Pgcignorableproductarray_set _ ->
+  let repr, _ = dst_array_set_kind in
+  match repr with
+  | Array_addr | Array_gc_ignorable -> arrayblit_runtime env args loc
+  | Array_elt_layout (Psplicevar _ | Ptop | Pbottom | Pvoid)
+  | Array_unspecialized ->
+    Misc.fatal_error "arrayblit: invalid array representation"
+  | Array_elt_layout (Pvalue _ as layout)
+    when L.array_element_must_be_scanned layout -> (
+    match L.is_flat_float_array repr with
+    | Always_flat_float ->
+      arrayblit_expanded env ~src_mutability ~dst_array_set_kind args loc
+    | Dynamic_flat_float | Never_flat_float ->
+      (* Take advantage of various GC-related tricks in [caml_array_blit]. *)
+      arrayblit_runtime env args loc)
+  | Array_elt_layout
+      ( Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
+      | Punboxed_vector _ | Punboxed_mask | Punboxed_product _ ) ->
     arrayblit_expanded env ~src_mutability ~dst_array_set_kind args loc
-  | Ptemplatearray_set _ -> Misc.fatal_error "arrayblit: Ptemplatearray_set"
-  | Punspecializedarray_set _ ->
-    Misc.fatal_error "arrayblit: Punspecializedarray_set"
 
 (* Only used on amd64. *)
 let cast_vec128_to_vec256 =
@@ -1792,8 +1733,8 @@ let transform_primitive0 env (prim : L.primitive) args loc =
 
 let transform_primitive env (prim : L.primitive) args loc =
   match prim with
-  | Pmakearray_dynamic (lambda_array_kind, mode, has_init) ->
-    makearray_dynamic env lambda_array_kind mode has_init args loc
+  | Pmakearray_dynamic (array_repr, mode, has_init) ->
+    makearray_dynamic env array_repr mode has_init args loc
   | Parrayblit { src_mutability; dst_array_set_kind } ->
     arrayblit env ~src_mutability ~dst_array_set_kind args loc
   | _ -> env, transform_primitive0 env prim args loc

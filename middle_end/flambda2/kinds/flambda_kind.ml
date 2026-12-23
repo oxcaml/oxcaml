@@ -1138,36 +1138,33 @@ module With_subkind = struct
               Tag.Scannable.Map.empty non_consts
           in
           Variant { consts; non_consts })
-      | Parrayval Pfloatarray -> Float_array
-      | Parrayval Pintarray -> Immediate_array
-      | Parrayval Paddrarray -> Value_array
-      | Parrayval Pgcignorableaddrarray -> Value_array
-      | Parrayval Pgenarray -> Generic_array
-      | Parrayval (Punboxedfloatarray Unboxed_float64) -> Float_array
-      | Parrayval (Punboxedfloatarray Unboxed_float32) -> Unboxed_float32_array
-      | Parrayval (Punboxedoruntaggedintarray Untagged_int) ->
-        Untagged_int_array
-      | Parrayval (Punboxedoruntaggedintarray Untagged_int8) ->
-        Untagged_int8_array
-      | Parrayval (Punboxedoruntaggedintarray Untagged_int16) ->
-        Untagged_int16_array
-      | Parrayval (Punboxedoruntaggedintarray Unboxed_int32) ->
-        Unboxed_int32_array
-      | Parrayval (Punboxedoruntaggedintarray Unboxed_int64) ->
-        Unboxed_int64_array
-      | Parrayval (Punboxedoruntaggedintarray Unboxed_nativeint) ->
-        Unboxed_nativeint_array
-      | Parrayval (Punboxedvectorarray Unboxed_vec128) -> Unboxed_vec128_array
-      | Parrayval (Punboxedvectorarray Unboxed_vec256) -> Unboxed_vec256_array
-      | Parrayval (Punboxedvectorarray Unboxed_vec512) -> Unboxed_vec512_array
-      | Parrayval Punboxedmaskarray -> Unboxed_mask_array
-      | Parrayval (Pgcscannableproductarray _ | Pgcignorableproductarray _) ->
-        Unboxed_product_array
-      | Parrayval (Ptemplatearray _) ->
-        Misc.fatal_error "Flambda_kind.from_lambda_value_kind: Ptemplatearray"
-      | Parrayval Punspecializedarray ->
-        Misc.fatal_error
-          "Flambda_kind.from_lambda_value_kind: Punspecializedarray"
+      | Parrayval (Array_addr | Array_gc_ignorable) -> Value_array
+      | Parrayval Array_unspecialized -> Misc.fatal_error "Unspecialized array"
+      | Parrayval (Array_elt_layout layout as repr) -> (
+        match layout with
+        | Pvalue _ when Lambda.is_int_layout layout -> Immediate_array
+        | Pvalue _ -> (
+          match Lambda.is_flat_float_array repr with
+          | Always_flat_float -> Float_array
+          | Dynamic_flat_float -> Generic_array
+          | Never_flat_float -> Value_array)
+        | Punboxed_float Unboxed_float64 -> Float_array
+        | Punboxed_float Unboxed_float32 -> Unboxed_float32_array
+        | Punboxed_or_untagged_integer Untagged_int -> Untagged_int_array
+        | Punboxed_or_untagged_integer Untagged_int8 -> Untagged_int8_array
+        | Punboxed_or_untagged_integer Untagged_int16 -> Untagged_int16_array
+        | Punboxed_or_untagged_integer Unboxed_int32 -> Unboxed_int32_array
+        | Punboxed_or_untagged_integer Unboxed_int64 -> Unboxed_int64_array
+        | Punboxed_or_untagged_integer Unboxed_nativeint ->
+          Unboxed_nativeint_array
+        | Punboxed_vector Unboxed_vec128 -> Unboxed_vec128_array
+        | Punboxed_vector Unboxed_vec256 -> Unboxed_vec256_array
+        | Punboxed_vector Unboxed_vec512 -> Unboxed_vec512_array
+        | Punboxed_mask -> Unboxed_mask_array
+        | Punboxed_product _ -> Unboxed_product_array
+        | Psplicevar _ | Ptop | Pbottom | Pvoid ->
+          Misc.fatal_error
+            "Flambda_kind.from_lambda_value_kind: invalid array layout")
     in
     let nullable : Nullable.t =
       match vk.nullable with

@@ -87,7 +87,8 @@ external blit :
 val set_local : 'a ref @ local -> 'a -> unit = <fun>
 (let
   (blit_local =
-     (function {nlocal = 1} a[value<addrarray>] b[L][value<addrarray>] : int
+     (function {nlocal = 1} a[value<array<addr>>] b[L][value<array<addr>>]
+       : int
        (let (let =[value<int>] 1 let =[value<int>] 0)
          (seq (unbox_unit 0)
            (let (let =[value<int>] 0)

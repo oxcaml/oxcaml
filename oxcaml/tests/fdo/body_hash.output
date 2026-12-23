@@ -14,7 +14,7 @@ body_hash.raw.fl:
   "Body_hash.change_folding":0 body_hash:bc0e5c55
   "Body_hash.change_not":0 body_hash:b4c145b7
   "Body_hash.change_string_keys":0 body_hash:96b4ec3f
-  "Body_hash.change_array_kind":0 body_hash:c875c6b1
+  "Body_hash.change_array_kind":0 body_hash:243037a5
   "Body_hash.change_arm":0 body_hash:19f16d58
   "Body_hash.change_raise":0 body_hash:ab50cd41
   "Body_hash.change_arity":0 body_hash:e97a0351
@@ -43,7 +43,7 @@ only in body_hash.raw.fl:
   "Body_hash.change_folding":0 body_hash:bc0e5c55
   "Body_hash.change_not":0 body_hash:b4c145b7
   "Body_hash.change_string_keys":0 body_hash:96b4ec3f
-  "Body_hash.change_array_kind":0 body_hash:c875c6b1
+  "Body_hash.change_array_kind":0 body_hash:243037a5
   "Body_hash.change_arm":0 body_hash:19f16d58
   "Body_hash.change_raise":0 body_hash:ab50cd41
   "Body_hash.change_arity":0 body_hash:e97a0351

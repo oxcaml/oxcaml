@@ -67,23 +67,28 @@ let of_element_kind t =
       "Arrays cannot contain elements of kind region or rec_info"
 
 let of_lambda array_kind =
-  match (array_kind : Lambda.array_kind) with
-  | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
-  | Punboxedfloatarray Unboxed_float64 ->
+  match (array_kind : Lambda.array_representation) with
+  | Array_addr | Array_gc_ignorable
+  | Array_elt_layout (Pvalue _)
+  | Array_elt_layout (Punboxed_float Unboxed_float64) ->
     Values_or_immediates_or_naked_floats
-  | Punboxedfloatarray Unboxed_float32 -> Naked_float32s
-  | Punboxedoruntaggedintarray Untagged_int -> Naked_ints
-  | Punboxedoruntaggedintarray Untagged_int8 -> Naked_int8s
-  | Punboxedoruntaggedintarray Untagged_int16 -> Naked_int16s
-  | Punboxedoruntaggedintarray Unboxed_int32 -> Naked_int32s
-  | Punboxedoruntaggedintarray Unboxed_int64 -> Naked_int64s
-  | Punboxedoruntaggedintarray Unboxed_nativeint -> Naked_nativeints
-  | Punboxedvectorarray Unboxed_vec128 -> Naked_vec128s
-  | Punboxedvectorarray Unboxed_vec256 -> Naked_vec256s
-  | Punboxedvectorarray Unboxed_vec512 -> Naked_vec512s
-  | Punboxedmaskarray -> Naked_masks
-  | Pgcscannableproductarray _ | Pgcignorableproductarray _ -> Unboxed_products
-  | Ptemplatearray _ ->
-    Misc.fatal_error "Empty_array_kind.of_lambda: Ptemplatearray"
-  | Punspecializedarray ->
-    Misc.fatal_error "Empty_array_kind.of_lambda: Punspecializedarray"
+  | Array_elt_layout (Punboxed_float Unboxed_float32) -> Naked_float32s
+  | Array_elt_layout (Punboxed_or_untagged_integer Untagged_int) -> Naked_ints
+  | Array_elt_layout (Punboxed_or_untagged_integer Untagged_int8) -> Naked_int8s
+  | Array_elt_layout (Punboxed_or_untagged_integer Untagged_int16) ->
+    Naked_int16s
+  | Array_elt_layout (Punboxed_or_untagged_integer Unboxed_int32) ->
+    Naked_int32s
+  | Array_elt_layout (Punboxed_or_untagged_integer Unboxed_int64) ->
+    Naked_int64s
+  | Array_elt_layout (Punboxed_or_untagged_integer Unboxed_nativeint) ->
+    Naked_nativeints
+  | Array_elt_layout (Punboxed_vector Unboxed_vec128) -> Naked_vec128s
+  | Array_elt_layout (Punboxed_vector Unboxed_vec256) -> Naked_vec256s
+  | Array_elt_layout (Punboxed_vector Unboxed_vec512) -> Naked_vec512s
+  | Array_elt_layout Punboxed_mask -> Naked_masks
+  | Array_elt_layout (Punboxed_product _) -> Unboxed_products
+  | Array_elt_layout (Psplicevar _ | Ptop | Pbottom | Pvoid) ->
+    Misc.fatal_error "Empty_array_kind.of_lambda: invalid element layout"
+  | Array_unspecialized ->
+    Misc.fatal_error "Empty_array_kind.of_lambda: Array_unspecialized"

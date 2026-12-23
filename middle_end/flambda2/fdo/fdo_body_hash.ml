@@ -288,15 +288,13 @@ and primitive handlers (prim : L.primitive) args =
       ~ifnot:b
   | Pmakearray_dynamic (kind, _mode, initializer_), _ ->
     construct ~tag:Tag.makearray_dynamic
-      [ H.of_string (Printlambda.array_kind kind);
+      [ H.of_string (Printlambda.array_representation kind);
         H.of_int
           (match initializer_ with With_initializer -> 1 | Uninitialized -> 0);
         arguments handlers args ]
-  | Parrayblit { src_mutability = _; dst_array_set_kind }, _ ->
+  | Parrayblit { src_mutability = _; dst_array_set_kind = repr, _ }, _ ->
     construct ~tag:Tag.arrayblit
-      [ H.of_string
-          (Printlambda.array_kind
-             (L.array_kind_of_array_set_kind dst_array_set_kind));
+      [ H.of_string (Printlambda.array_representation repr);
         arguments handlers args ]
   | Praise _kind, _ -> construct ~tag:Tag.raise [arguments handlers args]
   | _, _ -> args |> List.map (lambda handlers) |> node ~tag:Tag.prim

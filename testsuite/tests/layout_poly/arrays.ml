@@ -197,34 +197,43 @@ Exception: Invalid_argument "index out of bounds".
 
 (* template array of two layout variables *)
 
-(* CR-soon jkerrigan: this will be supported in a follow-up PR. *)
 let () =
   let poly_ mk_pair x y = [| #(x, y) |] in
   let pair = mk_pair #42l #43l in
   let #(x, y) = get pair 0 in
-  assert (to_int32 x = 42l && to_int32 y = 43l)
+  assert (to_int32 x = 42l && to_int32 y = 43l);
+  let #(s, t) = get (mk_pair "a" "b") 0 in
+  assert (s = "a" && t = "b")
 [%%expect{|
-Line 2, characters 26-39:
-2 |   let poly_ mk_pair x y = [| #(x, y) |] in
-                              ^^^^^^^^^^^^^
-Error: Unboxed products containing layout variables are not yet
-       supported as array elements.
-       But this array operation is performed for an array whose
-       element type is #('a * 'b).
 |}]
 
-(* Same, but the product is external, so it takes the gc-ignorable path *)
+(* A template with an external component and a fixed int32_u component. *)
 
 let poly_ f (x : ('a : any separable mod external_)) (y : int32_u) =
   [| #(y, x) |]
 [%%expect{|
-Line 2, characters 2-15:
-2 |   [| #(y, x) |]
-      ^^^^^^^^^^^^^
-Error: Unboxed products containing layout variables are not yet
-       supported as array elements.
-       But this array operation is performed for an array whose
-       element type is #(int32_u * 'a).
+val poly_ f : 'a -> int32_u -> #(int32_u * 'a) array = <lpoly>
+|}]
+
+(* A fixed unboxed component is compatible with some instantiations only. *)
+let () =
+  let poly_ f x = [| #(#1l, x) |] in
+  let #(i, x) = get (f #1.5) 0 in
+  assert (to_int32 i = 1l && to_float x = 1.5)
+[%%expect{|
+|}]
+
+let () =
+  let poly_ f x = ignore [| #(#1l, x) |] in
+  f "a"
+[%%expect{|
+Line 2, characters 25-40:
+2 |   let poly_ f x = ignore [| #(#1l, x) |] in
+                             ^^^^^^^^^^^^^^^
+Error: An unboxed product array element must be formed from all
+       external types (which are ignored by the gc) or all gc-scannable types.
+       But this array operation is instantiated at element layout #(int32,?),
+       which contains the non-scannable layout int32.
 |}]
 
 (* Interestingly, this example actually works in the non-lpoly case, since tagged
@@ -259,7 +268,22 @@ let pass_mixed (r : #(int * int32_u) with_array) =
   pass r
 
 [%%expect{|
-File "_none_", line 1:
+val pass_mixed : #(int * int32_u) with_array -> #(int * int32_u) array =
+  <fun>
+|}]
+
+(* Reading the array, unlike passing it through, needs its representation. *)
+let read_mixed (r : #(int * int32_u) with_array) =
+  let poly_ read r =
+    let _elt = r.elt () in
+    get r.arr 0
+  in
+  read r
+
+[%%expect{|
+Line 4, characters 4-15:
+4 |     get r.arr 0
+        ^^^^^^^^^^^
 Error: An unboxed product array element must be formed from all
        external types (which are ignored by the gc) or all gc-scannable types.
        But this array operation is instantiated at element layout #(?,int32),
@@ -316,6 +340,13 @@ Error: Unboxed vector types are not yet supported in arrays of unboxed
        products.
 |}]
 
+let vector_pair (x : int32x4#) =
+  let poly_ f y = [| #(x, y) |] in
+  f x
+[%%expect{|
+val vector_pair : int32x4# -> #(int32x4# * int32x4#) array = <fun>
+|}]
+
 (* template array of unit# *)
 
 let () =
@@ -325,6 +356,16 @@ let () =
 Line 2, characters 26-33:
 2 |   let poly_ mk x = ignore [| x |] in
                               ^^^^^^^
+Error: Types whose layout contains [void] are not yet supported in arrays.
+|}]
+
+let () =
+  let poly_ mk x = ignore [| #(1, #(2, x)) |] in
+  mk #()
+[%%expect{|
+Line 2, characters 26-45:
+2 |   let poly_ mk x = ignore [| #(1, #(2, x)) |] in
+                              ^^^^^^^^^^^^^^^^^^^
 Error: Types whose layout contains [void] are not yet supported in arrays.
 |}]
 
@@ -339,13 +380,8 @@ Error: This binding has no layout variables, so "poly_" has no effect.
        Consider using a regular "let" instead.
 |}]
 
-(* test array kind glb computations *)
-
-(* When specializing array primitives, we compute the meet of:
-   - The array kind we get from looking at the primitive name
-   - The array kind we get from looking at layouts of the primitive's arguments
-   But in the case of a layout-polymorphic array, the primitive's arguments don't tell us
-   anything, so we just report an error. *)
+(* Some primitives are specific to a particular array representation.
+   Those ones can't be used with layout polymorphic arrays. *)
 
 external flen : ('a : any separable). ('a array[@local_opt]) -> int
   = "%floatarray_length" [@@layout_poly]
@@ -365,7 +401,7 @@ Error: Primitive "%floatarray_length" can't be used on arrays
        with variable element layouts.
 |}]
 
-(* Closing over sort variables in Ptemplatearray layouts *)
+(* Closing over sort variables in array element layouts *)
 
 external length : ('a : any separable). ('a array[@local_opt]) -> int
   = "%array_length" [@@layout_poly]
@@ -397,6 +433,25 @@ let () =
     g 0
   in
   ignore (f #42l)
+[%%expect{|
+|}]
+
+(* The inner template closes over the layouts of [x] and [y]. *)
+let () =
+  let poly_ f x y =
+    let a = make 2 #(0, #(x, y)) in
+    let poly_ g _z =
+      set a 1 #(1, #(x, y));
+      blit a 1 a 0 1;
+      assert (length a = 2);
+      assert (element_size_in_bytes a =
+              element_size_in_bytes [| #(0, #42l, #1.5) |]);
+      get a 0
+    in
+    g 0
+  in
+  let #(i, #(x, y)) = f #42l #1.5 in
+  assert (i = 1 && to_int32 x = 42l && to_float y = 1.5)
 [%%expect{|
 |}]
 
@@ -517,6 +572,21 @@ let () =
   let poly_ f x =
     let arr = make_uninit 1 in
     set arr 0 x;
+    arr
+  in
+  ignore (f #42l)
+[%%expect{|
+Line 3, characters 14-27:
+3 |     let arr = make_uninit 1 in
+                  ^^^^^^^^^^^^^
+Error: Primitive "%makearray_dynamic_uninit" can't be used on arrays
+       with variable element layouts.
+|}]
+
+let () =
+  let poly_ f x =
+    let arr = make_uninit 1 in
+    set arr 0 #(#1l, x);
     arr
   in
   ignore (f #42l)

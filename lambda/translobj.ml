@@ -124,7 +124,7 @@ let transl_label_init_flambda f =
   let expr =
     if !method_count = 0 then expr
     else
-      Llet (Strict, Lambda.layout_array Pgenarray, method_cache_id,
+      Llet (Strict, Lambda.layout_array Lambda.generic_array, method_cache_id,
         method_cache_duid,
         Lprim (Pccall prim_makearray,
                [int !method_count; int 0],

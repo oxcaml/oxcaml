@@ -413,19 +413,15 @@ let compute_static_size lam =
     | Pmakearray (kind, _, _) ->
         let size = List.length args in
         begin match kind with
-        | Pgenarray | Ptemplatearray _ ->
-            dynamic_size lam
-        | Paddrarray | Pgcignorableaddrarray | Pintarray ->
-            Block (Regular_block size)
-        | Pfloatarray ->
-            Block (Float_record size)
-        | Punboxedfloatarray _ | Punboxedoruntaggedintarray _
-        | Punboxedvectorarray _ | Punboxedmaskarray
-        | Pgcscannableproductarray _
-        | Pgcignorableproductarray _ ->
-            Misc.fatal_error "size_of_primitive"
-        | Punspecializedarray ->
-            Misc.fatal_error "size_of_primitive: Punspecializedarray"
+        | Array_addr | Array_gc_ignorable
+        | Array_elt_layout (Pvalue _ | Psplicevar _) ->
+            begin match is_flat_float_array kind with
+            | Always_flat_float -> Block (Float_record size)
+            | Dynamic_flat_float -> dynamic_size lam
+            | Never_flat_float -> Block (Regular_block size)
+            end
+        | Array_elt_layout _ | Array_unspecialized ->
+            Misc.fatal_error "size_of_primitive: invalid recursive array"
         end
     | Pmakearray_dynamic _ -> Misc.fatal_error "size_of_primitive"
     | Parrayblit _ -> Constant

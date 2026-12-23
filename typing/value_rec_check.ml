@@ -242,14 +242,11 @@ let classify_expression : Typedtree.expression -> sd =
         Dynamic
 
     | Texp_array _ ->
-       begin match Typeopt.array_kind e with
-       | Pgenarray | Ptemplatearray _ -> Dynamic
-       | Pfloatarray | Paddrarray | Pgcignorableaddrarray | Pintarray
-       | Punboxedfloatarray _ | Punboxedoruntaggedintarray _
-       | Punboxedvectorarray _ | Punboxedmaskarray
-       | Pgcscannableproductarray _ | Pgcignorableproductarray _
-       | Punspecializedarray -> Static
-       end
+        let repr = Typeopt.array_representation e in
+        begin match Lambda.is_flat_float_array repr with
+        | Dynamic_flat_float -> Dynamic
+        | Always_flat_float | Never_flat_float -> Static
+        end
     | Texp_idx _ ->
         Static
     | Texp_pack mexp ->
@@ -635,24 +632,20 @@ let (>>) : bind_judg -> term_judg -> term_judg =
 
 (* Compute the appropriate [mode] for an array expression *)
 let array_mode exp =
-  match Typeopt.array_kind exp with
-  | Lambda.Pfloatarray ->
+  match Typeopt.array_representation exp with
+  | (Array_addr | Array_gc_ignorable | Array_elt_layout (Pvalue _)) as repr ->
+    begin match Lambda.is_flat_float_array repr with
     (* (flat) float arrays unbox their elements *)
-    Dereference
-  | Lambda.Pgenarray ->
+    | Always_flat_float
     (* This is counted as a use, because constructing a generic array
        involves inspecting to decide whether to unbox (PR#6939). *)
-    Dereference
-  | Lambda.Paddrarray | Lambda.Pgcignorableaddrarray | Lambda.Pintarray ->
+    | Dynamic_flat_float -> Dereference
     (* non-generic, non-float arrays act as constructors *)
-    Guard
-  | Lambda.Punboxedfloatarray _ | Lambda.Punboxedoruntaggedintarray _
-  | Lambda.Punboxedvectorarray _ | Lambda.Punboxedmaskarray
-  | Lambda.Pgcscannableproductarray _ | Lambda.Pgcignorableproductarray _
-  | Lambda.Ptemplatearray _ ->
-    Dereference
-  | Lambda.Punspecializedarray ->
-    Misc.fatal_error "Value_rec_check.array_mode: Punspecializedarray"
+    | Never_flat_float -> Guard
+    end
+  | Array_elt_layout _ -> Dereference
+  | Array_unspecialized ->
+    Misc.fatal_error "Value_rec_check.array_mode: unspecialized array"
 
 (* Expression judgment:
      G |- e : m

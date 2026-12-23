@@ -225,12 +225,12 @@ type primitive =
   (* Unboxed products *)
   | Pmake_unboxed_product of layout iarray
   | Punboxed_product_field of int * layout iarray
-  | Parray_element_size_in_bytes of array_kind
+  | Parray_element_size_in_bytes of array_representation
   (* Block indices *)
   | Pmake_idx_field of int
   | Pmake_idx_mixed_field of mixed_block_shape * int * int list
   | Pmake_idx_array of
-      array_kind * array_index_kind * layout * int list
+      array_representation * array_index_kind * layout * int list
   | Pidx_deepen of layout * int list
   (* Context switches *)
   | Pwith_stack
@@ -254,14 +254,14 @@ type primitive =
   | Pstringlength | Pstringrefu  | Pstringrefs
   | Pbyteslength | Pbytesrefu | Pbytessetu | Pbytesrefs | Pbytessets
   (* Array operations *)
-  | Pmakearray of array_kind * mutable_flag * locality_mode
-  | Pmakearray_dynamic of array_kind * locality_mode * has_initializer
-  | Pduparray of array_kind * mutable_flag
+  | Pmakearray of array_representation * mutable_flag * locality_mode
+  | Pmakearray_dynamic of array_representation * locality_mode * has_initializer
+  | Pduparray of array_representation * mutable_flag
   | Parrayblit of {
       src_mutability : mutable_flag;
       dst_array_set_kind : array_set_kind;
     }
-  | Parraylength of array_kind
+  | Parraylength of array_representation
   | Parrayrefu of array_ref_kind * array_index_kind * mutable_flag
   | Parraysetu of array_set_kind * array_index_kind
   | Parrayrefs of array_ref_kind * array_index_kind * mutable_flag
@@ -539,7 +539,7 @@ and value_kind_non_null =
       consts : int list;
       non_consts : (int * constructor_shape) list;
     }
-  | Parrayval of array_kind
+  | Parrayval of array_representation
   | Pboxedvectorval of boxed_vector
   | Pboxedmaskval
 
@@ -586,59 +586,15 @@ and constructor_shape =
   | Constructor_shape_mixed of mixed_block_shape
   | Constructor_shape_undetermined
 
-and array_kind =
-    Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
-  | Punboxedfloatarray of unboxed_float
-  | Punboxedoruntaggedintarray of unboxed_or_untagged_integer
-  | Punboxedvectorarray of unboxed_vector
-  | Punboxedmaskarray
-  | Pgcscannableproductarray of scannable_product_element_kind list
-  | Pgcignorableproductarray of ignorable_product_element_kind list
-  | Ptemplatearray of layout
-  | Punspecializedarray
+and array_representation =
+  | Array_unspecialized
+  | Array_addr
+  | Array_gc_ignorable
+  | Array_elt_layout of layout
 
-and array_ref_kind =
-  | Pgenarray_ref of locality_mode
-  | Paddrarray_ref
-  | Pgcignorableaddrarray_ref
-  | Pintarray_ref
-  | Pfloatarray_ref of locality_mode
-  | Punboxedfloatarray_ref of unboxed_float
-  | Punboxedoruntaggedintarray_ref of unboxed_or_untagged_integer
-  | Punboxedvectorarray_ref of unboxed_vector
-  | Punboxedmaskarray_ref
-  | Pgcscannableproductarray_ref of scannable_product_element_kind list
-  | Pgcignorableproductarray_ref of ignorable_product_element_kind list
-  | Ptemplatearray_ref of layout * locality_mode
-  | Punspecializedarray_ref of locality_mode
+and array_ref_kind = array_representation * locality_mode
 
-and array_set_kind =
-  | Pgenarray_set of modify_mode
-  | Paddrarray_set of modify_mode
-  | Pgcignorableaddrarray_set
-  | Pintarray_set
-  | Pfloatarray_set
-  | Punboxedfloatarray_set of unboxed_float
-  | Punboxedoruntaggedintarray_set of unboxed_or_untagged_integer
-  | Punboxedvectorarray_set of unboxed_vector
-  | Punboxedmaskarray_set
-  | Pgcscannableproductarray_set of
-      modify_mode * scannable_product_element_kind list
-  | Pgcignorableproductarray_set of ignorable_product_element_kind list
-  | Ptemplatearray_set of layout * modify_mode
-  | Punspecializedarray_set of modify_mode
-
-and ignorable_product_element_kind =
-  | Pint_ignorable
-  | Punboxedfloat_ignorable of unboxed_float
-  | Punboxedvector_ignorable of unboxed_vector
-  | Punboxedoruntaggedint_ignorable of unboxed_or_untagged_integer
-  | Pproduct_ignorable of ignorable_product_element_kind list
-
-and scannable_product_element_kind =
-  | Pint_scannable
-  | Paddr_scannable
-  | Pproduct_scannable of scannable_product_element_kind list
+and array_set_kind = array_representation * modify_mode
 
 and array_index_kind =
   | Ptagged_int_index
@@ -941,21 +897,6 @@ let singleton_product_shape_for_bytecode (shape : mixed_block_shape) =
   match shape with
   | [| Punboxed_product elements |] -> Some elements
   | _ -> None
-
-let rec equal_ignorable_product_element_kind k1 k2 =
-  match k1, k2 with
-  | Pint_ignorable, Pint_ignorable -> true
-  | Punboxedfloat_ignorable f1, Punboxedfloat_ignorable f2 ->
-    Primitive.equal_unboxed_float f1 f2
-  | Punboxedvector_ignorable v1, Punboxedvector_ignorable v2 ->
-    Primitive.equal_unboxed_vector v1 v2
-  | Punboxedoruntaggedint_ignorable i1, Punboxedoruntaggedint_ignorable i2 ->
-    Primitive.equal_unboxed_or_untagged_integer i1 i2
-  | Pproduct_ignorable p1, Pproduct_ignorable p2 ->
-    List.equal equal_ignorable_product_element_kind p1 p2
-  | ( Pint_ignorable | Punboxedfloat_ignorable _
-    | Punboxedoruntaggedint_ignorable _ | Pproduct_ignorable _
-    | Punboxedvector_ignorable _), _ -> false
 
 let must_be_value layout =
   match layout with
@@ -1549,7 +1490,13 @@ let layout_bool = non_null_value (Pvariant { consts = [0; 1]; non_consts = []})
 let layout_unboxed_unit = Pvoid
 let layout_void = Pvoid
 let layout_int = non_null_value Pintval
+let is_int_layout = equal_layout ~equal_value_kind layout_int
 let layout_int_or_null = nullable_value Pintval
+
+let generic_array =
+  if Config.flat_float_array then Array_elt_layout (Pvalue generic_value)
+  else Array_addr
+
 let layout_array kind = non_null_value (Parrayval kind)
 let layout_block = non_null_value Pgenval
 let layout_list =
@@ -1573,6 +1520,9 @@ let layout_module = non_null_value Pgenval
 let layout_functor = non_null_value Pgenval
 let layout_template_env = non_null_value Pgenval
 let layout_boxed_float f = non_null_value (Pboxedfloatval f)
+
+let flat_float_array = Array_elt_layout (layout_boxed_float Boxed_float64)
+
 let layout_unboxed_float f = Punboxed_float f
 let layout_unboxed_nativeint = Punboxed_or_untagged_integer Unboxed_nativeint
 let layout_unboxed_int64 = Punboxed_or_untagged_integer Unboxed_int64
@@ -2018,18 +1968,15 @@ and sort_vars_of_raw_value_kind = function
       sort_vars_of_list
         (fun (_, shape) -> sort_vars_of_constructor_shape shape)
         non_consts
-  | Parrayval array_kind -> sort_vars_of_array_kind array_kind
+  | Parrayval repr -> sort_vars_of_array_representation repr
   | Pgenval | Pintval | Pboxedfloatval _ | Pboxedintval _
   | Pboxedvectorval _ | Pboxedmaskval ->
       Layout_ident.Set.empty
 
-and sort_vars_of_array_kind = function
-  | Ptemplatearray layout -> sort_vars_of_layout layout
-  | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
-  | Punboxedfloatarray _ | Punboxedoruntaggedintarray _ | Punboxedvectorarray _
-  | Punboxedmaskarray | Pgcscannableproductarray _ | Pgcignorableproductarray _
-  | Punspecializedarray ->
-      Layout_ident.Set.empty
+and sort_vars_of_array_representation = function
+  | Array_elt_layout layout -> sort_vars_of_layout layout
+  | Array_unspecialized | Array_addr | Array_gc_ignorable ->
+    Layout_ident.Set.empty
 
 and sort_vars_of_constructor_shape = function
   | Constructor_shape_undetermined -> Layout_ident.Set.empty
@@ -2057,24 +2004,6 @@ let sort_vars_of_block_shape = function
   | All_value -> Layout_ident.Set.empty
   | Shape shape -> sort_vars_of_mixed_block_shape shape
 
-let sort_vars_of_array_ref_kind = function
-  | Ptemplatearray_ref (layout, _) -> sort_vars_of_layout layout
-  | Pgenarray_ref _ | Paddrarray_ref | Pgcignorableaddrarray_ref | Pintarray_ref
-  | Pfloatarray_ref _ | Punboxedfloatarray_ref _
-  | Punboxedoruntaggedintarray_ref _ | Punboxedvectorarray_ref _
-  | Punboxedmaskarray_ref | Pgcscannableproductarray_ref _
-  | Pgcignorableproductarray_ref _ | Punspecializedarray_ref _ ->
-      Layout_ident.Set.empty
-
-let sort_vars_of_array_set_kind = function
-  | Ptemplatearray_set (layout, _) -> sort_vars_of_layout layout
-  | Pgenarray_set _ | Paddrarray_set _ | Pgcignorableaddrarray_set
-  | Pintarray_set | Pfloatarray_set | Punboxedfloatarray_set _
-  | Punboxedoruntaggedintarray_set _ | Punboxedvectorarray_set _
-  | Punboxedmaskarray_set | Pgcscannableproductarray_set _
-  | Pgcignorableproductarray_set _ | Punspecializedarray_set _ ->
-      Layout_ident.Set.empty
-
 let sort_vars_of_record_representation = function
   | Record_mixed shape | Record_inlined (_, Constructor_mixed shape, _) ->
       sort_vars_of_mixed_block_shape shape
@@ -2092,23 +2021,22 @@ let sort_vars_of_primitive = function
   | Patomic_set_mixed_field { index = _; shape; mode = _ }
   | Pmake_idx_mixed_field (shape, _, _) ->
       sort_vars_of_mixed_block_shape shape
-  | Pmake_idx_array (array_kind, _, layout, _) ->
+  | Pmake_idx_array (repr, _, layout, _) ->
       Layout_ident.Set.union
-        (sort_vars_of_array_kind array_kind)
+        (sort_vars_of_array_representation repr)
         (sort_vars_of_layout layout)
   | Pidx_deepen (layout, _) -> sort_vars_of_layout layout
-  | Parray_element_size_in_bytes array_kind
-  | Pmakearray (array_kind, _, _)
-  | Pmakearray_dynamic (array_kind, _, _)
-  | Pduparray (array_kind, _)
-  | Parraylength array_kind ->
-      sort_vars_of_array_kind array_kind
-  | Parrayrefu (array_ref_kind, _, _) | Parrayrefs (array_ref_kind, _, _) ->
-      sort_vars_of_array_ref_kind array_ref_kind
-  | Parrayblit { src_mutability = _; dst_array_set_kind = array_set_kind }
-  | Parraysetu (array_set_kind, _)
-  | Parraysets (array_set_kind, _) ->
-      sort_vars_of_array_set_kind array_set_kind
+  | Parray_element_size_in_bytes repr
+  | Pmakearray (repr, _, _)
+  | Pmakearray_dynamic (repr, _, _)
+  | Pduparray (repr, _)
+  | Parraylength repr
+  | Parrayrefu ((repr, _), _, _)
+  | Parrayrefs ((repr, _), _, _)
+  | Parrayblit { dst_array_set_kind = repr, _; _ }
+  | Parraysetu ((repr, _), _)
+  | Parraysets ((repr, _), _) ->
+      sort_vars_of_array_representation repr
   | Pmake_unboxed_product layouts | Punboxed_product_field (_, layouts) ->
       sort_vars_of_mixed_block_shape layouts
   | Popaque layout
@@ -2266,6 +2194,32 @@ and free_sort_vars_lfun {body; params; return} =
     (sort_vars_of_list sort_vars_of_layout
        (return :: List.map (fun p -> p.layout) params))
 
+type float_array_classification =
+  Always_flat_float | Never_flat_float | Dynamic_flat_float
+
+let is_flat_float_array : array_representation -> float_array_classification =
+  function
+  | Array_unspecialized ->
+     Misc.fatal_error "is_flat_float_array: unspecialized array"
+  | Array_addr | Array_gc_ignorable -> Never_flat_float
+  | Array_elt_layout layout ->
+    match layout with
+    | Pvalue { raw_kind = Pboxedfloatval Boxed_float64;
+               nullable = Non_nullable } -> Always_flat_float
+    | Pvalue { raw_kind = Pgenval; _ } when Config.flat_float_array ->
+      Dynamic_flat_float
+    | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
+    | Punboxed_vector _ | Punboxed_mask | Punboxed_product _ ->
+      Never_flat_float
+    | Psplicevar _ ->
+      (* Be conservative: a splice may be instantiated at [Pgenval]. *)
+      Dynamic_flat_float
+    | Ptop | Pbottom | Pvoid -> Misc.fatal_error "Invalid array element layout"
+
+let array_surely_uses_float_storage = function
+  | Array_elt_layout (Punboxed_float Unboxed_float64) -> true
+  | repr -> is_flat_float_array repr = Always_flat_float
+
 (* Check if an action has a "when" guard *)
 let static_label_sequence = Static_label.make_sequence ()
 
@@ -2289,6 +2243,12 @@ let rec patch_guarded patch = function
   | Levent(lam, ev) ->
       Levent (patch_guarded patch lam, ev)
   | _ -> fatal_error "Lambda.patch_guarded"
+
+let value_kind_is_gc_ignorable { raw_kind; nullable = _ } =
+  match raw_kind with
+  | Pintval | Pvariant { non_consts = []; _ } -> true
+  | Pgenval | Pboxedfloatval _ | Pboxedintval _ | Pvariant _ | Parrayval _
+  | Pboxedvectorval _ | Pboxedmaskval -> false
 
 let value_kind_of_pointerness = function
   | Immediate -> Pintval
@@ -2328,14 +2288,14 @@ let rec transl_mixed_product_element (element : Types.mixed_block_element)
 and transl_mixed_product_shape shape =
   Misc.Stdlib.Iarray.of_array_map transl_mixed_product_element shape
 
+let rec layout_has_splices = function
+  | Psplicevar _ -> true
+  | Punboxed_product layouts -> Iarray.exists layout_has_splices layouts
+  | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
+  | Punboxed_vector _ | Punboxed_mask | Pvoid | Pbottom -> false
+
 let mixed_block_shape_has_splices shape =
-  let rec has_splices : layout -> bool = function
-    | Psplicevar _ -> true
-    | Punboxed_product layouts -> Iarray.exists has_splices layouts
-    | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
-    | Punboxed_vector _ | Punboxed_mask | Pvoid | Pbottom -> false
-  in
-  Iarray.exists has_splices shape
+  Iarray.exists layout_has_splices shape
 
 let mod_field ?(read_semantics=Reads_agree) pos = function
   | Module_value_only _ ->
@@ -3044,24 +3004,12 @@ let primitive_may_allocate : primitive -> locality_mode option = function
   | Pduparray _ -> Some alloc_heap
   | Parraylength _ -> None
   | Parrayblit _
-  | Parraysetu _ | Parraysets _
-  | Parrayrefu ((Paddrarray_ref | Pgcignorableaddrarray_ref | Pintarray_ref
-      | Punboxedfloatarray_ref _ | Punboxedoruntaggedintarray_ref _
-      | Punboxedvectorarray_ref _ | Punboxedmaskarray_ref
-      | Pgcscannableproductarray_ref _
-      | Pgcignorableproductarray_ref _), _, _)
-  | Parrayrefs ((Paddrarray_ref | Pgcignorableaddrarray_ref | Pintarray_ref
-      | Punboxedfloatarray_ref _ | Punboxedoruntaggedintarray_ref _
-      | Punboxedvectorarray_ref _ | Punboxedmaskarray_ref
-      | Pgcscannableproductarray_ref _
-      | Pgcignorableproductarray_ref _), _, _) -> None
-  | Parrayrefu ((Pgenarray_ref m | Pfloatarray_ref m
-      | Ptemplatearray_ref (_, m)), _, _)
-  | Parrayrefs ((Pgenarray_ref m | Pfloatarray_ref m
-      | Ptemplatearray_ref (_, m)), _, _) -> Some m
-  | Parrayrefu (Punspecializedarray_ref _, _, _)
-  | Parrayrefs (Punspecializedarray_ref _, _, _) ->
-    Misc.fatal_error "Lambda.primitive_may_allocate: Punspecializedarray_ref"
+  | Parraysetu _ | Parraysets _ -> None
+  | Parrayrefu ((repr, mode), _, _) | Parrayrefs ((repr, mode), _, _) ->
+    begin match is_flat_float_array repr with
+    | Always_flat_float | Dynamic_flat_float -> Some mode
+    | Never_flat_float -> None
+    end
   | Pisint _ | Pisnull | Pisout -> None
   | Pbigarrayset _ | Pbigarraydim _ -> None
   | Pbigarrayref (_, _, _, _) ->
@@ -3426,7 +3374,7 @@ let structured_constant_layout = function
   | Const_mixed_block _ | Const_block _ | Const_immstring _ ->
     non_null_value Pgenval
   | Const_float_array _ | Const_float_block _ ->
-    non_null_value (Parrayval Pfloatarray)
+    non_null_value (Parrayval flat_float_array)
   | Const_null -> nullable_value Pgenval
 
 let rec layout_of_const_sort (c : Jkind.Sort.Const.t) : layout =
@@ -3490,70 +3438,11 @@ let extern_repr_involves_unboxed_products_or_void extern_repr =
     Misc.fatal_error
       "extern_repr_involves_unboxed_products_or_void: unexpected genvar"
 
-let rec layout_of_scannable_kinds kinds =
-  Punboxed_product
-    (Misc.Stdlib.Iarray.of_list_map layout_of_scannable_kind kinds)
-
-and layout_of_scannable_kind = function
-  | Pint_scannable -> layout_int_or_null
-  | Paddr_scannable -> layout_value_field
-  | Pproduct_scannable kinds -> layout_of_scannable_kinds kinds
-
-let rec layout_of_ignorable_kinds kinds =
-  Punboxed_product
-    (Misc.Stdlib.Iarray.of_list_map layout_of_ignorable_kind kinds)
-
-and layout_of_ignorable_kind = function
-  | Pint_ignorable -> layout_int_or_null
-  | Punboxedfloat_ignorable f -> layout_unboxed_float f
-  | Punboxedvector_ignorable v -> layout_unboxed_vector v
-  | Punboxedoruntaggedint_ignorable i -> layout_unboxed_int i
-  | Pproduct_ignorable kinds -> layout_of_ignorable_kinds kinds
-
-let element_layout_of_array_kind = function
-  | Pintarray -> layout_int
-  | Pfloatarray -> layout_boxed_float Boxed_float64
-  | Punboxedfloatarray bf -> layout_unboxed_float bf
-  | Pgenarray | Paddrarray | Pgcignorableaddrarray -> layout_value_field
-  | Punboxedoruntaggedintarray i -> layout_unboxed_int i
-  | Punboxedvectorarray bv -> layout_unboxed_vector bv
-  | Punboxedmaskarray -> layout_unboxed_mask
-  | Pgcscannableproductarray kinds -> layout_of_scannable_kinds kinds
-  | Pgcignorableproductarray kinds -> layout_of_ignorable_kinds kinds
-  | Ptemplatearray layout -> layout
-  | Punspecializedarray ->
-    Misc.fatal_error
-      "Lambda.element_layout_of_array_kind: Punspecializedarray_ref"
-
-let array_kind_of_array_ref_kind : array_ref_kind -> array_kind = function
-  | Pgenarray_ref _ -> Pgenarray
-  | Paddrarray_ref -> Paddrarray
-  | Pgcignorableaddrarray_ref -> Pgcignorableaddrarray
-  | Pintarray_ref -> Pintarray
-  | Pfloatarray_ref _ -> Pfloatarray
-  | Punboxedfloatarray_ref bf -> Punboxedfloatarray bf
-  | Punboxedoruntaggedintarray_ref i -> Punboxedoruntaggedintarray i
-  | Punboxedvectorarray_ref bv -> Punboxedvectorarray bv
-  | Punboxedmaskarray_ref -> Punboxedmaskarray
-  | Pgcscannableproductarray_ref kinds -> Pgcscannableproductarray kinds
-  | Pgcignorableproductarray_ref kinds -> Pgcignorableproductarray kinds
-  | Ptemplatearray_ref (layout, _) -> Ptemplatearray layout
-  | Punspecializedarray_ref _ -> Punspecializedarray
-
-let array_kind_of_array_set_kind : array_set_kind -> array_kind = function
-  | Pgenarray_set _ -> Pgenarray
-  | Paddrarray_set _ -> Paddrarray
-  | Pgcignorableaddrarray_set -> Pgcignorableaddrarray
-  | Pintarray_set -> Pintarray
-  | Pfloatarray_set -> Pfloatarray
-  | Punboxedfloatarray_set bf -> Punboxedfloatarray bf
-  | Punboxedoruntaggedintarray_set i -> Punboxedoruntaggedintarray i
-  | Punboxedvectorarray_set bv -> Punboxedvectorarray bv
-  | Punboxedmaskarray_set -> Punboxedmaskarray
-  | Pgcscannableproductarray_set (_, kinds) -> Pgcscannableproductarray kinds
-  | Pgcignorableproductarray_set kinds -> Pgcignorableproductarray kinds
-  | Ptemplatearray_set (layout, _) -> Ptemplatearray layout
-  | Punspecializedarray_set _ -> Punspecializedarray
+let array_element_layout = function
+  | Array_addr | Array_gc_ignorable -> layout_value_field
+  | Array_elt_layout layout -> layout
+  | Array_unspecialized ->
+    Misc.fatal_error "Lambda.array_element_layout: unspecialized array"
 
 let layout_of_module_field repr pos =
   match repr with
@@ -3699,8 +3588,8 @@ let primitive_result_layout (p : primitive) =
   | Pbytes_load_i16 { tagged = false; _ }
   | Pbigstring_load_i16 { tagged = false; _ } ->
     layout_unboxed_int16
-  | Parrayrefu (array_ref_kind, _, _) | Parrayrefs (array_ref_kind, _, _) ->
-    element_layout_of_array_kind (array_kind_of_array_ref_kind array_ref_kind)
+  | Parrayrefu ((repr, _), _, _) | Parrayrefs ((repr, _), _, _) ->
+    array_element_layout repr
   | Punbox_unit -> layout_unboxed_unit
   | Pstring_load_32 { boxed = true; _ } | Pbytes_load_32 { boxed = true; _ }
   | Pbigstring_load_32 { boxed = true; _ } ->
@@ -3869,56 +3758,65 @@ let primitive_result_layout (p : primitive) =
     layout_block
   | Punbox layout -> layout
 
-let array_ref_kind mode = function
-  | Pgenarray -> Pgenarray_ref mode
-  | Paddrarray -> Paddrarray_ref
-  | Pgcignorableaddrarray -> Pgcignorableaddrarray_ref
-  | Pintarray -> Pintarray_ref
-  | Pfloatarray -> Pfloatarray_ref mode
-  | Punboxedoruntaggedintarray int_kind ->
-    Punboxedoruntaggedintarray_ref int_kind
-  | Punboxedfloatarray float_kind -> Punboxedfloatarray_ref float_kind
-  | Punboxedvectorarray vec_kind -> Punboxedvectorarray_ref vec_kind
-  | Punboxedmaskarray -> Punboxedmaskarray_ref
-  | Pgcscannableproductarray kinds -> Pgcscannableproductarray_ref kinds
-  | Pgcignorableproductarray kinds -> Pgcignorableproductarray_ref kinds
-  | Ptemplatearray layout -> Ptemplatearray_ref (layout, mode)
-  | Punspecializedarray -> Punspecializedarray_ref mode
+let rec array_element_exists_value f = function
+  | Pvalue vk -> f vk
+  | Punboxed_product layouts ->
+    Iarray.exists (array_element_exists_value f) layouts
+  | Punboxed_float _ | Punboxed_or_untagged_integer _ | Punboxed_vector _
+  | Punboxed_mask | Pvoid -> false
+  | Psplicevar id -> fatal_error_unevaluated_splice_var id
+  | Ptop | Pbottom -> Misc.fatal_error "Invalid array element layout"
 
-let array_set_kind mode = function
-  | Pgenarray -> Pgenarray_set mode
-  | Paddrarray -> Paddrarray_set mode
-  | Pgcignorableaddrarray -> Pgcignorableaddrarray_set
-  | Pintarray -> Pintarray_set
-  | Pfloatarray -> Pfloatarray_set
-  | Punboxedoruntaggedintarray int_kind ->
-    Punboxedoruntaggedintarray_set int_kind
-  | Punboxedfloatarray float_kind -> Punboxedfloatarray_set float_kind
-  | Punboxedvectorarray vec_kind -> Punboxedvectorarray_set vec_kind
-  | Punboxedmaskarray -> Punboxedmaskarray_set
-  | Pgcscannableproductarray kinds -> Pgcscannableproductarray_set (mode, kinds)
-  | Pgcignorableproductarray kinds -> Pgcignorableproductarray_set kinds
-  | Ptemplatearray layout -> Ptemplatearray_set (layout, mode)
-  | Punspecializedarray -> Punspecializedarray_set mode
+let array_element_contains_value = array_element_exists_value (fun _ -> true)
 
-let array_ref_kind_of_array_set_kind (kind : array_set_kind) mode
-      : array_ref_kind =
-  match kind with
-  | Pintarray_set -> Pintarray_ref
-  | Punboxedfloatarray_set uf -> Punboxedfloatarray_ref uf
-  | Punboxedoruntaggedintarray_set ui -> Punboxedoruntaggedintarray_ref ui
-  | Punboxedvectorarray_set uv -> Punboxedvectorarray_ref uv
-  | Punboxedmaskarray_set -> Punboxedmaskarray_ref
-  | Pgcscannableproductarray_set (_, scannables) ->
-    Pgcscannableproductarray_ref scannables
-  | Pgcignorableproductarray_set ignorables ->
-    Pgcignorableproductarray_ref ignorables
-  | Pgenarray_set _ -> Pgenarray_ref mode
-  | Paddrarray_set _ -> Paddrarray_ref
-  | Pgcignorableaddrarray_set -> Pgcignorableaddrarray_ref
-  | Pfloatarray_set -> Pfloatarray_ref mode
-  | Ptemplatearray_set (layout, _) -> Ptemplatearray_ref (layout, mode)
-  | Punspecializedarray_set _ -> Punspecializedarray_ref mode
+let array_element_must_be_scanned =
+  array_element_exists_value (fun vk -> not (value_kind_is_gc_ignorable vk))
+
+type array_element_error =
+  | Void_in_array
+  | Vector_in_product_array
+  | Mixed_product of Jkind_types.Sort.base
+
+let check_array_element_layout layout =
+  match layout with
+  (* Only the whole element can represent a split wide vector. *)
+  | Punboxed_product ([| _; _ |] | [| _; _; _; _ |] as layouts)
+    when Iarray.for_all
+           (function Punboxed_vector Unboxed_vec128 | Psplicevar _ -> true
+                   | _ -> false)
+           layouts ->
+    Ok ()
+  | Punboxed_product layouts ->
+    let scanned =
+      not (layout_has_splices layout) && array_element_must_be_scanned layout
+    in
+    let non_scannable sort =
+      if scanned then Some (Mixed_product sort) else None
+    in
+    let rec error = function
+      | Pvalue _ | Psplicevar _ -> None
+      | Punboxed_product layouts -> Iarray.find_map error layouts
+      | Punboxed_vector _ | Punboxed_mask -> Some Vector_in_product_array
+      | Punboxed_float Unboxed_float64 -> non_scannable Float64
+      | Punboxed_float Unboxed_float32 -> non_scannable Float32
+      | Punboxed_or_untagged_integer Untagged_int8 -> non_scannable Bits8
+      | Punboxed_or_untagged_integer Untagged_int16 -> non_scannable Bits16
+      | Punboxed_or_untagged_integer Unboxed_int32 -> non_scannable Bits32
+      | Punboxed_or_untagged_integer Unboxed_int64 -> non_scannable Bits64
+      | Punboxed_or_untagged_integer Unboxed_nativeint -> non_scannable Word
+      | Punboxed_or_untagged_integer Untagged_int ->
+        non_scannable Untagged_immediate
+      | Pvoid -> Some Void_in_array
+      | Ptop | Pbottom -> Misc.fatal_error "Invalid product layout"
+    in
+    begin match Iarray.find_map error layouts with
+    | None -> Ok ()
+    | Some err -> Error err
+    end
+  | Pvoid -> Error Void_in_array
+  | Pvalue _ | Psplicevar _ | Punboxed_float _ | Punboxed_or_untagged_integer _
+  | Punboxed_vector _ | Punboxed_mask -> Ok ()
+  | Ptop | Pbottom -> Misc.fatal_error "Invalid array layout"
 
 let may_allocate_in_region lam =
   (* loop_region raises, if the lambda might allocate in parent region *)
@@ -3985,107 +3883,39 @@ let simple_prim_on_values ~name ~arity ~alloc =
       (Prim_global, Same_as_ocaml_repr Jkind.Sort.Const.scannable)
     ~is_layout_poly:false
 
-(* The "count_initializers_*" functions count the number of individual
-   components in an initializer for the corresponding array kind _after_
-   unarization.  These are used to implement the "%array_element_size_in_bytes"
+(* [count_array_initializers] counts the number of individual components in
+   an initializer for the corresponding array representation _after_
+   unarization.  This is used to implement the "%array_element_size_in_bytes"
    primitives for products, as each such component takes a full word in product
    arrays. *)
-let rec count_initializers_scannable
-      (scannable : scannable_product_element_kind) =
-  match scannable with
-  | Pint_scannable | Paddr_scannable -> 1
-  | Pproduct_scannable scannables ->
-    List.fold_left
-      (fun acc scannable -> acc + count_initializers_scannable scannable)
-      0 scannables
+let count_array_initializers repr =
+  let rec count = function
+    | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
+    | Punboxed_mask -> 1
+    | Punboxed_vector Unboxed_vec128 -> 2
+    | Punboxed_vector Unboxed_vec256 -> 4
+    | Punboxed_vector Unboxed_vec512 -> 8
+    | Punboxed_product layouts ->
+      Iarray.fold_left (fun acc layout -> acc + count layout) 0 layouts
+    | Psplicevar id -> fatal_error_unevaluated_splice_var id
+    | Ptop | Pbottom | Pvoid -> Misc.fatal_error "Invalid array element layout"
+  in
+  count (array_element_layout repr)
 
-let rec count_initializers_ignorable
-    (ignorable : ignorable_product_element_kind) =
-  match ignorable with
-  | Pint_ignorable
-  | Punboxedfloat_ignorable _
-  | Punboxedoruntaggedint_ignorable _ -> 1
-  | Punboxedvector_ignorable Unboxed_vec128 -> 2
-  | Punboxedvector_ignorable Unboxed_vec256 -> 4
-  | Punboxedvector_ignorable Unboxed_vec512 -> 8
-  | Pproduct_ignorable ignorables ->
-    List.fold_left
-      (fun acc ignorable -> acc + count_initializers_ignorable ignorable)
-      0 ignorables
-
-let count_initializers_array_kind (lambda_array_kind : array_kind) =
-  match lambda_array_kind with
-  | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
-  | Punboxedfloatarray _
-  | Punboxedoruntaggedintarray _
-  | Punboxedmaskarray -> 1
-  | Punboxedvectorarray Unboxed_vec128 -> 2
-  | Punboxedvectorarray Unboxed_vec256 -> 4
-  | Punboxedvectorarray Unboxed_vec512 -> 8
-  | Pgcscannableproductarray scannables ->
-    List.fold_left
-      (fun acc scannable -> acc + count_initializers_scannable scannable)
-      0 scannables
-  | Pgcignorableproductarray ignorables ->
-    List.fold_left
-      (fun acc ignorable -> acc + count_initializers_ignorable ignorable)
-      0 ignorables
-  | Ptemplatearray _ ->
-    Misc.fatal_error
-      "Lambda.count_initializers_array_kind: Ptemplatearray"
-  | Punspecializedarray ->
-    Misc.fatal_error
-      "Lambda.count_initializers_array_kind: Punspecializedarray"
-
-let array_element_size_in_bytes (array_kind : array_kind) =
-  if Clflags.target_is_jsir () then
-    (* JSIR arrays have one slot per unarised element, and block index
-       arithmetic counts every slot as 8 bytes. In particular, arrays of small
-       scalars are not packed. *)
-    8 * count_initializers_array_kind array_kind
-  else
-  match array_kind with
-  | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray ->
-    8
-  | Punboxedfloatarray Unboxed_float32 ->
-    (* float32_u arrays are packed *)
-    4
-  | Punboxedfloatarray Unboxed_float64 -> 8
-  | Punboxedoruntaggedintarray Untagged_int8 ->
-    (* int8# arrays are packed *)
-    1
-  | Punboxedoruntaggedintarray Untagged_int16 ->
-    (* int16# arrays are packed *)
-    2
-  | Punboxedoruntaggedintarray Unboxed_int32 ->
-    (* int32_u arrays are packed *)
-    4
-  | Punboxedoruntaggedintarray
-      (Untagged_int | Unboxed_int64 | Unboxed_nativeint) ->
-    8
-  | Punboxedvectorarray Unboxed_vec128 -> 16
-  | Punboxedvectorarray Unboxed_vec256 -> 32
-  | Punboxedvectorarray Unboxed_vec512 -> 64
-  | Punboxedmaskarray -> 8
-  | Pgcscannableproductarray _ | Pgcignorableproductarray _ ->
+let array_element_size_in_bytes repr =
+  (* JSIR arrays have one slot per unarised element, and block index
+     arithmetic counts every slot as 8 bytes. In particular, arrays of small
+     scalars are not packed. *)
+  match array_element_layout repr with
+  | Punboxed_or_untagged_integer Untagged_int8
+    when not (Clflags.target_is_jsir ()) -> 1
+  | Punboxed_or_untagged_integer Untagged_int16
+    when not (Clflags.target_is_jsir ()) -> 2
+  | Punboxed_or_untagged_integer Unboxed_int32 | Punboxed_float Unboxed_float32
+    when not (Clflags.target_is_jsir ()) -> 4
+  | _ ->
     (* All elements of unboxed product arrays are currently 8 bytes wide. *)
-    count_initializers_array_kind array_kind * 8
-  | Ptemplatearray _ ->
-    Misc.fatal_error
-      "Lambda.array_element_size_in_bytes: Ptemplatearray"
-  | Punspecializedarray ->
-    Misc.fatal_error
-      "Lambda.array_element_size_in_bytes: Punspecializedarray"
-
-let rec ignorable_product_element_kind_involves_int
-    (kind : ignorable_product_element_kind) =
-  match kind with
-  | Pint_ignorable -> true
-  | Punboxedfloat_ignorable _
-  | Punboxedvector_ignorable _
-  | Punboxedoruntaggedint_ignorable _ -> false
-  | Pproduct_ignorable kinds ->
-    List.exists ignorable_product_element_kind_involves_int kinds
+    8 * count_array_initializers repr
 
 (* Construction helpers *)
 
