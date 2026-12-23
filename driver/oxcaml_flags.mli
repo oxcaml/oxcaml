@@ -186,6 +186,9 @@ val fdo_counters_enabled : unit -> bool
 
 val fdo_reorder_blocks : bool ref
 
+(** Also sets [Clflags.function_sections] once arguments are parsed. *)
+val fdo_reorder_functions : bool ref
+
 val dump_fdo : bool ref
 
 val fdo_metadata_names : bool ref

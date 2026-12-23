@@ -1750,7 +1750,7 @@ end = struct
 end
 
 (* Records instrumented instructions during emission and encodes them with
-   [Fdo_metadata_encode]. Does nothing without [-fdo-metadata]. *)
+   [Fdo_metadata_encode]. Recording does nothing without [-fdo-metadata]. *)
 module Fdo : sig
   (** Reset state for a new compilation unit. *)
   val reset : unit -> unit
@@ -1778,6 +1778,11 @@ module Fdo : sig
   val end_function : unit -> unit
 
   val emit_section : unit -> unit
+
+  (** With [-fdo-reorder-functions], define an alias at the function's entry if
+      the profile saw the function run, so that call graph edges from other
+      units can refer to the alias. *)
+  val define_alias : Linear.fundecl -> unit
 end = struct
   module Instruction = struct
     type t =
@@ -1928,6 +1933,30 @@ end = struct
 
   let emit_section () =
     Option.iter Fdo_metadata_encode.emit_section !unit_metadata
+
+  let define_alias (fundecl : Linear.fundecl) =
+    if !Oxcaml_flags.fdo_reorder_functions
+    then
+      match
+        ( Oxcaml_flags.fdo_profile (),
+          Option.map Fdo_annotation.Entry.function_
+            fundecl.fun_fdo_entry_annotation )
+      with
+      | None, _ | _, None -> ()
+      | Some profile, Some function_ ->
+        if
+          Float.compare
+            (Fdo_profile.count profile (Fdo_counter.function_entry function_))
+              .lower 0.
+          > 0
+        then (
+          let alias =
+            Fdo_call_graph.alias_symbol
+              (Fdo_counter.Function.entry_position_hash function_)
+          in
+          D.weak alias;
+          D.hidden alias;
+          D.define_symbol_label ~section:Text alias)
 end
 
 let emit_atomic instr (op : Cmm.atomic_op) (size : Cmm.atomic_bitwidth) addr =
@@ -3241,6 +3270,7 @@ let fundecl fundecl =
          ...
   *)
   D.define_joint_label_and_symbol ~section:Text fundecl_sym;
+  Fdo.define_alias fundecl;
   Fdo.begin_function fundecl
     ~start:(L.create_label_for_local_symbol Text fundecl_sym);
   emit_debug_info fundecl.fun_dbg;
@@ -3305,6 +3335,7 @@ let data l =
 let reset_all () =
   X86_proc.reset_asm_code ();
   Fdo.reset ();
+  Fdo_call_graph.reset ();
   Emitaux.reset ();
   reset_debug_info ();
   (* PR#5603 *)
@@ -3736,6 +3767,7 @@ let end_assembly () =
   D.data ();
   Probe_emission.emit_probe_notes ~add_def_symbol;
   Fdo.emit_section ();
+  Fdo_call_graph.emit_section ();
   emit_trap_notes ();
   D.mark_stack_non_executable ();
   (* Note that [mark_stack_non_executable] switches the section on Linux. *)

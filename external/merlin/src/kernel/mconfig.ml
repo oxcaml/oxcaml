@@ -750,6 +750,7 @@ let ocaml_ignored_flags =
     "-fdo-counters";
     "-fdo-metadata";
     "-fdo-reorder-blocks";
+    "-fdo-reorder-functions";
     "-dfdo";
     "-fdo-metadata-names";
     "-ddwarf-types";
