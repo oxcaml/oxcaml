@@ -102,8 +102,9 @@ end
 (let
   (F =
      (assume_safe_
-       (function {nlocal = 0} X is_a_functor never_inline never_loop
-         (let (X =a X) (makeblock 0)))))
+       (sealed F
+         (function {nlocal = 0} X is_a_functor never_inline never_loop
+           (let (X =a X) (makeblock 0))))))
   (makeblock 0 F))
 |}]
 ;;
