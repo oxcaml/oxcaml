@@ -271,11 +271,13 @@ no further, and proofs among them are not compared.
      or to an opaque type, the two arguments must be identical once
      reduced at the head.
    - If an argument is a value, a proposition or a predicate, the types
-     of the fields of these three kinds have the same representation, in
-     order, in the two applications. A recursive occurrence of the type
-     with the same arguments is not followed, and one with other
-     arguments must be identical in the two. Two applications with
-     different numbers of such fields are not comparable.
+     of the fields have the same representation, in order, in the two
+     applications. Every field has its place in that order: a field that
+     is a proof, a type or a function to types is erased. A recursive
+     occurrence of the type with the same arguments is not followed, and
+     one with other arguments must be identical in the two. Two
+     applications of which only one has such an argument do not have the
+     same representation, unless the type has no field.
 5. Both are the same application, with identical arguments, of a type
    variable, of a function that computes a type and that Lean cannot
    reduce, of a component of a record of types, or of an inductive type
@@ -298,11 +300,6 @@ The result of each of these is undefined, as with
 
 - A value that is cast to an opaque type and cast back to a type other
   than its own. The field of `NonScalar` can also be read as a `Nat`.
-- An `unsafeCast` between two applications of a type to different values,
-  or two results of a family of types, whose erased fields are at
-  different positions. The fields are compared without the erased ones,
-  so a field is read at another type: a `Nat` as a `UInt8`, or an erased
-  value as a `Nat`.
 - A proof or a value that unsafe code makes. Lean's kernel unfolds an
   unsafe declaration without a check that it ends, so unsafe code can
   prove any statement: `unsafe def forged : A = B := forged`,
