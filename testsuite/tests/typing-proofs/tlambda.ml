@@ -80,3 +80,21 @@ val a : unit = ()
 val b : int = 42
 |}]
 ;;
+
+(* Inline attributes pass through [Lsafe]: *)
+module _ = struct
+  module type F = functor (X : sig end) -> sig end
+  module F =
+    (val
+       assume_safe_
+         (module functor (X : sig end) -> struct end : F))
+  [@@inline never]
+end
+[%%expect{|
+(let
+  (F =
+     (assume_safe_
+       (function {nlocal = 0} X is_a_functor never_inline never_loop
+         (let (X =a X) (makeblock 0)))))
+  (makeblock 0 F))
+|}]
