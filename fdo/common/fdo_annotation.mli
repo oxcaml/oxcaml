@@ -72,6 +72,9 @@ module Entry : sig
   (** Return [entry_counter] followed by [annotation]. *)
   val counters : t -> annotation
 
+  (** The function that [entry_counter] is the entry of. *)
+  val function_ : t -> Fdo_counter.Function.t
+
   val map : t -> f:(Fdo_counter.t -> Fdo_counter.t) -> t
 
   val equal : t -> t -> bool

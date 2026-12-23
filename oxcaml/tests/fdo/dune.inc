@@ -1,8 +1,10 @@
 (executables
  (names fdo_counters cmm_switch_counters selection_counters
-  simplify_terminator_counters ssa_counters cfg_to_linear_counters)
+  simplify_terminator_counters ssa_counters cfg_to_linear_counters
+  metadata_format)
  (modules test_ir fdo_counters cmm_switch_counters selection_counters
-  simplify_terminator_counters ssa_counters cfg_to_linear_counters)
+  simplify_terminator_counters ssa_counters cfg_to_linear_counters
+  metadata_format)
  (libraries ocamloptcomp))
 
 (rule
@@ -82,6 +84,17 @@
  (deps cfg_to_linear_counters.output cfg_to_linear_counters.output.corrected)
  (action
   (diff cfg_to_linear_counters.output cfg_to_linear_counters.output.corrected)))
+
+(rule
+ (enabled_if (= %{context_name} "main"))
+ (action
+  (with-stdout-to metadata_format.output.corrected (run ./metadata_format.exe))))
+
+(rule
+ (alias runtest)
+ (enabled_if (= %{context_name} "main"))
+ (deps metadata_format.output metadata_format.output.corrected)
+ (action (diff metadata_format.output metadata_format.output.corrected)))
 
 (rule
  (enabled_if (= %{context_name} "main"))
@@ -228,7 +241,11 @@
  (action (diff to_cmm.output to_cmm.output.corrected)))
 
 (rule
- (enabled_if (= %{context_name} "main"))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (with-stdout-to
    backend.output.corrected
@@ -236,12 +253,12 @@
     (run mkdir -p backend_default_cmm)
     (with-stderr-to
      backend_default_cmm.constructs.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -fdo-counters -dcmm -color never -o
+     (run %{bin:ocamlopt.opt} -c -fdo-metadata -dcmm -color never -o
       backend_default_cmm/constructs.cmx %{dep:constructs.ml}))
     (run mkdir -p backend_default_ir)
     (with-stderr-to
      backend_default_ir.constructs.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -fdo-counters -dlinear -color never -o
+     (run %{bin:ocamlopt.opt} -c -fdo-metadata -dlinear -color never -o
       backend_default_ir/constructs.cmx %{dep:constructs.ml}))
     (run %{exe:tools/fdo_annotations.exe} compare-sets
      backend_default_cmm.constructs.cmx.dump
@@ -249,49 +266,49 @@
     (run mkdir -p backend_default_cmm)
     (with-stderr-to
      backend_default_cmm.simplify.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -fdo-counters -dcmm -color never -o
+     (run %{bin:ocamlopt.opt} -c -fdo-metadata -dcmm -color never -o
       backend_default_cmm/simplify.cmx %{dep:simplify.ml}))
     (run mkdir -p backend_default_ir)
     (with-stderr-to
      backend_default_ir.simplify.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -fdo-counters -dlinear -color never -o
+     (run %{bin:ocamlopt.opt} -c -fdo-metadata -dlinear -color never -o
       backend_default_ir/simplify.cmx %{dep:simplify.ml}))
     (run %{exe:tools/fdo_annotations.exe} compare-sets
      backend_default_cmm.simplify.cmx.dump backend_default_ir.simplify.cmx.dump)
     (run mkdir -p backend_o3_cmm)
     (with-stderr-to
      backend_o3_cmm.constructs.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -dcmm -color never -o
+     (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -dcmm -color never -o
       backend_o3_cmm/constructs.cmx %{dep:constructs.ml}))
     (run mkdir -p backend_o3_ir)
     (with-stderr-to
      backend_o3_ir.constructs.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -dlinear -color never -o
+     (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -dlinear -color never -o
       backend_o3_ir/constructs.cmx %{dep:constructs.ml}))
     (run %{exe:tools/fdo_annotations.exe} compare-sets
      backend_o3_cmm.constructs.cmx.dump backend_o3_ir.constructs.cmx.dump)
     (run mkdir -p backend_o3_cmm)
     (with-stderr-to
      backend_o3_cmm.simplify.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -dcmm -color never -o
+     (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -dcmm -color never -o
       backend_o3_cmm/simplify.cmx %{dep:simplify.ml}))
     (run mkdir -p backend_o3_ir)
     (with-stderr-to
      backend_o3_ir.simplify.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -dlinear -color never -o
+     (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -dlinear -color never -o
       backend_o3_ir/simplify.cmx %{dep:simplify.ml}))
     (run %{exe:tools/fdo_annotations.exe} compare-sets
      backend_o3_cmm.simplify.cmx.dump backend_o3_ir.simplify.cmx.dump)
     (run mkdir -p backend_o3_merge_blocks_cmm)
     (with-stderr-to
      backend_o3_merge_blocks_cmm.constructs.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -dcmm
+     (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-metadata -dcmm
       -color never -o backend_o3_merge_blocks_cmm/constructs.cmx
       %{dep:constructs.ml}))
     (run mkdir -p backend_o3_merge_blocks_ir)
     (with-stderr-to
      backend_o3_merge_blocks_ir.constructs.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -dlinear
+     (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-metadata -dlinear
       -color never -o backend_o3_merge_blocks_ir/constructs.cmx
       %{dep:constructs.ml}))
     (run %{exe:tools/fdo_annotations.exe} compare-sets
@@ -300,13 +317,13 @@
     (run mkdir -p backend_o3_merge_blocks_cmm)
     (with-stderr-to
      backend_o3_merge_blocks_cmm.simplify.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -dcmm
+     (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-metadata -dcmm
       -color never -o backend_o3_merge_blocks_cmm/simplify.cmx
       %{dep:simplify.ml}))
     (run mkdir -p backend_o3_merge_blocks_ir)
     (with-stderr-to
      backend_o3_merge_blocks_ir.simplify.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -dlinear
+     (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-metadata -dlinear
       -color never -o backend_o3_merge_blocks_ir/simplify.cmx
       %{dep:simplify.ml}))
     (run %{exe:tools/fdo_annotations.exe} compare-sets
@@ -315,36 +332,36 @@
     (run mkdir -p backend_ssa_cmm)
     (with-stderr-to
      backend_ssa_cmm.constructs.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -use-ssa -ssa-validate -fdo-counters -dcmm
+     (run %{bin:ocamlopt.opt} -c -use-ssa -ssa-validate -fdo-metadata -dcmm
       -color never -o backend_ssa_cmm/constructs.cmx %{dep:constructs.ml}))
     (run mkdir -p backend_ssa_ir)
     (with-stderr-to
      backend_ssa_ir.constructs.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -use-ssa -ssa-validate -fdo-counters -dlinear
+     (run %{bin:ocamlopt.opt} -c -use-ssa -ssa-validate -fdo-metadata -dlinear
       -color never -o backend_ssa_ir/constructs.cmx %{dep:constructs.ml}))
     (run %{exe:tools/fdo_annotations.exe} compare-sets
      backend_ssa_cmm.constructs.cmx.dump backend_ssa_ir.constructs.cmx.dump)
     (run mkdir -p backend_ssa_cmm)
     (with-stderr-to
      backend_ssa_cmm.simplify.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -use-ssa -ssa-validate -fdo-counters -dcmm
+     (run %{bin:ocamlopt.opt} -c -use-ssa -ssa-validate -fdo-metadata -dcmm
       -color never -o backend_ssa_cmm/simplify.cmx %{dep:simplify.ml}))
     (run mkdir -p backend_ssa_ir)
     (with-stderr-to
      backend_ssa_ir.simplify.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -use-ssa -ssa-validate -fdo-counters -dlinear
+     (run %{bin:ocamlopt.opt} -c -use-ssa -ssa-validate -fdo-metadata -dlinear
       -color never -o backend_ssa_ir/simplify.cmx %{dep:simplify.ml}))
     (run %{exe:tools/fdo_annotations.exe} compare-sets
      backend_ssa_cmm.simplify.cmx.dump backend_ssa_ir.simplify.cmx.dump)
     (run mkdir -p backend_o3_ssa_cmm)
     (with-stderr-to
      backend_o3_ssa_cmm.constructs.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -ssa-validate -fdo-counters -dcmm
+     (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -ssa-validate -fdo-metadata -dcmm
       -color never -o backend_o3_ssa_cmm/constructs.cmx %{dep:constructs.ml}))
     (run mkdir -p backend_o3_ssa_ir)
     (with-stderr-to
      backend_o3_ssa_ir.constructs.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -ssa-validate -fdo-counters
+     (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -ssa-validate -fdo-metadata
       -dlinear -color never -o backend_o3_ssa_ir/constructs.cmx
       %{dep:constructs.ml}))
     (run %{exe:tools/fdo_annotations.exe} compare-sets
@@ -353,12 +370,12 @@
     (run mkdir -p backend_o3_ssa_cmm)
     (with-stderr-to
      backend_o3_ssa_cmm.simplify.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -ssa-validate -fdo-counters -dcmm
+     (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -ssa-validate -fdo-metadata -dcmm
       -color never -o backend_o3_ssa_cmm/simplify.cmx %{dep:simplify.ml}))
     (run mkdir -p backend_o3_ssa_ir)
     (with-stderr-to
      backend_o3_ssa_ir.simplify.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -ssa-validate -fdo-counters
+     (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -ssa-validate -fdo-metadata
       -dlinear -color never -o backend_o3_ssa_ir/simplify.cmx
       %{dep:simplify.ml}))
     (run %{exe:tools/fdo_annotations.exe} compare-sets
@@ -368,12 +385,20 @@
 
 (rule
  (alias runtest)
- (enabled_if (= %{context_name} "main"))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (deps backend.output backend.output.corrected)
  (action (diff backend.output backend.output.corrected)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_default_without)
@@ -385,7 +410,7 @@
      (run objdump -dr codegen_default_without/body_hash.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_default_with)
-   (run %{bin:ocamlopt.opt} -c -fdo-counters -color never -o
+   (run %{bin:ocamlopt.opt} -c -fdo-metadata -color never -o
     codegen_default_with/body_hash.cmx %{dep:body_hash.ml})
    (with-stdout-to
     body_hash.default.with.code
@@ -395,11 +420,19 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action (diff body_hash.default.without.code body_hash.default.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_default_without)
@@ -411,7 +444,7 @@
      (run objdump -dr codegen_default_without/constructs.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_default_with)
-   (run %{bin:ocamlopt.opt} -c -fdo-counters -color never -o
+   (run %{bin:ocamlopt.opt} -c -fdo-metadata -color never -o
     codegen_default_with/constructs.cmx %{dep:constructs.ml})
    (with-stdout-to
     constructs.default.with.code
@@ -421,11 +454,19 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action (diff constructs.default.without.code constructs.default.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_default_without)
@@ -437,7 +478,7 @@
      (run objdump -dr codegen_default_without/function_ids.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_default_with)
-   (run %{bin:ocamlopt.opt} -c -fdo-counters -color never -o
+   (run %{bin:ocamlopt.opt} -c -fdo-metadata -color never -o
     codegen_default_with/function_ids.cmx %{dep:function_ids.ml})
    (with-stdout-to
     function_ids.default.with.code
@@ -447,12 +488,20 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (diff function_ids.default.without.code function_ids.default.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_default_without)
@@ -464,7 +513,7 @@
      (run objdump -dr codegen_default_without/instrumentation.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_default_with)
-   (run %{bin:ocamlopt.opt} -c -fdo-counters -color never -o
+   (run %{bin:ocamlopt.opt} -c -fdo-metadata -color never -o
     codegen_default_with/instrumentation.cmx %{dep:instrumentation.ml})
    (with-stdout-to
     instrumentation.default.with.code
@@ -474,12 +523,20 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (diff instrumentation.default.without.code instrumentation.default.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_default_without)
@@ -491,7 +548,7 @@
      (run objdump -dr codegen_default_without/simplify.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_default_with)
-   (run %{bin:ocamlopt.opt} -c -fdo-counters -color never -o
+   (run %{bin:ocamlopt.opt} -c -fdo-metadata -color never -o
     codegen_default_with/simplify.cmx %{dep:simplify.ml})
    (with-stdout-to
     simplify.default.with.code
@@ -501,11 +558,19 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action (diff simplify.default.without.code simplify.default.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_o3_without)
@@ -517,7 +582,7 @@
      (run objdump -dr codegen_o3_without/body_hash.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_o3_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -color never -o
+   (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -color never -o
     codegen_o3_with/body_hash.cmx %{dep:body_hash.ml})
    (with-stdout-to
     body_hash.o3.with.code
@@ -527,11 +592,19 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action (diff body_hash.o3.without.code body_hash.o3.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_o3_without)
@@ -543,7 +616,7 @@
      (run objdump -dr codegen_o3_without/constructs.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_o3_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -color never -o
+   (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -color never -o
     codegen_o3_with/constructs.cmx %{dep:constructs.ml})
    (with-stdout-to
     constructs.o3.with.code
@@ -553,11 +626,19 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action (diff constructs.o3.without.code constructs.o3.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_o3_without)
@@ -569,7 +650,7 @@
      (run objdump -dr codegen_o3_without/function_ids.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_o3_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -color never -o
+   (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -color never -o
     codegen_o3_with/function_ids.cmx %{dep:function_ids.ml})
    (with-stdout-to
     function_ids.o3.with.code
@@ -579,11 +660,19 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action (diff function_ids.o3.without.code function_ids.o3.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_o3_without)
@@ -595,7 +684,7 @@
      (run objdump -dr codegen_o3_without/instrumentation.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_o3_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -color never -o
+   (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -color never -o
     codegen_o3_with/instrumentation.cmx %{dep:instrumentation.ml})
    (with-stdout-to
     instrumentation.o3.with.code
@@ -605,11 +694,19 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action (diff instrumentation.o3.without.code instrumentation.o3.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_o3_without)
@@ -621,7 +718,7 @@
      (run objdump -dr codegen_o3_without/simplify.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_o3_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -color never -o
+   (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -color never -o
     codegen_o3_with/simplify.cmx %{dep:simplify.ml})
    (with-stdout-to
     simplify.o3.with.code
@@ -631,11 +728,19 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action (diff simplify.o3.without.code simplify.o3.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_ssa_without)
@@ -647,7 +752,7 @@
      (run objdump -dr codegen_ssa_without/body_hash.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_ssa_with)
-   (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-counters -color never -o
+   (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-metadata -color never -o
     codegen_ssa_with/body_hash.cmx %{dep:body_hash.ml})
    (with-stdout-to
     body_hash.ssa.with.code
@@ -657,11 +762,19 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action (diff body_hash.ssa.without.code body_hash.ssa.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_ssa_without)
@@ -673,7 +786,7 @@
      (run objdump -dr codegen_ssa_without/constructs.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_ssa_with)
-   (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-counters -color never -o
+   (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-metadata -color never -o
     codegen_ssa_with/constructs.cmx %{dep:constructs.ml})
    (with-stdout-to
     constructs.ssa.with.code
@@ -683,11 +796,19 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action (diff constructs.ssa.without.code constructs.ssa.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_ssa_without)
@@ -699,7 +820,7 @@
      (run objdump -dr codegen_ssa_without/function_ids.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_ssa_with)
-   (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-counters -color never -o
+   (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-metadata -color never -o
     codegen_ssa_with/function_ids.cmx %{dep:function_ids.ml})
    (with-stdout-to
     function_ids.ssa.with.code
@@ -709,11 +830,19 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action (diff function_ids.ssa.without.code function_ids.ssa.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_ssa_without)
@@ -725,7 +854,7 @@
      (run objdump -dr codegen_ssa_without/instrumentation.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_ssa_with)
-   (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-counters -color never -o
+   (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-metadata -color never -o
     codegen_ssa_with/instrumentation.cmx %{dep:instrumentation.ml})
    (with-stdout-to
     instrumentation.ssa.with.code
@@ -735,11 +864,19 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action (diff instrumentation.ssa.without.code instrumentation.ssa.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_ssa_without)
@@ -751,7 +888,7 @@
      (run objdump -dr codegen_ssa_without/simplify.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_ssa_with)
-   (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-counters -color never -o
+   (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-metadata -color never -o
     codegen_ssa_with/simplify.cmx %{dep:simplify.ml})
    (with-stdout-to
     simplify.ssa.with.code
@@ -761,11 +898,19 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action (diff simplify.ssa.without.code simplify.ssa.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_o3_ssa_without)
@@ -777,7 +922,7 @@
      (run objdump -dr codegen_o3_ssa_without/body_hash.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_o3_ssa_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-counters -color never -o
+   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -color never -o
     codegen_o3_ssa_with/body_hash.cmx %{dep:body_hash.ml})
    (with-stdout-to
     body_hash.o3_ssa.with.code
@@ -787,11 +932,19 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action (diff body_hash.o3_ssa.without.code body_hash.o3_ssa.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_o3_ssa_without)
@@ -803,7 +956,7 @@
      (run objdump -dr codegen_o3_ssa_without/constructs.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_o3_ssa_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-counters -color never -o
+   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -color never -o
     codegen_o3_ssa_with/constructs.cmx %{dep:constructs.ml})
    (with-stdout-to
     constructs.o3_ssa.with.code
@@ -813,11 +966,19 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action (diff constructs.o3_ssa.without.code constructs.o3_ssa.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_o3_ssa_without)
@@ -829,7 +990,7 @@
      (run objdump -dr codegen_o3_ssa_without/function_ids.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_o3_ssa_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-counters -color never -o
+   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -color never -o
     codegen_o3_ssa_with/function_ids.cmx %{dep:function_ids.ml})
    (with-stdout-to
     function_ids.o3_ssa.with.code
@@ -839,11 +1000,19 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action (diff function_ids.o3_ssa.without.code function_ids.o3_ssa.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_o3_ssa_without)
@@ -855,7 +1024,7 @@
      (run objdump -dr codegen_o3_ssa_without/instrumentation.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_o3_ssa_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-counters -color never -o
+   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -color never -o
     codegen_o3_ssa_with/instrumentation.cmx %{dep:instrumentation.ml})
    (with-stdout-to
     instrumentation.o3_ssa.with.code
@@ -865,12 +1034,20 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (diff instrumentation.o3_ssa.without.code instrumentation.o3_ssa.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_o3_ssa_without)
@@ -882,7 +1059,7 @@
      (run objdump -dr codegen_o3_ssa_without/simplify.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_o3_ssa_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-counters -color never -o
+   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -color never -o
     codegen_o3_ssa_with/simplify.cmx %{dep:simplify.ml})
    (with-stdout-to
     simplify.o3_ssa.with.code
@@ -892,11 +1069,19 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action (diff simplify.o3_ssa.without.code simplify.o3_ssa.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_o3_merge_blocks_without)
@@ -908,7 +1093,7 @@
      (run objdump -dr codegen_o3_merge_blocks_without/body_hash.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_o3_merge_blocks_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -color never
+   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-metadata -color never
     -o codegen_o3_merge_blocks_with/body_hash.cmx %{dep:body_hash.ml})
    (with-stdout-to
     body_hash.o3_merge_blocks.with.code
@@ -918,13 +1103,21 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (diff body_hash.o3_merge_blocks.without.code
    body_hash.o3_merge_blocks.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_o3_merge_blocks_without)
@@ -936,7 +1129,7 @@
      (run objdump -dr codegen_o3_merge_blocks_without/constructs.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_o3_merge_blocks_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -color never
+   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-metadata -color never
     -o codegen_o3_merge_blocks_with/constructs.cmx %{dep:constructs.ml})
    (with-stdout-to
     constructs.o3_merge_blocks.with.code
@@ -946,13 +1139,21 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (diff constructs.o3_merge_blocks.without.code
    constructs.o3_merge_blocks.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_o3_merge_blocks_without)
@@ -964,7 +1165,7 @@
      (run objdump -dr codegen_o3_merge_blocks_without/function_ids.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_o3_merge_blocks_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -color never
+   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-metadata -color never
     -o codegen_o3_merge_blocks_with/function_ids.cmx %{dep:function_ids.ml})
    (with-stdout-to
     function_ids.o3_merge_blocks.with.code
@@ -974,13 +1175,21 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (diff function_ids.o3_merge_blocks.without.code
    function_ids.o3_merge_blocks.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_o3_merge_blocks_without)
@@ -993,7 +1202,7 @@
      (run objdump -dr codegen_o3_merge_blocks_without/instrumentation.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_o3_merge_blocks_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -color never
+   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-metadata -color never
     -o codegen_o3_merge_blocks_with/instrumentation.cmx
     %{dep:instrumentation.ml})
    (with-stdout-to
@@ -1004,13 +1213,21 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (diff instrumentation.o3_merge_blocks.without.code
    instrumentation.o3_merge_blocks.with.code)))
 
 (rule
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (progn
    (run mkdir -p codegen_o3_merge_blocks_without)
@@ -1022,7 +1239,7 @@
      (run objdump -dr codegen_o3_merge_blocks_without/simplify.o)
      (run sed "/file format/d")))
    (run mkdir -p codegen_o3_merge_blocks_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -color never
+   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-metadata -color never
     -o codegen_o3_merge_blocks_with/simplify.cmx %{dep:simplify.ml})
    (with-stdout-to
     simplify.o3_merge_blocks.with.code
@@ -1032,7 +1249,11 @@
 
 (rule
  (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
  (action
   (diff simplify.o3_merge_blocks.without.code
    simplify.o3_merge_blocks.with.code)))

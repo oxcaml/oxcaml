@@ -104,16 +104,28 @@ let compare_with_cmm ?(flags = []) ?(list = true) ~dir ~pass source =
 
 let main_context = List (atoms ["="; "%{context_name}"; "\"main\""])
 
-(* Run [actions] and compare what they print with [name ^ ".output"]. *)
-let expect name actions =
+(* [-fdo-metadata] is only supported on amd64 ELF targets. *)
+let amd64_linux =
+  [ List (atoms ["="; "%{system}"; "\"linux\""]);
+    List (atoms ["="; "%{architecture}"; "\"amd64\""]) ]
+
+let enabled_if requires =
+  field "enabled_if"
+    [ (match requires with
+      | [] -> main_context
+      | requires -> List (Atom "and" :: main_context :: requires)) ]
+
+(* Run [actions] and compare what they print with [name ^ ".output"]. The test
+   only runs where the conditions [requires] hold. *)
+let expect ?(requires = []) name actions =
   let output = name ^ ".output" and corrected = name ^ ".output.corrected" in
   [ field "rule"
-      [ field "enabled_if" [main_context];
+      [ enabled_if requires;
         field "action" [field "with-stdout-to" [Atom corrected; progn actions]]
       ];
     field "rule"
       [ field "alias" [Atom "runtest"];
-        field "enabled_if" [main_context];
+        enabled_if requires;
         field "deps" (atoms [output; corrected]);
         field "action" [field "diff" (atoms [output; corrected])] ] ]
 
@@ -133,18 +145,11 @@ type named_flags =
     flags : string list
   }
 
-(* Check that counters do not change the code: compile each source with each
-   named set of flags, with and without counters, and compare the
+(* Check that the metadata does not change the code: compile each source with
+   each named set of flags, with and without the metadata, and compare the
    disassembly. *)
 let codegen ~sources ~(configs : named_flags list) =
-  (* The test needs objdump. *)
-  let enabled_if =
-    field "enabled_if"
-      [ List
-          [ Atom "and";
-            main_context;
-            List (atoms ["="; "%{system}"; "\"linux\""]) ] ]
-  in
+  let enabled_if = enabled_if amd64_linux in
   let codegen { name; flags } source =
     let module_ = Filename.chop_extension source in
     let code counters = String.concat "." [module_; name; counters; "code"] in
@@ -161,7 +166,7 @@ let codegen ~sources ~(configs : named_flags list) =
     [ field "rule"
         [ enabled_if;
           field "action"
-            [progn (build "without" [] @ build "with" ["-fdo-counters"])] ];
+            [progn (build "without" [] @ build "with" ["-fdo-metadata"])] ];
       field "rule"
         [ field "alias" [Atom "runtest"];
           enabled_if;
@@ -172,9 +177,9 @@ let codegen ~sources ~(configs : named_flags list) =
     (fun config -> List.concat_map (codegen config) sources)
     configs
 
-(* For each config and source, compile with counters twice, dumping Cmm and then
-   [ir_dump], and print the counters in only one of the dumps. Then list the
-   counters of the first [ir_dump], so that the test cannot pass without
+(* For each config and source, compile with the metadata twice, dumping Cmm and
+   then [ir_dump], and print the counters in only one of the dumps. Then list
+   the counters of the first [ir_dump], so that the test cannot pass without
    counters. *)
 let backend ~sources ~(configs : named_flags list) ~ir_dump =
   let output { name; _ } source stage =
@@ -185,7 +190,7 @@ let backend ~sources ~(configs : named_flags list) ~ir_dump =
   let compile config source stage dump_flag =
     compile
       ~output:(output config source stage)
-      ~flags:(config.flags @ ["-fdo-counters"; dump_flag])
+      ~flags:(config.flags @ ["-fdo-metadata"; dump_flag])
       ~stderr:(dump config source stage) source
   in
   let compare config source =
@@ -194,7 +199,7 @@ let backend ~sources ~(configs : named_flags list) ~ir_dump =
     @ [ annotations
           ["compare-sets"; dump config source "cmm"; dump config source "ir"] ]
   in
-  expect "backend"
+  expect ~requires:amd64_linux "backend"
     (List.concat_map
        (fun config -> List.concat_map (compare config) sources)
        configs
@@ -207,7 +212,8 @@ let tests =
         "selection_counters";
         "simplify_terminator_counters";
         "ssa_counters";
-        "cfg_to_linear_counters" ];
+        "cfg_to_linear_counters";
+        "metadata_format" ];
     expect "function_ids"
       (let original = fexpr ~pass:"raw" "function_ids.ml" in
        let edited =

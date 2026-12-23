@@ -225,6 +225,16 @@ let remove t curr =
 
 let delete_curr cell = remove cell.t cell.node
 
+(* [remove] unlinks the node from its neighbours without clearing its own
+   [prev]/[next] links. *)
+let is_attached cell =
+  match cell.node with
+  | Empty ->
+    (* internal invariant: cell's nodes are not empty *)
+    assert false
+  | Node { prev = Empty; _ } -> cell.t.first == cell.node
+  | Node { prev = Node prev; _ } -> prev.next == cell.node
+
 let delete_before cell =
   match cell.node with
   | Empty ->
