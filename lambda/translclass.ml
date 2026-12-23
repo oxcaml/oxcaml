@@ -1118,7 +1118,7 @@ let free_methods l =
     | Lifthenelse _ | Lsequence _ | Lwhile _
     | Levent _ | Lifused _ | Lregion _ | Lexclave _
     | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _ | Linstantiate _
-    | Lsafe _ -> ()
+    | Lsafe _ | Lsealed _ -> ()
   in free l; !fv
 
 let transl_class ~scopes ids cl_id pub_meths cl vflag =

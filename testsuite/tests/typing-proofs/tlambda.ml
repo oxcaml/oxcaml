@@ -101,9 +101,54 @@ end
 [%%expect{|
 (let
   (F =
-     (assume_safe_
+     (sealed F
+       (assume_safe_
+         (sealed F
+           (function {nlocal = 0} X is_a_functor never_inline never_loop
+             (let (X =a X) (makeblock 0)))))))
+  (makeblock 0 F))
+|}]
+;;
+
+(* Modules that aren't explicitly sealed are treated as usual: *)
+module M = struct let i = 42 end
+[%%expect{|
+(apply (field_imm 1 (global Toploop!)) "M/356"
+  (let (i =[value<int>] 42) (makeblock 0 i)))
+module M : sig val i : int end
+|}]
+;;
+
+(* Modules that are explicitly sealed are wrapped in [Lsealed]: *)
+module M : sig val i : int end = struct let i = 42 end
+[%%expect{|
+(apply (field_imm 1 (global Toploop!)) "M/359"
+  (sealed sig val i : int end (let (i =[value<int>] 42) (makeblock 0 i))))
+module M : sig val i : int end
+|}]
+;;
+
+(* Inline attributes pass through [Lsealed]: *)
+module _ = struct
+  module type F = functor (X : sig end) -> sig end
+  module F : F = functor (X : sig end) -> struct end
+  [@@inline never]
+end
+[%%expect{|
+(let
+  (F =
+     (sealed F
        (function {nlocal = 0} X is_a_functor never_inline never_loop
          (let (X =a X) (makeblock 0)))))
   (makeblock 0 F))
 |}]
 ;;
+
+(* Unpacked modules are sealed: *)
+module _ = struct
+  module type M = sig end
+  module M = (val (module struct end : M))
+end
+[%%expect{|
+(let (M = (sealed M (sealed M (makeblock 0)))) (makeblock 0 M))
+|}]

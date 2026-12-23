@@ -1513,9 +1513,12 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
            cd.ext_id,  Lambda.debug_uid_none,
            transl_extension_constructor ~scopes e.exp_env None cd,
            transl_exp ~scopes layout body)
-  | Texp_pack modl ->
+  | Texp_pack ({ mod_env; mod_type; _ } as modl) ->
       let mod_scopes = enter_anonymous_module ~scopes in
-      !transl_module ~scopes:mod_scopes Tcoerce_none None modl
+      let body = !transl_module ~scopes:mod_scopes Tcoerce_none None modl in
+      if Language_extension.(is_enabled Proofs)
+      then Lsealed (Env.summary mod_env, mod_type, body)
+      else body
   | Texp_assert ({exp_desc=Texp_construct(_, {cstr_name="false"}, _, _, _)},
                  loc) ->
       assert_failed loc ~scopes e

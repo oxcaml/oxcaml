@@ -846,11 +846,21 @@ and transl_module ~scopes cc rootpath mexp =
   | Tmod_apply_unit (funct, yielding) ->
       transl_apply ~scopes ~loc ~cc mexp.mod_env funct ~yielding
         ~staticity:Dynamic lambda_unit
+  | Tmod_constraint (arg, mty, Tmodtype_explicit _, ccarg)
+    when Language_extension.is_enabled Proofs ->
+      let body = transl_module ~scopes ccarg rootpath arg in
+      Lsealed (Env.summary arg.mod_env, mty, body)
+      |> apply_coercion loc Strict cc
   | Tmod_constraint(arg, _, _, ccarg) ->
       transl_module ~scopes (compose_coercions cc ccarg) rootpath arg
-  | Tmod_unpack(arg, _) ->
-      apply_coercion loc Strict cc
-        (Translcore.transl_exp ~scopes Lambda.layout_module arg)
+  | Tmod_unpack(arg, mty) ->
+      let body = Translcore.transl_exp ~scopes Lambda.layout_module arg in
+      begin
+        if Language_extension.(is_enabled Proofs)
+        then Lsealed (Env.summary mexp.mod_env, mty, body)
+        else body
+      end
+      |> apply_coercion loc Strict cc
 
 and transl_apply ~scopes ~loc ~cc mod_env funct ~yielding ~staticity
     translated_arg  =
