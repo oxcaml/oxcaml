@@ -13,6 +13,8 @@ from typing import (Dict, Iterable, Iterator, List, NamedTuple, Optional,
 
 TOKEN = r"[a-z0-9][a-z0-9.-]*"
 LEVELS = ("ai-reviewed", "human-reviewed")
+UNIVERSES = ("included", "excluded")
+REGISTRATION_KEYS = ("flag", "level", "universe")
 RESERVED_FLAGS = ("all", "universe", "optimizations")
 FIELDS = ("OxCaml-Written-By", "OxCaml-Review-Status")
 MODELS_PATH = "scrutiny/models"
@@ -66,6 +68,7 @@ class Registration(NamedTuple):
     path: str
     flag: str
     level: str
+    universe: str
 
 
 class ReviewedFile(NamedTuple):
@@ -105,7 +108,7 @@ def parse_registration(path: str, text: str) -> Registration:
     values = {}
     for line, words in entries(text):
         key = words[0]
-        if key not in ("flag", "level"):
+        if key not in REGISTRATION_KEYS:
             raise error(path, line, "unknown key " + key)
         if key in values:
             raise error(path, line, "duplicate key " + key)
@@ -114,13 +117,16 @@ def parse_registration(path: str, text: str) -> Registration:
         value = words[1]
         if key == "level" and value not in LEVELS:
             raise error(path, line, "unknown review level " + value)
+        if key == "universe" and value not in UNIVERSES:
+            raise error(path, line, "unknown universe value " + value)
         if key == "flag" and value in RESERVED_FLAGS:
             raise error(path, line, "reserved flag name " + value)
         values[key] = value
-    for key in ("flag", "level"):
+    for key in REGISTRATION_KEYS:
         if key not in values:
             raise error(path, 1, "missing " + key)
-    return Registration(path, values["flag"], values["level"])
+    return Registration(path, values["flag"], values["level"],
+                        values["universe"])
 
 
 def searched_directories(text: str) -> List[PurePosixPath]:
@@ -361,14 +367,15 @@ def render_status(registrations: Iterable[Registration],
         lines.append("No experimental features are registered.")
     else:
         lines.extend([
-            "| Feature | Directory | Level | File | Written by | Reviewed by |",
-            "|---|---|---|---|---|---|",
+            "| Feature | Directory | Level | Universes | File | Written by "
+            "| Reviewed by |",
+            "|---|---|---|---|---|---|---|",
         ])
         for registration in ordered:
             directory = str(PurePosixPath(registration.path).parent)
             for source in sorted(files[directory], key=lambda item: item.path):
                 cells = [registration.flag, directory, registration.level,
-                         source.path]
+                         registration.universe, source.path]
                 cells.extend(
                     ", ".join(sorted(source.fields[key].values))
                     for key in FIELDS)
