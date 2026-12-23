@@ -106,8 +106,9 @@ inductive Rep where
   other. A parameter that is a value can select the type of a field
   (`structure Entry (b : Bool) where item : Pick b`). If the type has such
   a parameter, `fields` are the representations of the fields of its
-  constructors for the parameters of this application. For a type with
-  indices, `args` has every argument that is not a proof, as a `term`. -/
+  constructors for the parameters of this application, one for each field
+  (see `fieldReps`). For a type with indices, `args` has every argument
+  that is not a proof, as a `term`. -/
   | data (type : Name) (args fields : Array Rep)
   /-- A type whose representation is not known where it is written: an
   application of a type variable, of a function that computes a type and
@@ -164,7 +165,9 @@ partial def Rep.compare : Rep → Rep → Verdict
   | .fn d c, .fn d' c' => (d.compare d').and (c.compare c')
   | .data n as fs, .data m bs gs =>
     if n != m || as.size != bs.size then .differ
-    -- Two lists of fields of different lengths end at different types.
+    -- The two lists can have different lengths where only one of the two
+    -- types has an argument that is a value, or is under a type that is
+    -- being examined (see `fieldReps`).
     else if fs.size != gs.size then .unknown
     else (compareArgs as bs).and (compareArgs fs gs)
   | .unknown f as, .unknown g bs =>
@@ -479,9 +482,13 @@ where
     | .forallE _ _ b _, position + 1 => binderType b position
     | _, _ => type
   /-- The representations of the fields of the constructors of an inductive
-  type that are values, for given parameters. Under a type that is being
-  examined, the same type with the same parameters has no fields of its
-  own, and with other parameters it cannot be compared. -/
+  type, for given parameters, with one entry for each field. A field that
+  is a proof, a type or a function to types for these parameters is erased.
+  It keeps its entry: Lean lays out a constructor once for all parameters,
+  so each field of two applications of the type is read at the same place.
+  Under a type that is being examined, the same type with the same
+  parameters has no fields of its own, and with other parameters its
+  application is compared as a term. -/
   fieldReps (ind : InductiveVal) (us : List Level) (params : Array Expr) :
       MetaM (Array Rep) := do
     let applied := mkAppN (.const ind.name us) params
@@ -494,11 +501,10 @@ where
       let type ← instantiateForall (ctor.instantiateTypeLevelParams us) params
       reps := reps ++ (← forallBoundedTelescope type (some ctor.numFields)
         fun xs _ => do
-          let fields ← xs.filterMapM fun x => do
+          let fields ← xs.mapM fun x => do
             if ← isValueArg x then
-              let type ← inferType x
-              return some (← repOf cache type (applied :: visiting) depth)
-            else return none
+              repOf cache (← inferType x) (applied :: visiting) depth
+            else return .erased
           -- A field on which the type of a later field depends is named
           -- after its position.
           return fields.map fun field => Id.run do

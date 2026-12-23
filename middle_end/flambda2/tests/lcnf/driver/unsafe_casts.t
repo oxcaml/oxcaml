@@ -11,6 +11,9 @@ changes the type of a value without a check:
 Lean itself rejects a cast between two unboxed scalars, so the
 floating-point number is in an option. A parameter of a structure that is a
 value can select the type of a field, so Entry true and Entry false differ.
+It can also select whether a field is a type, which Lean erases. An erased
+field keeps its place in the constructor, so Halves true and Halves false
+differ, and so do the two results of the family Moved in a dependent pair.
 A reference and a promise contain a pointer of an opaque type, and are
 compared by the type of their contents.
 
@@ -19,10 +22,11 @@ type variable or is computed from a value, so that their representations
 cannot be compared. An index of an inductive type that is a value is
 compared as a whole, so two different indices cannot be compared either.
 Neither can two applications of a type that is a field of an opaque record,
-to different arguments. A cast by a proof between two types that cannot be
-compared is rejected if the proof depends on sorry, on an axiom other than
-the three standard ones or on an unsafe declaration. A proof that is a
-hypothesis is trusted. Lean generates a cast of that kind in the
+to different arguments. A field that is erased cannot be compared with a
+field whose type is not known. A cast by a proof between two types that
+cannot be compared is rejected if the proof depends on sorry, on an axiom
+other than the three standard ones or on an unsafe declaration. A proof that
+is a hypothesis is trusted. Lean generates a cast of that kind in the
 implementation of casesOn for a type with computed fields, which is
 accepted. A declaration that the program writes in the same form is
 rejected.
@@ -77,6 +81,14 @@ The program then prints what the program that Lean builds prints.
   > @[implemented_by linkedImpl] opaque linked : Store
   > opaque packed : (T : Type) × T := ⟨Shape, .square⟩
   > abbrev SameLists : Prop := HList [Shape] = HList [Paint]
+  > def Slot (full : Bool) : Type 1 := if full then ULift.{1} Nat else Type
+  > structure Halves (left : Bool) where
+  >   first : Slot left
+  >   second : Slot (!left)
+  > structure Moved (first : Bool) (_ : Unit) where
+  >   kind : if first then Type else ULift.{1} Nat
+  >   size : if first then ULift.{1} Nat else ULift.{1} UInt8
+  >   mark : if first then ULift.{1} UInt8 else Type
   > END
   $ cat casttypes - > castprelude <<'END'
   > axiom sameLists : HList [Shape] = HList [Paint]
@@ -144,7 +156,15 @@ The program then prints what the program that Lean builds prints.
   > def g (s : Shape) : Paint := transport paintIsShape.symm s
   > def g (s : Shape) : Paint := coerceTo sorry s
   > def g (s : Shape) : Paint := recast sorry s
+  > unsafe def g (x : Halves true) : Halves false := unsafeCast x
+  > unsafe def g (x : Sigma (Moved true)) : Sigma (Moved false) := unsafeCast x
   > END
+  exit 2
+  1
+  does not represent these two types
+  exit 2
+  1
+  does not represent these two types
   exit 2
   1
   does not represent these two types
@@ -233,7 +253,11 @@ The program then prints what the program that Lean builds prints.
   > have h : SameLists := sorry; h ▸ x
   > def g (x : HList [Shape]) : HList [Paint] := (fun h => cast h x) sameLists
   > unsafe def g (x : HList [Shape]) : HList [Paint] := cast forged x
+  > unsafe def g (x : Halves b) : Halves true := unsafeCast x
   > END
+  exit 2
+  1
+  OxCaml cannot check that it represents these two types
   exit 2
   1
   OxCaml cannot check that it represents these two types
@@ -495,6 +519,16 @@ The program then prints what the program that Lean builds prints.
   >   unsafeCast (mapInPlaceAux f 0 (unsafeCast xs))
   > @[implemented_by mapInPlaceImpl]
   > def mapInPlace {α β : Type} (f : α → β) (xs : Array α) : Array β := xs.map f
+  > /- Two applications of a type whose erased fields are at the same places,
+  > and whose other fields have the same representation. -/
+  > structure Tagged (wide : Bool) where
+  >   Kind : if wide then Type else Type → Type
+  >   size : if wide then Nat else Fin 5
+  >   count : Nat
+  > unsafe def Tagged.widenImpl (x : Tagged false) : Tagged true := unsafeCast x
+  > @[implemented_by Tagged.widenImpl]
+  > def Tagged.widen (x : Tagged false) : Tagged true :=
+  >   ⟨Nat, (x.size : Fin 5).val, x.count⟩
   > def main (args : List String) : IO Unit := do
   >   let xs := shapes (args.length + 3)
   >   IO.println ((State.ofShapes xs).shapes.map (·.name))
@@ -519,6 +553,9 @@ The program then prints what the program that Lean builds prints.
   >   IO.println (HList.counted rfl (HList.cons 5 .nil)).1.first
   >   IO.println ltTable.fst
   >   IO.println ((forget #[⟨4, 3⟩, ⟨8, 2⟩]).map fun x => (x.fst, x.snd))
+  >   let tagged : Tagged false := ⟨List, (3 : Fin 5), args.length + 7⟩
+  >   let size : Nat := tagged.widen.size
+  >   IO.println (size, tagged.widen.count)
   > END
   $ ocamlopt_lean -O3 -I _lean -c Castsafe.lean > castsafe.log 2>&1
   $ ocamlopt_lean -O3 -I _lean Castsafe.cmx -o castsafe.exe
@@ -542,6 +579,7 @@ The program then prints what the program that Lean builds prints.
   5
   10
   #[(4, 3), (8, 2)]
+  (3, 7)
 
 The function noConfusion that Lean generates for a type rewrites along a
 proof that names the type. The type gives no proof, although its
