@@ -749,6 +749,7 @@ let ocaml_ignored_flags =
     "-no-llvm-backend";
     "-fdo-counters";
     "-fdo-metadata";
+    "-dfdo";
     "-fdo-metadata-names";
     "-ddwarf-types";
     "-ocamlcfg";
@@ -923,6 +924,7 @@ let ocaml_ignored_flags =
 let ocaml_ignored_parametrized_flags =
   [ "-experimental-universe";
     "-cc";
+    "-fdo-profile";
     "-cclib";
     "-ccopt";
     "-color";

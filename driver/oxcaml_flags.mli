@@ -175,8 +175,16 @@ val llvm_flags : string ref
 val fdo_counters : bool ref
 val fdo_metadata : bool ref
 
+val fdo_profile_path : string option ref
+
+(** Returns the FDO profile from [-fdo-profile], loading it on the first call.
+    Raises {!Fdo_profile.Error} if the file cannot be read or is malformed. *)
+val fdo_profile : unit -> Fdo_profile.t option
+
 (** Return [true] if [-fdo-counters] or a flag that implies it is enabled. *)
 val fdo_counters_enabled : unit -> bool
+
+val dump_fdo : bool ref
 
 val fdo_metadata_names : bool ref
 
