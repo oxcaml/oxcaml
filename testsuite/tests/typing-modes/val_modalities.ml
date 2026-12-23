@@ -706,6 +706,9 @@ Line 1, characters 26-57:
 Error: Type "(module S')" is not a subtype of "(module S)"
        Modules do not match: S' is not included in S
        Modalities on foo do not match:
+         val foo : 'a -> 'a @@ aliased
+       is not included in
+         val foo : 'a -> 'a @@ global many
        The second is global and the first is not.
 |}]
 
@@ -734,6 +737,9 @@ Line 9, characters 21-42:
 Error: In this "with" constraint, the new definition of "M"
        does not match its original definition in the constrained signature:
        Modalities on foo do not match:
+         val foo : 'a -> 'a
+       is not included in
+         val foo : 'a -> 'a @@ global many
        The second is global and the first is not.
 |}]
 
@@ -753,6 +759,9 @@ Line 3, characters 21-41:
 Error: In this "with" constraint, the new definition of "M"
        does not match its original definition in the constrained signature:
        Modalities on foo do not match:
+         val foo : 'a -> 'a
+       is not included in
+         val foo : 'a -> 'a @@ global many
        The second is global and the first is not.
 |}]
 
@@ -769,6 +778,9 @@ Line 2, characters 18-66:
 Error: In this strengthened module type, the type of "M"
        does not match the underlying type
        Modalities on foo do not match:
+         val foo : 'a -> 'a
+       is not included in
+         val foo : 'a -> 'a @@ global many
        The second is global and the first is not.
 |}]
 
@@ -792,6 +804,9 @@ Error: Signature mismatch:
          module type S = sig val foo : 'a end
        At position "module type S = <here>"
        Modalities on foo do not match:
+         val foo : 'a @@ global many
+       is not included in
+         val foo : 'a
        The second is empty and the first is aliased.
 |}]
 
@@ -821,6 +836,9 @@ Error: Signature mismatch:
          module type N = sig module M : sig val foo : 'a -> 'a end end
        At position "module type N = sig module M : <here> end"
        Modalities on foo do not match:
+         val foo : 'a -> 'a @@ global many
+       is not included in
+         val foo : 'a -> 'a
        The second is empty and the first is aliased.
 |}]
 

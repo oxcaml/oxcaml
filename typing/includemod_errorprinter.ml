@@ -901,17 +901,20 @@ let subcase_list l ppf = match l with
 (* Printers for leaves *)
 let core env id x =
   match x with
-  | Err.Value_descriptions {symptom = Modality e} ->
-      Fmt.dprintf "@[<hv>%s:@;%a@]"
-        ("Modalities on " ^ (Ident.name id) ^ " do not match")
-        (Includecore.report_modality_sub_error "the first" "the second") e
   | Err.Value_descriptions diff ->
       let is_modal = Is_modal.value_mismatch diff.symptom in
       let mode1, mode2 =
         maybe_print_modes ~in_structure:true ~is_modal diff.modes
       in
+      let title =
+        match diff.symptom with
+        | Modality _ -> "Modalities on " ^ Ident.name id ^ " do not match"
+        | Primitive_mismatch _ | Not_a_primitive | Type _ | Zero_alloc _
+        | Mode _ ->
+            "Values do not match"
+      in
       Fmt.dprintf "@[<v>@[<hv>%s:@;<1 2>%a%t@ %s@;<1 2>%a%t@]%a%a@]"
-        "Values do not match"
+        title
         !Oprint.out_sig_item
         (Out_type.tree_of_value_description id diff.got)
         mode1
