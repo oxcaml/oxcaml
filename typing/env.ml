@@ -1197,12 +1197,40 @@ let get_current_unit_name = Current_unit.Name.get
 let in_current_unit_and_stage ~name ~stage =
   Current_unit.Name.is name && stage = 0
 
+(* The names of the argument-free global idents that have ever been bound in
+   the [modules] table of an environment to something other than
+   [Mod_persistent { bound_to = None }]. It is never cleared, so it
+   overapproximates the set of such idents bound in any live environment. *)
+let globals_with_module_entries : unit Misc.Stdlib.String.Tbl.t =
+  Misc.Stdlib.String.Tbl.create 16
+
+let add_module_entry id entry tbl =
+  begin match entry with
+  | Mod_persistent { bound_to = None } -> ()
+  | Mod_local _ | Mod_unbound _ | Mod_persistent { bound_to = Some _ } ->
+      if Ident.is_global id && not (Ident.is_instance id) then
+        Misc.Stdlib.String.Tbl.replace globals_with_module_entries
+          (Ident.name id) ()
+  end;
+  IdTbl.add id entry tbl
+
 let find_same_module id tbl =
-  match IdTbl.find_same_without_locks id tbl with
-  | x -> x
-  | exception Not_found
-    when Ident.is_global id && not (Current_unit.Name.is_ident id) ->
-      Mod_persistent { bound_to = None }
+  if Ident.is_global id && not (Ident.is_instance id)
+     && not (Misc.Stdlib.String.Tbl.mem globals_with_module_entries
+               (Ident.name id))
+     && not (Current_unit.Name.is_ident id)
+  then
+    (* Every entry for [id] in [tbl] (if any) is
+       [Mod_persistent { bound_to = None }], as is the result for an unbound
+       global, so there is no need to look [id] up in [tbl]. (The modules
+       table has no [Map] layers.) *)
+    Mod_persistent { bound_to = None }
+  else
+    match IdTbl.find_same_without_locks id tbl with
+    | x -> x
+    | exception Not_found
+      when Ident.is_global id && not (Current_unit.Name.is_ident id) ->
+        Mod_persistent { bound_to = None }
 
 let find_name_module ~mark ~stage name tbl =
   match IdTbl.find_name_and_locks wrap_module ~mark name tbl with
@@ -3058,7 +3086,7 @@ and store_module ?(update_summary=true) ~full_env ~ment ~check
       ment, mode, alias_locks)
   in
   { env with
-    modules = IdTbl.add id (Mod_local (mda, alias_locks)) env.modules;
+    modules = add_module_entry id (Mod_local (mda, alias_locks)) env.modules;
     summary }
 
 and store_modtype ?(update_summary=true) id info shape env =
@@ -3535,7 +3563,7 @@ let enter_unbound_value name reason env =
 let enter_unbound_module name reason env =
   let id = Ident.create_local name in
   { env with
-    modules = IdTbl.add id (Mod_unbound reason) env.modules;
+    modules = add_module_entry id (Mod_unbound reason) env.modules;
     summary = Env_module_unbound(env.summary, name, reason) }
 
 (* Read a signature from a file *)
@@ -4681,7 +4709,8 @@ let bind_unit name intf env =
   let id = Ident.create_scoped ~scope:Ident.lowest_scope name in
   { env with
     modules =
-      IdTbl.add id (Mod_persistent { bound_to = Some intf }) env.modules;
+      add_module_entry id (Mod_persistent { bound_to = Some intf })
+        env.modules;
     summary = Env_bind (env.summary, name, intf) }
 
 let open_global ~loc intf env =
