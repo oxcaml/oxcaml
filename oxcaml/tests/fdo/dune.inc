@@ -1,8 +1,8 @@
 (executables
  (names fdo_counters cmm_switch_counters selection_counters
-  simplify_terminator_counters)
+  simplify_terminator_counters ssa_counters)
  (modules test_ir fdo_counters cmm_switch_counters selection_counters
-  simplify_terminator_counters)
+  simplify_terminator_counters ssa_counters)
  (libraries ocamloptcomp))
 
 (rule
@@ -57,6 +57,17 @@
  (action
   (diff simplify_terminator_counters.output
    simplify_terminator_counters.output.corrected)))
+
+(rule
+ (enabled_if (= %{context_name} "main"))
+ (action
+  (with-stdout-to ssa_counters.output.corrected (run ./ssa_counters.exe))))
+
+(rule
+ (alias runtest)
+ (enabled_if (= %{context_name} "main"))
+ (deps ssa_counters.output ssa_counters.output.corrected)
+ (action (diff ssa_counters.output ssa_counters.output.corrected)))
 
 (rule
  (enabled_if (= %{context_name} "main"))
@@ -291,6 +302,55 @@
      (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_o3_merge_blocks_cmm.simplify.cmx.dump
       backend_o3_merge_blocks_ir.simplify.cmx.dump)
+     (run mkdir -p backend_ssa_cmm)
+     (with-stderr-to
+      backend_ssa_cmm.constructs.cmx.dump
+      (run %{bin:ocamlopt.opt} -c -use-ssa -ssa-validate -fdo-counters -dcmm
+       -color never -o backend_ssa_cmm/constructs.cmx %{dep:constructs.ml}))
+     (run mkdir -p backend_ssa_ir)
+     (with-stderr-to
+      backend_ssa_ir.constructs.cmx.dump
+      (run %{bin:ocamlopt.opt} -c -use-ssa -ssa-validate -fdo-counters -dcfg
+       -color never -o backend_ssa_ir/constructs.cmx %{dep:constructs.ml}))
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      backend_ssa_cmm.constructs.cmx.dump backend_ssa_ir.constructs.cmx.dump)
+     (run mkdir -p backend_ssa_cmm)
+     (with-stderr-to
+      backend_ssa_cmm.simplify.cmx.dump
+      (run %{bin:ocamlopt.opt} -c -use-ssa -ssa-validate -fdo-counters -dcmm
+       -color never -o backend_ssa_cmm/simplify.cmx %{dep:simplify.ml}))
+     (run mkdir -p backend_ssa_ir)
+     (with-stderr-to
+      backend_ssa_ir.simplify.cmx.dump
+      (run %{bin:ocamlopt.opt} -c -use-ssa -ssa-validate -fdo-counters -dcfg
+       -color never -o backend_ssa_ir/simplify.cmx %{dep:simplify.ml}))
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      backend_ssa_cmm.simplify.cmx.dump backend_ssa_ir.simplify.cmx.dump)
+     (run mkdir -p backend_o3_ssa_cmm)
+     (with-stderr-to
+      backend_o3_ssa_cmm.constructs.cmx.dump
+      (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -ssa-validate -fdo-counters -dcmm
+       -color never -o backend_o3_ssa_cmm/constructs.cmx %{dep:constructs.ml}))
+     (run mkdir -p backend_o3_ssa_ir)
+     (with-stderr-to
+      backend_o3_ssa_ir.constructs.cmx.dump
+      (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -ssa-validate -fdo-counters -dcfg
+       -color never -o backend_o3_ssa_ir/constructs.cmx %{dep:constructs.ml}))
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      backend_o3_ssa_cmm.constructs.cmx.dump
+      backend_o3_ssa_ir.constructs.cmx.dump)
+     (run mkdir -p backend_o3_ssa_cmm)
+     (with-stderr-to
+      backend_o3_ssa_cmm.simplify.cmx.dump
+      (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -ssa-validate -fdo-counters -dcmm
+       -color never -o backend_o3_ssa_cmm/simplify.cmx %{dep:simplify.ml}))
+     (run mkdir -p backend_o3_ssa_ir)
+     (with-stderr-to
+      backend_o3_ssa_ir.simplify.cmx.dump
+      (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -ssa-validate -fdo-counters -dcfg
+       -color never -o backend_o3_ssa_ir/simplify.cmx %{dep:simplify.ml}))
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      backend_o3_ssa_cmm.simplify.cmx.dump backend_o3_ssa_ir.simplify.cmx.dump)
      (run %{exe:tools/fdo_annotations.exe} list
       backend_default_ir.constructs.cmx.dump))))))
 
