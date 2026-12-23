@@ -44,7 +44,8 @@ unbox_box_float:
   ret
 |}]
 
-(* CR box: allocates a fresh [float] instead of returning [x] *)
+(* CR box: allocates a fresh [float] instead of returning [x]. See internal
+   ticket 8555. *)
 let box_unbox_float (x : float) = box (unbox x)
 [%%expect_asm X86_64{|
 box_unbox_float:
@@ -62,7 +63,7 @@ box_unbox_float:
   ret
 |}]
 
-(* CR box: redundant sign extension *)
+(* CR box: redundant sign extension. See internal ticket 8555. *)
 let unbox_box_int8 (x : int8#) = unbox (box x)
 [%%expect_asm X86_64{|
 unbox_box_int8:
@@ -71,7 +72,7 @@ unbox_box_int8:
   ret
 |}]
 
-(* CR box: redundant sign extension and retagging *)
+(* CR box: redundant sign extension and retagging. See internal ticket 8555. *)
 let box_unbox_int8 (x : int8) = box (unbox x)
 [%%expect_asm X86_64{|
 box_unbox_int8:
@@ -81,7 +82,7 @@ box_unbox_int8:
   ret
 |}]
 
-(* CR box: redundant sign extension *)
+(* CR box: redundant sign extension. See internal ticket 8555. *)
 let unbox_box_int16 (x : int16#) = unbox (box x)
 [%%expect_asm X86_64{|
 unbox_box_int16:
@@ -90,7 +91,7 @@ unbox_box_int16:
   ret
 |}]
 
-(* CR box: redundant sign extension and retagging *)
+(* CR box: redundant sign extension and retagging. See internal ticket 8555. *)
 let box_unbox_int16 (x : int16) = box (unbox x)
 [%%expect_asm X86_64{|
 box_unbox_int16:
@@ -100,7 +101,7 @@ box_unbox_int16:
   ret
 |}]
 
-(* CR box: redundant sign extension *)
+(* CR box: redundant sign extension. See internal ticket 8555. *)
 let unbox_box_int32 (x : int32_u) = unbox (box x)
 [%%expect_asm X86_64{|
 unbox_box_int32:
@@ -108,7 +109,7 @@ unbox_box_int32:
   ret
 |}]
 
-(* CR box: redundant sign extension and retagging *)
+(* CR box: redundant sign extension and retagging. See internal ticket 8555. *)
 let box_unbox_int32 (x : int32_u box) = box (unbox x)
 [%%expect_asm X86_64{|
 box_unbox_int32:
@@ -119,7 +120,7 @@ box_unbox_int32:
 |}]
 
 (* CR box: redundant sign extension, which keeps the reinterpret casts to and
-   from the bits from cancelling *)
+   from the bits from cancelling. See internal ticket 8555. *)
 let unbox_box_float32 (x : float32_u) = unbox (box x)
 [%%expect_asm X86_64{|
 unbox_box_float32:
@@ -129,7 +130,7 @@ unbox_box_float32:
   ret
 |}]
 
-(* CR box: redundant sign extension and retagging *)
+(* CR box: redundant sign extension and retagging. See internal ticket 8555. *)
 let box_unbox_float32 (x : float32_u box) = box (unbox x)
 [%%expect_asm X86_64{|
 box_unbox_float32:
@@ -150,7 +151,7 @@ unbox_box_int64:
 
 (* CR box: If we lower to flambda based on the type (and not just the layout),
    we could learn that [int64_u] is immutable and thus this can be simplified.
-   Mutable kinds might also improve this situation. *)
+   Mutable kinds might also improve this situation. See internal ticket 8555. *)
 let box_unbox_int64 (x : int64_u box) = box (unbox x)
 [%%expect_asm X86_64{|
 box_unbox_int64:
@@ -229,7 +230,7 @@ unbox_box_addressable_float:
 
 type ii8 = #{ inherit ii8 : int8# }
 
-(* CR box: redundant sign extension *)
+(* CR box: redundant sign extension. See internal ticket 8555. *)
 let unbox_box_inherit_int8 (x : ii8) = unbox (box x)
 [%%expect_asm X86_64{|
 unbox_box_inherit_int8:
