@@ -903,7 +903,7 @@ val mk : unit -> c = <fun>
                    (apply (field_imm 7 (global CamlinternalOO!)) class
                      shared))
                n =o? (field_mut 0 ids)
-               inh =[value<genarray>]
+               inh =[value<addrarray>]
                  (opaque
                    (apply (field_imm 17 (global CamlinternalOO!)) class 0 0
                      shared c 1))

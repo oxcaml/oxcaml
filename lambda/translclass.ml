@@ -767,10 +767,10 @@ let rec build_class_init ~scopes cla cstr super inh_init cl_init msubst top cl =
                      lfield inh (index nm vals + 1), init))
               cl_init valids in
           (inh_init,
-           Llet (Strict, layout_array Pgenarray, inh, inh_duid,
+           Llet (Strict, layout_array Paddrarray, inh, inh_duid,
                  mkappl(oo_prim "inherits", narrow_args @
                         [path_lam; Lambda.of_bool top],
-                       layout_array Pgenarray),
+                       layout_array Paddrarray),
                  Llet(StrictOpt, layout_t, obj_init, Lambda.debug_uid_none,
                   lfield inh 0, cl_init)))
       | _ ->
