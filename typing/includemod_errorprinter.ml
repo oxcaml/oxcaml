@@ -1124,13 +1124,15 @@ let rec condense_arg ~expansion_token ~functor_params :
       condense_arg ~expansion_token ~functor_params d.symptom
   | Mt_core _ | Functor (Result _ | Staticity) -> false
 
-let rec module_type ?(subject = Fmt.dprintf "this module") ~expansion_token
-    ~eqmode ~env ~before ~ctx (diff : _ mdiff) =
+let rec module_type ?subject ~expansion_token ~eqmode ~env ~before ~ctx
+    (diff : _ mdiff) =
   let subject =
-    match (diff.got : Types.module_type) with
-    | Mty_alias p | Mty_strengthen (_, p, _) ->
+    match subject, (diff.got : Types.module_type) with
+    | Some subject, _ -> subject
+    | None, (Mty_alias p | Mty_strengthen (_, p, _)) ->
         Fmt.dprintf "%a" Printtyp.path p
-    | Mty_ident _ | Mty_signature _ | Mty_functor _ -> subject
+    | None, (Mty_ident _ | Mty_signature _ | Mty_functor _) ->
+        Fmt.dprintf "this module"
   in
   let inner () =
     if eqmode

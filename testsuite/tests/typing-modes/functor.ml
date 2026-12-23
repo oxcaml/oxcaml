@@ -790,7 +790,7 @@ Error: Signature mismatch:
          functor (M : S @ portable) -> T @ portable
        In module "F":
        Modules do not match:
-         M/1.F(M/2) @ nonportable
+         the result of the functor @ nonportable
        is not included in
          T @ portable
        In module "F":
@@ -800,8 +800,6 @@ Error: Signature mismatch:
          val g : unit -> unit (* in a structure at portable *)
        The first is "nonportable"
        but the second is "portable".
-Line 1, characters 10-11:
-  Definition of module "M/1"
 |}]
 
 module F (M : Portable_Portable) = (M : Portable_Nonportable)
@@ -853,7 +851,7 @@ Error: Signature mismatch:
        is not included in
          S -> S @ shareable
        Modules do not match:
-         M(Arg) @ nonportable
+         the result of the functor @ nonportable
        is not included in
          S @ shareable
        Values do not match:
@@ -910,7 +908,7 @@ Error: Signature mismatch:
        is not included in
          S -> T
        Modules do not match:
-         M(Arg) @ immutable
+         the result of the functor @ immutable
        is not included in
          T @ read_write
        Values do not match:
