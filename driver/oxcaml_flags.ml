@@ -228,7 +228,19 @@ let fdo_counters = ref false (* -fdo-counters *)
 
 let fdo_metadata = ref false (* -fdo-metadata *)
 
-let fdo_counters_enabled () = !fdo_counters || !fdo_metadata
+let fdo_profile_path = ref None (* -fdo-profile *)
+
+(* Lazy so [!fdo_profile_path] is read after argument parsing. *)
+let fdo_profile_lazy =
+  lazy
+    (Option.map (fun filename -> Fdo_profile.load ~filename)
+       !fdo_profile_path)
+
+let fdo_profile () = Lazy.force fdo_profile_lazy
+
+let dump_fdo = ref false (* -dfdo *)
+
+let fdo_counters_enabled () = !fdo_counters || !fdo_metadata || !dump_fdo
 
 let fdo_metadata_names = ref false (* -fdo-metadata-names *)
 
