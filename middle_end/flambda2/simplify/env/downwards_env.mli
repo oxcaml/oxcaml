@@ -16,8 +16,7 @@
 
 open! Flambda.Import
 
-type resolver =
-  Compilation_unit.t -> Flambda2_types.Typing_env.Serializable.t option
+type resolver = Compilation_unit.t -> Flambda2_types.Serializable_env.t option
 
 type get_imported_code = unit -> Exported_code.t
 
@@ -47,13 +46,11 @@ val all_code : t -> Code.t Code_id.Map.t
 val machine_width : t -> Target_system.Machine_width.t
 
 val resolver :
-  t -> Compilation_unit.t -> Flambda2_types.Typing_env.Serializable.t option
+  t -> Compilation_unit.t -> Flambda2_types.Serializable_env.t option
 
 val propagating_float_consts : t -> bool
 
 val at_unit_toplevel : t -> bool
-
-val set_at_unit_toplevel_state : t -> bool -> t
 
 val is_defined_at_toplevel : t -> Variable.t -> bool
 
@@ -143,12 +140,6 @@ val find_code_exn : t -> Code_id.t -> Code_or_metadata.t
 (** This function raises if the code ID is unbound. *)
 val find_code_metadata_exn : t -> Code_id.t -> Code_metadata.t
 
-val set_inlined_debuginfo : t -> from:t -> t
-
-(** For simplifying terms whose debuginfo is already in the current inlining
-    context. *)
-val clear_inlined_debuginfo : t -> t
-
 val merge_inlined_debuginfo_and_forward_inlined_attribute :
   t ->
   from_apply_expr:Inlined_debuginfo.t ->
@@ -156,6 +147,17 @@ val merge_inlined_debuginfo_and_forward_inlined_attribute :
   t
 
 val add_inlined_debuginfo : t -> Debuginfo.t -> Debuginfo.t
+
+(** Apply the lazy rewrites caused by inlining and specialization to an FDO
+    counter. *)
+val rewrite_fdo_counter : t -> Fdo_counter.t -> Fdo_counter.t
+
+val rewrite_fdo_annotation : t -> Fdo_annotation.t -> Fdo_annotation.t
+
+(** Record that [code_id], the new code id of a function of the set of closures
+    being simplified, is bound to the original code, so that its counters get
+    the current copy context if it is inlined. *)
+val add_fdo_unspecialized_copy : t -> Code_id.t -> t
 
 val round : t -> int
 
@@ -224,6 +226,7 @@ val enter_closure :
   my_closure:Variable.t ->
   my_alloc_region:Variable.t ->
   loopify_state:Loopify_state.t ->
+  is_cold:bool ->
   t ->
   t
 
@@ -244,12 +247,14 @@ val set_inlining_history_tracker : Inlining_history.Tracker.t -> t -> t
 
 val relative_history : t -> Inlining_history.Relative.t
 
-val with_code_age_relation : Code_age_relation.t -> t -> t
+val with_typing_acc : Flambda2_types.Typing_acc.t -> t -> t
 
 val enter_set_of_handlers :
   t ->
   lifted_free_vars:Lifted_free_var.t list ->
   lifted_params:Bound_parameters.t ->
+  is_cold:bool ->
+  at_unit_toplevel:bool ->
   t
 
 val add_lifted_constant_state :
@@ -285,14 +290,6 @@ val add_lifted_continuation :
   is_exn_handler:bool ->
   t
 
-val inherit_lifted_continuations : from:t -> t -> t
-
-(** Forget all the lifted continuations, whose uses then no longer get the
-    arguments of their lifted params. This is used for the specialized versions
-    of a handler, which are simplified from its generic version, where these
-    arguments have already been added. *)
-val forget_lifted_continuations : t -> t
-
 val has_lifted_params : t -> Continuation.t -> bool
 
 val add_lifted_args_to_apply_cont : t -> Apply_cont.t -> Apply_cont.t
@@ -310,8 +307,22 @@ val map_specialization_cost :
 
 val specialization_cost : t -> Specialization_cost.t
 
-val denv_for_lifted_continuation : denv_for_join:t -> denv:t -> t
-
 val is_cold : t -> bool
 
 val mark_as_cold : t -> t
+
+(** [for_resimplification env] returns a new environment suitable for
+    re-simplifying a term that has already been simplified and partially
+    rebuilt.
+
+    In particular, any pending rewrites (e.g. inlined debuginfo, the inlining
+    and copy contexts of FDO counters, lifted continuation parameters) are
+    removed from [env]. *)
+val for_resimplification : t -> t
+
+(** [for_code_motion ~origin ~destination] returns a new environment suitable
+    for simplifying a term initially found in environment [origin] and moved to
+    environment [destination], where it will be simplified. *)
+val for_code_motion : origin:t -> destination:t -> t
+
+val enter_switch_arm : t -> is_cold:bool -> t

@@ -36,6 +36,7 @@ type compile_time_constant =
   | Standard_library_default
   | Arch_amd64
   | Arch_arm64
+  | Target_is_jsir
 
 type immediate_or_pointer =
   | Immediate
@@ -501,6 +502,10 @@ type primitive =
      offset and behave as if the base were null. *)
   | Pget_ext_ptr of layout * Asttypes.mutable_flag
   | Pset_ext_ptr of layout * modify_mode
+  (* Like [Pset_ext_ptr], but the address must be to pinned memory in the heap
+     (i.e., in a heap extension), so stores of scannable values call
+     [caml_modify]. *)
+  | Pset_pinned_ptr of layout
   | Pbox of layout * locality_mode
   | Punbox of layout
 

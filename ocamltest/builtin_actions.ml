@@ -121,7 +121,8 @@ let hasstr = make
    meaning that tests marked multicore will only run if it both possible and
    permitted to spawn domains. *)
 let multicore_possible_and_allowed =
-  Domain.recommended_domain_count () >= 2 && Config.multidomain
+  (Domain.recommended_domain_count [@alert "-use_multicore"]) () >= 2
+  && Config.multidomain
 
 let multicore = make
   ~name:"multicore"

@@ -13,7 +13,7 @@
 (*                                                                        *)
 (**************************************************************************)
 
-[@@@alert "-do_not_spawn_domains"]
+[@@@alert "-use_multicore"]
 
 module Semaphore = struct
   type t : sync_data
@@ -51,29 +51,23 @@ type t : value mod contended portable =
 
 let current_domain = Domain.self_index
 
-external gc_tweak_get : string -> int @@ portable = "caml_gc_tweak_get"
+external max_domains : unit -> int @@ portable
+  = "caml_multicore_max_domains" [@@noalloc]
 
-(* Sized by [Domain.recommended_domain_count] unless overridden by the gc
-   tweak, which lets tests exercise many domains on hosts with few CPUs;
-   clamped to [Domain.max_domain_count] since [spawn] creates real domains. *)
+external default_domains : unit -> int @@ portable
+  = "caml_multicore_default_domains" [@@noalloc]
+
+let max_domains = max_domains ()
+let default_domains = default_domains ()
+
 let domains =
-  let n =
-    match gc_tweak_get "override_max_domains_test_only_not_for_prod" with
-    | 0 -> Domain.recommended_domain_count ()
-    | n -> Int.min n Domain.max_domain_count
-  in
   Array.init
-    n
+    max_domains
     (fun i ->
       { threads = Bool.to_int (i = 0)
       ; incoming = []
       ; work_available = Semaphore.create ()
       })
-
-let[@inline] max_domains () =
-  (* [domains] should be an [iarray], but we can't use [iarray] yet *)
-  let domains = Obj.magic_uncontended domains in
-  Array.length domains
 
 let get i =
   (* [domains] should be an [iarray], but we can't use [iarray] yet *)
@@ -130,7 +124,7 @@ let rec manager_loop t =
 
 let manager () =
   let i = current_domain () in
-  if i < max_domains () then (
+  if i < max_domains then (
     let t = get i in
     Atomic.Loc.incr [%atomic.loc t.threads];
     manager_loop t)
@@ -160,7 +154,7 @@ let[@inline] create_manager i =
   if n <= i then create_manager_slow_path i
 
 let spawn_on ~domain:i f a =
-  if i < 0 || max_domains () <= i
+  if i < 0 || max_domains <= i
   then invalid_arg "Multicore.spawn_on: invalid domain index";
   create_manager i;
   let open struct
@@ -194,9 +188,9 @@ let spawn f =
   let i =
     (* We first try to deterministically use all the domains. *)
     let n = Atomic.get n_managers in
-    if 0 = n && max_domains () > 1
+    if 0 = n && max_domains > 1
     then 1
-    else if n < max_domains ()
+    else if n < max_domains
     then n
     else (
       (* We then try to pick a lightly loaded domain.
@@ -205,8 +199,8 @@ let spawn f =
          take random samples from the domains and pick the domain that has fewer
          threads running on it. *)
       (* CR-someday vkarvonen: Use better metrics for the load on a domain. *)
-      let x = Random.int (max_domains ()) in
-      let y = Random.int (max_domains ()) in
+      let x = Random.int max_domains in
+      let y = Random.int max_domains in
       if Atomic.Loc.get [%atomic.loc (get x).threads]
          < Atomic.Loc.get [%atomic.loc (get y).threads]
       then x

@@ -647,7 +647,8 @@ let primitive ppf = function
        | Backend_type -> "backend_type"
        | Standard_library_default -> "standard_library_default"
        | Arch_amd64 -> "arch_amd64"
-       | Arch_arm64 -> "arch_arm64" in
+       | Arch_arm64 -> "arch_arm64"
+       | Target_is_jsir -> "target_is_jsir" in
      fprintf ppf "sys.constant_%s" const_name
   | Pisint { variant_only } ->
       fprintf ppf (if variant_only then "isint" else "obj_is_int")
@@ -1020,6 +1021,8 @@ let primitive ppf = function
       fprintf ppf "(set_ext_ptr%s@ %a)"
         (match mode with Modify_heap -> "" | Modify_maybe_stack -> "_local")
         layout l
+  | Pset_pinned_ptr l ->
+      fprintf ppf "(set_pinned_ptr@ %a)" layout l
   | Pbox (l, mode) ->
       fprintf ppf "(box%s@ %a)"
         (locality_kind mode)
@@ -1234,6 +1237,7 @@ let name_of_primitive = function
   | Pset_ptr _ -> "Pset_ptr"
   | Pget_ext_ptr _ -> "Pget_ext_ptr"
   | Pset_ext_ptr _ -> "Pset_ext_ptr"
+  | Pset_pinned_ptr _ -> "Pset_pinned_ptr"
   | Pbox _ -> "Pbox"
   | Punbox _ -> "Punbox"
 

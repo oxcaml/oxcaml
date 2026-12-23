@@ -854,10 +854,14 @@ and function_cases =
 and ident_kind =
   | Id_value
   | Id_prim of
-      Mode.Locality.l option * Jkind.Sort.t option * Mode.Yielding.l
+      prim_instance_modes * Jkind.Sort.t option * Mode.Yielding.l
       (** The [Mode.Yielding.l] is the join of the yielding modes of the
           primitive's parameters, for when the primitive is closed over rather
           than directly applied. *)
+
+and prim_instance_modes =
+  { args : Mode.Locality.l option list;
+    res : Mode.Locality.l option }
 
 and block_access =
   | Baccess_field of
@@ -1083,6 +1087,7 @@ and structure_item_desc =
   | Tstr_include of include_declaration
   | Tstr_attribute of attribute
   | Tstr_jkind of jkind_declaration
+  | Tstr_law of law_declaration
 
 and module_binding =
     {
@@ -1111,6 +1116,10 @@ and module_coercion =
       { input_repr : Types.module_representation
       ; output_repr : Types.module_representation
       ; pos_cc_list : (int * module_coercion) list
+      ; output_names : string list
+      (* The names of the runtime components of the signature coerced to, in
+         the order of [pos_cc_list], or [] when unknown; they name the
+         wrapper functions that the coercions create. *)
       ; id_pos_list : (Ident.t * int * module_coercion) list
       (* [pos] (the [int]s in [pos_cc_list] and [id_pos_list]) is an index into
          the list of fields in the input module *)
@@ -1168,7 +1177,7 @@ and primitive_coercion =
   {
     pc_desc: Primitive.description;
     pc_type: Types.type_expr;
-    pc_poly_mode: Mode.Locality.l option;
+    pc_poly_mode: prim_instance_modes;
     pc_poly_sort: Jkind.Sort.t option;
     pc_yielding: Mode.Yielding.l;
     (** As the [Mode.Yielding.l] in [Id_prim]. *)
@@ -1176,6 +1185,9 @@ and primitive_coercion =
     pc_kindtemplate: kindtemplate_coercion;
     pc_env: Env.t;
     pc_loc : Location.t;
+    pc_name : string;
+    (** The name of the value that the coerced primitive implements, as
+        declared in the signature; it names the wrapper function. *)
   }
 
 and kindtemplate_coercion =
@@ -1220,6 +1232,7 @@ and signature_item_desc =
   | Tsig_class_type of class_type_declaration list
   | Tsig_attribute of attribute
   | Tsig_jkind of jkind_declaration
+  | Tsig_law of law_declaration
 
 and module_declaration =
     {
@@ -1427,6 +1440,7 @@ and label_declaration =
      ld_id: Ident.t;
      ld_name: string loc;
      ld_uid: Uid.t;
+     ld_inherit: inherit_flag;
      ld_mutable: Types.mutability;
      ld_modalities: modalities;
      ld_type: core_type;
@@ -1558,6 +1572,95 @@ and jkind_declaration =
     jkind_loc: Location.t
    }
 
+and law_declaration =
+  { law_id: Ident.t;
+    law_name: string loc;
+    law_law: Types.law_declaration;
+    law_params: law_param list;
+    law_assumptions: spec_expression list;
+    law_conclusion: spec_expression;
+    law_attributes: attribute list;
+    law_loc: Location.t
+   }
+
+and law_param =
+  { lp_id: Ident.t;
+    lp_name: string loc;
+    lp_type: core_type
+   }
+
+(** Spectree expressions are a strict subset of the typedtree expressions,
+    constructed via [Translspec.spectree]. Since not all typedtree expressions
+    are valid spectree expressions, the AST below aims to be as minimal as
+    possible for the supported subset. This ensures that any consumers of
+    spectree do not have to consider expressions that are not constructible.
+    The only exceptions (i.e., expressions that are in principle part of the
+    AST but rejected by [Translspec.spectree]) are:
+
+    - certain primitives rejected by [Translspec.check_primitive] *)
+and spec_expression =
+  { stexp_desc: spec_expression_desc;
+    stexp_loc: Location.t;
+    stexp_extra: (spec_extra * Location.t) list;
+    stexp_type: Types.type_expr;
+    stexp_env: Env.t;
+  }
+
+and spec_expression_desc =
+  | Stexp_var of
+      { id: Ident.t;
+        name_loc: Location.t;
+        sort: Jkind.sort;
+        ident: spec_ident;
+      }
+        (** A parameter of the law, with the location of its name. *)
+  | Stexp_global of
+      { path: Path.unapplied;
+        lid: Longident.t loc;
+        sort: Jkind.sort;
+        ident: spec_ident;
+      }
+  | Stexp_primitive of
+      { path: Path.unapplied;
+        lid: Longident.t loc;
+        prim: Primitive.description;
+        modes: prim_instance_modes;
+        sort: Jkind.sort option;
+        yielding: Mode.Yielding.l;
+        ident: spec_ident;
+      }
+        (** [modes], [sort] and [yielding] as in [Id_prim]. *)
+  | Stexp_constant of Spec.constant
+  | Stexp_apply of
+      { funct: spec_expression;
+        args: (Spec.arg_label * spec_expression * Jkind.sort) list;
+        ret_mode: return_mode;
+        yielding: Mode.Yielding.l;
+      }
+
+(** The fields of [Texp_ident] other than the path, the name and the kind *)
+and spec_ident =
+  { sid_unique_use: unique_use;
+    sid_staticity: Mode.Staticity.r;
+    sid_mode: Mode.With_regionality.l;
+    sid_desc: spec_value_description;
+  }
+
+(** [Types.value_description] without its kind *)
+and spec_value_description =
+  { sval_type: Types.type_expr;
+    sval_modalities: Mode.Modality.t;
+    sval_lpoly: Types.Lpoly.t;
+    sval_loc: Location.t;
+    sval_zero_alloc: Zero_alloc.t;
+    sval_attributes: attributes;
+    sval_uid: Shape.Uid.t;
+  }
+
+and spec_extra =
+  | Stexp_constraint of core_type
+  | Stexp_inspected_type of [ `exp ] type_inspection
+
 type argument_interface = {
   ai_signature: Types.signature;
   ai_coercion_from_primary: module_coercion;
@@ -1602,6 +1705,7 @@ type item_declaration =
   | Class of class_declaration
   | Class_type of class_type_declaration
   | Jkind of jkind_declaration
+  | Law of law_declaration
 (** [item_declaration] groups together items that correspond to the syntactic
     category of "declarations" which include types, values, modules, etc.
     declarations in signatures and their definitions in implementations. *)

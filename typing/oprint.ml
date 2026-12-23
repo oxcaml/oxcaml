@@ -76,6 +76,12 @@ let float_repres f =
         Printf.sprintf "%.18g" f
       in valid_float_lexeme float_val
 
+let print_value_path ppf = function
+  | Oide_ident s -> value_ident ppf s.printed_name
+  | Oide_dot (id, s) ->
+      print_ident ppf id; pp_print_char ppf '.'; value_ident ppf s
+  | Oide_apply _ | Oide_hash _ as id -> print_ident ppf id
+
 let parenthesize_if_neg ppf fmt v isneg =
   if isneg then pp_print_char ppf '(';
   fprintf ppf fmt v;
@@ -561,7 +567,10 @@ and print_typargs ppf =
       pp_close_box ppf ();
       pp_print_space ppf ()
 and print_out_label ppf
-    { olab_name; olab_mut; olab_type; olab_modalities } =
+    { olab_name; olab_inherit; olab_mut; olab_type; olab_modalities } =
+  let inherit_ =
+    match olab_inherit with Not_inherited -> "" | Inherited -> "inherit "
+  in
   (* See the notes [NON-LEGACY MODES] *)
   let mut, atomic =
     match olab_mut with
@@ -573,7 +582,8 @@ and print_out_label ppf
     | Nonatomic -> ()
     | Atomic -> fprintf ppf " [@@atomic]"
   in
-  fprintf ppf "@[<2>%s%a :@ %a%a%a@];"
+  fprintf ppf "@[<2>%s%s%a :@ %a%a%a@];"
+    inherit_
     mut
     print_lident olab_name
     print_out_type olab_type
@@ -581,6 +591,9 @@ and print_out_label ppf
     print_atomic atomic
 
 and print_out_jkind_const ppf ojkind =
+  print_out_jkind_const_gen ~nested:false ppf ojkind
+
+and print_out_jkind_const_gen ~nested ppf ojkind =
   let rec pp_element ~nested ppf (ojkind : Outcometree.out_jkind_const) =
     (* HACK: we strip off the [Ojkind_const_with]s and convert them to a [string
        list list] so we can sort them lexicographically, because otherwise the
@@ -656,7 +669,7 @@ and print_out_jkind_const ppf ojkind =
         ppf
         withs;
   in
-  fprintf ppf "@[<hv 2>%a@]" (pp_element ~nested:false) ojkind
+  fprintf ppf "@[<hv 2>%a@]" (pp_element ~nested) ojkind
 
 and print_out_jkind ppf ojkind =
   let rec pp_element ~nested ppf ojkind =
@@ -667,11 +680,17 @@ and print_out_jkind ppf ojkind =
     | Ojkind_product ts ->
       let pp_sep ppf () = fprintf ppf "@ & " in
       pp_nested_list ~nested ~pp_element ~pp_sep ppf ts
-    | Ojkind_addressable t ->
-      fprintf ppf "%a addressable" (pp_element ~nested:true) t
+    | Ojkind_addressable t -> fprintf ppf "%a addressable" pp_operand t
+    | Ojkind_inherit t -> fprintf ppf "%a inherit" pp_operand t
     | Ojkind_box (t, axes) ->
-      fprintf ppf "%a %s" (pp_element ~nested:true) t
-        (String.concat " " ("box" :: axes))
+      fprintf ppf "%a %s" pp_operand t (String.concat " " ("box" :: axes))
+  (* The operand of a postfix operator is parenthesized when it is a product or
+     has [mod] bounds *)
+  and pp_operand ppf = function
+    | Ojkind_const jkind -> print_out_jkind_const_gen ~nested:true ppf jkind
+    | (Ojkind_var _ | Ojkind_product _ | Ojkind_addressable _ | Ojkind_inherit _
+      | Ojkind_box _) as t ->
+      pp_element ~nested:true ppf t
   in
   pp_element ~nested:false ppf ojkind
 
@@ -984,6 +1003,7 @@ and print_out_sig_item ppf =
   | Osig_ellipsis ->
       fprintf ppf "..."
   | Osig_jkind jkd -> print_out_jkind_decl ppf jkd
+  | Osig_law ld -> print_out_law_decl ppf ld
 
 and print_out_type_decl kwd ppf td =
   let print_constraints ppf =
@@ -1164,6 +1184,43 @@ and print_out_jkind_decl ppf jkd =
     | Some jkind -> fprintf ppf " =@ %a" print_out_jkind jkind
   in
   fprintf ppf "@[kind_ %s%a@]" jkd.ojkind_name print_manifest jkd.ojkind_jkind
+
+and print_out_law_decl ppf ld =
+  let print_param ppf (x, ty) =
+    fprintf ppf "@ (%a : %a)" print_lident x !out_type ty
+  in
+  let print_assumption ppf spec =
+    fprintf ppf "%a implies_@ " print_out_spec spec
+  in
+  fprintf ppf "@[<2>law_? %a%a :@ %a%a@]" print_lident ld.olaw_name
+    (fun ppf -> List.iter (print_param ppf)) ld.olaw_params
+    (fun ppf -> List.iter (print_assumption ppf)) ld.olaw_assumptions
+    print_out_spec ld.olaw_conclusion
+
+and print_out_spec ppf = function
+  | Ospec_apply (Ospec_global (Oide_ident op), [(Nolabel, a); (Nolabel, b)])
+    when Pprintast.is_infix_operator op.printed_name ->
+      fprintf ppf "@[<2>%a %s@ %a@]" print_simple_out_spec a op.printed_name
+        print_simple_out_spec b
+  | Ospec_apply (funct, args) ->
+      let print_arg ppf (lab, arg) =
+        match lab with
+        | Nolabel -> fprintf ppf "@ %a" print_simple_out_spec arg
+        | Labelled s | Position s ->
+            fprintf ppf "@ ~%a:%a" print_lident s print_simple_out_spec arg
+        | Optional s ->
+            fprintf ppf "@ ?%a:%a" print_lident s print_simple_out_spec arg
+      in
+      fprintf ppf "@[<2>%a%a@]" print_simple_out_spec funct
+        (fun ppf -> List.iter (print_arg ppf)) args
+  | Ospec_var _ | Ospec_global _ | Ospec_constant _ as spec ->
+      print_simple_out_spec ppf spec
+
+and print_simple_out_spec ppf = function
+  | Ospec_var x -> value_ident ppf x
+  | Ospec_global id -> print_value_path ppf id
+  | Ospec_constant v -> fprintf ppf "(%a)" print_out_value v
+  | Ospec_apply _ as spec -> fprintf ppf "(%a)" print_out_spec spec
 
 let out_constr = ref print_out_constr
 let out_constr_args = ref print_out_constr_args

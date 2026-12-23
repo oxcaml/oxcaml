@@ -176,7 +176,7 @@ let () =
 
 (* Local closures and closures capturing stack-allocated values. *)
 let[@inline always] with_local (x : int) (f : (int -> int) @ local -> 'a) =
-  let local_ g y = x + y in
+  let (g @ local) y = x + y in
   let r = f g in
   r
 
@@ -184,7 +184,7 @@ let[@inline never] apply_local (f : (int -> int) @ local) x = f x + f (x + 1)
 
 let[@inline always] local_pair a b =
   let p = stack_ (a, b) in
-  let local_ f () =
+  let (f @ local) () =
     let x, y = p in
     x + y
   in

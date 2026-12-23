@@ -110,6 +110,8 @@ and out_jkind =
   (** The [string list] represents the scannable axes on the variable *)
   | Ojkind_product of out_jkind list
   | Ojkind_addressable of out_jkind
+  | Ojkind_inherit of out_jkind
+  (** A component of [Ojkind_product] that is not made addressable *)
   | Ojkind_box of out_jkind * string list
   (** The [string list] represents the non-redundant scannable axes applied
       atop the box *)
@@ -163,6 +165,7 @@ and out_type =
 
 and out_label = {
   olab_name: string;
+  olab_inherit: Asttypes.inherit_flag;
   olab_mut: out_mutability;
   olab_type: out_type;
   olab_modalities: out_modality list;
@@ -218,6 +221,7 @@ and out_sig_item =
   | Osig_type of out_type_decl * out_rec_status
   | Osig_value of out_val_decl
   | Osig_jkind of out_jkind_decl
+  | Osig_law of out_law_decl
   | Osig_ellipsis
 and out_type_decl =
   { otype_name: string;
@@ -250,7 +254,7 @@ and out_val_decl =
     oval_type: out_type;
     oval_poly: bool;
     oval_modalities : out_modality list;
-    (* Modalities on value descriptions are always new, even for [global_] *)
+    (* Modalities on value descriptions are always new, even for [@@ global] *)
     oval_prims: string list;
     oval_attributes: out_attribute list }
 and out_rec_status =
@@ -264,6 +268,16 @@ and out_ext_status =
 and out_jkind_decl =
   { ojkind_name: string;
     ojkind_jkind: out_jkind option }
+and out_law_decl =
+  { olaw_name: string;
+    olaw_params: (string * out_type) list;
+    olaw_assumptions: out_spec list;
+    olaw_conclusion: out_spec }
+and out_spec =
+  | Ospec_var of string
+  | Ospec_global of out_ident
+  | Ospec_constant of out_value
+  | Ospec_apply of out_spec * (arg_label * out_spec) list
 
 
 type out_phrase =

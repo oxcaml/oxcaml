@@ -638,3 +638,22 @@ let unknown_types_from_arity ?alloc_mode ~machine_width arity =
   List.map
     (unknown_with_subkind ?alloc_mode ~machine_width)
     (Flambda_arity.unarize arity)
+
+let rec from_closure_conversion_approx ~machine_width
+    (approx : _ Value_approximation.t) =
+  match approx with
+  | Unknown kind -> unknown kind
+  | Value_const cst -> type_for_const cst
+  | Value_symbol symbol ->
+    TG.alias_type_of Flambda_kind.value (Simple.symbol symbol)
+  | Block_approximation (tag, shape, fields, alloc_mode) ->
+    let fields =
+      List.map
+        (from_closure_conversion_approx ~machine_width)
+        (Array.to_list fields)
+    in
+    immutable_block ~machine_width ~is_unique:false (Tag.Scannable.to_tag tag)
+      ~shape:(Scannable shape) ~fields alloc_mode
+  | Closure_approximation { code_id; function_slot; code = _; symbol } ->
+    static_closure_with_this_code ~this_function_slot:function_slot
+      ~closure_symbol:symbol ~code_id

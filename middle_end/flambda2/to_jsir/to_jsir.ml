@@ -608,7 +608,7 @@ and apply_cont0 ~env ~res apply_cont =
   in
   let get_last ~raise_kind_and_exn_handler : Jsir.last * To_jsir_result.t =
     match Continuation.sort continuation with
-    | (Toplevel_return | Define_root_symbol) as sort -> (
+    | Toplevel_return -> (
       (* There may be several applications of the toplevel return continuation,
          but the module block must be registered only once (the Wasm backend
          exports a global for each registration), so we jump to a single block
@@ -617,12 +617,10 @@ and apply_cont0 ~env ~res apply_cont =
       | [module_symbol] ->
         let addr = To_jsir_env.get_continuation_exn env continuation in
         Jsir.Branch (addr, [module_symbol]), res
-      | [] ->
-        Misc.fatal_errorf "Found %a with no arguments" Continuation.Sort.print
-          sort
-      | _ :: _ ->
-        Misc.fatal_errorf "Found %a with multiple arguments"
-          Continuation.Sort.print sort)
+      | [] | _ :: _ :: _ ->
+        Misc.fatal_errorf
+          "Expected one argument for the toplevel return continuation:@ %a"
+          Apply_cont.print apply_cont)
     | (Return | Normal_or_exn) when is_return_continuation ->
       let arg, res =
         match args with
@@ -646,7 +644,10 @@ and apply_cont0 ~env ~res apply_cont =
         "Apply_cont to %a, which has sort [Return] but is not the return \
          continuation of the function being translated"
         Continuation.print continuation
-    | Normal_or_exn -> (
+    | Normal_or_exn | Define_root_symbol -> (
+      (* The [Define_root_symbol] continuation acts like a normal continuation,
+         since its handler defines the module symbol and then applies the
+         [Toplevel_return] continuation. *)
       match raise_kind_and_exn_handler with
       | None ->
         let addr = To_jsir_env.get_continuation_exn env continuation in
@@ -824,8 +825,7 @@ let unit ~offsets ~all_code ~reachable_names flambda_unit =
     in
     let module_name =
       Flambda_unit.module_symbol flambda_unit
-      |> Symbol.compilation_unit |> Compilation_unit.name
-      |> Compilation_unit.Name.to_string
+      |> Symbol.compilation_unit |> To_jsir_result.compilation_unit_name
     in
     let res =
       To_jsir_result.add_instr_exn res

@@ -844,7 +844,7 @@ let kind_decl_is_alias sdecl =
   | None
   | Some { pjka_desc =
              ( Pjk_operator _ | Pjk_default | Pjk_mod _ | Pjk_with _
-             | Pjk_kind_of _ | Pjk_product _ ); _ }
+             | Pjk_kind_of _ | Pjk_product _ | Pjk_inherit _ ); _ }
     -> None
 
 let params_are_constrained =
@@ -1960,6 +1960,7 @@ end = struct
     classes: names_infos;
     class_types: names_infos;
     jkinds: names_infos;
+    laws: names_infos;
   }
 
   let new_names () = {
@@ -1971,6 +1972,7 @@ end = struct
     classes = Hashtbl.create 16;
     class_types = Hashtbl.create 16;
     jkinds = Hashtbl.create 16;
+    laws = Hashtbl.create 16;
   }
 
   type t = {
@@ -1997,6 +1999,7 @@ end = struct
     | Class -> names.classes
     | Class_type -> names.class_types
     | Jkind -> names.jkinds
+    | Law -> names.laws
 
   let check_unsafe_subst loc env: _ result -> _ = function
     | Ok x -> x
@@ -2064,6 +2067,7 @@ end = struct
     | Sig_class (id, _, _, _) -> Class, id
     | Sig_class_type (id, _, _, _) -> Class_type, id
     | Sig_jkind (id, _, _) -> Jkind, id
+    | Sig_law (id, _, _) -> Law, id
 
   let check_item ?info names loc kind id ids =
     let info =
@@ -2116,6 +2120,7 @@ end = struct
         | Sig_class (id, c, _, _) -> Class, id, c.cty_loc
         | Sig_class_type (id, ct, _, _) -> Class_type, id, ct.clty_loc
         | Sig_jkind (id, jkd, _) -> Jkind, id, jkd.jkind_loc
+        | Sig_law (id, ld, _) -> Law, id, ld.law_loc
       in
       if Ident.Map.mem user_id to_remove.hide then
         None
@@ -3003,6 +3008,8 @@ and nongen_signature_item env f g = function
       |> Option.map (fun vars -> (vars, desc))
   | Sig_module(_id, _, md, _, _, _) ->
       nongen_modtype env f g md.md_type
+  (* CR sspies: Laws are skipped here. Remove weak mode and sort variables
+     from law parameter types. *)
   | _ -> None
 
 let remove_functor_mode_variables ~zap_scope = function
@@ -3046,6 +3053,8 @@ let check_nongen_signature_item ~zap_scope env sig_item =
         )
   | Sig_module (_id, _, md, _, _, _) ->
       check_nongen_modtype ~zap_scope env md.md_loc md.md_type
+  (* CR sspies: Laws are skipped here. Check that law parameter types have no
+     weak mode and sort variables. *)
   | _ -> ()
 
 let check_nongen_signature env sg =
@@ -3963,6 +3972,7 @@ and type_open_decl_aux ?used_slot ?toplevel ~funct_body names env od =
         | Sig_class_type(id, ctd, rs, _) ->
             Sig_class_type(id, ctd, rs, visibility)
         | Sig_jkind(id, jkd, _) -> Sig_jkind(id, jkd, visibility)
+        | Sig_law(id, ld, _) -> Sig_law(id, ld, visibility)
       ) sg
     in
     let open_descr = {
@@ -4535,6 +4545,7 @@ and normalize_signature sg = List.iter normalize_signature_item sg
 and normalize_signature_item = function
     Sig_value(_id, desc, _) -> Ctype.normalize_type desc.val_type
   | Sig_module(_id, _, md, _, _, _) -> normalize_modtype md.md_type
+  (* CR sspies: Laws are skipped here. Normalize law parameter types. *)
   | _ -> ()
 
 (* Extract the module type of a module expression *)
@@ -5474,7 +5485,7 @@ let invalid_part_of_user_kind : Sig_component_kind.t -> string  = function
   | Type -> "kind"
   | Jkind -> "definition"
   | ( Value | Constructor | Label | Unboxed_label | Module | Module_type
-    | Extension_constructor | Class | Class_type ) ->
+    | Extension_constructor | Class | Class_type | Law ) ->
     "type"
 
 let unrepresentable_item_msg env

@@ -589,7 +589,7 @@ let propagate st approx x : Domain.t =
           | Bot -> Bot
           | _ -> Top)
       | Prim (Array_get, _) -> Top
-      | Prim ((Vectlength _ | Not | IsInt | Eq | Neq | Lt | Le | Ult), _) ->
+      | Prim ((Vectlength _ | Not | IsInt _ | Eq | Neq | Lt | Le | Ult), _) ->
           Int Small_normalized
       | Prim (Extern (prim, hint), args) ->
           let is_block indices =
@@ -807,7 +807,7 @@ let box_numbers p st types =
                           | Pv y -> box y
                           | Pc _ -> ())
                         args
-                  | Prim ((Vectlength _ | Array_get | Not | IsInt | Lt | Le | Ult), _)
+                  | Prim ((Vectlength _ | Array_get | Not | IsInt _ | Lt | Le | Ult), _)
                   | Field _ | Closure _ | Constant _ | Special _ -> ())
               | Set_field (_, _, Non_float, y) | Array_set (_, _, y) -> box y
               | Set_field (_, n, Mixed shape, y) ->
@@ -1022,7 +1022,7 @@ let from_flambda_kinds ~deadcode_sentinel (p : program) =
           Var.Hashtbl.find_opt return_types code |> Option.value ~default:Top
       | Field (_, _, Float) -> Number (Float, Unboxed)
       | Field (_, n, Mixed shape) -> kind_type shape.(n)
-      | Prim ((Vectlength _ | Not | IsInt | Eq | Neq | Lt | Le | Ult), _) ->
+      | Prim ((Vectlength _ | Not | IsInt _ | Eq | Neq | Lt | Le | Ult), _) ->
           Int Small_normalized
       | Prim (Extern (prim, hint), args) -> (
           match prim_type ~is_block ~approx:var_type prim hint args with

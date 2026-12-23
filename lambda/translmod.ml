@@ -110,11 +110,25 @@ let block_of_module_representation ~loc = function
 
 (* Compile a coercion *)
 
+(* The modules and primitives that an [include] or an [open] of a structure
+   binds are bound in its own scopes: see [Translcore.record_binding_scopes]. *)
+let record_included_binding_scopes ~scopes (sg : Types.signature) =
+  List.iter
+    (fun (item : Types.signature_item) ->
+      match item with
+      | Sig_value (id, _, _) | Sig_module (id, Mp_present, _, _, _, _) ->
+        record_binding_scopes id ~scopes
+      | Sig_module (_, Mp_absent, _, _, _, _)
+      | Sig_type _ | Sig_typext _ | Sig_modtype _ | Sig_class _
+      | Sig_class_type _ | Sig_jkind _ | Sig_law _ -> ())
+    sg
+
 let rec apply_coercion loc strict restr arg =
   match restr with
     Tcoerce_none ->
       arg
-  | Tcoerce_structure { input_repr; output_repr; pos_cc_list; id_pos_list } ->
+  | Tcoerce_structure
+      { input_repr; output_repr; pos_cc_list; output_names; id_pos_list } ->
       name_lambda strict arg Lambda.layout_module (fun id ->
         let input_repr = transl_module_representation input_repr in
         let output_repr = transl_module_representation output_repr in
@@ -128,10 +142,8 @@ let rec apply_coercion loc strict restr arg =
           else layout_of_module_field input_repr pos
         in
         let lam =
-          Lprim(block_of_module_representation
-                  ~loc:(to_location loc) output_repr,
-                List.map (apply_coercion_field loc get_field) pos_cc_list,
-                loc)
+          coerced_block loc ~strict:Alias ~field_loc:(fun _ -> loc)
+            ~output_names output_repr pos_cc_list get_field
         in
         wrap_id_pos_list loc id_pos_list get_field get_layout lam)
   | Tcoerce_functor(cc_arg, cc_res, yielding, staticity) ->
@@ -145,7 +157,23 @@ let rec apply_coercion loc strict restr arg =
   | Tcoerce_kindtemplate tc ->
       apply_kindtemplate_coercion loc tc arg
   | Tcoerce_primitive { pc_desc; pc_env; pc_type; pc_poly_mode; pc_poly_sort;
-                        pc_yielding; pc_kindtemplate; pc_zero_alloc_check } ->
+                        pc_yielding; pc_kindtemplate; pc_zero_alloc_check;
+                        pc_name } ->
+      (* In the structured name-mangling scheme, the wrapper closure of a
+         primitive declared as a value by the signature is named after that
+         value in its debug scopes; see [coerced_block] for its name in the
+         middle end. *)
+      let loc =
+        match Compilation_unit.name_mangling_scheme_for_current_unit () with
+        | Structured ->
+          Debuginfo.Scoped_location.map_scopes
+            (fun scopes ->
+              Debuginfo.Scoped_location.enter_value_definition ~scopes
+                ~assume_zero_alloc:Zero_alloc_utils.Assume_info.none
+                (Ident.create_local pc_name))
+            loc
+        | Flat -> loc
+      in
       Translprim.transl_primitive loc pc_desc pc_env pc_type
         ~poly_mode:pc_poly_mode
         ~poly_sort:pc_poly_sort
@@ -159,8 +187,80 @@ let rec apply_coercion loc strict restr arg =
         (fun _ -> apply_coercion loc Alias cc lam)
   | Tcoerce_invalid -> Misc.fatal_error "Translmod: invalid coercion"
 
-and apply_coercion_field loc get_field (pos, cc) =
-  apply_coercion loc Alias cc (get_field pos)
+(* Builds the block of a structure coerced by [pos_cc_list]. [output_names]
+   names the fields of the block (see [Tcoerce_structure]) when known. The
+   wrapper function of a primitive coerced to a value, and that of a functor
+   coerced to its signature, are let-bound to a variable named after the
+   value, so that the middle end names the function after it (an
+   [Llet]-bound [Lfunction] takes its binder's name in [Lambda_to_flambda]).
+   A functor's wrapper is also given a scope naming the functor and a
+   [coerce] marker, telling it from the functor's own body, and a coerced
+   submodule's fields are named under the submodule's scope. All of this is
+   only done in the structured name-mangling scheme: in the flat scheme the
+   block is built from the coerced fields as they are. *)
+and coerced_block loc ~strict ~field_loc ~output_names output_repr pos_cc_list
+    get_field =
+  let names =
+    if List.compare_lengths output_names pos_cc_list = 0
+    then List.map Option.some output_names
+    else List.map (fun _ -> None) pos_cc_list
+  in
+  let scoped loc enter =
+    Debuginfo.Scoped_location.map_scopes (fun scopes -> enter scopes) loc
+  in
+  (* A module alias is coerced like the module it stands for, so the wrapper
+     of an aliased functor is named after the alias. *)
+  let rec strip_alias = function
+    | Tcoerce_alias (_, _, cc) -> strip_alias cc
+    | cc -> cc
+  in
+  (* Binds the wrapper function that [apply_coercion] built for a field to
+     [name]; the coercion of an alias wraps that function in the bindings of
+     the alias's path. *)
+  let rec bind_wrapper name lam =
+    match lam with
+    | Lfunction _ ->
+      let id = Ident.create_local name in
+      Llet(Strict, Lambda.layout_function, id, Lambda.debug_uid_none, lam,
+           Lvar id)
+    | Llet(str, kind, id, duid, e, body) ->
+      Llet(str, kind, id, duid, e, bind_wrapper name body)
+    | lam -> lam
+  in
+  let scheme = Compilation_unit.name_mangling_scheme_for_current_unit () in
+  let field (pos, cc) name =
+    let loc = field_loc cc in
+    let name, loc =
+      match scheme, strip_alias cc, name with
+      | Structured, Tcoerce_primitive { pc_name; _ }, _ -> Some pc_name, loc
+      | Structured, Tcoerce_functor _, Some name ->
+        let enter scopes =
+          let scopes =
+            enter_value_definition ~scopes
+              ~assume_zero_alloc:Zero_alloc_utils.Assume_info.none
+              (Ident.create_local name)
+          in
+          Debuginfo.Scoped_location.enter_compiler_generated ~scopes "coerce"
+        in
+        Some name, scoped loc enter
+      | Structured, Tcoerce_structure _, Some name ->
+        let enter scopes =
+          enter_module_definition ~scopes (Ident.create_local name)
+        in
+        None, scoped loc enter
+      | Structured,
+        (Tcoerce_none | Tcoerce_functor _ | Tcoerce_structure _
+        | Tcoerce_alias _ | Tcoerce_kindtemplate _ | Tcoerce_invalid), _
+      | Flat, _, _ ->
+        None, loc
+    in
+    let lam = apply_coercion loc strict cc (get_field pos) in
+    match name with
+    | Some name -> bind_wrapper name lam
+    | None -> lam
+  in
+  Lprim(block_of_module_representation ~loc:(to_location loc) output_repr,
+        List.map2 field pos_cc_list names, loc)
 
 and apply_coercion_result loc strict funct params args yielding staticity cc_res
   =
@@ -278,9 +378,10 @@ let rec compose_coercions c1 c2 =
     (Tcoerce_none, c2) -> c2
   | (c1, Tcoerce_none) -> c1
   | ( Tcoerce_structure { input_repr = _; output_repr = or1;
-                          pos_cc_list = pc1; id_pos_list = ids1 },
+                          pos_cc_list = pc1; output_names; id_pos_list = ids1 },
       Tcoerce_structure { input_repr = ir2; output_repr = _;
-                          pos_cc_list = pc2; id_pos_list = ids2 }
+                          pos_cc_list = pc2; output_names = _;
+                          id_pos_list = ids2 }
     ) ->
       let v2 = Array.of_list pc2 in
       let ids1 =
@@ -308,6 +409,7 @@ let rec compose_coercions c1 c2 =
         { input_repr = ir2
         ; output_repr = or1
         ; pos_cc_list
+        ; output_names
         ; id_pos_list = ids1 @ ids2
         }
   | (Tcoerce_functor(arg1, res1, y1, s1), Tcoerce_functor(arg2, res2, y2, s2))
@@ -441,6 +543,8 @@ let init_shape id modl =
         init_shape_struct env rem
     | Sig_jkind (id, jkdecl, _) :: rem ->
         init_shape_struct (Env.add_jkind ~check:false id jkdecl env) rem
+    | Sig_law _ :: rem ->
+        init_shape_struct env rem
   in
   try
     Ok(undefined_location modl.mod_loc,
@@ -793,7 +897,8 @@ and transl_structure ~scopes loc
                   List.map (fun id -> Lvar id) ids, loc),
               repr
         | Tcoerce_structure
-          { input_repr = _; output_repr; pos_cc_list; id_pos_list; } ->
+          { input_repr = _; output_repr; pos_cc_list; output_names;
+            id_pos_list; } ->
                 (* Do not ignore id_pos_list ! *)
             (*Format.eprintf "%a@.@[" Includemod.print_coercion cc;
             List.iter (fun l -> Format.eprintf "%a@ " Ident.print l)
@@ -817,17 +922,13 @@ and transl_structure ~scopes loc
             in
             let output_repr = transl_module_representation output_repr in
             let lam =
-              Lprim(block_of_module_representation
-                      ~loc:(to_location loc) output_repr,
-                  List.map
-                    (fun (pos, cc) ->
-                      let loc =
-                        match cc with
-                        | Tcoerce_primitive p -> of_location ~scopes p.pc_loc
-                        | _ -> loc
-                      in
-                      apply_coercion loc Strict cc (get_field pos))
-                    pos_cc_list, loc)
+              let field_loc cc =
+                match cc with
+                | Tcoerce_primitive p -> of_location ~scopes p.pc_loc
+                | _ -> loc
+              in
+              coerced_block loc ~strict:Strict ~field_loc ~output_names
+                output_repr pos_cc_list get_field
             and id_pos_list =
               List.filter (fun (id,_,_) -> not (Ident.Set.mem id ids))
                 id_pos_list
@@ -878,6 +979,7 @@ and transl_structure ~scopes loc
           mk_lam_let body, repr
       | Tstr_primitive descr ->
           record_primitive descr.val_val;
+          record_binding_scopes descr.val_id ~scopes;
           transl_structure ~scopes loc fields cc rootpath final_env rem
       | Tstr_type _ ->
           transl_structure ~scopes loc fields cc rootpath final_env rem
@@ -911,6 +1013,7 @@ and transl_structure ~scopes loc
           repr
       | Tstr_module ({mb_presence=Mp_present} as mb) ->
           let id = mb.mb_id in
+          Option.iter (fun id -> record_binding_scopes id ~scopes) id;
           let field =
             Option.map (fun id -> id, Jkind.Sort.(of_const Const.for_module)) id
           in
@@ -944,6 +1047,11 @@ and transl_structure ~scopes loc
       | Tstr_module ({mb_presence=Mp_absent}) ->
           transl_structure ~scopes loc fields cc rootpath final_env rem
       | Tstr_recmodule bindings ->
+          List.iter
+            (fun mb ->
+              Option.iter (fun id -> record_binding_scopes id ~scopes)
+                mb.mb_id)
+            bindings;
           let newfields =
             List.filter_map
               (fun mb -> Option.map
@@ -976,6 +1084,7 @@ and transl_structure ~scopes loc
           in
           Value_rec_compiler.compile_letrec class_bindings body, repr
       | Tstr_include incl ->
+          record_included_binding_scopes ~scopes incl.incl_type;
           let ids_with_sorts =
             List.combine (bound_value_identifiers incl.incl_type)
               (Array.to_list incl.incl_repr)
@@ -1028,6 +1137,7 @@ and transl_structure ~scopes loc
           repr
 
       | Tstr_open od ->
+          record_included_binding_scopes ~scopes od.open_bound_items;
           let pure = pure_module od.open_expr in
           (* this optimization shouldn't be needed because Simplif would
              actually remove the [Llet] when it's not used.
@@ -1074,19 +1184,25 @@ and transl_structure ~scopes loc
       | Tstr_modtype _
       | Tstr_class_type _
       | Tstr_attribute _
-      | Tstr_jkind _->
+      | Tstr_jkind _
+      | Tstr_law _ ->
           transl_structure ~scopes loc fields cc rootpath final_env rem
 
 (* construct functor application in "include functor" case *)
 and transl_include_functor ~generative ~input_repr ~yielding ~staticity
       modl params scopes loc =
   let input_repr = transl_module_representation input_repr in
+  (* The argument block is built like a structure coerced by a signature, so
+     that the wrappers its fields need (of a primitive declared as a value, of
+     a functor coerced to its parameter signature) are named after the field,
+     see [coerced_block]. *)
   let mod_block args =
-    Lprim(block_of_module_representation ~loc:(to_location loc) input_repr,
-          List.map (fun (name, cc) ->
-            apply_coercion loc Strict cc (Lvar name))
-            args,
-          loc)
+    let ids = Array.of_list (List.map fst args) in
+    coerced_block loc ~strict:Strict ~field_loc:(fun _ -> loc)
+      ~output_names:(List.map (fun (id, _) -> Ident.name id) args)
+      input_repr
+      (List.mapi (fun pos (_, cc) -> (pos, cc)) args)
+      (fun pos -> Lvar ids.(pos))
   in
   let inlined_attribute =
     Translattribute.get_inlined_attribute_on_module modl
@@ -1263,6 +1379,7 @@ let module_block_size component_names coercion =
 
 let transl_implementation compilation_unit impl ~loc =
   reset_labels ();
+  clear_binding_scopes ();
   primitive_declarations := [];
   Translprim.clear_used_primitives ();
   let scopes = enter_compilation_unit ~scopes:empty_scopes compilation_unit in
@@ -1423,12 +1540,14 @@ let transl_toplevel_item ~scopes item =
       (* we need to use the unique name for the module because of issues
          with "open" (PR#8133) *)
       set_toplevel_unique_name id;
+      record_binding_scopes id ~scopes;
       let lam = transl_module
                   ~scopes:(enter_module_definition ~scopes id)
                   Tcoerce_none (Some(Lident (Ident.name id))) modl in
       toploop_setvalue id lam
   | Tstr_recmodule bindings ->
       let idents = List.filter_map (fun mb -> mb.mb_id) bindings in
+      List.iter (fun id -> record_binding_scopes id ~scopes) idents;
       compile_recmodule ~scopes
         (fun id modl ->
            match id with
@@ -1448,6 +1567,7 @@ let transl_toplevel_item ~scopes item =
       Value_rec_compiler.compile_letrec class_bindings
         (make_sequence toploop_setvalue_id ids)
   | Tstr_include incl ->
+      record_included_binding_scopes ~scopes incl.incl_type;
       let ids = bound_value_identifiers incl.incl_type in
       let loc = of_location ~scopes incl.incl_loc in
       let modl = incl.incl_mod in
@@ -1478,8 +1598,10 @@ let transl_toplevel_item ~scopes item =
       Llet(Strict, Lambda.layout_module, mid, mid_duid, modl, set_idents 0 ids)
   | Tstr_primitive descr ->
       record_primitive descr.val_val;
+      record_binding_scopes descr.val_id ~scopes;
       lambda_unit
   | Tstr_open od ->
+      record_included_binding_scopes ~scopes od.open_bound_items;
       let pure = pure_module od.open_expr in
       (* this optimization shouldn't be needed because Simplif would
           actually remove the [Llet] when it's not used.
@@ -1511,7 +1633,8 @@ let transl_toplevel_item ~scopes item =
   | Tstr_type _
   | Tstr_class_type _
   | Tstr_attribute _
-  | Tstr_jkind _ ->
+  | Tstr_jkind _
+  | Tstr_law _ ->
       lambda_unit
 
 let transl_toplevel_item_and_close ~scopes itm =

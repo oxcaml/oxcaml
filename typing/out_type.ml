@@ -148,6 +148,7 @@ let human_unique n id = Printf.sprintf "%s/%d" (Ident.name id) n
     | Class
     | Class_type
     | Jkind
+    | Law
 
 
 module Namespace = struct
@@ -158,12 +159,15 @@ module Namespace = struct
     | Module_type -> 2
     | Class -> 3
     | Class_type -> 4
-    | Extension_constructor | Value | Constructor | Label -> 5
+    | Extension_constructor | Constructor | Label ->
+      (* we do not handle those component *)
+      5
     | Unboxed_label -> 6
     | Jkind -> 7
-     (* we do not handle those component *)
+    | Value -> 8
+    | Law -> 9
 
-  let size = 1 + id Jkind
+  let size = 1 + id Law
 
 
   let pp ppf x =
@@ -181,8 +185,9 @@ module Namespace = struct
     | Some Class -> to_lookup Env.find_class_by_name
     | Some Class_type -> to_lookup Env.find_cltype_by_name
     | Some Jkind -> to_lookup Env.find_jkind_by_name
+    | Some Value -> to_lookup Env.find_value_by_name
     | None
-    | Some(Value|Extension_constructor|Constructor|Label|Unboxed_label) ->
+    | Some(Extension_constructor|Constructor|Label|Unboxed_label|Law) ->
          fun _ -> raise Not_found
 
   let location namespace id =
@@ -196,7 +201,8 @@ module Namespace = struct
         | Some Class -> (in_printing_env @@ Env.find_class path).cty_loc
         | Some Class_type -> (in_printing_env @@ Env.find_cltype path).clty_loc
         | Some Jkind -> (in_printing_env @@ Env.find_jkind path).jkind_loc
-        | Some (Extension_constructor|Value|Constructor|Label|Unboxed_label)
+        | Some Value -> (in_printing_env @@ Env.find_value path).val_loc
+        | Some (Extension_constructor|Constructor|Label|Unboxed_label|Law)
         | None ->
             Location.none
       ) with Not_found -> None
@@ -1034,22 +1040,22 @@ let curry_mode_of_occurrence :
     Curry_mode.t =
   fun ?instance ~arg m ->
     match With_locality.zap_to_legacy ~arg m with
-    | Some c -> Const c
+    | Some c -> Curry_mode.const c
     | None ->
       if mode_polymorphism_printing_enabled ()
       then
         let m = Option.value instance ~default:m in
         Variable
           { comonadic = With_locality.Comonadic.disallow_right m.comonadic;
-            areality = (With_locality.Guts.get_ceil m).areality }
-      else Const (With_locality.zap_to_legacy_force ~arg m)
+            areality = Some (With_locality.Guts.get_ceil m).areality }
+      else Curry_mode.const (With_locality.zap_to_legacy_force ~arg m)
 
 (** Whether the return mode [m] of an arrow is the constant curry mode
     implied by [acc_mode]. Mutating: [m] is equated with the constant. *)
 let equate_with_const_curry : With_locality.lr -> Curry_mode.t -> bool =
   fun m acc_mode ->
     match acc_mode with
-    | Const c ->
+    | Const { mode = c; _ } ->
       Result.is_ok (With_locality.equate m (With_locality.of_const c))
     | Variable _ -> false
 
@@ -1082,7 +1088,7 @@ module Variable_names : sig
 
 
   val reserve: type_expr -> unit
-  val reserve_with_base: base:With_locality.Const.t -> type_expr -> unit
+  val reserve_with_base: base:Curry_mode.t -> type_expr -> unit
 
   val remove_names : transient_expr list -> unit
 
@@ -2186,7 +2192,7 @@ end = struct
       if should_walk ~walked_type_aliases ty then begin
         let ~acc_mode, ~acc_mode_rigid =
           if is_type_alias ty then
-            let acc = Curry_mode.Const With_locality.Const.legacy in
+            let acc = Curry_mode.legacy in
             ~acc_mode:acc, ~acc_mode_rigid:acc
           else ~acc_mode, ~acc_mode_rigid
         in
@@ -2232,7 +2238,7 @@ end = struct
         | Tquote ty | Tsplice ty ->
           register (~acc_mode, ~acc_mode_rigid) ty
         | _ ->
-          let acc = Curry_mode.Const With_locality.Const.legacy in
+          let acc = Curry_mode.legacy in
           printer_iter_type_expr
             (register (~acc_mode:acc, ~acc_mode_rigid:acc))
             (Fun.const ()) ty
@@ -2259,13 +2265,12 @@ end = struct
     (* Link each non-curry mode (e.g. argument modes) between the two
        instances. *)
     equate_non_curry_modes ~instances_generic ~instances_rigid ty;
-    let acc = Curry_mode.Const base in
     (* [register_suppressed_curries] walks [ty] as the printer does, threading
        the curry accumulator along with its rigid instance. A generic curry
        mode is hidden when the type with the curry mode replaced by the one
        implied by the accumulator is as general. *)
     register_suppressed_curries ~instances_generic ~instances_rigid
-      (~acc_mode:acc, ~acc_mode_rigid:acc) ty
+      (~acc_mode:base, ~acc_mode_rigid:base) ty
 
   let print_raw_constraints { lo; hi } ppf pair =
     let { lower = edges_lower; upper = edges_upper } = find_edges pair in
@@ -2461,7 +2466,7 @@ end = struct
       suppress_curry_modes ~base ty
     end
 
-  let reserve ty = reserve_with_base ~base:With_locality.Const.legacy ty
+  let reserve ty = reserve_with_base ~base:Curry_mode.legacy ty
 end
 
 module Aliases = struct
@@ -2552,7 +2557,7 @@ let prepare_type_with_base base ty =
   Variable_names.reserve_with_base ~base ty;
   Aliases.mark_loops ty
 
-let prepare_type ty = prepare_type_with_base With_locality.Const.legacy ty
+let prepare_type ty = prepare_type_with_base Curry_mode.legacy ty
 
 
 let reset_except_conflicts () =
@@ -2567,7 +2572,7 @@ let prepare_for_printing_with_base ~base tyl =
   List.iter (prepare_type_with_base base) tyl
 
 let prepare_for_printing tyl =
-  prepare_for_printing_with_base ~base:With_locality.Const.legacy tyl
+  prepare_for_printing_with_base ~base:Curry_mode.legacy tyl
 
 let add_type_to_preparation = prepare_type
 
@@ -2595,11 +2600,7 @@ let rec out_jkind_of_desc env (desc : 'd Jkind.Desc.t) =
      [get_const]: the machinery in [Jkind.Const.to_out_jkind_const] works
      better for atomic layouts. *)
   | Layout (Product lays) ->
-    Ojkind_product
-      (List.map
-         (fun layout ->
-            out_jkind_of_desc env { desc with base = Layout layout })
-         lays)
+    Ojkind_product (List.map (out_jkind_of_ampersand_component env desc) lays)
   | Layout (Addressable lay) when Option.is_none (Jkind.Desc.get_const desc) ->
     if Jkind.Layout.is_surely_addressable_flat lay then
       out_jkind_of_desc env { desc with base = Layout lay }
@@ -2614,6 +2615,15 @@ let rec out_jkind_of_desc env (desc : 'd Jkind.Desc.t) =
   | _ -> match Jkind.Desc.get_const desc with
     | Some c -> out_jkind_of_const_jkind env c
     | None -> assert false (* handled above *)
+
+and out_jkind_of_ampersand_component env (desc : 'd Jkind.Desc.t)
+      (layout : Jkind.Sort.Flat.t Jkind.Layout.t) =
+  let out_jkind_of_desc layout =
+    out_jkind_of_desc env { desc with base = Layout layout }
+  in
+  if Jkind.Layout.is_surely_addressable_flat layout
+  then out_jkind_of_desc (Jkind.Layout.strip_head_addressable_flat layout)
+  else Ojkind_inherit (out_jkind_of_desc layout)
 
 let out_jkind_of_jkind env jkind = out_jkind_of_desc env (Jkind.get jkind)
 
@@ -2688,7 +2698,7 @@ let tree_of_modes : With_locality.lr -> Curry_mode.t -> string list =
     | Variable _ ->
       [ (Fmt.asprintf "%s"
             (Variable_names.name_of_modes modes))]
-    | Const c -> tree_of_modes_const c
+    | Const { mode = c; _ } -> tree_of_modes_const c
 
 (** The modal context on a type when printing it. This is to reproduce the mode
     currying logic in [typetexp.ml], so that parsing and printing roundtrip. *)
@@ -2934,7 +2944,7 @@ let rec tree_of_modal_typexp mode modal ty =
     let tree =
       Otyp_alias
         {non_gen;
-         aliased = pr_typ (Curry_mode.Const With_locality.Const.legacy);
+         aliased = pr_typ Curry_mode.legacy;
          alias}
     in
     not_arrow tree end
@@ -2950,7 +2960,7 @@ and tree_of_acc_typexp mode acc_mode ty =
   tree_of_modal_typexp mode (Other acc_mode) ty
 
 and tree_of_typexp mode mode_with_locality ty =
-  tree_of_acc_typexp mode (Curry_mode.Const mode_with_locality) ty
+  tree_of_acc_typexp mode (Curry_mode.const mode_with_locality) ty
 
 and tree_of_qtv v jkind =
     (* CR layouts: We ignore nullability here to avoid needlessly printing
@@ -3098,11 +3108,11 @@ and tree_of_package mode {pack_path; pack_cstrs} =
             tree_of_typexp mode With_locality.Const.legacy ty))
         pack_cstrs }
 
-let tree_of_typexp ~base mode ty =
+let tree_of_acc_typexp ~base mode ty =
   (* [tree_of_typexp] mutates state, which we need to backtrack. *)
-  wrap_mutation (fun () -> tree_of_typexp mode base ty)
+  wrap_mutation (fun () -> tree_of_acc_typexp mode base ty)
 
-let tree_of_typexp ~base mode ty =
+let tree_of_acc_typexp ~base mode ty =
   (* CR metaprogramming jbachurski: Remove this [Env.enter_future] hack once
      errors track their stage, as we should usually print at stage 0.
      See ticket 6726. *)
@@ -3110,9 +3120,12 @@ let tree_of_typexp ~base mode ty =
   then
     wrap_printing_env_unguarded
       (Env.enter_future !printing_env)
-      (fun () -> tree_of_typexp ~base mode ty)
+      (fun () -> tree_of_acc_typexp ~base mode ty)
   else
-    tree_of_typexp ~base mode ty
+    tree_of_acc_typexp ~base mode ty
+
+let tree_of_typexp ~base mode ty =
+  tree_of_acc_typexp ~base:(Curry_mode.const base) mode ty
 
 let typexp mode ppf ty =
   !Oprint.out_type ppf (tree_of_typexp ~base:With_locality.Const.legacy mode ty)
@@ -3210,6 +3223,7 @@ let tree_of_label l =
   let ld_modalities = tree_of_modalities l.ld_mutable l.ld_modalities in
   {
     olab_name = Ident.name l.ld_id;
+    olab_inherit = l.ld_inherit;
     olab_mut = mut;
     olab_type = tree_of_typexp ~base:With_locality.Const.legacy Type l.ld_type;
     olab_modalities = ld_modalities;
@@ -3661,8 +3675,14 @@ let tree_of_value_description id decl =
     Mode.Modality.Const.apply_const moda Mode.With_regionality.Const.legacy
     |> Mode.Const.value_to_alloc_r2l
   in
+  let base =
+    match decl.val_kind with
+    | Val_prim _ -> Curry_mode.primitive base
+    | Val_reg _ | Val_mut _ | Val_ivar _ | Val_self _ | Val_anc _ ->
+      Curry_mode.const base
+  in
   let () = prepare_for_printing_with_base ~base [decl.val_type] in
-  let ty = tree_of_typexp ~base Type_scheme decl.val_type in
+  let ty = tree_of_acc_typexp ~base Type_scheme decl.val_type in
   (* Important: process the fvs *after* the type; tree_of_type_scheme
      resets the naming context *)
   let oval_poly, qsvs, qtvs =
@@ -3907,6 +3927,47 @@ let tree_of_cltype_declaration id cl rs =
      tree_of_class_type Type_scheme params cl.clty_type,
      tree_of_rec rs)
 
+(* Clauses of laws *)
+let rec tree_of_spec ~bound (e : Spec.expression) : out_spec =
+  match e with
+  | Spec.Sexp_var id -> Ospec_var (Ident.name id)
+  | Spec.Sexp_global (Pdot (Pident id, name))
+  | Spec.Sexp_primitive (Pdot (Pident id, name))
+    when Ident.same id ident_stdlib && String.Set.mem name bound ->
+      (* Shortening [Stdlib.name] would capture the law parameter [name]. *)
+      Ospec_global (Oide_dot (tree_of_path (Some Module) (Pident id), name))
+  | Spec.Sexp_global path | Spec.Sexp_primitive path ->
+      Ospec_global (tree_of_path (Some Value) path)
+  | Spec.Sexp_constant (Spec.Const_int n) -> Ospec_constant (Oval_int n)
+  | Spec.Sexp_apply (funct, args) ->
+      let tree = tree_of_spec ~bound in
+      let arg (lbl, e) = (label_of_spec lbl, tree e) in
+      Ospec_apply (tree funct, List.map arg args)
+
+and label_of_spec : Spec.arg_label -> Outcometree.arg_label = function
+  | Spec.Nolabel -> Nolabel
+  | Spec.Labelled s -> Labelled s
+
+let tree_of_law_declaration id decl =
+  let base = With_locality.Const.legacy in
+  prepare_for_printing (List.map snd decl.law_params);
+  let olaw_params =
+    List.map
+      (fun (x, ty) -> (Ident.name x, tree_of_typexp ~base Type_scheme ty))
+      decl.law_params
+  in
+  let bound =
+    List.fold_left
+      (fun bound (x, _) -> String.Set.add (Ident.name x) bound)
+      String.Set.empty decl.law_params
+  in
+  let tree = tree_of_spec ~bound in
+  Osig_law
+    { olaw_name = Ident.name id;
+      olaw_params;
+      olaw_assumptions = List.map tree decl.law_assumptions;
+      olaw_conclusion = tree decl.law_conclusion }
+
 let tree_of_jkind_declaration id decl =
   let ojkind =
     { ojkind_name = Ident.name id
@@ -3974,6 +4035,7 @@ let dummy =
 let ident_sigitem = function
   | Types.Sig_type(ident,_,_,_) ->  {hide=true;ident}
   | Types.Sig_jkind (ident,_,_)
+  | Types.Sig_law (ident,_,_)
   | Types.Sig_class(ident,_,_,_)
   | Types.Sig_class_type (ident,_,_,_)
   | Types.Sig_module(ident,_, _,_,_,_)
@@ -4205,6 +4267,8 @@ and tree_of_sigitem ?abbrev = function
       tree_of_cltype_declaration id decl rs
   | Sig_jkind(id, decl, _) ->
       tree_of_jkind_declaration id decl
+  | Sig_law(id, decl, _) ->
+      tree_of_law_declaration id decl
 
 and tree_of_modtype_declaration ?abbrev id decl =
   let mty =

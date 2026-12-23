@@ -305,6 +305,16 @@ and jkind_declaration =
     jkind_loc : Location.t
   }
 
+and law_declaration =
+  {
+    law_params : (Ident.t * type_expr) list;
+    law_assumptions : Spec.expression list;
+    law_conclusion : Spec.expression;
+    law_attributes : Parsetree.attributes;
+    law_uid : Shape.Uid.t;
+    law_loc : Location.t
+  }
+
 module TransientTypeOps = struct
   type t = type_expr
   let compare t1 t2 = t1.id - t2.id
@@ -560,7 +570,7 @@ and record_representation =
   | Record_float
   | Record_ufloat
   | Record_mixed of mixed_product_shape
-  | Record_dummy of { represent_as_float_array : bool; flatten_floats : bool }
+  | Record_dummy of { represent_as_float_array : bool }
   | Record_undetermined
   | Record_variable of (Jkind_types.Sort.t * type_expr) array
 
@@ -592,6 +602,7 @@ and constructor_representation =
 and label_declaration =
   {
     ld_id: Ident.t;
+    ld_inherit: inherit_flag;
     ld_mutable: mutability;
     ld_modalities: Mode.Modality.Const.t;
     ld_type: type_expr;
@@ -777,6 +788,7 @@ module type Wrapped = sig
   | Sig_class of Ident.t * class_declaration * rec_status * visibility
   | Sig_class_type of Ident.t * class_type_declaration * rec_status * visibility
   | Sig_jkind of Ident.t * jkind_declaration * visibility
+  | Sig_law of Ident.t * law_declaration * visibility
 
   and module_declaration =
   {
@@ -835,7 +847,8 @@ module Make_wrapped(Wrap : Wrap) = struct
       end
     | Sig_class _ ->
         Fixed Jkind_types.Sort.(of_const Const.for_class)
-    | Sig_type _ | Sig_modtype _ | Sig_class_type _ | Sig_jkind _ ->
+    | Sig_type _ | Sig_modtype _ | Sig_class_type _ | Sig_jkind _
+    | Sig_law _ ->
       Absent_at_runtime
 
   let expect_fixed_representation items =
@@ -911,6 +924,8 @@ module Map_wrapped(From : Wrapped)(To : Wrapped) = struct
         To.Sig_class_type (id,ctd,rs,vis)
     | Sig_jkind (id,jkd,vis) ->
         To.Sig_jkind (id,jkd,vis)
+    | Sig_law (id,ld,vis) ->
+        To.Sig_law (id,ld,vis)
 end
 
 include Make_wrapped(struct type 'a t = 'a end)
@@ -1061,9 +1076,9 @@ let equal_record_representation_up_to_scannable_axes r1 r2 = match r1, r2 with
       true
   | Record_mixed mx1, Record_mixed mx2 ->
       equal_mixed_product_shape_up_to_scannable_axes mx1 mx2
-  | Record_dummy { represent_as_float_array = a1; flatten_floats = b1 },
-    Record_dummy { represent_as_float_array = a2; flatten_floats = b2 } ->
-      Bool.equal a1 a2 && Bool.equal b1 b2
+  | Record_dummy { represent_as_float_array = a1 },
+    Record_dummy { represent_as_float_array = a2 } ->
+      Bool.equal a1 a2
   | Record_undetermined, Record_undetermined -> true
   (* [Record_variable] only appears in the typedtree, never in a decl. *)
   | Record_variable _, _ | _, Record_variable _ ->
@@ -1132,28 +1147,34 @@ let rec mixed_block_element_of_const_sort (sort : Jkind_types.Sort.Const.t) =
   | Univar _ -> Misc.fatal_error "mixed_block_element_of_const_sort: Univar"
   | Genvar _ -> Misc.fatal_error "mixed_block_element_of_const_sort: Genvar"
 
+let field_kind_operator ld : Jkind_types.Kind_operator.t =
+  match ld.ld_inherit with
+  | Not_inherited -> Addressable
+  | Inherited -> Id
+
 let find_unboxed_type decl =
   match decl.type_kind with
-    Type_record
+    Type_record_unboxed_product
+      ([{ld_type = arg; ld_modalities = ms; ld_mutable = mut; _ } as ld],
+       (Record_unboxed_product | Record_unboxed_product_undetermined), _) ->
+    Some (arg, ms, mut, field_kind_operator ld)
+  | Type_record
       ([{ld_type = arg; ld_modalities = ms; ld_mutable = mut; _}],
        Record_unboxed, _)
   | Type_record
       ([{ld_type = arg; ld_modalities = ms; ld_mutable = mut; _ }],
        Record_inlined (_, _, Variant_unboxed), _)
-  | Type_record_unboxed_product
-      ([{ld_type = arg; ld_modalities = ms; ld_mutable = mut; _ }],
-       (Record_unboxed_product | Record_unboxed_product_undetermined), _)
   | Type_variant
       ([{cd_args =
            Cstr_record
              [{ld_type = arg; ld_modalities = ms; ld_mutable = mut; _}];
          _}],
        Variant_unboxed, _) ->
-    Some (arg, ms, mut)
+    Some (arg, ms, mut, Jkind_types.Kind_operator.Id)
   | Type_variant
       ([{cd_args = Cstr_tuple [{ca_type = arg; ca_modalities = ms; _}]; _}],
        Variant_unboxed, _) ->
-    Some (arg, ms, Immutable)
+    Some (arg, ms, Immutable, Jkind_types.Kind_operator.Id)
   | Type_record (_, ( Record_inlined _ | Record_unboxed
                     | Record_boxed | Record_float | Record_ufloat
                     | Record_mixed _ | Record_dummy _ | Record_undetermined
@@ -1174,12 +1195,13 @@ let item_visibility = function
   | Sig_modtype (_, _, vis)
   | Sig_class (_, _, _, vis)
   | Sig_class_type (_, _, _, vis)
-  | Sig_jkind (_, _, vis) -> vis
+  | Sig_jkind (_, _, vis)
+  | Sig_law (_, _, vis) -> vis
 
 let item_mentionability = function
   | Sig_module (_, _, _, _, _, ment) -> ment
   | Sig_value _ | Sig_type _ | Sig_typext _ | Sig_modtype _ | Sig_class _
-  | Sig_class_type _ | Sig_jkind _ -> Mentionable
+  | Sig_class_type _ | Sig_jkind _ | Sig_law _ -> Mentionable
 
 let rec bound_value_identifiers = function
     [] -> []
@@ -1200,6 +1222,7 @@ let signature_item_id = function
   | Sig_class (id, _, _, _)
   | Sig_class_type (id, _, _, _)
   | Sig_jkind (id, _, _)
+  | Sig_law (id, _, _)
     -> id
 
 type arg_signature = {

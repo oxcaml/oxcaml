@@ -192,7 +192,7 @@ let prim_sys_argv =
 let to_locality ~poly = function
   | Prim_global, _ -> alloc_heap
   | Prim_local, _ -> alloc_local
-  | Prim_poly, _ ->
+  | (Prim_poly | Prim_mode_poly), _ ->
     match poly with
     | None -> assert false
     | Some locality -> transl_locality_mode_l locality
@@ -200,7 +200,7 @@ let to_locality ~poly = function
 let to_modify_mode ~poly = function
   | Prim_global, _ -> modify_heap
   | Prim_local, _ -> modify_maybe_stack
-  | Prim_poly, _ ->
+  | (Prim_poly | Prim_mode_poly), _ ->
     match poly with
     | None -> assert false
     | Some mode -> transl_modify_mode mode
@@ -208,7 +208,7 @@ let to_modify_mode ~poly = function
 let to_return_mode ~poly = function
   | Prim_global, _ -> not_alloc_stack
   | Prim_local, _ -> maybe_alloc_stack
-  | Prim_poly, _ ->
+  | (Prim_poly | Prim_mode_poly), _ ->
     match poly with
     | None -> assert false
     | Some locality -> transl_return_mode_l locality
@@ -632,14 +632,14 @@ let array_vec_primitives = lazy (
    then specialize the array kind based on the context.
 *)
 let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
-  let mode = to_locality ~poly:poly_mode p.prim_native_repr_res in
+  let mode = to_locality ~poly:poly_mode.res p.prim_native_repr_res in
   let arg_modes =
     List.filter_map
       (function
-        | _, Elided_void -> None
-        | (_, Native_repr _) as repr ->
-          Some (to_modify_mode ~poly:poly_mode repr))
-      p.prim_native_repr_args
+        | _, (_, Elided_void) -> None
+        | poly, ((_, Native_repr _) as repr) ->
+          Some (to_modify_mode ~poly repr))
+      (List.combine poly_mode.args p.prim_native_repr_args)
   in
   let get_first_arg_mode () =
     match arg_modes with
@@ -789,6 +789,7 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
       Primitive ((Pctconst Standard_library_default), 1)
     | "%arch_amd64" -> Primitive ((Pctconst Arch_amd64), 1)
     | "%arch_arm64" -> Primitive ((Pctconst Arch_arm64), 1)
+    | "%target_is_jsir" -> Primitive ((Pctconst Target_is_jsir), 1)
     | "%frame_pointers" -> Frame_pointers
     | "%negint" -> unary (Integral (int, Neg))
     | "%succint" -> unary (Integral (int, Succ))
@@ -1423,6 +1424,9 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
     | "%unsafe_set_ext_ptr" ->
       let layout = List.nth (get_arg_layouts ()) 1 in
       Primitive(Pset_ext_ptr (layout, get_first_arg_mode ()), 2)
+    | "%unsafe_set_pinned_ptr" ->
+      let layout = List.nth (get_arg_layouts ()) 1 in
+      Primitive(Pset_pinned_ptr layout, 2)
     | "%peek" -> Peek None
     | "%poke" -> Poke None
     | "%box" ->
@@ -2136,6 +2140,9 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
   | Primitive (Pset_ext_ptr (_, m), arity), (_ :: p2 :: _) ->
     let l = layout_of_ty_for_idx_set env loc p2 in
     Some (Primitive (Pset_ext_ptr (l, m), arity))
+  | Primitive (Pset_pinned_ptr _, arity), (_ :: p2 :: _) ->
+    let l = layout_of_ty_for_idx_set env loc p2 in
+    Some (Primitive (Pset_pinned_ptr l, arity))
   | Primitive (Pmake_idx_array (_, ik, _mbe, path), arity), _ ->
     let loc = to_location loc in
     let err () =
@@ -2612,12 +2619,16 @@ let lambda_of_prim prim_name prim ~yielding loc args arg_exps =
 let check_primitive_arity loc p =
   let mode =
     match p.prim_native_repr_res with
-    | Prim_global, _ | Prim_poly, _ ->
+    | Prim_global, _ | Prim_poly, _ | Prim_mode_poly, _ ->
       (* We assume all primitives are compiled to have the same arity for
          different modes and types, so just pick one of the modes in the
          [Prim_poly] case. *)
       Some Mode.Locality.global
     | Prim_local, _ -> Some Mode.Locality.local
+  in
+  let mode = Option.map Mode.Locality.disallow_right mode in
+  let mode =
+    { args = List.map (fun _ -> mode) p.prim_native_repr_args; res = mode }
   in
   (* By a similar assumption, the sort shouldn't change the arity.  So it's ok
      to lie here. *)
@@ -2691,14 +2702,16 @@ let transl_primitive
     transl_primitive_common loc
       ~poly_mode ~poly_sort Rc_normal p env ty path []
   in
-  let to_locality repr = to_locality ~poly:poly_mode repr in
   let error_loc = to_location loc in
-  let rec make_params ty repr_args repr_res =
-    match repr_args, repr_res with
-    | [], (_, res_repr) ->
+  let rec make_params ty repr_args mode_args repr_res =
+    match repr_args, mode_args, repr_res with
+    | [], [], (_, res_repr) ->
       let res_sort = sort_of_native_repr res_repr ~poly_sort in
       [], Typeopt.layout env error_loc res_sort ty
-    | (((_, arg_repr) as arg) :: repr_args), _ ->
+    | [], _ :: _, _ | _ :: _, [], _ ->
+      Misc.fatal_errorf "Primitive %s modes do not correspond to arity"
+        (Primitive.byte_name p)
+    | (((_, arg_repr) as arg) :: repr_args), (poly :: mode_args), _ ->
       match Typeopt.is_function_type env ty with
       | None ->
           Misc.fatal_errorf "Primitive %s type does not correspond to arity"
@@ -2708,9 +2721,9 @@ let transl_primitive
           let arg_layout =
             Typeopt.layout env error_loc arg_sort arg_ty
           in
-          let arg_mode = to_locality arg in
+          let arg_mode = to_locality ~poly arg in
           let params, return =
-            make_params ret_ty repr_args repr_res
+            make_params ret_ty repr_args mode_args repr_res
           in
           { name = Ident.create_local "prim";
             debug_uid = Lambda.debug_uid_none;
@@ -2722,7 +2735,7 @@ let transl_primitive
           :: params, return
   in
   let params, return =
-    make_params ty p.prim_native_repr_args p.prim_native_repr_res
+    make_params ty p.prim_native_repr_args poly_mode.args p.prim_native_repr_res
   in
   let args =
     filter_elided_args p (List.map (fun p -> Lvar p.name) params)
@@ -2733,13 +2746,15 @@ let transl_primitive
   | _ ->
      let loc =
        Debuginfo.Scoped_location.map_scopes
-         Debuginfo.Scoped_location.enter_partial_or_eta_wrapper
+         (fun scopes -> Debuginfo.Scoped_location.enter_eta_wrapper ~scopes)
          loc
      in
      let body =
        lambda_of_prim p.prim_name prim ~yielding loc args None
      in
-     let locality_mode = to_locality p.prim_native_repr_res in
+     let locality_mode =
+       to_locality ~poly:poly_mode.res p.prim_native_repr_res
+     in
      let () =
        (* CR mshinwell: Write a version of [primitive_may_allocate] that
           works on the [prim] type. *)
@@ -2784,7 +2799,11 @@ let transl_primitive
        | Alloc_heap :: args -> count_nlocal args
        | (Alloc_local :: _) as args -> List.length args
      in
-     let nlocal = count_nlocal (List.map to_locality p.prim_native_repr_args) in
+     let nlocal =
+       count_nlocal
+         (List.map2 (fun poly arg -> to_locality ~poly arg)
+            poly_mode.args p.prim_native_repr_args)
+     in
      let zero_alloc : Lambda.zero_alloc_attribute =
        match (zero_alloc_check : Zero_alloc.check option) with
        | None -> Default_zero_alloc
@@ -2801,7 +2820,7 @@ let transl_primitive
        ~loc
        ~body
        ~mode:alloc_heap
-       ~ret_mode:(to_return_mode ~poly:poly_mode p.prim_native_repr_res)
+       ~ret_mode:(to_return_mode ~poly:poly_mode.res p.prim_native_repr_res)
 
 let lambda_primitive_needs_event_after = function
   (* We add an event after any primitive resulting in a C call that MAY raise
@@ -2859,7 +2878,7 @@ let lambda_primitive_needs_event_after = function
   | Pjoin_vec256 | Psplit_vec256
   | Pget_idx _ | Pset_idx _
   | Pget_ptr _ | Pset_ptr _
-  | Pget_ext_ptr _ | Pset_ext_ptr _
+  | Pget_ext_ptr _ | Pset_ext_ptr _ | Pset_pinned_ptr _
   | Pwith_stack | Pwith_stack_preemptible
   | Pperform | Preperform
   | Pcontinue | Pdiscontinue | Pdiscontinue_with_backtrace

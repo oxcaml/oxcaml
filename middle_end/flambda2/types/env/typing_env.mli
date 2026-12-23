@@ -27,67 +27,21 @@ module Pre_serializable : sig
     t * (Simple.t -> Simple.t)
 
   val find : t -> Name.t -> Type_grammar.t
-end
 
-module Serializable : sig
-  type t
-
-  val create : Pre_serializable.t -> reachable_names:Name_occurrences.t -> t
-
-  val create_from_closure_conversion_approx :
-    machine_width:Target_system.Machine_width.t ->
-    'a Value_approximation.t Symbol.Map.t ->
-    t
-
-  val predefined_exceptions : Symbol.Set.t -> t
-
-  val free_function_slots_and_value_slots : t -> Name_occurrences.t
-
-  val print : Format.formatter -> t -> unit
-
-  val ids_for_export : t -> Ids_for_export.t
-
-  val apply_renaming : t -> Renaming.t -> t
-
-  val merge : t -> t -> t
-
-  val extract_symbol_approx :
-    t -> Symbol.t -> (Code_id.t -> 'code) -> 'code Value_approximation.t
-end
-
-module Join_env : sig
-  type t
-
-  val print : Format.formatter -> t -> unit
-
-  val create : typing_env -> left_env:typing_env -> right_env:typing_env -> t
-
-  val target_join_env : t -> typing_env
-
-  val left_join_env : t -> typing_env
-
-  val right_join_env : t -> typing_env
-
-  type now_joining_result = private
-    | Continue of t
-    | Stop
-
-  val now_joining : t -> Simple.t -> Simple.t -> now_joining_result
-
-  val already_joining : t -> Simple.t -> Simple.t -> bool
+  val serialize : t -> reachable_names:Name_occurrences.t -> Serializable_env.t
 end
 
 val print : Format.formatter -> t -> unit
 
 val create :
   machine_width:Target_system.Machine_width.t ->
-  resolver:(Compilation_unit.t -> Serializable.t option) ->
+  resolver:(Compilation_unit.t -> Serializable_env.t option) ->
   t
 
 (** Convert closure conversion approximations to a typing environment. *)
 val create_from_closure_conversion_approx :
   machine_width:Target_system.Machine_width.t ->
-  resolver:(Compilation_unit.t -> Serializable.t option) ->
+  resolver:(Compilation_unit.t -> Serializable_env.t option) ->
   'a Value_approximation.t Symbol.Map.t ->
   t
 
@@ -99,7 +53,7 @@ val make_bottom : t -> t
 
 val closure_env : t -> t
 
-val resolver : t -> Compilation_unit.t -> Serializable.t option
+val resolver : t -> Compilation_unit.t -> Serializable_env.t option
 
 val code_age_relation_resolver :
   t -> Compilation_unit.t -> Code_age_relation.t option
@@ -186,9 +140,9 @@ val aliases_of_simple_allowable_in_types : t -> Simple.t -> Aliases.Alias_set.t
 val add_to_code_age_relation :
   t -> new_code_id:Code_id.t -> old_code_id:Code_id.t option -> t
 
-val code_age_relation : t -> Code_age_relation.t
+val typing_acc : t -> Typing_acc.t
 
-val with_code_age_relation : t -> Code_age_relation.t -> t
+val with_typing_acc : t -> Typing_acc.t -> t
 
 val cut : t -> cut_after:Scope.t -> Typing_env_level.t
 

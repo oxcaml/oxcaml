@@ -31,7 +31,6 @@ val typing_recovery      : bool ref
 val nopervasives         : bool ref
 val strict_formats       : bool ref
 val syntax_quotations    : bool ref
-val legacy_mode_syntax   : bool ref
 type scope_arg =
   | Open of string
   | Open_cmi of { path : string; cmx_guaranteed : bool }
@@ -58,6 +57,7 @@ val shape_format         : shape_format ref
 val store_occurrences    : bool ref
 val print_types          : bool ref
 val target_is_native     : unit -> bool
+val target_is_jsir       : unit -> bool
 val dont_write_files     : bool ref
 val error_size           : int ref (* max size of module related errors *)
 val keep_locs            : bool ref

@@ -2035,6 +2035,12 @@ let find_shape env (ns : Shape.Sig_component_kind.t) id =
       (IdTbl.find_same id env.cltypes).cltda_shape
   | Jkind ->
       (IdTbl.find_same id env.jkinds).jkda_shape
+  | Law ->
+      (* No language construct supports referencing a law (i.e., there is no way
+         to refer to law [foo] of module [Bar]). Thus, we do not need a separate
+         namespace for laws, and we do not add them to environments unlike other
+         signature items in the rest of this file. *)
+      raise Not_found
 
 
 let shape_of_path ~namespace env =
@@ -2526,6 +2532,12 @@ let prefix_idents root prefixing_sub sg =
         ((Sig_jkind(id, jkd, vis), p) :: items_and_paths)
         (Subst.add_jkind id p prefixing_sub)
         rem
+    | Sig_law(id, ld, vis) :: rem ->
+      let p = Pdot(root, Ident.name id) in
+      prefix_idents root
+        ((Sig_law(id, ld, vis), p) :: items_and_paths)
+        prefixing_sub
+        rem
   in
   let sg = Subst.Lazy.force_signature_once sg in
   let items_and_paths, prefixing_sub =
@@ -2833,6 +2845,7 @@ let rec components_of_module_maker
             let jkda = { jkda_declaration = decl'; jkda_shape = shape } in
             c.comp_jkinds <- NameMap.add (Ident.name id) jkda c.comp_jkinds;
             env := store_jkind ~check:false id decl shape !env
+        | Sig_law _ -> ()
       )
         items_and_paths;
       inner_full_env := !env;
@@ -3541,6 +3554,7 @@ end) = struct
     | Sig_jkind(id, decl, _) ->
         let map, shape = proj_shape map mod_shape (Shape.Item.jkind id) in
         map, add_jkind ~check:false ?shape id decl env
+    | Sig_law _ -> map, env
 
   let add_signature
       map
@@ -5951,13 +5965,6 @@ let report_lookup_error_doc loc env = function
         | Type_record (_, (Record_float | Record_ufloat), _) ->
           [Location.msg
             "@{<hint>Hint@}: Float records don't get unboxed versions."]
-        | Type_record (_, Record_mixed _, _) ->
-          (* A [Record_mixed] only lacks an unboxed version when its shape
-             contains a [Float_boxed] element, which only happens via
-             [@@flatten_floats]. *)
-          [Location.msg
-            "@{<hint>Hint@}: Records with [@@@@flatten_floats] don't get \
-             unboxed versions."]
         | Type_record_unboxed_product _ ->
           [Location.msg
             "@{<hint>Hint@}: It is already an unboxed record."]

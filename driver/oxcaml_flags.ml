@@ -184,7 +184,7 @@ let ssa_simplify = ref true                 (* -ssa-simplify *)
 
 let ssa_sink = ref true                     (* -ssa-sink *)
 
-let ssa_validate = ref true                 (* -ssa-validate *)
+let ssa_validate = ref false                (* -ssa-validate *)
 
 type function_result_types = Never | Functors_only | All_functions
 type join_algorithm = Binary | N_way | Checked
@@ -642,6 +642,13 @@ let set_o4 () =
 
 let opt_flag_handler : Clflags.Opt_flag_handler.t =
   { set_oclassic; set_o2; set_o3; set_o4 }
+
+let reset_opt_level () =
+  if Clflags.is_flambda2 () then begin
+    Flambda2.Inlining.use_inlining_arguments_set
+      Flambda2.Inlining.Default.default_arguments;
+    opt_level := Default
+  end
 
 let use_cached_generic_functions = ref false
 let cached_generic_functions_path =

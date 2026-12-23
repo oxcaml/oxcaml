@@ -24,7 +24,6 @@ let typing_recovery     = ref true
 let nopervasives        = ref false
 let strict_formats      = ref true
 let syntax_quotations   = ref Config.syntax_quotations
-let legacy_mode_syntax  = ref Config.legacy_mode_syntax
 
 type scope_arg =
   | Open of string
@@ -49,6 +48,7 @@ let shape_format        = ref Old_merlin
 let store_occurrences   = ref true
 let print_types         = ref false
 let[@inline] target_is_native () = false
+let[@inline] target_is_jsir () = false
 let error_size          = ref 500
 let dont_write_files    = ref true
 let keep_locs           = ref true

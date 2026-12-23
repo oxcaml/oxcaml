@@ -1,0 +1,5 @@
+File "test_partial_assume.ml", line 11, characters 5-15:
+Error: Annotation check for zero_alloc failed on function Test_partial_assume.not_assumed (camlTest_partial_assume__not_assumed_HIDE_STAMP).
+
+File "test_partial_assume.ml", line 11, characters 33-36:
+Error: allocation of 40 bytes for closure

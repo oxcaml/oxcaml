@@ -1,0 +1,194 @@
+Entry point: 0
+
+==== 0 () ====
+  v1 = CONST{"wasm_of_ocaml"}
+  v2 = imm{tag=0; 0 = v1}
+  v3 = CONST{"arguments evaluated"}
+  v4 = CONST{"backend_type"}
+  v5 = CONST{"ostype_cygwin"}
+  v6 = CONST{"max_wosize"}
+  v7 = CONST{"int_size"}
+  v8 = CONST{"word_size"}
+  v9 = CONST{"big_endian"}
+  v10 = CONST{"Compile_time_constants.Unexpected"}
+  v11 = "caml_register_symbol"("Compile_time_constants", "camlCompile_time_constants__immstring_0", v10) 
+  v13 = fun(v12){2 ()} [hint:(int)->int never_inline]
+  v16 = "caml_register_symbol"("Compile_time_constants", "camlCompile_time_constants__bytes_per_word_12", v13) 
+  v18 = fun(v17){3 ()} [hint:(int)->int never_inline]
+  v21 = "caml_register_symbol"("Compile_time_constants", "camlCompile_time_constants__is_native_13", v18) 
+  v23 = fun(v22){4 ()} [hint:(int)->value never_inline]
+  v36 = "caml_register_symbol"("Compile_time_constants", "camlCompile_time_constants__runtime_dependent_14", v23) 
+  v38 = "caml_fresh_oo_id"(0) 
+  branch 10 (v38)
+
+==== 1 (v104) ====
+  v105 = "caml_register_global"(v104, "Compile_time_constants")
+  stop
+
+==== 2 () ====
+  v14 = CONST{8}
+  return v14
+
+==== 3 () ====
+  v19 = CONST{0}
+  return v19
+
+==== 4 () ====
+  v25 = "caml_sys_const_arch_arm64"(0) 
+  branch 5 (v25)
+
+==== 5 (v24) ====
+  v27 = "caml_sys_const_arch_amd64"(0) 
+  branch 6 (v27)
+
+==== 6 (v26) ====
+  v29 = "caml_sys_const_standard_library_default"(0) 
+  branch 7 (v29)
+
+==== 7 (v28) ====
+  v31 = "caml_sys_const_ostype_win32"(0) 
+  branch 8 (v31)
+
+==== 8 (v30) ====
+  v33 = "caml_sys_const_ostype_unix"(0) 
+  branch 9 (v33)
+
+==== 9 (v32) ====
+  v34 = imm{tag=0; 0 = v32; 1 = v30; 2 = v28; 3 = v26; 4 = v24}
+  return v34
+
+==== 10 (v37) ====
+  v39 = imm{tag=248; 0 = v10; 1 = v37}
+  v40 = "caml_register_symbol"("Compile_time_constants", "camlCompile_time_constants__Unexpected_10", v39) 
+  v44 = fun(v41, v42, v43){11 ()} [hint:(value,value,value)->int never_inline]
+  v50 = "caml_register_symbol"("Compile_time_constants", "camlCompile_time_constants__check_11", v44) 
+  v52 = "caml_sys_const_big_endian"(0) 
+  branch 17 (v52)
+
+==== 11 () ====
+  v46 = "caml_equal"(v42, v43)
+  branch 12 (v46)
+
+==== 12 (v45) ====
+  v47 = CONST{0}
+  if v45 then 14 () else 13 ()
+
+==== 13 () ====
+  v48 = imm{tag=0; 0 = v39; 1 = v41}
+  raise v48
+
+==== 14 () ====
+  return v47
+
+==== 15 () ====
+  v80 = CONST{0}
+  v81 = {tag=0; 0 = v80}
+  v84 = fun(v83){33 ()} [hint:(int)->int never_inline]
+  v90 = "caml_register_symbol"("Compile_time_constants", "camlCompile_time_constants__incr_15", v84) 
+  v91 = imm{tag=0; 0 = v39; 1 = v44; 2 = v13; 3 = v18; 4 = v23; 5 = v81; 6 = v84}
+  v93 = CONST{0}
+  v94 = v84!(v93)
+  branch 35 (v94)
+
+==== 16 () ====
+  v57 = "caml_sys_const_word_size"(0) 
+  branch 20 (v57)
+
+==== 17 (v51) ====
+  v54 = CONST{0}
+  v55 = v44!(v9, v54, v51)
+  branch 18 (v55)
+
+==== 18 (v53) ====
+  branch 16 ()
+
+==== 19 () ====
+  v62 = "caml_sys_const_int_size"(0) 
+  branch 23 (v62)
+
+==== 20 (v56) ====
+  v59 = CONST{64}
+  v60 = v44!(v8, v59, v56)
+  branch 21 (v60)
+
+==== 21 (v58) ====
+  branch 19 ()
+
+==== 22 () ====
+  v67 = "caml_sys_const_max_wosize"(0) 
+  branch 26 (v67)
+
+==== 23 (v61) ====
+  v64 = CONST{63}
+  v65 = v44!(v7, v64, v61)
+  branch 24 (v65)
+
+==== 24 (v63) ====
+  branch 22 ()
+
+==== 25 () ====
+  v72 = "caml_sys_const_ostype_cygwin"(0) 
+  branch 29 (v72)
+
+==== 26 (v66) ====
+  v69 = CONST{268435455}
+  v70 = v44!(v6, v69, v66)
+  branch 27 (v70)
+
+==== 27 (v68) ====
+  branch 25 ()
+
+==== 28 () ====
+  v77 = "caml_sys_const_backend_type"(0) 
+  branch 31 (v77)
+
+==== 29 (v71) ====
+  v74 = CONST{0}
+  v75 = v44!(v5, v74, v71)
+  branch 30 (v75)
+
+==== 30 (v73) ====
+  branch 28 ()
+
+==== 31 (v76) ====
+  v79 = v44!(v4, v2, v76)
+  branch 32 (v79)
+
+==== 32 (v78) ====
+  branch 15 ()
+
+==== 33 () ====
+  v87 = v81[0]
+  v88 = v87 + 1
+  v81[0] = v88
+  v89 = CONST{0}
+  return v89
+
+==== 34 () ====
+  v96 = CONST{0}
+  v97 = v84!(v96)
+  branch 37 (v97)
+
+==== 35 (v92) ====
+  branch 34 ()
+
+==== 36 () ====
+  v99 = "caml_sys_const_ostype_unix"(0) 
+  branch 39 (v99)
+
+==== 37 (v95) ====
+  branch 36 ()
+
+==== 38 () ====
+  v100 = v81[0]
+  v102 = CONST{2}
+  v103 = v44!(v3, v100, v102)
+  branch 40 (v103)
+
+==== 39 (v98) ====
+  branch 38 ()
+
+==== 40 (v101) ====
+  branch 1 (v91)
+
+
