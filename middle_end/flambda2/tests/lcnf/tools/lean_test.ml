@@ -35,7 +35,8 @@
 
 let usage =
   "usage: lean_test run [-timeout SECONDS] [-stdin FILE] [-args FILE]\n\
-  \         [-normalise RULES -name TEST] [-must-exit] -o PREFIX\n\
+  \         [-normalise RULES -name TEST] [-must-exit] [-runs COUNT]\n\
+  \         [-status FILE] [-stdout FILE] [-stderr FILE] -o PREFIX\n\
   \         PROGRAM [ARGUMENT...]\n\
   \       lean_test if-release TOOLCHAIN NAME COMMAND [ARGUMENT...]\n\
   \       lean_test extern-signatures ARGUMENT...\n\
@@ -48,7 +49,11 @@ let usage =
    are those given, then the lines of the file of -args. The standard input\n\
    is the file of -stdin, or empty. The standard error is normalised, with\n\
    the rules of the file RULES for TEST. With -must-exit, the command fails\n\
-   unless the program exits.\n\n\
+   unless the program exits. With -status, -stdout or -stderr, it fails\n\
+   unless PREFIX.status, PREFIX.stdout or PREFIX.stderr is the same as\n\
+   FILE, and prints the differences. With -runs, the program runs COUNT\n\
+   times, each time in the same way, with PREFIX.1, PREFIX.2 and so on in\n\
+   place of PREFIX, up to the first run that fails.\n\n\
    if-release: runs COMMAND if the Lean in use (LEAN, by default lean) is the\n\
    release named in the file TOOLCHAIN. Otherwise reports that the test NAME\n\
    is skipped.\n\n\
@@ -203,6 +208,60 @@ let normalise rules text =
 let write file text =
   Out_channel.with_open_bin file (fun out -> output_string out text)
 
+(* Prints the differences between a file and what it must be. Returns whether
+   there are none. *)
+let same_contents ~wanted file =
+  let diff =
+    Unix.create_process "diff"
+      [| "diff"; "-u"; wanted; file |]
+      Unix.stdin Unix.stdout Unix.stderr
+  in
+  match restarting (fun () -> Unix.waitpid [] diff) with
+  | _, Unix.WEXITED 0 -> true
+  | _, Unix.WEXITED 1 -> false
+  | _, (Unix.WEXITED _ | Unix.WSIGNALED _ | Unix.WSTOPPED _) ->
+    fail "diff failed"
+
+(* Runs the program once. *)
+let run_once ~timeout ~stdin ~rules ~must_exit ~prefix program arguments =
+  let stderr_file = prefix ^ ".stderr" in
+  let ending =
+    (* The program receives these files as its standard streams only. A test may
+       depend on the number of descriptors that its program has open. *)
+    let stdin = Unix.openfile stdin [Unix.O_RDONLY; Unix.O_CLOEXEC] 0 in
+    let create file =
+      Unix.openfile file
+        [Unix.O_WRONLY; Unix.O_CREAT; Unix.O_TRUNC; Unix.O_CLOEXEC]
+        0o666
+    in
+    let stdout = create (prefix ^ ".stdout") in
+    let stderr = create stderr_file in
+    let ending =
+      run_limited ~timeout ~stdin ~stdout ~stderr program arguments
+    in
+    List.iter Unix.close [stdin; stdout; stderr];
+    ending
+  in
+  let printed = In_channel.with_open_bin stderr_file In_channel.input_all in
+  write stderr_file (normalise rules printed);
+  write (prefix ^ ".status") (describe ending ^ "\n");
+  match ending with
+  | Exited _ -> ()
+  | Signalled _ | Timed_out | Not_run _ ->
+    if must_exit
+    then (
+      prerr_string printed;
+      let how =
+        match ending with
+        | Exited status -> Printf.sprintf "exited %d" status
+        | Signalled signal ->
+          Printf.sprintf "died from signal %s" (system_signal signal)
+        | Timed_out -> Printf.sprintf "timed out after %d s" timeout
+        | Not_run reason -> Printf.sprintf "could not be run (%s)" reason
+      in
+      Printf.eprintf "lean_test: %s %s\n" program how;
+      exit 1)
+
 let run arguments =
   let timeout = ref 300 in
   let stdin = ref "/dev/null" in
@@ -210,38 +269,36 @@ let run arguments =
   let rules = ref None in
   let name = ref "" in
   let must_exit = ref false in
+  let runs = ref None in
+  let status = ref None in
+  let stdout = ref None in
+  let stderr = ref None in
   let prefix = ref None in
-  let rec options = function
-    | "-timeout" :: seconds :: rest ->
-      (match int_of_string_opt seconds with
-      | Some seconds when seconds > 0 -> timeout := seconds
-      | Some _ | None ->
-        fail "the time limit must be a positive integer; it is '%s'" seconds);
-      options rest
-    | "-stdin" :: file :: rest ->
-      stdin := file;
-      options rest
-    | "-args" :: file :: rest ->
-      extra_arguments := Some file;
-      options rest
-    | "-normalise" :: file :: rest ->
-      rules := Some file;
-      options rest
-    | "-name" :: test :: rest ->
-      name := test;
-      options rest
-    | "-must-exit" :: rest ->
-      must_exit := true;
-      options rest
-    | "-o" :: output :: rest ->
-      prefix := Some output;
-      options rest
-    | program :: arguments when String.length program > 0 && program.[0] <> '-'
-      ->
-      program, arguments
-    | _ -> fail "%s" usage
+  let positive reference count =
+    if count <= 0
+    then raise (Arg.Bad "the argument must be a positive integer")
+    else reference count
   in
-  let program, arguments = options arguments in
+  let options =
+    [ ( "-timeout",
+        Arg.Int (positive (fun seconds -> timeout := seconds)),
+        "SECONDS The time limit of a run" );
+      "-stdin", Arg.Set_string stdin, "FILE The standard input";
+      "-args", Inputs.set extra_arguments, "FILE More arguments, one per line";
+      "-normalise", Inputs.set rules, "RULES The rules for the standard error";
+      "-name", Arg.Set_string name, "TEST The test whose rules apply";
+      "-must-exit", Arg.Set must_exit, " Fail unless the program exits";
+      ( "-runs",
+        Arg.Int (positive (fun count -> runs := Some count)),
+        "COUNT Run the program several times" );
+      "-status", Inputs.set status, "FILE The expected PREFIX.status";
+      "-stdout", Inputs.set stdout, "FILE The expected PREFIX.stdout";
+      "-stderr", Inputs.set stderr, "FILE The expected PREFIX.stderr";
+      "-o", Inputs.set prefix, "PREFIX The prefix of the output files" ]
+  in
+  let program, arguments =
+    Inputs.options_and_command ~usage options arguments
+  in
   let prefix =
     match !prefix with Some prefix -> prefix | None -> fail "%s" usage
   in
@@ -255,43 +312,25 @@ let run arguments =
   let rules =
     match !rules with Some file -> Line_rules.read file !name | None -> []
   in
-  let stderr_file = prefix ^ ".stderr" in
-  let ending =
-    (* The program receives these files as its standard streams only. A test may
-       depend on the number of descriptors that its program has open. *)
-    let stdin = Unix.openfile !stdin [Unix.O_RDONLY; Unix.O_CLOEXEC] 0 in
-    let create file =
-      Unix.openfile file
-        [Unix.O_WRONLY; Unix.O_CREAT; Unix.O_TRUNC; Unix.O_CLOEXEC]
-        0o666
+  let run_and_compare prefix =
+    run_once ~timeout:!timeout ~stdin:!stdin ~rules ~must_exit:!must_exit
+      ~prefix program arguments;
+    let same =
+      List.map
+        (fun (wanted, extension) ->
+          match !wanted with
+          | None -> true
+          | Some wanted -> same_contents ~wanted (prefix ^ extension))
+        [status, ".status"; stdout, ".stdout"; stderr, ".stderr"]
     in
-    let stdout = create (prefix ^ ".stdout") in
-    let stderr = create stderr_file in
-    let ending =
-      run_limited ~timeout:!timeout ~stdin ~stdout ~stderr program arguments
-    in
-    List.iter Unix.close [stdin; stdout; stderr];
-    ending
+    if not (List.for_all Fun.id same) then exit 1
   in
-  let printed = In_channel.with_open_bin stderr_file In_channel.input_all in
-  write stderr_file (normalise rules printed);
-  write (prefix ^ ".status") (describe ending ^ "\n");
-  match ending with
-  | Exited _ -> ()
-  | Signalled _ | Timed_out | Not_run _ ->
-    if !must_exit
-    then (
-      prerr_string printed;
-      let how =
-        match ending with
-        | Exited status -> Printf.sprintf "exited %d" status
-        | Signalled signal ->
-          Printf.sprintf "died from signal %s" (system_signal signal)
-        | Timed_out -> Printf.sprintf "timed out after %d s" !timeout
-        | Not_run reason -> Printf.sprintf "could not be run (%s)" reason
-      in
-      Printf.eprintf "lean_test: %s %s\n" program how;
-      exit 1)
+  match !runs with
+  | None -> run_and_compare prefix
+  | Some count ->
+    for number = 1 to count do
+      run_and_compare (Printf.sprintf "%s.%d" prefix number)
+    done
 
 (* The runtime reports the version of the release of Lean named in lean/VERSION
    (see "Version" in lean/doc/LEAN-SEMANTIC-DIFFERENCES.md). A Lean built from

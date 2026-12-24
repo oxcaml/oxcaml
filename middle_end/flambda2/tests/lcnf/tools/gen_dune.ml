@@ -472,10 +472,12 @@ let one_at_a_time variant = field "locks" [source variant "test_program"]
 (* The files that a program of the test [m] reads when it runs from the
    directory of [variant], and the action that runs it. The program reads
    NAME.stdin and receives the arguments of NAME.args, if these files exist. The
-   action writes [outputs prefix]. [timeout] is the time limit of the run in
-   seconds, as dune reads it from the environment. *)
-let run ?(timeout = "%{env:LEAN_TEST_TIMEOUT=300}") variant m ~program ~prefix
-    ~must_exit =
+   action writes [outputs prefix]. It fails unless each output is the same as
+   the file that [wanted] gives for it, if any. [options] are other options of
+   the command. [timeout] is the time limit of the run in seconds, as dune reads
+   it from the environment. *)
+let run ?(timeout = "%{env:LEAN_TEST_TIMEOUT=300}") ?(options = [])
+    ?(wanted = []) variant m ~program ~prefix =
   let source = source variant in
   let input flag extension =
     if exists (m.name ^ extension)
@@ -484,46 +486,50 @@ let run ?(timeout = "%{env:LEAN_TEST_TIMEOUT=300}") variant m ~program ~prefix
   in
   let inputs = input "-stdin" ".stdin" @ input "-args" ".args" in
   let rules = source "stderr.rules" in
-  ( [program; rules; "(sandbox always)"] @ List.map snd inputs,
+  ( [program; rules; "(sandbox always)"]
+    @ List.map snd inputs @ List.map snd wanted,
     field "run"
       (["%{exe:" ^ source "tools/lean_test.exe" ^ "}"; "run"]
-      @ (if must_exit then ["-must-exit"] else [])
-      @ ["-timeout"; timeout]
-      @ List.concat_map (fun (flag, file) -> [flag; file]) inputs
+      @ options @ ["-timeout"; timeout]
+      @ List.concat_map (fun (flag, file) -> [flag; file]) (inputs @ wanted)
       @ ["-normalise"; rules; "-name"; m.name; "-o"; prefix; "./" ^ program]) )
 
 (* How the program that Lean's native backend builds for [m] ends, and its
    output. The rule fails unless the program exits. *)
 let reference variant m =
   let prefix = m.name ^ ".native" in
-  let deps, action = run variant m ~program:prefix ~prefix ~must_exit:true in
+  let deps, action =
+    run ~options:["-must-exit"] variant m ~program:prefix ~prefix
+  in
   rule ~conditions:(conditions m)
     [ field "targets" (outputs prefix);
       field "deps" deps;
       one_at_a_time variant;
       " (action\n " ^ action ^ ")" ]
 
+(* What each output of the OxCaml program of the test [m] must be, with the
+   option of lean_test that compares the output with it. *)
+let wanted_outputs variant m =
+  List.map
+    (fun stream ->
+      ( "-" ^ String.sub stream 1 (String.length stream - 1),
+        source variant (wanted m stream) ))
+    [".status"; ".stdout"; ".stderr"]
+
 (* The test of [m] in [variant]: the program that OxCaml builds must end as the
    reference does, with the same output. Its output is a target of the rule and
    not of a rule of its own, so that a test that has failed runs again at the
    next build. *)
 let test variant m =
-  (* What each output of the program must be, and the output. *)
-  let wanted =
-    List.map
-      (fun stream -> source variant (wanted m stream), m.name ^ stream)
-      [".status"; ".stdout"; ".stderr"]
-  in
+  let wanted = wanted_outputs variant m in
+  let program = m.name ^ ".exe" in
   let deps, action =
-    run variant m ~program:(m.name ^ ".exe") ~prefix:m.name ~must_exit:false
-  in
-  let toolchain = "%{project_root}/lean/VERSION" in
-  let needs_release = List.mem m.name needs_release in
-  let release = if needs_release then [toolchain] else [] in
-  let comparisons =
-    if needs_release
+    if List.mem m.name needs_release
     then
-      [ field "run"
+      let toolchain = "%{project_root}/lean/VERSION" in
+      let deps, action = run variant m ~program ~prefix:m.name in
+      let compare =
+        field "run"
           [ "%{exe:" ^ source variant "tools/lean_test.exe" ^ "}";
             "if-release";
             toolchain;
@@ -532,22 +538,21 @@ let test variant m =
             "-c";
             Printf.sprintf "\"%s\""
               (String.concat " && "
-                 (List.map
-                    (fun (wanted, ours) ->
+                 (List.map2
+                    (fun (_, wanted) ours ->
                       Printf.sprintf "diff -u %s %s" wanted ours)
-                    wanted)) ] ]
-    else
-      List.map
-        (fun (wanted, ours) -> field "run" ["diff"; "-u"; wanted; ours])
-        wanted
+                    wanted (outputs m.name))) ]
+      in
+      ( deps @ List.map snd wanted @ [toolchain],
+        Printf.sprintf " (progn\n  %s\n  %s)" action compare )
+    else run ~wanted variant m ~program ~prefix:m.name
   in
   rule ~conditions:(conditions m)
     [ " (alias runtest-lean)";
       field "targets" (outputs m.name);
-      field "deps" (deps @ List.map fst wanted @ release);
+      field "deps" deps;
       one_at_a_time variant;
-      Printf.sprintf " (action\n  (progn\n  %s))"
-        (String.concat "\n  " (action :: comparisons)) ]
+      " (action\n " ^ action ^ ")" ]
 
 let is_test m = match m.kind with Results | Main -> true | Imported -> false
 
@@ -643,35 +648,18 @@ let stress_timeout = "%{env:LEAN_STRESS_TIMEOUT=1200}"
    output of [test], so that the stress runs of a program follow its test. It
    has no target: the outputs of the runs stay in the sandbox. *)
 let stress variant m (setting, ocamlrunparam) =
-  let program = m.name ^ ".exe" in
-  let wanted =
-    List.map
-      (fun stream -> source variant (wanted m stream), stream)
-      [".status"; ".stdout"; ".stderr"]
-  in
-  let deps, _ = run variant m ~program ~prefix:m.name ~must_exit:false in
-  let actions =
-    List.concat_map
-      (fun number ->
-        let prefix = Printf.sprintf "%s.%s.%d" m.name setting number in
-        let _, action =
-          run ~timeout:stress_timeout variant m ~program ~prefix
-            ~must_exit:false
-        in
-        action
-        :: List.map
-             (fun (wanted, stream) ->
-               field "run" ["diff"; "-u"; wanted; prefix ^ stream])
-             wanted)
-      (List.init stress_runs succ)
+  let deps, action =
+    run ~timeout:stress_timeout
+      ~options:["-runs"; string_of_int stress_runs]
+      ~wanted:(wanted_outputs variant m) variant m ~program:(m.name ^ ".exe")
+      ~prefix:(m.name ^ "." ^ setting)
   in
   rule ~conditions:(conditions m)
     [ " (alias runtest-lean)";
-      field "deps" (deps @ List.map fst wanted @ [m.name ^ ".status"]);
+      field "deps" (deps @ [m.name ^ ".status"]);
       one_at_a_time variant;
-      Printf.sprintf " (action\n  (setenv OCAMLRUNPARAM %s\n  (progn\n  %s)))"
-        ocamlrunparam
-        (String.concat "\n  " actions) ]
+      Printf.sprintf " (action\n  (setenv OCAMLRUNPARAM %s\n  %s))"
+        ocamlrunparam action ]
 
 let () =
   print_string

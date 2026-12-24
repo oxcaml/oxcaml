@@ -35,6 +35,37 @@ let fail fmt =
 
 let required ~usage = function Some value -> value | None -> fail "%s" usage
 
+let set reference = Arg.String (fun value -> reference := Some value)
+
+let parse_options ~usage ~anonymous options arguments =
+  let argv = Array.of_list ("lean_test" :: arguments) in
+  let current = ref 0 in
+  try Arg.parse_argv ~current argv options (anonymous ~argv ~current) usage with
+  | Arg.Bad message ->
+    prerr_string message;
+    exit 2
+  | Arg.Help message ->
+    print_string message;
+    exit 0
+
+let options_and_files ~usage options arguments =
+  let files = ref [] in
+  parse_options ~usage options arguments
+    ~anonymous:(fun ~argv:_ ~current:_ file -> files := file :: !files);
+  List.rev !files
+
+let options_and_command ~usage options arguments =
+  let command = ref [] in
+  parse_options ~usage options arguments
+    ~anonymous:(fun ~argv ~current _program ->
+      let length = Array.length argv - !current in
+      command := Array.to_list (Array.sub argv !current length);
+      (* What follows the program is not for this command to parse. *)
+      current := Array.length argv);
+  match !command with
+  | program :: arguments -> program, arguments
+  | [] -> fail "%s" usage
+
 let extension = ".lcnf"
 
 let lcnf_files arguments =

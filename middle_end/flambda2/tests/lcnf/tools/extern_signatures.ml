@@ -91,25 +91,26 @@ let run arguments =
   let known_mismatches = ref None in
   let unchecked = ref None in
   let minimum = ref 500 in
-  let rec options = function
-    | "-runtime" :: file :: rest ->
-      runtime := Some file;
-      options rest
-    | "-known-mismatches" :: file :: rest ->
-      known_mismatches := Some file;
-      options rest
-    | "-unchecked" :: file :: rest ->
-      unchecked := Some file;
-      options rest
-    | "-minimum" :: count :: rest ->
-      (match int_of_string_opt count with
-      | Some count when count >= 0 -> minimum := count
-      | Some _ | None ->
-        Inputs.fail "the minimum must be a natural number; it is '%s'" count);
-      options rest
-    | files -> files
+  let set_minimum count =
+    if count < 0
+    then raise (Arg.Bad "the minimum must be a natural number")
+    else minimum := count
   in
-  let files = Inputs.lcnf_files (options arguments) in
+  let arguments =
+    Inputs.options_and_files ~usage
+      [ "-runtime", Inputs.set runtime, "CMI The interface of the runtime";
+        ( "-known-mismatches",
+          Inputs.set known_mismatches,
+          "FILE The functions known not to match" );
+        ( "-unchecked",
+          Inputs.set unchecked,
+          "FILE The functions that are not checked" );
+        ( "-minimum",
+          Arg.Int set_minimum,
+          "COUNT The least number of functions to check" ) ]
+      arguments
+  in
+  let files = Inputs.lcnf_files arguments in
   let required option = Inputs.required ~usage !option in
   let runtime = Runtime_interface.read (required runtime) in
   let known = Inputs.listed (required known_mismatches) in

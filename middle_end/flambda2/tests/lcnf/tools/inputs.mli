@@ -37,6 +37,26 @@ val fail : ('a, unit, string, 'b) format4 -> 'a
     if the option was not given. *)
 val required : usage:string -> 'a option -> 'a
 
+(** The action of an option that sets the reference to its argument. *)
+val set : string option ref -> Arg.spec
+
+(** Parses the options among the arguments of a command with [Arg], and returns
+    the other arguments. If the arguments are wrong, prints the error and the
+    usage message, and exits with the status 2. *)
+val options_and_files :
+  usage:string ->
+  (Arg.key * Arg.spec * Arg.doc) list ->
+  string list ->
+  string list
+
+(** As [options_and_files], for options that a program and its arguments follow.
+    The arguments of the program are not parsed. *)
+val options_and_command :
+  usage:string ->
+  (Arg.key * Arg.spec * Arg.doc) list ->
+  string list ->
+  string * string list
+
 (** The LCNF files that the arguments name. An argument is an LCNF file, or a
     directory, which stands for the LCNF files that it contains, in the order of
     their names. *)

@@ -83,7 +83,7 @@
    extern_coverage.txt
    (run %{exe:../tools/lean_test.exe} extern-coverage -runtime %{runtime}
     -translator %{project_root}/middle_end/flambda2/from_lcnf -library
-    ../lean_lib -tests %{tests}))))
+    ../lean_lib %{tests}))))
 
 (rule
  (enabled_if

@@ -108,32 +108,26 @@ let check arguments =
   let wanted_output = ref Empty in
   let rules = ref None in
   let diff_options = ref [] in
-  let rec options = function
-    | "-name" :: program :: rest ->
-      name := Some program;
-      options rest
-    | "-exit" :: file :: rest ->
-      exit_file := Some file;
-      options rest
-    | "-may-abort" :: rest ->
-      may_abort := true;
-      options rest
-    | "-expected" :: file :: rest ->
-      wanted_output := Contents_of file;
-      options rest
-    | "-unchecked" :: rest ->
-      wanted_output := Unchecked;
-      options rest
-    | "-rules" :: file :: rest ->
-      rules := Some file;
-      options rest
-    | "-strip-trailing-cr" :: rest ->
-      diff_options := ["--strip-trailing-cr"];
-      options rest
-    | [prefix] when String.length prefix > 0 && prefix.[0] <> '-' -> prefix
-    | _ -> fail "%s" usage
+  let options =
+    [ "-name", Inputs.set name, "PROGRAM The name of the program";
+      "-exit", Inputs.set exit_file, "FILE The expected exit status";
+      "-may-abort", Arg.Set may_abort, " The program may die from SIGABRT";
+      ( "-expected",
+        Arg.String (fun file -> wanted_output := Contents_of file),
+        "FILE The expected output" );
+      ( "-unchecked",
+        Arg.Unit (fun () -> wanted_output := Unchecked),
+        " Any output is accepted" );
+      "-rules", Inputs.set rules, "RULES The rules applied to each line";
+      ( "-strip-trailing-cr",
+        Arg.Unit (fun () -> diff_options := ["--strip-trailing-cr"]),
+        " Ignore a carriage return at the end of a line" ) ]
   in
-  let prefix = options arguments in
+  let prefix =
+    match Inputs.options_and_files ~usage options arguments with
+    | [prefix] -> prefix
+    | [] | _ :: _ :: _ -> fail "%s" usage
+  in
   let name = match !name with Some name -> name | None -> fail "%s" usage in
   let rules =
     match !rules with Some file -> Line_rules.read file name | None -> []

@@ -77,23 +77,17 @@ let run arguments =
   let declared = ref None in
   let missing = ref None in
   let output = ref None in
-  let rec options = function
-    | "-runtime" :: file :: rest ->
-      runtime := Some file;
-      options rest
-    | "-declared" :: file :: rest ->
-      declared := Some file;
-      options rest
-    | "-missing" :: file :: rest ->
-      missing := Some file;
-      options rest
-    | "-o" :: file :: rest ->
-      output := Some file;
-      options rest
-    | [] -> ()
-    | _ :: _ -> Inputs.fail "%s" usage
+  let files =
+    Inputs.options_and_files ~usage
+      [ "-runtime", Inputs.set runtime, "CMI The interface of the runtime";
+        ( "-declared",
+          Inputs.set declared,
+          "FILE The functions that Lean's library declares" );
+        "-missing", Inputs.set missing, "FILE The functions known to be missing";
+        "-o", Inputs.set output, "REPORT The report to write" ]
+      arguments
   in
-  options arguments;
+  if not (List.is_empty files) then Inputs.fail "%s" usage;
   let required option = Inputs.required ~usage !option in
   let runtime = Runtime_interface.read (required runtime) in
   let declared, exported = read_declared (required declared) in

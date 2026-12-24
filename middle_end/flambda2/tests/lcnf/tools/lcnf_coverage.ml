@@ -736,16 +736,13 @@ let rec atoms ~count = function
 let run arguments =
   let runtime = ref None in
   let reader = ref None in
-  let rec options = function
-    | "-runtime" :: file :: rest ->
-      runtime := Some file;
-      options rest
-    | "-reader" :: file :: rest ->
-      reader := Some file;
-      options rest
-    | files -> files
+  let arguments =
+    Inputs.options_and_files ~usage
+      [ "-runtime", Inputs.set runtime, "CMI The interface of the runtime";
+        "-reader", Inputs.set reader, "FILE The source of the reader" ]
+      arguments
   in
-  let files = Inputs.lcnf_files (options arguments) in
+  let files = Inputs.lcnf_files arguments in
   let required option = Inputs.required ~usage !option in
   let runtime = Runtime_interface.read (required runtime) in
   let reader_atoms = reader_atoms (required reader) in

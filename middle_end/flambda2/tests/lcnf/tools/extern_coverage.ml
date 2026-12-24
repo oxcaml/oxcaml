@@ -28,11 +28,11 @@
 
 let usage =
   "usage: lean_test extern-coverage -runtime CMI -translator DIR\n\
-  \         -library LCNF... -tests LCNF...\n\n\
+  \         [-library LCNF]... LCNF...\n\n\
    Reports which functions of the Lean runtime, whose compiled interface is\n\
    CMI, the test modules can reach. LCNF is a file, or a directory of files.\n\
-   The files of -tests are those of the test modules, and the files of\n\
-   -library those of the other modules, which are Lean's own.\n\n\
+   The files of -library are those of Lean's own modules, and the other\n\
+   files are those of the test modules.\n\n\
    The functions considered are those that the compiler looks up by a name\n\
    given in a Lean declaration (@[extern \"lean_...\"]). The runtime helpers,\n\
    which the translator calls itself, are not considered. DIR is the\n\
@@ -212,28 +212,18 @@ let run arguments =
   let runtime = ref None in
   let translator = ref None in
   let library = ref [] in
-  let tests = ref [] in
-  let rec options files = function
-    | "-runtime" :: file :: rest ->
-      runtime := Some file;
-      options files rest
-    | "-translator" :: dir :: rest ->
-      translator := Some dir;
-      options files rest
-    | "-library" :: rest -> options library rest
-    | "-tests" :: rest -> options tests rest
-    | file :: rest ->
-      files := file :: !files;
-      options files rest
-    | [] -> ()
+  let options =
+    [ "-runtime", Inputs.set runtime, "CMI The interface of the runtime";
+      "-translator", Inputs.set translator, "DIR The sources of the translator";
+      ( "-library",
+        Arg.String (fun file -> library := file :: !library),
+        "LCNF The code of modules that are not tests" ) ]
   in
-  let unexpected = ref [] in
-  options unexpected arguments;
-  (match !unexpected with [] -> () | _ :: _ -> Inputs.fail "%s" usage);
+  let tests = Inputs.options_and_files ~usage options arguments in
   let required option = Inputs.required ~usage !option in
   let runtime = Runtime_interface.read (required runtime) in
   let helpers = helpers (required translator) in
-  let tests = Inputs.lcnf_files (List.rev !tests) in
+  let tests = Inputs.lcnf_files tests in
   let library = Inputs.lcnf_files (List.rev !library) in
   if List.is_empty tests then Inputs.fail "%s" usage;
   let functions =
