@@ -152,7 +152,7 @@ let phys_reg ty (phys_reg : Regs.Phys_reg.t) =
     let r = hard_int_reg.(index_in_class) in
     if
       Oxcaml_flags.Experimental.is_enabled
-        Experimental_feature_registry.Feature_llvm_backend
+        Feature_llvm_backend
     then Reg.create_alias ~typ:ty r
     else r
   | Float -> hard_float_reg.(index_in_class)
@@ -948,6 +948,6 @@ let expression_supported = function
 let trap_size_in_bytes () =
   if
     Oxcaml_flags.Experimental.is_enabled
-      Experimental_feature_registry.Feature_llvm_backend
+      Feature_llvm_backend
   then 32
   else 16

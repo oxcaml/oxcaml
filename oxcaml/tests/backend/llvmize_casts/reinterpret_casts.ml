@@ -83,8 +83,7 @@ let () =
   (* [Llvmize] only supports amd64 without stack checks. *)
   if String.equal Config.architecture "amd64" && Config.no_stack_checks
   then (
-    Oxcaml_flags.Experimental.set_enabled
-      Experimental_feature_registry.Feature_llvm_backend ~enabled:true;
+    Oxcaml_flags.Experimental.set_enabled Feature_llvm_backend ~enabled:true;
     Oxcaml_flags.keep_llvmir := true;
     check "Float_of_int64" ~arg:typ_int ~returns:typ_float Float_of_int64;
     check "Int64_of_float" ~arg:typ_float ~returns:typ_int Int64_of_float;

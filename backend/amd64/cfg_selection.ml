@@ -300,8 +300,7 @@ let select_addressing' (_chunk : Cmm.memory_chunk) exp :
 
 let select_addressing chunk exp : addressing_mode * Cmm.expression =
   if
-    Oxcaml_flags.Experimental.is_enabled
-      Experimental_feature_registry.Feature_llvm_backend
+    Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
     (* Llvmize only expects [Iindexed] *)
   then Iindexed 0, exp
   else select_addressing' chunk exp
@@ -338,9 +337,7 @@ let select_store' ~is_assign addr (exp : Cmm.expression) :
 
 let select_store ~is_assign addr (exp : Cmm.expression) :
     Cfg_selectgen_target_intf.select_store_result =
-  if
-    Oxcaml_flags.Experimental.is_enabled
-      Experimental_feature_registry.Feature_llvm_backend
+  if Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
   then
     Use_default
     (* LLVM backend doesn't need target-specific instructons/operands since they
@@ -547,9 +544,7 @@ let select_operation
        Cmm.expression -> Operation.test * Cmm.expression) (op : Cmm.operation)
     (args : Cmm.expression list) dbg ~label_after :
     Cfg_selectgen_target_intf.select_operation_result =
-  if
-    Oxcaml_flags.Experimental.is_enabled
-      Experimental_feature_registry.Feature_llvm_backend
+  if Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
   then
     match op with
     | Cbswap { bitwidth } ->
@@ -597,9 +592,7 @@ let insert_op_debug' env sub_cfg op dbg rs rd :
 
 let insert_op_debug env sub_cfg op dbg rs rd :
     Cfg_selectgen_target_intf.insert_op_debug_result =
-  if
-    Oxcaml_flags.Experimental.is_enabled
-      Experimental_feature_registry.Feature_llvm_backend
+  if Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
   then Use_default
   else insert_op_debug' env sub_cfg op dbg rs rd
 
