@@ -111,7 +111,15 @@ let special_floats =
     -0.;
     1.5;
     -2.;
-    Float.nan;
+    (* Quiet and signalling NaNs of both signs, with several payloads. *)
+    Float.quiet_nan;
+    Float.signaling_nan;
+    Int64.float_of_bits 0x7FF8_0000_0000_0000L;
+    Int64.float_of_bits 0xFFF8_0000_0000_0000L;
+    Int64.float_of_bits 0x7FF0_0000_0000_0001L;
+    Int64.float_of_bits 0xFFF0_0000_0000_0001L;
+    Int64.float_of_bits 0x7FFF_FFFF_FFFF_FFFFL;
+    Int64.float_of_bits 0xFFFF_FFFF_FFFF_FFFFL;
     Float.infinity;
     Float.neg_infinity;
     Float.min_float;

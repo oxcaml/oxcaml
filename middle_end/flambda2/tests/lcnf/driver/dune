@@ -6,7 +6,10 @@
 ; The expected output of a check contains no path, time or process number. A
 ; command that must fail writes its diagnostic to a file, so that the check
 ; records its exit status, and grep -o then prints the part of the
-; diagnostic that the check is about.
+; diagnostic that the check is about. The layout of a diagnostic does not
+; depend on the terminal: the compiler breaks lines at a fixed margin, and
+; only at the break hints of its formats, which the parts printed do not
+; contain. Its colours are disabled (see ../dune).
 
 (cram
  (enabled_if
