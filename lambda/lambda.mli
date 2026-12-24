@@ -625,12 +625,11 @@ and value_kind_non_null =
       non_consts : (int * constructor_shape) list;
       (** [non_consts] must be non-empty.  For constant variants [Pintval]
           must be used.  This causes a small loss of precision but it is not
-          expected to be significant.
-
-          A float record is the [Pvariant] with no [consts] and a single
-          constructor of tag [Obj.double_array_tag].  No other [Pvariant] may
-          have a constructor with this tag. *)
+          expected to be significant. *)
     }
+  | Pfloatrecordval of { num_fields : int }
+    (** An immutable block with tag [Obj.double_array_tag] and [num_fields]
+        flat float fields: an immutable record of [float]s or of [float#]s. *)
   | Parrayval of array_kind
   | Pboxedvectorval of boxed_vector
   | Pboxedmaskval

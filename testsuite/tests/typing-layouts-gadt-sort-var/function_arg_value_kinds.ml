@@ -236,9 +236,9 @@ type _ rep3 = RF : fa rep3 | RG : fb rep3
 val mixed_flat : 'a rep3 * 'a -> int = <fun>
 |}]
 
-(* Sound: a float record against a variant. The fields of a float record are
-   flat floats, so no variant kind has a float record next to another
-   constructor: the join gives up the shape of this component. *)
+(* Sound: a float record against a variant. A float record has a kind of its
+   own, not a variant kind, so the join gives up the shape of this
+   component. *)
 type ff = { hx : float; hy : float }
 type _ rep4 = RFF : ff rep4 | RO : int option rep4
 
@@ -259,8 +259,8 @@ type _ rep4 = RFF : ff rep4 | RO : int option rep4
 val float_record : 'a rep4 * 'a -> 'a = <fun>
 |}]
 
-(* Sound: two float records of different lengths are both float records; the
-   join keeps the tag and marks the constructor shape as undetermined. *)
+(* Sound: two float records of different lengths have different kinds; the
+   join gives up the shape of this component. *)
 type ff3 = { kx : float; ky : float; kz : float }
 type _ rep5 = RFF2 : ff rep5 | RFF3 : ff3 rep5
 
@@ -275,10 +275,7 @@ type _ rep5 = RFF2 : ff rep5 | RFF3 : ff3 rep5
 (let
   (float_records =
      (function {nlocal = 0}
-       param[value<
-              (consts ())
-               (non_consts ([0: value<int>,
-                             value<(consts ()) (non_consts ([254: ?]))>]))>]
+       param[value<(consts ()) (non_consts ([0: value<int>, *]))>]
        (mixedfield 1  (?,?) param)))
   (apply (field_imm 1 (global Toploop!)) "float_records" float_records))
 val float_records : 'a rep5 * 'a -> 'a = <fun>

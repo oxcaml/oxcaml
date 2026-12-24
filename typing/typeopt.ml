@@ -1105,11 +1105,10 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
     let tag =
       match rep with
       | Record_inlined (Ordinary {runtime_tag}, _, _) -> runtime_tag
-      | Record_float | Record_ufloat -> Obj.double_array_tag
       | Record_boxed | Record_mixed _ | Record_undetermined
       | Record_inlined (Extension _, _, _) -> 0
-      | Record_unboxed | Record_dummy _ | Record_variable _
-      | Record_inlined (Null, _, _) ->
+      | Record_float | Record_ufloat | Record_unboxed | Record_dummy _
+      | Record_variable _ | Record_inlined (Null, _, _) ->
           Misc.fatal_error "Typeopt: unexpected record representation"
     in
     num_nodes_visited,
@@ -1163,10 +1162,15 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
     Misc.fatal_error
       "Typeopt.value_kind_record: unexpected variable representation"
   | Record_inlined (_, _, Variant_with_null) -> assert false
+  | Record_float | Record_ufloat ->
+    let num_fields = List.length labels in
+    num_nodes_visited + num_fields,
+    non_nullable (Pfloatrecordval { num_fields })
   | Record_inlined (_, _, (Variant_boxed _ | Variant_extensible))
-  | Record_boxed | Record_float | Record_ufloat | Record_mixed _ -> begin
+  | Record_boxed | Record_mixed _ -> begin
       let num_nodes_visited, fields =
         match rep with
+        | Record_float | Record_ufloat
         | Record_unboxed | Record_dummy _ | Record_undetermined
         | Record_variable _
         | Record_inlined (_, (Constructor_undetermined
@@ -1175,23 +1179,17 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
             (* The outer match guards against this *)
             assert false
         | Record_inlined (_, Constructor_uniform_value, _)
-        | Record_boxed | Record_float | Record_ufloat ->
+        | Record_boxed ->
             let num_nodes_visited, fields =
               List.fold_left_map
                 (fun num_nodes_visited (label:Types.label_declaration) ->
                   let num_nodes_visited = num_nodes_visited + 1 in
                   let num_nodes_visited, field =
-                    (* We're using the `Pboxedfloatval` value kind for unboxed
-                      floats inside of records. This is kind of a lie, but
-                       that was already happening here due to the float record
-                      optimization. *)
                     match rep with
-                    | Record_float | Record_ufloat ->
-                      num_nodes_visited,
-                      non_nullable (Pboxedfloatval Boxed_float64)
                     | Record_inlined _ | Record_boxed ->
                         value_kind env ~loc ~visited ~depth ~num_nodes_visited
                           label.ld_type
+                    | Record_float | Record_ufloat
                     | Record_mixed _ | Record_unboxed | Record_dummy _
                     | Record_undetermined | Record_variable _ ->
                         (* The outer match guards against this *)

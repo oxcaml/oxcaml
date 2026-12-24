@@ -1435,25 +1435,9 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
                  ~machine_width:(Env.machine_width env))
               field_kinds))
     | Pvalue
-        { nullable = Non_nullable;
-          raw_kind =
-            Pvariant
-              { consts = [];
-                non_consts = [(tag, Constructor_shape_uniform field_kinds)]
-              }
-        }
-      when tag = Obj.double_array_tag ->
-      assert (
-        List.for_all
-          (fun (kind : Lambda.value_kind) ->
-            match kind.raw_kind with
-            | Pboxedfloatval Boxed_float64 -> true
-            | Pboxedfloatval Boxed_float32
-            | Pgenval | Pintval | Pboxedintval _ | Pvariant _ | Parrayval _
-            | Pboxedvectorval _ | Pboxedmaskval ->
-              false)
-          field_kinds);
-      Some (Unboxed_float_record (List.length field_kinds))
+        { nullable = Non_nullable; raw_kind = Pfloatrecordval { num_fields } }
+      ->
+      Some (Unboxed_float_record num_fields)
     | Pvalue
         { nullable = Non_nullable; raw_kind = Pboxedfloatval Boxed_float64 } ->
       Some (Unboxed_number Naked_float)

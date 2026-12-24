@@ -233,6 +233,7 @@ let rec raw_value_kind ppf rk =
   | Pboxedmaskval -> fprintf ppf "mask"
   | Pvariant { consts; non_consts; } ->
     variant_kind value_kind ppf ~consts ~non_consts
+  | Pfloatrecordval { num_fields } -> fprintf ppf "floatrecord %d" num_fields
 
 and value_kind ppf vk =
   match vk with
@@ -297,6 +298,8 @@ let return_kind ppf (mode, kind) =
     | Pvariant { consts; non_consts; } ->
       fprintf ppf ": %a@ "
         (fun ppf () -> variant_kind value_kind ppf ~consts ~non_consts) ()
+    | Pfloatrecordval { num_fields } ->
+      fprintf ppf ": %sfloatrecord %d%s@ " smode num_fields or_null_suffix
   end
   | Punboxed_float bf -> fprintf ppf ": %s@ " (unboxed_float bf)
   | Punboxed_or_untagged_integer bi -> fprintf ppf ": %s@ " (unboxed_integer bi)
