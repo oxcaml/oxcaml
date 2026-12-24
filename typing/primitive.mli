@@ -40,7 +40,9 @@ type boxed_vector = Boxed_vec128 | Boxed_vec256 | Boxed_vec512
     [Unboxed_integer Untagged_int]
 *)
 type native_repr =
-  | Repr_poly
+  | Repr_poly of Jkind_types.Kind_operator.t
+  (** A [@layout_poly] external can bind a sort for either [any] or
+      [any addressable], so we track which. *)
   | Same_as_ocaml_repr of Jkind_types.Sort.Const.t
   | Unboxed_float of boxed_float
   | Unboxed_vector of boxed_vector

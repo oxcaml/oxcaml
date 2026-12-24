@@ -2642,6 +2642,7 @@ module Extended_machtype = struct
     | Pvoid -> [||]
     | Punboxed_product fields ->
       Array.concat (Misc.Stdlib.Iarray.to_list_map of_layout fields)
+    | Paddressable layout -> of_layout layout
 end
 
 let machtype_of_layout layout =

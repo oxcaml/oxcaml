@@ -142,7 +142,7 @@ let classify_variant_with_null_constructor payload_cstr =
   | Cstr_tuple [] -> Variant_with_null_null None
   | Cstr_tuple [payload_arg] ->
     begin match payload_arg.ca_sort with
-    | Some sort when Jkind_types.Sort.Const.all_void sort ->
+    | Some sort when Jkind_types.Sort.Const.all_void_for_constructor_arg sort ->
       Variant_with_null_null (Some sort)
     | Some _ | None ->
       Variant_with_null_payload { payload_cstr; payload_arg }

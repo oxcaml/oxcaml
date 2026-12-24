@@ -2269,6 +2269,11 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
           (Pmake_unboxed_product layouts,
            Misc.Stdlib.Iarray.to_list_map fst lls, loc),
         Punboxed_product layouts
+      | Paddressable layout ->
+        (* CR box: consider changing this once addressable voids are no longer
+           allowed in [[@immediate_all_void_constructor]] arguments. *)
+        let e, layout = lambda_void_of_layout layout in
+        e, addressable layout
       | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
       | Punboxed_vector _ | Punboxed_mask | Pbottom | Psplicevar _ ->
         fatal_error "Matching.get_exr_args_constr: non-void layout"
@@ -2670,6 +2675,7 @@ let get_expr_args_tuple ~is_unboxed ~scopes shape head
   let layouts = Misc.Stdlib.Iarray.of_list_map snd shape in
   let mut = compose_mut mut Immutable in
   if is_unboxed then
+    let layouts = Iarray.map Lambda.unboxed_tuple_component_layout layouts in
     List.mapi (fun pos (sort, layout) ->
       {
         arg = Lprim (Punboxed_product_field (pos, layouts), [ arg ], loc);
@@ -2842,9 +2848,10 @@ let get_expr_args_record_unboxed_product ~scopes head
   in
   let lbl_layouts =
     Misc.Stdlib.Iarray.of_array_map (fun lbl ->
-      Typeopt.layout_of_sort lbl.lbl_loc
-        (Jkind.Sort.default_for_transl_and_get
-           (unboxed_label_sort lbl lbl_repres))
+      Lambda.record_field_layout lbl.lbl_inherit
+        (Typeopt.layout_of_sort lbl.lbl_loc
+           (Jkind.Sort.default_for_transl_and_get
+              (unboxed_label_sort lbl lbl_repres)))
     ) all_labels
   in
   let rec make_args pos =

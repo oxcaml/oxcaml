@@ -35,11 +35,29 @@ let errf fmt = Misc.fatal_errorf ("slambda eval: " ^^ fmt)
 type error =
   | Block_index_gap_overflow_possible
   | No_static_data of Compilation_unit.t
+  | Box_primitive_on_simd of { is_unboxing : bool }
 
 exception Error of Location.t * error
 
 let raise_error ~loc e =
   raise (Error (Debuginfo.Scoped_location.to_location loc, e))
+
+(* CR box: We run into problems if we try to [%box] vectors or masks, since we
+   can construct a [vec128] (or [mask]) through either [Box_number] or by boxing
+   a [vec128#] (or [mask#]). If boxing always uses [Box_number], it is
+   incompatible with record projection (since [t : vec128] may be a singleton
+   unboxed record); if boxing always makes a block, it is incompatible with
+   [vec128]s. To avoid needing to make flambda changes, we ban these cases for
+   now. *)
+let check_box_layout ~loc ~is_unboxing (layout : layout) =
+  match layout with
+  | Punboxed_vector _ | Punboxed_mask ->
+    raise (Error (loc, Box_primitive_on_simd { is_unboxing }))
+  | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _ | Pvoid
+  | Punboxed_product _ | Paddressable _ ->
+    Typeopt.assert_mixed_product_support_for_lambda_shape loc Block [| layout |]
+  | Ptop | Pbottom | Psplicevar _ -> ()
+
 (* Check that expansion left no unresolved layouts or templates. *)
 
 exception Found_a_splice
@@ -52,6 +70,7 @@ let rec assert_layout_contains_no_splices : Lambda.layout -> unit = function
   | Pvalue value_kind -> assert_value_kind_contains_no_splices value_kind
   | Punboxed_product layouts ->
     Iarray.iter assert_layout_contains_no_splices layouts
+  | Paddressable layout -> assert_layout_contains_no_splices layout
 
 and assert_value_kind_contains_no_splices { raw_kind; nullable = _ } =
   assert_raw_value_kind_contains_no_splices raw_kind
@@ -500,6 +519,7 @@ end = struct
       symbol_arg_of_unboxed_or_untagged_integer ui
     | Punboxed_vector uv -> symbol_arg_of_unboxed_vector uv
     | Punboxed_product layouts -> symbol_arg_of_unboxed_product layouts
+    | Paddressable layout -> symbol_arg_of_layout layout ^ "_addressable"
     | Punboxed_mask -> "mask"
     | Pvoid -> "void"
     | Ptop | Pbottom | Psplicevar _ ->
@@ -830,6 +850,9 @@ and eval_layout env old_layout =
     if new_layouts == old_layouts
     then old_layout
     else Punboxed_product new_layouts
+  | Paddressable old_inner ->
+    let new_inner = eval_layout env old_inner in
+    if new_inner == old_inner then old_layout else addressable new_inner
   | Pvalue old_value_kind ->
     let new_value_kind = eval_value_kind env old_value_kind in
     if new_value_kind == old_value_kind
@@ -1592,10 +1615,24 @@ and eval_prim ?name ctx env old_lambda old_prim old_args loc =
        else Patomic_compare_set_idx { layout = new_layout; mode })
   | Pbox (old_layout, mode) ->
     let new_layout = eval_layout env old_layout in
-    dyn (if new_layout == old_layout then old_prim else Pbox (new_layout, mode))
+    dyn
+      (if new_layout == old_layout
+       then old_prim
+       else (
+         check_box_layout
+           ~loc:(Debuginfo.Scoped_location.to_location loc)
+           ~is_unboxing:false new_layout;
+         Pbox (new_layout, mode)))
   | Punbox old_layout ->
     let new_layout = eval_layout env old_layout in
-    dyn (if new_layout == old_layout then old_prim else Punbox new_layout)
+    dyn
+      (if new_layout == old_layout
+       then old_prim
+       else (
+         check_box_layout
+           ~loc:(Debuginfo.Scoped_location.to_location loc)
+           ~is_unboxing:true new_layout;
+         Punbox new_layout))
   | Pbytes_to_string | Pbytes_of_string | Pignore
   | Pgetglobal (_, Dynamic)
   | Pgetpredef _ | Pmakefloatblock _ | Pmakeufloatblock _ | Pmakelazyblock _
@@ -2053,6 +2090,10 @@ let eval ~cu_static_data template_lam =
       { CU_data.templates = Ctx.store ctx; cu = slv_comptime }, lambda)
 
 let report_error_doc ppf = function
+  | Box_primitive_on_simd { is_unboxing } ->
+    let prim = if is_unboxing then "%unbox" else "%box" in
+    Fmt.fprintf ppf "The %a primitive cannot be used on vectors or masks."
+      Misc.Style.inline_code prim
   | No_static_data cu ->
     Fmt.fprintf ppf
       "No compilation unit found in path for %a,@ but it is required for \

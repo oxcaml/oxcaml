@@ -86,6 +86,42 @@ let imm_marshal_round_trip =
 val imm_marshal_round_trip : string = "imm 0"
 |}]
 
+(* Record arguments. A record field is addressable unless it is [inherit]. *)
+
+type fld = #{ x : unit# }
+type inh = #{ inherit y : unit# }
+type imm_rec =
+  | Fld of fld [@immediate_all_void_constructor]
+  | Inh of inh [@immediate_all_void_constructor]
+  | Both of #(fld * inh) [@immediate_all_void_constructor]
+[%%expect{|
+type fld = #{ x : unit#; }
+type inh = #{ inherit y : unit#; }
+type imm_rec =
+    Fld of fld [@immediate_all_void_constructor]
+  | Inh of inh [@immediate_all_void_constructor]
+  | Both of #(fld * inh) [@immediate_all_void_constructor]
+|}]
+
+let imm_rec_reprs =
+  [describe (Fld #{ x = #() }); describe (Inh #{ y = #() });
+   describe (Both #(#{ x = #() }, #{ y = #() }))]
+[%%expect{|
+val imm_rec_reprs : string list = ["imm 0"; "imm 1"; "imm 2"]
+|}]
+
+let imm_rec_match =
+  List.map
+    (function
+      | Fld f -> let #() = f.#x in "matched Fld"
+      | Inh i -> let #() = i.#y in "matched Inh"
+      | Both #(f, i) -> let #() = f.#x in let #() = i.#y in "matched Both")
+    [Fld #{ x = #() }; Inh #{ y = #() }; Both #(#{ x = #() }, #{ y = #() })]
+[%%expect{|
+val imm_rec_match : string list =
+  ["matched Fld"; "matched Inh"; "matched Both"]
+|}]
+
 (* All-void constructors without the attribute are blocks. *)
 
 type blk =
