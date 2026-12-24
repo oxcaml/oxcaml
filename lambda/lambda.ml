@@ -990,8 +990,10 @@ let unboxed_product_boxed_like elems =
      boxed products are not floats. *)
   | Some [Punboxed_float Unboxed_float64] -> None
   | Some [leaf] -> Some leaf
-  (* In the future, this can get more precise. For instance, we could decide to
-     box [bits8 inherit & bits8 inherit] as a tagged immediate. *)
+  (* In the future, we could give specialized boxing to more cases. For
+     instance, we could decide to box [bits8 inherit & bits8 inherit] as a
+     tagged immediate (in which case the return type would be richer than a
+     [layout]). *)
   | None | Some (_ :: _ :: _) -> None
 
 let rec equal_ignorable_product_element_kind k1 k2 =
@@ -3614,7 +3616,7 @@ let will_be_reordered (layout : layout) =
   in
   acc.last_value_after_flat
 
-let primitive_result_layout (p : primitive) =
+let rec primitive_result_layout (p : primitive) =
   assert (Clflags.target_is_native () || Clflags.is_flambda2 ());
   match p with
   | Pphys_equal (Eq | Noteq) -> layout_int
@@ -3867,7 +3869,7 @@ let primitive_result_layout (p : primitive) =
   | Pset_pinned_ptr _ -> layout_unit
   (* This should be updated alongside [classify_layout_for_boxing] and
      [implied_box_axes]. *)
-  | Pbox (layout, _) -> (
+  | Pbox (layout, mode) -> (
     match layout with
     | Pvoid -> layout_unit
     | Punboxed_or_untagged_integer
@@ -3883,9 +3885,7 @@ let primitive_result_layout (p : primitive) =
     | Punboxed_product elements -> (
       match unboxed_product_boxed_like elements with
       | None -> layout_block
-      (* Either an immediate or a block: bytecode still boxes all products as
-         blocks. *)
-      | Some _ -> non_null_value Pgenval)
+      | Some boxed_like -> primitive_result_layout (Pbox (boxed_like, mode)))
     | Pvalue _
     | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
     | Punboxed_mask | Paddressable _ ->
