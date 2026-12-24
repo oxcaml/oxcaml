@@ -430,21 +430,23 @@ val link_inputs :
   string list
 (** Returns the files from which to link an executable, given the files on the
     command line. If some of them are units produced by {!compile}, or archives
-    that contain such units, the libraries required by Lean code are added,
-    unless they were given already. These libraries are [unix], [lean_runtime]
-    and the archive of the units compiled from Lean's libraries. A library is
-    given by a file of its name, or by an archive that contains its units. A
-    library that is added comes after the given libraries on which it depends,
-    and before all the other files if there are none.
+    or packs that contain such units, the libraries required by Lean code are
+    added, unless they were given already. These libraries are [unix],
+    [lean_runtime] and the archive of the units compiled from Lean's libraries.
+    A library is given by a file of its name, or by an archive that contains its
+    units. A library that is added comes after the given libraries on which it
+    depends, and before all the other files if there are none.
 
     A unit is located in the same way as the linker locates it. The unit was
     compiled from Lean exactly if its [.cmx] file says so
-    ([Cmx_format.ui_compiled_from_lean]), which that of a pack never does. Its
-    record ([.lean-user]) must then exist and must match that [.cmx] file and
-    the object file beside it, otherwise the link fails.
+    ([Cmx_format.ui_compiled_from_lean]) and it is not a pack. Its record
+    ([.lean-user]) must then exist and must match that [.cmx] file and the
+    object file beside it, otherwise the link fails.
 
-    An archive says the same of each of its units. No record is read for such a
-    unit, so the link does not check its files, and does not run its [main].
+    An archive says the same of each of its units, and the [.cmx] file of a pack
+    says whether it has a member compiled from Lean. No record is read for such
+    a unit or member, so the link does not check its files, and does not run its
+    [main].
 
     If no file has a unit compiled from Lean, the files are returned unchanged,
     and neither a record nor a Lean runtime is read, whatever the modules of the
@@ -462,8 +464,8 @@ val link_inputs :
     [main], since the program does not run it.
 
     The size of fiber stacks is set, as described for [-lean-task-fibers], if
-    one of the files is such a unit or an archive that contains one and
-    [-no-lean-task-fibers] is not given, or if [-lean-task-fibers] is given.
+    one of the files is such a unit, or an archive or pack that contains one,
+    and [-no-lean-task-fibers] is not given, or if [-lean-task-fibers] is given.
 
     If a [.cmx] file on the command line was compiled against a different
     version of the unit of another [.cmx] file on the command line, the link

@@ -360,10 +360,10 @@ ocamlopt -lean-library lean_lib obj/models__Shape.cmx \
 
 A unit is compiled from Lean if its `.cmx` file says so, in a field that
 only the compilation of a Lean module sets. An archive says the same of
-each of its units. A pack is not such a unit, whatever its members are.
-For a unit compiled from Lean, `ocamlobjinfo` prints
+each of its units, and the `.cmx` file of a pack says whether it has such
+a member. For such a unit or pack, `ocamlobjinfo` prints
 `Compiled from Lean: YES`. If one of the files given is such a unit, or
-an archive that contains one, the link adds `unix.cmxa`,
+an archive or a pack that contains one, the link adds `unix.cmxa`,
 `lean_runtime.cmxa` and `L/lean_lib.cmxa`, and sets the size of fiber
 stacks (see "Fibers and the minor heap" in the guide). A link in which no
 unit is compiled from Lean is a link of OxCaml units. It reads neither a

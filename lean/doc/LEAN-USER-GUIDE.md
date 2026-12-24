@@ -848,11 +848,9 @@ with `-output-obj`. With `-a`, `-pack` or `-shared`, units compiled from
 Lean are treated as other units are. Lean modules compiled with the same
 `-for-pack` can import each other.
 
-At a link, the driver looks for units compiled from Lean inside archives,
-but not inside packs. A program whose Lean code is all in packs needs
-`unix.cmxa`, `lean_runtime.cmxa`, the archive `lean_lib.cmxa` of the
-Lean directory or library and `-lean-task-fibers`, given explicitly. A
-program does not run a Lean `main` contained in an archive or a pack.
+At a link, the driver looks for units compiled from Lean inside archives
+and packs too, and adds the same libraries for them. A program does not
+run a Lean `main` contained in an archive or a pack.
 
 ### The Lean directory is a cache for interactive use
 

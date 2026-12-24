@@ -158,17 +158,41 @@ let unit_names (info : Cmx_format.library_infos) =
 
 let runtime_unit = "Lean_runtime"
 
-(* The units of an archive given to the link, each with whether it was
-   compiled from Lean. No record is read for a unit of an archive. *)
-let archive_units info =
-  match info with
-  | None -> []
-  | Some (info : Cmx_format.library_infos) ->
+(* A pack or an archive that is given to the link. No record is read for its
+   units. *)
+type bundle = {
+  units : (string * bool) list;
+      (* The units of an archive, or the pack, each with whether it was
+         compiled from Lean or, for a pack, has a member that was. *)
+  imported_runtime : string option;
+      (* The digest under which it imports the interface Lean_from_lcnf. *)
+}
+
+let has_lean_code bundle =
+  List.exists (fun (_, compiled_from_lean) -> compiled_from_lean) bundle.units
+
+let archive_bundle (info : Cmx_format.library_infos) =
+  {
+    units =
       List.map
         (fun (unit : Cmx_format.lib_unit_info) ->
           ( Compilation_unit.name_as_string unit.li_name,
             unit.li_compiled_from_lean ))
-        info.lib_units
+        info.lib_units;
+    imported_runtime = Lean_records.archive_marker info;
+  }
+
+let pack_bundle (info : Cmx_format.unit_infos) =
+  {
+    units =
+      [
+        ( Compilation_unit.name_as_string info.ui_unit,
+          info.ui_compiled_from_lean );
+      ];
+    imported_runtime = lean_from_lcnf_crc info.ui_imports_cmi;
+  }
+
+let no_bundle = { units = []; imported_runtime = None }
 
 (* A [.cmx] file given to the link, as the linker finds it, with the name of
    its unit, whether the unit was compiled from Lean, and the digest under
@@ -176,8 +200,8 @@ let archive_units info =
    records whether the unit was compiled from Lean
    ([Cmx_format.ui_compiled_from_lean]). Nothing else is read to decide this:
    a link without Lean code reads the files that the linker reads, whatever
-   its modules are named. A pack has no such description, and is treated like
-   other units.
+   its modules are named. A pack has no record, and is treated like an
+   archive (see [bundle]).
 
    The object file, and the record with -lean-library, are located as the
    linker locates the object file of a [.cmx] file (see
@@ -194,15 +218,17 @@ type unit_file = {
   beside : string -> string option;
 }
 
-let unit_file ~obj_ext requested =
+type cmx_file = Unit of unit_file | Pack of bundle | Other_file
+
+let read_cmx_file ~obj_ext requested =
   match find_unit_file ~obj_ext requested with
-  | None -> None
+  | None -> Other_file
   | Some file -> (
       match Compilenv.read_unit_info file with
-      | exception (Compilenv.Error _ | Sys_error _) -> None
+      | exception (Compilenv.Error _ | Sys_error _) -> Other_file
       | info, _ -> (
           match info.Cmx_format.ui_defines with
-          | _ :: _ :: _ -> None
+          | _ :: _ :: _ -> Pack (pack_bundle info)
           | [] | [ _ ] ->
               let unit = Compilation_unit.name_as_string info.ui_unit in
               let beside extension =
@@ -213,7 +239,7 @@ let unit_file ~obj_ext requested =
                   try Some (Load_path.find (name ^ extension))
                   with Not_found -> None
               in
-              Some
+              Unit
                 {
                   file;
                   unit;
@@ -446,7 +472,12 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
      alert once. The order of the alerts, and the first error, can differ from
      the linker's. *)
   let libraries = List.map (read_archive ~lib_ext) objects in
-  let unit_files = List.map (unit_file ~obj_ext) objects in
+  let cmx_files = List.map (read_cmx_file ~obj_ext) objects in
+  let unit_files =
+    List.map
+      (function Unit unit -> Some unit | Pack _ | Other_file -> None)
+      cmx_files
+  in
   let recorded =
     List.map2
       (fun requested unit_file ->
@@ -466,20 +497,23 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
       (fun requested recorded -> (requested, Option.map fst recorded))
       objects recorded
   in
-  let archives = List.map archive_units libraries in
+  let bundles =
+    List.map2
+      (fun library cmx_file ->
+        match (library, cmx_file) with
+        | Some info, _ -> archive_bundle info
+        | None, Pack pack -> pack
+        | None, (Unit _ | Other_file) -> no_bundle)
+      libraries cmx_files
+  in
   let has_lean_file =
     List.exists (fun (_, unit) -> Option.is_some unit) found
   in
-  let has_lean_archive =
-    List.exists
-      (List.exists (fun (_, compiled_from_lean) -> compiled_from_lean))
-      archives
-  in
-  match has_lean_file || has_lean_archive with
+  match has_lean_file || List.exists has_lean_code bundles with
   | false ->
-      (* The Lean code of a program can be in a pack, where the driver does
-         not look for it. -lean-task-fibers then requests what is otherwise
-         the default. *)
+      (* The Lean code of a program can be in a plugin, which the link does
+         not see. -lean-task-fibers then requests what is otherwise the
+         default. *)
       (match !Oxcaml_flags.Lean.task_fibers with
       | Set true -> set_task_fibers ()
       | Set false | Default -> ());
@@ -494,14 +528,14 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
       let position library ~is_unit =
         let _, position =
           List.fold_left2
-            (fun (index, position) file units ->
+            (fun (index, position) file { units; _ } ->
               let gives =
                 String.equal (Filename.basename file)
                   (Filename.basename library)
                 || List.exists is_unit units
               in
               (index + 1, if gives then Some index else position))
-            (0, None) objects archives
+            (0, None) objects bundles
         in
         position
       in
@@ -514,10 +548,10 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
       (* The driver reads the Lean directory or library for the record of a
          unit given as a file, and for the archive of the units of Lean's
          libraries, unless the command gives that archive. If the Lean code
-         is all in archives, and the command names neither a Lean library nor
-         a Lean directory, the archive is only added if the default Lean
-         directory exists. Otherwise the linker reports the units that are
-         missing, as it did before the driver examined archives.
+         is all in archives and packs, and the command names neither a Lean
+         library nor a Lean directory, the archive is only added if the
+         default Lean directory exists. Otherwise the linker reports the units
+         that are missing, as it did before the driver examined archives.
 
          A unit of Lean's libraries was compiled from Lean. An OxCaml unit of
          a project can have the name of one, such as Std. *)
@@ -602,21 +636,16 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
             ->
               ())
         found unit_files;
-      (* The units of an archive that were compiled from Lean import the
-         interface under one digest, which the archive records. *)
+      (* The units of an archive or of a pack that were compiled from Lean
+         import the interface under one digest, which the archive or the pack
+         records. *)
       List.iter2
-        (fun ((file, library), units) given ->
-          match library with
-          | Some (info : Cmx_format.library_infos)
-            when (not given)
-                 && List.exists
-                      (fun (_, compiled_from_lean) -> compiled_from_lean)
-                      units -> (
-              match Lean_records.archive_marker info with
-              | Some _ as marker -> check_runtime file marker
-              | None -> ())
+        (fun (file, bundle) given ->
+          match bundle.imported_runtime with
+          | Some _ as marker when (not given) && has_lean_code bundle ->
+              check_runtime file marker
           | Some _ | None -> ())
-        (List.combine (List.combine objects libraries) archives)
+        (List.combine objects bundles)
         given_runtimes;
       if reads_lean_lib then Lean_paths.add_include_directory lean_lib;
       Lean_paths.add_runtime_directories ();

@@ -86,8 +86,8 @@ type unit_infos =
                                      present iff compiled with -lto-support *)
     ui_file_sections: File_sections.t;
     ui_need_stdlib: bool;         (* caml_standard_library_nat needed *)
-    ui_compiled_from_lean: bool;  (* Compiled from a Lean module. False for a
-                                     pack, whatever its members are. *)
+    ui_compiled_from_lean: bool;  (* Compiled from a Lean module, or a pack
+                                     with such a member *)
   }
 
 type unit_infos_raw =

@@ -1,8 +1,7 @@
 Units that import Lean_from_lcnf but were not compiled from Lean are linked
-like other units. The check covers a pack of a unit compiled from Lean,
-which the user guide states is treated like other units (with the
-libraries given explicitly), and a unit of a project that has its own
-Lean_from_lcnf.
+like other units. The check covers a unit of a project that has its own
+Lean_from_lcnf. A pack of a unit compiled from Lean links with and without
+the libraries given explicitly.
 
   $ mkdir -p lookalike/project lookalike/lower lookalike/bundle
   $ cd lookalike
@@ -32,14 +31,23 @@ Lean_from_lcnf.
   >   client.ml -o packed
   $ ./packed
   42
+  $ ocamlopt_lean -O3 -lean-library ../small_library -I ../small_library \
+  >   P.cmx client.ml -o packed_alone
+  $ ./packed_alone
+  42
+  $ ocamlopt_lean -a P.cmx -o p.cmxa
+  $ ocamlopt_lean -O3 -lean-library ../small_library -I ../small_library \
+  >   p.cmxa client.ml -o packed_archive
+  $ ./packed_archive
+  42
 
-The .cmx file of a unit compiled from Lean says so, and so does an archive
-that contains the unit. That of a pack of the unit does not, and neither does
-that of an OxCaml unit. ocamlobjinfo.opt is the ocamlobjinfo of the build.
+The .cmx file of a unit compiled from Lean says so, and so do that of a pack
+of the unit and an archive that contains the unit. That of an OxCaml unit
+does not. ocamlobjinfo.opt is the ocamlobjinfo of the build.
 
   $ ocamlopt_lean -O3 -lean-library ../small_library -c Q.lean
   $ ocamlopt_lean -a Q.cmx client.cmx -o mixed.cmxa
-  $ for file in N.cmx Q.cmx mixed.cmxa P.cmx client.cmx project/Client.cmx \
+  $ for file in N.cmx Q.cmx mixed.cmxa P.cmx p.cmxa client.cmx project/Client.cmx \
   >   project/Lean_from_lcnf.cmx
   > do
   >   echo "$file: $(ocamlobjinfo.opt $file | grep -c '^Compiled from Lean')"
@@ -47,7 +55,8 @@ that of an OxCaml unit. ocamlobjinfo.opt is the ocamlobjinfo of the build.
   N.cmx: 1
   Q.cmx: 1
   mixed.cmxa: 1
-  P.cmx: 0
+  P.cmx: 1
+  p.cmxa: 1
   client.cmx: 0
   project/Client.cmx: 0
   project/Lean_from_lcnf.cmx: 0

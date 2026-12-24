@@ -252,7 +252,8 @@ end) : S = struct
         ui_lto_info = None;
         ui_file_sections = File_sections.Builder.build file_sections;
         ui_need_stdlib;
-        ui_compiled_from_lean = false
+        ui_compiled_from_lean =
+          List.exists (fun info -> info.ui_compiled_from_lean) units
       }
     in
     Compilenv.write_unit_info pkg_infos cmxfile
