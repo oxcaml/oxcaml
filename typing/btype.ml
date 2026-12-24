@@ -151,7 +151,9 @@ let rec pool_of_level level = function
 
 (* Create a new pool at given level, and use it locally. *)
 let with_new_pool ~level f =
-  let new_pool_stack = Pool {level; pool = []; sort_pool = []; next = !pool_stack} in
+  let new_pool_stack =
+    Pool { level; pool = []; sort_pool = []; next = !pool_stack }
+  in
   let r = Misc.protect_refs [ R(pool_stack, new_pool_stack) ] f in
   match new_pool_stack with
   | Pool p -> (r, p.pool, p.sort_pool)
