@@ -773,6 +773,10 @@ val unboxed_tuple_component_layout : layout -> layout
 (** Makes the layout of a record field addressable, unless it is [inherit]. *)
 val record_field_layout : inherit_flag -> layout -> layout
 
+(** [unboxed_product_boxed_like elements] is [None] when [%box] boxes the
+    product as a block, and [Some l] if it boxes it like [l]. *)
+val unboxed_product_boxed_like : mixed_block_shape -> layout option
+
 val print_boxed_vector : Format.formatter -> boxed_vector -> unit
 
 val equal_ignorable_product_element_kind :

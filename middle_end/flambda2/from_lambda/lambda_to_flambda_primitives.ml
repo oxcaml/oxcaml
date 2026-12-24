@@ -1953,7 +1953,8 @@ type boxing_classification =
   | Boxed_number of K.Boxable_number.t
   | Void_immediate
 
-let classify_layout_for_boxing ~machine_width ~prim_name (layout : L.layout) =
+let rec classify_layout_for_boxing ~machine_width ~prim_name (layout : L.layout)
+    =
   let tagged_if_32_bits_fit kind =
     match (machine_width : Target_system.Machine_width.t) with
     | Sixty_four | Thirty_two_no_gc_tag_bit -> Tagged kind
@@ -1978,9 +1979,15 @@ let classify_layout_for_boxing ~machine_width ~prim_name (layout : L.layout) =
       "classify_layout_for_boxing: %s: vector or mask layout %a should have \
        been rejected by [Slambda.check_box_layout]"
       prim_name Printlambda.layout layout
+  | Punboxed_product elements -> (
+    match L.unboxed_product_boxed_like elements with
+    (* Unarization erases the void components, leaving only [boxed_like]. *)
+    | Some boxed_like ->
+      classify_layout_for_boxing ~machine_width ~prim_name boxed_like
+    | None -> Block [| layout |])
   | Pvalue _
   | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
-  | Punboxed_product _ | Paddressable _ ->
+  | Paddressable _ ->
     (* It's fine to use a length-1 shape because unarization will flatten
        products and erase voids anyway. *)
     Block [| layout |]
