@@ -623,7 +623,9 @@ is already set there.
 Some options are treated differently for a Lean file.
 
 - **Optimisation level**: Lean files are compiled at `-O3` unless the
-  command line or `OCAMLPARAM` gives another level, such as `-O2`. The
+  command line or `OCAMLPARAM` gives another level, such as `-O2` (see
+  "Options" for the settings of `OCAMLPARAM` that `-lean-make-library`
+  does not see). The
   OxCaml files of the same command keep their own default, so the examples
   of this guide give `-O3` for them.
 - **Defaults**: `-no-float-op-fusion`, as Lean's results require,

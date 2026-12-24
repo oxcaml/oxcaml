@@ -13,14 +13,16 @@
 ; compiler must not colour them. Dune runs its commands with
 ; OCAML_COLOR=always when its own output is coloured, for example when
 ; CLICOLOR_FORCE=1 is set. A message then contains escape sequences around
-; the names that it quotes.
+; the names that it quotes. The compiler breaks the lines of its messages at
+; the width COLUMNS, if that is a number, so the variable is cleared.
 
 (env
  (_
   (binaries
    (tools/ocamlopt_lean.exe as ocamlopt_lean))
   (env-vars
-   (OCAML_COLOR never))))
+   (OCAML_COLOR never)
+   (COLUMNS ""))))
 
 ; lean_backend.key changes when the compiler, the runtime or the exporter of
 ; the build changes, or Lean does. The rules that compile or link Lean code

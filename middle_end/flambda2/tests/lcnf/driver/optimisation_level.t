@@ -1,7 +1,8 @@
 A Lean file is compiled at -O3 unless the command or OCAMLPARAM gives another
 level. The options that set a parameter of inlining still apply. small_sizes
 has the values that two parameters have when no level is given, so the first
-"different" shows that the default for a Lean file is a level.
+"different" shows that the default for a Lean file is a level. The check does
+not distinguish -O3 from -O2, which give this file the same code.
 
   $ cat > Level.lean <<'END'
   > def poly (n : UInt64) : UInt64 :=
