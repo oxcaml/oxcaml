@@ -44,6 +44,15 @@ module T = Flow_types
    because inlined callsite/entry counters are important to preserve context.
    The rest of these counters don't seem to matter much. *)
 
+(* CR-someday yusumez: We wouldn't need this if counters could additionally
+   attach to continuation handlers themselves (and [Ccatch] in Cmm, and basic
+   blocks in SSA/CFG, etc.). Metadata emission + profile generation still work
+   with this since they can handle any counter event in any part of the
+   executable. This is more robust and simpler than what we do now. The catch is
+   that we would have to touch a lot of modules in simplify and to_cmm to make
+   this work (plus a bunch of other subtleties later on). We will experiment
+   with this as a follow-up. *)
+
 let none : T.Fdo_orphans_result.t =
   { at_entry = Fdo_annotation.empty;
     after_use = Apply_cont_rewrite_id.Map.empty
