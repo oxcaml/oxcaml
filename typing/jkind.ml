@@ -3526,7 +3526,7 @@ let any_layout env jkind =
     | Any sa -> Some (Id, sa)
     | Addressable l ->
       Option.map
-        (fun (_, sa) -> Jkind_types.Kind_operator.Addressable, sa)
+        (fun (op, sa) -> Jkind_types.Kind_operator.compose op Addressable, sa)
         (go l)
     | Sort _ | Product _ | Box _ -> None
   in

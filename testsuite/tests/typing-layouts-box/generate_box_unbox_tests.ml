@@ -13,6 +13,8 @@
 
    As a disclaimer, this generation file is mostly unreviewed, but the shape
    of the generated code has been reviewed. *)
+(* CR box: Once supported, also generate boxing/unboxing of vectors, masks, and
+   products with multiple [inherit] components. *)
 
 let sprintf = Printf.sprintf
 
