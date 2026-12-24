@@ -974,6 +974,26 @@ let record_field_layout (inherit_ : inherit_flag) layout =
   | Not_inherited -> addressable layout
   | Inherited -> layout
 
+let unboxed_product_boxed_like elems =
+  let rec non_void_leaves_if_no_addressable acc layout =
+    match acc, layout with
+    | None, _ -> None
+    | Some _, Pvoid -> acc
+    | Some _, Punboxed_product elements ->
+      Iarray.fold_left non_void_leaves_if_no_addressable acc elements
+    | Some leaves, _ ->
+      if is_addressable layout then None else Some (layout :: leaves)
+  in
+  match Iarray.fold_left non_void_leaves_if_no_addressable (Some []) elems with
+  | Some [] -> Some Pvoid
+  (* A boxed [float64] is a float block, but [implied_box_axes] says that
+     boxed products are not floats. *)
+  | Some [Punboxed_float Unboxed_float64] -> None
+  | Some [leaf] -> Some leaf
+  (* In the future, this can get more precise. For instance, we could decide to
+     box [bits8 inherit & bits8 inherit] as a tagged immediate. *)
+  | None | Some (_ :: _ :: _) -> None
+
 let rec equal_ignorable_product_element_kind k1 k2 =
   match k1, k2 with
   | Pint_ignorable, Pint_ignorable -> true
@@ -3860,9 +3880,15 @@ let primitive_result_layout (p : primitive) =
     (* CR box: If we add mutability tracking (depending on when specialization
        happens), we could compute more precise layouts for blocks, like that
        of a tuple. *)
+    | Punboxed_product elements -> (
+      match unboxed_product_boxed_like elements with
+      | None -> layout_block
+      (* Either an immediate or a block: bytecode still boxes all products as
+         blocks. *)
+      | Some _ -> non_null_value Pgenval)
     | Pvalue _
     | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
-    | Punboxed_mask | Punboxed_product _ | Paddressable _ ->
+    | Punboxed_mask | Paddressable _ ->
       layout_block
     (* Unknown how we will box: either an immediate or a block, depending on
        the target platform. *)
