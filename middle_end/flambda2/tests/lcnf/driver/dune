@@ -8,6 +8,16 @@
 ; records its exit status, and grep -o then prints the part of the
 ; diagnostic that the check is about.
 
+; The checks compare the text of diagnostics, so the compiler must not color
+; them. Where dune colors its own output, as with CLICOLOR_FORCE in CI, it sets
+; OCAML_COLOR to always for the commands that it runs. This stanza also applies
+; to the subdirectories.
+
+(env
+ (_
+  (env-vars
+   (OCAML_COLOR never))))
+
 (cram
  (enabled_if
   (= %{context_name} main))
