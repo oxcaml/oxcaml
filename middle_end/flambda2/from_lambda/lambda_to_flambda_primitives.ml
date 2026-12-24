@@ -654,8 +654,9 @@ let untag_naked ~prim_name (kind : I_or_f.t) (arg : H.simple_or_prim) :
       prim_name I_or_f.print kind
 
 (* CR box: We should unify the [(un)tag_foo] functions below with the helpers
-   above. We do not do so yet, as it changes code generation by way of adding
-   [Naked_immediate] + [(Un)tag_immediate]s. *)
+   above. We do not do so yet, as they change code generation by way of adding
+   an extra conversion through a [Naked_immediate], rather than always
+   tagging/untagging the value directly. *)
 
 let tag_int (arg : H.expr_primitive) : H.expr_primitive =
   Unary (Tag_immediate, Prim arg)
@@ -1978,7 +1979,8 @@ let boxing_of_layout ~machine_width ~prim_name (layout : L.layout) : boxing =
   | Pvalue _
   | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
   | Punboxed_mask | Punboxed_product _ | Paddressable _ ->
-    (* Unarization will flatten products and erases voids. *)
+    (* It's fine to use a length-1 shape because unarization will flatten
+       products and erase voids anyway. *)
     Block [| layout |]
   | Ptop -> Misc.fatal_errorf "boxing_of_layout: %s: Ptop layout" prim_name
   | Pbottom ->
