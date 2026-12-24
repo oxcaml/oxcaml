@@ -73,3 +73,29 @@ get_mid:
   call  caml_raise_exn@PLT
 .L1:
 |}]
+
+(* The successors that stay in the loop are the fallthroughs, so that the body
+   of the loop is contiguous and both exits are after it. *)
+
+let rec mem (x : int) (l : int list) =
+  match l with
+  | [] -> false
+  | y :: l -> if x = y then true else mem x l
+[%%expect_asm X86_64{|
+mem:
+  testb $1, %bl
+  jne   .L1
+.L0:
+  movq  (%rbx), %rdi
+  cmpq  %rdi, %rax
+  je    .L2
+  movq  8(%rbx), %rbx
+  testb $1, %bl
+  je    .L0
+.L1:
+  movl  $1, %eax
+  ret
+.L2:
+  movl  $3, %eax
+  ret
+|}]
