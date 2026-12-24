@@ -2649,6 +2649,7 @@ let make_fake_label (type rep) (record_form : rep record_form) ~why ~lbl_mut
     lbl_name = "";
     lbl_res;
     lbl_arg = newvar arg_kind;
+    lbl_inherit = Not_inherited;
     lbl_mut;
     lbl_modalities = Typemode.mutable_modalities lbl_mut;
     lbl_pos = 0;
