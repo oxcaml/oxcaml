@@ -2,7 +2,9 @@
 ; the same code compiled by Lean's native backend. They run under the alias
 ; runtest-lean, in the main context, and need the Lean toolchain named in
 ; lean/VERSION: LEAN is its lean executable (by default lean) and
-; LEANC its leanc (by default leanc).
+; LEANC its leanc (by default leanc). The test of stack_args is the
+; exception: it needs no Lean, and on macOS it also runs under the alias
+; runtest (see stack_args/dune).
 
 ; Every command that compiles or links Lean code runs the compiler through
 ; ocamlopt_lean (see tools/ocamlopt_lean.ml).
@@ -22,7 +24,8 @@
 
 ; lean_backend.key changes when the compiler, the runtime or the exporter of
 ; the build changes, or Lean does. The rules that compile or link Lean code
-; depend on it. ocamlopt_lean finds the compiler and its libraries where dune
+; depend on it, except the rule of stack_args/stack_args.exe, which must not
+; run Lean. ocamlopt_lean finds the compiler and its libraries where dune
 ; stages them for installation. ocaml.install depends on everything that is
 ; staged, but does not change when a staged file does, so the files that the
 ; compilation of Lean code reads are listed too. The rule always runs, since

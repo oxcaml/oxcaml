@@ -193,9 +193,10 @@ runtest-sancov: compiler
 # seconds of a run of a test program (by default 300) and of a stress run (by
 # default 1200).
 #
-# Nothing of these tests is attached to the alias runtest, so that make runtest
-# needs no Lean. The recipe checks this first: it builds the alias runtest of
-# the directory of the tests with a LEAN and a LEANC that do not exist.
+# make runtest needs no Lean. The recipe checks this first: it builds the alias
+# runtest of the directory of the tests with a LEAN and a LEANC that do not
+# exist. One of these tests is attached to the alias runtest, on macOS only:
+# stack_args, which compiles LCNF that is checked in and does not run Lean.
 LEAN ?= lean
 LEANC ?= $(if $(findstring /,$(LEAN)),$(dir $(LEAN))leanc,leanc)
 LEAN_SOURCES ?=
