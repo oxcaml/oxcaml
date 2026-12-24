@@ -94,3 +94,14 @@ let () =
       (Stdlib_stable.Int16_u.of_int 1000) (Int8_u.of_int 20) (Int8_u.of_int 30)
   in
   Printf.printf "Stack args, 36+10+1000+20+30: %d\n" n
+
+(* The same small integer three times on the stack: each of them needs its own
+   store. The call is in a function, since the code of a module's
+   initialisation is compiled without CSE by default. *)
+let[@inline never] sum_stack_args_repeated b =
+  sum_stack_args #1L #2L #3L #4L #5L #6L #7L #8L b
+    (Stdlib_stable.Int16_u.of_int 1000) b b
+
+let () =
+  let n = sum_stack_args_repeated (Int8_u.of_int 10) in
+  Printf.printf "Stack args, 36+10+1000+10+10: %d\n" n

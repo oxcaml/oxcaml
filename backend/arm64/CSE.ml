@@ -46,10 +46,15 @@ let class_of_operation (op : Operation.t)
       | Inegmulsubf
       | Isqrtf
       | Ibswap _
+      | Isignext _ -> Op_pure
       | Imove8
       | Imove16
-      | Imove32
-      | Isignext _ -> Op_pure
+      | Imove32 ->
+        (* These store the low bytes of their argument in the stack slot of a
+           narrow argument of an external call (see
+           [Cfg_selection.insert_move_extcall_arg]). The result is that slot,
+           and a move from it to another slot cannot replace a later store. *)
+        Op_other
       | Isimd op -> of_simd_class (Simd.class_of_operation op)
       | Illvm_intrinsic intr ->
         Misc.fatal_errorf "CSE: Unexpected llvm_intrinsic %s: \
