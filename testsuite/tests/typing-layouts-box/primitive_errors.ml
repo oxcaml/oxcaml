@@ -113,6 +113,40 @@ Line 2, characters 25-30:
 Error: The "%box" primitive cannot be used on vectors or masks.
 |}]
 
+(* A known vector layout is already addressable, so these use ordinary
+   record operations even with [inherit]. *)
+type ('a : any) box_structural = { inherit b : 'a }
+[%%expect{|
+type ('a : any) box_structural = { inherit b : 'a; }
+|}]
+
+let make_vec (x : int64x2#) = { b = x }
+[%%expect{|
+val make_vec : int64x2# -> int64x2# box_structural = <fun>
+|}]
+
+let get_vec_field (r : int64x2# box_structural) = r.b
+[%%expect{|
+val get_vec_field : int64x2# box_structural -> int64x2# = <fun>
+|}]
+
+let get_vec_match ({ b } : int64x2# box_structural) = b
+[%%expect{|
+val get_vec_match : int64x2# box_structural -> int64x2# = <fun>
+|}]
+
+(* A bare layout variable still needs to use the box primitives,
+   so these get rejected at specialization time. *)
+let get_vec (r : int64x2# box_structural) =
+  let poly_ get r = r.b in
+  get r
+[%%expect{|
+Line 2, characters 20-23:
+2 |   let poly_ get r = r.b in
+                        ^^^
+Error: The "%unbox" primitive cannot be used on vectors or masks.
+|}]
+
 type contains_vector = { mutable v : int64x4#; u : unit# }
 let box_contains_vector (x : contains_vector#) = box x
 let unbox_contains_vector (x : contains_vector) : contains_vector# = unbox x

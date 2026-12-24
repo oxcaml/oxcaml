@@ -668,6 +668,7 @@ and record_representation =
   | Record_float
   | Record_ufloat
   | Record_mixed of mixed_block_shape
+    (** Not necessarily a block; see [Types.record_representation]. *)
 
 (** Compare to [Types.constructor_representation]. *)
 and constructor_representation =
@@ -767,15 +768,19 @@ val join_layout : layout -> layout -> layout option
     [Paddressable] when it is already known to be addressable. *)
 val addressable : layout -> layout
 
+(** [Some layout] if the record needs [Pbox] and [Punbox] because its
+    single field is not known to box as an ordinary tag-0 block. *)
+val record_box_layout : record_representation -> layout option
+
 (** Makes the layout of an unboxed tuple component addressable *)
 val unboxed_tuple_component_layout : layout -> layout
 
 (** Makes the layout of a record field addressable, unless it is [inherit]. *)
 val record_field_layout : inherit_flag -> layout -> layout
 
-(** [unboxed_product_boxed_like elements] is [None] when [%box] boxes the
-    product as a block, and [Some l] if it boxes it like [l]. *)
-val unboxed_product_boxed_like : mixed_block_shape -> layout option
+(** [boxed_like l] is [Some layout] when [l] is boxed like [layout] is,
+    and [None] when [l] is boxed like an ordinary tag-0 block. *)
+val boxed_like : layout -> layout option
 
 val print_boxed_vector : Format.formatter -> boxed_vector -> unit
 

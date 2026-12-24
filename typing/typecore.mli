@@ -416,6 +416,7 @@ type error =
         err : Mode.Modality.equate_error }
   | Block_path_polymorphic_field of
       block_path_kind * Longident.t
+  | Block_path_inherit_field of block_path_kind * Longident.t
   | Submode_failed of Mode.With_regionality.error * submode_reason
   | Curried_application_complete of
       arg_label * Mode.With_locality.error * [`Prefix|`Single_arg|`Entire_apply]

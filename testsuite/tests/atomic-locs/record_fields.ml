@@ -1033,7 +1033,7 @@ end
   (let
     (disallowed =
        (function {nlocal = 0} t : float
-         (atomic_load_mixed_field 0 (*,float) t)))
+         (atomic_load_mixed_field 0 (*,addressable float) t)))
     (makeblock 0 disallowed)))
 module Atomic_float_with_float_hash :
   sig

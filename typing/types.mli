@@ -956,8 +956,11 @@ and tag = Ordinary of {src_index: int;  (* Unique name (per type) *)
    non-empty suffix of "flat" elements. Intuitively, a flat element is one that
    need not be scanned by the garbage collector. The front-end allows elements
    to appear in any order in a record, and later stages of the compiler
-   re-arrange the block. *)
-and mixed_block_element =
+   re-arrange the block.
+
+   This type is private so that the invariants below are maintained by the
+   smart constructors. *)
+and mixed_block_element = private
   | Scannable of Jkind_types.Scannable_axes.t
   | Float64
   | Float32
@@ -975,6 +978,8 @@ and mixed_block_element =
   (* Invariant: the array has at least two things in it. *)
   | Void
   | Addressable of mixed_block_element
+  (* Invariant: never applied redundantly, i.e. never to an element that is
+     already addressable. *)
 
 and mixed_product_shape = mixed_block_element array
 
@@ -998,9 +1003,12 @@ and record_representation =
      but operations on these (e.g., projection, update) work with unboxed floats
      rather than boxed floats. *)
   | Record_mixed of mixed_product_shape
-  (* The record contains a mix of values and unboxed elements. The block
-     is tagged such that polymorphic operations will not work.
-  *)
+  (* The record contains a mix of values and unboxed elements. Ordinarily is a
+     tagged block (so that polymorphic operations do not work), but singleton
+     [inherit] records are represented as [box]es of the field (perhaps as
+     tagged immediates). *)
+  (* CR zeisbach: Consider renaming [Record_mixed] to [Record_product]
+     in both Types and Lambda. *)
   | Record_dummy of { represent_as_float_array : bool }
   (* Note [Record_dummy]:
      We typecheck type declarations before updating their kinds, yet some record
@@ -1117,6 +1125,8 @@ and constructor_arguments =
   | Cstr_record of label_declaration list
 
 val tys_of_constr_args : constructor_arguments -> type_expr list
+
+val inherit_kind_operator : inherit_flag -> Jkind_types.Kind_operator.t
 
 val field_kind_operator :
   label_declaration -> Jkind_types.Kind_operator.t
@@ -1423,6 +1433,10 @@ val mixed_block_element_of_const_layout :
 
 (* Whether the element is a single scannable word (possibly made addressable) *)
 val is_scannable_element : mixed_block_element -> bool
+
+(* A placeholder representation for constructors whose representation is never
+   used. It's chosen to be unlikely to be accidentally correct. *)
+val dummy_constructor_representation : constructor_representation
 
 (** Extracts the list of "value" identifiers bound by a signature.
     "Value" identifiers are identifiers for signature components that

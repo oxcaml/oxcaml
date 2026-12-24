@@ -204,8 +204,7 @@ let force_runtime_shape_exn cs =
   match runtime_shape cs with Some s -> s | None -> raise Layout_missing
 
 (* CR box: This function should be deleted once addressability is preserved in
-   shapes, which will be necessary once it impacts the representation of
-   non-[box]ed things, like inherit records. *)
+   shapes, which will be necessary once DWARF shapes support [box]. *)
 let rec erase_addressable (ly : Layout.t) : Layout.t =
   match ly with
   | Base _ | Univar _ | Genvar _ -> ly
@@ -214,34 +213,6 @@ let rec erase_addressable (ly : Layout.t) : Layout.t =
 
 let equal_layouts_erasing_addressable ly1 ly2 =
   Layout.equal (erase_addressable ly1) (erase_addressable ly2)
-
-(* CR mshinwell: it seems like this should move to the frontend *)
-(* The scannable axes in the resulting [mixed_block_element] are always [max] *)
-let rec layout_to_types_layout (ly : Layout.t) : Types.mixed_block_element =
-  match ly with
-  | Base base -> (
-    match base with
-    (* CR layouts-scannable: since [Layout.t] does not (currently) store
-       scannable axis information, we are forced to default to max. If
-       [Layout.t] changes to store scannable axis info, change this too. *)
-    | Scannable -> Scannable Jkind_types.Scannable_axes.max
-    | Float64 -> Float64
-    | Float32 -> Float32
-    | Bits8 -> Bits8
-    | Bits16 -> Bits16
-    | Bits32 -> Bits32
-    | Bits64 -> Bits64
-    | Vec128 -> Vec128
-    | Vec256 -> Vec256
-    | Vec512 -> Vec512
-    | Mask -> Mask
-    | Word -> Word
-    | Untagged_immediate -> Untagged_immediate
-    | Void -> Void)
-  | Univar _ -> Misc.fatal_error "layout_to_types_layout: Univar"
-  | Genvar _ -> Misc.fatal_error "layout_to_types_layout: Genvar"
-  | Product lys -> Product (Array.of_list (List.map layout_to_types_layout lys))
-  | Addressable ly -> Addressable (layout_to_types_layout ly)
 
 let to_runtime_layout (e : Mixed_block_shape.Singleton_mixed_block_element.t) :
     RS.Runtime_layout.t =
@@ -274,7 +245,9 @@ let rec lay_out_into_mixed_block_exn
     List.map (fun (bf_name, bf_type) -> to_layout bf_type) source_level_fields
   in
   let source_level_fields_array = Array.of_list source_level_fields in
-  let mixed_block_shapes = List.map layout_to_types_layout layouts in
+  let mixed_block_shapes =
+    List.map Types.mixed_block_element_of_const_sort layouts
+  in
   let reordering =
     Mixed_block_shape.of_layouts
       (Lambda.transl_mixed_product_shape (Array.of_list mixed_block_shapes))
@@ -569,6 +542,32 @@ let unboxed_record_layout fields =
   | [(_, _, _, layout)] -> layout
   | _ -> Layout.product (List.map (fun (_, _, _, ly) -> ly) fields)
 
+(* Returns whether a singleton [Record_mixed [| layout |]] is represented as a
+   block, as opposed to a tagged immediate. *)
+let layout_boxes_as_block (layout : Layout.t) =
+  let layout =
+    Lambda.transl_mixed_product_element
+      (Types.mixed_block_element_of_const_sort layout)
+  in
+  match Lambda.boxed_like layout with
+  | None -> true
+  (* A boxed float, which is a block with [Double_tag] *)
+  | Some (Punboxed_float Unboxed_float64) -> true
+  | Some
+      ( Punboxed_float Unboxed_float32
+      | Punboxed_or_untagged_integer Unboxed_int32 ) ->
+    Arch.size_addr < 8
+  | Some
+      ( Pvoid
+      | Punboxed_or_untagged_integer
+          (Untagged_int | Untagged_int8 | Untagged_int16) ) ->
+    false
+  | Some
+      ( Pvalue _ | Paddressable _ | Punboxed_product _
+      | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
+      | Punboxed_vector _ | Punboxed_mask | Ptop | Pbottom | Psplicevar _ ) ->
+    Misc.fatal_error "layout_boxes_as_block: unexpected boxed_like layout"
+
 let rec type_shape_to_complex_shape_exn ~cache ~rec_env (type_shape : Shape.t)
     (type_layout : Layout.t option) : t =
   let unknown_shape_exn =
@@ -583,8 +582,8 @@ let rec type_shape_to_complex_shape_exn ~cache ~rec_env (type_shape : Shape.t)
   in
   match type_shape.desc, type_layout with
   | _, Some (Addressable ly) ->
-    (* CR box: Addressability should be preserved here once it affects boxed
-       representations *)
+    (* CR box: Addressability should be preserved here once DWARF shapes support
+       [box]. *)
     type_shape_to_complex_shape_exn ~cache ~rec_env type_shape (Some ly)
   | Leaf, _ -> unknown_shape_exn ()
   | Unknown_type, _ -> unknown_shape_exn ()
@@ -642,10 +641,11 @@ let rec type_shape_to_complex_shape_exn ~cache ~rec_env (type_shape : Shape.t)
   | Rec_var rv, use_layout -> (
     match Rec_binder_env.lookup rec_env rv ~use_layout with
     | Bound (i, Some bound_layout) -> (
-      (* CR box: Dwarf shapes do not know about [box], and addressability only
-         currently matters under a [box]. Addressability should be preserved
-         here once it affects more boxed representations, like singleton boxed
-         inherit records. *)
+      (* CR box: Addressability only affects how a value is boxed, not how it is
+         represented unboxed, so it is safe to erase here. Boxing that depends
+         on addressability is handled where the box is visible (e.g. singleton
+         [inherit] records via [Shape.Record_mixed]). Addressability should be
+         preserved here once DWARF shapes support [box]. *)
       match erase_addressable bound_layout with
       | Layout.Base base -> (
         match RS.Runtime_layout.of_base_layout base with
@@ -797,6 +797,12 @@ let rec type_shape_to_complex_shape_exn ~cache ~rec_env (type_shape : Shape.t)
         f "unboxed record expected to be of layout %a, but got: %a" pp_layout
           (unboxed_record_layout fields)
           pp_layout ly)
+  | ( Record { fields = _; kind = Record_mixed [| layout |] },
+      (None | Some (Base Scannable)) )
+    when not (layout_boxes_as_block layout) ->
+    (* CR box: Represent tagged-immediate singleton [inherit] records more
+       precisely in DWARF shapes, alongside general [box] support. *)
+    runtime (RS.unknown Value)
   | Record { fields; kind = Record_boxed }, (None | Some (Base Scannable))
   | Record { fields; kind = Record_floats }, (None | Some (Base Scannable))
   | Record { fields; kind = Record_mixed _ }, (None | Some (Base Scannable))

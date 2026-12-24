@@ -1,6 +1,6 @@
 (* TEST
  include stdlib_stable;
- flags = "-extension layouts_alpha";
+ flags = "-extension layouts_alpha -extension layout_poly_alpha";
  flambda2;
  { expect; expect.opt; }
 *)
@@ -60,9 +60,6 @@ val eq_i32 : int32_u -> int32_u -> bool = <fun>
 val eq_i64 : int64_u -> int64_u -> bool = <fun>
 val eq_n : nativeint_u -> nativeint_u -> bool = <fun>
 |}]
-
-(* CR box: when we have [inherit] on boxed records, we can add this to the
-   invariants checked by the property-based tests. *)
 
 (* [int64_u] and [nativeint_u] are addressable, so they are boxed like a record
    with a single field. *)
@@ -251,6 +248,56 @@ let () =
   assert (eq_i8 (unbox_addr b).#a #42s);
   assert (eq_i8 (unbox_singleton b).#a #42s)
 [%%expect{|
+|}]
+
+(* [fr] is laid out like a boxed float, so an array of them can be a flat float
+   array. *)
+type fr = { inherit f : float# }
+let () =
+  let floats = Array.make 2 (hide { f = #3.25 }) in
+  assert (float_bits_equal (box_float floats.(1).f) 3.25)
+[%%expect{|
+type fr = { inherit f : float#; }
+|}]
+
+(* Layout-polymorphic construction, projection and matching *)
+type ('a : any) binh = { inherit b : 'a }
+let () =
+  let[@inline never] poly_ mk x = { b = x } in
+  let[@inline never] poly_ get r = r.b in
+  let[@inline never] poly_ get_match { b } = b in
+  let i8 = mk #42s and f = mk #3.25 in
+  (* Same scalar, but an addressable specialization needs a block. *)
+  let addr = mk #{ a = #42s } in
+  check_shape (hide (box #{ a = #42s })) addr;
+  assert (eq_i8 (get addr).#a #42s);
+  assert (get_match (mk "hello") = "hello");
+  check_shape (hide (box #{ b = #42s })) i8;
+  check_shape (hide (box #3.25)) f;
+  check_shape (hide (box #())) (mk #());
+  assert (eq_i8 (get i8) #42s && eq_i8 (get_match i8) #42s);
+  assert (eq_i8 (unbox (hide i8)).#b #42s);
+  assert (float_bits_equal (box_float (get (hide f))) 3.25)
+[%%expect{|
+type ('a : any) binh = { inherit b : 'a; }
+|}]
+
+(* Printing a specialization must not try to read field 0 of an immediate. *)
+let small = { b = #42s }
+let empty = { b = #() }
+let ordinary = { b = "hello" }
+[%%expect{|
+val small : int8# binh = {b = <abstr>}
+val empty : unit# binh = {b = <void>}
+val ordinary : string binh = {b = "hello"}
+|}]
+
+(* [stack_] is currently accepted even though this [inherit] record is an
+   immediate. See the CR on [Pbox] in [Lambda.primitive_may_allocate]. *)
+external is_immediate : 'a @ local -> bool = "%obj_is_int"
+let () = assert (is_immediate (stack_ { b = #42s }))
+[%%expect{|
+external is_immediate : 'a @ local -> bool = "%obj_is_int"
 |}]
 
 type inner = #{ ix : int; iy : int }

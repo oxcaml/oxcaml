@@ -457,22 +457,31 @@ end
    preamble, which describes their arguments. *)
 module Test = struct
   (* Print the argument [~label:(fun params -> body)]. *)
-  let closure label params body =
-    let one_line = sprintf "    ~%s:(fun %s -> %s)" label params body in
+  let closure ?(bindings = []) label params body =
+    let one_line =
+      sprintf "    ~%s:(fun %s -> %s)" label params
+        (String.concat " " (bindings @ [body]))
+    in
     if Print.fits one_line
     then line "%s" one_line
     else (
       line "    ~%s:(fun %s ->" label params;
+      List.iter (line "      %s") bindings;
       line "      %s)" body)
 
-  (* The arguments that box and unbox at the type [u] *)
+  (* The arguments that box and unbox at the type [u], and that construct
+     and read a [u inh] *)
   let boxing (u : Type.names) =
     let mk_u = sprintf "(mk_%s i)" u.helper in
     closure "box_u" "i" ("box " ^ mk_u);
     closure "box_u_local" "i" ("exclave_ box " ^ mk_u);
     (* [b] may be local, so the comparison must not be a tail call. *)
     closure "unbox_is_u" "b i"
-      (sprintf "eq_%s (unbox b) %s [@nontail]" u.helper mk_u)
+      (sprintf "eq_%s (unbox b) %s [@nontail]" u.helper mk_u);
+    closure "inherit_u" "i" (sprintf "{ a = %s }" mk_u);
+    closure "inherit_is_u" "r i"
+      ~bindings:["let { a } = r in"; sprintf "let u = mk_%s i in" u.helper]
+      (sprintf "eq_%s a u && eq_%s r.a u" u.helper u.helper)
 
   (* The test of an unboxed type [u] whose boxed version [b] can be built
      directly *)
@@ -524,6 +533,10 @@ external unbox : ('a : any). ('a box[@local_opt]) -> ('a[@local_opt])
 [@@layout_poly]
 
 external globalize : 'a @ local -> 'a = "%obj_dup"
+
+(* A boxed record whose only field is [inherit] is like a nominal version of
+   [box], without the type equalities. *)
+type ('a : any) inh = { inherit a : 'a }
 |}
 
 let harness =
@@ -535,7 +548,12 @@ let check name what ok = if not ok then failwith (name ^ ": failed " ^ what)
 external hide : ('a[@local_opt]) -> ('a[@local_opt]) = "%opaque"
 
 (* The number of random inputs that each test runs on *)
-let num_draws = 10
+let num_draws = 100
+
+(* Moves the values allocated so far to the major heap, which checks that
+   the GC can scan them. Compacting also moves them within the major heap, but
+   is much slower, so we only do it on the first draw of each test. *)
+let collect draw = if draw = 0 then Gc.compact () else Gc.minor ()
 
 (* Whether two values are the same immediate, or blocks with the same header.
    Polymorphic comparison cannot be used for this, as it raises on mixed
@@ -548,24 +566,42 @@ let same_shape (a : Obj.t) (b : Obj.t) =
     && Obj.size a = Obj.size b
     && Obj.Uniform_or_mixed.(repr (of_block a) = repr (of_block b))
 
-(* Checks that boxing and unboxing are inverses, and that boxing/unboxing is
-   the same as constructing the boxed/unboxed version directly. *)
+(* Checks that [{ a = u } : u inh] is laid out like [box u]: they have the same
+   shape, and reading either one as the other gives back [u]. *)
+let check_inherit name ~boxed ~inherit_u ~inherit_is_u ~unbox_is_u i =
+  let r = inherit_u i in
+  check name "{ a = u } has the shape of box u"
+    (same_shape (Obj.repr r) (Obj.repr boxed));
+  check name "{ a = u }.a = u" (inherit_is_u (hide r) i);
+  (* magic, since we don't have type equalities for [inh] *)
+  check name "(box u).a = u" (inherit_is_u (Obj.magic (hide boxed)) i);
+  check name "unbox { a = u } = u" (unbox_is_u (Obj.magic (hide r)) i)
+
+(* Checks that boxing and unboxing are inverses, that boxing/unboxing is
+   the same as constructing the boxed/unboxed version directly, and that
+   [inh] is laid out like [box]. *)
 let test_pair name ~mk_b ~(eq_b : 'b @ local -> 'b @ local -> bool) ~box_u
     ~(box_u_local : int -> 'b @ local)
-    ~(unbox_is_u : 'b @ local -> int -> bool) ~rebox =
-  for _ = 1 to num_draws do
+    ~(unbox_is_u : 'b @ local -> int -> bool) ~rebox ~inherit_u ~inherit_is_u
+    =
+  for draw = 0 to num_draws - 1 do
     let i = Random.bits () in
     let b = mk_b i in
     let boxed = hide (box_u i) in
-    Gc.compact ();
+    collect draw;
     check name "box u = b" (eq_b boxed b);
     check name "box u has the shape of b"
       (same_shape (Obj.repr boxed) (Obj.repr b));
     check name "unbox b = u" (unbox_is_u (hide b) i);
     check name "unbox (box u) = u" (unbox_is_u boxed i);
-    (* CR box: once we have boxed [inherit] records, confirm that [box b] has
-       the same representation as the record whose field is [b]. *)
+    check_inherit name ~boxed ~inherit_u ~inherit_is_u ~unbox_is_u i;
+    check name "{ a = u } = b" (eq_b (Obj.magic (hide (inherit_u i))) b);
     check name "unbox (box b) = b" (eq_b (unbox (hide (box b))) b);
+    check_inherit (name ^ " box") ~boxed:(hide (box b))
+      ~inherit_u:(fun _ -> { a = b })
+      ~inherit_is_u:(fun r _ -> let { a } = r in eq_b a b && eq_b r.a b)
+      ~unbox_is_u:(fun r _ -> eq_b (unbox r) b)
+      i;
     check name "box (unbox b) = b" (eq_b (rebox (hide b)) b);
     let boxed @ local = hide (box_u_local i) in
     check name "local: box u = b" (eq_b boxed b);
@@ -574,15 +610,17 @@ let test_pair name ~mk_b ~(eq_b : 'b @ local -> 'b @ local -> bool) ~box_u
     check name "local: unbox (box b) = b" (eq_b (unbox boxed_b) b)
   done
 
-(* Test that boxing followed by unboxing is the identity. This is the most we
-   can test for a type that cannot be unboxed or constructed directly. *)
+(* Test that boxing followed by unboxing is the identity, and that [inh] is
+   laid out like [box]. This is the most we can test for a type that cannot
+   be unboxed or constructed directly. *)
 let test_abstract name ~box_u ~(box_u_local : int -> 'ub @ local)
-    ~(unbox_is_u : 'ub @ local -> int -> bool) =
-  for _ = 1 to num_draws do
+    ~(unbox_is_u : 'ub @ local -> int -> bool) ~inherit_u ~inherit_is_u =
+  for draw = 0 to num_draws - 1 do
     let i = Random.bits () in
     let boxed = hide (box_u i) in
-    Gc.compact ();
+    collect draw;
     check name "unbox (box u) = u" (unbox_is_u boxed i);
+    check_inherit name ~boxed ~inherit_u ~inherit_is_u ~unbox_is_u i;
     let boxed @ local = hide (box_u_local i) in
     check name "local: unbox (box u) = u" (unbox_is_u boxed i)
   done
