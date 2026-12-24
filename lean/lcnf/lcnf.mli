@@ -26,7 +26,7 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** Lean's LCNF intermediate language, as written out by [LcnfExport.lean]. The
@@ -34,6 +34,11 @@
     been through Lean's [extractClosed], [toImpure] and [explicitBoxing] passes.
     Constructor layouts and boxing are explicit, and there is no reference
     counting. *)
+
+(** The name of the OxCaml compilation unit for the Lean module whose name has
+    the given components: the components separated by double underscores, with a
+    capital first letter. *)
+val unit_name_of_components : string list -> string
 
 (** The name of a declaration, of a constructor or of an inductive type. *)
 module Name : sig

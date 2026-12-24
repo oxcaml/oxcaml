@@ -159,9 +159,7 @@ let module_components file =
           | [] -> assert false)
       | None -> raise (Error (Not_below_root { file; root })))
 
-let unit_of_components components =
-  String.capitalize_ascii (String.concat "__" components)
-
+let unit_of_components = Lcnf.unit_name_of_components
 let ext_olean = ".olean"
 
 (* The roots of the modules of the Lean toolchain, as units: the names of

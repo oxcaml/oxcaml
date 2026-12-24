@@ -26,18 +26,18 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 let unit_name_of_module module_name =
-  String.concat "__" (String.split_on_char '.' module_name)
-  |> String.capitalize_ascii
+  Lcnf.unit_name_of_components (String.split_on_char '.' module_name)
 
 (* The result is a sequence of codes, each of which is a letter, a digit,
    ["__"], ["_u"], or ["_x"] followed by two hexadecimal digits. No code is a
    prefix of another, so the result can be decoded from the left in only one
    way. An underscore followed by a character other than [_], [u] or [x] does
-   not start a code. *)
+   not start a code. This is not the encoding of [Name.mangle] in Lean, which
+   the driver needs for the names of C functions (see [Lean_interface]). *)
 let mangle name =
   let name = Lcnf.Name.encoded name in
   let buf = Buffer.create (String.length name) in
