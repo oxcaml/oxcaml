@@ -63,6 +63,22 @@ val is_passed_to_extern : Lcnf.ty -> bool
 val extern_params_and_args :
   Lcnf.binder list -> 'a list -> Lcnf.binder list * 'a list
 
+(** The arity with which the arguments of a C function are passed.
+    [c_param_arity params] takes the parameters that are passed (see
+    {!extern_params_and_args}). The result is [param_arity params], except on
+    macOS for arm64. On that system an argument on the stack occupies as many
+    bytes as its C type has, where other systems give it eight bytes. A [UInt8],
+    [UInt16] or [UInt32] argument on the stack therefore has the kind of an
+    integer of its width. The integer arguments on the stack are those after the
+    eighth integer argument.
+
+    A [UInt8], [UInt16] or [UInt32] argument in a register is a naked immediate
+    on every system. The convention of macOS for arm64 requires the caller to
+    extend an argument of 8 or 16 bits to 32 bits. The naked immediate is
+    zero-extended, and a conversion to the kind of a narrower integer
+    sign-extends. *)
+val c_param_arity : Lcnf.binder list -> [`Complex] Flambda_arity.t
+
 (** Whether a runtime function can be used as a closure by Lean code, which
     passes every parameter of the Lean declaration. *)
 val is_closure_compatible : Lcnf.decl -> bool

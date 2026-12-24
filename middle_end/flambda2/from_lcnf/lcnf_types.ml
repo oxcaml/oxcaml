@@ -68,6 +68,47 @@ let extern_params_and_args (params : Lcnf.binder list) args =
       is_passed_to_extern param.ty)
   |> List.split
 
+let is_macos_arm64 () =
+  match Target_system.architecture () with
+  | AArch64 -> Target_system.is_macos ()
+  | IA32 | X86_64 | ARM | POWER | Z | Riscv -> false
+
+(* The C calling convention of arm64 passes the first eight integer arguments in
+   registers and the others on the stack. Floating-point arguments use other
+   registers. *)
+let arm64_integer_argument_registers = 8
+
+(* The kind with which an argument of a C function is passed on the stack on
+   macOS for arm64. *)
+let c_stack_kind (ty : Lcnf.ty) =
+  match ty with
+  | Uint8 -> KS.naked_int8
+  | Uint16 -> KS.naked_int16
+  | Uint32 -> KS.naked_int32
+  | Object | Tobject | Tagged | Erased | Void | Uint64 | Usize | Float | Float32
+    ->
+    kind_of_ty ty
+
+let c_param_arity (params : Lcnf.binder list) : [`Complex] Flambda_arity.t =
+  if not (is_macos_arm64 ())
+  then param_arity params
+  else
+    let kind integers (param : Lcnf.binder) =
+      match param.ty with
+      | Float | Float32 -> integers, kind_of_ty param.ty
+      | Object | Tobject | Tagged | Uint8 | Uint16 | Uint32 | Uint64 | Usize ->
+        ( integers + 1,
+          if integers < arm64_integer_argument_registers
+          then kind_of_ty param.ty
+          else c_stack_kind param.ty )
+      | Void | Erased ->
+        Misc.fatal_errorf
+          "Lcnf_types.c_param_arity: parameter %s is not passed to a C function"
+          param.hint
+    in
+    let _, kinds = List.fold_left_map kind 0 params in
+    Flambda_arity.create_singletons kinds
+
 let non_void_args (params : Lcnf.binder list) args =
   List.combine params args
   |> List.filter_map (fun ((param : Lcnf.binder), arg) ->

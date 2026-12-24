@@ -34,6 +34,7 @@ module G = Lcnf_globals
 module E = Lcnf_env
 module B = Lcnf_build
 module Ty = Lcnf_types
+module K = Flambda_kind
 module KS = Flambda_kind.With_subkind
 module RE = Flambda2_simplify.Rebuilt_expr
 
@@ -46,6 +47,10 @@ type call =
     call_kind : Call_kind.t;
     args : Simple.t list;
     args_arity : [`Complex] Flambda_arity.t;
+        (* The kinds with which the arguments are passed. An argument whose kind
+           here is that of an integer of 8, 16 or 32 bits is a naked immediate
+           in [args]. [create_apply] converts it (see
+           [Lcnf_types.c_param_arity]). *)
     result : Lcnf.ty;
     narrow_result : bool
         (* Whether only the low bits of the result, as many as its type has, are
@@ -137,7 +142,7 @@ let c_call symbol (decl : Lcnf.decl) args =
     { callee = Closure (Simple.symbol symbol);
       call_kind = c_call_kind;
       args;
-      args_arity = Ty.param_arity params;
+      args_arity = Ty.c_param_arity params;
       result = decl.result;
       narrow_result = true
     }
@@ -287,24 +292,60 @@ let bind_callee acc t env callee ~body =
       (B.block_load t ~field (Simple.symbol (Lcnf_runtime.symbol ())))
       ~body
 
+(* Binds the arguments of a call with the kinds of [args_arity]. An argument
+   whose kind there is that of an integer of 8, 16 or 32 bits is a naked
+   immediate, and is converted to that kind. The conversion keeps the low bits
+   of the argument, which are the only bits that are passed. *)
+let bind_args t env args args_arity ~body =
+  let narrow_integer kind : K.Standard_int_or_float.t option =
+    match KS.kind kind with
+    | Naked_number Naked_int8 -> Some Naked_int8
+    | Naked_number Naked_int16 -> Some Naked_int16
+    | Naked_number Naked_int32 -> Some Naked_int32
+    | Value | Region | Rec_info
+    | Naked_number
+        ( Naked_immediate | Naked_int64 | Naked_nativeint | Naked_float
+        | Naked_float32 | Naked_vec128 | Naked_vec256 | Naked_vec512
+        | Naked_mask ) ->
+      None
+  in
+  let rec bind rev_args args kinds =
+    match args, kinds with
+    | [], [] -> body (List.rev rev_args)
+    | arg :: args, kind :: kinds -> (
+      match narrow_integer kind with
+      | None -> bind (arg :: rev_args) args kinds
+      | Some dst ->
+        B.bind_prim t env "narrow_arg"
+          (Unary (Num_conv { src = Naked_immediate; dst }, arg))
+          ~body:(fun arg -> bind (arg :: rev_args) args kinds))
+    | [], _ :: _ | _ :: _, [] ->
+      Misc.fatal_errorf "Lcnf_calls: %d arguments for the arity %a"
+        (List.length args + List.length rev_args)
+        Flambda_arity.print args_arity
+  in
+  bind [] args (Flambda_arity.unarize args_arity)
+
 let create_apply acc t (env : E.t)
     { callee; call_kind; args; args_arity; result; narrow_result } ~continuation
     =
   let apply ~continuation =
     bind_callee acc t env callee ~body:(fun callee ->
-        let apply =
-          Flambda.Apply.create ~callee:(Some callee)
-            ~continuation:(Return continuation) (E.exn_continuation env) ~args
-            ~args_arity ~return_arity:(Ty.result_arity result) ~call_kind
-            ~return_mode:
-              (Alloc_mode.For_applications.not_alloc_stack
-                 ~alloc_region:(E.alloc_region env))
-            (E.dbg env) ~callsite_counter:None ~inlined:Default_inlined
-            ~inlining_state:(Inlining_state.default ~round:0)
-            ~probe:None ~position:Normal ~yielding:May_yield
-            ~relative_history:Inlining_history.Relative.empty
-        in
-        RE.create_apply B.are_rebuilding ~is_cold:false apply)
+        bind_args t env args args_arity ~body:(fun args ->
+            let apply =
+              Flambda.Apply.create ~callee:(Some callee)
+                ~continuation:(Return continuation) (E.exn_continuation env)
+                ~args ~args_arity ~return_arity:(Ty.result_arity result)
+                ~call_kind
+                ~return_mode:
+                  (Alloc_mode.For_applications.not_alloc_stack
+                     ~alloc_region:(E.alloc_region env))
+                (E.dbg env) ~callsite_counter:None ~inlined:Default_inlined
+                ~inlining_state:(Inlining_state.default ~round:0)
+                ~probe:None ~position:Normal ~yielding:May_yield
+                ~relative_history:Inlining_history.Relative.empty
+            in
+            RE.create_apply B.are_rebuilding ~is_cold:false apply))
   in
   match if narrow_result then Ty.narrow_mask result else None with
   | None -> apply ~continuation
