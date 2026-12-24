@@ -71,7 +71,8 @@ does not detect ("What is not checked").
 - The commands that make a library or an export, or compile a unit of
   one, reject the options that are rejected for a Lean file (see "Options
   of OxCaml" in the guide). They compile the units with the options of
-  the command, except `-for-pack`.
+  the command, except `-for-pack`, `-linkall`,
+  `-requires-metaprogramming` and `-rectypes`.
 
 ## Making the library
 

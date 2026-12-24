@@ -221,6 +221,36 @@ let compile_unit compilers ~search ~library_unit ~source_prefix ~output_prefix
         ~source_file:(source_prefix ^ Lean_records.ext_lcnf)
         ~output_prefix)
 
+(* Calls [f], which compiles a unit of Lean's libraries or creates the archive
+   of these units. Later commands that use their directory reuse the unit and
+   the archive. The following are given for the user's own units, or for the
+   link of the command, and do not apply to them:
+
+   - -for-pack. The units are not members of the pack.
+   - -linkall, -requires-metaprogramming and -rectypes, which OxCaml records
+     in the files that it writes. With -linkall, every later program would
+     contain every unit of the archive, and its link would fail if one of
+     them called a C function that the program does not define. With
+     -requires-metaprogramming, the link of a later program without
+     -uses-metaprogramming would be rejected. With -rectypes, a later command
+     without -rectypes could not import the unit.
+   - The C objects and the C options of the command: its object files and
+     the arguments of -cclib and -ccopt. OxCaml records them in an archive,
+     and by default a link that reads the archive adds them to its own. The
+     command itself would link twice an object file given before the Lean
+     file, and every later link would add it again. *)
+let with_options_of_library_units f =
+  Misc.protect_refs
+    [
+      R (Clflags.for_package, None);
+      R (Clflags.link_everything, false);
+      R (Clflags.requires_metaprogramming, false);
+      R (Clflags.recursive_types, false);
+      R (Clflags.ccobjs, []);
+      R (Clflags.all_ccopts, []);
+    ]
+    f
+
 (* Compiles the units of Lean's libraries that the exporter wrote to [dir]
    and that have not been compiled yet, and adds them to the record of
    library units in [dir]. The archive of all the recorded units is rebuilt
@@ -234,8 +264,8 @@ let compile_unit compilers ~search ~library_unit ~source_prefix ~output_prefix
    depend on what the compiler process has compiled before. A unit compiled
    against the earlier files can therefore not be linked with the new ones.
 
-   The units are not members of the pack of -for-pack, which is given for
-   the user's own units. *)
+   The units are compiled, and the archive is created, as described for
+   [with_options_of_library_units]. *)
 let compile_library_units compilers ~dir units =
   let search = [ dir ] in
   (* The units that this call has compiled. *)
@@ -258,9 +288,7 @@ let compile_library_units compilers ~dir units =
       (not (Hashtbl.mem compiled unit))
       && ((not is_complete) || depends_on_compiled unit)
     then (
-      Misc.protect_refs
-        [ R (Clflags.for_package, None) ]
-        (fun () ->
+      with_options_of_library_units (fun () ->
           compile_unit compilers ~search ~library_unit:true
             ~source_prefix:output_prefix ~output_prefix unit);
       Hashtbl.replace compiled unit ())
@@ -285,11 +313,13 @@ let compile_library_units compilers ~dir units =
     (* The archiver finds its inputs through the load path, which has not been
        set up if nothing was compiled above. *)
     Compmisc.init_path ();
-    compilers.create_archive
-      (List.map
-         (fun unit -> Lean_paths.explicit ((dir / unit) ^ compilers.obj_ext))
-         archived_units)
-      archive)
+    with_options_of_library_units (fun () ->
+        compilers.create_archive
+          (List.map
+             (fun unit ->
+               Lean_paths.explicit ((dir / unit) ^ compilers.obj_ext))
+             archived_units)
+          archive))
 
 (* Checks the units of the user's modules that the module of [file] needs,
    directly or through other modules. Each was compiled by an earlier
@@ -1012,7 +1042,8 @@ let find_in_load_path name =
    present, so they are all required.
 
    The unit is compiled as the command that makes a library in one process
-   compiles it: without -for-pack, and as a unit of Lean's libraries. *)
+   compiles it: as described for [with_options_of_library_units], and as a
+   unit of Lean's libraries. *)
 let compile_library_unit compilers file =
   check_supported file;
   if not (Filename.check_suffix file Lean_records.ext_lcnf) then
@@ -1056,9 +1087,7 @@ let compile_library_unit compilers file =
       (needed_units units unit);
     let record = output_prefix ^ Lean_records.ext_unit_record in
     Lean_records.clear_record record;
-    Misc.protect_refs
-      [ R (Clflags.for_package, None) ]
-      (fun () ->
+    with_options_of_library_units (fun () ->
         compile_unit compilers ~search:[ exported ] ~library_unit:true
           ~source_prefix:(exported / unit) ~output_prefix unit);
     let cmx = output_prefix ^ compilers.obj_ext in

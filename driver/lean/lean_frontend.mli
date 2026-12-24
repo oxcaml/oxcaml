@@ -335,11 +335,12 @@ val compile :
     command that disables one of the two is rejected before anything is run,
     whatever the module contains.
 
-    The units of Lean's libraries are compiled without [-for-pack]. With or
-    without [-lean-library], the compilation fails if the [.cmi] file that
-    OxCaml finds for a unit of Lean's libraries that the file needs, directly or
-    through other units, is neither the file of the Lean directory or library
-    nor a copy of it.
+    The units of Lean's libraries are compiled without [-for-pack], [-linkall],
+    [-requires-metaprogramming] and [-rectypes], and their archive records no C
+    object and no C option of the command. With or without [-lean-library], the
+    compilation fails if the [.cmi] file that OxCaml finds for a unit of Lean's
+    libraries that the file needs, directly or through other units, is neither
+    the file of the Lean directory or library nor a copy of it.
 
     If one of the compiled files of a unit of Lean's libraries is missing from
     the Lean directory, for example because it was deleted, that unit is
