@@ -67,11 +67,11 @@ type steps =
   | `Structure of (Parsetree.structure step * Mreader_lexer.triple) list ]
 
 type t =
-  { kind : kind;
+  { kind : kind [@warning "-69"];
     tree : tree;
-    steps : steps;
+    steps : steps [@warning "-69"];
     errors : exn list;
-    lexer : Mreader_lexer.t
+    lexer : Mreader_lexer.t [@warning "-69"]
   }
 
 let eof_token = (Parser_raw.EOF, Lexing.dummy_pos, Lexing.dummy_pos)

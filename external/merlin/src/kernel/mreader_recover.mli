@@ -1,6 +1,6 @@
 module Make
     (Parser : MenhirLib.IncrementalEngine.EVERYTHING)
-    (Recovery : sig
+    (_ : sig
       val default_value : Location.t -> 'a Parser.symbol -> 'a
 
       type action =
@@ -26,7 +26,7 @@ module Make
 
       val nullable : 'a Parser.nonterminal -> bool
     end)
-    (Dump : sig
+    (_ : sig
       val symbol : unit -> Parser.xsymbol -> string
     end) : sig
   type 'a candidate =
