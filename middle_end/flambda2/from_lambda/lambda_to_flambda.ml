@@ -609,17 +609,19 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
     match result with
     | Primitive (prim, args, loc) ->
       (* This case avoids extraneous continuations. *)
-      let exn_continuation : IR.exn_continuation option =
-        if L.primitive_can_raise prim
-        then
-          Some
-            { exn_handler = k_exn;
-              extra_args = extra_args_for_exn_continuation env k_exn
-            }
-        else None
-      in
       cps_non_tail_list acc env ccenv args
         (fun acc env ccenv args _arity ->
+          (* This must use the environment from after the operands, since they
+             may assign to mutable variables. *)
+          let exn_continuation : IR.exn_continuation option =
+            if L.primitive_can_raise prim
+            then
+              Some
+                { exn_handler = k_exn;
+                  extra_args = extra_args_for_exn_continuation env k_exn
+                }
+            else None
+          in
           let env, ids_with_kinds =
             match layout with
             | Ptop | Pbottom ->
@@ -744,7 +746,7 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
       match args with
       | [_] ->
         cps_non_tail_list acc env ccenv args
-          (fun acc _env ccenv args _arity ->
+          (fun acc env ccenv args _arity ->
             if List.compare_length_with (List.hd args) 1 <> 0
             then Misc.fatal_error "Lraise takes only one unarized argument";
             let exn_continuation : IR.exn_continuation =
