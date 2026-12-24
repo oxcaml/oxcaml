@@ -371,6 +371,8 @@ val kind_verbosity : int ref
 val emit_optimized_probes : bool ref
 val supports_optimized_probes : bool
 
+(** Set by [@@@llvm_backend], which requests [-experimental-llvm-backend] for
+    the rest of the compilation. Read only by [Asmgen]. *)
 val llvm_backend : bool ref
 
 (* Dedicated flag for the ikinds kind checker (enabled by default). *)

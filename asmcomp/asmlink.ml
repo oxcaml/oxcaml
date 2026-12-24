@@ -87,16 +87,21 @@ let emit_ocamlrunparam ~ppf_dump =
               "caml_ocamlrunparam");
          Cmm.Cstring (!Clflags.ocamlrunparam ^ "\000") ])
 
+let llvm_backend_enabled () =
+  Oxcaml_flags.Experimental.is_enabled
+    Experimental_feature_registry.Feature_llvm_backend
+
 (* With [-gated-trace-pc-guard-define-gate], the startup file defines the gate
    of [Cfg_trace_pc_guard]. This definition takes precedence over the weak ones
    of instrumented units. *)
 let emit_trace_pc_guard_gate () =
   if !Clflags.gated_trace_pc_guard_define_gate
   then (
-    if !Clflags.llvm_backend
+    if llvm_backend_enabled ()
     then
       Misc.fatal_error
-        "-gated-trace-pc-guard-define-gate is not supported with -llvm-backend";
+        "-gated-trace-pc-guard-define-gate is not supported with \
+         -experimental-llvm-backend";
     Emit_sancov_common.emit_gate_definition ~weak:false)
 
 let make_startup_file linkenv unix ~ppf_dump ~sourcefile_for_dwarf genfns units
@@ -117,7 +122,7 @@ let make_startup_file linkenv unix ~ppf_dump ~sourcefile_for_dwarf genfns units
   Emitaux.Dwarf_helpers.init ~ppf_dump
     ~disable_dwarf:(not !Dwarf_flags.dwarf_for_startup_file)
     ~sourcefile:sourcefile_for_dwarf;
-  if !Clflags.llvm_backend
+  if llvm_backend_enabled ()
   then Llvmize.begin_assembly ~is_startup:true ~sourcefile:sourcefile_for_dwarf
   else Emit.begin_assembly unix;
   let compile_phrase p = Asmgen.compile_phrase ~ppf_dump p in
@@ -190,7 +195,7 @@ let make_startup_file linkenv unix ~ppf_dump ~sourcefile_for_dwarf genfns units
   compile_phrase (Cmm_helpers.unit_deps_table unit_deps);
   if !Clflags.output_complete_object then force_linking_of_startup ~ppf_dump;
   emit_trace_pc_guard_gate ();
-  if !Clflags.llvm_backend
+  if llvm_backend_enabled ()
   then Llvmize.end_assembly ()
   else Emit.end_assembly ()
 
@@ -207,7 +212,7 @@ let make_shared_startup_file unix ~ppf_dump ~sourcefile_for_dwarf genfns units =
   Emitaux.Dwarf_helpers.init ~ppf_dump
     ~disable_dwarf:(not !Dwarf_flags.dwarf_for_startup_file)
     ~sourcefile:sourcefile_for_dwarf;
-  if !Clflags.llvm_backend
+  if llvm_backend_enabled ()
   then Llvmize.begin_assembly ~is_startup:true ~sourcefile:sourcefile_for_dwarf
   else Emit.begin_assembly unix;
   emit_ocamlrunparam ~ppf_dump;
@@ -237,7 +242,7 @@ let make_shared_startup_file unix ~ppf_dump ~sourcefile_for_dwarf genfns units =
   if !Clflags.output_complete_object then force_linking_of_startup ~ppf_dump;
   (* this is to force a reference to all units, otherwise the linker might drop
      some of them (in case of libraries) *)
-  if !Clflags.llvm_backend
+  if llvm_backend_enabled ()
   then Llvmize.end_assembly ()
   else Emit.end_assembly ()
 

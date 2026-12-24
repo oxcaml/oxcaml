@@ -214,7 +214,7 @@ let flags_by_opt_level ~opt_level ~default ~oclassic ~o2 ~o3 ~o4 =
   | Set O3 -> o3
   | Set O4 -> o4
 
-  (* -llvm-backend is at [Clflags.llvm_backend] *)
+  (* The LLVM backend itself is enabled by -experimental-llvm-backend *)
 
 let dump_llvmir = ref false (* -dllvmir *)
 

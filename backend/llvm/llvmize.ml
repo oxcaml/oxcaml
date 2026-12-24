@@ -25,6 +25,10 @@
  * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
+(*= OxCaml-Written-By: human
+    OxCaml-Review-Status: ai:fable-5.2:xhigh *)
+(* CR yusumez: Placeholder review status: run the AI review and update this
+   header before merging. *)
 [@@@ocaml.warning "+a-40-41-42"]
 
 module String = Misc.Stdlib.String
@@ -1329,7 +1333,8 @@ let basic_op t (i : Cfg.basic Cfg.instruction) (op : Operation.t) =
   | Pause -> call_llvm_intrinsic_no_res t "x86.sse2.pause" []
   | Trace_pc_guard_gate | Trace_pc_guard _ ->
     Misc.fatal_error
-      "Llvmize: -gated-trace-pc-guard is not supported with -llvm-backend"
+      "Llvmize: -gated-trace-pc-guard is not supported with \
+       -experimental-llvm-backend"
   | Dls_get ->
     let dls_state_ptr = load_domainstate_addr t Domain_dls_state in
     let dls_state = emit_ins t (I.load ~ptr:dls_state_ptr ~typ:T.i64) in

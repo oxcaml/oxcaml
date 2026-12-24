@@ -89,7 +89,9 @@ let phys_reg typ phys_reg =
        allocator relies on. It is safe to guard it with this flag since the LLVM
        backend doesn't get that far. *)
     let r = hard_int_reg.(index_in_class) in
-    if !Clflags.llvm_backend
+    if
+      Oxcaml_flags.Experimental.is_enabled
+        Experimental_feature_registry.Feature_llvm_backend
     then Reg.create_alias r ~typ
     else r
   | Float -> hard_float_reg.(index_in_class)
@@ -615,7 +617,9 @@ let expression_supported : Cmm.expression -> bool = function
 
 
 let trap_size_in_bytes () =
-  if !Clflags.llvm_backend
+  if
+    Oxcaml_flags.Experimental.is_enabled
+      Experimental_feature_registry.Feature_llvm_backend
   then
     Misc.fatal_error
       "Proc.trap_size_in_bytes: LLVM backend not supported for ARM"
