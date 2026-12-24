@@ -162,13 +162,13 @@ val aliased_return :
          'd @ [< global many uncontended forkable unyielding read_write] ->
          'a @ [> 'm mod global many forkable unyielding] as 'b >
    as 'a) @ [< 'm mod aliased] ->
-  'b @ [> close('m) mod many | stateful] = <fun>
+  'b @ [> close('m) mod many] = <fun>
 |}, Principal{|
 val aliased_return :
   < m : 'b @ [< global many uncontended forkable unyielding read_write] ->
         'c @ [< global many uncontended forkable unyielding read_write] ->
         < m : 'a > @ [> 'm mod global many forkable unyielding] as 'a > @ [< 'm mod aliased] ->
-  'a @ [> close('m) mod many | stateful] = <fun>
+  'a @ [> close('m) mod many] = <fun>
 |}]
 
 module M : sig
@@ -189,7 +189,7 @@ Error: Signature mismatch:
                     'd @ [< global many uncontended forkable unyielding read_write] ->
                     'a @ [> 'm mod global many forkable unyielding] as 'b >
               as 'a) @ [< 'm mod aliased] ->
-             'b @ [> close('m) mod many | stateful]
+             'b @ [> close('m) mod many]
          end
        is not included in
          sig
@@ -202,7 +202,7 @@ Error: Signature mismatch:
                   'd @ [< global many uncontended forkable unyielding read_write] ->
                   'a @ [> 'm mod global many forkable unyielding] as 'b >
             as 'a) @ [< 'm mod aliased] ->
-           'b @ [> close('m) mod many | stateful]
+           'b @ [> close('m) mod many]
        is not included in
          val f : (< m : 'c -> 'd -> 'a > as 'a) @ contended -> 'c -> 'd -> 'a
        The type
@@ -228,7 +228,7 @@ Error: Signature mismatch:
                    'c @ [< global many uncontended forkable unyielding read_write] ->
                    < m : 'a > @ [> 'm mod global many forkable unyielding]
                    as 'a > @ [< 'm mod aliased] ->
-             'a @ [> close('m) mod many | stateful]
+             'a @ [> close('m) mod many]
          end
        is not included in
          sig
@@ -242,7 +242,7 @@ Error: Signature mismatch:
                  'c @ [< global many uncontended forkable unyielding read_write] ->
                  < m : 'a > @ [> 'm mod global many forkable unyielding]
                  as 'a > @ [< 'm mod aliased] ->
-           'a @ [> close('m) mod many | stateful]
+           'a @ [> close('m) mod many]
        is not included in
          val f :
            (< m : 'c -> 'd -> 'a > as 'a) @ contended ->
