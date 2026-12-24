@@ -32,7 +32,7 @@ let llvm_ir fundecl =
         [output_prefix; llvm_ir_file])
     (fun () ->
       Llvmize.init ~output_prefix ~ppf_dump:Format.std_formatter;
-      Llvmize.begin_assembly ~is_startup:false ~sourcefile:None;
+      Llvmize.begin_assembly ~sourcefile:None;
       Llvmize.cfg
         (Selection.emit_fundecl ~future_funcnames:Misc.Stdlib.String.Set.empty
            fundecl);

@@ -10,7 +10,7 @@ let rule_of_task = function
   | Ocaml_llvm filename ->
     Format.sprintf "(run ${ocamlopt} %s.ml -c ${llvm_flags} ${common_flags})"
       filename
-  | C filename -> Format.sprintf "(run clang %s.c ${c_flags})" filename
+  | C filename -> Format.sprintf "(run %%{cc} %s.c ${c_flags})" filename
 
 let dependency_of_task = function
   | Ocaml_llvm filename | Ocaml_default filename -> filename ^ ".ml"
@@ -154,14 +154,14 @@ let print_rule ~extra_subst ~buf rule_template =
       | "ocamlopt" -> "%{bin:ocamlopt.opt}"
       | "enabled_if" -> enabled_if
       | "enabled_if_without_llvm" -> enabled_if_without_llvm
-      | "llvm_path" -> "${OXCAML_CLANG}"
+      | "llvm_path" -> "%{env:OXCAML_CLANG=}"
       | "llvm_flags" ->
         (* We pass -dno-asm-comments to avoid printing flaky identifiers in Cfg
            instructions *)
         (* CR yusumez: remove -disable-poll-insertion once we can emit poll
            insertions *)
         (* CR yusumez: find a better way to detect LLVM_PATH *)
-        "-experimental-llvm-backend -llvm-path ${OXCAML_CLANG} \
+        "-experimental-llvm-backend -llvm-path %{env:OXCAML_CLANG=} \
          -dno-asm-comments -disable-poll-insertion"
       | "common_flags" ->
         "-g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm \

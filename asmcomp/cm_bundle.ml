@@ -114,9 +114,9 @@ let make_bundled_cm_file unix ~ppf_dump ~quoted_cmi ~quoted_cmx ~output_name
      extension is used on purpose (e.g. by scripts or for statistics) before
      changing it. *)
   let bundled_cm_obj = Filename.temp_file "bundled_cm" ".cmx" in
-  Asmgen.compile_unit unix ~output_prefix:output_name ~asm_filename:bundled_cm
-    ~keep_asm:!Clflags.keep_startup_file ~obj_filename:bundled_cm_obj
-    ~may_reduce_heap:true ~ppf_dump (fun () ->
+  Asmgen.compile_unit ~disable_llvmize:true unix ~output_prefix:output_name
+    ~asm_filename:bundled_cm ~keep_asm:!Clflags.keep_startup_file
+    ~obj_filename:bundled_cm_obj ~may_reduce_heap:true ~ppf_dump (fun () ->
       Location.input_name := "caml_bundled_cm";
       let bundle_comp_unit =
         CU.create CU.Prefix.empty (CU.Name.of_string "_bundled_cm")

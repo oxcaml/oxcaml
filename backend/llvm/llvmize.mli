@@ -25,7 +25,7 @@
  * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
-(*= OxCaml-Written-By: human
+(*= OxCaml-Written-By: human, ai:fable-5.2
     OxCaml-Review-Status: ai:fable-5.2:xhigh *)
 [@@@ocaml.warning "+a-40-41-42"]
 
@@ -33,14 +33,17 @@ val cfg : Cfg_with_layout.t -> unit
 
 val data : Cmm.data_item list -> unit
 
-val begin_assembly : is_startup:bool -> sourcefile:string option -> unit
+val begin_assembly : sourcefile:string option -> unit
 
 val end_assembly : unit -> unit
 
 val close_out : unit -> unit
 
-val open_out : asm_filename:string -> unit
+(** With [~obj_filename], llc emits the object file directly, and no assembly
+    file is produced. *)
+val open_out : asm_filename:string -> obj_filename:string option -> unit
 
+(** Only needed when [open_out] was not given [~obj_filename]. *)
 val assemble_file : asm_filename:string -> obj_filename:string -> int
 
 val init : output_prefix:string -> ppf_dump:Format.formatter -> unit
