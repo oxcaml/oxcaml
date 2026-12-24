@@ -32,17 +32,10 @@ module Fmt = Format_doc
 
 let errf fmt = Misc.fatal_errorf ("slambda eval: " ^^ fmt)
 
-type box_primitive_simd_layout =
-  | Vector of unboxed_vector
-  | Mask
-
 type error =
   | Block_index_gap_overflow_possible
   | No_static_data of Compilation_unit.t
-  | Box_primitive_on_simd of
-      { is_unboxing : bool;
-        simd : box_primitive_simd_layout
-      }
+  | Box_primitive_on_simd of { is_unboxing : bool }
 
 exception Error of Location.t * error
 
@@ -57,12 +50,9 @@ let raise_error ~loc e =
    [vec128]s. To avoid needing to make flambda changes, we ban these cases for
    now. *)
 let check_box_layout ~loc ~is_unboxing (layout : layout) =
-  let ban simd =
-    raise (Error (loc, Box_primitive_on_simd { is_unboxing; simd }))
-  in
   match layout with
-  | Punboxed_vector vec -> ban (Vector vec)
-  | Punboxed_mask -> ban Mask
+  | Punboxed_vector _ | Punboxed_mask ->
+    raise (Error (loc, Box_primitive_on_simd { is_unboxing }))
   | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _ | Pvoid
   | Punboxed_product _ | Paddressable _ ->
     Typeopt.assert_mixed_product_support_for_lambda_shape loc Block [| layout |]
@@ -2100,21 +2090,10 @@ let eval ~cu_static_data template_lam =
       { CU_data.templates = Ctx.store ctx; cu = slv_comptime }, lambda)
 
 let report_error_doc ppf = function
-  | Box_primitive_on_simd { is_unboxing; simd } ->
-    let prefix = if is_unboxing then "unbox" else "box" in
-    let what, suffix =
-      match simd with
-      | Vector Unboxed_vec128 -> "vectors", "_vec128"
-      | Vector Unboxed_vec256 -> "vectors", "_vec256"
-      | Vector Unboxed_vec512 -> "vectors", "_vec512"
-      | Mask -> "masks", "_mask"
-    in
-    let prim = "%" ^ prefix in
-    let specialized_prim = prim ^ suffix in
-    Fmt.fprintf ppf
-      "The %a primitive cannot be used on %s.@ @{<hint>Hint@}: Try using %a \
-       instead."
-      Misc.Style.inline_code prim what Misc.Style.inline_code specialized_prim
+  | Box_primitive_on_simd { is_unboxing } ->
+    let prim = if is_unboxing then "%unbox" else "%box" in
+    Fmt.fprintf ppf "The %a primitive cannot be used on vectors or masks."
+      Misc.Style.inline_code prim
   | No_static_data cu ->
     Fmt.fprintf ppf
       "No compilation unit found in path for %a,@ but it is required for \
