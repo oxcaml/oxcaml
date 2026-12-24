@@ -12332,21 +12332,21 @@
   Widescalars.native.stderr -normalise stderr.rules -name Widescalars -o
   Widescalars ./Widescalars.exe)))
 
-; The Lean library of the modules compiled with -g -dflambda-invariants -flambda2-kind-checks
+; The Lean library of the modules compiled with -O2 -g -dflambda-invariants -flambda2-kind-checks
 
 (rule
  (enabled_if (= %{context_name} main))
  (targets (dir lean_lib_g))
  (deps lean_backend.key)
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-make-library lean_lib_g -lean-modules
   Init,Std.Data.HashMap,Std.Data.TreeMap)))
 
 (subdir
- without_O3
+ with_O2
 
-; Arrays: OxCaml, with -g -dflambda-invariants -flambda2-kind-checks
+; Arrays: OxCaml, with -O2 -g -dflambda-invariants -flambda2-kind-checks
 
 (rule
  (enabled_if (= %{context_name} main))
@@ -12355,7 +12355,7 @@
  (deps ../Arrays.lean ../lean_lib_g ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -c -o Arrays.cmx ../Arrays.lean)))
 
 (rule
@@ -12372,7 +12372,7 @@
  (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
   Arrays.cmi Arrays.cmx Arrays.o Arrays.lean-user Arrays_main.ml)
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -o Arrays.exe Arrays.cmx Arrays_main.ml)))
 
 (rule
@@ -12388,7 +12388,7 @@
   ../Arrays.native.stderr -normalise ../stderr.rules -name Arrays -o Arrays
   ./Arrays.exe)))
 
-; Bignats: OxCaml, with -g -dflambda-invariants -flambda2-kind-checks
+; Bignats: OxCaml, with -O2 -g -dflambda-invariants -flambda2-kind-checks
 
 (rule
  (enabled_if (= %{context_name} main))
@@ -12397,7 +12397,7 @@
  (deps ../Bignats.lean ../lean_lib_g ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -c -o Bignats.cmx ../Bignats.lean)))
 
 (rule
@@ -12414,7 +12414,7 @@
  (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
   Bignats.cmi Bignats.cmx Bignats.o Bignats.lean-user Bignats_main.ml)
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -o Bignats.exe Bignats.cmx Bignats_main.ml)))
 
 (rule
@@ -12430,7 +12430,7 @@
   ../Bignats.native.stderr -normalise ../stderr.rules -name Bignats -o Bignats
   ./Bignats.exe)))
 
-; Closures: OxCaml, with -g -dflambda-invariants -flambda2-kind-checks
+; Closures: OxCaml, with -O2 -g -dflambda-invariants -flambda2-kind-checks
 
 (rule
  (enabled_if (= %{context_name} main))
@@ -12439,7 +12439,7 @@
  (deps ../Closures.lean ../lean_lib_g ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -c -o Closures.cmx ../Closures.lean)))
 
 (rule
@@ -12456,7 +12456,7 @@
  (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
   Closures.cmi Closures.cmx Closures.o Closures.lean-user Closures_main.ml)
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -o Closures.exe Closures.cmx Closures_main.ml)))
 
 (rule
@@ -12472,7 +12472,7 @@
   ../Closures.native.stderr -normalise ../stderr.rules -name Closures -o
   Closures ./Closures.exe)))
 
-; Ctorindices: OxCaml, with -g -dflambda-invariants -flambda2-kind-checks
+; Ctorindices: OxCaml, with -O2 -g -dflambda-invariants -flambda2-kind-checks
 
 (rule
  (enabled_if (= %{context_name} main))
@@ -12481,7 +12481,7 @@
  (deps ../Ctorindices.lean ../lean_lib_g ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -c -o Ctorindices.cmx ../Ctorindices.lean)))
 
 (rule
@@ -12490,7 +12490,7 @@
  (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
   Ctorindices.cmi Ctorindices.cmx Ctorindices.o Ctorindices.lean-user)
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -o Ctorindices.exe Ctorindices.cmx)))
 
 (rule
@@ -12507,7 +12507,7 @@
   -stderr ../Ctorindices.native.stderr -normalise ../stderr.rules -name
   Ctorindices -o Ctorindices ./Ctorindices.exe)))
 
-; Data: OxCaml, with -g -dflambda-invariants -flambda2-kind-checks
+; Data: OxCaml, with -O2 -g -dflambda-invariants -flambda2-kind-checks
 
 (rule
  (enabled_if (= %{context_name} main))
@@ -12516,7 +12516,7 @@
  (deps ../Data.lean ../lean_lib_g ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -c -o Data.cmx ../Data.lean)))
 
 (rule
@@ -12533,7 +12533,7 @@
  (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind) Data.cmi
   Data.cmx Data.o Data.lean-user Data_main.ml)
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -o Data.exe Data.cmx Data_main.ml)))
 
 (rule
@@ -12549,7 +12549,7 @@
   ../Data.native.stderr -normalise ../stderr.rules -name Data -o Data
   ./Data.exe)))
 
-; Fixedwidth: OxCaml, with -g -dflambda-invariants -flambda2-kind-checks
+; Fixedwidth: OxCaml, with -O2 -g -dflambda-invariants -flambda2-kind-checks
 
 (rule
  (enabled_if (= %{context_name} main))
@@ -12558,7 +12558,7 @@
  (deps ../Fixedwidth.lean ../lean_lib_g ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -c -o Fixedwidth.cmx ../Fixedwidth.lean)))
 
 (rule
@@ -12577,7 +12577,7 @@
   Fixedwidth.cmi Fixedwidth.cmx Fixedwidth.o Fixedwidth.lean-user
   Fixedwidth_main.ml)
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -o Fixedwidth.exe Fixedwidth.cmx
   Fixedwidth_main.ml)))
 
@@ -12595,7 +12595,7 @@
   -stderr ../Fixedwidth.native.stderr -normalise ../stderr.rules -name
   Fixedwidth -o Fixedwidth ./Fixedwidth.exe)))
 
-; Floats: OxCaml, with -g -dflambda-invariants -flambda2-kind-checks
+; Floats: OxCaml, with -O2 -g -dflambda-invariants -flambda2-kind-checks
 
 (rule
  (enabled_if (= %{context_name} main))
@@ -12604,7 +12604,7 @@
  (deps ../Floats.lean ../lean_lib_g ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -c -o Floats.cmx ../Floats.lean)))
 
 (rule
@@ -12621,7 +12621,7 @@
  (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
   Floats.cmi Floats.cmx Floats.o Floats.lean-user Floats_main.ml)
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -o Floats.exe Floats.cmx Floats_main.ml)))
 
 (rule
@@ -12637,7 +12637,7 @@
   ../Floats.native.stderr -normalise ../stderr.rules -name Floats -o Floats
   ./Floats.exe)))
 
-; Inits: OxCaml, with -g -dflambda-invariants -flambda2-kind-checks
+; Inits: OxCaml, with -O2 -g -dflambda-invariants -flambda2-kind-checks
 
 (rule
  (enabled_if (= %{context_name} main))
@@ -12646,7 +12646,7 @@
  (deps ../Inits.lean ../lean_lib_g ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -c -o Inits.cmx ../Inits.lean)))
 
 (rule
@@ -12663,7 +12663,7 @@
  (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
   Inits.cmi Inits.cmx Inits.o Inits.lean-user Inits_main.ml)
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -o Inits.exe Inits.cmx Inits_main.ml)))
 
 (rule
@@ -12679,7 +12679,7 @@
   ../Inits.native.stderr -normalise ../stderr.rules -name Inits -o Inits
   ./Inits.exe)))
 
-; Layouts: OxCaml, with -g -dflambda-invariants -flambda2-kind-checks
+; Layouts: OxCaml, with -O2 -g -dflambda-invariants -flambda2-kind-checks
 
 (rule
  (enabled_if (= %{context_name} main))
@@ -12688,7 +12688,7 @@
  (deps ../Layouts.lean ../lean_lib_g ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -c -o Layouts.cmx ../Layouts.lean)))
 
 (rule
@@ -12705,7 +12705,7 @@
  (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
   Layouts.cmi Layouts.cmx Layouts.o Layouts.lean-user Layouts_main.ml)
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -o Layouts.exe Layouts.cmx Layouts_main.ml)))
 
 (rule
@@ -12721,7 +12721,7 @@
   ../Layouts.native.stderr -normalise ../stderr.rules -name Layouts -o Layouts
   ./Layouts.exe)))
 
-; Panics: OxCaml, with -g -dflambda-invariants -flambda2-kind-checks
+; Panics: OxCaml, with -O2 -g -dflambda-invariants -flambda2-kind-checks
 
 (rule
  (enabled_if (= %{context_name} main))
@@ -12730,7 +12730,7 @@
  (deps ../Panics.lean ../lean_lib_g ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -c -o Panics.cmx ../Panics.lean)))
 
 (rule
@@ -12739,7 +12739,7 @@
  (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
   Panics.cmi Panics.cmx Panics.o Panics.lean-user)
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -o Panics.exe Panics.cmx)))
 
 (rule
@@ -12755,7 +12755,7 @@
   ../Panics.native.stderr -normalise ../stderr.rules -name Panics -o Panics
   ./Panics.exe)))
 
-; Programs: OxCaml, with -g -dflambda-invariants -flambda2-kind-checks
+; Programs: OxCaml, with -O2 -g -dflambda-invariants -flambda2-kind-checks
 
 (rule
  (enabled_if (= %{context_name} main))
@@ -12764,7 +12764,7 @@
  (deps ../Programs.lean ../lean_lib_g ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -c -o Programs.cmx ../Programs.lean)))
 
 (rule
@@ -12781,7 +12781,7 @@
  (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
   Programs.cmi Programs.cmx Programs.o Programs.lean-user Programs_main.ml)
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -o Programs.exe Programs.cmx Programs_main.ml)))
 
 (rule
@@ -12797,7 +12797,7 @@
   ../Programs.native.stderr -normalise ../stderr.rules -name Programs -o
   Programs ./Programs.exe)))
 
-; Scalars: OxCaml, with -g -dflambda-invariants -flambda2-kind-checks
+; Scalars: OxCaml, with -O2 -g -dflambda-invariants -flambda2-kind-checks
 
 (rule
  (enabled_if (= %{context_name} main))
@@ -12806,7 +12806,7 @@
  (deps ../Scalars.lean ../lean_lib_g ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -c -o Scalars.cmx ../Scalars.lean)))
 
 (rule
@@ -12823,7 +12823,7 @@
  (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
   Scalars.cmi Scalars.cmx Scalars.o Scalars.lean-user Scalars_main.ml)
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -o Scalars.exe Scalars.cmx Scalars_main.ml)))
 
 (rule
@@ -12839,7 +12839,7 @@
   ../Scalars.native.stderr -normalise ../stderr.rules -name Scalars -o Scalars
   ./Scalars.exe)))
 
-; Strings: OxCaml, with -g -dflambda-invariants -flambda2-kind-checks
+; Strings: OxCaml, with -O2 -g -dflambda-invariants -flambda2-kind-checks
 
 (rule
  (enabled_if (= %{context_name} main))
@@ -12848,7 +12848,7 @@
  (deps ../Strings.lean ../lean_lib_g ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -c -o Strings.cmx ../Strings.lean)))
 
 (rule
@@ -12865,7 +12865,7 @@
  (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
   Strings.cmi Strings.cmx Strings.o Strings.lean-user Strings_main.ml)
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -o Strings.exe Strings.cmx Strings_main.ml)))
 
 (rule
@@ -12881,7 +12881,7 @@
   ../Strings.native.stderr -normalise ../stderr.rules -name Strings -o Strings
   ./Strings.exe)))
 
-; Tasks: OxCaml, with -g -dflambda-invariants -flambda2-kind-checks
+; Tasks: OxCaml, with -O2 -g -dflambda-invariants -flambda2-kind-checks
 
 (rule
  (enabled_if (= %{context_name} main))
@@ -12890,7 +12890,7 @@
  (deps ../Tasks.lean ../lean_lib_g ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -c -o Tasks.cmx ../Tasks.lean)))
 
 (rule
@@ -12899,7 +12899,7 @@
  (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
   Tasks.cmi Tasks.cmx Tasks.o Tasks.lean-user)
  (action
-  (run ocamlopt_lean -g -dflambda-invariants -flambda2-kind-checks
+  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -o Tasks.exe Tasks.cmx)))
 
 (rule

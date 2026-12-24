@@ -97,12 +97,13 @@ val implementation :
 (** Compiles the LCNF file [source_file] to the [.cmx] file and the object file
     of the unit of [output_prefix]. The compiled interface of the unit must
     exist. The file is compiled with the flags set as [backend_flags] gives (see
-    {!backend_flags}). The unit is linked with the units named by
-    [required_units], even if its code does not refer to them. [library_unit] is
-    as for {!lcnf_to_cmm}. Raises {!Error}, reported at [source_file], if the
-    file cannot be compiled with the options of the command, if the compiled
-    interface of the unit does not exist or cannot be reached, or if the
-    interface [Lean_from_lcnf] of the Lean runtime is not on the load path.
-    Raises {!Lean_lookup.Error} if a lookup of {!Lean_lookup} fails:
-    [Lean_runtime], unlike [Lean_from_lcnf], must be on the visible part of the
-    load path. *)
+    {!backend_flags}), and at the optimisation level [-O3] if neither the
+    command line nor [OCAMLPARAM] gives a level. The unit is linked with the
+    units named by [required_units], even if its code does not refer to them.
+    [library_unit] is as for {!lcnf_to_cmm}. Raises {!Error}, reported at
+    [source_file], if the file cannot be compiled with the options of the
+    command, if the compiled interface of the unit does not exist or cannot be
+    reached, or if the interface [Lean_from_lcnf] of the Lean runtime is not on
+    the load path. Raises {!Lean_lookup.Error} if a lookup of {!Lean_lookup}
+    fails: [Lean_runtime], unlike [Lean_from_lcnf], must be on the visible part
+    of the load path. *)

@@ -620,9 +620,12 @@ is already set there.
 
 ### Options of OxCaml
 
-`-O3` is recommended. Some options are treated differently for a Lean
-file.
+Some options are treated differently for a Lean file.
 
+- **Optimisation level**: Lean files are compiled at `-O3` unless the
+  command line or `OCAMLPARAM` gives another level, such as `-O2`. The
+  OxCaml files of the same command keep their own default, so the examples
+  of this guide give `-O3` for them.
 - **Defaults**: `-no-float-op-fusion`, as Lean's results require,
   `-cfg-block-layout`, `-cfg-merge-blocks`, `-cfg-copy-propagation`,
   `-cfg-value-propagation-float`, `-cfg-value-propagation-flow`,
@@ -865,7 +868,7 @@ the directory, or name another with `-lean-dir`:
   then takes the module for one of Lean's libraries, and a later link can
   use the code of an earlier compilation of it;
 - after a change of the options with which the units of Lean's libraries
-  are compiled (`-O3`, `-g`, `-opaque`, `-lean-stub-missing-externs`, but
+  are compiled (`-O2`, `-g`, `-opaque`, `-lean-stub-missing-externs`, but
   not `-for-pack`, which does not apply to them). The directory does not
   record them.
 

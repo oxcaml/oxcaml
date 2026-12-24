@@ -100,6 +100,39 @@ let backend_flags ~argv =
          Misc.R (flag, if given name then !flag else default))
        backend_defaults
 
+(* Calls [f] with the optimisation level [-O3] if neither the command line nor
+   [OCAMLPARAM] gives a level. The settings that a level changes are restored
+   afterwards, since the command can also compile OxCaml files. The parameters
+   of inlining that have an option of their own keep the values given to these
+   options, which take precedence over those of the level (see
+   [Arg_helper.get]). *)
+let with_default_opt_level f =
+  match !Oxcaml_flags.opt_level with
+  | Set (Oclassic | O2 | O3 | O4) -> f ()
+  | Default ->
+      let open Oxcaml_flags.Flambda2.Inlining in
+      let restored flag = Misc.R (flag, !flag) in
+      Misc.protect_refs
+        [
+          restored Oxcaml_flags.opt_level;
+          restored max_depth;
+          restored max_rec_depth;
+          restored call_cost;
+          restored alloc_cost;
+          restored prim_cost;
+          restored branch_cost;
+          restored indirect_call_cost;
+          restored poly_compare_cost;
+          restored small_function_size;
+          restored large_function_size;
+          restored small_functor_size;
+          restored large_functor_size;
+          restored threshold;
+        ]
+        (fun () ->
+          Clflags.set_o3 ();
+          f ())
+
 (* Compiles the LCNF file to an object file, and returns the format of the
    module block of its unit. *)
 let compile unix ~lcnf_to_cmm ~required_units ~library_unit ~source_file
@@ -187,8 +220,9 @@ let implementation unix ~lcnf_to_cmm ~backend_flags ~required_units
         Misc.protect_refs
           (Misc.R (Translmod.primitive_declarations, []) :: backend_flags)
           (fun () ->
-            compile unix ~lcnf_to_cmm ~required_units ~library_unit ~source_file
-              info)
+            with_default_opt_level (fun () ->
+                compile unix ~lcnf_to_cmm ~required_units ~library_unit
+                  ~source_file info))
       in
       (* The .cmx file is written under another name, and renamed once the
          compilation has succeeded. A later compilation of the same command

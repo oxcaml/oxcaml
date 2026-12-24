@@ -74,9 +74,9 @@ let variants =
       library = "lean_lib";
       tests = None
     };
-    (* A sample of the tests also runs without -O3 and with -g. *)
-    { subdir = Some "without_O3";
-      flags = "-g " ^ checks;
+    (* A sample of the tests also runs with -O2 and -g. *)
+    { subdir = Some "with_O2";
+      flags = "-O2 -g " ^ checks;
       library = "lean_lib_g";
       tests =
         Some
