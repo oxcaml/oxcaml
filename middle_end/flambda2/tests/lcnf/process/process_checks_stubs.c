@@ -26,15 +26,48 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************/
 
-/* The error codes of the system that the checks of process_checks.ml need. */
+/* What the checks of process_checks.ml need and the unix library does not
+   provide. */
 
+/* For posix_openpt and the functions that follow it, with glibc. */
+#define _XOPEN_SOURCE 600
+
+#include <caml/alloc.h>
+#include <caml/fail.h>
 #include <caml/mlvalues.h>
 
 #include <errno.h>
+#include <fcntl.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 
 /* The value of EAGAIN. */
 CAMLprim value process_checks_eagain(value v_unit)
 {
   (void)v_unit;
   return Val_int(EAGAIN);
+}
+
+/* Opens a new pseudo-terminal. Returns the descriptor that controls it and the
+   descriptor of the terminal. A program that is executed inherits neither. */
+CAMLprim value process_checks_open_terminal(value v_unit)
+{
+  value v_result;
+  const char *name;
+  int terminal;
+  int controller = posix_openpt(O_RDWR | O_NOCTTY);
+  (void)v_unit;
+  if (controller == -1) caml_failwith(strerror(errno));
+  if (grantpt(controller) == -1 || unlockpt(controller) == -1
+      || (name = ptsname(controller)) == NULL
+      || (terminal = open(name, O_RDWR | O_NOCTTY)) == -1)
+    caml_failwith(strerror(errno));
+  if (fcntl(controller, F_SETFD, FD_CLOEXEC) == -1
+      || fcntl(terminal, F_SETFD, FD_CLOEXEC) == -1)
+    caml_failwith(strerror(errno));
+  v_result = caml_alloc_small(2, 0);
+  Field(v_result, 0) = Val_int(controller);
+  Field(v_result, 1) = Val_int(terminal);
+  return v_result;
 }

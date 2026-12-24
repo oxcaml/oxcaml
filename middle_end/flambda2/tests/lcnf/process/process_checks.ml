@@ -220,7 +220,7 @@ let polling_cost () =
    pipe or from a terminal, as in Lean. On a terminal, more input can follow the
    end of the input (Ctrl-D twice). There, getLine used to read again after the
    end of the input, so it waited and joined the text to the next line. The
-   terminal is created with Perl's IO::Pty (see on_terminal.pl). *)
+   terminal is created by this program (see [on_terminal]). *)
 let last_line_without_newline () =
   let case where command =
     expect
@@ -228,9 +228,7 @@ let last_line_without_newline () =
       ~stdout:"\"abc\"\n" (run command)
   in
   case "pipe" (shell "printf abc | ./last_line.exe" []);
-  if Sys.command "perl -MIO::Pty -e 1 2> /dev/null" = 0
-  then case "terminal" (shell "exec perl on_terminal.pl ./last_line.exe" [])
-  else skip "the case of a terminal, since Perl's IO::Pty is not installed"
+  case "terminal" (self ["on-terminal"; "./last_line.exe"])
 
 (* The cost of opening a handle does not depend on the number of handles that
    the program keeps open. With 16,000 open, each open used to traverse all of
@@ -391,6 +389,33 @@ let wait_for pid =
     prerr_endline "a signal ended the program";
     255
 
+(* A new pseudo-terminal: the side of the program that controls it, and the
+   terminal (see process_checks_stubs.c). *)
+external open_terminal : unit -> Unix.file_descr * Unix.file_descr
+  = "process_checks_open_terminal"
+
+(* Runs a program with a terminal as its standard input. The terminal receives a
+   line without a newline and then the end of the input twice (Ctrl-D), and more
+   input a second later. A getLine that waits for more after the end of the
+   input gets the latter. *)
+let on_terminal program =
+  let controller, terminal = open_terminal () in
+  let pid =
+    Unix.create_process program [| program |] terminal Unix.stdout Unix.stderr
+  in
+  let write text =
+    ignore (Unix.write_substring controller text 0 (String.length text) : int)
+  in
+  write "abc\004\004";
+  Unix.sleepf 1.;
+  write "def\n";
+  let status = wait_for pid in
+  (* The terminal stays open until here: input that a terminal has not delivered
+     can be lost when its last descriptor is closed. *)
+  Unix.close terminal;
+  Unix.close controller;
+  exit status
+
 (* Runs nonblocking.exe with a non-blocking pipe as its standard input, and
    writes to the pipe in turn with the program. In each turn, the writer writes
    a line to the FIFO nonblocking.go when it has written a part of the input,
@@ -479,6 +504,7 @@ let () =
     timeout := seconds;
     run_checks ()
   | _ :: "full-stdout" :: (_ :: _ as command) -> with_full_stdout command
+  | [_; "on-terminal"; program] -> on_terminal program
   | [_; "turns"; mode] -> write_in_turns mode
   | [_; "feed-when-ready"] -> feed_when_ready ()
   | _ ->

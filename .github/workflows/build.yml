@@ -61,17 +61,14 @@ jobs:
             sysdeps: gdb
 
           # The compiler is built, and only the tests of Lean code run.
-          # libio-pty-perl is for the checks that need a terminal.
           - name: multidomain lean (x86_64-linux)
             config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
-            sysdeps: libio-pty-perl
             lean_tests_only: true
 
           - name: multidomain lean (aarch64-linux)
             config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-arm64-8x
-            sysdeps: libio-pty-perl
             lean_tests_only: true
 
           - name: multidomain stack-checks (x86_64-linux)

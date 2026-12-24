@@ -207,7 +207,8 @@
    (run ocamlopt_lean -O3 -lean-library ../lean_lib -I ../lean_lib
     Hostchild.cmx host_child.ml -o host_child.exe))))
 
-; The checks. The C stub gives them the number of an error of the system.
+; The checks. The C stubs give them the number of an error of the system, and
+; a terminal.
 
 (executable
  (name process_checks)
@@ -242,7 +243,6 @@
   handle_batch.exe
   queue_read.exe
   host_child.exe
-  on_terminal.pl
   (sandbox always))
  (locks ../test_program)
  (action
