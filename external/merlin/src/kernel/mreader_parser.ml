@@ -67,9 +67,9 @@ type steps =
   | `Structure of (Parsetree.structure step * Mreader_lexer.triple) list ]
 
 type t =
-  { kind : kind [@warning "-69"];
+  { kind : kind; [@warning "-69"]
     tree : tree;
-    steps : steps [@warning "-69"];
+    steps : steps; [@warning "-69"]
     errors : exn list;
     lexer : Mreader_lexer.t [@warning "-69"]
   }
