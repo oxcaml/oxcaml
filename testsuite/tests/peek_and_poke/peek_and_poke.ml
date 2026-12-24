@@ -88,10 +88,11 @@ let () =
 ;;
 
 (* The field of a single-field unboxed record is addressable. *)
-type r = #{ x : int64_u }
+type r = #{ x : int16# }
 
 let () =
-  let buf = calloc ~count:1 ~size:8 in
-  write buf #{ x = #42L };
-  assert (i64_equal #42L (read buf : r).#x)
+  let buf = calloc ~count:1 ~size:2 in
+  let i16 = i16_of_int 42 in
+  write buf #{ x = i16 };
+  assert (i16_equal i16 (read buf : r).#x)
 ;;

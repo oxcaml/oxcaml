@@ -884,7 +884,8 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
         (Variant_boxed _ | Variant_extensible) when cstr.cstr_constant ->
           assert (
             List.for_all
-              (fun (_, s) -> Jkind.Sort.Const.all_void s) args_with_sorts);
+              (fun (_, s) -> Jkind.Sort.Const.all_void_for_constructor_arg s)
+              args_with_sorts);
           List.fold_left
             (fun (acc : lambda) (e : lambda) -> Lsequence (e, acc))
             ((tagged_immediate runtime_tag) : lambda)

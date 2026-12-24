@@ -3845,6 +3845,8 @@ let primitive_result_layout (p : primitive) =
   | Pget_ext_ptr (layout, _) -> layout
   | Pset_ext_ptr _ -> layout_unit
   | Pset_pinned_ptr _ -> layout_unit
+  (* This should be updated alongside [classify_layout_for_boxing] and
+     [implied_box_axes]. *)
   | Pbox (layout, _) -> (
     match layout with
     | Pvoid -> layout_unit

@@ -374,14 +374,15 @@ let read_mixed_field shape ~path block =
   in
   copy_unboxed_product shape ~path read_expr
 
-type boxing =
+(* Many groups of layouts are boxed similarly, so we factor out the
+   identification of those groups via [boxing_classification]s *)
+type boxing_classification =
   | Unchanged
   | Int32_tagged_if_fits
   | Float32_tagged_if_fits
   | Block
-  | Simd_not_supported
 
-let boxing_of_layout ~prim_name (layout : Lambda.layout) : boxing =
+let classify_layout_for_boxing ~prim_name (layout : Lambda.layout) =
   match layout with
   (* Since unboxed versions are actually boxed, we don't need to do anything.
      These cases are not mutable, so no need to (deeply) copy. *)
@@ -397,7 +398,11 @@ let boxing_of_layout ~prim_name (layout : Lambda.layout) : boxing =
   | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
   | Punboxed_product _ | Paddressable _ ->
     Block
-  | Punboxed_vector _ | Punboxed_mask -> Simd_not_supported
+  | Punboxed_vector _ | Punboxed_mask ->
+    Misc.fatal_errorf
+      "Blambda_of_lambda: %s: vector or mask layout %a should have been \
+       rejected by [Slambda.check_box_layout]"
+      prim_name Printlambda.layout layout
   | Ptop -> Misc.fatal_errorf "Blambda_of_lambda: %s: Ptop layout" prim_name
   | Pbottom ->
     Misc.fatal_errorf "Blambda_of_lambda: %s: Pbottom layout" prim_name
@@ -1349,7 +1354,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
       let make_block field =
         pseudo_event (make_mixed_block ~tag:0 [| layout |] [field])
       in
-      match boxing_of_layout ~prim_name:"Pbox" layout with
+      match classify_layout_for_boxing ~prim_name:"Pbox" layout with
       | Unchanged -> arg
       | Int32_tagged_if_fits ->
         if_32_bits_fit_in_immediate arg
@@ -1360,8 +1365,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
           ~ifso:(fun x ->
             ccall "caml_int32_to_int" (ccall "caml_float32_to_bits_bytecode" x))
           ~ifnot:make_block
-      | Block -> make_block arg
-      | Simd_not_supported -> simd_is_not_supported ())
+      | Block -> make_block arg)
     | Punbox layout -> (
       let arg =
         match args with
@@ -1372,7 +1376,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
       (* A block is read like the only field of a record whose only field has
          this layout, with [Pmixedfield]. *)
       let read_field block = read_mixed_field [| layout |] ~path:[0] block in
-      match boxing_of_layout ~prim_name:"Punbox" layout with
+      match classify_layout_for_boxing ~prim_name:"Punbox" layout with
       | Unchanged -> arg
       | Int32_tagged_if_fits ->
         if_32_bits_fit_in_immediate arg
@@ -1383,8 +1387,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
           ~ifso:(fun x ->
             ccall "caml_float32_of_bits_bytecode" (ccall "caml_int32_of_int" x))
           ~ifnot:read_field
-      | Block -> read_field arg
-      | Simd_not_supported -> simd_is_not_supported ()))
+      | Block -> read_field arg))
 
 and comp_binary_scalar_intrinsic : type a.
     a Scalar.Operation.Binary.t -> blambda -> blambda -> blambda =

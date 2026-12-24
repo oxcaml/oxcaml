@@ -1944,13 +1944,15 @@ let mixed_field_index_and_kind ~machine_width ~prim_name index shape =
   check_non_negative_imm imm prim_name;
   imm, field_kind
 
-type boxing =
+(* Many groups of layouts are boxed similarly, so we factor out the
+   identification of those groups via [boxing_classification]s *)
+type boxing_classification =
   | Block of L.mixed_block_shape (* may need unarization *)
   | Tagged of I_or_f.t
   | Boxed_number of K.Boxable_number.t
   | Void_immediate
 
-let boxing_of_layout ~machine_width ~prim_name (layout : L.layout) : boxing =
+let classify_layout_for_boxing ~machine_width ~prim_name (layout : L.layout) =
   let tagged_if_32_bits_fit kind =
     match (machine_width : Target_system.Machine_width.t) with
     | Sixty_four | Thirty_two_no_gc_tag_bit -> Tagged kind
@@ -1965,24 +1967,25 @@ let boxing_of_layout ~machine_width ~prim_name (layout : L.layout) : boxing =
     Tagged (standard_int_or_float_of_unboxed_integer i)
   | Punboxed_or_untagged_integer Unboxed_int32 ->
     tagged_if_32_bits_fit Naked_int32
-  (* CR zeisbach: on [Thirty_two_no_gc_tag_bit] (JavaScript), the reinterpret
-     between float32 and int32 goes through typed arrays at runtime, whereas a
-     boxed float32 could just be the float32 itself. *)
+  (* CR box: on [Thirty_two_no_gc_tag_bit] (JavaScript), the reinterpret between
+     float32 and int32 goes through typed arrays at runtime, whereas a boxed
+     float32 could just be the float32 itself. *)
   | Punboxed_float Unboxed_float64 -> Boxed_number Naked_float
   | Punboxed_float Unboxed_float32 -> tagged_if_32_bits_fit Naked_float32
-  (* Boxed like by [%box_vec128] and friends, so that the middle end sees the
-     same boxed vector either way. *)
-  | Punboxed_vector Unboxed_vec128 -> Boxed_number Naked_vec128
-  | Punboxed_vector Unboxed_vec256 -> Boxed_number Naked_vec256
-  | Punboxed_vector Unboxed_vec512 -> Boxed_number Naked_vec512
+  | Punboxed_vector _ | Punboxed_mask ->
+    Misc.fatal_errorf
+      "classify_layout_for_boxing: %s: vector or mask layout %a should have \
+       been rejected by [Slambda.check_box_layout]"
+      prim_name Printlambda.layout layout
   | Pvalue _
   | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
-  | Punboxed_mask | Punboxed_product _ | Paddressable _ ->
+  | Punboxed_product _ | Paddressable _ ->
     (* Unarization will flatten products and erases voids. *)
     Block [| layout |]
-  | Ptop -> Misc.fatal_errorf "boxing_of_layout: %s: Ptop layout" prim_name
+  | Ptop ->
+    Misc.fatal_errorf "classify_layout_for_boxing: %s: Ptop layout" prim_name
   | Pbottom ->
-    Misc.fatal_errorf "boxing_of_layout: %s: Pbottom layout" prim_name
+    Misc.fatal_errorf "classify_layout_for_boxing: %s: Pbottom layout" prim_name
   | Psplicevar ident -> Lambda.fatal_error_unevaluated_splice_var ident
 
 let convert_block_creation ~machine_width ~prim_name tag (shape : L.block_shape)
@@ -3641,7 +3644,9 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       Alloc_mode.For_allocations.from_lambda mode ~current_alloc_region
         ~current_region
     in
-    match boxing_of_layout ~machine_width ~prim_name:"Pbox" layout, args with
+    match
+      classify_layout_for_boxing ~machine_width ~prim_name:"Pbox" layout, args
+    with
     | Tagged kind, [arg] -> [tag_naked ~prim_name:"Pbox" kind arg]
     | Boxed_number kind, [arg] -> [Unary (Box_number (kind, mode), arg)]
     | Void_immediate, [] -> [Simple (Simple.const_unit machine_width)]
@@ -3661,7 +3666,9 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       convert_block_creation ~machine_width ~prim_name:"Pbox" Tag.Scannable.zero
         (Shape shape) mutability mode args)
   | Punbox layout, [[arg]] -> (
-    match boxing_of_layout ~machine_width ~prim_name:"Punbox" layout with
+    match
+      classify_layout_for_boxing ~machine_width ~prim_name:"Punbox" layout
+    with
     | Tagged kind -> [untag_naked ~prim_name:"Punbox" kind arg]
     | Boxed_number kind -> [Unary (Unbox_number kind, arg)]
     | Void_immediate -> []
