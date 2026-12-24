@@ -163,11 +163,8 @@ let mod_field obj (module_repr : Lambda.module_representation) pos =
   else
   match module_repr with
   | Module_value_only _ -> Some (Obj.field obj pos)
-  | Module_mixed (shape, _) ->
-    let shape =
-      Mixed_block_shape.of_mixed_block_elements shape
-        ~print_locality:(fun ppf () -> Format.fprintf ppf "()")
-    in
+  | Module_mixed shape ->
+    let shape = Mixed_block_shape.of_layouts shape in
     let new_pos =
       match Mixed_block_shape.lookup_path_producing_new_indexes shape [pos] with
       | [new_pos] -> Some new_pos
@@ -507,7 +504,9 @@ let execute_phrase print_outcome ppf phr =
       let coercion =
         Includemod.signatures oldenv ~mark:true ~modes sg sg'
       in
+      let laws = Typemod.laws_of_toplevel_phrase oldenv sg' str in
       Typecore.force_delayed_checks ();
+      if !Clflags.dump_laws then Laws_data.print ppf laws;
       let str, sg', rewritten =
         match str.str_items with
         | [ { str_desc = Tstr_eval (e, sort, attrs) ; str_loc = loc } ]

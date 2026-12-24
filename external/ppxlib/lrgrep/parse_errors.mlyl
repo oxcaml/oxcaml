@@ -64,7 +64,6 @@
   | Parser.MOD -> Some "mod"
   | Parser.METHOD -> Some "method"
   | Parser.MATCH -> Some "match"
-  | Parser.LOCAL -> Some "local_"
   | Parser.LET -> Some "let"
   | Parser.LAZY -> Some "lazy"
   | Parser.INITIALIZER -> Some "initializer"
@@ -72,7 +71,6 @@
   | Parser.INCLUDE -> Some "include"
   | Parser.IN -> Some "in"
   | Parser.IF -> Some "if"
-  | Parser.GLOBAL -> Some "global_"
   | Parser.FUNCTOR -> Some "functor"
   | Parser.FUNCTION -> Some "function"
   | Parser.FUN -> Some "fun"
@@ -173,7 +171,7 @@ rule error_message = parse error
      use `val x : <type>', or `let x = ...' to define it" }
 
 (* type t = { a : int b : int } *)
-| COLON / label_declaration: mutable_or_global_flag LIDENT COLON . ...;
+| COLON / label_declaration: mutable_flag LIDENT COLON . ...;
   _*; atomic_type; id=LIDENT @ COLON
   {
     report_at_location ($startloc(id), $endloc(id));
@@ -188,7 +186,7 @@ rule error_message = parse error
 | TYPE; ext; list(attribute); type_parameters; LIDENT; option(jkind_constraint); EQUAL; _*; DOT; u=UIDENT
   {"Attempted to set a type equal to a module " ^ line_and_char $startloc(u)}
 
-| / label_declaration: mutable_or_global_flag _ . COLON ... @ EQUAL
+| / label_declaration: mutable_flag _ . COLON ... @ EQUAL
   { "Expecting ':' to declare the type of a record field, not '='" }
 
 (* let x = 5 ; let y = 6 let z = 7 *)

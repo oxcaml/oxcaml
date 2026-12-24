@@ -11,7 +11,7 @@ let add { value; flat } { value = value'; flat = flat' } =
 let rec count_types_element (elt : Types.mixed_block_element) : t =
   match elt with
   | Scannable _ -> { value = 8; flat = 0 }
-  | Float_boxed | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Word
+  | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Word
   | Untagged_immediate ->
     { value = 0; flat = 8 }
   | Vec128 -> { value = 0; flat = 16 }

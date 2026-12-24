@@ -122,6 +122,22 @@ module type Lattices_mono = sig
   val right_adjoint :
     'b obj -> ('a, 'b, allowed * 'r) morph -> ('b, 'a, right_only) morph
 
+  (** Pointwise join of two morphisms with the same source and target:
+      [apply (join_morph f g) a = join (apply f a) (apply g a)] *)
+  val join_morph :
+    'b obj ->
+    ('a, 'b, allowed * 'r0) morph ->
+    ('a, 'b, allowed * 'r1) morph ->
+    ('a, 'b, left_only) morph
+
+  (** Pointwise meet of two morphisms with the same source and target:
+      [apply (meet_morph f g) a = meet (apply f a) (apply g a)] *)
+  val meet_morph :
+    'b obj ->
+    ('a, 'b, 'l0 * allowed) morph ->
+    ('a, 'b, 'l1 * allowed) morph ->
+    ('a, 'b, right_only) morph
+
   include Allow_disallow with type ('a, 'b, 'd) sided = ('a, 'b, 'd) morph
 
   (** Apply morphism on constant *)
@@ -252,6 +268,17 @@ module type Solver_mono = sig
       The last line erases the hints on [m] (caused by [n]), but [m'] has an
       immutable hint on top of [m], which is not affected. *)
   val erase_hints : unit -> unit
+
+  (** Forget all vars created so far, so that a later [erase_hints] doesn't
+      affect them. The registry used by [erase_hints] keeps every var (and
+      everything reachable from it) alive, so long-running processes that type
+      many independent units should call this between them.
+
+      Only Merlin may call this (asserted via [Config.merlin]), as Merlin never
+      calls [erase_hints]. In the compiler, [erase_hints] after [forget_vars]
+      would silently skip the forgotten vars, leaving their hints in .cmi files.
+  *)
+  val forget_vars : unit -> unit
 
   (** Raw hint returned by failed [submode a b]. To consume it, see
       [populate_hint]. *)

@@ -192,7 +192,7 @@ let prim_sys_argv =
 let to_locality ~poly = function
   | Prim_global, _ -> alloc_heap
   | Prim_local, _ -> alloc_local
-  | Prim_poly, _ ->
+  | (Prim_poly | Prim_mode_poly), _ ->
     match poly with
     | None -> assert false
     | Some locality -> transl_locality_mode_l locality
@@ -200,7 +200,7 @@ let to_locality ~poly = function
 let to_modify_mode ~poly = function
   | Prim_global, _ -> modify_heap
   | Prim_local, _ -> modify_maybe_stack
-  | Prim_poly, _ ->
+  | (Prim_poly | Prim_mode_poly), _ ->
     match poly with
     | None -> assert false
     | Some mode -> transl_modify_mode mode
@@ -208,7 +208,7 @@ let to_modify_mode ~poly = function
 let to_return_mode ~poly = function
   | Prim_global, _ -> not_alloc_stack
   | Prim_local, _ -> maybe_alloc_stack
-  | Prim_poly, _ ->
+  | (Prim_poly | Prim_mode_poly), _ ->
     match poly with
     | None -> assert false
     | Some locality -> transl_return_mode_l locality
@@ -632,14 +632,14 @@ let array_vec_primitives = lazy (
    then specialize the array kind based on the context.
 *)
 let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
-  let mode = to_locality ~poly:poly_mode p.prim_native_repr_res in
+  let mode = to_locality ~poly:poly_mode.res p.prim_native_repr_res in
   let arg_modes =
     List.filter_map
       (function
-        | _, Elided_void -> None
-        | (_, Native_repr _) as repr ->
-          Some (to_modify_mode ~poly:poly_mode repr))
-      p.prim_native_repr_args
+        | _, (_, Elided_void) -> None
+        | poly, ((_, Native_repr _) as repr) ->
+          Some (to_modify_mode ~poly repr))
+      (List.combine poly_mode.args p.prim_native_repr_args)
   in
   let get_first_arg_mode () =
     match arg_modes with
@@ -693,7 +693,7 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
   let f = Scalar.floating in
   let int_layout = Pvalue { raw_kind = Pintval; nullable = Non_nullable } in
   let get_arg_layouts () =
-    List.map
+    Misc.Stdlib.Iarray.of_list_map
       (fun (_, repr) -> Lambda.layout_of_extern_repr repr)
       lambda_prim.prim_native_repr_args
   in
@@ -702,9 +702,9 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
     Lambda.layout_of_extern_repr repr
   in
   let mixed_block_shape_of_layouts layouts =
-    if List.for_all (function Pvalue _ -> true | _ -> false) layouts
+    if Iarray.for_all (function Pvalue _ -> true | _ -> false) layouts
     then None
-    else Some (List.map mixed_block_element_of_layout layouts |> Array.of_list)
+    else Some layouts
   in
   let get_shape_of_all_args () =
     match get_arg_layouts () |> mixed_block_shape_of_layouts with
@@ -715,7 +715,7 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
     let mixed_block_shape =
       (* Since this primitive only works for a block with one field, we can get
          the whole block shape from the layout of the result. *)
-      [ get_res_layout () ] |> mixed_block_shape_of_layouts
+      [| get_res_layout () |] |> mixed_block_shape_of_layouts
     in
     let prim =
       match mixed_block_shape with
@@ -729,8 +729,8 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
       (* Since this primitive only works for a block with one field, we can get
          the whole block shape from the layout of the second argument (the new
          value for the field). *)
-      let second_arg_layout = List.nth (get_arg_layouts ()) 1 in
-      [ second_arg_layout ] |> mixed_block_shape_of_layouts
+      let second_arg_layout = Iarray.get (get_arg_layouts ()) 1 in
+      [| second_arg_layout |] |> mixed_block_shape_of_layouts
     in
     let prim =
       let mode = get_first_arg_mode () in
@@ -1216,13 +1216,13 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
     | "%atomic_set_loc" ->
       Atomic(Set (get_first_arg_mode ()), Field_like (Loc, Pointer))
     | "%atomic_set_idx" ->
-      let layout = List.nth (get_arg_layouts ()) 2 in
+      let layout = Iarray.get (get_arg_layouts ()) 2 in
       Atomic(Set (get_first_arg_mode ()), Idx_like (Idx, layout))
     | "%unsafe_atomic_set_ptr" ->
-      let layout = List.nth (get_arg_layouts ()) 1 in
+      let layout = Iarray.get (get_arg_layouts ()) 1 in
       Atomic(Set (get_first_arg_mode ()), Idx_like (Ptr, layout))
     | "%unsafe_atomic_set_ext_ptr" ->
-      let layout = List.nth (get_arg_layouts ()) 1 in
+      let layout = Iarray.get (get_arg_layouts ()) 1 in
       Atomic(Set (get_first_arg_mode ()), Idx_like (Ext_ptr, layout))
     | "%atomic_exchange" ->
       Atomic(Exchange (get_first_arg_mode ()), Field_like (Ref, Pointer))
@@ -1231,13 +1231,13 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
     | "%atomic_exchange_loc" ->
       Atomic(Exchange (get_first_arg_mode ()), Field_like (Loc, Pointer))
     | "%atomic_exchange_idx" ->
-      let layout = List.nth (get_arg_layouts ()) 2 in
+      let layout = Iarray.get (get_arg_layouts ()) 2 in
       Atomic(Exchange (get_first_arg_mode ()), Idx_like (Idx, layout))
     | "%unsafe_atomic_exchange_ptr" ->
-      let layout = List.nth (get_arg_layouts ()) 1 in
+      let layout = Iarray.get (get_arg_layouts ()) 1 in
       Atomic(Exchange (get_first_arg_mode ()), Idx_like (Ptr, layout))
     | "%unsafe_atomic_exchange_ext_ptr" ->
-      let layout = List.nth (get_arg_layouts ()) 1 in
+      let layout = Iarray.get (get_arg_layouts ()) 1 in
       Atomic(Exchange (get_first_arg_mode ()), Idx_like (Ext_ptr, layout))
     | "%atomic_compare_exchange" ->
       Atomic(Compare_exchange (get_first_arg_mode ()),
@@ -1249,13 +1249,13 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
       Atomic(Compare_exchange (get_first_arg_mode ()),
              Field_like (Loc, Pointer))
     | "%atomic_compare_exchange_idx" ->
-      let layout = List.nth (get_arg_layouts ()) 2 in
+      let layout = Iarray.get (get_arg_layouts ()) 2 in
       Atomic(Compare_exchange (get_first_arg_mode ()), Idx_like (Idx, layout))
     | "%unsafe_atomic_compare_exchange_ptr" ->
-      let layout = List.nth (get_arg_layouts ()) 1 in
+      let layout = Iarray.get (get_arg_layouts ()) 1 in
       Atomic(Compare_exchange (get_first_arg_mode ()), Idx_like (Ptr, layout))
     | "%unsafe_atomic_compare_exchange_ext_ptr" ->
-      let layout = List.nth (get_arg_layouts ()) 1 in
+      let layout = Iarray.get (get_arg_layouts ()) 1 in
       Atomic(Compare_exchange (get_first_arg_mode ()),
              Idx_like (Ext_ptr, layout))
     | "%atomic_cas" ->
@@ -1266,13 +1266,13 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
     | "%atomic_cas_loc" ->
       Atomic(Compare_and_set (get_first_arg_mode ()), Field_like (Loc, Pointer))
     | "%atomic_cas_idx" ->
-      let layout = List.nth (get_arg_layouts ()) 2 in
+      let layout = Iarray.get (get_arg_layouts ()) 2 in
       Atomic(Compare_and_set (get_first_arg_mode ()), Idx_like (Idx, layout))
     | "%unsafe_atomic_cas_ptr" ->
-      let layout = List.nth (get_arg_layouts ()) 1 in
+      let layout = Iarray.get (get_arg_layouts ()) 1 in
       Atomic(Compare_and_set (get_first_arg_mode ()), Idx_like (Ptr, layout))
     | "%unsafe_atomic_cas_ext_ptr" ->
-      let layout = List.nth (get_arg_layouts ()) 1 in
+      let layout = Iarray.get (get_arg_layouts ()) 1 in
       Atomic(Compare_and_set (get_first_arg_mode ()),
              Idx_like (Ext_ptr, layout))
     | "%atomic_fetch_add" -> Atomic(Fetch_add, Field_like (Ref, Immediate))
@@ -1373,37 +1373,37 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
          [Mutable] just restricts the optimizations that can be performed. *)
       Primitive(Pget_idx (layout, Mutable), 2)
     | "%set_idx" ->
-      let layout = List.nth (get_arg_layouts ()) 2 in
+      let layout = Iarray.get (get_arg_layouts ()) 2 in
       Primitive(Pset_idx (layout, get_first_arg_mode ()), 3)
     | "%unsafe_array_idx" ->
       Primitive(Pmake_idx_array
         (Punspecializedarray, Ptagged_int_index,
-         Value generic_value, []), 1)
+         Pvalue generic_value, []), 1)
     | "%unsafe_array_idx_indexed_by_int8#" ->
       Primitive(Pmake_idx_array
         (Punspecializedarray,
          Punboxed_or_untagged_integer_index Untagged_int8,
-         Value generic_value, []), 1)
+         Pvalue generic_value, []), 1)
     | "%unsafe_array_idx_indexed_by_int16#" ->
       Primitive(Pmake_idx_array
         (Punspecializedarray,
          Punboxed_or_untagged_integer_index Untagged_int16,
-         Value generic_value, []), 1)
+         Pvalue generic_value, []), 1)
     | "%unsafe_array_idx_indexed_by_int32#" ->
       Primitive(Pmake_idx_array
         (Punspecializedarray,
          Punboxed_or_untagged_integer_index Unboxed_int32,
-         Value generic_value, []), 1)
+         Pvalue generic_value, []), 1)
     | "%unsafe_array_idx_indexed_by_int64#" ->
       Primitive(Pmake_idx_array
         (Punspecializedarray,
          Punboxed_or_untagged_integer_index Unboxed_int64,
-         Value generic_value, []), 1)
+         Pvalue generic_value, []), 1)
     | "%unsafe_array_idx_indexed_by_nativeint#" ->
       Primitive(Pmake_idx_array
         (Punspecializedarray,
          Punboxed_or_untagged_integer_index Unboxed_nativeint,
-         Value generic_value, []), 1)
+         Pvalue generic_value, []), 1)
     | "%unsafe_get_ptr_imm" ->
       (* This primitive requires the pointed-to data to be truly immutable,
          which the compiler will rely upon when performing optimizations *)
@@ -1414,22 +1414,22 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
          [Mutable] just restricts the optimizations that can be performed. *)
       Primitive(Pget_ptr (layout, Mutable), 1)
     | "%unsafe_set_ptr" ->
-      let layout = List.nth (get_arg_layouts ()) 1 in
+      let layout = Iarray.get (get_arg_layouts ()) 1 in
       Primitive(Pset_ptr (layout, get_first_arg_mode ()), 2)
     | "%unsafe_get_ext_ptr_imm" ->
       Primitive(Pget_ext_ptr (layout, Immutable), 1)
     | "%unsafe_get_ext_ptr" ->
       Primitive(Pget_ext_ptr (layout, Mutable), 1)
     | "%unsafe_set_ext_ptr" ->
-      let layout = List.nth (get_arg_layouts ()) 1 in
+      let layout = Iarray.get (get_arg_layouts ()) 1 in
       Primitive(Pset_ext_ptr (layout, get_first_arg_mode ()), 2)
     | "%unsafe_set_pinned_ptr" ->
-      let layout = List.nth (get_arg_layouts ()) 1 in
+      let layout = Iarray.get (get_arg_layouts ()) 1 in
       Primitive(Pset_pinned_ptr layout, 2)
     | "%peek" -> Peek None
     | "%poke" -> Poke None
     | "%box" ->
-      let layout = List.nth (get_arg_layouts ()) 0 in
+      let layout = Iarray.get (get_arg_layouts ()) 0 in
       Primitive(Pbox (layout, mode), 1)
     | "%unbox" ->
       Primitive(Punbox layout, 1)
@@ -1860,8 +1860,7 @@ let should_specialize_primitive p =
 let layout_of_ty_for_idx_set env loc ty =
   (* CR layouts: This function is a bit sad. We call [type_jkind] (which is
      already not ideal) and then immediately consult the type and jkind to
-     refine the [Lambda.mixed_block_element] and apply externality bounds,
-     respectively.
+     refine the layout and apply externality bounds, respectively.
 
      We should consider tracking primitives' sort variables in the typedtree
      itself, similar to what the comment above [get_representable_layout_opt]
@@ -1872,13 +1871,10 @@ let layout_of_ty_for_idx_set env loc ty =
     | Some layout -> layout
     | None -> Misc.fatal_error "layout_of_ty_for_idx_set: expected layout"
   in
-  let mbe =
-    transl_layout layout
-    |> refine_mixed_block_element env (to_location loc) ty
-  in
+  let layout = transl_layout layout |> refine_layout env (to_location loc) ty in
   let context = Ctype.mk_jkind_context_check_principal env in
   let ext = Jkind.get_externality_upper_bound ~context env jkind in
-  layout_of_mixed_block_element_for_idx_set ext mbe
+  layout_for_idx_set ext layout
 
 (* Specialize a primitive from available type information. *)
 (* CR layouts v7: This function had a loc argument added just to support the void
@@ -1919,10 +1915,10 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
       (* CR-someday lmaurer: What's really important here is to find out whether
          we can skip the [caml_modify], and for that we could just see whether
          each value leaf [Ctype.is_always_gc_ignorable]. *)
-      let elt = refine_mixed_block_element env (to_location loc) p2 elt in
+      let elt = refine_layout env (to_location loc) p2 elt in
       Some (Primitive (Psetmixedfield ([0], [| elt |], init), arity))
   | Primitive (Pmixedfield ([0], [| elt |], sem), arity), _ ->
-      let elt = refine_mixed_block_element env (to_location loc) res_ty elt in
+      let elt = refine_layout env (to_location loc) res_ty elt in
       Some (Primitive (Pmixedfield ([0], [| elt |], sem), arity))
   | Primitive (Parraylength t, arity), [p] -> begin
       let loc = to_location loc in
@@ -2165,11 +2161,11 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
       Typeopt.array_type_kind ~elt_ty:None env loc array_ty
     in
     let jkind = Ctype.type_jkind env elt_ty in
-    let mbe = Typedecl.mixed_block_element env elt_ty jkind in
-    let mbe = Option.map (transl_mixed_block_element env loc elt_ty) mbe in
-    begin match mbe with
-    | Some mbe when not (Lambda.will_be_reordered mbe) ->
-      Some (Primitive (Pmake_idx_array (ak, ik, mbe, path), arity))
+    let mbe = Typedecl.mixed_block_element_of_jkind env jkind in
+    let layout = Option.map (transl_mixed_block_element env loc elt_ty) mbe in
+    begin match layout with
+    | Some layout when not (Lambda.will_be_reordered layout) ->
+      Some (Primitive (Pmake_idx_array (ak, ik, layout, path), arity))
     | _ ->
       (* Either something known to get reordered or an [any] that might be *)
       raise (Error (loc, Element_would_be_reordered_in_record));
@@ -2466,8 +2462,8 @@ let lambda_of_atomic prim_name loc op (kind : atomic_kind) args =
       let ptr_arg, rest = split args in
       (* [prim_has_valid_reprs] guarantees the argument is a
          [#(scannable, bits64)] product. *)
-      let layouts =
-        [layout_any_value; Punboxed_or_untagged_integer Unboxed_int64]
+      let layouts : layout iarray =
+        [| layout_any_value; Punboxed_or_untagged_integer Unboxed_int64 |]
       in
       let varg = Ident.create_local "atomic_ptr" in
       let field pos =
@@ -2618,12 +2614,16 @@ let lambda_of_prim prim_name prim ~yielding loc args arg_exps =
 let check_primitive_arity loc p =
   let mode =
     match p.prim_native_repr_res with
-    | Prim_global, _ | Prim_poly, _ ->
+    | Prim_global, _ | Prim_poly, _ | Prim_mode_poly, _ ->
       (* We assume all primitives are compiled to have the same arity for
          different modes and types, so just pick one of the modes in the
          [Prim_poly] case. *)
       Some Mode.Locality.global
     | Prim_local, _ -> Some Mode.Locality.local
+  in
+  let mode = Option.map Mode.Locality.disallow_right mode in
+  let mode =
+    { args = List.map (fun _ -> mode) p.prim_native_repr_args; res = mode }
   in
   (* By a similar assumption, the sort shouldn't change the arity.  So it's ok
      to lie here. *)
@@ -2697,14 +2697,16 @@ let transl_primitive
     transl_primitive_common loc
       ~poly_mode ~poly_sort Rc_normal p env ty path []
   in
-  let to_locality repr = to_locality ~poly:poly_mode repr in
   let error_loc = to_location loc in
-  let rec make_params ty repr_args repr_res =
-    match repr_args, repr_res with
-    | [], (_, res_repr) ->
+  let rec make_params ty repr_args mode_args repr_res =
+    match repr_args, mode_args, repr_res with
+    | [], [], (_, res_repr) ->
       let res_sort = sort_of_native_repr res_repr ~poly_sort in
       [], Typeopt.layout env error_loc res_sort ty
-    | (((_, arg_repr) as arg) :: repr_args), _ ->
+    | [], _ :: _, _ | _ :: _, [], _ ->
+      Misc.fatal_errorf "Primitive %s modes do not correspond to arity"
+        (Primitive.byte_name p)
+    | (((_, arg_repr) as arg) :: repr_args), (poly :: mode_args), _ ->
       match Typeopt.is_function_type env ty with
       | None ->
           Misc.fatal_errorf "Primitive %s type does not correspond to arity"
@@ -2714,9 +2716,9 @@ let transl_primitive
           let arg_layout =
             Typeopt.layout env error_loc arg_sort arg_ty
           in
-          let arg_mode = to_locality arg in
+          let arg_mode = to_locality ~poly arg in
           let params, return =
-            make_params ret_ty repr_args repr_res
+            make_params ret_ty repr_args mode_args repr_res
           in
           { name = Ident.create_local "prim";
             debug_uid = Lambda.debug_uid_none;
@@ -2728,7 +2730,7 @@ let transl_primitive
           :: params, return
   in
   let params, return =
-    make_params ty p.prim_native_repr_args p.prim_native_repr_res
+    make_params ty p.prim_native_repr_args poly_mode.args p.prim_native_repr_res
   in
   let args =
     filter_elided_args p (List.map (fun p -> Lvar p.name) params)
@@ -2739,13 +2741,15 @@ let transl_primitive
   | _ ->
      let loc =
        Debuginfo.Scoped_location.map_scopes
-         Debuginfo.Scoped_location.enter_partial_or_eta_wrapper
+         (fun scopes -> Debuginfo.Scoped_location.enter_eta_wrapper ~scopes)
          loc
      in
      let body =
        lambda_of_prim p.prim_name prim ~yielding loc args None
      in
-     let locality_mode = to_locality p.prim_native_repr_res in
+     let locality_mode =
+       to_locality ~poly:poly_mode.res p.prim_native_repr_res
+     in
      let () =
        (* CR mshinwell: Write a version of [primitive_may_allocate] that
           works on the [prim] type. *)
@@ -2790,7 +2794,11 @@ let transl_primitive
        | Alloc_heap :: args -> count_nlocal args
        | (Alloc_local :: _) as args -> List.length args
      in
-     let nlocal = count_nlocal (List.map to_locality p.prim_native_repr_args) in
+     let nlocal =
+       count_nlocal
+         (List.map2 (fun poly arg -> to_locality ~poly arg)
+            poly_mode.args p.prim_native_repr_args)
+     in
      let zero_alloc : Lambda.zero_alloc_attribute =
        match (zero_alloc_check : Zero_alloc.check option) with
        | None -> Default_zero_alloc
@@ -2807,7 +2815,7 @@ let transl_primitive
        ~loc
        ~body
        ~mode:alloc_heap
-       ~ret_mode:(to_return_mode ~poly:poly_mode p.prim_native_repr_res)
+       ~ret_mode:(to_return_mode ~poly:poly_mode.res p.prim_native_repr_res)
 
 let lambda_primitive_needs_event_after = function
   (* We add an event after any primitive resulting in a C call that MAY raise

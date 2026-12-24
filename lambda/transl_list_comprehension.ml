@@ -12,7 +12,7 @@ open Lambda_utils.Constants
     as based on passing around accumulators, which allows us to make our
     functions tail-recursive, at the cost of building our lists up backwards. An
     additional choice we make is to build all these intermediate data structures
-    on the stack (i.e., make them [local_]); again, this is for efficiency, as
+    on the stack (i.e., make them [@ local]); again, this is for efficiency, as
     it means we don't need to get the structure of these difference lists
     involved with the garbage collector. Since we can currently only generate
     global lists with list comprehensions (see the comment "What modes should
@@ -23,20 +23,20 @@ open Lambda_utils.Constants
     {[
       type 'a rev_list =
         | Nil
-        | Snoc of { init : 'a rev_list; global_ last : 'a }
+        | Snoc of { init : 'a rev_list; last : 'a @@ global }
 
-      type 'a rev_dlist = local_ 'a rev_list -> local_ 'a rev_list
+      type 'a rev_dlist = 'a rev_list @ local -> 'a rev_list @ local
     ]}
-    We then work exclusively in terms of [local_ 'a rev_dlist] values, reversing
-    them into a global [list] only at the very end.
+    We then work exclusively in terms of ['a rev_dlist @ local] values,
+    reversing them into a global [list] only at the very end.
 
     We desugar each iterator of a list comprehension into the application of a
     tail-recursive higher-order function analogous to `concat_map`, whose type
     is of the following form:
     {[
       ...iterator arguments... ->
-      local_ ('elt -> local_ 'res rev_dlist) ->
-      local_ 'res rev_dlist
+      ('elt -> 'res rev_dlist @ local) @ local ->
+      'res rev_dlist @ local
     ]}
     Here, the [...iterator arguments...] define the sequence of values to be
     iterated over (the [seq] of a [for pat in seq] iterator, or the [start] and
@@ -67,7 +67,7 @@ open Lambda_utils.Constants
         let stop  = 3 in
         CamlinternalComprehension.rev_dlist_concat_iterate_up
           start stop
-          (fun x acc_x -> local_
+          (fun x acc_x -> exclave_
             (* when x <> 2 *)
             if x <> 2
             then
@@ -75,9 +75,9 @@ open Lambda_utils.Constants
               let iter_list = [10*x; 100*x] in
               CamlinternalComprehension.rev_dlist_concat_map
                 iter_list
-                (fun y acc_y -> local_
+                (fun y acc_y -> exclave_
                   (* The body: x+y *)
-                  Snoc { init = acc_y; last = x*y })
+                  stack_ (Snoc { init = acc_y; last = x*y }))
                 acc_x
             else
               acc_x)
@@ -109,7 +109,7 @@ let ( rev_list_to_list,
     transl "rev_dlist_concat_iterate_up",
     transl "rev_dlist_concat_iterate_down" )
 
-(** The [local_] form of the [CamlinternalComprehension.Snoc] constructor, for
+(** The local form of the [CamlinternalComprehension.Snoc] constructor, for
     building the intermediate restults of list comprehensions; see the
     documentation for [CamlinternalComprehension.rev_list] for more details. *)
 let rev_list_snoc_local ~loc ~init ~last =
@@ -135,8 +135,8 @@ type translated_iterator =
             following form:
             {[
               ...iterator arguments... ->
-              local_ ('elt -> local_ 'res rev_dlist) ->
-              local_ 'res rev_dlist
+              ('elt -> 'res rev_dlist @ local) @ local ->
+              'res rev_dlist @ local
             ]}
             Once the "iterator arguments", which vary depending on the iterator,
             are applied to this function (see [arg_lets]), then it is simply

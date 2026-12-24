@@ -1149,7 +1149,6 @@ let merloc startpos ?endpos x =
 %token FUN [@symbol "fun"]
 %token FUNCTION [@symbol "function"]
 %token FUNCTOR [@symbol "functor"]
-%token GLOBAL [@symbol "global_"]
 %token GREATER [@symbol ">"]
 %token GREATERRBRACE [@symbol ">}"]
 %token GREATERRBRACKET [@symbol ">]"]
@@ -1194,7 +1193,6 @@ let merloc startpos ?endpos x =
 %token LESSMINUS [@symbol "<-"] [@cost 2]
 %token LET [@symbol "let"]
 %token <string> LIDENT [@cost 2] [@recovery "_"][@printer Printf.sprintf "LIDENT(%S)"]
-%token LOCAL [@symbol "local_"]
 %token LPAREN [@symbol ")"]
 %token LBRACKETAT [@symbol "[@"]
 %token LBRACKETATAT [@symbol "[@@"]
@@ -1329,6 +1327,7 @@ The precedences must be listed from low to high.
 %left     PERCENT INFIXOP3 MOD STAR     /* expr (e OP e OP e) */
 %right    INFIXOP4                      /* expr (e OP e OP e) */
 %nonassoc prec_unboxed_product_kind
+%nonassoc INHERIT  /* jkind (k1 & k2 inherit): [inherit] binds to [k2] */
 %nonassoc prec_unary_minus prec_unary_plus /* unary - */
 %nonassoc prec_constant_constructor     /* cf. simple_expr (C versus C x) */
 %nonassoc prec_constr_appl              /* above AS BAR COLONCOLON COMMA */
@@ -2945,13 +2944,11 @@ optional_poly_type_and_modes:
 ;
 
 label_let_pattern:
-    modes0 = optional_mode_expr_legacy x = label_var
-    cty_modes1 = optional_poly_type_and_modes
+    x = label_var
+    cty_modes = optional_poly_type_and_modes
       { let lab, pat = x in
-        let cty, modes1 = cty_modes1 in
-        let modes = modes0 @ modes1 in
-        let loc = $startpos(modes0), $endpos(cty_modes1) in
-        let pat = mkpat_with_modes ~loc ~pat ~cty ~modes in
+        let cty, modes = cty_modes in
+        let pat = mkpat_with_modes ~loc:$sloc ~pat ~cty ~modes in
         lab, pat
       }
 ;
@@ -2960,13 +2957,11 @@ label_let_pattern:
       { ($1.Location.txt, mkpat ~loc:$sloc (Ppat_var $1)) }
 ;
 let_pattern [@recovery default_pattern_and_mode ()]:
-    modes0 = optional_mode_expr_legacy pat = pattern
-    cty_modes1 = optional_poly_type_and_modes
+    pat = pattern
+    cty_modes = optional_poly_type_and_modes
     {
-      let cty, modes1 = cty_modes1 in
-      let modes = modes0 @ modes1 in
-      let loc = $startpos(modes0), $endpos(cty_modes1) in
-      mkpat_with_modes ~loc ~pat ~cty ~modes
+      let cty, modes = cty_modes in
+      mkpat_with_modes ~loc:$sloc ~pat ~cty ~modes
     }
 ;
 
@@ -2977,13 +2972,6 @@ simple_pattern_extend_modes_or_poly:
     { $2 }
 
 pattern_with_modes_or_poly:
-    modes0 = mode_expr_legacy pat = pattern cty_modes1 = optional_poly_type_and_modes
-      {
-        let cty, modes1 = cty_modes1 in
-        let modes = modes0 @ modes1 in
-        let loc = $startpos(modes0), $endpos(cty_modes1) in
-        mkpat_with_modes ~loc ~pat ~cty:cty ~modes
-      }
   | pat = pattern COLON cty_modes = poly_type_with_modes
       {
         let cty, modes = cty_modes in
@@ -3073,8 +3061,6 @@ fun_:
     { mk_indexop_expr user_indexing_operators ~loc:$sloc $1 }
   | fun_expr attribute
       { Exp.attr $1 $2 }
-  | mode=mode_legacy exp=seq_expr
-     { mkexp_constraint ~loc:$sloc ~exp ~cty:None ~modes:[mode] }
   | EXCLAVE seq_expr
      { mkexp_exclave ~loc:$sloc ~kwd_loc:($loc($1)) $2 }
 ;
@@ -3161,7 +3147,7 @@ spliceable_expr:
   /* END AVOID */
   | LPAREN seq_expr opt_type_constraint_with_modes RPAREN
       { let (t, m) = $3 in
-        mkexp_opt_type_constraint_with_modes ~ghost:true ~loc:$sloc ~modes:m $2
+        mkexp_opt_type_constraint_with_modes ~loc:$sloc ~modes:m $2
           t }
   | mkrhs(val_longident)
       { mkexp ~loc:$sloc (Pexp_ident ($1)) }
@@ -3180,7 +3166,7 @@ spliceable_expr:
   *)
   | LPAREN seq_expr opt_type_constraint_with_modes RPAREN
       { let (t, m) = $3 in
-        mkexp_opt_type_constraint_with_modes ~ghost:true ~loc:$sloc ~modes:m $2
+        mkexp_opt_type_constraint_with_modes ~loc:$sloc ~modes:m $2
           t }
   | indexop_expr(DOT, seq_expr, { None })
       { mk_indexop_expr builtin_indexing_operators ~loc:$sloc $1 }
@@ -3506,8 +3492,8 @@ labeled_simple_expr:
 %inline empty_list: { [] }
 
 %inline let_ident_with_modes:
-    optional_mode_expr_legacy let_ident
-      { ($2, $1) }
+    let_ident
+      { ($1, []) }
   | LPAREN let_ident at_mode_expr RPAREN
       { ($2, $3) }
 
@@ -4374,6 +4360,14 @@ jkind_desc_gen(self):
   | reverse_product_jkind_gen(self) %prec below_AMPERSAND {
       Pjk_product (List.rev $1)
     }
+  | inner = jkind_annotation_gen(self) INHERIT axes = mkrhs(LIDENT)* {
+      match axes with
+      | [] -> Pjk_inherit inner
+      | _ :: _ ->
+        Pjk_operator
+          ({ pjka_loc = make_loc ($startpos, $endpos($2));
+             pjka_desc = Pjk_inherit inner }, axes)
+    }
   | LPAREN inner = self RPAREN axes = mkrhs(LIDENT)* {
       match axes with
       | [] -> inner
@@ -4627,8 +4621,7 @@ generalized_constructor_arguments:
 ;
 
 %inline constructor_argument:
-  gbl=global_flag cty=atomic_type m1=optional_atat_modalities_expr {
-    let modalities = gbl @ m1 in
+  cty=atomic_type modalities=optional_atat_modalities_expr {
     Type.constructor_arg cty ~modalities ~loc:(make_loc $sloc)
   }
 ;
@@ -4644,24 +4637,28 @@ label_declarations:
   | label_declaration_semi                      { [$1] }
   | label_declaration_semi label_declarations   { $1 :: $2 }
 ;
+(* CR layouts: We currently parse [inherit mutable], even though it's invalid,
+   in order to give a clearer "inherit fields cannot be mutable" error. We
+   should parse [mutable inherit] too, for the same reason. *)
 label_declaration:
-    mutable_or_global_flag mkrhs(label) COLON poly_type_no_attr m1=optional_atat_modalities_expr attrs=attributes
+    inherit_=inherit_flag mut=mutable_flag mkrhs(label) COLON
+    poly_type_no_attr modalities=optional_atat_modalities_expr attrs=attributes
       { let info = symbol_info $endpos in
-        let mut, m0 = $1 in
-        let modalities = m0 @ m1 in
-        Type.field $2 $4 ~mut ~modalities ~attrs ~loc:(make_loc $sloc) ~info}
+        Type.field $3 $5 ~inherit_ ~mut ~modalities ~attrs ~loc:(make_loc $sloc)
+          ~info }
 ;
 label_declaration_semi:
-    mutable_or_global_flag mkrhs(label) COLON poly_type_no_attr m1=optional_atat_modalities_expr attrs0=attributes
+    inherit_=inherit_flag mut=mutable_flag mkrhs(label) COLON
+    poly_type_no_attr modalities=optional_atat_modalities_expr
+    attrs0=attributes
       SEMI attrs1=attributes
       { let info =
           match rhs_info $endpos(attrs0) with
           | Some _ as info_before_semi -> info_before_semi
           | None -> symbol_info $endpos
        in
-       let mut, m0 = $1 in
-       let modalities = m0 @ m1 in
-       Type.field $2 $4 ~mut ~modalities ~attrs:(attrs0 @ attrs1) ~loc:(make_loc $sloc) ~info}
+       Type.field $3 $5 ~inherit_ ~mut ~modalities ~attrs:(attrs0 @ attrs1)
+         ~loc:(make_loc $sloc) ~info }
 ;
 
 /* Type Extensions */
@@ -5011,21 +5008,6 @@ strict_function_or_labeled_tuple_type:
   | /* empty */
       { Nolabel }
 ;
-/* Legacy mode annotations */
-%inline mode_legacy:
-   | LOCAL
-       { mkloc (Pmode "local") (make_loc $sloc) }
-;
-
-%inline mode_expr_legacy:
-   | mode_legacy+ { $1 }
-;
-
-%inline optional_mode_expr_legacy:
-   | { [] }
-   | mode_expr_legacy {$1}
-;
-
 /* New mode annotation, introduced by AT or ATAT */
 %inline mode_const:
   | LIDENT { mkloc $1 (make_loc $sloc) }
@@ -5098,8 +5080,7 @@ at_mode_expr:
 ;
 
 %inline with_optional_mode_expr(ty):
-  | m0=optional_mode_expr_legacy ty=ty m1=optional_at_mode_expr {
-    let m = m0 @ m1 in
+  | ty=ty m=optional_at_mode_expr {
     (ty, $loc(ty)), m
   }
 ;
@@ -5702,17 +5683,9 @@ poly_flag:
     /* empty */                                 { false }
   | POLY                                        { true }
 ;
-mutable_or_global_flag:
-    /* empty */
-    { Immutable, [] }
-  | MUTABLE
-    { Mutable, [] }
-  | GLOBAL
-    { Immutable, [ mkloc (Modality "global") (make_loc $sloc)] }
-;
-%inline global_flag:
-           { [] }
-  | GLOBAL { [ mkloc (Modality "global") (make_loc $sloc)] }
+%inline inherit_flag:
+    /* empty */                                 { Not_inherited }
+  | INHERIT                                     { Inherited }
 ;
 virtual_flag:
     /* empty */                                 { Concrete }
@@ -5806,7 +5779,6 @@ single_attr_id:
   | LAYOUT { "layout_" }
   | LAZY { "lazy" }
   | LET { "let" }
-  | LOCAL { "local_" }
   | MATCH { "match" }
   | METHOD { "method" }
   | MODULE { "module" }

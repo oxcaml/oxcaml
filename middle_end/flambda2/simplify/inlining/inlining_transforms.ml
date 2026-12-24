@@ -142,6 +142,11 @@ let inline dacc ~apply ~unroll_to ~was_inline_always function_decl =
   | Maybe_alloc_stack _, Not_alloc_stack (* This is allowed by subtyping *)
   | Maybe_alloc_stack _, Maybe_alloc_stack
   | Not_alloc_stack _, Not_alloc_stack ->
+    (* CR-someday yusumez: The body of a function inlined at a call without an
+       FDO counter (e.g. the second application of a split over-application, or
+       the call from the wrapper of a function with an unboxed calling
+       convention to that function) gets no inlining context, so its counts are
+       merged with those of the callee's out-of-line code. *)
     let denv =
       DE.enter_inlined_apply ~called_code:code ~apply ~was_inline_always denv
     in

@@ -185,15 +185,15 @@ module State : sig
   type t : mutable_data
   (** The type of PRNG states. *)
 
-  val make : int array -> t
+  val make : int array -> t @ unique
   (** Create a new state and initialize it with the given seed. *)
 
-  val make_self_init : unit -> t
+  val make_self_init : unit -> t @ unique
   (** Create a new state and initialize it with a random seed chosen
       in a system-dependent way.
       The seed is obtained as described in {!Random.self_init}. *)
 
-  val copy : t @ local -> t
+  val copy : t @ local -> t @ unique
   (** Return a copy of the given state. *)
 
   val bits : t @ local -> int
@@ -216,7 +216,7 @@ module State : sig
       use (and update) the given PRNG state instead of the default one.
   *)
 
-  val split : t @ local -> t
+  val split : t @ local -> t @ unique
   (** Draw a fresh PRNG state from the given PRNG state.
       (The given PRNG state is modified.)
       The new PRNG is statistically independent from the given PRNG.
@@ -237,7 +237,7 @@ module State : sig
       @since 5.1
   *)
 
-  val of_binary_string : string -> t
+  val of_binary_string : string -> t @ unique
   (** Deserializes a byte sequence obtained by calling
       {!to_binary_string}. The resulting PRNG state will produce the
       same random numbers as the state that was passed as input to

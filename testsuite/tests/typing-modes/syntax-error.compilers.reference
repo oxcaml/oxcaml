@@ -1,5 +1,5 @@
-Line 6, characters 19-20:
-6 | let foo : string @ = "hello";;
+Line 5, characters 19-20:
+5 | let foo : string @ = "hello";;
                        ^
 Error: Syntax error: mode expression expected.
 Line 2, characters 10-11:
@@ -156,49 +156,4 @@ Line 2, characters 10-32:
 2 | let foo = ("bar" :> int @ local);;
               ^^^^^^^^^^^^^^^^^^^^^^
 Error: Syntax error: mode annotations not expected.
-Line 3, characters 4-10:
-3 | let local_ x = "hello";;
-        ^^^^^^
-Error: Syntax error: the local_ syntax has been removed.
-Hint: Use @ local instead.
-Line 2, characters 7-13:
-2 | let f (local_ x) = x;;
-           ^^^^^^
-Error: Syntax error: the local_ syntax has been removed.
-Hint: Use @ local instead.
-Line 2, characters 10-16:
-2 | let f x = local_ x;;
-              ^^^^^^
-Error: Syntax error: the local_ syntax has been removed.
-Hint: Use @ local instead.
-Line 2, characters 9-15:
-2 | type t = local_ int -> int;;
-             ^^^^^^
-Error: Syntax error: the local_ syntax has been removed.
-Hint: Use @ local instead.
-Line 2, characters 11-18:
-2 | type r = { global_ x : int };;
-               ^^^^^^^
-Error: Syntax error: the global_ syntax has been removed.
-Hint: Use @@ global instead.
-Line 2, characters 16-23:
-2 | type v = Foo of global_ int;;
-                    ^^^^^^^
-Error: Syntax error: the global_ syntax has been removed.
-Hint: Use @@ global instead.
-val \#local_ : int = 1
-Line 2, characters 6-14:
-2 | let f ~local_:x = x;;
-          ^^^^^^^^
-Error: local_ is a keyword, it cannot be used as label name
-Line 2, characters 10-16:
-2 | let h o = local_#foo;;
-              ^^^^^^
-Error: Syntax error: the local_ syntax has been removed.
-Hint: Use @ local instead.
-Line 2, characters 13-19:
-2 | let _ = (1 [@local_]);;
-                 ^^^^^^
-Error: Syntax error: the local_ syntax has been removed.
-Hint: Use @ local instead.
 

@@ -509,7 +509,6 @@ module Stdlib = struct
   end
 
   module Iarray = struct
-
     let map_sharing f a =
       let same = ref true in
       let f' x =
@@ -521,6 +520,39 @@ module Stdlib = struct
       let a' = (Iarray.map [@inlined hint]) f' a in
       if !same then a else a'
 
+    let all_somes a =
+      try
+        Some (Iarray.map (function None -> raise_notrace Exit | Some x -> x) a)
+      with
+      | Exit -> None
+
+    (* [%opaque] rather than [%array_to_iarray], which is not
+       upstream-compatible. *)
+    external unsafe_of_array : 'a array -> 'a iarray = "%opaque"
+
+    let of_list_map f l = unsafe_of_array (Array.of_list_map f l)
+
+    let of_array_map f a = unsafe_of_array (Stdlib.Array.map f a)
+
+    let to_list_map f a =
+      let len = Iarray.length a in
+      let[@tail_mod_cons] rec loop i =
+        if i = len then []
+        else
+          let x = f (Iarray.get a i) in
+          x :: loop (i + 1)
+      in
+      loop 0
+
+    let to_list_mapi f a =
+      let len = Iarray.length a in
+      let[@tail_mod_cons] rec loop i =
+        if i = len then []
+        else
+          let x = f i (Iarray.get a i) in
+          x :: loop (i + 1)
+      in
+      loop 0
   end
 
   module String = struct

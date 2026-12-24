@@ -420,15 +420,16 @@ CAMLprim value caml_get_continuation_callstack (value cont, value max_frames)
   struct stack_info *stack;
   value *sp;
 
-  stack = Ptr_val(caml_continuation_take_noexc(cont));
-  if (stack == NULL) caml_raise_continuation_already_resumed();
+  struct stack_info *last = Ptr_val(caml_continuation_take_noexc(cont));
+  if (last == NULL) caml_raise_continuation_already_resumed();
+  stack = Stack_of_embedded_cont(cont);
   {
     CAMLnoalloc; /* GC must not see the stack outside the cont */
     sp = stack->sp;
     slots = get_callstack(sp, Long_val(sp[0]),
                           stack, Long_val(max_frames),
                           &backtrace, &trace_size);
-    caml_continuation_replace(cont, stack);
+    caml_continuation_replace(cont, last);
   }
 
   return alloc_callstack(backtrace, slots);

@@ -794,12 +794,12 @@ let rec value_kind env ~loc ~visited ~depth ~num_nodes_visited (ty : type_expr)
     add_nullability_from_ty env scty Pgenval
 
 and value_kind_mixed_block_field
-  : 'a. Env.t -> loc:Location.t -> visited:Numbers.Int.Set.t -> depth:int
-    -> num_nodes_visited:int -> 'a Lambda.mixed_block_element
-    -> type_expr option -> int * 'a Lambda.mixed_block_element =
+  : Env.t -> loc:Location.t -> visited:Numbers.Int.Set.t -> depth:int
+    -> num_nodes_visited:int -> Lambda.layout
+    -> type_expr option -> int * Lambda.layout =
   fun env ~loc ~visited ~depth ~num_nodes_visited field ty ->
   match field with
-  | Value original_kind ->
+  | Pvalue original_kind ->
     begin match ty with
     | Some ty ->
       let num_nodes_visited, kind =
@@ -816,16 +816,16 @@ and value_kind_mixed_block_field
         | Pintval, Pgenval -> { kind with raw_kind = Pintval }
         | _ -> kind
       in
-      num_nodes_visited, Value kind
+      num_nodes_visited, Pvalue kind
     | None ->
       num_nodes_visited,
-      Value original_kind
+      Pvalue original_kind
     (* CR layouts v7.1: assess whether it is important for performance to
        support deep value_kinds here *)
     end
-  | Void -> num_nodes_visited, field
-  | Product fs ->
-    let unknown () = Array.init (Array.length fs) (fun _ -> None) in
+  | Pvoid -> num_nodes_visited, field
+  | Punboxed_product fs ->
+    let unknown () = Array.make (Iarray.length fs) None in
     let types =
       match ty with
       | None -> unknown ()
@@ -862,7 +862,7 @@ and value_kind_mixed_block_field
         end
     in
     let (_, num_nodes_visited), kinds =
-      Array.fold_left_map (fun (i, num_nodes_visited) field ->
+      Iarray.fold_left_map (fun (i, num_nodes_visited) field ->
         let num_nodes_visited, kind =
           value_kind_mixed_block_field env ~loc ~visited ~depth
             ~num_nodes_visited field types.(i)
@@ -870,26 +870,25 @@ and value_kind_mixed_block_field
         (i + 1, num_nodes_visited), kind
       ) (0, num_nodes_visited) fs
     in
-    num_nodes_visited, Product kinds
-  | ( Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
-    | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate
-    | Splice_variable _ ) as field ->
+    num_nodes_visited, Punboxed_product kinds
+  | ( Ptop | Punboxed_float _ | Punboxed_or_untagged_integer _
+    | Punboxed_vector _ | Punboxed_mask | Pbottom | Psplicevar _ ) as field ->
     num_nodes_visited, field
 
 and value_kind_mixed_block
       env ~loc ~visited ~depth ~num_nodes_visited ~shape types =
   let shape = Lambda.transl_mixed_product_shape shape in
-  let (_, num_nodes_visited), shape =
-    List.fold_left_map
-      (fun (i, num_nodes_visited) typ ->
-         let num_nodes_visited, kind =
+  let (num_nodes_visited, _), shape =
+    Iarray.fold_left_map
+      (fun (num_nodes_visited, i) field ->
+         let num_nodes_visited, field =
            value_kind_mixed_block_field env ~loc ~visited ~depth
-             ~num_nodes_visited shape.(i) typ
+             ~num_nodes_visited field (Iarray.get types i)
          in
-         (i+1, num_nodes_visited), kind)
-      (0, num_nodes_visited) types
+         (num_nodes_visited, i + 1), field)
+      (num_nodes_visited, 0) shape
   in
-  num_nodes_visited, Constructor_shape_mixed (Array.of_list shape)
+  num_nodes_visited, Constructor_shape_mixed shape
 
 and value_kind_variant env ~loc ~visited ~depth ~num_nodes_visited
       ~params ~args (cstrs : Types.constructor_declaration list)
@@ -956,7 +955,9 @@ and value_kind_variant env ~loc ~visited ~depth ~num_nodes_visited
                 ~depth ~num_nodes_visited
           | Constructor_mixed shape ->
               value_kind_mixed_block env ~loc ~visited ~depth ~num_nodes_visited
-                ~shape (List.map (fun f -> Some (field_to_type f)) fields)
+                ~shape
+                  (Misc.Stdlib.Iarray.of_list_map
+                     (fun f -> Some (field_to_type f)) fields)
           | Constructor_undetermined ->
               num_nodes_visited, Lambda.Constructor_shape_undetermined
           | Constructor_immediate_all_void ->
@@ -982,7 +983,9 @@ and value_kind_variant env ~loc ~visited ~depth ~num_nodes_visited
                 ~depth ~num_nodes_visited
           | Constructor_mixed shape ->
               value_kind_mixed_block env ~loc ~visited ~depth ~num_nodes_visited
-                ~shape (List.map (fun f -> Some (field_to_type f)) labels)
+                ~shape
+                  (Misc.Stdlib.Iarray.of_list_map
+                     (fun f -> Some (field_to_type f)) labels)
           | Constructor_undetermined ->
               num_nodes_visited, Lambda.Constructor_shape_undetermined
           | Constructor_immediate_all_void ->
@@ -1172,9 +1175,10 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
             num_nodes_visited, Constructor_shape_uniform fields
         | Record_inlined (_, Constructor_mixed shape, _)
         | Record_mixed shape ->
-          let types = List.map (fun label -> label.Types.ld_type) labels in
           value_kind_mixed_block env ~loc ~visited ~depth ~num_nodes_visited
-            ~shape (List.map (fun t -> Some t) types)
+            ~shape
+              (Misc.Stdlib.Iarray.of_list_map
+                 (fun label -> Some label.Types.ld_type) labels)
       in
       of_shape num_nodes_visited fields
     end
@@ -1200,7 +1204,7 @@ and value_kind_tuple env ~loc ~visited ~depth ~num_nodes_visited elements =
   | `Mixed shape ->
     let num_nodes_visited, constructor_shape =
       value_kind_mixed_block env ~loc ~visited ~depth ~num_nodes_visited
-        ~shape (List.map Option.some types)
+        ~shape (Misc.Stdlib.Iarray.of_list_map Option.some types)
     in
     num_nodes_visited, tuple_kind constructor_shape
 
@@ -1216,16 +1220,16 @@ let value_kind env loc ty =
     raise (Error (loc, Non_value_layout (env, ty, None)))
 
 let assert_mixed_product_support_for_lambda_shape loc kind shape =
-  let counts = Mixed_product_bytes.count (Product shape) in
+  let counts = Mixed_product_bytes.count (Punboxed_product shape) in
   if not (Mixed_product_bytes.all_value counts) then
     Typedecl.assert_mixed_product_support loc kind
       ~value_prefix_len:(Mixed_product_bytes.value_prefix_len counts)
 
-let refine_mixed_block_element env loc ty mbe =
+let refine_layout env loc ty layout =
   try
     let (_num_nodes_visited, value_kind) =
       value_kind_mixed_block_field env ~loc ~visited:Numbers.Int.Set.empty
-        ~depth:0 ~num_nodes_visited:0 mbe (Some ty)
+        ~depth:0 ~num_nodes_visited:0 layout (Some ty)
     in
     value_kind
   with
@@ -1233,8 +1237,7 @@ let refine_mixed_block_element env loc ty mbe =
     raise (Error (loc, Non_value_layout (env, ty, None)))
 
 let transl_mixed_block_element env loc ty mbe =
-  refine_mixed_block_element env loc ty
-    (Lambda.transl_mixed_product_element mbe)
+  refine_layout env loc ty (Lambda.transl_mixed_product_element mbe)
 
 let[@inline always] rec layout_of_const_sort_generic ~value_kind ~error
   : Jkind.Sort.Const.t -> _ = function
@@ -1277,8 +1280,9 @@ let[@inline always] rec layout_of_const_sort_generic ~value_kind ~error
     (* CR layouts v7.1: assess whether it is important for performance to
        support deep value_kinds here *)
     Lambda.Punboxed_product
-      (List.map (layout_of_const_sort_generic
-                   ~value_kind:(lazy Lambda.generic_value) ~error)
+      (Misc.Stdlib.Iarray.of_list_map
+         (layout_of_const_sort_generic
+            ~value_kind:(lazy Lambda.generic_value) ~error)
          consts)
   | Addressable const ->
     (* CR box: This may have to be updated once addressability affects boxed

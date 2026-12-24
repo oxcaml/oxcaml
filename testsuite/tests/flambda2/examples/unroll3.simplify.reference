@@ -1,4 +1,5 @@
-let code odd_1 deleted and code even_0 deleted in
+let code even_0 deleted in
+let code odd_1 deleted in
 let $even_1 =
   closure even_0_1 @even &toplevel
 and $odd_2 =

@@ -137,6 +137,19 @@ module Number = struct
     | Float | Float32 ->
       Misc.fatal_errorf "Number.of_integral_bits: expected an integral type"
 
+  let to_pattern number =
+    let integer value suffix =
+      Ast_helper.Pat.constant
+        (Ast_helper.Const.mk (Pconst_integer (value, suffix)))
+    in
+    match number with
+    | Int n -> integer (Int.to_string n) None
+    | Nativeint n -> integer (Nativeint.to_string n) (Some 'n')
+    | Int64 n -> integer (Int64.to_string n) (Some 'L')
+    | Int32 n -> integer (Int32.to_string n) (Some 'l')
+    | Float _ | Float32 _ | Int16 _ | Int8 _ ->
+      Misc.fatal_errorf "Number.to_pattern: unsupported type"
+
   let to_code ~unboxed number =
     let constant desc = Ast_helper.Exp.constant (Ast_helper.Const.mk desc) in
     let integer value suffix =
@@ -187,6 +200,7 @@ module Ty = struct
     | Bool
     | String
     | Arrow of t * t
+    | Unit_u
 
   and record =
     { id : int; (* Unique record ID. *)
@@ -218,11 +232,11 @@ module Ty = struct
     | Record l, Record r -> l.id = r.id && Bool.equal l.unboxed r.unboxed
     | Variant l, Variant r -> Int.equal l.variant_id r.variant_id
     | Or_null l, Or_null r -> equal l r
-    | Bool, Bool | String, String -> true
+    | Bool, Bool | String, String | Unit_u, Unit_u -> true
     | Arrow (l, l_result), Arrow (r, r_result) ->
       equal l r && equal l_result r_result
     | ( ( Number _ | Array _ | Unboxed_tuple _ | Record _ | Variant _
-        | Or_null _ | Bool | String | Arrow _ ),
+        | Or_null _ | Bool | String | Arrow _ | Unit_u ),
         _ ) ->
       false
 
@@ -234,7 +248,7 @@ module Ty = struct
       let params, result = uncurry result in
       param :: params, result
     | ( Number _ | Array _ | Unboxed_tuple _ | Record _ | Variant _ | Or_null _
-      | Bool | String ) as ty ->
+      | Bool | String | Unit_u ) as ty ->
       [], ty
 
   let variant_name variant = Format.sprintf "variant_%d" variant.variant_id
@@ -265,6 +279,7 @@ module Ty = struct
     | String -> Ast_helper.Typ.constr (lid "string") []
     | Arrow (param, result) ->
       Ast_helper.Typ.arrow Nolabel (to_code param) (to_code result) [] []
+    | Unit_u -> Ast_helper.Typ.constr (lid "unit#") []
 end
 
 module Sum = struct
@@ -291,14 +306,10 @@ module Sum = struct
       | 1 -> "This"
       | _ -> Misc.fatal_errorf "Or_null: invalid constructor index")
 
-  let constructor_pattern sum (constructor : Ty.constructor) names =
-    if List.length names <> List.length constructor.args
+  let constructor_pattern_of_patterns sum (constructor : Ty.constructor)
+      patterns =
+    if List.length patterns <> List.length constructor.args
     then Misc.fatal_errorf "Constructor pattern: incorrect number of arguments";
-    let patterns =
-      List.map
-        (fun name -> Ast_helper.Pat.var (loc (Name.to_string name)))
-        names
-    in
     let arg =
       match patterns with
       | [] -> None
@@ -310,6 +321,12 @@ module Sum = struct
           )
     in
     Ast_helper.Pat.construct (lid (constructor_name sum constructor)) arg
+
+  let constructor_pattern sum constructor names =
+    constructor_pattern_of_patterns sum constructor
+      (List.map
+         (fun name -> Ast_helper.Pat.var (loc (Name.to_string name)))
+         names)
 end
 
 module Binding = struct
@@ -530,7 +547,7 @@ module Un_op = struct
       else numeric @ [Bit_not]
     | Bool -> [Not]
     | String | Array _ | Unboxed_tuple _ | Record _ | Variant _ | Or_null _
-    | Arrow _ ->
+    | Arrow _ | Unit_u ->
       Misc.fatal_errorf "Un_op.ops_for_ty: expected a numeric or boolean type"
 
   let to_code ty unop ~arg =
@@ -539,7 +556,7 @@ module Un_op = struct
       | Ty.Number nty -> NumberTy.to_module nty
       | Ty.Bool -> "Bool"
       | Ty.String | Ty.Array _ | Ty.Unboxed_tuple _ | Ty.Record _ | Ty.Variant _
-      | Ty.Or_null _ | Ty.Arrow _ ->
+      | Ty.Or_null _ | Ty.Arrow _ | Ty.Unit_u ->
         Misc.fatal_errorf "Un_op.to_code: expected a numeric or boolean type"
     in
     let name =
@@ -613,7 +630,7 @@ module Bin_op = struct
       then floating_point_binops
       else integral_binops
     | Bool | String | Array _ | Unboxed_tuple _ | Record _ | Variant _
-    | Or_null _ | Arrow _ ->
+    | Or_null _ | Arrow _ | Unit_u ->
       Misc.fatal_errorf "Bin_op.numeric_ops_for_ty: expected a numeric type"
 
   let compare_ops_for_ty (ty : Ty.t) =
@@ -623,7 +640,8 @@ module Bin_op = struct
       then [Compare]
       else [Compare; Unsigned_compare]
     | Bool | String -> [Compare]
-    | Array _ | Unboxed_tuple _ | Record _ | Variant _ | Or_null _ | Arrow _ ->
+    | Array _ | Unboxed_tuple _ | Record _ | Variant _ | Or_null _ | Arrow _
+    | Unit_u ->
       Misc.fatal_errorf "Bin_op.compare_ops_for_ty: expected a scalar type"
 
   let to_code ty binop ~lhs ~rhs =
@@ -633,7 +651,7 @@ module Bin_op = struct
       | Ty.Bool -> "Bool"
       | Ty.String -> "String"
       | Ty.Array _ | Ty.Unboxed_tuple _ | Ty.Record _ | Ty.Variant _
-      | Ty.Or_null _ | Ty.Arrow _ ->
+      | Ty.Or_null _ | Ty.Arrow _ | Ty.Unit_u ->
         Misc.fatal_errorf "Bin_op.to_code: unexpected aggregate"
     in
     let call name = apply (qualified_ident module_name name) [lhs; rhs] in
@@ -695,12 +713,132 @@ module Inline = struct
     | Always -> attribute "always"
 end
 
-let typed_param ({ name; ty; _ } : Binding.t) =
+module Gc_call = struct
+  type t =
+    | Minor
+    | Major_slice
+    | Major
+    | Full_major
+    | Compact
+
+  let to_code t =
+    let call name arg = apply (qualified_ident "Gc" name) [arg] in
+    match t with
+    | Minor -> call "minor" unit_
+    | Major_slice -> apply (ident "ignore") [call "major_slice" (int 0)]
+    | Major -> call "major" unit_
+    | Full_major -> call "full_major" unit_
+    | Compact -> call "compact" unit_
+end
+
+module Byte_access = struct
+  type width =
+    | W8
+    | W16
+    | W32
+    | W64
+
+  type endianness =
+    | Little
+    | Big
+    | Native
+
+  type t =
+    { width : width;
+      signed : bool;
+      endianness : endianness
+    }
+
+  let all =
+    let endiannesses = [Little; Big; Native] in
+    let with_endianness width signed =
+      List.map (fun endianness -> { width; signed; endianness }) endiannesses
+    in
+    [ { width = W8; signed = false; endianness = Native };
+      { width = W8; signed = true; endianness = Native } ]
+    @ with_endianness W16 false @ with_endianness W16 true
+    @ with_endianness W32 true @ with_endianness W64 true
+
+  let size t = match t.width with W8 -> 1 | W16 -> 2 | W32 -> 4 | W64 -> 8
+
+  let ty t =
+    match t.width with
+    | W8 | W16 -> NumberTy.boxed Int
+    | W32 -> NumberTy.boxed Int32
+    | W64 -> NumberTy.boxed Int64
+
+  (* The name of the function of [String] or [Bytes] for [prefix], which is
+     ["get"] or ["set"]. *)
+  let function_name t ~prefix =
+    let sign = if t.signed then "int" else "uint" in
+    let endianness =
+      match t.endianness with Little -> "le" | Big -> "be" | Native -> "ne"
+    in
+    match t.width with
+    | W8 -> Format.sprintf "%s_%s8" prefix sign
+    | W16 -> Format.sprintf "%s_%s16_%s" prefix sign endianness
+    | W32 -> Format.sprintf "%s_int32_%s" prefix endianness
+    | W64 -> Format.sprintf "%s_int64_%s" prefix endianness
+
+  let zero t =
+    Number.to_code ~unboxed:false (Number.of_integral_bits (ty t).base 0L)
+
+  (* [access (index')] if the access fits in [length] bytes, where [index'] is
+     [index] brought into range, and [otherwise] if not. [limit] is the name of
+     a variable. *)
+  let checked t ~limit ~length ~index ~access ~otherwise =
+    let in_range =
+      op "mod" [op "land" [index; ident "max_int"]; op "+" [ident limit; int 1]]
+    in
+    Ast_helper.Exp.let_ Immutable Nonrecursive
+      [ Ast_helper.Vb.mk
+          (Ast_helper.Pat.var (loc limit))
+          (op "-" [length; int (size t)]) ]
+      (Ast_helper.Exp.ifthenelse
+         (op ">=" [ident limit; int 0])
+         (access in_range) otherwise)
+end
+
+module Poly_op = struct
+  type t =
+    | Compare
+    | Equal
+    | Less_than
+    | Less_equal
+
+  (* The function that applies the comparison without being inlined. *)
+  let opaque_name = function
+    | Compare -> "poly_compare"
+    | Equal -> "poly_equal"
+    | Less_than -> "poly_less_than"
+    | Less_equal -> "poly_less_equal"
+
+  let name = function
+    | Compare -> "compare"
+    | Equal -> "="
+    | Less_than -> "<"
+    | Less_equal -> "<="
+
+  let opaque_definitions =
+    List.map
+      (fun op ->
+        let param name = value_param (Ast_helper.Pat.var (loc name)) in
+        Ast_helper.Str.value Nonrecursive
+          [ Ast_helper.Vb.mk
+              ~attrs:(Inline.to_attributes Never)
+              (Ast_helper.Pat.var (loc (opaque_name op)))
+              (function_
+                 [param "x"; param "y"]
+                 (apply (ident (name op)) [ident "x"; ident "y"])) ])
+      [Compare; Equal; Less_than; Less_equal]
+end
+
+let typed_param ?(local = false) ({ name; ty; _ } : Binding.t) =
   value_param
     (Ast_helper.Pat.constraint_
        (Ast_helper.Pat.var (loc (Name.to_string name)))
        (Some (Ty.to_code ty))
-       [])
+       (if local then [loc (Parsetree.Pmode "local")] else []))
 
 module Expr = struct
   (* CR-soon xclerc: Currently this type is constructed manually, but that is a
@@ -713,6 +851,7 @@ module Expr = struct
         }
     | Bool_const of bool
     | String_const of string
+    | Unit_u_const
     | String_length of t
     | Bounded_string_concat of
         { lhs : t;
@@ -753,9 +892,10 @@ module Expr = struct
           args : t list
         }
     | Match of
-        { sum : Sum.t;
+        { ty : Ty.t;
           scrutinee : t;
-          cases : case list
+          cases : case list;
+          exception_cases : t Handler.t list
         }
     | Opaque of t
     | Un_op of
@@ -796,6 +936,7 @@ module Expr = struct
         }
     | Let_rec of
         { functions : (Name.t * t) list;
+          global : bool;
           body : t
         }
     | Perform of
@@ -817,6 +958,66 @@ module Expr = struct
         { name : Name.t;
           args : t list
         }
+    | Gc of
+        { call : Gc_call.t;
+          body : t
+        }
+    | String_load of
+        { access : Byte_access.t;
+          string : t;
+          index : t;
+          name : Name.t
+        }
+    | Bytes_store of
+        { access : Byte_access.t;
+          string : t;
+          index : t;
+          value : t;
+          load : Byte_access.t option;
+          name : Name.t
+        }
+    | Atomic_ops of
+        { init : t;
+          ops : atomic_op list;
+          name : Name.t
+        }
+    | Poly_compare of
+        { ty : Ty.t;
+          op : Poly_op.t;
+          lhs : t;
+          rhs : t;
+          opaque : bool
+        }
+    | Array_copy of t
+    | Array_split of
+        { array : t;
+          length : int;
+          split : int;
+          name : Name.t
+        }
+    | Stack of t
+    | Nontail of t
+
+  and atomic_op =
+    | Atomic_get
+    | Atomic_set of t
+    | Atomic_exchange of t
+    | Atomic_compare_and_set of
+        { expected : t;
+          desired : t
+        }
+    | Atomic_compare_exchange of
+        { expected : t;
+          desired : t
+        }
+    | Atomic_fetch_and_add of t
+    | Atomic_add of t
+    | Atomic_sub of t
+    | Atomic_logand of t
+    | Atomic_logor of t
+    | Atomic_logxor of t
+    | Atomic_incr
+    | Atomic_decr
 
   and raise =
     { exn : Exn.t;
@@ -825,10 +1026,19 @@ module Expr = struct
     }
 
   and case =
-    { constructor : Ty.constructor;
-      bindings : Binding.t list;
+    { pattern : pattern;
+      guard : t option;
       body : t
     }
+
+  and pattern =
+    | P_any
+    | P_var of Name.t
+    | P_literal of t
+    | P_construct of Sum.t * Ty.constructor * pattern list
+    | P_tuple of pattern list
+    | P_record of Ty.record * (Ty.field * pattern) list
+    | P_or of pattern * pattern
 
   and place =
     | Variable of Name.t
@@ -851,6 +1061,9 @@ module Expr = struct
     Ast_helper.Exp.let_ Immutable Nonrecursive
       [Ast_helper.Vb.mk (Ast_helper.Pat.var (loc name)) expr]
       (body (ident name))
+
+  let bind_suffixed name suffix expr body =
+    bind (Name.of_string (Name.to_string name ^ suffix)) expr body
 
   (* CR-soon xclerc for xclerc: the constraint always sends the expression
      through the type checker's expected-type path. Consider sometimes omitting
@@ -878,10 +1091,43 @@ module Expr = struct
     in
     constrain (Ty.Record record) (make fields source)
 
+  let rec pattern_to_code = function
+    | P_any -> Ast_helper.Pat.any ()
+    | P_var name -> Ast_helper.Pat.var (loc (Name.to_string name))
+    | P_literal (Const { number; unboxed = false }) -> Number.to_pattern number
+    | P_literal (Bool_const b) ->
+      Ast_helper.Pat.construct (lid (Bool.to_string b)) None
+    | P_literal (String_const s) ->
+      Ast_helper.Pat.constant (Ast_helper.Const.string s)
+    | P_literal _ -> Misc.fatal_errorf "Literal: expected a constant"
+    | P_construct (sum, constructor, args) ->
+      Sum.constructor_pattern_of_patterns sum constructor
+        (List.map pattern_to_code args)
+    | P_tuple components ->
+      Ast_helper.Pat.unboxed_tuple
+        (List.map (fun pattern -> None, pattern_to_code pattern) components)
+        Closed
+    | P_record (record, fields) ->
+      if List.is_empty fields then Misc.fatal_errorf "Record: no fields";
+      let make =
+        if record.unboxed
+        then Ast_helper.Pat.record_unboxed_product
+        else Ast_helper.Pat.record
+      in
+      make
+        (List.map
+           (fun (field, pattern) ->
+             lid (Ty.field_name record field), pattern_to_code pattern)
+           fields)
+        Open
+    | P_or (left, right) ->
+      Ast_helper.Pat.or_ (pattern_to_code left) (pattern_to_code right)
+
   let rec to_code : t -> Parsetree.expression = function
     | Const { number; unboxed } -> Number.to_code ~unboxed number
     | Bool_const b -> Ast_helper.Exp.construct (lid (Bool.to_string b)) None
     | String_const s -> Ast_helper.Exp.constant (Ast_helper.Const.string s)
+    | Unit_u_const -> Ast_helper.Exp.unboxed_unit ()
     | String_length expr ->
       apply (qualified_ident "String" "length") [to_code expr]
     | Bounded_string_concat { lhs; rhs; result_name; max_length } ->
@@ -960,18 +1206,20 @@ module Expr = struct
             (Ast_helper.Exp.tuple (List.map (fun value -> None, value) values))
       in
       Ast_helper.Exp.construct (lid (Sum.constructor_name sum constructor)) arg
-    | Match { sum; scrutinee; cases } ->
+    | Match { ty; scrutinee; cases; exception_cases } ->
+      let case { pattern; guard; body } =
+        Ast_helper.Exp.case (pattern_to_code pattern)
+          ?guard:(Option.map to_code guard) (to_code body)
+      in
+      let exception_case handler =
+        let case = Handler.to_case to_code handler in
+        { case with
+          Parsetree.pc_lhs = Ast_helper.Pat.exception_ case.Parsetree.pc_lhs
+        }
+      in
       Ast_helper.Exp.match_
-        (constrain (Sum.ty sum) (to_code scrutinee))
-        (List.map
-           (fun { constructor; bindings; body } ->
-             let names =
-               List.map (fun (binding : Binding.t) -> binding.name) bindings
-             in
-             Ast_helper.Exp.case
-               (Sum.constructor_pattern sum constructor names)
-               (to_code body))
-           cases)
+        (constrain ty (to_code scrutinee))
+        (List.map case cases @ List.map exception_case exception_cases)
     | Opaque expr ->
       apply (qualified_ident "Sys" "opaque_identity") [to_code expr]
     | Un_op { ty; op; arg } -> Un_op.to_code ty op ~arg:(to_code arg)
@@ -998,12 +1246,13 @@ module Expr = struct
     | Apply { func; args } ->
       if List.is_empty args then Misc.fatal_errorf "Apply: no arguments";
       apply (to_code func) (List.map to_code args)
-    | Let_rec { functions; body } ->
+    | Let_rec { functions; global; body } ->
       if List.is_empty functions then Misc.fatal_errorf "Let_rec: no functions";
+      let modes = if global then [loc (Parsetree.Pmode "global")] else [] in
       let binding (name, lambda) =
         match lambda with
         | Lambda _ ->
-          Ast_helper.Vb.mk
+          Ast_helper.Vb.mk ~modes
             (Ast_helper.Pat.var (loc (Name.to_string name)))
             (to_code lambda)
         | _ -> Misc.fatal_errorf "Let_rec: expected a function"
@@ -1039,6 +1288,129 @@ module Expr = struct
         apply (ident (Name.to_string name)) (List.map to_code args)
       in
       { application with
+        pexp_attributes = [Ast_helper.Attr.mk (loc "nontail") (PStr [])]
+      }
+    | Gc { call; body } ->
+      Ast_helper.Exp.sequence (Gc_call.to_code call) (to_code body)
+    | String_load { access; string; index; name } ->
+      bind_suffixed name "_index" (to_code index) (fun index ->
+          bind_suffixed name "_string" (to_code string) (fun string ->
+              Byte_access.checked access
+                ~limit:(Name.to_string name ^ "_limit")
+                ~length:(apply (qualified_ident "String" "length") [string])
+                ~index
+                ~access:(fun index ->
+                  apply
+                    (qualified_ident "String"
+                       (Byte_access.function_name access ~prefix:"get"))
+                    [string; index])
+                ~otherwise:(Some (Byte_access.zero access))))
+    | Bytes_store { access; string; index; value; load; name } ->
+      let length bytes = apply (qualified_ident "Bytes" "length") [bytes] in
+      bind_suffixed name "_value" (to_code value) (fun value ->
+          bind_suffixed name "_index" (to_code index) (fun index ->
+              bind_suffixed name "_bytes"
+                (apply (qualified_ident "Bytes" "of_string") [to_code string])
+                (fun bytes ->
+                  let store =
+                    Byte_access.checked access
+                      ~limit:(Name.to_string name ^ "_limit")
+                      ~length:(length bytes) ~index
+                      ~access:(fun index ->
+                        apply
+                          (qualified_ident "Bytes"
+                             (Byte_access.function_name access ~prefix:"set"))
+                          [bytes; index; value])
+                      ~otherwise:None
+                  in
+                  let result =
+                    match load with
+                    | None ->
+                      (* The bytes are not written to after this. *)
+                      apply (qualified_ident "Bytes" "unsafe_to_string") [bytes]
+                    | Some load ->
+                      Byte_access.checked load
+                        ~limit:(Name.to_string name ^ "_load_limit")
+                        ~length:(length bytes) ~index
+                        ~access:(fun index ->
+                          apply
+                            (qualified_ident "Bytes"
+                               (Byte_access.function_name load ~prefix:"get"))
+                            [bytes; index])
+                        ~otherwise:(Some (Byte_access.zero load))
+                  in
+                  Ast_helper.Exp.sequence store result)))
+    | Atomic_ops { init; ops; name } ->
+      bind_suffixed name "_atomic"
+        (apply (qualified_ident "Atomic" "make") [to_code init])
+        (fun atomic ->
+          let call name args =
+            apply (qualified_ident "Atomic" name) (atomic :: args)
+          in
+          (* A result is combined with the ones before it, in [result]. *)
+          let result_name = Name.to_string name ^ "_result" in
+          let result = ident result_name in
+          let bind_result expr body =
+            Ast_helper.Exp.let_ Immutable Nonrecursive
+              [Ast_helper.Vb.mk (Ast_helper.Pat.var (loc result_name)) expr]
+              body
+          in
+          let combine expr =
+            apply
+              (qualified_ident "Int" "add")
+              [apply (qualified_ident "Int" "mul") [result; int 31]; expr]
+          in
+          let int_result expr body = bind_result (combine expr) body in
+          let bool_result expr body =
+            int_result (apply (qualified_ident "Bool" "to_int") [expr]) body
+          in
+          let op_to_code op body =
+            match op with
+            | Atomic_get -> int_result (call "get" []) body
+            | Atomic_set value ->
+              Ast_helper.Exp.sequence (call "set" [to_code value]) body
+            | Atomic_exchange value ->
+              int_result (call "exchange" [to_code value]) body
+            | Atomic_compare_and_set { expected; desired } ->
+              bool_result
+                (call "compare_and_set" [to_code expected; to_code desired])
+                body
+            | Atomic_compare_exchange { expected; desired } ->
+              int_result
+                (call "compare_exchange" [to_code expected; to_code desired])
+                body
+            | Atomic_fetch_and_add value ->
+              int_result (call "fetch_and_add" [to_code value]) body
+            | Atomic_add value ->
+              Ast_helper.Exp.sequence (call "add" [to_code value]) body
+            | Atomic_sub value ->
+              Ast_helper.Exp.sequence (call "sub" [to_code value]) body
+            | Atomic_logand value ->
+              Ast_helper.Exp.sequence (call "logand" [to_code value]) body
+            | Atomic_logor value ->
+              Ast_helper.Exp.sequence (call "logor" [to_code value]) body
+            | Atomic_logxor value ->
+              Ast_helper.Exp.sequence (call "logxor" [to_code value]) body
+            | Atomic_incr -> Ast_helper.Exp.sequence (call "incr" []) body
+            | Atomic_decr -> Ast_helper.Exp.sequence (call "decr" []) body
+          in
+          bind_result (int 0)
+            (List.fold_right op_to_code ops (combine (call "get" []))))
+    | Poly_compare { ty; op; lhs; rhs; opaque } ->
+      let name = if opaque then Poly_op.opaque_name op else Poly_op.name op in
+      apply (ident name) [constrain ty (to_code lhs); to_code rhs]
+    | Array_copy array -> apply (qualified_ident "Array" "copy") [to_code array]
+    | Array_split { array; length; split; name } ->
+      bind name (to_code array) (fun array ->
+          let sub pos length =
+            apply (qualified_ident "Array" "sub") [array; int pos; int length]
+          in
+          apply
+            (qualified_ident "Array" "append")
+            [sub 0 split; sub split (length - split)])
+    | Stack expr -> Ast_helper.Exp.stack (to_code expr)
+    | Nontail expr ->
+      { (to_code expr) with
         pexp_attributes = [Ast_helper.Attr.mk (loc "nontail") (PStr [])]
       }
 
@@ -1117,6 +1489,10 @@ module Place = struct
 end
 
 module Statement = struct
+  type loop_kind =
+    | For of direction_flag
+    | While of { stride : int }
+
   type t =
     | Assign of Place.t * Expr.t
     | Seq of t list
@@ -1126,13 +1502,28 @@ module Statement = struct
         { var : Name.t;
           init : Expr.t;
           bound : Expr.t;
-          stride : int;
+          kind : loop_kind;
           body : t
         }
     | Raise of Expr.raise
     | Try of
         { body : t;
           handlers : t Handler.t list
+        }
+    | Gc of Gc_call.t
+    | Array_blit of
+        { src : Expr.t;
+          src_pos : int;
+          dst : Place.t;
+          dst_pos : int;
+          length : int;
+          stdlib : bool
+        }
+    | Array_fill of
+        { array : Place.t;
+          pos : int;
+          length : int;
+          value : Expr.t
         }
 
   let let_binding ({ name; ty; is_mutable } : Binding.t) expr body =
@@ -1152,7 +1543,11 @@ module Statement = struct
 
   let rec to_code : t -> Parsetree.expression = function
     | Assign (place, expr) -> Expr.assignment_to_code place expr
-    | Bounded_loop { var; init; bound; stride; body } ->
+    | Bounded_loop { var; init; bound; kind = For direction; body } ->
+      Ast_helper.Exp.for_
+        (Ast_helper.Pat.var (loc (Name.to_string var)))
+        (Expr.to_code init) (Expr.to_code bound) direction (to_code body)
+    | Bounded_loop { var; init; bound; kind = While { stride }; body } ->
       if stride = 0 then Misc.fatal_errorf "Bounded_loop: zero stride";
       let name = Name.to_string var in
       let bound_name = name ^ "_bound" in
@@ -1167,7 +1562,6 @@ module Statement = struct
            [ Ast_helper.Vb.mk
                (Ast_helper.Pat.var (loc bound_name))
                (Expr.to_code bound) ]
-           (* CR-someday xclerc: Sometimes emit as a for loop instead. *)
            (Ast_helper.Exp.while_
               (op comparison [ident name; ident bound_name])
               (Ast_helper.Exp.sequence (to_code body)
@@ -1193,6 +1587,19 @@ module Statement = struct
       if List.is_empty handlers then Misc.fatal_errorf "Try: no handlers";
       Ast_helper.Exp.try_ (to_code body)
         (List.map (Handler.to_case to_code) handlers)
+    | Gc call -> Gc_call.to_code call
+    | Array_blit { src; src_pos; dst; dst_pos; length; stdlib } ->
+      apply
+        (if stdlib then qualified_ident "Array" "blit" else ident "array_blit")
+        [ Expr.to_code src;
+          int src_pos;
+          Place.to_code dst;
+          int dst_pos;
+          int length ]
+    | Array_fill { array; pos; length; value } ->
+      apply
+        (qualified_ident "Array" "fill")
+        [Place.to_code array; int pos; int length; Expr.to_code value]
 end
 
 module Function = struct
@@ -1203,21 +1610,46 @@ module Function = struct
       body : Statement.t;
       return_ty : Ty.t;
       result : Expr.t;
-      raises : Exn.t list
+      raises : Exn.t list;
+      local_params : Name.t list;
+      returns_local : bool
     }
 
-  let to_code { name; params; inline; body; return_ty; result; raises = _ } =
+  let to_code
+      { name;
+        params;
+        inline;
+        body;
+        return_ty;
+        result;
+        raises = _;
+        local_params;
+        returns_local
+      } =
     let function_params =
       match params with
       | [] -> [value_param (Ast_helper.Pat.construct (lid "()") None)]
-      | _ -> List.map typed_param params
+      | _ ->
+        List.map
+          (fun (param : Binding.t) ->
+            typed_param param
+              ~local:(List.exists (Name.equal param.name) local_params))
+          params
     in
-    let body =
-      Ast_helper.Exp.sequence (Statement.to_code body)
-        (Ast_helper.Exp.constraint_ (Expr.to_code result)
-           (Some (Ty.to_code return_ty))
-           [])
+    let result =
+      Ast_helper.Exp.constraint_ (Expr.to_code result)
+        (Some (Ty.to_code return_ty))
+        []
     in
+    let result =
+      if returns_local
+      then
+        Ast_helper.Exp.apply
+          (Ast_helper.Exp.extension (loc "extension.exclave", PStr []))
+          [Nolabel, result]
+      else result
+    in
+    let body = Ast_helper.Exp.sequence (Statement.to_code body) result in
     let body =
       List.fold_right
         (fun (binding : Binding.t) body ->

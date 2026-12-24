@@ -64,6 +64,7 @@ let by_path path (namespace : Namespace.t) env =
       | Jkind ->
         let jk = Env.find_jkind path env in
         (jk.jkind_loc, jk.jkind_uid, Jkind)
+      | Law -> raise Not_found
     in
     Some { uid; loc; namespace }
   with Not_found -> None

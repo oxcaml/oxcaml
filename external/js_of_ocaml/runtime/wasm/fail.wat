@@ -107,6 +107,13 @@
    (global $ASSERT_FAILURE_EXN i32 (i32.const 11))
    (global $UNDEFINED_RECURSIVE_MODULE_EXN i32 (i32.const 12))
 
+   (@string $simd_not_supported "SIMD is not supported in bytecode mode.")
+
+   (func (export "caml_simd_bytecode_not_supported")
+      (param (ref eq)) (result (ref eq))
+      (call $caml_failwith (global.get $simd_not_supported))
+      (unreachable))
+
    (@string $no_bytecode_impl
       "No bytecode implementation provided for this external")
 

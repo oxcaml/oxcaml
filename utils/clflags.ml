@@ -216,6 +216,7 @@ let dump_source = ref false             (* -dsource *)
 let dump_parsetree = ref false          (* -dparsetree *)
 and dump_typedtree = ref false          (* -dtypedtree *)
 and dump_shape = ref false              (* -dshape *)
+and dump_laws = ref false               (* -dlaws *)
 and dump_tlambda = ref false            (* -dtlambda *)
 and dump_matchcomp = ref false          (* -dmatchcomp *)
 and dump_rawlambda = ref false          (* -drawlambda *)
@@ -236,9 +237,6 @@ let keyword_edition: string option ref = ref None
 
 let syntax_quotations = ref Config.syntax_quotations
                                         (* -[no-]syntax-quotations *)
-
-let legacy_mode_syntax = ref Config.legacy_mode_syntax
-                                        (* -[no-]legacy-mode-syntax *)
 
 let keep_asm_file = ref false           (* -S *)
 let optimize_for_speed = ref true       (* -compact *)

@@ -26,7 +26,7 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-let generate_laws (_ : Typedtree.implementation) = Laws_data.of_laws []
+let generate_laws (impl : Typedtree.implementation) = impl.laws
 
 let generate impl =
   if Language_extension.is_enabled Laws then generate_laws impl

@@ -68,8 +68,6 @@ module type Common_options = sig
   val _no_strict_formats : unit -> unit
   val _syntax_quotations : unit -> unit
   val _no_syntax_quotations : unit -> unit
-  val _legacy_mode_syntax : unit -> unit
-  val _no_legacy_mode_syntax : unit -> unit
   val _unboxed_types : unit -> unit
   val _no_unboxed_types : unit -> unit
   val _dump_debug_uids : unit -> unit
@@ -104,6 +102,7 @@ module type Core_options = sig
   val _dparsetree_loc_ghost_invariants : unit -> unit
   val _dtypedtree : unit -> unit
   val _dshape : unit -> unit
+  val _dlaws : unit -> unit
   val _dtlambda : unit -> unit
   val _dmatchcomp : unit -> unit
   val _drawlambda : unit -> unit

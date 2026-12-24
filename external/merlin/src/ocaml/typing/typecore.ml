@@ -174,7 +174,6 @@ type block_path_kind =
   | Deref_pattern
 
 type block_path_bad_type_reason =
-  | Flatten_floats_record
   | Float_record
   | Float_array_record
   | Unboxed_record
@@ -1853,10 +1852,8 @@ let check_block_path ~loc ~env kind ba uas =
         error lid (Block_path_bad_type (kind, reason))
       in
       begin match label.lbl_repres with
-      | Record_boxed | Record_undetermined | Record_variable _ -> ()
-      | Record_mixed shape ->
-        if Array.exists (function Float_boxed -> true | _ -> false) shape then
-          bad_type Flatten_floats_record
+      | Record_boxed | Record_mixed _ | Record_undetermined
+      | Record_variable _ -> ()
       | Record_float -> bad_type Float_record
       | Record_ufloat -> bad_type Float_array_record
       | Record_unboxed -> bad_type Unboxed_record
@@ -4195,7 +4192,7 @@ and type_pat_aux
            " pattern is expected to have")
           (mk_expected expected_ty)
           (disambiguate_sort_lid_a_list record_form loc false !!penv
-             Env.Projection expected_type)
+             Env.Pattern expected_type)
           lid_sp_list
       in
       let representative_label =
@@ -6277,6 +6274,7 @@ and is_nonexpansive_mod mexp =
           | Tstr_class _ -> false (* could be more precise *)
           | Tstr_attribute _ -> true
           | Tstr_jkind _ -> true
+          | Tstr_law _ -> true
         )
         str.str_items
   | Tmod_apply _ | Tmod_apply_unit _ -> false
@@ -8739,25 +8737,8 @@ and type_expect_
           ~modalities:label.lbl_modalities mode
       in
       let boxing : texp_field_boxing =
-        let is_float_boxing =
-          match record_repres with
-          | Record_float -> true
-          | Record_mixed mixed -> begin
-            let rec is_float_boxed : Types.mixed_block_element -> bool =
-              function
-              | Float_boxed -> true
-              | Float64 | Float32 | Scannable _ | Bits8 | Bits16 | Bits32
-              | Bits64 | Vec128 | Vec256 | Vec512 | Mask | Word
-              | Untagged_immediate | Void | Product _ ->
-                false
-              | Addressable e -> is_float_boxed e
-            in
-            is_float_boxed mixed.(label.lbl_pos)
-            end
-          | _ -> false
-        in
-        match is_float_boxing with
-        | true ->
+        match record_repres with
+        | Record_float ->
           let locality_mode, argument_mode =
             register_allocation ~loc ~desc:Float_projection expected_mode
           in
@@ -8767,7 +8748,7 @@ and type_expect_
             unique_use ~loc ~env mode (as_single_mode argument_mode)
           in
           Boxing (Typedtree.create_locality_mode_r locality_mode, uu)
-        | false ->
+        | _ ->
           let mode = cross_left env ty_arg mode in
           submode ~loc ~env mode expected_mode;
           let uu = unique_use ~loc ~env mode (as_single_mode expected_mode) in
@@ -10101,13 +10082,13 @@ and type_block_access env expected_base_ty principal
       | _ -> None
     in
     let labels =
-      Env.lookup_all_labels ~record_form:Legacy ~loc:lid.loc Projection
+      Env.lookup_all_labels ~record_form:Legacy ~loc:lid.loc Block_index
         lid.txt env
     in
     let label, _ambiguity =
       wrap_disambiguate "This block index is expected to have base"
         (mk_expected expected_base_ty)
-        (label_disambiguate Legacy Projection lid env expected_record_type)
+        (label_disambiguate Legacy Block_index lid env expected_record_type)
         labels
     in
     let mut = is_mutable label.lbl_mut in
@@ -10149,12 +10130,12 @@ and type_unboxed_access env loc el_ty ua =
     in
     let labels =
       Env.lookup_all_labels ~record_form:Unboxed_product ~loc:lid.loc
-        Projection lid.txt env
+        Block_index lid.txt env
     in
     let label, _ambiguity =
       wrap_disambiguate "This unboxed access is expected to have base"
         (mk_expected el_ty)
-        (label_disambiguate Unboxed_product Projection lid env
+        (label_disambiguate Unboxed_product Block_index lid env
             expected_record_type)
         labels
     in
@@ -10461,21 +10442,27 @@ and type_ident env ?(recarg=Rejected) lid =
     | Val_prim prim ->
        if not @@ Lpoly.is_empty_exn desc.val_lpoly then
          Misc.fatal_error "type_ident: Val_prim with non-empty val_lpoly";
-       let ty, mode, _, sort = instance_prim env prim desc.val_type in
+       let ty, (args, res), sort =
+         instance_prim_with_modes env prim desc.val_type
+       in
        let ty = instance ty in
-       begin match prim.prim_native_repr_res, mode with
+       begin match prim.prim_native_repr_res, res with
        (* if the locality of returned value of the primitive is poly
           we then register allocation for further optimization *)
-       | (Prim_poly, _), Some mode ->
+       | ((Prim_poly | Prim_mode_poly), _), Some mode ->
            let mode = Locality.disallow_left mode in
            register_allocation_mode mode
-       | _ -> ()
+       | ((Prim_poly | Prim_mode_poly), _), None
+       | ((Prim_local | Prim_global), _), _ -> ()
        end;
        let yielding =
          prim_params_yielding env ty ~arity:prim.prim_type_arity
        in
-       [], ty,
-       Id_prim (Option.map Locality.disallow_right mode, sort, yielding)
+       let modes =
+         { args = List.map (Option.map Locality.disallow_right) args;
+           res = Option.map Locality.disallow_right res }
+       in
+       [], ty, Id_prim (modes, sort, yielding)
     | _ ->
        let lvars = Lpoly.get_exn desc.val_lpoly in
        begin match lvars with
@@ -11116,6 +11103,7 @@ and type_label_access
         lbl_name = "";
         lbl_res = ty_exp;
         lbl_arg = newvar arg_kind;
+        lbl_inherit = Not_inherited;
         lbl_mut;
         lbl_modalities = Typemode.mutable_modalities lbl_mut;
         lbl_pos = 0;
@@ -11700,11 +11688,24 @@ and type_argument_ ?explanation ?recarg ~overwrite ?is_lpoly env
         in
         let e = {texp with exp_type = ty_res; exp_desc = Texp_exclave e} in
         let cases = [ case eta_pat e ] in
-        let cases_loc = { texp.exp_loc with loc_ghost = true } in
+        (* In the structured name-mangling scheme, the function stands for
+           the argument at its location, and the attribute lets the
+           translation to Lambda name it as the partial application it is. *)
+        let exp_loc, exp_attributes =
+          match Compilation_unit.name_mangling_scheme_for_current_unit () with
+          | Structured ->
+            { sarg.pexp_loc with loc_ghost = true },
+            [Builtin_attributes.eta_expansion_attribute]
+          | Flat -> texp.exp_loc, texp.exp_attributes
+        in
+        let cases_loc = { exp_loc with loc_ghost = true } in
         let param, param_uid =
           name_cases ~pattern_kind:Synthetic_eta_expansion "param" cases
         in
-        { texp with exp_type = ty_fun; exp_desc =
+        { texp with exp_type = ty_fun;
+          exp_loc;
+          exp_attributes;
+          exp_desc =
           Texp_function
             { params = [];
               body =
@@ -15001,7 +15002,6 @@ let report_error ~loc env =
   | Block_path_bad_type (kind, reason) ->
     let what =
       match reason with
-      | Flatten_floats_record -> "[@@flatten_floats] records"
       | Float_record -> "float records"
       | Float_array_record -> "[@@represent_as_float_array] records"
       | Unboxed_record -> "[@@unboxed] records"

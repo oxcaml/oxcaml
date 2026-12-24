@@ -335,7 +335,7 @@ type int_r = int r
 |}]
 
 type ('a : float64) t = #{ i: 'a }
-type floatu_t : float64 = float# t
+type floatu_t : float64 addressable = float# t
 [%%expect{|
 type ('a : float64) t = #{ i : 'a; }
 type floatu_t = float# t
@@ -796,6 +796,25 @@ Line 1, characters 22-23:
 Error: Unbound record field "u"
 Hint: There is an unboxed record field with this name.
 To project an unboxed record field, use ".#u" instead of ".u".
+|}]
+
+let bad_pat { u } = u
+[%%expect{|
+Line 1, characters 14-15:
+1 | let bad_pat { u } = u
+                  ^
+Error: Unbound record field "u"
+Hint: There is an unboxed record field with this name.
+To match on an unboxed record, use "#{ ... }" instead of "{ ... }".
+|}]
+
+let bad_idx () = (.u)
+[%%expect{|
+Line 1, characters 19-20:
+1 | let bad_idx () = (.u)
+                       ^
+Error: Unbound record field "u"
+Hint: There is an unboxed record field with this name.
 |}]
 
 (*****************************************************************************)

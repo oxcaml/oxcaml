@@ -670,6 +670,7 @@ and of_structure_item_desc = function
   | Tstr_open d -> app (Open_declaration d)
   | Tstr_attribute _ -> id_fold
   | Tstr_jkind jkind -> app (Jkind_declaration jkind)
+  | Tstr_law _ -> id_fold
 
 and of_module_type_desc = function
   | Tmty_ident _ | Tmty_alias _ -> id_fold
@@ -710,6 +711,7 @@ and of_signature_item_desc = function
     (* TODO. *)
     id_fold
   | Tsig_jkind jkind -> app (Jkind_declaration jkind)
+  | Tsig_law _ -> id_fold
 
 and of_core_type_desc = function
   | Ttyp_var (_, jkind) -> of_jkind_annotation_opt jkind
@@ -775,6 +777,7 @@ let of_jkind_annotation_desc : Parsetree.jkind_annotation_desc -> _ =
     of_jkind_annotation jkind ** of_core_type ct ** of_modalities modalities
   | Pjk_kind_of ct -> of_core_type ct
   | Pjk_product jkinds -> list_fold of_jkind_annotation jkinds
+  | Pjk_inherit jkind -> of_jkind_annotation jkind
 
 let of_attribute (attr : attribute) =
   let name = attr.attr_name.txt in

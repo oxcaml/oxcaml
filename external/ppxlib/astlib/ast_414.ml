@@ -35,6 +35,8 @@ module Asttypes = struct
 
   type mutable_flag (*IF_CURRENT = Asttypes.mutable_flag *) = Immutable | Mutable
 
+  type inherit_flag (*IF_CURRENT = Asttypes.inherit_flag *) = Not_inherited | Inherited
+
   type access_flag (*IF_CURRENT = Asttypes.access_flag *) =
     | Immutable_access
     | Mutable_access
@@ -697,8 +699,8 @@ module Parsetree = struct
   and function_constraint (*IF_CURRENT = Parsetree.function_constraint *) =
     { mode_annotations : modes;
       (** The mode annotation placed on a function let-binding, e.g.
-        [let local_ f x : int -> int = ...].
-        The [local_] syntax is parsed into two nodes: the field here, and [pvb_modes].
+        [let (f @ local) x : int -> int = ...].
+        The [@ local] syntax is parsed into two nodes: the field here, and [pvb_modes].
         This field only affects the interpretation of [ret_type_constraint], while the
         latter is translated in [typecore] to [Pexp_constraint] to contrain the mode of the
         function.
@@ -836,6 +838,7 @@ module Parsetree = struct
   and label_declaration (*IF_CURRENT = Parsetree.label_declaration *) =
     {
       pld_name: string loc;
+      pld_inherit: inherit_flag;
       pld_mutable: mutable_flag;
       pld_modalities: modalities;
       pld_type: core_type;
@@ -848,7 +851,10 @@ module Parsetree = struct
                                is {{!Asttypes.mutable_flag.Immutable}[Immutable]},
      - [{ ...; mutable l: T; ... }]
                              when {{!label_declaration.pld_mutable}[pld_mutable]}
-                               is {{!Asttypes.mutable_flag.Mutable}[Mutable]}.
+                               is {{!Asttypes.mutable_flag.Mutable}[Mutable]},
+     - [#{ inherit l: T }]
+                             when {{!label_declaration.pld_inherit}[pld_inherit]}
+                               is {{!Asttypes.inherit_flag.Inherited}[Inherited]}.
 
      Note: [T] can be a {{!core_type_desc.Ptyp_poly}[Ptyp_poly]}.
   *)
@@ -1432,6 +1438,7 @@ module Parsetree = struct
     | Pjk_with of jkind_annotation * core_type * modalities
     | Pjk_kind_of of core_type
     | Pjk_product of jkind_annotation list
+    | Pjk_inherit of jkind_annotation
 
   and jkind_annotation (*IF_CURRENT = Parsetree.jkind_annotation *) =
     { pjka_loc : Location.t

@@ -62,8 +62,12 @@ module Sorted : sig
   val fold_in_any_order : t -> init:'a -> f:('a -> LC.t -> 'a) -> 'a
 end
 
+(** Sort the constants by order of dependencies. [prepare_definition] is applied
+    to each definition before the dependencies are computed; the resulting
+    definitions are the ones that will be placed. *)
 val sort :
   find_code_metadata:(Code_id.t -> Code_metadata.t) ->
   used_value_slots:Name_occurrences.t ->
+  prepare_definition:(LC.Definition.t -> LC.Definition.t) ->
   t ->
   Sorted.t

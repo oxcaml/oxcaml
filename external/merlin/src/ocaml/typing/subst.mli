@@ -88,6 +88,7 @@ val reset_additional_action_id: unit -> unit
 val make_loc_ghost: t -> t
 val change_locs: 'k subst -> Location.t -> 'k subst
 
+val value_path: t -> Path.t -> Path.t
 val module_path: t -> Path.t -> Path.t
 exception Not_path
 val type_path: t -> Path.t -> Path.t
@@ -103,6 +104,7 @@ val extension_constructor:
 val class_declaration: t -> class_declaration -> class_declaration
 val cltype_declaration: t -> class_type_declaration -> class_type_declaration
 val jkind_declaration: t -> jkind_declaration -> jkind_declaration
+val law_declaration: t -> law_declaration -> law_declaration
 
 (**
    When applied to a signature item, a substitution not only modifies the types

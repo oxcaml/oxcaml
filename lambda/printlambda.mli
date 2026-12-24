@@ -23,7 +23,7 @@ val lfunction : formatter -> lfunction -> unit
 val program: formatter -> program -> unit
 val primitive: formatter -> primitive -> unit
 val name_of_primitive : primitive -> string
-val variant_kind : (formatter -> value_kind -> unit) ->
+val variant_kind :
   formatter -> consts:int list -> non_consts:(int * constructor_shape) list ->
   unit
 val value_kind : formatter -> value_kind -> unit
@@ -39,6 +39,4 @@ val array_kind : array_kind -> string
 val array_set_kind : formatter -> array_set_kind -> unit
 val array_ref_kind : formatter -> array_ref_kind -> unit
 
-val tag_and_constructor_shape :
-  (formatter -> value_kind -> unit) ->
-  formatter -> int * constructor_shape -> unit
+val tag_and_constructor_shape : formatter -> int * constructor_shape -> unit

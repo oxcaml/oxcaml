@@ -25,9 +25,7 @@ val create_loader :
 val get_imported_code : loader -> unit -> Exported_code.t
 
 val load_cmx_file_contents :
-  loader ->
-  Compilation_unit.t ->
-  Flambda2_types.Typing_env.Serializable.t option
+  loader -> Compilation_unit.t -> Flambda2_types.Serializable_env.t option
 
 val load_symbol_approx :
   loader -> Symbol.t -> Code_or_metadata.t Value_approximation.t

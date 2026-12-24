@@ -231,32 +231,7 @@ let rec declare_const acc dbg (const : Lambda.structured_constant) =
     in
     register_const acc dbg const "const_block"
   | Const_mixed_block (tag, shape, args) ->
-    let shape =
-      Mixed_block_shape.of_mixed_block_elements
-        ~print_locality:(fun ppf () -> Format.fprintf ppf "()")
-        shape
-    in
-    let unbox_float_constant (c : Lambda.structured_constant) :
-        Lambda.structured_constant =
-      match c with
-      | Const_base (Const_float f) -> Const_base (Const_unboxed_float f)
-      | Const_base
-          ( Const_int _ | Const_int8 _ | Const_int16 _ | Const_char _
-          | Const_untagged_char _ | Const_string _ | Const_float32 _
-          | Const_unboxed_float _ | Const_unboxed_float32 _ | Const_int32 _
-          | Const_int64 _ | Const_nativeint _ | Const_untagged_int _
-          | Const_untagged_int8 _ | Const_untagged_int16 _
-          | Const_unboxed_int32 _ | Const_unboxed_int64 _
-          | Const_unboxed_nativeint _ | Const_untagged_uint8 _
-          | Const_untagged_uint16 _ | Const_unboxed_uint32 _
-          | Const_unboxed_uint64 _ | Const_unboxed_unativeint _ )
-      | Const_block _ | Const_mixed_block _ | Const_float_array _
-      | Const_immstring _ | Const_float_block _ | Const_null ->
-        Misc.fatal_errorf
-          "In constant mixed block, a field of kind\n\
-          \       Float_boxed contained the  constant %a"
-          Printlambda.structured_constant c
-    in
+    let shape = Mixed_block_shape.of_layouts shape in
     (* CR mshinwell: factor out, this is also in the Pmakemixedblock case. Or
        even better, add support for lifting mixed blocks, then remove this
        special handling for Const_block and Const_mixed_block and use that
@@ -269,19 +244,6 @@ let rec declare_const acc dbg (const : Lambda.structured_constant) =
       Array.init (Array.length args) (fun new_index ->
           args.(new_indexes_to_old_indexes.(new_index)))
       |> Array.to_list
-    in
-    let args =
-      let flattened_reordered_shape =
-        Mixed_block_shape.flattened_reordered_shape shape
-      in
-      List.mapi
-        (fun new_index arg ->
-          match flattened_reordered_shape.(new_index) with
-          | Value _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
-          | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate ->
-            arg
-          | Float_boxed _ -> unbox_float_constant arg)
-        args
     in
     let block_shape : K.Scannable_block_shape.t =
       match K.Scannable_block_shape.from_mixed_block_shape shape with
@@ -3690,8 +3652,9 @@ let close_let_rec acc env ~function_declarations
       named ~body
 
 let wrap_partial_application acc env apply_continuation (apply : IR.apply)
-    approx ~provided ~provided_arity ~missing_arity ~missing_param_modes
-    ~result_arity ~arity ~first_complex_local_param ~result_mode =
+    approx ~callee_code_id ~provided ~provided_arity ~missing_arity
+    ~missing_param_modes ~result_arity ~arity ~first_complex_local_param
+    ~result_mode =
   (* In case of partial application, creates a wrapping function from scratch to
      allow inlining and lifting *)
   let first_complex_local_param =
@@ -3838,6 +3801,14 @@ let wrap_partial_application acc env apply_continuation (apply : IR.apply)
         (Partial_application_mode_mismatch_in_lambda
            (Debuginfo.from_location apply.loc)) )
   else
+    (* Name the wrapper after the callee. *)
+    let loc =
+      Debuginfo.Scoped_location.map_scopes
+        (fun scopes ->
+          Debuginfo.Scoped_location.add_partial_application_item ~scopes
+            (Code_id.partial_application_callee callee_code_id))
+        apply.loc
+    in
     let function_declarations =
       [ Function_decl.create ~let_rec_ident:(Some wrapper_id)
           ~let_rec_uid:wrapper_id_duid ~function_slot
@@ -3850,7 +3821,7 @@ let wrap_partial_application acc env apply_continuation (apply : IR.apply)
           ~params ~params_arity ~removed_params:Ident.Set.empty
           ~return:result_arity ~calling_convention:Normal_calling_convention
           ~return_continuation ~exn_continuation ~my_alloc_region ~my_region
-          ~my_ghost_region ~body:fbody ~attr ~loc:apply.loc
+          ~my_ghost_region ~body:fbody ~attr ~loc
           ~fdo_entry_annotation:Fdo_annotation.With_body_hash.empty
             (* The wrapper isn't in the source: it has no entry counter. *)
           ~free_idents_of_body ~closure_alloc_mode ~first_complex_local_param
@@ -4048,10 +4019,11 @@ let close_apply_function acc env (apply : IR.apply) : Expr_with_acc.t =
   let approx = find_value_approximation_through_symbol acc env callee in
   let code_info =
     match approx with
-    | Closure_approximation { code; _ } ->
+    | Closure_approximation { code_id; code; _ } ->
       let metadata = Code_or_metadata.code_metadata code in
       Some
-        ( Code_metadata.params_arity metadata,
+        ( code_id,
+          Code_metadata.params_arity metadata,
           Code_metadata.result_arity metadata,
           Code_metadata.is_tupled metadata,
           Code_metadata.param_modes metadata,
@@ -4070,7 +4042,8 @@ let close_apply_function acc env (apply : IR.apply) : Expr_with_acc.t =
   match code_info with
   | None -> close_exact_or_unknown_apply acc env apply None ~replace_region:None
   | Some
-      ( params_arity,
+      ( callee_code_id,
+        params_arity,
         result_arity,
         is_tupled,
         param_modes,
@@ -4161,9 +4134,10 @@ let close_apply_function acc env (apply : IR.apply) : Expr_with_acc.t =
              Inlining_helpers.(
                inlined_attribute_on_partial_application_msg Unrolled))
       | Never_inlined | Hint_inlined | Forward_inlined | Default_inlined -> ());
-      wrap_partial_application acc env apply.continuation apply approx ~provided
-        ~provided_arity ~missing_arity ~missing_param_modes ~result_arity
-        ~arity:params_arity ~first_complex_local_param ~result_mode
+      wrap_partial_application acc env apply.continuation apply approx
+        ~callee_code_id ~provided ~provided_arity ~missing_arity
+        ~missing_param_modes ~result_arity ~arity:params_arity
+        ~first_complex_local_param ~result_mode
     | Over_app { full; provided_arity; remaining; remaining_arity; result_mode }
       ->
       if not (Flambda_arity.is_one_param_of_kind_value result_arity)
@@ -4339,11 +4313,8 @@ let final_module_block_representation acc
           }
       in
       Value_only, block_access, field_count
-    | Module_mixed (shape, _) ->
-      let shape =
-        K.Mixed_block_lambda_shape.of_mixed_block_elements shape
-          ~print_locality:(fun ppf () -> Format.fprintf ppf "()")
-      in
+    | Module_mixed shape ->
+      let shape = K.Mixed_block_lambda_shape.of_layouts shape in
       let flattened_reordered_shape =
         K.Mixed_block_lambda_shape.flattened_reordered_shape shape
       in

@@ -24,7 +24,7 @@ val meet :
 (** Least upper bound of two types. *)
 val join :
   ?bound_name:Name.t ->
-  Typing_env.Join_env.t ->
+  Join_env_old.t ->
   Type_grammar.t ->
   Type_grammar.t ->
   Type_grammar.t Or_unknown.t

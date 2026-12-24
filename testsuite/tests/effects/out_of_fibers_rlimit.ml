@@ -78,12 +78,14 @@ let test_wake () =
         | () -> print_endline "woke despite the cap"
         | exception Effect.Out_of_fibers -> print_endline "wake: Out_of_fibers")
      | [] -> assert false);
-    (* With room again, the continuation we failed to wake is still there. *)
+    (* With room again, both the continuation we failed to wake and the
+       other idled continuations are still resumable. *)
     if not (uncap_address_space ()) then print_endline "could not uncap"
     else
       match !saved with
-      | _ :: k :: _ ->
-        Effect.Deep.continue k ();
+      | k1 :: k2 :: _ ->
+        Effect.Deep.continue k1 ();
+        Effect.Deep.continue k2 ();
         print_endline "wake: ok"
       | _ -> assert false
   end

@@ -161,10 +161,7 @@ end = struct
       | _ when not (Clflags.target_is_native ()) -> field
       | All_value -> field
       | Shape shape ->
-        let shape =
-          Mixed_block_shape.of_mixed_block_elements shape
-            ~print_locality:(fun ppf () -> Format.pp_print_string ppf "()")
-        in
+        let shape = Mixed_block_shape.of_layouts shape in
         Mixed_block_shape.lookup_singleton_field shape field
     in
     Lconst (Const_base (Const_int pos))
@@ -204,8 +201,7 @@ end = struct
               let layout =
                 match shape with
                 | All_value -> Lambda.layout_value_field
-                | Shape shape ->
-                  Lambda.layout_of_mixed_block_element shape.(arg_offset + i)
+                | Shape shape -> Iarray.get shape (arg_offset + i)
               in
               (Some (v, v_duid, layout, lam), Lvar v)
             end)
@@ -936,8 +932,8 @@ let rec choice ctx t =
       | Shape shape ->
         List.mapi
           (fun index arg ->
-             match shape.(index) with
-             | Value _ -> of_value arg
+             match Iarray.get shape index with
+             | Pvalue _ -> of_value arg
              | _ -> of_non_value arg)
           blockargs
     in
@@ -1276,13 +1272,21 @@ and make_dps_variant var var_duid inner_ctx outer_ctx (lfun : lfunction) =
          (* Prepending arguments does not affect nlocal *)
          k
     in
+    (* The destination-passing version is a compiler-generated variant of
+       the function: the [dps] marker names it in mangled symbols. *)
+    let loc =
+      Debuginfo.Scoped_location.map_scopes
+        (fun scopes ->
+          Debuginfo.Scoped_location.enter_compiler_generated ~scopes "dps")
+        lfun.loc
+    in
     Lambda.duplicate_function @@ lfunction'
       ~kind
       ~params
       ~return:lfun.return
       ~body:(Choice.dps ~tail:true ~dst:dst fun_choice)
       ~attr:lfun.attr
-      ~loc:lfun.loc
+      ~loc
       ~mode:lfun.mode
       ~ret_mode:lfun.ret_mode
   in

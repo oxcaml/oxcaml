@@ -23,7 +23,7 @@ module Record_leak = struct
   let r = { f = leak }
 
   let use (r : r) =
-    let local_ s = ref "on the stack" in
+    let s @ local = ref "on the stack" in
     let _ = r.f s in
     ()
 
@@ -45,7 +45,7 @@ module Gadt_leak = struct
   let g = G leak
 
   let use (G f) =
-    let local_ s = ref "on the stack" in
+    let s @ local = ref "on the stack" in
     let _ = f s in
     ()
 
@@ -66,7 +66,7 @@ module Exn_leak = struct
 
   let use = function
     | E f ->
-      let local_ s = ref "on the stack" in
+      let s @ local = ref "on the stack" in
       let _ = f s in
       ()
     | _ -> ()
@@ -92,7 +92,7 @@ module Constraint_leak = struct
   let r = { f = leak }
 
   let use (r : _ r) =
-    let local_ s = ref "on the stack" in
+    let s @ local = ref "on the stack" in
     let _ = r.f s in
     ()
 
@@ -118,7 +118,7 @@ module Private_row_leak = struct
   end
 
   let use () =
-    let local_ s = ref "on the stack" in
+    let s @ local = ref "on the stack" in
     match M.x with
     | `A f ->
       let _ = f s in
@@ -144,7 +144,7 @@ module Private_object_leak = struct
   end
 
   let use () =
-    let local_ s = ref "on the stack" in
+    let s @ local = ref "on the stack" in
     let _ = M.x#m s in
     ()
 end
@@ -169,7 +169,7 @@ module With_constraint_leak = struct
   end
 
   let use () =
-    let local_ s = ref "on the stack" in
+    let s @ local = ref "on the stack" in
     match M.x with
     | `A f ->
       let _ = f s in
@@ -190,7 +190,7 @@ module Constraint_gadt_leak = struct
   type g = G : 'x t -> g
 
   let use (G f) =
-    let local_ s = ref "on the stack" in
+    let s @ local = ref "on the stack" in
     let _ = f s in
     ()
 
@@ -269,7 +269,7 @@ module Gadt_escape = struct
 
   let use (G f) =
     let h = f in
-    let local_ s = ref "on the stack" in
+    let s @ local = ref "on the stack" in
     let _ = h s in
     ()
 end

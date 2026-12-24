@@ -40,21 +40,21 @@ Warning 74 [degraded-to-partial-match]: This pattern-matching is compiled as
   (see manual section 13.5.5)
 (let
   (f/0 =
-     (function {nlocal = 0} a/0[#(?, int64)] b/0[value<int>] : int
+     (function {nlocal = 0} a/0[#(?,int64)] b/0[value<int>] : int
        (let
-         (*match*/0 =[#(?, #(?, int64))]
-            (make_unboxed_product #(value<int>, #(?, int64)) b/0 a/0))
+         (*match*/0 =[#(?,#(?,int64))]
+            (make_unboxed_product #(value<int>, #(?,int64)) b/0 a/0))
          (catch
-           (if (unboxed_product_field 0 #(?, #(?, int64)) *match*/0)
+           (if (unboxed_product_field 0 #(?, #(?,int64)) *match*/0)
              (let
                (*match*/1 =o?
                   ((get_ptr ?)
-                    (unboxed_product_field 1 #(?, #(?, int64)) *match*/0)))
+                    (unboxed_product_field 1 #(?, #(?,int64)) *match*/0)))
                (if *match*/1 (exit 2) 0))
              (let
                (*match*/2 =o?
                   ((get_ptr ?)
-                    (unboxed_product_field 1 #(?, #(?, int64)) *match*/0)))
+                    (unboxed_product_field 1 #(?, #(?,int64)) *match*/0)))
                (if *match*/2 (exit 2) -1)))
           with (2)
            (if
@@ -66,7 +66,7 @@ Warning 74 [degraded-to-partial-match]: This pattern-matching is compiled as
              (let
                (*match*/3 =o?
                   ((get_ptr ?)
-                    (unboxed_product_field 1 #(?, #(?, int64)) *match*/0)))
+                    (unboxed_product_field 1 #(?, #(?,int64)) *match*/0)))
                (if *match*/3 (field_imm 0 *match*/3)
                  (raise
                    (makeblock 0 (getpredef Match_failure/0!!) [0: "" 2 2])))))))))
@@ -88,7 +88,7 @@ let simple (a : int option addr) =
 [%%expect {|
 (let
   (simple/0 =
-     (function {nlocal = 0} a/1[#(?, int64)] : int
+     (function {nlocal = 0} a/1[#(?,int64)] : int
        (let (*match*/4 =o? ((get_ptr ?) a/1))
          (if *match*/4 (field_imm 0 *match*/4) 0))))
   (apply (field_imm 1 (global Toploop!)) "simple" simple/0))
@@ -111,25 +111,25 @@ let f_imm (a : int option addr_imm) b =
 [%%expect {|
 (let
   (f_imm/0 =
-     (function {nlocal = 0} a/2[#(?, int64)] b/1[value<int>] : int
+     (function {nlocal = 0} a/2[#(?,int64)] b/1[value<int>] : int
        (let
-         (*match*/5 =[#(?, #(?, int64))]
-            (make_unboxed_product #(value<int>, #(?, int64)) b/1 a/2))
+         (*match*/5 =[#(?,#(?,int64))]
+            (make_unboxed_product #(value<int>, #(?,int64)) b/1 a/2))
          (catch
-           (if (unboxed_product_field 0 #(?, #(?, int64)) *match*/5)
+           (if (unboxed_product_field 0 #(?, #(?,int64)) *match*/5)
              (if
                ((get_ptr_imm ?)
-                 (unboxed_product_field 1 #(?, #(?, int64)) *match*/5))
+                 (unboxed_product_field 1 #(?, #(?,int64)) *match*/5))
                (exit 9) 0)
              (if
                ((get_ptr_imm ?)
-                 (unboxed_product_field 1 #(?, #(?, int64)) *match*/5))
+                 (unboxed_product_field 1 #(?, #(?,int64)) *match*/5))
                (exit 9) -1))
           with (9)
            (if (seq (apply (field_imm 41 (global Stdlib!)) "guard") 0) 1
              (field_imm 0
                ((get_ptr_imm ?)
-                 (unboxed_product_field 1 #(?, #(?, int64)) *match*/5))))))))
+                 (unboxed_product_field 1 #(?, #(?,int64)) *match*/5))))))))
   (apply (field_imm 1 (global Toploop!)) "f_imm" f_imm/0))
 val f_imm : int option addr_imm -> bool -> int = <fun>
 |}]
@@ -242,26 +242,26 @@ Warning 74 [degraded-to-partial-match]: This pattern-matching is compiled as
   (see manual section 13.5.5)
 (let
   (f_addr_deref/0 =
-     (function {nlocal = 0} a/3[#(?, int64)] b/2[value<int>] : int
+     (function {nlocal = 0} a/3[#(?,int64)] b/2[value<int>] : int
        (let
-         (*match*/9 =[#(?, #(?, int64))]
-            (make_unboxed_product #(value<int>, #(?, int64)) b/2 a/3))
+         (*match*/9 =[#(?,#(?,int64))]
+            (make_unboxed_product #(value<int>, #(?,int64)) b/2 a/3))
          (catch
-           (if (unboxed_product_field 0 #(?, #(?, int64)) *match*/9)
+           (if (unboxed_product_field 0 #(?, #(?,int64)) *match*/9)
              (let
                (*match*/10 =o?
                   ((get_ptr ?)
-                    (unboxed_product_field 1 #(?, #(?, int64)) *match*/9)))
+                    (unboxed_product_field 1 #(?, #(?,int64)) *match*/9)))
                (if *match*/10 (exit 22) 0))
              (let
                (*match*/11 =o?
                   ((get_ptr ?)
-                    (unboxed_product_field 1 #(?, #(?, int64)) *match*/9)))
+                    (unboxed_product_field 1 #(?, #(?,int64)) *match*/9)))
                (if *match*/11 (exit 22) -1)))
           with (22)
            (let
-             (*match*/12 =a[#(?, int64)]
-                (unboxed_product_field 1 #(?, #(?, int64)) *match*/9)
+             (*match*/12 =a[#(?,int64)]
+                (unboxed_product_field 1 #(?, #(?,int64)) *match*/9)
               *match*/13 =o? ((get_ptr ?) *match*/12))
              (if
                (seq

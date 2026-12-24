@@ -344,6 +344,16 @@ module type S = sig
         [false]). *)
     val check_composition_jobs :
       full:bool -> unit -> (unit -> (unit, error) result) list
+
+    (** Validates that the join of two left-only morphisms [f] and [g] with the
+        same source and target agrees with [fun x -> join (f x) (g x)] on every
+        selected element, with [full] as in [check_composition_jobs]. *)
+    val check_join_jobs :
+      full:bool -> unit -> (unit -> (unit, error) result) list
+
+    (** Same as [check_join_jobs], for the meet of two right-only morphisms. *)
+    val check_meet_jobs :
+      full:bool -> unit -> (unit -> (unit, error) result) list
   end
 
   val print_longident : (Fmt.formatter -> Longident.t -> unit) ref
@@ -354,6 +364,10 @@ module type S = sig
   (** Remove hints from all variables that have been created. See the comments
       on [erase_hint] in [Solver_intf] for details. *)
   val erase_hints : unit -> unit
+
+  (** Forget all variables created so far. Merlin only. See the comments on
+      [forget_vars] in [Solver_intf] for details. *)
+  val forget_vars : unit -> unit
 
   (** Resets the counter allocating the (negative) ids of persistent copies of
       mode variables. (see [Subst.reset_additional_action_id]). *)

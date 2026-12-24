@@ -474,6 +474,16 @@ and jkind_declaration =
     jkind_loc : Location.t
   }
 
+and law_declaration =
+  {
+    law_params : (Ident.t * type_expr) list;
+    law_assumptions : Spec.expression list;
+    law_conclusion : Spec.expression;
+    law_attributes : Parsetree.attributes;
+    law_uid : Shape.Uid.t;
+    law_loc : Location.t
+  }
+
 val ikinds_todo : string -> type_ikind
 (* A map from [type_expr] to [With_bounds_type_info.t], specifically defined with a
    (best-effort) semantic comparison function on types to be used in the with-bounds of a
@@ -949,8 +959,6 @@ and tag = Ordinary of {src_index: int;  (* Unique name (per type) *)
    re-arrange the block. *)
 and mixed_block_element =
   | Scannable of Jkind_types.Scannable_axes.t
-  | Float_boxed
-  (* A [Float_boxed] is a float that's stored flat but boxed upon projection. *)
   | Float64
   | Float32
   | Bits8
@@ -993,7 +1001,7 @@ and record_representation =
   (* The record contains a mix of values and unboxed elements. The block
      is tagged such that polymorphic operations will not work.
   *)
-  | Record_dummy of { represent_as_float_array : bool; flatten_floats : bool }
+  | Record_dummy of { represent_as_float_array : bool }
   (* Note [Record_dummy]:
      We typecheck type declarations before updating their kinds, yet some record
      representations are kind-dependent. In particular, we don't choose between
@@ -1001,9 +1009,8 @@ and record_representation =
      type declaration jkinds are updated in [update_decls_jkind].
 
      Until then, we use [Record_dummy], which also tracks whether the
-     declaration has the attributes [@@represent_as_float_array] or
-     [@@flatten_floats], as we can't check whether either attribute is valid
-     until we know the kinds of the fields.
+     declaration has the attribute [@@represent_as_float_array], as we can't
+     check whether it is valid until we know the kinds of the fields.
 
      After [update_decls_jkind], no record should have this representation. *)
   | Record_undetermined
@@ -1077,6 +1084,7 @@ and constructor_representation =
 and label_declaration =
   {
     ld_id: Ident.t;
+    ld_inherit: inherit_flag;
     ld_mutable: mutability;
     ld_modalities: Mode.Modality.Const.t;
     ld_type: type_expr;
@@ -1110,9 +1118,14 @@ and constructor_arguments =
 
 val tys_of_constr_args : constructor_arguments -> type_expr list
 
-(* Returns the inner type, its modalities, and its mutability, if unboxed. *)
+val field_kind_operator :
+  label_declaration -> Jkind_types.Kind_operator.t
+
+(* Returns the inner type, its modalities, its mutability, and the kind
+   operator the declaration applies to it, if unboxed. *)
 val find_unboxed_type : type_declaration ->
-  (type_expr * Mode.Modality.Const.t * mutability) option
+  (type_expr * Mode.Modality.Const.t * mutability * Jkind_types.Kind_operator.t)
+  option
 
 type extension_constructor =
   {
@@ -1298,6 +1311,7 @@ module type Wrapped = sig
   | Sig_class of Ident.t * class_declaration * rec_status * visibility
   | Sig_class_type of Ident.t * class_type_declaration * rec_status * visibility
   | Sig_jkind of Ident.t * jkind_declaration * visibility
+  | Sig_law of Ident.t * law_declaration * visibility
 
   and module_declaration =
   {
@@ -1402,6 +1416,13 @@ val mixed_block_element_of_base :
 
 val mixed_block_element_of_const_sort :
   Jkind_types.Sort.Const.t -> mixed_block_element
+
+(* Returns [None] if the layout is not representable. *)
+val mixed_block_element_of_const_layout :
+  Jkind_types.Layout.Const.t -> mixed_block_element option
+
+(* Whether the element is a single scannable word (possibly made addressable) *)
+val is_scannable_element : mixed_block_element -> bool
 
 (** Extracts the list of "value" identifiers bound by a signature.
     "Value" identifiers are identifiers for signature components that

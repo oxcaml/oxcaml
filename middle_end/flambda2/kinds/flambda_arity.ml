@@ -136,7 +136,8 @@ module Component_for_creation = struct
     | Punboxed_mask -> Singleton KS.naked_mask
     | Pvoid -> Unboxed_product []
     | Punboxed_product layouts ->
-      Unboxed_product (List.map (from_lambda ~machine_width) layouts)
+      Unboxed_product
+        (Misc.Stdlib.Iarray.to_list_map (from_lambda ~machine_width) layouts)
     | Ptop | Pbottom ->
       Misc.fatal_errorf
         "Cannot convert %a to Flambda_arity.Component_for_creation"

@@ -65,7 +65,6 @@ let setup_reader_config config =
   nopervasives := ocaml.nopervasives;
   strict_formats := ocaml.strict_formats;
   syntax_quotations := ocaml.syntax_quotations;
-  legacy_mode_syntax := ocaml.legacy_mode_syntax;
   scope_args := ocaml.scope_args;
   cmi_file := ocaml.cmi_file;
   as_parameter := ocaml.as_parameter;
@@ -157,4 +156,6 @@ let clear_caches () =
 let flush_caches ?older_than () =
   Cmi_cache.flush ?older_than ();
   Cmt_cache.flush ?older_than ();
-  Merlin_index_format.Index_cache.flush ?older_than ()
+  Merlin_index_format.Index_cache.flush ?older_than ();
+  Dot_merlin_reader.flush ?older_than ();
+  Findlib.flush ?older_than ()

@@ -25,23 +25,21 @@ let stash : string ref option ref = ref None
 module X = struct
   let f : string ref @ [< 'm] -> string ref @ [> 'm] = fun x -> x
   let at_global () = stash := Some (f (ref "y"))
-  let at_local () = let local_ s = ref "x" in let _ = f s in ()
+  let at_local () = let s @ local = ref "x" in let _ = f s in ()
 end
 [%%expect{|
 val stash : string ref option ref = {contents = None}
 module X :
   sig
-    val f :
-      string ref @ [< 'm & 'n] ->
-      string ref @ [> 'm | 'n mod many portable forkable unyielding stateless]
+    val f : string ref @ [< 'm] -> string ref @ [> 'm]
     val at_global : unit @ 'm -> unit @ [> dynamic]
     val at_local : unit @ 'm -> unit @ 'n
   end
 |}, Principal{|
 val stash : string ref option ref = {contents = None}
-Line 5, characters 56-57:
-5 |   let at_local () = let local_ s = ref "x" in let _ = f s in ()
-                                                            ^
+Line 5, characters 57-58:
+5 |   let at_local () = let s @ local = ref "x" in let _ = f s in ()
+                                                             ^
 Error: This value is "local" but is expected to be "global".
 |}]
 

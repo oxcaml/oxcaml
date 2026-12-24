@@ -213,8 +213,9 @@ and constructor_argument { ca_type; ca_loc; ca_modalities; ca_sort = _ } =
   }
 
 and label_declaration
-    { ld_id; ld_mutable; ld_type; ld_attributes; ld_modalities; _ } =
-  Ast_helper.Type.field ~attrs:ld_attributes
+    { ld_id; ld_inherit; ld_mutable; ld_type; ld_attributes; ld_modalities; _ }
+    =
+  Ast_helper.Type.field ~attrs:ld_attributes ~inherit_:ld_inherit
     ~mut:
       (match ld_mutable with
       | Mutable _ -> Mutable
@@ -310,6 +311,14 @@ and signature_item (str_item : Types.signature_item) =
     let str =
       Format.asprintf
         "Construct does not handle classes yet. Please replace this comment by \
+         [%s]'s definition."
+        (Ident.name id)
+    in
+    Sig.text [ Docstrings.docstring str Location.none ] |> List.hd
+  | Sig_law (id, _, _) ->
+    let str =
+      Format.asprintf
+        "Construct does not handle laws yet. Please replace this comment by \
          [%s]'s definition."
         (Ident.name id)
     in

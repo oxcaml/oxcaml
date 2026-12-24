@@ -411,22 +411,6 @@ caml_result caml_do_pending_actions_flags_res(int flags)
   caml_check_async(res, "tick handler");
   if (caml_result_is_exception(res)) goto exception;
 
-  /* Check for a pending preemption
-
-     This sets up an *uninitialized* 3-word preemption continuation, so we can
-     only do it if pending actions were checked from ocaml (in
-     caml_garbage_collection)
-
-     It's important that after this function is called, we don't enter the gc
-     again before returning to OCaml. The continuation this allocates is
-     uninitialized, and should not be promoted before being initialized.
-   */
-#ifdef NATIVE_CODE
-  if (flags & CAML_FROM_CAML) {
-    caml_domain_setup_preemption();
-  }
-#endif
-
   return Result_unit;
 
 exception:

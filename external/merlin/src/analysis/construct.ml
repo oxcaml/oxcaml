@@ -306,6 +306,14 @@ module Gen = struct
           (Ident.name id)
       in
       Str.text [ Docstrings.docstring str Location.none ] |> List.hd
+    | Sig_law (id, _, _) ->
+      let str =
+        Format.asprintf
+          "Construct does not handle laws yet. Please replace this comment by \
+           [%s]'s definition."
+          (Ident.name id)
+      in
+      Str.text [ Docstrings.docstring str Location.none ] |> List.hd
 
   and structure env (items : Types.signature_item list) =
     List.map (Ptyp_of_type.group_items items) ~f:(function

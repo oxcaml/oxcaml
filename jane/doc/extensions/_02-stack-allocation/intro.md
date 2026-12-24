@@ -162,7 +162,7 @@ over which values are stack-allocated, including:
   - **Global fields**
 
     ```ocaml
-    type 'a t = { global_ g : 'a }
+    type 'a t = { g : 'a @@ global }
     ```
 
     defines a record type `t` whose `g` field is always known to be

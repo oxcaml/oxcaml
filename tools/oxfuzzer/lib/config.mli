@@ -70,6 +70,32 @@ val max_conditional_expression_count : int
 
 val max_stack_function_count : int
 
+val max_deep_recursion_count : int
+
+val deep_recursion_min_depth : int
+
+val deep_recursion_max_depth : int
+
+val max_simple_expression_depth : int
+
+val max_byte_access_count : int
+
+val max_atomic_count : int
+
+val max_atomic_op_count : int
+
+val max_polymorphic_comparison_count : int
+
+val max_array_copy_count : int
+
+val max_stack_data_count : int
+
+val max_specific_case_count : int
+
+val max_pattern_depth : int
+
+val max_record_pattern_fields : int
+
 val max_probability : int
 
 (* Probabilities out of [max_probability]. *)
@@ -133,6 +159,44 @@ val reraise_probability : int
 
 val conditional_expression_probability : int
 
+val gc_call_probability : int
+
+val for_loop_probability : int
+
+val extreme_loop_bound_probability : int
+
+val unboxed_unit_probability : int
+
+val fuelless_recursive_function_probability : int
+
+(** When a recursive set is generated for a function type such as [a -> b -> c],
+    the probability that its first function returns a closure: it takes [a] (or
+    only the fuel) and returns a [b -> c], rather than taking [a] and [b] and
+    returning [c]. *)
+val recursive_function_result_probability : int
+
+val small_atomic_operand_probability : int
+
+val product_array_probability : int
+
+val local_param_probability : int
+
+val local_argument_probability : int
+
+val local_field_probability : int
+
+val merged_case_probability : int
+
+val pattern_leaf_probability : int
+
+val or_pattern_probability : int
+
+val guard_probability : int
+
+val exception_case_probability : int
+
+val general_match_probability : int
+
 type assertion_mode =
   | Disabled
   | Unreachable_only
@@ -172,7 +236,19 @@ module Swarm : sig
       wide_functions : bool;
       reraises : bool;
       effects : bool;
-      stack_functions : bool
+      stack_functions : bool;
+      gc_calls : bool;
+      deep_recursion : bool;
+      for_loops : bool;
+      unboxed_unit : bool;
+      let_rec_shapes : bool;
+      byte_accesses : bool;
+      atomics : bool;
+      polymorphic_comparisons : bool;
+      array_operations : bool;
+      unboxed_product_arrays : bool;
+      stack_data : bool;
+      patterns : bool
     }
 
   val create : Random.State.t -> t

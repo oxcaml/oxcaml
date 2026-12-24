@@ -87,7 +87,7 @@ module SCC = struct
   module CIS = Code_id_or_symbol
   module SCCI = Strongly_connected_components.Make (Numbers.Int)
 
-  let build_dep_graph t =
+  let build_dep_graph ~prepare_definition t =
     (* Use definitions (identified by their position in the list) rather than
        [Code_id_or_symbol]s ensures that sets of closures can't be pulled
        apart. *)
@@ -100,6 +100,7 @@ module SCC = struct
             ~init:(index, definitions, code_id_or_symbol_to_index)
             ~f:(fun
                 (index, definitions, code_id_or_symbol_to_index) definition ->
+              let definition = prepare_definition definition in
               let being_defined =
                 D.bound_static definition
                 |> Bound_static.everything_being_defined_as_list
@@ -144,8 +145,8 @@ module SCC = struct
 
   (* This function sorts the lifted constants by order of dependencies,
      returning a list with the innermost lifted constants to place first. *)
-  let sort t =
-    let dep_graph, definitions = build_dep_graph t in
+  let sort ~prepare_definition t =
+    let dep_graph, definitions = build_dep_graph ~prepare_definition t in
     let innermost_first =
       dep_graph |> SCCI.stable_connected_components_sorted_from_roots_to_leaf
       |> ArrayLabels.map ~f:(fun (group : SCCI.component) ->
@@ -260,7 +261,12 @@ module Sorted = struct
        stable, if we want to have in the output constants ordered in the same
        order they were created, we neeed to rev the list here. *)
     let st = of_list (List.rev (LC.Set.elements set)) in
-    SCC.sort st |> Array.to_list
+    (* The definitions were already prepared when they were first sorted (see
+       [sort] below), except for any constants passed directly to [add] since
+       then. Those never bind code (see
+       [Flow_analysis.add_required_lifted_constant]), so there is no dead code
+       to delete in them. *)
+    SCC.sort ~prepare_definition:Fun.id st |> Array.to_list
 
   let pop_lifted_constants_to_place t ~bound_names =
     Profile.record_call ~accumulate:true "lifted-constants-pop" (fun () ->
@@ -275,9 +281,9 @@ module Sorted = struct
         return t.all)
 end
 
-let sort ~find_code_metadata ~used_value_slots t =
+let sort ~find_code_metadata ~used_value_slots ~prepare_definition t =
   Profile.record_call ~accumulate:true "lifted-constants-sort" (fun () ->
-      let l = SCC.sort t in
+      let l = SCC.sort ~prepare_definition t in
       Array.fold_left
         (Sorted.add ~find_code_metadata ~used_value_slots)
         Sorted.empty l)

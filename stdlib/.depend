@@ -154,6 +154,20 @@ camlinternalQuote.cmx : \
     stdlib.cmx \
     camlinternalQuote.cmi
 camlinternalQuote.cmi :
+camlinternalEffect.cmo : \
+    stdlib.cmi \
+    stdlib__Obj.cmi \
+    stdlib__Atomic.cmi \
+    camlinternalEffect.cmi
+camlinternalEffect.cmx : \
+    stdlib.cmx \
+    stdlib__Obj.cmx \
+    stdlib__Atomic.cmx \
+    camlinternalEffect.cmi
+camlinternalEffect.cmi : \
+    stdlib.cmi \
+    stdlib__Obj.cmi \
+    stdlib__Atomic.cmi
 camlinternalFormat.cmo : \
     stdlib__Sys.cmi \
     stdlib__String.cmi \

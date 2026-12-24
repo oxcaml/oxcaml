@@ -63,6 +63,12 @@ let dacc_prior_to_sets t = t.dacc_prior_to_sets
 
 let dacc_inside_functions t = t.dacc_inside_functions
 
+let for_resimplification t =
+  { t with
+    dacc_inside_functions =
+      DA.map_denv t.dacc_inside_functions ~f:DE.for_resimplification
+  }
+
 let old_to_new_code_ids_all_sets t = t.old_to_new_code_ids_all_sets
 
 let closure_bound_names_inside_functions_all_sets t =
@@ -256,7 +262,8 @@ let bind_existing_code_to_new_code_ids denv ~old_to_new_code_ids_all_sets =
             |> Code.with_newer_version_of (Some old_code_id)
             |> Code.with_code_id new_code_id
           in
-          DE.define_code denv ~code_id:new_code_id ~code
+          let denv = DE.define_code denv ~code_id:new_code_id ~code in
+          DE.add_fdo_unspecialized_copy denv new_code_id
         else denv)
     old_to_new_code_ids_all_sets denv
 

@@ -251,27 +251,10 @@ let construct_and_destruct_1_2 b imm fl i32 i64 i_n =
   +. Int64_u.to_float i64
   +. Nativeint_u.to_float i_n
 
-type t_opt2 = { x : float; y : float# } [@@flatten_floats]
-
-let construct_and_destruct_2_1 ~x ~y =
-  match { x; y } with
-  | { x; y } -> x +. Float_u.to_float y
-
-let construct_and_destruct_2_2 b ~x ~y =
-  let { x; y } =
-    match b with
-    | true -> { x; y }
-    | false -> { x = x +. 1.; y }
-  in
-  x +. Float_u.to_float y
-
 let test_opt () =
   let result1_1 = construct_and_destruct_1_1 36 #4. (-#10l) #13L (-#1n) in
   let result1_2 = construct_and_destruct_1_2 true 38 #4. #255l (-#435L) #180n in
-  let result2_1 = construct_and_destruct_2_1 ~x:37. ~y:#5. in
-  let result2_2 = construct_and_destruct_2_2 false ~x:36. ~y:#5. in
-  Printf.printf "Test opt: result (42) = %.3f = %.3f = %.3f = %.3f\n"
-    result1_1 result1_2 result2_1 result2_2
+  Printf.printf "Test opt: result (42) = %.3f = %.3f\n" result1_1 result1_2
 ;;
 
 let () = test_opt ()

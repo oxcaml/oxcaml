@@ -115,8 +115,6 @@ let ar_supports_deterministic_archives = @ar_supports_deterministic_archives@
 
 let syntax_quotations = "@enable_syntax_quotations@" = "yes"
 
-let legacy_mode_syntax = "@enable_legacy_mode_syntax@" = "yes"
-
 let reserved_header_bits = @reserved_header_bits@
 
 let no_stack_checks = "@enable_stack_checks@" <> "yes"
@@ -188,6 +186,12 @@ let has_avx512vpopcntdq = "@has_avx512vpopcntdq@" = "yes"
 let has_avx512ifma = "@has_avx512ifma@" = "yes"
 
 let has_gfni = "@has_gfni@" = "yes"
+
+let has_cssc = "@has_cssc@" = "yes"
+
+let has_lrcpc2 = "@has_lrcpc2@" = "yes"
+
+let has_lse = "@has_lse@" = "yes"
 
 let as_compress_debug_sections_flag = {@QS@|@as_compress_debug_sections_flag@|@QS@}
 let cc_compress_debug_sections_flag = {@QS@|@cc_compress_debug_sections_flag@|@QS@}

@@ -14,7 +14,7 @@
 (*                                                                        *)
 (**************************************************************************)
 
-module Join_env = Typing_env.Join_env
+module Join_env = Join_env_old
 module ET = Expand_head.Expanded_type
 module K = Flambda_kind
 module MTC = More_type_creators

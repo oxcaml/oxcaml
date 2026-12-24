@@ -147,7 +147,7 @@ module Scannable_block_shape : sig
 
   val element_kind : t -> int -> kind
 
-  val from_mixed_block_shape : _ Mixed_block_lambda_shape.t -> t
+  val from_mixed_block_shape : Mixed_block_lambda_shape.t -> t
 end
 
 module Block_shape : sig
@@ -378,7 +378,7 @@ module Flat_suffix_element : sig
   val kind : t -> kind
 
   val from_singleton_mixed_block_element :
-    _ Mixed_block_lambda_shape.Singleton_mixed_block_element.t -> t
+    Mixed_block_lambda_shape.Singleton_mixed_block_element.t -> t
 
   val print : Format.formatter -> t -> unit
 

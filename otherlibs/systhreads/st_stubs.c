@@ -320,13 +320,7 @@ static void save_runtime_state(void)
   th->backtrace_pos = Caml_state->backtrace_pos;
   th->backtrace_buffer = Caml_state->backtrace_buffer;
   th->backtrace_last_exn = Caml_state->backtrace_last_exn;
-  /* We should never be able to get here if the preemption is a block; that
-     means it has been allocated but not yet initialized (and performed). We
-     must have done a GC (or run pending actions) before returning back to
-     OCaml.
-  */
-  CAMLassert(!Is_block(Caml_state->preemption));
-  th->preemption_scheduled = Caml_state->preemption == Val_long(1);
+  th->preemption_scheduled = Caml_state->preemption_pending != 0;
 #ifndef NATIVE_CODE
   th->trap_sp_off = Caml_state->trap_sp_off;
   th->trap_barrier_off = Caml_state->trap_barrier_off;
@@ -372,7 +366,7 @@ static void restore_runtime_state(caml_thread_t th)
     caml_modify_generational_global_root
       (&Caml_state->backtrace_last_exn, Val_unit);
   }
-  Caml_state->preemption = th->preemption_scheduled ? Val_long(1) : Val_long(0);
+  Caml_state->preemption_pending = th->preemption_scheduled ? 1 : 0;
 #ifndef NATIVE_CODE
   Caml_state->trap_sp_off = th->trap_sp_off;
   Caml_state->trap_barrier_off = th->trap_barrier_off;

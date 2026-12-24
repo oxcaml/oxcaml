@@ -110,8 +110,13 @@ Caml_inline int is_garbage(value v) {
   return Has_status_val(v, caml_global_heap_state.GARBAGE);
 }
 
+int caml_embedded_cont_is_unmarked(value v);
+
 Caml_inline int is_unmarked(value v) {
-  return Has_status_val(v, caml_global_heap_state.UNMARKED);
+  if (Has_status_val(v, caml_global_heap_state.UNMARKED)) return 1;
+  if (Hd_val(v) == Embedded_cont_hd)
+    return caml_embedded_cont_is_unmarked(v);
+  return 0;
 }
 
 Caml_inline int is_marked(value v) {

@@ -218,7 +218,7 @@ let deref_address_unboxed_field pos = function
   | In_address a ->
       In_address { a with rev_unboxed_path = pos :: a.rev_unboxed_path }
 
-let address_layouts = [ layout_any_value; layout_block_idx ]
+let address_layouts : layout iarray = [| layout_any_value; layout_block_idx |]
 
 let transl_deref_address deref_address =
   let make_address base idx loc =
@@ -243,10 +243,9 @@ let transl_deref_address deref_address =
       let idx =
         Lprim (Punboxed_product_field (1, address_layouts), [ addr ], loc)
       in
-      let contents = mixed_block_element_of_layout contents_layout in
       let path = List.rev rev_unboxed_path in
       make_address base
-        (Lprim (Pidx_deepen (contents, path), [ idx ], loc))
+        (Lprim (Pidx_deepen (contents_layout, path), [ idx ], loc))
         loc
 
 let bind_address (id, duid) deref_address action =
@@ -2260,28 +2259,27 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
        This is necessary for bytecode, where [Pmixedfield]s that access void are
        not erased but translated into field access(es) (as unboxed products are
        boxed in bytecode). *)
-    let rec lambda_void_of_el el =
-      match el with
-      | Void -> Lprim (Punbox_unit, [lambda_unit], loc), layout_unboxed_unit
-      | Product shape ->
-        let ll, layouts =
-          Array.map lambda_void_of_el shape |> Array.to_list |> List.split
-        in
-        Lprim (Pmake_unboxed_product layouts, ll, loc),
+    let rec lambda_void_of_layout (layout : layout) =
+      match layout with
+      | Pvoid -> Lprim (Punbox_unit, [lambda_unit], loc), layout_unboxed_unit
+      | Punboxed_product layouts ->
+        let lls = Iarray.map lambda_void_of_layout layouts in
+        let layouts = Iarray.map snd lls in
+        Lprim
+          (Pmake_unboxed_product layouts,
+           Misc.Stdlib.Iarray.to_list_map fst lls, loc),
         Punboxed_product layouts
-      | Value _ | Float_boxed _ | Float64 | Float32
-      | Bits8 | Bits16 | Bits32 | Bits64
-      | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate
-      | Splice_variable _ ->
+      | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
+      | Punboxed_vector _ | Punboxed_mask | Pbottom | Psplicevar _ ->
         fatal_error "Matching.get_exr_args_constr: non-void layout"
     in
     match cstr_shape with
     | Constructor_immediate_all_void ->
-      let shape =
-        transl_mixed_product_shape
-          [| Types.mixed_block_element_of_const_sort sort |]
+      let e, layout =
+        transl_mixed_product_element
+          (Types.mixed_block_element_of_const_sort sort)
+        |> lambda_void_of_layout
       in
-      let e, layout = lambda_void_of_el shape.(0) in
       { arg = e; binding_kind; mut = compose_mut mut Immutable; sort; layout;
         deref_address = None }
     | Constructor_uniform_value ->
@@ -2297,17 +2295,7 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
       let prim =
         match cstr_shape with
         | Constructor_uniform_value -> Pfield (pos, Pointer, sem)
-        | Constructor_mixed shape ->
-            let shape =
-              Lambda.mixed_product_shape_for_read
-                ~get_value_kind:(fun _i -> Lambda.generic_value)
-                ~get_mode:(fun _i ->
-                  Misc.fatal_error
-                    "unexpected flat float of layout value in \
-                      constructor field")
-                shape
-            in
-            Pmixedfield ([pos], shape, sem)
+        | Constructor_mixed shape -> Pmixedfield ([pos], shape, sem)
         | Constructor_immediate_all_void ->
             fatal_error "Matching.get_exr_args_constr: non-constant immediate"
       in
@@ -2679,7 +2667,7 @@ let get_expr_args_tuple ~is_unboxed ~scopes shape head
       Typeopt.layout_of_sort (Scoped_location.to_location loc) sort
     ) shape
   in
-  let layouts = List.map (fun (_, layout) -> layout) shape in
+  let layouts = Misc.Stdlib.Iarray.of_list_map snd shape in
   let mut = compose_mut mut Immutable in
   if is_unboxed then
     List.mapi (fun pos (sort, layout) ->
@@ -2697,18 +2685,12 @@ let get_expr_args_tuple ~is_unboxed ~scopes shape head
     let ubr = Translmode.transl_unique_barrier (head.pat_unique_barrier) in
     let sem = add_barrier_to_read ubr Reads_agree in
     let binding_kind = add_barrier_to_let_kind ubr Alias in
-    let block_shape =
-      Array.of_list (List.map Lambda.mixed_block_element_of_layout layouts)
-    in
-    let mixed_shape =
-      Array.of_list (List.map mixed_block_element_of_layout layouts)
-    in
     List.mapi (fun pos (sort, layout) ->
       let deref_address =
         Some
           (In_block
              { block = arg;
-               field = Mixed_field (mixed_shape, pos);
+               field = Mixed_field (layouts, pos);
                rev_unboxed_path = [];
                loc
              })
@@ -2716,7 +2698,7 @@ let get_expr_args_tuple ~is_unboxed ~scopes shape head
       {
         (* No need to differentiate between [Pfield] and a [Pmixedfield] with
            all value [block_shape], as they are treated the same. *)
-        arg = Lprim (Pmixedfield ([pos], block_shape, sem), [ arg ], loc);
+        arg = Lprim (Pmixedfield ([pos], layouts, sem), [ arg ], loc);
         binding_kind;
         mut;
         sort;
@@ -2812,14 +2794,6 @@ let get_expr_args_record ~scopes head
               "Mixed inlined records not supported for extensible variants"
         | Record_inlined (_, Constructor_mixed shape, Variant_boxed)
         | Record_mixed shape ->
-            let shape =
-              Lambda.mixed_product_shape_for_read
-                ~get_value_kind:(fun _i -> Lambda.generic_value)
-                ~get_mode:(fun _i ->
-                  (* TODO: could optimise to Alloc_local sometimes *)
-                  alloc_heap)
-                shape
-            in
             Lprim (Pmixedfield ([lbl.lbl_pos], shape, sem), [ arg ], loc),
             lbl_sort, lbl_layout
         | Record_inlined (_, _, Variant_with_null) -> assert false
@@ -2867,12 +2841,11 @@ let get_expr_args_record_unboxed_product ~scopes head
       assert false
   in
   let lbl_layouts =
-    Array.map (fun lbl ->
+    Misc.Stdlib.Iarray.of_array_map (fun lbl ->
       Typeopt.layout_of_sort lbl.lbl_loc
         (Jkind.Sort.default_for_transl_and_get
            (unboxed_label_sort lbl lbl_repres))
     ) all_labels
-    |> Array.to_list
   in
   let rec make_args pos =
     if pos >= Array.length all_labels then
@@ -5217,10 +5190,7 @@ let do_for_multiple_match ~scopes ~return_layout loc idl mode
   let arg =
     let sloc = Scoped_location.of_location ~scopes loc in
     let shape =
-      Array.of_list
-        (List.map
-           (fun (_, _, layout) -> Lambda.mixed_block_element_of_layout layout)
-           idl)
+      Misc.Stdlib.Iarray.of_list_map (fun (_, _, layout) -> layout) idl
     in
     (* Shapes containing splices are checked after static evaluation *)
     if not (Lambda.mixed_block_shape_has_splices shape) then
@@ -5305,9 +5275,7 @@ let for_optional_arg_default
        argument sort. *)
     match default_arg_layout with
     | Pvalue _ -> Pfield (0, Pointer, Reads_agree)
-    | _ ->
-      let shape = [| mixed_block_element_of_layout default_arg_layout |] in
-      Pmixedfield ([ 0 ], shape, Reads_agree)
+    | _ -> Pmixedfield ([ 0 ], [| default_arg_layout |], Reads_agree)
   in
   let supplied_or_default =
     transl_match_on_option

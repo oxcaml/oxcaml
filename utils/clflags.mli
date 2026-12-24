@@ -196,6 +196,7 @@ val dump_source : bool ref
 val dump_parsetree : bool ref
 val dump_typedtree : bool ref
 val dump_shape : bool ref
+val dump_laws : bool ref
 val dump_tlambda : bool ref
 val dump_matchcomp : bool ref
 val dump_rawlambda : bool ref
@@ -392,10 +393,6 @@ val parse_keyword_edition: string -> (int*int) option * string list
 (** Whether quotation syntax is lexed in a file that has not yet used the
     [#syntax quotations] directive. Defaults to the configure-time setting. *)
 val syntax_quotations : bool ref
-
-(** Whether the legacy [local_] and [global_] mode syntax is accepted.
-    Defaults to the configure-time setting. *)
-val legacy_mode_syntax : bool ref
 
 (* Support for flags that can also be set from an environment variable *)
 type 'a env_reader = {

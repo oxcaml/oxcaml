@@ -19,7 +19,7 @@ let print_offsets (name,allocs) =
   Printf.printf "%25s: [%s]\n%!"
     name (p allocs)
 
-(* local_ for allocates in parent region *)
+(* local for allocates in parent region *)
 let loc_for () =
   let offset_loop = ref (-1) in
   let offset1 = local_stack_offset () in

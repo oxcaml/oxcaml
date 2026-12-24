@@ -495,10 +495,16 @@ let is_lifted_constant_used uacc body lifted_constant =
   let speculative_toplevel, keep_code_id, code_ids_live =
     match UA.reachable_code_ids uacc with
     | Unknown ->
-      (* During speculative inlining at toplevel (which is the only situation
-         where we can try to place lifted constants, and have an unknown
-         reachable code ids), the Flow analysis does not keep the code ids (and
-         other linked symbols) live, so we do the same here.
+      (* The reachable code ids are unknown. When we place lifted constants,
+         this only happens during speculative inlining at toplevel. In that case
+         the Flow analysis does not say which code ids are live. So a piece of
+         code is placed only when it occurs in the free names of the body (see
+         [is_in_free_names] above). An occurrence as the [newer_version_of] of
+         another piece of code counts.
+
+         The Flow analysis does follow the dependencies of code, including
+         [newer_version_of]. So the names that a placed piece of code depends on
+         are in the required names.
 
          CR gbury: this may result in under-estimating the cost of inlining at
          top-level because the increase in code size due to newly lifted
@@ -529,9 +535,15 @@ let is_lifted_constant_used uacc body lifted_constant =
   in
   (* Invariant check
 
-     Note: During speculation at toplevel, we cannot check coherence between
-     free names and data flow result, since data flow did not perform any
-     meaningful analysis. *)
+     Note: During speculation at toplevel, the data flow analysis does not
+     compute which code ids are reachable. So we cannot check that the free
+     names and the data flow result agree. *)
+  (* CR mshinwell: We could do this check during speculation at toplevel for
+     the lifted constants that bind at least one symbol. The data flow analysis
+     follows the dependencies of code. So if such a constant occurs in the free
+     names, one of its symbols should be required. To enable the check, replace
+     [not speculative_toplevel] below with [(not speculative_toplevel) ||
+     Bound_static.binds_symbols bound]. *)
   if
     Flambda_features.check_light_invariants ()
     && is_in_free_names

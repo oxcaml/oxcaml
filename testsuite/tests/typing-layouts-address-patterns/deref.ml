@@ -248,16 +248,6 @@ Line 2, characters 19-20:
 Error: Dereference patterns do not support float records.
 |}]
 
-type flat_float_record = { f : float; u : float# } [@@flatten_floats]
-let flat_float_record { u = deref_ a; _ } = a
-[%%expect{|
-type flat_float_record = { f : float; u : float#; }
-Line 2, characters 24-25:
-2 | let flat_float_record { u = deref_ a; _ } = a
-                            ^
-Error: Dereference patterns do not support [@@flatten_floats] records.
-|}]
-
 type float_array_record = { fa : float# } [@@represent_as_float_array]
 let float_array_record { fa = deref_ a } = a
 [%%expect{|
@@ -506,7 +496,7 @@ Error: This value is "local" to the parent region
 |}]
 
 (* Addresses into a tuple expression have the mode of the tuple *)
-let bad_escaping_addr (local_ x : string) (y : string) =
+let bad_escaping_addr (x : string @ local) (y : string) =
   match (x, y) with (deref_ _a, deref_ b) -> b
 [%%expect{|
 Line 2, characters 45-46:
@@ -1225,15 +1215,6 @@ Line 1, characters 26-27:
 1 | let float_record_alias ({ x = (_ as deref_ a); _ } : float_record) = a
                               ^
 Error: Dereference patterns do not support float records.
-|}]
-
-let flat_float_record_alias ({ u = (_ as deref_ a); _ } : flat_float_record) =
-  a
-[%%expect{|
-Line 1, characters 31-32:
-1 | let flat_float_record_alias ({ u = (_ as deref_ a); _ } : flat_float_record) =
-                                   ^
-Error: Dereference patterns do not support [@@flatten_floats] records.
 |}]
 
 let float_array_record_alias { fa = (_ as deref_ a) } = a

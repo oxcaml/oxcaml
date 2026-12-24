@@ -97,6 +97,7 @@ _profile/
 /dirs-to-ignore.inc
 /*.sexp
 !/build_ocaml_compiler.sexp
+/_bootinstall/
 /_install
 /_runtest
 /_opam

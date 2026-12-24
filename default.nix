@@ -140,6 +140,10 @@ let
       inherit dune;
       dune_3 = dune;
 
+      # ounit2's own test suite has a flaky threads test that can hit its
+      # 600s timeout on loaded CI runners; skip upstream's tests.
+      ounit2 = osuper.ounit2.overrideAttrs (_: { doCheck = false; });
+
       # lsp and ocaml-lsp take their version and src from jsonrpc.
       jsonrpc = osuper.jsonrpc.overrideAttrs (old: rec {
         version = "1.26.1";
@@ -237,7 +241,7 @@ let
     testOcaml:
     let
       ocamlPackages = bootOcamlPackages.overrideScope (
-        _: _: { inherit (packages) merlin-lib dot-merlin-reader merlin; }
+        _: _: { inherit (packages) merlin-lib merlin; }
       );
 
       inherit (ocamlPackages) buildDunePackage;
@@ -254,16 +258,6 @@ let
           doCheck = true;
         };
 
-        dot-merlin-reader = buildDunePackage {
-          pname = "dot-merlin-reader";
-          version = "dev";
-          src = merlinSrc;
-          duneVersion = "3";
-          buildInputs = [ merlin-lib ];
-          checkInputs = [ ocamlPackages.alcotest ];
-          doCheck = true;
-        };
-
         merlin = buildDunePackage {
           pname = "merlin";
           version = "dev";
@@ -271,7 +265,6 @@ let
           duneVersion = "3";
           buildInputs = [
             merlin-lib
-            dot-merlin-reader
             ocamlPackages.menhirLib
             ocamlPackages.menhirSdk
             ocamlPackages.yojson
@@ -281,7 +274,6 @@ let
             pkgs.jq
           ];
           nativeCheckInputs = [
-            dot-merlin-reader
             ocamlPackages.findlib
             pkgs.python3
             pkgs.which
@@ -1082,7 +1074,7 @@ stdenv.mkDerivation {
   dontFixLibtool = true;
 
   preConfigure = ''
-    rm -rf _build _install _runtest
+    rm -rf _build _bootinstall _install _runtest
 
     # We don't use autoreconfHook because libtoolize and autoheader are
     # incompatible with ocaml-flambda

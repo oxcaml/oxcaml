@@ -27,3 +27,13 @@ let void_id (x : t) = poly_id x
 external poly_id : ('a : any). 'a -> 'a = "%identity" [@@layout_poly]
 val void_id : t -> t = <fun>
 |}]
+
+(* An external with an argument of layout [void addressable] is accepted and
+   printed like one with a [void] argument *)
+type r = #{ t : t }
+
+external void_id : r -> r = "%identity"
+[%%expect{|
+type r = #{ t : t; }
+external void_id : r -> r = "%identity"
+|}]

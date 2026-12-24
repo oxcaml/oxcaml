@@ -1,16 +1,19 @@
 (* Random generation of the IR, configurable through [Config]. *)
 module Bin_op = Ir.Bin_op
+module Byte_access = Ir.Byte_access
 module Eff = Ir.Eff
 module Binding = Ir.Binding
 module Exn = Ir.Exn
 module Expr = Ir.Expr
 module Function = Ir.Function
+module Gc_call = Ir.Gc_call
 module Handler = Ir.Handler
 module Inline = Ir.Inline
 module Name = Ir.Name
 module Number = Ir.Number
 module NumberTy = Ir.NumberTy
 module Place = Ir.Place
+module Poly_op = Ir.Poly_op
 module Statement = Ir.Statement
 module Sum = Ir.Sum
 module Ty = Ir.Ty
@@ -36,7 +39,13 @@ module State = struct
       mutable recursive_callees : Name.t list;
       mutable handles_remaining : int;
       mutable conditional_expressions_remaining : int;
-      mutable stack_functions_remaining : int
+      mutable stack_functions_remaining : int;
+      mutable deep_recursions_remaining : int;
+      mutable byte_accesses_remaining : int;
+      mutable atomics_remaining : int;
+      mutable polymorphic_comparisons_remaining : int;
+      mutable array_copies_remaining : int;
+      mutable stack_data_remaining : int
     }
 
   let create random_state =
@@ -60,7 +69,14 @@ module State = struct
       handles_remaining = Config.max_handle_count;
       conditional_expressions_remaining =
         Config.max_conditional_expression_count;
-      stack_functions_remaining = Config.max_stack_function_count
+      stack_functions_remaining = Config.max_stack_function_count;
+      deep_recursions_remaining = Config.max_deep_recursion_count;
+      byte_accesses_remaining = Config.max_byte_access_count;
+      atomics_remaining = Config.max_atomic_count;
+      polymorphic_comparisons_remaining =
+        Config.max_polymorphic_comparison_count;
+      array_copies_remaining = Config.max_array_copy_count;
+      stack_data_remaining = Config.max_stack_data_count
     }
 
   let fresh t = Fresh.next t.names
@@ -88,17 +104,25 @@ end
 
 (* The functions of a set of local recursive functions. *)
 module Recursion = struct
+  type member =
+    { name : Name.t;
+      params : Ty.t list;
+      result : Ty.t;
+      takes_fuel : bool
+          (* Whether the fuel is the first parameter, before [params]. A
+             function that does not call the others takes none. *)
+    }
+
   type t =
     { fuel : Name.t;
-          (* Each function takes this as an argument, and calls between them
-             decrease it to ensure termination. *)
-      functions : Local_function.t list
+          (* Calls between the functions decrease it to ensure termination. *)
+      members : member list
     }
 
   let fuel_ty = Ty.Number (NumberTy.boxed Int)
 
-  (* The functions that [start] calls, directly or not, and [start]. *)
-  let reachable ~callees start =
+  (* The functions that [roots] call, directly or not, and [roots]. *)
+  let reachable ~callees roots =
     let rec visit reached = function
       | [] -> reached
       | name :: names ->
@@ -106,7 +130,7 @@ module Recursion = struct
         then visit reached names
         else visit (name :: reached) (callees name @ names)
     in
-    visit [] [start]
+    visit [] roots
 end
 
 module Env = struct
@@ -116,8 +140,13 @@ module Env = struct
       catchable_exceptions : Exn.t list;
       recursion : Recursion.t option;
       handled_effects : Eff.t list;
-      stack_functions : Local_function.t list
+      stack_functions : Local_function.t list;
           (** Local, so they can only be applied. *)
+      locals : Binding.t list
+          (** Local values, which must not escape. The parts of them that can be
+              global can be read, their mutable parts can be written to, and
+              they can be passed to local parameters and stored in other local
+              values. *)
     }
 
   let empty =
@@ -126,7 +155,8 @@ module Env = struct
       catchable_exceptions = [];
       recursion = None;
       handled_effects = [];
-      stack_functions = []
+      stack_functions = [];
+      locals = []
     }
 
   let can_raise t exn = List.exists (Exn.equal exn) t.catchable_exceptions
@@ -136,6 +166,11 @@ module Env = struct
     { t with catchable_exceptions = new_exns @ t.catchable_exceptions }
 
   let extend t binding = { t with bindings = binding :: t.bindings }
+
+  let extend_locals t binding = { t with locals = binding :: t.locals }
+
+  let locals_of_type t ty =
+    List.filter (fun (local : Binding.t) -> Ty.equal local.ty ty) t.locals
 
   let extend_loop t ({ Loop_variable.name; _ } as loop_variable) =
     let t =
@@ -265,7 +300,34 @@ let is_value ty =
   | Ty.Array _ | Ty.Bool | Ty.String | Ty.Variant _ | Ty.Or_null _ | Ty.Arrow _
     ->
     true
-  | Ty.Unboxed_tuple _ -> false
+  | Ty.Unboxed_tuple _ | Ty.Unit_u -> false
+
+(* Whether a value of [ty] that is read from a local value can be global. *)
+let rec crosses_locality (ty : Ty.t) =
+  match ty with
+  | Number { unboxed = true; _ }
+  | Number { base = Int | Int16 | Int8; _ }
+  | Bool | Unit_u ->
+    true
+  | Number { base = Float | Float32 | Nativeint | Int64 | Int32; _ }
+  | String | Array _ | Variant _ | Or_null _ | Arrow _ ->
+    false
+  | Unboxed_tuple components -> List.for_all crosses_locality components
+  | Record { unboxed; fields; _ } ->
+    unboxed
+    && List.for_all (fun (field : Ty.field) -> crosses_locality field.ty) fields
+
+let is_stack_type (ty : Ty.t) =
+  match ty with
+  | Record record -> not record.unboxed
+  | Variant { constructors; _ } ->
+    List.exists
+      (fun (constructor : Ty.constructor) ->
+        not (List.is_empty constructor.args))
+      constructors
+  | Array _ -> true
+  | Number _ | Bool | String | Unboxed_tuple _ | Or_null _ | Arrow _ | Unit_u ->
+    false
 
 let maybe_assert (st : State.t) ~f =
   match st.swarm.assertions with
@@ -356,12 +418,52 @@ let gen_scalar_type ?(value_only = false) (st : State.t) =
   then Ty.String
   else Ty.Number (random_number_ty ~value_only st)
 
+(* The components of the elements of an array of unboxed tuples are either all
+   values or all ignored by the GC. Immediates are both. *)
+let gen_product_array_element_type (st : State.t) =
+  let unboxed =
+    List.filter_map
+      (fun (nty : NumberTy.t) ->
+        if nty.unboxed then Some (Ty.Number nty) else None)
+      st.number_types
+  in
+  let gen_leaf =
+    if (not (List.is_empty unboxed)) && Random.State.bool st.random_state
+    then
+      fun () ->
+        random_element st (Ty.Bool :: Ty.Number (NumberTy.boxed Int) :: unboxed)
+    else fun () -> gen_scalar_type ~value_only:true st
+  in
+  let rec gen depth =
+    Ty.Unboxed_tuple
+      (List.init
+         (random_int_in_range st ~min:2 ~max:Config.max_unboxed_tuple_arity)
+         (fun _ ->
+           if
+             depth < Config.max_unboxed_tuple_depth
+             && with_probability st
+                  ~probability:Config.unboxed_tuple_probability
+           then gen (depth + 1)
+           else gen_leaf ()))
+  in
+  gen 1
+
+let gen_array_type (st : State.t) =
+  let element_ty =
+    if
+      st.swarm.unboxed_product_arrays
+      && with_probability st ~probability:Config.product_array_probability
+    then gen_product_array_element_type st
+    else gen_scalar_type st
+  in
+  Ty.Array (element_ty, gen_array_dimensions st)
+
 (* With [value_only], only types of layout value are generated. Arrays are
    values whatever their element type. *)
 let gen_scalar_or_array_type ?(value_only = false) (st : State.t) =
   if
     st.swarm.arrays && with_probability st ~probability:Config.array_probability
-  then Ty.Array (gen_scalar_type st, gen_array_dimensions st)
+  then gen_array_type st
   else gen_scalar_type ~value_only st
 
 let gen_type_with_unboxed_tuples (st : State.t) ~leaf =
@@ -499,7 +601,7 @@ let gen_variant_types (st : State.t) =
 let gen_or_null_payload_type (st : State.t) =
   if
     st.swarm.arrays && with_probability st ~probability:Config.array_probability
-  then Ty.Array (gen_scalar_type st, gen_array_dimensions st)
+  then gen_array_type st
   else
     let numbers =
       List.filter_map
@@ -536,6 +638,10 @@ let rec gen_type ?(arrows = true) (st : State.t) =
         && with_probability st ~probability:Config.closure_probability
       then gen_arrow_type st
       else if
+        st.swarm.unboxed_unit
+        && with_probability st ~probability:Config.unboxed_unit_probability
+      then Ty.Unit_u
+      else if
         st.swarm.or_null
         && with_probability st ~probability:Config.or_null_probability
       then Ty.Or_null (gen_or_null_payload_type st)
@@ -559,6 +665,15 @@ let gen_inline (st : State.t) : Inline.t =
        [ 1, Gen.when_ st.swarm.never_inline (fun () -> Inline.Never);
          1, Gen.when_ st.swarm.always_inline (fun () -> Inline.Always);
          1, Gen.return Inline.Default ])
+
+let gen_gc_call (st : State.t) : Gc_call.t =
+  Gen.run_exn
+    (Gen.weighted st.random_state
+       [ 4, Gen.return Gc_call.Minor;
+         2, Gen.return Gc_call.Major_slice;
+         1, Gen.return Gc_call.Major;
+         1, Gen.return Gc_call.Full_major;
+         1, Gen.return Gc_call.Compact ])
 
 let can_convert (st : State.t) from to_ =
   match from, to_ with
@@ -594,8 +709,11 @@ let gen_array_index st (env : Env.t) size =
     let { Loop_variable.name; lower_bound; upper_bound } =
       random_element st variables
     in
+    (* For a variable close to [min_int] or [max_int], the offset overflows, and
+       so does adding it to the variable. *)
     let offset =
-      random_int_in_range st ~min:(-lower_bound) ~max:(size - 1 - upper_bound)
+      random_int_in_range st ~min:0 ~max:(size - 1 - (upper_bound - lower_bound))
+      - lower_bound
     in
     if offset = 0
     then Expr.Read (Place.Variable name)
@@ -616,28 +734,35 @@ let gen_array_indices st env dimensions =
   List.map (gen_array_index st env) dimensions
 
 let places (st : State.t) (env : Env.t) ~for_write =
-  let rec collect ty is_mutable make =
-    let here = if for_write && not is_mutable then [] else [ty, make] in
+  (* Only the parts of a local value that can be global are read. The contents
+     of mutable fields always are. *)
+  let rec collect ~local ty is_mutable make =
+    let here =
+      if for_write
+      then if is_mutable then [ty, make] else []
+      else if local && not (crosses_locality ty)
+      then []
+      else [ty, make]
+    in
     let children =
       match ty with
       | Ty.Record record ->
         List.concat_map
           (fun (field : Ty.field) ->
-            collect field.ty ((not record.unboxed) && field.is_mutable)
+            let is_mutable = (not record.unboxed) && field.is_mutable in
+            collect ~local:(local && not is_mutable) field.ty is_mutable
               (fun () -> Place.Field (make (), record, field)))
           record.fields
       | Ty.Array (element_ty, dimensions) ->
         if for_write && not st.swarm.array_writes
         then []
         else
-          [ ( element_ty,
-              fun () ->
-                Place.Element (make (), gen_array_indices st env dimensions) )
-          ]
+          collect ~local element_ty true (fun () ->
+              Place.Element (make (), gen_array_indices st env dimensions))
       | Ty.Unboxed_tuple components ->
         List.mapi
           (fun index ty ->
-            collect ty false (fun () ->
+            collect ~local ty false (fun () ->
                 let tuple = make () in
                 let name = State.fresh st in
                 Place.Unboxed_tuple_component
@@ -645,16 +770,19 @@ let places (st : State.t) (env : Env.t) ~for_write =
           components
         |> List.concat
       | Ty.Number _ | Ty.Bool | Ty.String | Ty.Variant _ | Ty.Or_null _
-      | Ty.Arrow _ ->
+      | Ty.Arrow _ | Ty.Unit_u ->
         []
     in
     here @ children
   in
-  List.concat_map
-    (fun (binding : Binding.t) ->
-      collect binding.ty binding.is_mutable (fun () ->
-          Place.Variable binding.name))
-    env.bindings
+  let collect ~local bindings =
+    List.concat_map
+      (fun (binding : Binding.t) ->
+        collect ~local binding.ty binding.is_mutable (fun () ->
+            Place.Variable binding.name))
+      bindings
+  in
+  collect ~local:false env.bindings @ collect ~local:true env.locals
 
 let gen_existing st env ty =
   let choices =
@@ -831,13 +959,22 @@ let gen_scalar_const (st : State.t) (ty : Ty.t) =
                   Char.chr (Random.State.int st.random_state 256))
           in
           Expr.String_const value)
-    | Array _ | Unboxed_tuple _ | Record _ | Variant _ | Or_null _ | Arrow _ ->
+    | Array _ | Unboxed_tuple _ | Record _ | Variant _ | Or_null _ | Arrow _
+    | Unit_u ->
       Misc.fatal_errorf "gen_scalar_const: expected a scalar type"
   in
   Gen.map const
     ~f:
       (maybe_opaque st ~enabled:st.swarm.opaque_leaves
          ~probability:Config.opaque_leaf_probability)
+
+let rec gen_element_const (st : State.t) (ty : Ty.t) =
+  match ty with
+  | Unboxed_tuple components ->
+    Expr.Unboxed_tuple (List.map (gen_element_const st) components)
+  | Number _ | Bool | String | Array _ | Record _ | Variant _ | Or_null _
+  | Arrow _ | Unit_u ->
+    Gen.run_exn (gen_scalar_const st ty)
 
 (* CR-someday xclerc: Let arrays have arbitrary types, including records. *)
 let gen_array st env element_ty dimensions =
@@ -847,7 +984,7 @@ let gen_array st env element_ty dimensions =
     let pool =
       List.init
         (random_int_in_range st ~min:1 ~max:(max 1 (count / 2)))
-        (fun _ -> Gen.run_exn (gen_scalar_const st element_ty))
+        (fun _ -> gen_element_const st element_ty)
     in
     let rec literal = function
       | [] -> random_element st pool
@@ -859,9 +996,82 @@ let gen_array st env element_ty dimensions =
     let init =
       match gen_var st env element_ty with
       | Some generate -> generate ()
-      | None -> Gen.run_exn (gen_scalar_const st element_ty)
+      | None -> gen_element_const st element_ty
     in
     Expr.Array_make { dimensions; init_name = State.fresh st; init }
+
+(* Whether the polymorphic comparisons apply to [ty] and give the same results
+   whatever the representation of the values: there are no functions, on which
+   they raise, and no unboxed fields or elements. *)
+let rec is_comparable (ty : Ty.t) =
+  match ty with
+  | Number { unboxed; _ } -> not unboxed
+  | Bool | String -> true
+  | Array (element_ty, _) -> is_comparable element_ty
+  | Record { unboxed; fields; _ } ->
+    (not unboxed)
+    && List.for_all (fun (field : Ty.field) -> is_comparable field.ty) fields
+  | Variant { constructors; _ } ->
+    List.for_all
+      (fun (constructor : Ty.constructor) ->
+        List.for_all is_comparable constructor.args)
+      constructors
+  | Unboxed_tuple _ | Or_null _ | Arrow _ | Unit_u -> false
+
+let gen_comparable_type (st : State.t) =
+  let aggregates =
+    List.filter is_comparable
+      (List.map (fun record -> Ty.Record record) st.record_types
+      @ List.map (fun variant -> Ty.Variant variant) st.variant_types)
+  in
+  if (not (List.is_empty aggregates)) && Random.State.bool st.random_state
+  then random_element st aggregates
+  else if
+    st.swarm.arrays && with_probability st ~probability:Config.array_probability
+  then Ty.Array (gen_scalar_type ~value_only:true st, gen_array_dimensions st)
+  else gen_scalar_type ~value_only:true st
+
+(* A number computed from [variables] without calls, loops or exceptions, so
+   that it is cheap to evaluate many times. *)
+let rec gen_simple_number (st : State.t) variables (nty : NumberTy.t) ~depth =
+  let ty = Ty.Number nty in
+  let gen_operand () = gen_simple_number st variables nty ~depth:(depth - 1) in
+  if depth = 0 || Random.State.bool st.random_state
+  then
+    if Random.State.bool st.random_state
+    then Gen.run_exn (gen_scalar_const st ty)
+    else
+      let name, from = random_element st variables in
+      Expr.Convert { expr = Expr.Read (Place.Variable name); from; to_ = nty }
+  else if Random.State.bool st.random_state
+  then
+    let op =
+      Un_op.ops_for_ty ty
+      |> List.filter (fun (op : Un_op.t) ->
+          match op with
+          | Bit_not -> st.swarm.bitwise_operations
+          | Neg | Abs | Succ | Pred | Sqrt | Round | Trunc | Ceil | Floor | Not
+            ->
+            true)
+      |> random_element st
+    in
+    Expr.Un_op { ty; op; arg = gen_operand () }
+  else
+    let op =
+      Bin_op.numeric_ops_for_ty ty
+      |> List.filter (fun (op : Bin_op.t) ->
+          match op with
+          | Add | Sub | Mul | Min | Max | Min_num | Max_num -> true
+          | Bit_and | Bit_or | Bit_xor -> st.swarm.bitwise_operations
+          | Div | Rem | Unsigned_div | Unsigned_rem | Shift_left | Shift_right
+          | Shift_right_logical | Eq | Ne | Lt | Le | Gt | Ge | Compare
+          | Unsigned_compare | And | Or ->
+            false)
+      |> random_element st
+    in
+    let lhs = gen_operand () in
+    let rhs = gen_operand () in
+    Expr.Bin_op { ty; op; lhs; rhs }
 
 let can_gen_try (st : State.t) =
   st.swarm.exceptions && st.tries_remaining > 0
@@ -989,11 +1199,137 @@ let rec gen_number (st : State.t) (env : Env.t) (nty : NumberTy.t) =
          1, gen_closure_call st env (Ty.Number nty);
          1, gen_recursive_call st env (Ty.Number nty);
          1, gen_let_rec st env (Ty.Number nty);
+         2, gen_deep_recursion st env nty;
          1, gen_perform st env (Ty.Number nty);
          1, gen_let_stack_function st env (Ty.Number nty);
          1, gen_handle st env (Ty.Number nty);
          1, gen_try_expr st env (Ty.Number nty);
-         1, gen_match st env (Ty.Number nty) ])
+         1, gen_match st env (Ty.Number nty);
+         1, gen_let_local st env (Ty.Number nty);
+         2, gen_any_local_use st env (Ty.Number nty);
+         1, gen_string_load st env nty;
+         1, gen_bytes_store_and_load st env nty;
+         1, gen_atomic_ops st env nty;
+         ( 1,
+           Gen.map (gen_poly_compare st env Poly_op.Compare) ~f:(fun expr ->
+               Expr.Convert { expr; from = NumberTy.boxed Int; to_ = nty }) ) ])
+
+and can_gen_byte_access (st : State.t) =
+  st.swarm.byte_accesses && st.byte_accesses_remaining > 0
+
+and gen_string_load (st : State.t) env (nty : NumberTy.t) =
+  Gen.when_ (can_gen_byte_access st) (fun () ->
+      st.byte_accesses_remaining <- st.byte_accesses_remaining - 1;
+      let access = random_element st Byte_access.all in
+      let string = gen_value st env Ty.String in
+      let index = gen_value st env (Ty.Number (NumberTy.boxed Int)) in
+      Expr.Convert
+        { expr =
+            Expr.String_load { access; string; index; name = State.fresh st };
+          from = Byte_access.ty access;
+          to_ = nty
+        })
+
+and gen_bytes_store (st : State.t) env ~load =
+  st.byte_accesses_remaining <- st.byte_accesses_remaining - 1;
+  let access = random_element st Byte_access.all in
+  let string = gen_value st env Ty.String in
+  let index = gen_value st env (Ty.Number (NumberTy.boxed Int)) in
+  let value = gen_value st env (Ty.Number (Byte_access.ty access)) in
+  Expr.Bytes_store { access; string; index; value; load; name = State.fresh st }
+
+and gen_bytes_store_and_load (st : State.t) env (nty : NumberTy.t) =
+  Gen.when_ (can_gen_byte_access st) (fun () ->
+      let load = random_element st Byte_access.all in
+      Expr.Convert
+        { expr = gen_bytes_store st env ~load:(Some load);
+          from = Byte_access.ty load;
+          to_ = nty
+        })
+
+and gen_atomic_ops (st : State.t) env (nty : NumberTy.t) =
+  Gen.when_
+    (st.swarm.atomics && st.atomics_remaining > 0)
+    (fun () ->
+      st.atomics_remaining <- st.atomics_remaining - 1;
+      let gen_operand () =
+        if
+          with_probability st
+            ~probability:Config.small_atomic_operand_probability
+        then
+          Expr.Const
+            { number =
+                Number.Int (random_element st [0; 1; 2; -1; min_int; max_int]);
+              unboxed = false
+            }
+        else gen_value st env (Ty.Number (NumberTy.boxed Int))
+      in
+      let gen_two_operands make =
+        let expected = gen_operand () in
+        let desired = gen_operand () in
+        make ~expected ~desired
+      in
+      let gen_op () : Expr.atomic_op =
+        match Random.State.int st.random_state 14 with
+        | 0 -> Atomic_get
+        | 1 -> Atomic_set (gen_operand ())
+        | 2 -> Atomic_exchange (gen_operand ())
+        | 3 | 4 ->
+          gen_two_operands (fun ~expected ~desired ->
+              Expr.Atomic_compare_and_set { expected; desired })
+        | 5 ->
+          gen_two_operands (fun ~expected ~desired ->
+              Expr.Atomic_compare_exchange { expected; desired })
+        | 6 -> Atomic_fetch_and_add (gen_operand ())
+        | 7 -> Atomic_add (gen_operand ())
+        | 8 -> Atomic_sub (gen_operand ())
+        | 9 -> Atomic_logand (gen_operand ())
+        | 10 -> Atomic_logor (gen_operand ())
+        | 11 -> Atomic_logxor (gen_operand ())
+        | 12 -> Atomic_incr
+        | _ -> Atomic_decr
+      in
+      let init = gen_operand () in
+      let ops =
+        List.init
+          (random_int_in_range st ~min:1 ~max:Config.max_atomic_op_count)
+          (fun _ -> gen_op ())
+      in
+      Expr.Convert
+        { expr = Expr.Atomic_ops { init; ops; name = State.fresh st };
+          from = NumberTy.boxed Int;
+          to_ = nty
+        })
+
+and gen_poly_compare (st : State.t) env op =
+  Gen.when_
+    (st.swarm.polymorphic_comparisons
+    && st.polymorphic_comparisons_remaining > 0)
+    (fun () ->
+      st.polymorphic_comparisons_remaining
+        <- st.polymorphic_comparisons_remaining - 1;
+      let ty = gen_comparable_type st in
+      let lhs = gen_value st env ty in
+      let rhs = gen_value st env ty in
+      Expr.Poly_compare
+        { ty; op; lhs; rhs; opaque = Random.State.bool st.random_state })
+
+and gen_array_copy (st : State.t) env element_ty dimensions =
+  let ty = Ty.Array (element_ty, dimensions) in
+  match dimensions with
+  | length :: rest
+    when st.swarm.array_operations
+         && st.array_copies_remaining > 0
+         && (is_value element_ty || not (List.is_empty rest)) ->
+    Gen.create (fun () ->
+        st.array_copies_remaining <- st.array_copies_remaining - 1;
+        let array = gen_value st env ty in
+        if Random.State.bool st.random_state
+        then Expr.Array_copy array
+        else
+          let split = random_int_in_range st ~min:0 ~max:length in
+          Expr.Array_split { array; length; split; name = State.fresh st })
+  | _ :: _ | [] -> Gen.unavailable
 
 and gen_compare (st : State.t) env ty =
   let op = random_element st (Bin_op.compare_ops_for_ty ty) in
@@ -1065,11 +1401,11 @@ and gen_fun_call (st : State.t) (caller_env : Env.t) return_ty =
     || not (State.can_create_function st ~max:Config.max_function_count)
   then Gen.unavailable
   else
-    let gen_arguments params = gen_arguments st caller_env params in
     let functions =
       List.filter
         (fun (function_ : Function.t) ->
           can_convert st function_.return_ty return_ty
+          && (not function_.returns_local)
           && List.for_all (Env.can_raise caller_env) function_.raises)
         st.top_level_functions
     in
@@ -1078,9 +1414,8 @@ and gen_fun_call (st : State.t) (caller_env : Env.t) return_ty =
         (not (List.is_empty functions))
         (fun () ->
           let function_ = random_element st functions in
-          let args = gen_arguments function_.params in
           convert_value st function_.return_ty return_ty
-            (Expr.Call_toplevel { fun_name = function_.name; args }))
+            (gen_call st caller_env function_))
     in
     let new_function =
       Gen.create (fun () ->
@@ -1094,24 +1429,43 @@ and gen_fun_call (st : State.t) (caller_env : Env.t) return_ty =
               Config.wide_fun_min_param_count, Config.wide_fun_max_param_count
             else Config.fun_min_param_count, Config.fun_max_param_count
           in
-          let params =
-            List.init (random_int_in_range st ~min ~max) (fun _ ->
-                gen_param st (gen_type st))
+          let params, local_params =
+            gen_params st ~count:(random_int_in_range st ~min ~max)
           in
-          let raises =
-            List.filter
-              (fun _ ->
-                with_probability st
-                  ~probability:Config.callee_raises_probability)
-              caller_env.catchable_exceptions
-          in
-          let (function_ : Function.t) =
-            gen_function st ~params ~return_ty ~raises
-          in
-          let args = gen_arguments params in
-          Expr.Call_toplevel { fun_name = function_.name; args })
+          let raises = gen_raises st caller_env in
+          gen_call st caller_env
+            (gen_function st ~params ~local_params ~return_ty ~raises))
     in
     Gen.weighted st.random_state [2, existing_function; 1, new_function]
+
+and gen_raises (st : State.t) (env : Env.t) =
+  List.filter
+    (fun _ -> with_probability st ~probability:Config.callee_raises_probability)
+    env.catchable_exceptions
+
+and gen_params (st : State.t) ~count =
+  let params =
+    List.init count (fun _ ->
+        let (param : Binding.t) = gen_param st (gen_type st) in
+        if
+          st.swarm.stack_data && is_stack_type param.ty
+          && with_probability st ~probability:Config.local_param_probability
+        then { param with is_mutable = false }, true
+        else param, false)
+  in
+  ( List.map fst params,
+    List.filter_map
+      (fun ((param : Binding.t), local) ->
+        if local then Some param.name else None)
+      params )
+
+and gen_call (st : State.t) (env : Env.t) (function_ : Function.t) =
+  let args =
+    gen_arguments st env ~local_params:function_.local_params function_.params
+  in
+  let call = Expr.Call_toplevel { fun_name = function_.name; args } in
+  (* A local argument cannot be passed in a tail call. *)
+  if List.is_empty function_.local_params then call else Expr.Nontail call
 
 and gen_string (st : State.t) env =
   let leaf =
@@ -1137,21 +1491,38 @@ and gen_string (st : State.t) env =
          1, gen_fun_call st env Ty.String;
          1, gen_closure_call st env Ty.String;
          1, gen_try_expr st env Ty.String;
-         1, gen_match st env Ty.String ])
+         1, gen_match st env Ty.String;
+         1, gen_let_local st env Ty.String;
+         2, gen_any_local_use st env Ty.String;
+         ( 1,
+           Gen.when_ (can_gen_byte_access st) (fun () ->
+               gen_bytes_store st env ~load:None) ) ])
 
 (* Arguments of wide functions are mostly variables, to keep programs small. *)
-and gen_arguments (st : State.t) env params =
+and gen_arguments (st : State.t) (env : Env.t) ?(local_params = []) params =
   let wide = List.compare_length_with params Config.fun_max_param_count > 0 in
   List.map
     (fun (binding : Binding.t) ->
-      match gen_existing st env binding.ty with
-      | Some generate
-        when wide
-             && with_probability st
-                  ~probability:
-                    Config.existing_value_for_wide_argument_probability ->
-        generate ()
-      | Some _ | None -> gen_value st env binding.ty)
+      let locals =
+        if List.exists (Name.equal binding.name) local_params
+        then Env.locals_of_type env binding.ty
+        else []
+      in
+      if
+        (not (List.is_empty locals))
+        && with_probability st ~probability:Config.local_argument_probability
+      then
+        let (local : Binding.t) = random_element st locals in
+        Expr.Read (Place.Variable local.name)
+      else
+        match gen_existing st env binding.ty with
+        | Some generate
+          when wide
+               && with_probability st
+                    ~probability:
+                      Config.existing_value_for_wide_argument_probability ->
+          generate ()
+        | Some _ | None -> gen_value st env binding.ty)
     params
 
 and gen_tail_call (st : State.t) (env : Env.t) return_ty =
@@ -1159,6 +1530,8 @@ and gen_tail_call (st : State.t) (env : Env.t) return_ty =
     List.filter
       (fun (function_ : Function.t) ->
         Ty.equal function_.return_ty return_ty
+        && List.is_empty function_.local_params
+        && (not function_.returns_local)
         && List.for_all (Env.can_raise env) function_.raises)
       st.top_level_functions
   in
@@ -1178,13 +1551,9 @@ and gen_param (st : State.t) ty =
   }
 
 (* Generates a top-level function and adds it to [st.top_level_functions]. *)
-and gen_function (st : State.t) ~params ~return_ty ~raises =
+and gen_function (st : State.t) ~params ~local_params ~return_ty ~raises =
   let name = State.reserve_function st in
-  let callee_env =
-    List.fold_left Env.extend
-      { Env.empty with catchable_exceptions = raises }
-      params
-  in
+  let callee_env = callee_env ~params ~local_params ~raises in
   let inline = gen_inline st in
   let _callee_env, body = gen_fun_body st callee_env 0 in
   (* CR-someday xclerc: Make sure we use a result that uses as many generated
@@ -1202,7 +1571,16 @@ and gen_function (st : State.t) ~params ~return_ty ~raises =
     | _, None -> gen_value st callee_env return_ty
   in
   let function_ =
-    { Function.name; params; inline; body; return_ty; result; raises }
+    { Function.name;
+      params;
+      inline;
+      body;
+      return_ty;
+      result;
+      raises;
+      local_params;
+      returns_local = false
+    }
   in
   (* Creating a function after its full body was successfully generated ensures
      that all the functions called by [function_] were already added to
@@ -1211,16 +1589,28 @@ and gen_function (st : State.t) ~params ~return_ty ~raises =
   st.top_level_functions <- function_ :: st.top_level_functions;
   function_
 
-(* The type of a top-level function as a function value, unless it takes
-   [unit]. *)
+and callee_env ~params ~local_params ~raises =
+  List.fold_left
+    (fun env (param : Binding.t) ->
+      if List.exists (Name.equal param.name) local_params
+      then Env.extend_locals env param
+      else Env.extend env param)
+    { Env.empty with catchable_exceptions = raises }
+    params
+
+(* The type of a top-level function as a function value, unless it takes [unit]
+   or local values, or returns a local value. *)
 and function_type (function_ : Function.t) =
   match function_.params with
   | [] -> None
   | params ->
-    Some
-      (Ty.curry
-         (List.map (fun (binding : Binding.t) -> binding.ty) params)
-         function_.return_ty)
+    if function_.returns_local || not (List.is_empty function_.local_params)
+    then None
+    else
+      Some
+        (Ty.curry
+           (List.map (fun (binding : Binding.t) -> binding.ty) params)
+           function_.return_ty)
 
 (* Calls a function value of [env] whose result can be converted to
    [result_ty]. *)
@@ -1339,7 +1729,7 @@ and gen_partial_application (st : State.t) (env : Env.t) params result =
         let (function_ : Function.t) =
           gen_function st
             ~params:(prefix @ List.map (gen_param st) params)
-            ~return_ty:result ~raises:[]
+            ~local_params:[] ~return_ty:result ~raises:[]
         in
         let args =
           List.map
@@ -1382,19 +1772,19 @@ and gen_lambda ?(curried = true) (st : State.t) (env : Env.t) params result_ty =
 and gen_recursive_call (st : State.t) (env : Env.t) result_ty =
   match env.recursion with
   | None -> Gen.unavailable
-  | Some { fuel; functions } ->
-    let functions =
+  | Some { fuel; members } ->
+    let members =
       List.filter
-        (fun ({ result; _ } : Local_function.t) ->
+        (fun ({ result; _ } : Recursion.member) ->
           can_convert st result result_ty)
-        functions
+        members
     in
     Gen.when_
-      (st.recursive_calls_remaining > 0 && not (List.is_empty functions))
+      (st.recursive_calls_remaining > 0 && not (List.is_empty members))
       (fun () ->
         st.recursive_calls_remaining <- st.recursive_calls_remaining - 1;
-        let { Local_function.name; params; result } =
-          random_element st functions
+        let { Recursion.name; params; result; takes_fuel } =
+          random_element st members
         in
         st.recursive_callees <- name :: st.recursive_callees;
         let func =
@@ -1411,106 +1801,194 @@ and gen_recursive_call (st : State.t) (env : Env.t) result_ty =
             }
         in
         let args = List.map (gen_value st env) params in
-        convert_value st result result_ty
-          (Expr.Apply { func; args = fuel :: args }))
+        let args = if takes_fuel then fuel :: args else args in
+        convert_value st result result_ty (Expr.Apply { func; args }))
 
 (* Local mutually recursive functions, which capture the immutable variables in
    scope, and a call to the first one with a small amount of fuel. For a
-   function type, the call is a partial application and returns a function
-   value. *)
+   function type, the call returns a function value: it is a partial
+   application, unless the first function takes no other parameter than the fuel
+   and returns a function. *)
 and gen_let_rec (st : State.t) (env : Env.t) ty =
   Gen.when_
     (st.swarm.recursive_functions && st.let_recs_remaining > 0)
     (fun () ->
       st.let_recs_remaining <- st.let_recs_remaining - 1;
+      let shapes = st.swarm.let_rec_shapes in
       let gen_params () =
         List.init
           (random_int_in_range st ~min:0 ~max:Config.max_recursive_param_count)
           (fun _ -> gen_type ~arrows:false st)
       in
+      let member ~takes_fuel params result =
+        { Recursion.name = State.fresh st; params; result; takes_fuel }
+      in
       let first =
         match Ty.uncurry ty with
-        | [], _ -> gen_params (), ty
-        | params, result -> params, result
+        | [], _ -> member ~takes_fuel:true (gen_params ()) ty
+        | params, result ->
+          let count = List.length params in
+          let count =
+            if
+              shapes
+              && with_probability st
+                   ~probability:Config.recursive_function_result_probability
+            then Random.State.int st.random_state count
+            else count
+          in
+          member ~takes_fuel:true (List.take count params)
+            (Ty.curry (List.drop count params) result)
       in
-      let signatures =
-        first
-        :: List.init
-             (random_int_in_range st ~min:0
-                ~max:(Config.max_recursive_functions - 1))
-             (fun _ -> gen_params (), gen_type ~arrows:false st)
+      let gen_other () =
+        let params = gen_params () in
+        let result = gen_type ~arrows:shapes st in
+        let fuelless =
+          shapes
+          && with_probability st
+               ~probability:Config.fuelless_recursive_function_probability
+        in
+        (* A function needs a parameter, which can be one that takes no
+           space. *)
+        let unit_only =
+          fuelless && st.swarm.unboxed_unit
+          && (List.is_empty params || Random.State.bool st.random_state)
+        in
+        match params with
+        | _ when unit_only -> member ~takes_fuel:false [Ty.Unit_u] result
+        | _ :: _ -> member ~takes_fuel:(not fuelless) params result
+        | [] -> member ~takes_fuel:true [] result
       in
-      let functions =
-        List.map
-          (fun (params, result) ->
-            { Local_function.name = State.fresh st; params; result })
-          signatures
+      let others =
+        List.init
+          (random_int_in_range st ~min:0
+             ~max:(Config.max_recursive_functions - 1))
+          (fun _ -> gen_other ())
       in
+      let members = first :: others in
       let generated =
         List.map
-          (fun function_ ->
-            function_, gen_recursive_function st env ~functions function_)
-          functions
+          (fun member -> member, gen_recursive_function st env ~members member)
+          members
       in
-      let first = List.hd functions in
+      (* The functions that the body uses, besides the first one. *)
+      let used =
+        if shapes
+        then List.filter (fun _ -> Random.State.bool st.random_state) others
+        else []
+      in
       let callees name =
         List.concat_map
-          (fun (({ name = caller; _ } : Local_function.t), (_, callees)) ->
+          (fun (({ name = caller; _ } : Recursion.member), (_, callees)) ->
             if Name.equal caller name then callees else [])
           generated
       in
-      let reached = Recursion.reachable ~callees first.name in
+      let reached =
+        Recursion.reachable ~callees
+          (List.map
+             (fun ({ name; _ } : Recursion.member) -> name)
+             (first :: used))
+      in
+      (* The compiler fails if some closures of the set are global and others
+         are local (https://github.com/oxcaml/oxcaml/issues/8139). When the
+         first function is the only one that the body uses, it determines the
+         modes of the functions that it reaches, and the other functions are
+         removed. Otherwise the functions are all annotated as global, which
+         also allows unused ones. *)
+      let global = not (List.is_empty used) in
       Expr.Let_rec
         { functions =
             List.filter_map
-              (fun (({ name; _ } : Local_function.t), (lambda, _)) ->
+              (fun (({ name; _ } : Recursion.member), (lambda, _)) ->
                 if
-                  Config.unused_recursive_functions
+                  Config.unused_recursive_functions || global
                   || List.exists (Name.equal name) reached
                 then Some (name, lambda)
                 else None)
               generated;
-          body = gen_let_rec_call st env ty first
+          global;
+          body = gen_let_rec_body st env ty first used
         })
 
-and gen_recursive_function (st : State.t) (env : Env.t) ~functions
-    ({ params; result; _ } : Local_function.t) =
+and gen_recursive_function (st : State.t) (env : Env.t) ~members
+    ({ params; result; takes_fuel; _ } : Recursion.member) =
   let binding ty = { Binding.name = State.fresh st; ty; is_mutable = false } in
   let fuel = binding Recursion.fuel_ty in
-  let params = fuel :: List.map binding params in
-  let body_env = List.fold_left Env.extend (Env.for_closure env) params in
-  let base = gen_value st body_env result in
-  let saved_calls = st.recursive_calls_remaining in
-  let saved_callees = st.recursive_callees in
-  st.recursive_calls_remaining <- Config.max_recursive_calls;
-  st.recursive_callees <- [];
-  let step =
-    let env =
-      { body_env with recursion = Some { fuel = fuel.name; functions } }
+  let params = List.map binding params in
+  let inline =
+    if st.swarm.let_rec_shapes then gen_inline st else Inline.Default
+  in
+  if not takes_fuel
+  then
+    let body_env = List.fold_left Env.extend (Env.for_closure env) params in
+    let body = gen_value st body_env result in
+    Expr.Lambda { params; inline; body; result_ty = result }, []
+  else
+    let params = fuel :: params in
+    let body_env = List.fold_left Env.extend (Env.for_closure env) params in
+    let base = gen_value st body_env result in
+    let saved_calls = st.recursive_calls_remaining in
+    let saved_callees = st.recursive_callees in
+    st.recursive_calls_remaining <- Config.max_recursive_calls;
+    st.recursive_callees <- [];
+    let step =
+      let env =
+        { body_env with recursion = Some { fuel = fuel.name; members } }
+      in
+      match gen_recursive_call st env result with
+      | Some generate when Random.State.bool st.random_state -> generate ()
+      | Some _ | None -> gen_value st env result
     in
-    match gen_recursive_call st env result with
-    | Some generate when Random.State.bool st.random_state -> generate ()
-    | Some _ | None -> gen_value st env result
-  in
-  let callees = st.recursive_callees in
-  st.recursive_calls_remaining <- saved_calls;
-  st.recursive_callees <- saved_callees;
-  let body =
-    Expr.If
-      { condition =
-          Expr.Bin_op
-            { ty = Recursion.fuel_ty;
-              op = Le;
-              lhs = Expr.Read (Place.Variable fuel.name);
-              rhs = Expr.Const { number = Number.Int 0; unboxed = false }
-            };
-        if_true = base;
-        if_false = step
-      }
-  in
-  Expr.Lambda { params; inline = Default; body; result_ty = result }, callees
+    let callees = st.recursive_callees in
+    st.recursive_calls_remaining <- saved_calls;
+    st.recursive_callees <- saved_callees;
+    let body =
+      Expr.If
+        { condition =
+            Expr.Bin_op
+              { ty = Recursion.fuel_ty;
+                op = Le;
+                lhs = Expr.Read (Place.Variable fuel.name);
+                rhs = Expr.Const { number = Number.Int 0; unboxed = false }
+              };
+          if_true = base;
+          if_false = step
+        }
+    in
+    Expr.Lambda { params; inline; body; result_ty = result }, callees
 
-and gen_let_rec_call (st : State.t) (env : Env.t) ty (first : Local_function.t)
+and gen_let_rec_body (st : State.t) (env : Env.t) ty (first : Recursion.member)
+    used =
+  let gen_fuel () =
+    let fuel = random_int_in_range st ~min:0 ~max:Config.max_recursion_fuel in
+    Expr.Const { number = Number.Int fuel; unboxed = false }
+  in
+  let env, bindings =
+    List.fold_left
+      (fun (env, bindings)
+           ({ name; params; result; takes_fuel } : Recursion.member) ->
+        let func = Expr.Read (Place.Variable name) in
+        let ty, expr =
+          if Random.State.bool st.random_state
+          then
+            let args = List.map (gen_value st env) params in
+            let args = if takes_fuel then gen_fuel () :: args else args in
+            result, Expr.Apply { func; args }
+          else if takes_fuel
+          then Ty.curry params result, Expr.Apply { func; args = [gen_fuel ()] }
+          else Ty.curry params result, func
+        in
+        let binding =
+          { Binding.name = State.fresh st; ty; is_mutable = false }
+        in
+        Env.extend env binding, (binding.name, expr) :: bindings)
+      (env, []) used
+  in
+  List.fold_left
+    (fun body (name, expr) -> Expr.Let { name; expr; body })
+    (gen_let_rec_call st env ty first)
+    bindings
+
+and gen_let_rec_call (st : State.t) (env : Env.t) ty (first : Recursion.member)
     =
   let fuel = random_int_in_range st ~min:0 ~max:Config.max_recursion_fuel in
   let fuel = Expr.Const { number = Number.Int fuel; unboxed = false } in
@@ -1527,6 +2005,343 @@ and gen_let_rec_call (st : State.t) (env : Env.t) ty (first : Local_function.t)
       Expr.Apply
         { func = Expr.Opaque (Expr.Apply { func; args = [fuel] }); args }
     else Expr.Apply { func; args = fuel :: args }
+
+and gen_deep_recursion (st : State.t) (env : Env.t) (nty : NumberTy.t) =
+  Gen.when_
+    (st.swarm.deep_recursion && st.deep_recursions_remaining > 0)
+    (fun () ->
+      st.deep_recursions_remaining <- st.deep_recursions_remaining - 1;
+      let ty = Ty.Number nty in
+      let name = State.fresh st in
+      let depth = State.fresh st in
+      let accumulator = State.fresh st in
+      let live = State.fresh st in
+      let live_nty = random_number_ty st in
+      let result = State.fresh st in
+      let read name = Expr.Read (Place.Variable name) in
+      let int n = Expr.Const { number = Number.Int n; unboxed = false } in
+      let params = [depth, NumberTy.boxed Int; accumulator, nty] in
+      let gen_simple variables nty =
+        gen_simple_number st variables nty
+          ~depth:Config.max_simple_expression_depth
+      in
+      let base = gen_simple params nty in
+      let live_value =
+        Expr.Bin_op
+          { ty = Ty.Number live_nty;
+            op = Add;
+            lhs =
+              Expr.Convert
+                { expr = read accumulator; from = nty; to_ = live_nty };
+            rhs = gen_simple params live_nty
+          }
+      in
+      let variables = (live, live_nty) :: params in
+      let argument = gen_simple variables nty in
+      let call =
+        Expr.Apply
+          { func = read name;
+            args =
+              [ Expr.Bin_op
+                  { ty = Recursion.fuel_ty;
+                    op = Sub;
+                    lhs = read depth;
+                    rhs = int 1
+                  };
+                argument ]
+          }
+      in
+      let combined =
+        let offset = gen_simple variables nty in
+        let factor = gen_simple ((result, nty) :: variables) nty in
+        Expr.Bin_op
+          { ty;
+            op = Add;
+            lhs = Expr.Bin_op { ty; op = Sub; lhs = read result; rhs = offset };
+            rhs =
+              Expr.Bin_op
+                { ty;
+                  op = Mul;
+                  lhs =
+                    Expr.Convert
+                      { expr = read live; from = live_nty; to_ = nty };
+                  rhs = factor
+                }
+          }
+      in
+      let body =
+        Expr.If
+          { condition =
+              Expr.Bin_op
+                { ty = Recursion.fuel_ty;
+                  op = Le;
+                  lhs = read depth;
+                  rhs = int 0
+                };
+            if_true = base;
+            if_false =
+              Expr.Let
+                { name = live;
+                  expr = live_value;
+                  body =
+                    Expr.Let { name = result; expr = call; body = combined }
+                }
+          }
+      in
+      let binding (name, nty) =
+        { Binding.name; ty = Ty.Number nty; is_mutable = false }
+      in
+      let lambda =
+        Expr.Lambda
+          { params = List.map binding params;
+            inline = gen_inline st;
+            body;
+            result_ty = ty
+          }
+      in
+      let initial_depth =
+        random_int_in_range st ~min:Config.deep_recursion_min_depth
+          ~max:Config.deep_recursion_max_depth
+      in
+      let initial_depth =
+        if Random.State.bool st.random_state
+        then Expr.Opaque (int initial_depth)
+        else int initial_depth
+      in
+      let initial = gen_value st env ty in
+      Expr.Let_rec
+        { functions = [name, lambda];
+          global = false;
+          body =
+            Expr.Apply { func = read name; args = [initial_depth; initial] }
+        })
+
+and gen_stack_alloc (st : State.t) (env : Env.t) (ty : Ty.t) =
+  (* A mutable field cannot hold a local value. *)
+  let gen_field ~is_mutable ty =
+    let locals = if is_mutable then [] else Env.locals_of_type env ty in
+    if
+      (not (List.is_empty locals))
+      && with_probability st ~probability:Config.local_field_probability
+    then
+      let (local : Binding.t) = random_element st locals in
+      Expr.Read (Place.Variable local.name)
+    else gen_value st env ty
+  in
+  let alloc =
+    match ty with
+    | Record record -> (
+      match Env.locals_of_type env ty with
+      | _ :: _ as locals
+        when st.swarm.record_updates && Random.State.bool st.random_state ->
+        let (local : Binding.t) = random_element st locals in
+        let field = random_element st record.fields in
+        Expr.Record_update
+          ( record,
+            Expr.Read (Place.Variable local.name),
+            field,
+            gen_field ~is_mutable:field.is_mutable field.ty )
+      | _ :: _ | [] ->
+        Expr.Record
+          ( record,
+            List.map
+              (fun (field : Ty.field) ->
+                gen_field ~is_mutable:field.is_mutable field.ty)
+              record.fields ))
+    | Variant variant ->
+      let constructor =
+        variant.constructors
+        |> List.filter (fun (constructor : Ty.constructor) ->
+            not (List.is_empty constructor.args))
+        |> random_element st
+      in
+      Expr.Construct
+        { sum = Sum.Variant variant;
+          constructor;
+          args = List.map (gen_field ~is_mutable:false) constructor.args
+        }
+    | Array (element_ty, size :: rest) ->
+      let element_ty =
+        if List.is_empty rest then element_ty else Ty.Array (element_ty, rest)
+      in
+      Expr.Array_literal
+        (List.init size (fun _ ->
+             match gen_var st env element_ty with
+             | Some generate when Random.State.bool st.random_state ->
+               generate ()
+             | Some _ | None ->
+               if List.is_empty rest
+               then gen_element_const st element_ty
+               else gen_value st env element_ty))
+    | Array (_, [])
+    | Number _ | Bool | String | Unboxed_tuple _ | Or_null _ | Arrow _ | Unit_u
+      ->
+      Misc.fatal_errorf "gen_stack_alloc: not a stack type"
+  in
+  Expr.Stack alloc
+
+and gen_local_returning_function (st : State.t) return_ty =
+  let name = State.reserve_function st in
+  let params, local_params =
+    gen_params st
+      ~count:
+        (random_int_in_range st ~min:Config.fun_min_param_count
+           ~max:Config.fun_max_param_count)
+  in
+  let env = callee_env ~params ~local_params ~raises:[] in
+  let inline = gen_inline st in
+  let result = gen_stack_alloc st env return_ty in
+  let function_ =
+    { Function.name;
+      params;
+      inline;
+      body = Statement.Seq [];
+      return_ty;
+      result;
+      raises = [];
+      local_params;
+      returns_local = true
+    }
+  in
+  st.top_level_functions <- function_ :: st.top_level_functions;
+  function_
+
+and gen_local_value (st : State.t) (env : Env.t) ty =
+  let can_call =
+    st.swarm.function_calls
+    && State.can_create_function st ~max:Config.max_function_count
+  in
+  let functions =
+    List.filter
+      (fun (function_ : Function.t) ->
+        function_.returns_local && Ty.equal function_.return_ty ty)
+      st.top_level_functions
+  in
+  Gen.run_exn
+    (Gen.weighted st.random_state
+       [ 4, Gen.create (fun () -> gen_stack_alloc st env ty);
+         ( 2,
+           Gen.when_
+             (can_call && not (List.is_empty functions))
+             (fun () -> gen_call st env (random_element st functions)) );
+         ( 1,
+           Gen.when_ can_call (fun () ->
+               gen_call st env (gen_local_returning_function st ty)) ) ])
+
+and gen_let_local (st : State.t) (env : Env.t) ty =
+  let types =
+    List.filter is_stack_type
+      (List.map (fun record -> Ty.Record record) st.record_types
+      @ List.map (fun variant -> Ty.Variant variant) st.variant_types)
+  in
+  Gen.when_
+    (st.swarm.stack_data
+    && st.stack_data_remaining > 0
+    && (st.swarm.arrays || not (List.is_empty types)))
+    (fun () ->
+      st.stack_data_remaining <- st.stack_data_remaining - 1;
+      let local_ty =
+        if
+          st.swarm.arrays
+          && (List.is_empty types
+             || with_probability st ~probability:Config.array_probability)
+        then Ty.Array (gen_scalar_type st, gen_array_dimensions st)
+        else random_element st types
+      in
+      let local =
+        { Binding.name = State.fresh st; ty = local_ty; is_mutable = false }
+      in
+      let expr = gen_local_value st env local_ty in
+      let env = Env.extend_locals env local in
+      let body =
+        match gen_local_use st env local ty with
+        | Some generate when Random.State.bool st.random_state -> generate ()
+        | Some _ | None -> gen_value st env ty
+      in
+      Expr.Let { name = local.name; expr; body })
+
+and gen_local_use (st : State.t) (env : Env.t) (local : Binding.t) ty =
+  let reads =
+    List.filter
+      (fun (from, _) -> can_convert st from ty)
+      (places st { env with bindings = []; locals = [local] } ~for_write:false)
+  in
+  let read =
+    Gen.when_
+      (not (List.is_empty reads))
+      (fun () ->
+        let from, make = random_element st reads in
+        convert_value st from ty (Expr.Read (make ())))
+  in
+  let can_call =
+    st.swarm.function_calls
+    && State.can_create_function st ~max:Config.max_function_count
+  in
+  let functions =
+    List.filter
+      (fun (function_ : Function.t) ->
+        can_convert st function_.return_ty ty
+        && (not function_.returns_local)
+        && List.for_all (Env.can_raise env) function_.raises
+        && List.exists
+             (fun (param : Binding.t) ->
+               Ty.equal param.ty local.ty
+               && List.exists (Name.equal param.name) function_.local_params)
+             function_.params)
+      st.top_level_functions
+  in
+  let existing_function =
+    Gen.when_
+      (can_call && not (List.is_empty functions))
+      (fun () ->
+        let function_ = random_element st functions in
+        convert_value st function_.return_ty ty (gen_call st env function_))
+  in
+  let new_function =
+    Gen.when_ can_call (fun () ->
+        let param = { local with name = State.fresh st } in
+        let params, local_params =
+          gen_params st
+            ~count:
+              (random_int_in_range st ~min:0
+                 ~max:(Config.fun_max_param_count - 1))
+        in
+        let raises = gen_raises st env in
+        gen_call st env
+          (gen_function st ~params:(param :: params)
+             ~local_params:(param.name :: local_params)
+             ~return_ty:ty ~raises))
+  in
+  let match_ =
+    match local.ty with
+    | Variant variant when st.swarm.matches && st.matches_remaining > 0 ->
+      Gen.create (fun () ->
+          st.matches_remaining <- st.matches_remaining - 1;
+          let sum = Sum.Variant variant in
+          (* The arguments of the constructors are local too. *)
+          let cases =
+            gen_match_cases st env sum ~merge:false
+              ~extend:(fun env (binding : Binding.t) ->
+                if crosses_locality binding.ty
+                then Env.extend env binding
+                else Env.extend_locals env binding)
+              ~branch:(fun env _ -> gen_value st env ty)
+          in
+          Expr.Match
+            { ty = local.ty;
+              scrutinee = Expr.Read (Place.Variable local.name);
+              cases;
+              exception_cases = []
+            })
+    | _ -> Gen.unavailable
+  in
+  Gen.weighted st.random_state
+    [2, read; 2, existing_function; 1, new_function; 2, match_]
+
+and gen_any_local_use (st : State.t) (env : Env.t) ty =
+  match env.locals with
+  | [] -> Gen.unavailable
+  | _ :: _ as locals -> gen_local_use st env (random_element st locals) ty
 
 (* An anonymous function allocated on the stack, then an expression that applies
    it, which is all it can do with a local value. *)
@@ -1626,7 +2441,12 @@ and gen_bool (st : State.t) env =
          1, gen_recursive_call st env Ty.Bool;
          1, gen_handle st env Ty.Bool;
          1, gen_try_expr st env Ty.Bool;
-         1, gen_match st env Ty.Bool ])
+         1, gen_match st env Ty.Bool;
+         1, gen_let_local st env Ty.Bool;
+         2, gen_any_local_use st env Ty.Bool;
+         ( 2,
+           gen_poly_compare st env
+             (random_element st Poly_op.[Equal; Less_than; Less_equal]) ) ])
 
 and gen_raise (st : State.t) (env : Env.t) : Expr.raise =
   let exn = random_element st env.catchable_exceptions in
@@ -1673,6 +2493,12 @@ and gen_value (st : State.t) env ty =
     let if_true = gen_value st env ty in
     let if_false = gen_value st env ty in
     Expr.If { condition; if_true; if_false })
+  else if
+    st.swarm.gc_calls
+    && with_probability st ~probability:Config.gc_call_probability
+  then
+    let call = gen_gc_call st in
+    Expr.Gc { call; body = gen_value_of_type st env ty }
   else gen_value_of_type st env ty
 
 and gen_value_of_type (st : State.t) env ty =
@@ -1686,6 +2512,7 @@ and gen_value_of_type (st : State.t) env ty =
           (Gen.weighted st.random_state
              [ 3, gen_existing st env ty;
                2, Gen.create (fun () -> gen_array st env element_ty dimensions);
+               1, gen_array_copy st env element_ty dimensions;
                1, gen_fun_call st env ty;
                1, gen_closure_call st env ty;
                1, gen_try_expr st env ty;
@@ -1730,6 +2557,16 @@ and gen_value_of_type (st : State.t) env ty =
                1, gen_closure_call st env ty;
                1, gen_try_expr st env ty;
                1, gen_match st env ty ])
+      | Ty.Unit_u ->
+        Gen.run_exn
+          (Gen.weighted st.random_state
+             [ 3, gen_existing st env ty;
+               3, Gen.return Expr.Unit_u_const;
+               1, gen_fun_call st env ty;
+               1, gen_closure_call st env ty;
+               1, gen_recursive_call st env ty;
+               1, gen_try_expr st env ty;
+               1, gen_match st env ty ])
       | Ty.Variant variant -> gen_sum_value st env (Sum.Variant variant)
       | Ty.Or_null payload -> gen_sum_value st env (Sum.Or_null payload)
       | Ty.Arrow _ ->
@@ -1766,79 +2603,328 @@ and gen_sum (st : State.t) env sum =
          1, gen_fun_call st env ty;
          1, gen_closure_call st env ty ])
 
-and gen_match_expr st env sum scrutinee ~branch =
-  let cases =
-    List.map
-      (fun (constructor : Ty.constructor) ->
-        let bindings =
-          List.map
-            (fun ty ->
-              { Binding.name = State.fresh st; ty; is_mutable = false })
-            constructor.args
-        in
-        let branch_env = List.fold_left Env.extend env bindings in
-        { Expr.constructor; bindings; body = branch branch_env constructor })
-      (Sum.constructors sum)
+(* Cases for the constructors of [sum], which together match all its values.
+   [extend] adds the variable of an argument of a constructor to the environment
+   of its branch, and [branch] generates the body of the case of some
+   constructors. With [merge], some constructors can share a case, which comes
+   last and ignores their arguments. *)
+and gen_match_cases (st : State.t) env sum ~merge ~extend ~branch =
+  let constructors = Sum.constructors sum in
+  let merged =
+    if
+      merge && st.swarm.patterns
+      && with_probability st ~probability:Config.merged_case_probability
+    then
+      match
+        List.filter (fun _ -> Random.State.bool st.random_state) constructors
+      with
+      | _ :: _ :: _ as merged -> merged
+      | [_] | [] -> []
+    else []
   in
-  Expr.Match { sum; scrutinee; cases }
+  let is_merged (constructor : Ty.constructor) =
+    List.exists
+      (fun (merged : Ty.constructor) ->
+        Int.equal merged.constructor_index constructor.constructor_index)
+      merged
+  in
+  let cases =
+    List.filter_map
+      (fun (constructor : Ty.constructor) ->
+        if is_merged constructor
+        then None
+        else
+          let bindings =
+            List.map
+              (fun ty ->
+                { Binding.name = State.fresh st; ty; is_mutable = false })
+              constructor.args
+          in
+          let pattern =
+            Expr.P_construct
+              ( sum,
+                constructor,
+                List.map
+                  (fun (binding : Binding.t) -> Expr.P_var binding.name)
+                  bindings )
+          in
+          let branch_env = List.fold_left extend env bindings in
+          Some
+            { Expr.pattern;
+              guard = None;
+              body = branch branch_env [constructor]
+            })
+      constructors
+  in
+  match merged with
+  | [] -> cases
+  | first :: rest ->
+    let pattern (constructor : Ty.constructor) =
+      Expr.P_construct
+        (sum, constructor, List.map (fun _ -> Expr.P_any) constructor.args)
+    in
+    let pattern =
+      if Random.State.bool st.random_state
+      then Expr.P_any
+      else
+        List.fold_left
+          (fun left constructor -> Expr.P_or (left, pattern constructor))
+          (pattern first) rest
+    in
+    cases @ [{ Expr.pattern; guard = None; body = branch env merged }]
+
+and gen_pattern (st : State.t) (ty : Ty.t) ~depth ~bind =
+  let leaf () =
+    if bind && Random.State.bool st.random_state
+    then
+      let binding = { Binding.name = State.fresh st; ty; is_mutable = false } in
+      Expr.P_var binding.name, [binding]
+    else Expr.P_any, []
+  in
+  let literal () =
+    match Gen.run_exn (gen_scalar_const st ty) with
+    | Expr.Opaque expr | expr -> Expr.P_literal expr
+  in
+  let literals () =
+    let pattern = literal () in
+    if with_probability st ~probability:Config.or_pattern_probability
+    then Expr.P_or (pattern, literal ()), []
+    else pattern, []
+  in
+  let gen_patterns types =
+    let patterns =
+      List.map (fun ty -> gen_pattern st ty ~depth:(depth - 1) ~bind) types
+    in
+    List.map fst patterns, List.concat_map snd patterns
+  in
+  let construct sum =
+    let gen_constructor () : Ty.constructor =
+      random_element st (Sum.constructors sum)
+    in
+    if with_probability st ~probability:Config.or_pattern_probability
+    then
+      (* The alternatives ignore the arguments, as or-patterns over unboxed
+         records are compiled wrongly
+         (https://github.com/oxcaml/oxcaml/issues/8118). *)
+      let gen_alternative () =
+        let constructor = gen_constructor () in
+        Expr.P_construct
+          (sum, constructor, List.map (fun _ -> Expr.P_any) constructor.args)
+      in
+      let left = gen_alternative () in
+      let right = gen_alternative () in
+      Expr.P_or (left, right), []
+    else
+      let constructor = gen_constructor () in
+      let args, bindings = gen_patterns constructor.args in
+      Expr.P_construct (sum, constructor, args), bindings
+  in
+  if
+    depth = 0
+    || with_probability st ~probability:Config.pattern_leaf_probability
+  then leaf ()
+  else
+    match ty with
+    | Number { base = Int | Nativeint | Int64 | Int32; unboxed = false }
+    | Bool | String ->
+      literals ()
+    | Unboxed_tuple components ->
+      let patterns, bindings = gen_patterns components in
+      Expr.P_tuple patterns, bindings
+    | Record record ->
+      let count =
+        random_int_in_range st ~min:1 ~max:Config.max_record_pattern_fields
+      in
+      let fields =
+        List.filter_map
+          (fun (field : Ty.field) ->
+            if
+              Random.State.int st.random_state (List.length record.fields)
+              < count
+            then Some field
+            else None)
+          record.fields
+      in
+      let fields =
+        if List.is_empty fields
+        then [random_element st record.fields]
+        else fields
+      in
+      let patterns, bindings =
+        gen_patterns (List.map (fun (field : Ty.field) -> field.ty) fields)
+      in
+      Expr.P_record (record, List.combine fields patterns), bindings
+    | Variant variant -> construct (Sum.Variant variant)
+    | Or_null payload -> construct (Sum.Or_null payload)
+    | Number _ | Array _ | Arrow _ | Unit_u -> leaf ()
+
+(* A condition without calls, so that it does not write to what is being
+   matched. *)
+and gen_guard (st : State.t) (env : Env.t) =
+  let variables =
+    List.filter_map
+      (fun (binding : Binding.t) ->
+        match binding.ty with
+        | Number nty -> Some (binding.name, nty)
+        | _ -> None)
+      env.bindings
+  in
+  match variables with
+  | [] -> Gen.run_exn (gen_scalar_const st Ty.Bool)
+  | _ :: _ ->
+    let nty = random_number_ty st in
+    let gen_operand () =
+      gen_simple_number st variables nty
+        ~depth:Config.max_simple_expression_depth
+    in
+    let lhs = gen_operand () in
+    let rhs = gen_operand () in
+    Expr.Bin_op
+      { ty = Ty.Number nty;
+        op = random_element st Bin_op.[Eq; Ne; Lt; Le; Gt; Ge];
+        lhs;
+        rhs
+      }
+
+(* Cases for some values of [ty], which come before the cases that match all the
+   values. *)
+and gen_specific_cases (st : State.t) env ty ~min ~gen_body =
+  if not st.swarm.patterns
+  then []
+  else
+    List.init (random_int_in_range st ~min ~max:Config.max_specific_case_count)
+      (fun _ ->
+        let pattern, bindings =
+          gen_pattern st ty ~depth:Config.max_pattern_depth ~bind:true
+        in
+        let env = List.fold_left Env.extend env bindings in
+        let guard =
+          if with_probability st ~probability:Config.guard_probability
+          then Some (gen_guard st env)
+          else None
+        in
+        { Expr.pattern; guard; body = gen_body env })
+
+and gen_general_match (st : State.t) env result_ty =
+  let ty = gen_type ~arrows:false st in
+  let scrutinee =
+    maybe_opaque st ~enabled:true
+      ~probability:Config.opaque_initializer_probability (gen_value st env ty)
+  in
+  let gen_body env = gen_value st env result_ty in
+  let cases = gen_specific_cases st env ty ~min:1 ~gen_body in
+  let default = { Expr.pattern = P_any; guard = None; body = gen_body env } in
+  Expr.Match { ty; scrutinee; cases = cases @ [default]; exception_cases = [] }
 
 and gen_match (st : State.t) env result_ty =
+  let can_match_sum =
+    st.swarm.or_null || not (List.is_empty st.variant_types)
+  in
   Gen.when_
     (st.swarm.matches && st.matches_remaining > 0
-    && (st.swarm.or_null || not (List.is_empty st.variant_types)))
+    && (can_match_sum || st.swarm.patterns))
     (fun () ->
       (* A global budget bounds the extra branching added to expression
          generation. *)
       st.matches_remaining <- st.matches_remaining - 1;
-      let sum = gen_sum_type st in
-      let nested =
-        st.matches_remaining > 0
-        && with_probability st ~probability:Config.match_in_match_probability
+      if
+        st.swarm.patterns
+        && ((not can_match_sum)
+           || with_probability st ~probability:Config.general_match_probability
+           )
+      then gen_general_match st env result_ty
+      else gen_sum_match st env result_ty)
+
+and gen_sum_match (st : State.t) env result_ty =
+  let sum = gen_sum_type st in
+  let scrutinee_env, exception_cases =
+    if
+      st.swarm.patterns && can_gen_try st
+      && with_probability st ~probability:Config.exception_case_probability
+    then (
+      st.tries_remaining <- st.tries_remaining - 1;
+      let gen_body env =
+        Gen.run_exn
+          (Gen.weighted st.random_state
+             [ 4, Gen.create (fun () -> gen_value st env result_ty);
+               1, gen_raise_expr st env result_ty ])
       in
-      let scrutinee, reachable_constructors =
-        if nested
-        then (
-          st.matches_remaining <- st.matches_remaining - 1;
-          let input_sum = gen_sum_type st in
-          let constructors = Sum.constructors sum in
-          let count = List.length constructors in
-          let offset = Random.State.int st.random_state count in
-          let output_constructor (input_constructor : Ty.constructor) =
-            List.nth constructors
-              ((input_constructor.constructor_index + offset) mod count)
-          in
-          let reachable_constructors =
-            List.map output_constructor (Sum.constructors input_sum)
-          in
-          let input =
-            Expr.Opaque
-              (maybe_assert st ~f:(fun () -> gen_sum st env input_sum))
-          in
-          (* Hide the input tag, but preserve the produced tags so that the
-             outer match can be specialized at the producer's branch exits. *)
-          let scrutinee =
-            gen_match_expr st env input_sum input
-              ~branch:(fun env constructor ->
-                gen_constructor st env sum (output_constructor constructor))
-          in
-          scrutinee, reachable_constructors)
-        else
-          ( Expr.Opaque (maybe_assert st ~f:(fun () -> gen_sum st env sum)),
-            Sum.constructors sum )
+      gen_handlers st env ~gen_body ~can_reraise:(is_value result_ty))
+    else env, []
+  in
+  let nested =
+    st.matches_remaining > 0
+    && with_probability st ~probability:Config.match_in_match_probability
+  in
+  let scrutinee, reachable_constructors =
+    if nested
+    then (
+      st.matches_remaining <- st.matches_remaining - 1;
+      let input_sum = gen_sum_type st in
+      let constructors = Sum.constructors sum in
+      let count = List.length constructors in
+      let offset = Random.State.int st.random_state count in
+      let output_constructor (input_constructor : Ty.constructor) =
+        List.nth constructors
+          ((input_constructor.constructor_index + offset) mod count)
       in
-      gen_match_expr st env sum scrutinee
-        ~branch:(fun env (constructor : Ty.constructor) ->
-          let reachable =
-            List.exists
-              (fun (reachable : Ty.constructor) ->
-                Int.equal reachable.constructor_index
-                  constructor.constructor_index)
-              reachable_constructors
-          in
-          match st.swarm.assertions, reachable with
-          | (Unreachable_only | May_raise), false -> Expr.Assert_false
-          | Disabled, _ | (Unreachable_only | May_raise), true ->
-            gen_value st env result_ty))
+      let reachable_constructors =
+        List.map output_constructor (Sum.constructors input_sum)
+      in
+      let input =
+        Expr.Opaque
+          (maybe_assert st ~f:(fun () -> gen_sum st scrutinee_env input_sum))
+      in
+      (* Hide the input tag, but preserve the produced tags so that the outer
+         match can be specialized at the producer's branch exits. *)
+      let cases =
+        gen_match_cases st scrutinee_env input_sum ~merge:false
+          ~extend:Env.extend ~branch:(fun env constructors ->
+            gen_constructor st env sum
+              (output_constructor (List.hd constructors)))
+      in
+      let scrutinee =
+        Expr.Match
+          { ty = Sum.ty input_sum;
+            scrutinee = input;
+            cases;
+            exception_cases = []
+          }
+      in
+      scrutinee, reachable_constructors)
+    else
+      ( Expr.Opaque (maybe_assert st ~f:(fun () -> gen_sum st scrutinee_env sum)),
+        Sum.constructors sum )
+  in
+  let specific_cases =
+    gen_specific_cases st env (Sum.ty sum) ~min:0 ~gen_body:(fun env ->
+        gen_value st env result_ty)
+  in
+  let cases =
+    gen_match_cases st env sum ~merge:true ~extend:Env.extend
+      ~branch:(fun env constructors ->
+        (* A case is reachable if one of its constructors is. *)
+        let reachable =
+          List.exists
+            (fun (constructor : Ty.constructor) ->
+              List.exists
+                (fun (reachable : Ty.constructor) ->
+                  Int.equal reachable.constructor_index
+                    constructor.constructor_index)
+                reachable_constructors)
+            constructors
+        in
+        match st.swarm.assertions, reachable with
+        | (Unreachable_only | May_raise), false -> Expr.Assert_false
+        | Disabled, _ | (Unreachable_only | May_raise), true ->
+          gen_value st env result_ty)
+  in
+  Expr.Match
+    { ty = Sum.ty sum;
+      scrutinee;
+      cases = specific_cases @ cases;
+      exception_cases
+    }
 
 and gen_decl (st : State.t) env =
   let binding =
@@ -1898,17 +2984,37 @@ and gen_fun_body (st : State.t) (env : Env.t) depth =
             (* We iterate 1-3 times, more iterations have diminishing returns of
                bugs found vs CPU time. *)
             let times = 1 + Random.State.int st.random_state 3 in
+            let for_loop =
+              st.swarm.for_loops
+              && with_probability st ~probability:Config.for_loop_probability
+            in
             (* Apply [i -> scale * i + offset] to [times; ...; 1], giving a
                stride of [-scale]. *)
             let scale =
-              random_int_in_range st ~min:1 ~max:Config.max_loop_stride
+              if for_loop
+              then 1
+              else random_int_in_range st ~min:1 ~max:Config.max_loop_stride
             in
             let scale =
               if Random.State.bool st.random_state then scale else -scale
             in
             let offset =
-              random_int_in_range st ~min:(-Config.max_loop_offset)
-                ~max:Config.max_loop_offset
+              (* The variable of a [for] loop can reach [max_int] and [min_int],
+                 as the loop does not increment it past its bound. *)
+              if
+                for_loop
+                && with_probability st
+                     ~probability:Config.extreme_loop_bound_probability
+              then
+                let first, last =
+                  if Random.State.bool st.random_state
+                  then min_int, min_int + times - 1
+                  else max_int - times + 1, max_int
+                in
+                if scale > 0 then first - scale else last - scale
+              else
+                random_int_in_range st ~min:(-Config.max_loop_offset)
+                  ~max:Config.max_loop_offset
             in
             let initial_value = (scale * times) + offset in
             let bound_value = scale + offset in
@@ -1925,6 +3031,11 @@ and gen_fun_body (st : State.t) (env : Env.t) depth =
                   upper_bound = max initial_value bound_value
                 }
             in
+            let kind : Statement.loop_kind =
+              if for_loop
+              then For (if scale > 0 then Asttypes.Downto else Asttypes.Upto)
+              else While { stride = -scale }
+            in
             let _, inner = gen_fun_body st loop_env (depth + 1) in
             continue env
               (Statement.Bounded_loop
@@ -1933,7 +3044,7 @@ and gen_fun_body (st : State.t) (env : Env.t) depth =
                    bound =
                      Expr.Const
                        { number = Number.Int bound_value; unboxed = false };
-                   stride = -scale;
+                   kind;
                    body = inner
                  }))
       in
@@ -1957,6 +3068,61 @@ and gen_fun_body (st : State.t) (env : Env.t) depth =
       let gen_empty =
         Gen.when_ (List.is_empty targets) (fun () -> env, Statement.Seq [])
       in
+      let gen_gc =
+        Gen.when_ st.swarm.gc_calls (fun () ->
+            continue env (Statement.Gc (gen_gc_call st)))
+      in
+      (* Copies a part of an array to an array, which can be the same one, or
+         fills it with a value. *)
+      let gen_array_blit =
+        let arrays =
+          List.filter_map
+            (fun (ty, make) ->
+              match ty with
+              | Ty.Array (element_ty, length :: rest) ->
+                Some (ty, element_ty, length, rest, make)
+              | _ -> None)
+            (places st env ~for_write:false)
+        in
+        Gen.when_
+          (st.swarm.array_operations && st.swarm.array_writes
+          && not (List.is_empty arrays))
+          (fun () ->
+            let ty, element_ty, length, rest, make = random_element st arrays in
+            let dst = make () in
+            let count = random_int_in_range st ~min:0 ~max:length in
+            let dst_pos = random_int_in_range st ~min:0 ~max:(length - count) in
+            (* The functions of [Array] only take arrays of values. *)
+            let is_value_array =
+              is_value element_ty || not (List.is_empty rest)
+            in
+            if is_value_array && Random.State.int st.random_state 3 = 0
+            then
+              let value =
+                gen_value st env
+                  (if List.is_empty rest
+                   then element_ty
+                   else Ty.Array (element_ty, rest))
+              in
+              continue env
+                (Statement.Array_fill
+                   { array = dst; pos = dst_pos; length = count; value })
+            else
+              let src = gen_value st env ty in
+              let src_pos =
+                random_int_in_range st ~min:0 ~max:(length - count)
+              in
+              continue env
+                (Statement.Array_blit
+                   { src;
+                     src_pos;
+                     dst;
+                     dst_pos;
+                     length = count;
+                     stdlib =
+                       is_value_array && Random.State.bool st.random_state
+                   }))
+      in
       let allowed =
         if depth >= Config.max_block_depth
         then [4, gen_assign; 4, gen_empty; 1, gen_raise_stmt]
@@ -1966,7 +3132,9 @@ and gen_fun_body (st : State.t) (env : Env.t) depth =
             1, gen_bounded_loop;
             1, gen_local_decl;
             1, gen_try_stmt;
-            1, gen_raise_stmt ]
+            1, gen_raise_stmt;
+            1, gen_gc;
+            1, gen_array_blit ]
       in
       match Gen.weighted st.random_state allowed with
       | Some generate -> generate ()

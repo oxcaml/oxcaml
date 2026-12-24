@@ -109,10 +109,8 @@ let dacc_inside_function context ~outer_dacc ~params ~my_closure ~my_alloc_mode
       ~my_closure
       ~my_alloc_region:(Alloc_mode.For_applications.alloc_region my_alloc_mode)
       ~loopify_state
+      ~is_cold:(Code_metadata.cold code_metadata)
     |> DE.increment_continuation_scope
-  in
-  let denv =
-    if Code_metadata.cold code_metadata then DE.mark_as_cold denv else denv
   in
   let dacc = DA.with_denv dacc denv in
   let code_ids_to_remember = DA.code_ids_to_remember outer_dacc in
@@ -162,9 +160,7 @@ let extract_accumulators_from_function outer_dacc ~dacc_after_body
     UA.shareable_constants uacc_after_upwards_traversal
   in
   let slot_offsets = DA.slot_offsets dacc_after_body in
-  let code_age_relation =
-    TE.code_age_relation (DA.typing_env dacc_after_body)
-  in
+  let typing_acc = TE.typing_acc (DA.typing_env dacc_after_body) in
   let outer_dacc =
     DA.fast_forward_lifted_constant_accumulator ~also_add_to_env:() outer_dacc
       lifted_consts_after_this_function
@@ -174,7 +170,7 @@ let extract_accumulators_from_function outer_dacc ~dacc_after_body
     |> DA.with_used_value_slots ~used_value_slots
     |> DA.with_shareable_constants ~shareable_constants
     |> DA.with_slot_offsets ~slot_offsets
-    |> DA.with_code_age_relation ~code_age_relation
+    |> DA.with_typing_acc ~typing_acc
   in
   outer_dacc, lifted_consts_this_function
 
@@ -326,8 +322,8 @@ let compute_result_types ~is_a_functor ~is_opaque ~return_cont_uses
     in
     let typing_env = DE.typing_env join.handler_env in
     let typing_env =
-      TE.with_code_age_relation typing_env
-        (TE.code_age_relation (DA.typing_env dacc_after_body))
+      TE.with_typing_acc typing_env
+        (TE.typing_acc (DA.typing_env dacc_after_body))
     in
     let results_and_types =
       List.map
@@ -492,6 +488,13 @@ let simplify_function0 context ~outer_dacc ~original_dbg ~dbg function_slot_opt
   in
   let code_const, new_code =
     let cold = Code.cold code || body_is_cold in
+    let fdo_entry_annotation =
+      let entry_annotation = Code.fdo_entry_annotation code in
+      Fdo_annotation.With_body_hash.with_annotation entry_annotation
+        (DE.rewrite_fdo_annotation
+           (DA.denv dacc_at_function_entry)
+           (Fdo_annotation.With_body_hash.annotation entry_annotation))
+    in
     Rebuilt_static_const.create_code
       (DA.are_rebuilding_terms dacc_after_body)
       code_id ~params_and_body ~free_names_of_params_and_body:free_names_of_code
@@ -505,8 +508,7 @@ let simplify_function0 context ~outer_dacc ~original_dbg ~dbg function_slot_opt
       ~regalloc_attribute:(Code.regalloc_attribute code)
       ~regalloc_param_attribute:(Code.regalloc_param_attribute code)
       ~cold ~is_a_functor ~is_opaque ~recursive ~cost_metrics
-      ~inlining_arguments ~dbg
-      ~fdo_entry_annotation:(Code.fdo_entry_annotation code)
+      ~inlining_arguments ~dbg ~fdo_entry_annotation
       ~is_tupled:(Code.is_tupled code) ~is_my_closure_used ~inlining_decision
       ~absolute_history ~relative_history ~loopify
   in
@@ -573,7 +575,7 @@ let simplify_function context ~outer_dacc function_slot code_id
            || C.stub_can_be_simplified (DA.denv outer_dacc) ->
       let original_dbg = Code.dbg code in
       let dbg = DE.add_inlined_debuginfo (DA.denv outer_dacc) original_dbg in
-      let rec run ~outer_dacc ~code count =
+      let rec run context ~outer_dacc ~code count =
         let { code_id; code = new_code; outer_dacc; should_resimplify } =
           simplify_function0 context ~outer_dacc ~original_dbg ~dbg
             (Some function_slot) code_id code
@@ -596,12 +598,15 @@ let simplify_function context ~outer_dacc function_slot code_id
               Flambda_colours.each_file Flambda_colours.pop Code_id.print
               code_id Code.print new_code;
           if should_resimplify && count < max_function_simplify_run
-          then run ~outer_dacc ~code:new_code (count + 1)
+          then
+            run
+              (C.for_resimplification context)
+              ~outer_dacc ~code:new_code (count + 1)
           else
             let outer_dacc = introduce_code outer_dacc code_id new_code_const in
             code_id, outer_dacc
       in
-      run ~outer_dacc ~code 0
+      run context ~outer_dacc ~code 0
     | Code_present _ | Metadata_only _ ->
       (* No new code ID is created in this case: there is no function body to be
          simplified and all other code metadata will remain the same. *)

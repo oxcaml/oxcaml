@@ -52,13 +52,13 @@ val f : int ref -> (int -> int) Atomic.t -> int = <fun>
 
 (* [set] specializes on the mode of the actual first argument, excluding leading
    elided arguments. We expect to see [setfield_ptr(maybe-stack)] (because we
-   specialize on the [local_ 'a ref]) and not  [setfield_ptr] (which we would
+   specialize on the ['a ref @ local]) and not  [setfield_ptr] (which we would
    see if we incorrectly specialized based on the mode of [w]). *)
 external set : (w [@elide_void]) -> 'a ref @ local -> 'a -> unit
   = "%setfield0"
 
 (* As above; [%arrayblit] specializes based on the destination return mode.
-   Here, this is the third non-elided argument ([local_ 'a array]) and not the
+   Here, this is the third non-elided argument (['a array @ local]) and not the
    third argument (a global elided [w]). *)
 external blit :
   ('a : value non_float).

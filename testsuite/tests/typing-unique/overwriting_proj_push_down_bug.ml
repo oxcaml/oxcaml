@@ -279,93 +279,75 @@ let swap_inner (t : tree) =
              (if *match*/6
                (let (*match*/7 =a? (field_imm 2 t/0))
                  (if *match*/7
-                   (makeblock 0 (value<
-                                  (consts (0))
-                                   (non_consts ([0:
-                                                 value<
-                                                  (consts (0))
-                                                   (non_consts ([0: *,
-                                                                 value<int>,
-                                                                 *]))>,
-                                                 value<int>,
-                                                 value<
-                                                  (consts (0))
-                                                   (non_consts ([0: *,
-                                                                 value<int>,
-                                                                 *]))>]))>,
-                     value<int>,value<
-                                 (consts (0))
-                                  (non_consts ([0:
-                                                value<
-                                                 (consts (0))
-                                                  (non_consts ([0: *,
-                                                                value<int>,
-                                                                *]))>,
-                                                value<int>,
-                                                value<
-                                                 (consts (0))
-                                                  (non_consts ([0: *,
-                                                                value<int>,
-                                                                *]))>]))>)
-                     (makeblock 0 (value<
-                                    (consts (0))
-                                     (non_consts ([0:
-                                                   value<
-                                                    (consts (0))
-                                                     (non_consts ([0: *,
-                                                                   value<int>,
-                                                                   *]))>,
-                                                   value<int>,
-                                                   value<
-                                                    (consts (0))
-                                                     (non_consts ([0: *,
-                                                                   value<int>,
-                                                                   *]))>]))>,
-                       value<int>,value<
-                                   (consts (0))
-                                    (non_consts ([0:
-                                                  value<
-                                                   (consts (0))
-                                                    (non_consts ([0: *,
-                                                                  value<int>,
-                                                                  *]))>,
-                                                  value<int>,
-                                                  value<
-                                                   (consts (0))
-                                                    (non_consts ([0: *,
-                                                                  value<int>,
-                                                                  *]))>]))>)
+                   (makeblock 0
+                     (value<
+                       (consts (0))
+                        (non_consts ([0:
+                                      value<
+                                       (consts (0))
+                                        (non_consts ([0: *, value<int>, *]))>,
+                                      value<int>,
+                                      value<
+                                       (consts (0))
+                                        (non_consts ([0: *, value<int>, *]))>]))>,
+                      value<int>,
+                      value<
+                       (consts (0))
+                        (non_consts ([0:
+                                      value<
+                                       (consts (0))
+                                        (non_consts ([0: *, value<int>, *]))>,
+                                      value<int>,
+                                      value<
+                                       (consts (0))
+                                        (non_consts ([0: *, value<int>, *]))>]))>)
+                     (makeblock 0
+                       (value<
+                         (consts (0))
+                          (non_consts ([0:
+                                        value<
+                                         (consts (0))
+                                          (non_consts ([0: *, value<int>, *]))>,
+                                        value<int>,
+                                        value<
+                                         (consts (0))
+                                          (non_consts ([0: *, value<int>, *]))>]))>,
+                        value<int>,
+                        value<
+                         (consts (0))
+                          (non_consts ([0:
+                                        value<
+                                         (consts (0))
+                                          (non_consts ([0: *, value<int>, *]))>,
+                                        value<int>,
+                                        value<
+                                         (consts (0))
+                                          (non_consts ([0: *, value<int>, *]))>]))>)
                        (field_imm 0 *match*/6) (field_int 1 *match*/6)
                        (field_imm 0 *match*/7))
                      (field_int 1 t/0)
-                     (makeblock 0 (value<
-                                    (consts (0))
-                                     (non_consts ([0:
-                                                   value<
-                                                    (consts (0))
-                                                     (non_consts ([0: *,
-                                                                   value<int>,
-                                                                   *]))>,
-                                                   value<int>,
-                                                   value<
-                                                    (consts (0))
-                                                     (non_consts ([0: *,
-                                                                   value<int>,
-                                                                   *]))>]))>,
-                       value<int>,value<
-                                   (consts (0))
-                                    (non_consts ([0:
-                                                  value<
-                                                   (consts (0))
-                                                    (non_consts ([0: *,
-                                                                  value<int>,
-                                                                  *]))>,
-                                                  value<int>,
-                                                  value<
-                                                   (consts (0))
-                                                    (non_consts ([0: *,
-                                                                  value<int>,
-                                                                  *]))>]))>)
+                     (makeblock 0
+                       (value<
+                         (consts (0))
+                          (non_consts ([0:
+                                        value<
+                                         (consts (0))
+                                          (non_consts ([0: *, value<int>, *]))>,
+                                        value<int>,
+                                        value<
+                                         (consts (0))
+                                          (non_consts ([0: *, value<int>, *]))>]))>,
+                        value<int>,
+                        value<
+                         (consts (0))
+                          (non_consts ([0:
+                                        value<
+                                         (consts (0))
+                                          (non_consts ([0: *, value<int>, *]))>,
+                                        value<int>,
+                                        value<
+                                         (consts (0))
+                                          (non_consts ([0: *, value<int>, *]))>]))>)
                        (field_imm 2 *match*/6) (field_int 1 *match*/7)
                        (field_imm 2 *match*/7)))
                    (exit 36)))

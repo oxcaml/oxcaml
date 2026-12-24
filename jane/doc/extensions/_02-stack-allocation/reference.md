@@ -666,10 +666,10 @@ list of local strings, and none of these strings can be safely
 returned from a function like `f`.
 
 This can be overridden for record types, by annotating some fields with
-`global_`:
+`@@ global`:
 
 ```ocaml
-type ('a, 'b) t = { global_ foo : 'a; bar: 'b }
+type ('a, 'b) t = { foo : 'a @@ global; bar: 'b }
 
 let f () =
   let packed = stack_ {foo=x; bar=y} in
@@ -686,7 +686,7 @@ itself local.
 In particular, by defining:
 
 ```ocaml
-type 'a t = { global_ global : 'a } [@@unboxed]
+type 'a t = { global : 'a @@ global } [@@unboxed]
 ```
 
 then a local value of type `string t list` is a local list of global
@@ -697,7 +697,7 @@ this as the type `Modes.Global.t`.
 The same overriding can be used on constructor arguments. To imitate the example
 for record fields:
 ```ocaml
-type ('a, 'b) t = Foo of global_ 'a * 'b
+type ('a, 'b) t = Foo of 'a @@ global * 'b
 
 let f () =
   let packed = stack_ (Foo (x, y)) in

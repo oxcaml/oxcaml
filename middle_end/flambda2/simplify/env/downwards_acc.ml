@@ -139,12 +139,10 @@ let num_continuation_uses t cont =
 
 let continuation_uses_env t = t.continuation_uses_env
 
-let code_age_relation t = TE.code_age_relation (DE.typing_env (denv t))
+let typing_acc t = TE.typing_acc (DE.typing_env (denv t))
 
-let with_code_age_relation t ~code_age_relation =
-  let typing_env =
-    TE.with_code_age_relation (DE.typing_env (denv t)) code_age_relation
-  in
+let with_typing_acc t ~typing_acc =
+  let typing_env = TE.with_typing_acc (DE.typing_env (denv t)) typing_acc in
   with_denv t (DE.with_typing_env (denv t) typing_env)
 
 let typing_env t = DE.typing_env (denv t)

@@ -89,8 +89,8 @@ let string_of_machtype_component (comp : machtype_component) =
             ^  ^
            /    \
          Val   Out_of_heap_data_pointer
-         ^ ^
-        /   \
+         ^ ^    ^
+        /   \  /
       Int   Static_block
     v}
     (all of the [machtype_component]s not in the diagram are unordered relative
@@ -101,8 +101,10 @@ let string_of_machtype_component (comp : machtype_component) =
     result is treated as a derived pointer into the heap (i.e. [Addr]). (Such a
     result may not be live across any call site or a fatal compiler error will
     result.) [Out_of_heap_data_pointer] is below [Addr] so it can be used for
-    pointer arithmetic and loads/stores. The order is used only in selection,
-    Valx2 is generated after selection. *)
+    pointer arithmetic and loads/stores. [Static_block] is below
+    [Out_of_heap_data_pointer] since static blocks are not in the heap either,
+    so offsets from them can be computed with [Cadd_pointer]. The order is used
+    only in selection, Valx2 is generated after selection. *)
 
 exception Incomparable_components
 
@@ -122,8 +124,11 @@ let lub_component_result comp1 comp2 =
   | Addr, Val -> Addr
   | Out_of_heap_data_pointer, Out_of_heap_data_pointer ->
     Out_of_heap_data_pointer
-  | Out_of_heap_data_pointer, (Int | Addr | Val | Static_block)
-  | (Int | Addr | Val | Static_block), Out_of_heap_data_pointer ->
+  | Out_of_heap_data_pointer, Static_block
+  | Static_block, Out_of_heap_data_pointer ->
+    Out_of_heap_data_pointer
+  | Out_of_heap_data_pointer, (Int | Addr | Val)
+  | (Int | Addr | Val), Out_of_heap_data_pointer ->
     Addr
   | Code_pointer, Code_pointer -> Code_pointer
   | Float, Float -> Float
@@ -183,6 +188,7 @@ let ge_component_result comp1 comp2 =
   | Addr, Val -> true
   | Addr, Out_of_heap_data_pointer -> true
   | Out_of_heap_data_pointer, Out_of_heap_data_pointer -> true
+  | Out_of_heap_data_pointer, Static_block -> true
   | Code_pointer, Code_pointer -> true
   | Float, Float -> true
   | Float32, Float32 -> true
@@ -192,9 +198,11 @@ let ge_component_result comp1 comp2 =
   | Mask, Mask -> true
   | Code_pointer, Out_of_heap_data_pointer
   | Out_of_heap_data_pointer, Code_pointer
-  | ( (Code_pointer | Out_of_heap_data_pointer),
+  | ( Code_pointer,
       ( Int | Val | Addr | Static_block | Float | Float32 | Vec128 | Vec256
       | Vec512 | Mask ) )
+  | ( Out_of_heap_data_pointer,
+      (Int | Val | Addr | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask) )
   | ( ( Int | Val | Addr | Static_block | Float | Float32 | Vec128 | Vec256
       | Vec512 | Mask ),
       (Code_pointer | Out_of_heap_data_pointer) ) ->

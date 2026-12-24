@@ -1,6 +1,7 @@
 let code `fn[tests8.ml:20,62--77]_2` deleted in
 let code `fn[tests8.ml:20,49--61]_3` deleted in
-let code map_foo_0 deleted and code `fn[tests8.ml:20,12--80]_1` deleted in
+let code `fn[tests8.ml:20,12--80]_1` deleted in
+let code map_foo_0 deleted in
 let code loopify(never) size(1) newer_version_of(`fn[tests8.ml:20,62--77]_2`)
       `fn[tests8.ml:20,62--77]_2_1` (param : imm tagged)
         my_closure &my_alloc_region my_depth

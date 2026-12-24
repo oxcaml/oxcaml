@@ -13,29 +13,6 @@ let hash x =
 
 let printf = Printf.printf
 
-let () = printf "All Float Mixed Records\n"
-
-let () =
-  let open struct
-    type t =
-      { x : float;
-        y : float#;
-      } [@@flatten_floats]
-  end in
-  hash { x = 4.0; y = #5.1 }
-  |> printf "\t{ x : float; y : float# } = %s\n"
-
-
-let () =
-  let open struct
-    type t =
-      { x : float#;
-        y : float;
-      } [@@flatten_floats]
-  end in
-  hash { x = #4.0; y = 5.1 }
-  |> printf "\t{ x : float#; y : float } = %s\n"
-
 let () = printf "General Mixed Records\n"
 
 

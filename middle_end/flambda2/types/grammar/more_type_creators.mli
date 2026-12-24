@@ -225,3 +225,8 @@ val unknown_types_from_arity :
   machine_width:Target_system.Machine_width.t ->
   _ Flambda_arity.t ->
   Type_grammar.t list
+
+val from_closure_conversion_approx :
+  machine_width:Target_system.Machine_width.t ->
+  'a Value_approximation.t ->
+  Type_grammar.t

@@ -898,8 +898,8 @@ let split_and_inline env res var binding =
   let env, res, split_binding = split_in_env env res var binding in
   will_inline_complex env res split_binding
 
-let pop_if_in_top_effect_stage ?consider_inlining_effectful_expressions env var
-    =
+let pop_if_in_top_effect_stage
+    ?(consider_inlining_effectful_expressions = false) env var =
   match env.effect_stages with
   | [] -> None
   | Effect var_from_stage :: prev_stages ->
@@ -911,11 +911,6 @@ let pop_if_in_top_effect_stage ?consider_inlining_effectful_expressions env var
        [var_from_stage], in the case where these variables are different.
        However if these two variables are in fact the same, we can consider
        inlining the defining expression. *)
-    let consider_inlining_effectful_expressions =
-      match consider_inlining_effectful_expressions with
-      | Some consider -> consider
-      | None -> Flambda_features.Expert.inline_effects_in_cmm ()
-    in
     if
       Variable.equal var var_from_stage
       && consider_inlining_effectful_expressions

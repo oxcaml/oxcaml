@@ -213,7 +213,7 @@ let mixed_project (t: int64_u t) = t.f
 (let
   (mixed_project =
      (function {nlocal = 0} t : int
-       (atomic_load_mixed_field 1  (bits64,value<int>) t)))
+       (atomic_load_mixed_field 1 (int64,value<int>) t)))
   (apply (field_imm 1 (global Toploop!)) "mixed_project" mixed_project))
 val mixed_project : int64_u t -> int = <fun>
 |}];;
@@ -230,7 +230,7 @@ let mixed_set (t: int64_u t) = t.f <- 42
 (let
   (mixed_set =
      (function {nlocal = 0} t : int
-       (atomic_set_mixed_field 1  (bits64,value<int>) t 42)))
+       (atomic_set_mixed_field 1 (int64,value<int>) t 42)))
   (apply (field_imm 1 (global Toploop!)) "mixed_set" mixed_set))
 val mixed_set : int64_u t -> unit = <fun>
 |}];;
@@ -320,7 +320,7 @@ let mixed_project (t: int64_u t) = match t with A r -> r.f
 (let
   (mixed_project =
      (function {nlocal = 0} t : int
-       (atomic_load_mixed_field 1  (bits64,value<int>) t)))
+       (atomic_load_mixed_field 1 (int64,value<int>) t)))
   (apply (field_imm 1 (global Toploop!)) "mixed_project" mixed_project))
 val mixed_project : int64_u t -> int = <fun>
 |}];;
@@ -337,7 +337,7 @@ let mixed_set (t: int64_u t) = match t with A r -> r.f <- 42
 (let
   (mixed_set =
      (function {nlocal = 0} t : int
-       (atomic_set_mixed_field 1  (bits64,value<int>) t 42)))
+       (atomic_set_mixed_field 1 (int64,value<int>) t 42)))
   (apply (field_imm 1 (global Toploop!)) "mixed_set" mixed_set))
 val mixed_set : int64_u t -> unit = <fun>
 |}];;
@@ -833,9 +833,9 @@ module Mixed_blocks :
 (let
   (project =
      (function {nlocal = 0} t : int
-       (atomic_load_mixed_field 1  (product  (value_or_null<int>,value_or_null<
-                                                                  int>,
-         value_or_null<int>),value<int>) t)))
+       (atomic_load_mixed_field 1 (#(value_or_null<int>,value_or_null<int>,
+                                    value_or_null<int>),value<int>)
+         t)))
   (apply (field_imm 1 (global Toploop!)) "project" project))
 val project : Mixed_blocks.t -> int = <fun>
 |}]
@@ -845,9 +845,9 @@ let set (t: Mixed_blocks.t) = t.field <- 42
 (let
   (set =
      (function {nlocal = 0} t : int
-       (atomic_set_mixed_field 1  (product  (value_or_null<int>,value_or_null<
-                                                                 int>,
-         value_or_null<int>),value<int>) t 42)))
+       (atomic_set_mixed_field 1 (#(value_or_null<int>,value_or_null<int>,
+                                   value_or_null<int>),value<int>)
+         t 42)))
   (apply (field_imm 1 (global Toploop!)) "set" set))
 val set : Mixed_blocks.t -> unit = <fun>
 |}]
@@ -877,8 +877,10 @@ module Mixed_blocks_2 :
 (let
   (project =
      (function {nlocal = 0} t : int
-       (atomic_load_mixed_field 0  (value<int>,product  (value_or_null<int>,
-         value_or_null<int>,value_or_null<int>)) t)))
+       (atomic_load_mixed_field 0 (value<int>,
+                                   #(value_or_null<int>,value_or_null<int>,
+                                    value_or_null<int>))
+         t)))
   (apply (field_imm 1 (global Toploop!)) "project" project))
 val project : Mixed_blocks_2.t -> int = <fun>
 |}]
@@ -888,8 +890,10 @@ let set (t: Mixed_blocks_2.t) = t.field <- 42
 (let
   (set =
      (function {nlocal = 0} t : int
-       (atomic_set_mixed_field 0  (value<int>,product  (value_or_null<int>,
-         value_or_null<int>,value_or_null<int>)) t 42)))
+       (atomic_set_mixed_field 0 (value<int>,
+                                  #(value_or_null<int>,value_or_null<int>,
+                                   value_or_null<int>))
+         t 42)))
   (apply (field_imm 1 (global Toploop!)) "set" set))
 val set : Mixed_blocks_2.t -> unit = <fun>
 |}]
@@ -928,8 +932,7 @@ let project (t : Mixed_blocks_rec.t) = t.field
 (let
   (project =
      (function {nlocal = 0} t : int
-       (atomic_load_mixed_field 1  (product  (untagged_immediate,float64),
-         value<int>) t)))
+       (atomic_load_mixed_field 1 (#(int,float),value<int>) t)))
   (apply (field_imm 1 (global Toploop!)) "project" project))
 val project : Mixed_blocks_rec.t -> int = <fun>
 |}]
@@ -938,8 +941,7 @@ let set (t: Mixed_blocks_rec.t) = t.field <- 42
 (let
   (set =
      (function {nlocal = 0} t : int
-       (atomic_set_mixed_field 1  (product  (untagged_immediate,float64),
-         value<int>) t 42)))
+       (atomic_set_mixed_field 1 (#(int,float),value<int>) t 42)))
   (apply (field_imm 1 (global Toploop!)) "set" set))
 val set : Mixed_blocks_rec.t -> unit = <fun>
 |}]
@@ -1027,7 +1029,7 @@ end
   (let
     (disallowed =
        (function {nlocal = 0} t : float
-         (atomic_load_mixed_field 0  (*,float64) t)))
+         (atomic_load_mixed_field 0 (*,float) t)))
     (makeblock 0 disallowed)))
 module Atomic_float_with_float_hash :
   sig
@@ -1048,7 +1050,7 @@ end
   (let
     (disallowed =
        (function {nlocal = 0} t : int
-         (atomic_load_mixed_field 0  (value<int>,untagged_immediate) t)))
+         (atomic_load_mixed_field 0 (value<int>,int) t)))
     (makeblock 0 disallowed)))
 module Inline_record_atomic_in_mixed :
   sig

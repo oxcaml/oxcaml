@@ -1,4 +1,5 @@
-let code g_1 deleted and code f_0 deleted in
+let code f_0 deleted in
+let code g_1 deleted in
 let $f_1 =
   closure f_0_1 @f &toplevel
 and $g_2 =

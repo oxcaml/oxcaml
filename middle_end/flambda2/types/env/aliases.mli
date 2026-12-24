@@ -44,11 +44,11 @@ type t
 
 val print : Format.formatter -> t -> unit
 
-(** Functions taking [binding_time_resolver] can raise exceptions from that
-    resolver. *)
+(** Functions taking [resolver] can raise exceptions from
+    [Serializable_env.binding_time_resolver] *)
 
 val invariant :
-  binding_time_resolver:(Name.t -> Binding_time.With_name_mode.t) ->
+  resolver:(Compilation_unit.t -> Serializable_env.t option) ->
   binding_times_and_modes:(_ * Binding_time.With_name_mode.t) Name.Map.t ->
   t ->
   unit
@@ -84,7 +84,7 @@ type add_result = private
 
     - [alias_of_demoted_element] is no longer canonical. *)
 val add :
-  binding_time_resolver:(Name.t -> Binding_time.With_name_mode.t) ->
+  resolver:(Compilation_unit.t -> Serializable_env.t option) ->
   binding_times_and_modes:(_ * Binding_time.With_name_mode.t) Name.Map.t ->
   t ->
   canonical_element1:Simple.t ->
@@ -94,7 +94,7 @@ val add :
 (** [get_canonical_element] returns [None] only when the
     [min_order_within_equiv_class] cannot be satisfied. *)
 val get_canonical_element_exn :
-  binding_time_resolver:(Name.t -> Binding_time.With_name_mode.t) ->
+  resolver:(Compilation_unit.t -> Serializable_env.t option) ->
   binding_times_and_modes:(_ * Binding_time.With_name_mode.t) Name.Map.t ->
   t ->
   Simple.t ->
@@ -136,7 +136,7 @@ module Alias_set : sig
 end
 
 val add_alias_set :
-  binding_time_resolver:(Name.t -> Binding_time.With_name_mode.t) ->
+  resolver:(Compilation_unit.t -> Serializable_env.t option) ->
   binding_times_and_modes:(_ * Binding_time.With_name_mode.t) Name.Map.t ->
   t ->
   Name.t ->
