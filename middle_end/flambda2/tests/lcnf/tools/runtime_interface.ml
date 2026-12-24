@@ -57,7 +57,7 @@ let read file =
             },
             _ )
       | Sig_type _ | Sig_typext _ | Sig_module _ | Sig_modtype _ | Sig_class _
-      | Sig_class_type _ | Sig_jkind _ ->
+      | Sig_class_type _ | Sig_jkind _ | Sig_law _ ->
         t)
     { values = String_map.empty; abbreviations = [] }
     signature
