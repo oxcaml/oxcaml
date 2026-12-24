@@ -41,6 +41,24 @@ the libraries given explicitly.
   $ ./packed_archive
   42
 
+A pack can have the name of a module of Lean's libraries. The archive of
+these libraries is still added.
+
+  $ mkdir reserved
+  $ ocamlopt_lean -O3 -lean-library ../small_library -for-pack Std \
+  >   -o reserved/N.cmx -c N.lean
+  $ (cd reserved && ocamlopt_lean -O3 -lean-library ../../small_library \
+  >   -I ../../small_library -pack N.cmx -o Std.cmx)
+  $ sed 's/P\.N/Std.N/' client.ml > reserved/client.ml
+  $ ocamlopt_lean -a reserved/Std.cmx -o reserved/std.cmxa
+  $ for file in Std.cmx std.cmxa; do
+  >   ocamlopt_lean -O3 -lean-library ../small_library -I reserved \
+  >     -I ../small_library reserved/$file reserved/client.ml \
+  >     -o reserved/client && reserved/client
+  > done
+  42
+  42
+
 The .cmx file of a unit compiled from Lean says so, and so do that of a pack
 of the unit and an archive that contains the unit. That of an OxCaml unit
 does not. ocamlobjinfo.opt is the ocamlobjinfo of the build.

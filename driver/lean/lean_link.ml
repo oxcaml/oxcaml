@@ -158,26 +158,39 @@ let unit_names (info : Cmx_format.library_infos) =
 
 let runtime_unit = "Lean_runtime"
 
+type bundle_unit = {
+  name : string;
+  is_pack : bool;
+  compiled_from_lean : bool;
+      (* Whether the unit was compiled from Lean or, for a pack, has a member
+         that was. *)
+}
+
 (* A pack or an archive that is given to the link. No record is read for its
    units. *)
 type bundle = {
-  units : (string * bool) list;
-      (* The units of an archive, or the pack, each with whether it was
-         compiled from Lean or, for a pack, has a member that was. *)
+  units : bundle_unit list; (* The units of an archive, or the pack. *)
   imported_runtime : string option;
       (* The digest under which it imports the interface Lean_from_lcnf. *)
 }
 
 let has_lean_code bundle =
-  List.exists (fun (_, compiled_from_lean) -> compiled_from_lean) bundle.units
+  List.exists (fun unit -> unit.compiled_from_lean) bundle.units
+
+(* The units that a [.cmx] file defines are the unit itself or, for a pack,
+   its members and the pack. *)
+let defines_pack = function [] | [ _ ] -> false | _ :: _ :: _ -> true
 
 let archive_bundle (info : Cmx_format.library_infos) =
   {
     units =
       List.map
         (fun (unit : Cmx_format.lib_unit_info) ->
-          ( Compilation_unit.name_as_string unit.li_name,
-            unit.li_compiled_from_lean ))
+          {
+            name = Compilation_unit.name_as_string unit.li_name;
+            is_pack = defines_pack unit.li_defines;
+            compiled_from_lean = unit.li_compiled_from_lean;
+          })
         info.lib_units;
     imported_runtime = Lean_records.archive_marker info;
   }
@@ -186,8 +199,11 @@ let pack_bundle (info : Cmx_format.unit_infos) =
   {
     units =
       [
-        ( Compilation_unit.name_as_string info.ui_unit,
-          info.ui_compiled_from_lean );
+        {
+          name = Compilation_unit.name_as_string info.ui_unit;
+          is_pack = true;
+          compiled_from_lean = info.ui_compiled_from_lean;
+        };
       ];
     imported_runtime = lean_from_lcnf_crc info.ui_imports_cmi;
   }
@@ -227,9 +243,9 @@ let read_cmx_file ~obj_ext requested =
       match Compilenv.read_unit_info file with
       | exception (Compilenv.Error _ | Sys_error _) -> Other_file
       | info, _ -> (
-          match info.Cmx_format.ui_defines with
-          | _ :: _ :: _ -> Pack (pack_bundle info)
-          | [] | [ _ ] ->
+          match defines_pack info.Cmx_format.ui_defines with
+          | true -> Pack (pack_bundle info)
+          | false ->
               let unit = Compilation_unit.name_as_string info.ui_unit in
               let beside extension =
                 if Filename.check_suffix file obj_ext then
@@ -553,12 +569,14 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
          default Lean directory exists. Otherwise the linker reports the units
          that are missing, as it did before the driver examined archives.
 
-         A unit of Lean's libraries was compiled from Lean. An OxCaml unit of
-         a project can have the name of one, such as Std. *)
+         A unit of Lean's libraries was compiled from Lean, and is not a pack.
+         An OxCaml unit or a pack of a project can have the name of one, such
+         as Std. *)
       let adds_lean_lib =
         Option.is_none
-          (position lean_lib_archive ~is_unit:(fun (unit, compiled_from_lean) ->
-               compiled_from_lean && Lean_paths.has_reserved_root unit))
+          (position lean_lib_archive ~is_unit:(fun unit ->
+               unit.compiled_from_lean && (not unit.is_pack)
+               && Lean_paths.has_reserved_root unit.name))
         && (has_lean_file
            || Option.is_some !Oxcaml_flags.Lean.library
            || Option.is_some !Oxcaml_flags.Lean.dir
@@ -672,8 +690,8 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
         place 0
           ([
              ( unix,
-               position unix ~is_unit:(fun (unit, _) ->
-                   String.equal unit "Unix") );
+               position unix ~is_unit:(fun unit ->
+                   String.equal unit.name "Unix") );
              ( runtime,
                snd
                  (List.fold_left
