@@ -1899,7 +1899,7 @@ let check_abbrev env sdecl (id, decl) =
 
 let all_void_sort_option sort =
   match sort with
-  | Some sort -> Jkind.Sort.Const.all_void sort
+  | Some sort -> Jkind.Sort.Const.all_void_for_constructor_arg sort
   | None -> false
 
 (* The [update_x_sorts] functions infer more precise jkinds in the type kind,
@@ -2472,7 +2472,8 @@ let rec update_decl_jkind env dpath decl =
                let jkind = Ctype.type_jkind env ca_type in
                let ca_sort =
                  match sort_of_jkind jkind with
-                 | Some sort when Jkind.Sort.Const.all_void sort ->
+                 | Some sort
+                   when Jkind.Sort.Const.all_void_for_constructor_arg sort ->
                    (* The null constructor. *)
                    begin match !null_payload with
                    | None ->

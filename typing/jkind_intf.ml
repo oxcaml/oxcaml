@@ -130,7 +130,7 @@ module type Sort = sig
 
     val format : Format_doc.formatter -> t -> unit
 
-    val all_void : t -> bool
+    val all_void_for_constructor_arg : t -> bool
 
     (** [subst s t] applies the variable substitution [s] to [t], replacing each
         [Genvar v], where [(v, t')] is in [s], with [t'].

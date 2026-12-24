@@ -248,22 +248,24 @@ module Sort = struct
       in
       pp_element ~nested:false ppf c
 
-    let rec all_void = function
+    let rec all_void_for_constructor_arg = function
       | Base Void -> true
       | Base
           ( Scannable | Untagged_immediate | Float64 | Float32 | Bits8 | Bits16
           | Bits32 | Bits64 | Word | Vec128 | Vec256 | Vec512 | Mask ) ->
         false
-      | Univar _ -> Misc.fatal_error "Sort.Const.all_void: Univar"
-      | Genvar _ -> Misc.fatal_error "Sort.Const.all_void: Genvar"
-      | Product ts -> List.for_all all_void ts
+      | Univar _ ->
+        Misc.fatal_error "Sort.Const.all_void_for_constructor_arg: Univar"
+      | Genvar _ ->
+        Misc.fatal_error "Sort.Const.all_void_for_constructor_arg: Genvar"
+      | Product ts -> List.for_all all_void_for_constructor_arg ts
       | Addressable t ->
-        (* CR box: This may have to be updated in preparation for unboxed
-           variants (and sums making their contents addressable). Without more
-           [inherit] capabilities, disallowing addressable would prevent
-           products of voids from being [[@immediate_all_void_constructor]]s.
-           Eventually, this should be disallowed, requiring [inherit]. *)
-        all_void t
+        (* CR box: Currently, addressable voids are treated as "void" for
+           [[@immediate_all_void_constructor]]. However, once we support
+           [inherit] in constructors, such constructors containing addressable
+           voids will be represented as blocks, so we may have to revisit this
+           in preparation for unboxed variants. *)
+        all_void_for_constructor_arg t
 
     let rec is_concrete = function
       | Base _ -> true
