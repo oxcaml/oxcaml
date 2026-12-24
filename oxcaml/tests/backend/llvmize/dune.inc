@@ -566,6 +566,45 @@
    (= %{context_name} "main")
    (= %{architecture} "amd64")
    (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
+ (targets cold.cmx cold_main.cmx cold.output.exe)
+ (deps cold.ml cold_main.ml)
+ (action
+  (progn
+   (run %{bin:ocamlopt.opt} cold.ml -c -experimental-llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} cold_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} cold.cmx cold_main.cmx -opaque -o cold.output.exe))))
+
+(rule
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{architecture} "amd64")
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
+ (alias runtest-llvmize)
+ (deps cold.output.exe)
+ (targets cold.output.corrected)
+ (action
+  (with-outputs-to
+   cold.output.corrected
+   (run ./cold.output.exe))))
+
+(rule
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{architecture} "amd64")
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
+ (alias runtest-llvmize)
+ (deps cold.output cold.output.corrected)
+ (action
+  (diff cold.output cold.output.corrected)))
+
+(rule
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{architecture} "amd64")
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (targets csel_stub.o csel.cmx csel.output.exe)
  (deps csel_stub.c csel.ml (glob_files %{project_root}/runtime/caml/*.h) %{project_root}/runtime/caml/domain_state.tbl)
  (action
