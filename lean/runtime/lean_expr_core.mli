@@ -25,11 +25,14 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** Lean's [Expr]: the cached data of terms, their constructors, and the
     traversals that replace, instantiate, abstract and search subterms. *)
+
+(** A Lean [Bool]: see [Lean_prim.lean_bool]. *)
+type lean_bool := Lean_prim.lean_bool
 
 (** Lean's [Literal]. *)
 type literal =
@@ -61,7 +64,7 @@ type source_info =
   | Synthetic of
       { pos : Lean_nat.nat;
         end_pos : Lean_nat.nat;
-        canonical : int#
+        canonical : lean_bool
       }
 
 (** Lean's [Syntax]. The arguments of a node are an array of syntax. *)
@@ -74,7 +77,7 @@ type syntax =
 (** Lean's [DataValue], a metadata value. [Of_bool] contains a [Bool]. *)
 type data_value =
   | Of_string of string
-  | Of_bool of int#
+  | Of_bool of lean_bool
   | Of_name of Lean_name.name
   | Of_nat of Lean_nat.nat
   | Of_int of Lean_nat.lean_int
@@ -136,7 +139,7 @@ type expr =
         value : expr;
         body : expr;
         data : int64_u;
-        nondep : int#
+        nondep : lean_bool
       }
   | Lit of
       { literal : literal;
@@ -161,7 +164,14 @@ val lean_expr_data : expr -> int64_u
     range, approximate depth (capped at 255) and four flags: [Expr.mkData]. A
     range of 2^20 or more causes an internal panic. *)
 val lean_expr_mk_data :
-  int# -> Lean_nat.nat -> int# -> int# -> int# -> int# -> int# -> int64_u
+  int# ->
+  Lean_nat.nat ->
+  int# ->
+  lean_bool ->
+  lean_bool ->
+  lean_bool ->
+  lean_bool ->
+  int64_u
 
 (** The cached data of an application, computed from those of its function and
     argument: [Expr.mkAppData]. *)
@@ -235,7 +245,7 @@ val unrecorded_by_search : int
 
 (** Whether the loose bound variable of the given index occurs in a term:
     [Expr.hasLooseBVar]. *)
-val lean_expr_has_loose_bvar : expr -> Lean_nat.nat -> int#
+val lean_expr_has_loose_bvar : expr -> Lean_nat.nat -> lean_bool
 
 (** Whether the loose bound variable of the given index occurs in a term. *)
 val has_loose_bvar : expr -> int -> bool

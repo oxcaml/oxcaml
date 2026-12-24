@@ -25,7 +25,7 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** The functions of Lean's kernel on [Lean.Level] and [Lean.Expr] that are
@@ -42,6 +42,9 @@
     [Lean_name], [Lean_level], [Lean_expr_core], [Lean_expr_eq],
     [Lean_expr_order] and [Lean_expr_print]. Each has here the comment of its
     definition. *)
+
+(** A Lean [Bool]: see [Lean_prim.lean_bool]. *)
+type lean_bool := Lean_prim.lean_bool
 
 (** Lean's [Name]: see [Lean_name.name]. [hash] is the hash that Lean caches.
     The type is private: OxCaml code creates a name with [anonymous], [mk_str]
@@ -119,7 +122,7 @@ type source_info = Lean_expr_core.source_info =
   | Synthetic of
       { pos : Lean_nat.nat;
         end_pos : Lean_nat.nat;
-        canonical : int#
+        canonical : lean_bool
       }
 
 (** Lean's [Syntax]: see [Lean_expr_core.syntax]. The arguments of a node are an
@@ -134,7 +137,7 @@ type syntax = Lean_expr_core.syntax =
     [Of_bool] contains a [Bool]. *)
 type data_value = Lean_expr_core.data_value =
   | Of_string of string
-  | Of_bool of int#
+  | Of_bool of lean_bool
   | Of_name of name
   | Of_nat of Lean_nat.nat
   | Of_int of Lean_nat.lean_int
@@ -195,7 +198,7 @@ type expr = Lean_expr_core.expr = private
         value : expr;
         body : expr;
         data : int64_u;
-        nondep : int#
+        nondep : lean_bool
       }
   | Lit of
       { literal : literal;
@@ -242,10 +245,11 @@ val name_eq : name -> name -> bool
 (** The cached data of a level, computed from its hash, its depth and whether it
     has metavariables and parameters: [Level.mkData]. A depth of 2^24 or more
     causes an internal panic. *)
-val lean_level_mk_data : int64_u -> Lean_nat.nat -> int# -> int# -> int64_u
+val lean_level_mk_data :
+  int64_u -> Lean_nat.nat -> lean_bool -> lean_bool -> int64_u
 
 (** Whether two levels are equal, comparing their hashes first: [Level.beq]. *)
-val lean_level_eq : level -> level -> int#
+val lean_level_eq : level -> level -> lean_bool
 
 (** {2 Terms} *)
 
@@ -258,7 +262,14 @@ val lean_expr_data : expr -> int64_u
     metavariables, level metavariables and level parameters. A range of 2^20 or
     more causes an internal panic. *)
 val lean_expr_mk_data :
-  int# -> Lean_nat.nat -> int# -> int# -> int# -> int# -> int# -> int64_u
+  int# ->
+  Lean_nat.nat ->
+  int# ->
+  lean_bool ->
+  lean_bool ->
+  lean_bool ->
+  lean_bool ->
+  int64_u
 
 (** The cached data of an application, computed from those of its function and
     argument: [Expr.mkAppData]. *)
@@ -279,7 +290,7 @@ val mk_mdata : kvmap -> expr -> expr
 
 (** Whether the loose bound variable of the given index occurs in a term:
     [Expr.hasLooseBVar]. *)
-val lean_expr_has_loose_bvar : expr -> Lean_nat.nat -> int#
+val lean_expr_has_loose_bvar : expr -> Lean_nat.nat -> lean_bool
 
 (** [lean_expr_lift_loose_bvars e s d] is [e] with its loose bound variables of
     index [s] or more lifted by [d]: [Expr.liftLooseBVars]. A lifted index of
@@ -361,11 +372,11 @@ val lean_expr_instantiate_level_params : expr -> name list -> level list -> expr
 
 (** Whether two terms are equal up to the names and kinds of binders:
     [Expr.eqv]. *)
-val lean_expr_eqv : expr -> expr -> int#
+val lean_expr_eqv : expr -> expr -> lean_bool
 
 (** Whether two terms are equal, including the names and kinds of binders:
     [Expr.equal]. *)
-val lean_expr_equal : expr -> expr -> int#
+val lean_expr_equal : expr -> expr -> lean_bool
 
 (** As [lean_expr_eqv], but the comparison stops once it has exhausted the
     budget: [Expr.eqvBudgeted]. The result is an [LBool]: 0 for false, 1 for
@@ -385,13 +396,13 @@ val lean_expr_equal_budgeted : expr -> expr -> nativeint_u -> int#
     terms that differ only in the names and kinds of their binders are not
     ordered. Unlike Lean's order, it also orders the integers and syntax in
     metadata. *)
-val lean_expr_quick_lt : expr -> expr -> int#
+val lean_expr_quick_lt : expr -> expr -> lean_bool
 
 (** An order on terms by structure: [Expr.lt]. It is total up to [Expr.eqv]: two
     terms that differ only in the names and kinds of their binders are not
     ordered. Unlike Lean's order, it also orders the integers and syntax in
     metadata. *)
-val lean_expr_lt : expr -> expr -> int#
+val lean_expr_lt : expr -> expr -> lean_bool
 
 (** {2 Printing} *)
 

@@ -25,12 +25,16 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** Primitives shared by the modules of the runtime: tagging and boxing of
     numbers, arithmetic on untagged and unboxed numbers, and conversions between
     the representations of Lean's scalar types. *)
+
+(** A Lean [Bool]: 1 for [true] and 0 for [false]. *)
+type lean_bool = int#
+(* CR-someday mshinwell: use an unboxed boolean type once OxCaml has one. *)
 
 (** An [int#] as an [int]. *)
 external tag : int# -> int = "%tag_int"
@@ -197,10 +201,10 @@ module Nativeint_u : sig
 end
 
 (** A [bool] as a Lean [Bool]: 1 or 0. *)
-val of_bool : bool -> int#
+val of_bool : bool -> lean_bool
 
 (** A Lean [Bool] as a [bool]. *)
-val to_bool : int# -> bool
+val to_bool : lean_bool -> bool
 
 (** The low 8 bits of an [int]. *)
 val low8 : int -> int#

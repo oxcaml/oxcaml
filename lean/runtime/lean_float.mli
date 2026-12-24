@@ -25,12 +25,15 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** [Float], [Float32] and the functions of C's mathematical library. This
     module is included in [Lean_runtime], which describes how its functions are
     called. *)
+
+(** A Lean [Bool]: see [Lean_prim.lean_bool]. *)
+type lean_bool := Lean_prim.lean_bool
 
 (** A Lean [Int]: see [Lean_nat.lean_int]. *)
 type lean_int := Lean_nat.lean_int
@@ -52,22 +55,22 @@ val lean_float_negate : float# -> float#
 
 (** Whether two [Float]s are equal, where a NaN is equal to nothing:
     [Float.beq]. *)
-val lean_float_beq : float# -> float# -> int#
+val lean_float_beq : float# -> float# -> lean_bool
 
 (** Whether one [Float] is less than another: [Float.decLt]. *)
-val lean_float_decLt : float# -> float# -> int#
+val lean_float_decLt : float# -> float# -> lean_bool
 
 (** Whether one [Float] is at most another: [Float.decLe]. *)
-val lean_float_decLe : float# -> float# -> int#
+val lean_float_decLe : float# -> float# -> lean_bool
 
 (** Whether a [Float] is a NaN: [Float.isNaN]. *)
-val lean_float_isnan : float# -> int#
+val lean_float_isnan : float# -> lean_bool
 
 (** Whether a [Float] is neither infinite nor a NaN: [Float.isFinite]. *)
-val lean_float_isfinite : float# -> int#
+val lean_float_isfinite : float# -> lean_bool
 
 (** Whether a [Float] is infinite: [Float.isInf]. *)
-val lean_float_isinf : float# -> int#
+val lean_float_isinf : float# -> lean_bool
 
 (** A [Float] rounded to the nearest [Float32]: [Float.toFloat32]. *)
 val lean_float_to_float32 : float# -> float32_u
@@ -169,22 +172,22 @@ val lean_float32_negate : float32_u -> float32_u
 
 (** Whether two [Float32]s are equal, where a NaN is equal to nothing:
     [Float32.beq]. *)
-val lean_float32_beq : float32_u -> float32_u -> int#
+val lean_float32_beq : float32_u -> float32_u -> lean_bool
 
 (** Whether one [Float32] is less than another: [Float32.decLt]. *)
-val lean_float32_decLt : float32_u -> float32_u -> int#
+val lean_float32_decLt : float32_u -> float32_u -> lean_bool
 
 (** Whether one [Float32] is at most another: [Float32.decLe]. *)
-val lean_float32_decLe : float32_u -> float32_u -> int#
+val lean_float32_decLe : float32_u -> float32_u -> lean_bool
 
 (** Whether a [Float32] is a NaN: [Float32.isNaN]. *)
-val lean_float32_isnan : float32_u -> int#
+val lean_float32_isnan : float32_u -> lean_bool
 
 (** Whether a [Float32] is neither infinite nor a NaN: [Float32.isFinite]. *)
-val lean_float32_isfinite : float32_u -> int#
+val lean_float32_isfinite : float32_u -> lean_bool
 
 (** Whether a [Float32] is infinite: [Float32.isInf]. *)
-val lean_float32_isinf : float32_u -> int#
+val lean_float32_isinf : float32_u -> lean_bool
 
 (** A [Float32] as a [UInt8], rounded towards zero and saturating, or zero for a
     NaN: [Float32.toUInt8]. *)

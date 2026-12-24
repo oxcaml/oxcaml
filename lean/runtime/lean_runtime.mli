@@ -25,7 +25,7 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** The Lean runtime, for Lean code compiled by OxCaml.
@@ -41,8 +41,9 @@
 
     - boxed Lean values are OxCaml values;
 
-    - [UInt8], [UInt16], [UInt32], [Bool] and [Char] are [int#], and the signed
-      [Int8], [Int16] and [Int32] are [int#] containing their bit patterns;
+    - [UInt8], [UInt16], [UInt32] and [Char] are [int#], [Bool] is
+      [Lean_prim.lean_bool], which is also [int#], and the signed [Int8],
+      [Int16] and [Int32] are [int#] containing their bit patterns;
 
     - [UInt64] and [Int64] are [int64_u], [USize] and [ISize] are [nativeint_u],
       [Float] is [float#] and [Float32] is [float32_u];
@@ -58,6 +59,9 @@
 
     Every array has type ['a lean_array], where ['a] is the type of its
     elements, although the implementation does not record that type. *)
+
+(** A Lean [Bool]: see [Lean_prim.lean_bool]. *)
+type lean_bool := Lean_prim.lean_bool
 
 (** A Lean [Nat]: an immediate if it fits in an OxCaml [int], otherwise a block
     that only [Lean_nat] interprets. *)
@@ -120,7 +124,7 @@ val lean_st_ref_take : Lean_ref.t -> Lean_value.t
 
 (** Whether two references are the same reference, as 1 or 0:
     [ST.Prim.Ref.ptrEq]. *)
-val lean_st_ref_ptr_eq : Lean_ref.t -> Lean_ref.t -> int#
+val lean_st_ref_ptr_eq : Lean_ref.t -> Lean_ref.t -> lean_bool
 
 (** Stores the value in a reference and returns the previous value:
     [ST.Prim.Ref.swap]. If [lean_st_ref_take] has emptied the reference, this
@@ -163,7 +167,7 @@ val lean_thunk_pure : 'a -> 'a Lean_thunk.t
 val lean_thunk_get_own : 'a Lean_thunk.t -> 'a
 
 (** Whether two names are equal: [Lean.Name.beq]. *)
-val lean_name_eq : Lean_expr.name -> Lean_expr.name -> int#
+val lean_name_eq : Lean_expr.name -> Lean_expr.name -> lean_bool
 
 (** The functions on levels and terms from [lean_level_mk_data] to
     [lean_expr_lt] are those of [Lean_level], [Lean_expr_core], [Lean_expr_eq]
@@ -172,10 +176,10 @@ val lean_name_eq : Lean_expr.name -> Lean_expr.name -> int#
 (** The cached data of a level, computed from its hash, its depth and whether it
     has metavariables and parameters: [Level.mkData]. A depth of 2^24 or more
     causes an internal panic. *)
-val lean_level_mk_data : int64_u -> nat -> int# -> int# -> int64_u
+val lean_level_mk_data : int64_u -> nat -> lean_bool -> lean_bool -> int64_u
 
 (** Whether two levels are equal, comparing their hashes first: [Level.beq]. *)
-val lean_level_eq : Lean_expr.level -> Lean_expr.level -> int#
+val lean_level_eq : Lean_expr.level -> Lean_expr.level -> lean_bool
 
 (** The cached data of a term: the computed field [Expr.data]. *)
 val lean_expr_data : Lean_expr.expr -> int64_u
@@ -186,7 +190,14 @@ val lean_expr_data : Lean_expr.expr -> int64_u
     metavariables, level metavariables and level parameters. A range of 2^20 or
     more causes an internal panic. *)
 val lean_expr_mk_data :
-  int# -> nat -> int# -> int# -> int# -> int# -> int# -> int64_u
+  int# ->
+  nat ->
+  int# ->
+  lean_bool ->
+  lean_bool ->
+  lean_bool ->
+  lean_bool ->
+  int64_u
 
 (** The cached data of an application, computed from those of its function and
     argument: [Expr.mkAppData]. *)
@@ -194,7 +205,7 @@ val lean_expr_mk_app_data : int64_u -> int64_u -> int64_u
 
 (** Whether the loose bound variable of the given index occurs in a term:
     [Expr.hasLooseBVar]. *)
-val lean_expr_has_loose_bvar : Lean_expr.expr -> nat -> int#
+val lean_expr_has_loose_bvar : Lean_expr.expr -> nat -> lean_bool
 
 (** [lean_expr_lift_loose_bvars e s d] is [e] with its loose bound variables of
     index [s] or more lifted by [d]: [Expr.liftLooseBVars]. A lifted index of
@@ -287,11 +298,11 @@ val lean_expr_instantiate_level_params :
 
 (** Whether two terms are equal up to the names and kinds of binders:
     [Expr.eqv]. *)
-val lean_expr_eqv : Lean_expr.expr -> Lean_expr.expr -> int#
+val lean_expr_eqv : Lean_expr.expr -> Lean_expr.expr -> lean_bool
 
 (** Whether two terms are equal, including the names and kinds of binders:
     [Expr.equal]. *)
-val lean_expr_equal : Lean_expr.expr -> Lean_expr.expr -> int#
+val lean_expr_equal : Lean_expr.expr -> Lean_expr.expr -> lean_bool
 
 (** As [lean_expr_eqv], but the comparison stops once it has exhausted the
     budget: [Expr.eqvBudgeted]. The result is an [LBool]: 0 for false, 1 for
@@ -311,13 +322,13 @@ val lean_expr_equal_budgeted :
     terms that differ only in the names and kinds of their binders are not
     ordered. Unlike Lean's order, it also orders the integers and syntax in
     metadata. *)
-val lean_expr_quick_lt : Lean_expr.expr -> Lean_expr.expr -> int#
+val lean_expr_quick_lt : Lean_expr.expr -> Lean_expr.expr -> lean_bool
 
 (** An order on terms by structure: [Expr.lt]. It is total up to [Expr.eqv]: two
     terms that differ only in the names and kinds of their binders are not
     ordered. Unlike Lean's order, it also orders the integers and syntax in
     metadata. *)
-val lean_expr_lt : Lean_expr.expr -> Lean_expr.expr -> int#
+val lean_expr_lt : Lean_expr.expr -> Lean_expr.expr -> lean_bool
 
 (** A string representation of a term, for debugging: [Expr.dbgToString]. As in
     Lean, this panics when it renames a binder whose name ends with [_hyg] but
@@ -333,7 +344,7 @@ val lean_io_basemutex_lock : Lean_sync.t -> unit
 
 (** Locks a lock if no code holds it, and returns whether it was locked:
     [Std.BaseMutex.tryLock]. *)
-val lean_io_basemutex_try_lock : Lean_sync.t -> int#
+val lean_io_basemutex_try_lock : Lean_sync.t -> lean_bool
 
 (** Releases a lock: [Std.BaseMutex.unlock]. Releasing a lock that nothing holds
     does nothing. *)
@@ -366,7 +377,7 @@ val lean_io_baserecmutex_lock : Lean_sync.t -> unit
 
 (** Locks a lock if no other code holds it, and returns whether it was locked:
     [Std.BaseRecursiveMutex.tryLock]. *)
-val lean_io_baserecmutex_try_lock : Lean_sync.t -> int#
+val lean_io_baserecmutex_try_lock : Lean_sync.t -> lean_bool
 
 (** Releases a lock once: [Std.BaseRecursiveMutex.unlock]. A lock that was
     locked several times is released by as many calls. *)
@@ -381,7 +392,7 @@ val lean_io_basesharedmutex_write : Lean_sync.t -> unit
 
 (** Locks a lock for writing if no code holds it and none is waiting for it, and
     returns whether it was locked: [Std.BaseSharedMutex.tryWrite]. *)
-val lean_io_basesharedmutex_try_write : Lean_sync.t -> int#
+val lean_io_basesharedmutex_try_write : Lean_sync.t -> lean_bool
 
 (** Releases a lock held for writing: [Std.BaseSharedMutex.unlockWrite]. *)
 val lean_io_basesharedmutex_unlock_write : Lean_sync.t -> unit
@@ -393,7 +404,7 @@ val lean_io_basesharedmutex_read : Lean_sync.t -> unit
 
 (** Locks a lock for reading if no code holds it for writing and none is waiting
     for it, and returns whether it was locked: [Std.BaseSharedMutex.tryRead]. *)
-val lean_io_basesharedmutex_try_read : Lean_sync.t -> int#
+val lean_io_basesharedmutex_try_read : Lean_sync.t -> lean_bool
 
 (** Releases a lock held for reading: [Std.BaseSharedMutex.unlockRead]. *)
 val lean_io_basesharedmutex_unlock_read : Lean_sync.t -> unit
@@ -406,7 +417,7 @@ val lean_get_current_time : unit -> (lean_int * lean_int) io
 (** Always returns an error, as Lean's runtime does on every system other than
     Windows: [Std.Time.Database.Windows.getNextTransition]. *)
 val lean_windows_get_next_transition :
-  string -> int64_u -> int# -> Lean_value.t option io
+  string -> int64_u -> lean_bool -> Lean_value.t option io
 
 (** Always returns an error, as Lean's runtime does on every system other than
     Windows: [Std.Time.Database.Windows.getLocalTimeZoneIdentifierAt]. *)
@@ -431,11 +442,11 @@ val lean_runtime_release_free_memory : unit -> unit
 
 (** Whether the program is Lean's stage 0, which is [false]:
     [Lean.Internal.isStage0]. *)
-val lean_internal_is_stage0 : unit -> int#
+val lean_internal_is_stage0 : unit -> lean_bool
 
 (** Whether Lean has its LLVM back end, which is [false]:
     [Lean.Internal.hasLLVMBackend]. *)
-val lean_internal_has_llvm_backend : unit -> int#
+val lean_internal_has_llvm_backend : unit -> lean_bool
 
 (** The number of processors that are online, or 0 if it is unknown:
     [System.Platform.Internal.getHardwareConcurrency]. As in Lean, the
@@ -443,20 +454,20 @@ val lean_internal_has_llvm_backend : unit -> int#
 val lean_internal_get_hardware_concurrency : unit -> int#
 
 (** Whether the runtime is built for Windows: [System.Platform.getIsWindows]. *)
-val lean_system_platform_windows : unit -> int#
+val lean_system_platform_windows : unit -> lean_bool
 
 (** Whether the runtime is built for Emscripten, which is [false]:
     [System.Platform.getIsEmscripten]. *)
-val lean_system_platform_emscripten : unit -> int#
+val lean_system_platform_emscripten : unit -> lean_bool
 
 (** The number of bits in a word, which is 64: [System.Platform.getNumBits]. *)
 val lean_system_platform_nbits : unit -> nat
 
 (** Whether the runtime is built for macOS: [System.Platform.getIsOSX]. *)
-val lean_system_platform_osx : unit -> int#
+val lean_system_platform_osx : unit -> lean_bool
 
 (** Whether the runtime is built for Linux: [System.Platform.getIsLinux]. *)
-val lean_system_platform_linux : unit -> int#
+val lean_system_platform_linux : unit -> lean_bool
 
 (** The largest number of arguments that Lean's runtime passes to the code of a
     closure without packing them into an array, which is 16:
@@ -516,7 +527,7 @@ val lean_get_leanc_internal_flags : unit -> string
 (** The options that link a program with Lean's own runtime and libraries,
     statically if the argument is true:
     [Lean.Compiler.FFI.getBuiltinLinkerFlags]. *)
-val lean_get_linker_flags : int# -> string
+val lean_get_linker_flags : lean_bool -> string
 
 (** The options that name the linker and libraries shipped with Lean:
     [Lean.Compiler.FFI.getBuiltinInternalLinkerFlags]. *)
@@ -524,15 +535,15 @@ val lean_get_internal_linker_flags : unit -> string
 
 (** Whether tasks can run in parallel, which is whether the OxCaml runtime can
     create domains: [Lean.Internal.isMultiThread]. *)
-val lean_internal_is_multi_thread : unit -> int#
+val lean_internal_is_multi_thread : unit -> lean_bool
 
 (** Whether the runtime is built with Lean's debugging assertions, which is
     [false]: [Lean.Internal.isDebug]. *)
-val lean_internal_is_debug : unit -> int#
+val lean_internal_is_debug : unit -> lean_bool
 
 (** Whether the runtime is built with an address sanitiser, which is [false]:
     [Lean.Internal.hasAddressSanitizer]. *)
-val lean_internal_has_address_sanitizer : unit -> int#
+val lean_internal_has_address_sanitizer : unit -> lean_bool
 
 (** The kind of build, which is ["Release"]: [Lean.Internal.getBuildType]. *)
 val lean_internal_get_build_type : unit -> string
@@ -547,7 +558,7 @@ val lean_internal_get_default_max_heartbeat : unit -> nat
 
 (** The default of Lean's [verbose] option, which is [true] as in Lean:
     [Lean.Internal.getDefaultVerbose]. *)
-val lean_internal_get_default_verbose : unit -> int#
+val lean_internal_get_default_verbose : unit -> lean_bool
 
 (** The trust level above which Lean's kernel accepts a declaration without
     checking it, which is 1024 as in Lean:
@@ -588,7 +599,7 @@ val lean_state_sharecommon :
 
 (** Whether two blocks have the same contents when their subterms are compared
     by physical equality: [ShareCommon.Internal.Object.eq]. *)
-val lean_sharecommon_eq : Lean_value.t -> Lean_value.t -> int#
+val lean_sharecommon_eq : Lean_value.t -> Lean_value.t -> lean_bool
 
 (** A hash of a block that is the same for two blocks that [lean_sharecommon_eq]
     accepts: [ShareCommon.Internal.Object.hash]. *)
@@ -610,7 +621,7 @@ val oxcaml_missing_extern : string -> Lean_value.t
 val oxcaml_missing_extern_closure : string -> Lean_value.t -> Lean_value.t
 
 (** Whether a value is immediate: [isScalarObj] and [Lean.Runtime.isScalar]. *)
-val lean_is_scalar : 'a -> int#
+val lean_is_scalar : 'a -> lean_bool
 
 (** The tag of a block, or the low 32 bits of the value of an immediate:
     [getObjTagNat]. *)
@@ -618,7 +629,7 @@ val lean_obj_tag_nat : Lean_value.t -> nat
 
 (** Whether a value is known to have no other reference, which here is true only
     of immediates: [isExclusiveUnsafe]. *)
-val lean_is_exclusive_obj : 'a -> int#
+val lean_is_exclusive_obj : 'a -> lean_bool
 
 (** An address for a value: [ptrAddrUnsafe]. For an immediate [n], this is
     [2n + 1]. For an object, it is eight times a number assigned to the object
@@ -644,7 +655,7 @@ val lean_version_get_patch : unit -> nat
 
 (** Whether the Lean version that this runtime corresponds to is a release:
     [Lean.version.getIsRelease]. *)
-val lean_version_get_is_release : unit -> int#
+val lean_version_get_is_release : unit -> lean_bool
 
 (** The special description of the Lean version that this runtime corresponds
     to: [Lean.version.getSpecialDesc]. *)

@@ -25,7 +25,7 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:opus-5.5
+(*= OxCaml-Written-By: ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (* This module follows Lean's [src/kernel/expr.cpp] for the cached data, the
@@ -78,7 +78,7 @@ type source_info =
   | Synthetic of
       { pos : nat;
         end_pos : nat;
-        canonical : int#
+        canonical : Lean_prim.lean_bool
       }
 
 type syntax =
@@ -89,7 +89,7 @@ type syntax =
 
 type data_value =
   | Of_string of string
-  | Of_bool of int#
+  | Of_bool of Lean_prim.lean_bool
   | Of_name of name
   | Of_nat of nat
   | Of_int of lean_int
@@ -144,7 +144,7 @@ type expr =
         value : expr;
         body : expr;
         data : int64_u;
-        nondep : int#
+        nondep : Lean_prim.lean_bool
       }
   | Lit of
       { literal : literal;

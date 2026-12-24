@@ -25,12 +25,15 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:opus-5.5
+(*= OxCaml-Written-By: ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** The fixed-width integers, from [UInt8] to [ISize], and [Bool]. This module
     is included in [Lean_runtime], which describes how its functions are called.
 *)
+
+(** A Lean [Bool]: see [Lean_prim.lean_bool]. *)
+type lean_bool := Lean_prim.lean_bool
 
 (** The sum of two [UInt8]s, wrapping around: [UInt8.add]. *)
 val lean_uint8_add : int# -> int# -> int#
@@ -77,13 +80,13 @@ val lean_uint8_neg : int# -> int#
 val lean_uint8_log2 : int# -> int#
 
 (** Whether two [UInt8]s are equal: [UInt8.decEq]. *)
-val lean_uint8_dec_eq : int# -> int# -> int#
+val lean_uint8_dec_eq : int# -> int# -> lean_bool
 
 (** Whether one [UInt8] is less than another: [UInt8.decLt]. *)
-val lean_uint8_dec_lt : int# -> int# -> int#
+val lean_uint8_dec_lt : int# -> int# -> lean_bool
 
 (** Whether one [UInt8] is at most another: [UInt8.decLe]. *)
-val lean_uint8_dec_le : int# -> int# -> int#
+val lean_uint8_dec_le : int# -> int# -> lean_bool
 
 (** A [UInt8] as the nearest [Float]: [UInt8.toFloat]. *)
 val lean_uint8_to_float : int# -> float#
@@ -148,13 +151,13 @@ val lean_uint16_neg : int# -> int#
 val lean_uint16_log2 : int# -> int#
 
 (** Whether two [UInt16]s are equal: [UInt16.decEq]. *)
-val lean_uint16_dec_eq : int# -> int# -> int#
+val lean_uint16_dec_eq : int# -> int# -> lean_bool
 
 (** Whether one [UInt16] is less than another: [UInt16.decLt]. *)
-val lean_uint16_dec_lt : int# -> int# -> int#
+val lean_uint16_dec_lt : int# -> int# -> lean_bool
 
 (** Whether one [UInt16] is at most another: [UInt16.decLe]. *)
-val lean_uint16_dec_le : int# -> int# -> int#
+val lean_uint16_dec_le : int# -> int# -> lean_bool
 
 (** A [UInt16] as the nearest [Float]: [UInt16.toFloat]. *)
 val lean_uint16_to_float : int# -> float#
@@ -219,13 +222,13 @@ val lean_uint32_neg : int# -> int#
 val lean_uint32_log2 : int# -> int#
 
 (** Whether two [UInt32]s are equal: [UInt32.decEq]. *)
-val lean_uint32_dec_eq : int# -> int# -> int#
+val lean_uint32_dec_eq : int# -> int# -> lean_bool
 
 (** Whether one [UInt32] is less than another: [UInt32.decLt]. *)
-val lean_uint32_dec_lt : int# -> int# -> int#
+val lean_uint32_dec_lt : int# -> int# -> lean_bool
 
 (** Whether one [UInt32] is at most another: [UInt32.decLe]. *)
-val lean_uint32_dec_le : int# -> int# -> int#
+val lean_uint32_dec_le : int# -> int# -> lean_bool
 
 (** A [UInt32] as the nearest [Float]: [UInt32.toFloat]. *)
 val lean_uint32_to_float : int# -> float#
@@ -290,13 +293,13 @@ val lean_uint64_neg : int64_u -> int64_u
 val lean_uint64_log2 : int64_u -> int64_u
 
 (** Whether two [UInt64]s are equal: [UInt64.decEq]. *)
-val lean_uint64_dec_eq : int64_u -> int64_u -> int#
+val lean_uint64_dec_eq : int64_u -> int64_u -> lean_bool
 
 (** Whether one [UInt64] is less than another: [UInt64.decLt]. *)
-val lean_uint64_dec_lt : int64_u -> int64_u -> int#
+val lean_uint64_dec_lt : int64_u -> int64_u -> lean_bool
 
 (** Whether one [UInt64] is at most another: [UInt64.decLe]. *)
-val lean_uint64_dec_le : int64_u -> int64_u -> int#
+val lean_uint64_dec_le : int64_u -> int64_u -> lean_bool
 
 (** A [UInt64] as the nearest [Float]: [UInt64.toFloat]. *)
 val lean_uint64_to_float : int64_u -> float#
@@ -361,13 +364,13 @@ val lean_usize_neg : nativeint_u -> nativeint_u
 val lean_usize_log2 : nativeint_u -> nativeint_u
 
 (** Whether two [USize]s are equal: [USize.decEq]. *)
-val lean_usize_dec_eq : nativeint_u -> nativeint_u -> int#
+val lean_usize_dec_eq : nativeint_u -> nativeint_u -> lean_bool
 
 (** Whether one [USize] is less than another: [USize.decLt]. *)
-val lean_usize_dec_lt : nativeint_u -> nativeint_u -> int#
+val lean_usize_dec_lt : nativeint_u -> nativeint_u -> lean_bool
 
 (** Whether one [USize] is at most another: [USize.decLe]. *)
-val lean_usize_dec_le : nativeint_u -> nativeint_u -> int#
+val lean_usize_dec_le : nativeint_u -> nativeint_u -> lean_bool
 
 (** A [USize] as the nearest [Float]: [USize.toFloat]. *)
 val lean_usize_to_float : nativeint_u -> float#
@@ -432,13 +435,13 @@ val lean_int8_neg : int# -> int#
 val lean_int8_abs : int# -> int#
 
 (** Whether two [Int8]s are equal: [Int8.decEq]. *)
-val lean_int8_dec_eq : int# -> int# -> int#
+val lean_int8_dec_eq : int# -> int# -> lean_bool
 
 (** Whether one [Int8] is less than another: [Int8.decLt]. *)
-val lean_int8_dec_lt : int# -> int# -> int#
+val lean_int8_dec_lt : int# -> int# -> lean_bool
 
 (** Whether one [Int8] is at most another: [Int8.decLe]. *)
-val lean_int8_dec_le : int# -> int# -> int#
+val lean_int8_dec_le : int# -> int# -> lean_bool
 
 (** An [Int8] as the nearest [Float]: [Int8.toFloat]. *)
 val lean_int8_to_float : int# -> float#
@@ -504,13 +507,13 @@ val lean_int16_neg : int# -> int#
 val lean_int16_abs : int# -> int#
 
 (** Whether two [Int16]s are equal: [Int16.decEq]. *)
-val lean_int16_dec_eq : int# -> int# -> int#
+val lean_int16_dec_eq : int# -> int# -> lean_bool
 
 (** Whether one [Int16] is less than another: [Int16.decLt]. *)
-val lean_int16_dec_lt : int# -> int# -> int#
+val lean_int16_dec_lt : int# -> int# -> lean_bool
 
 (** Whether one [Int16] is at most another: [Int16.decLe]. *)
-val lean_int16_dec_le : int# -> int# -> int#
+val lean_int16_dec_le : int# -> int# -> lean_bool
 
 (** An [Int16] as the nearest [Float]: [Int16.toFloat]. *)
 val lean_int16_to_float : int# -> float#
@@ -576,13 +579,13 @@ val lean_int32_neg : int# -> int#
 val lean_int32_abs : int# -> int#
 
 (** Whether two [Int32]s are equal: [Int32.decEq]. *)
-val lean_int32_dec_eq : int# -> int# -> int#
+val lean_int32_dec_eq : int# -> int# -> lean_bool
 
 (** Whether one [Int32] is less than another: [Int32.decLt]. *)
-val lean_int32_dec_lt : int# -> int# -> int#
+val lean_int32_dec_lt : int# -> int# -> lean_bool
 
 (** Whether one [Int32] is at most another: [Int32.decLe]. *)
-val lean_int32_dec_le : int# -> int# -> int#
+val lean_int32_dec_le : int# -> int# -> lean_bool
 
 (** An [Int32] as the nearest [Float]: [Int32.toFloat]. *)
 val lean_int32_to_float : int# -> float#
@@ -648,13 +651,13 @@ val lean_int64_neg : int64_u -> int64_u
 val lean_int64_abs : int64_u -> int64_u
 
 (** Whether two [Int64]s are equal: [Int64.decEq]. *)
-val lean_int64_dec_eq : int64_u -> int64_u -> int#
+val lean_int64_dec_eq : int64_u -> int64_u -> lean_bool
 
 (** Whether one [Int64] is less than another: [Int64.decLt]. *)
-val lean_int64_dec_lt : int64_u -> int64_u -> int#
+val lean_int64_dec_lt : int64_u -> int64_u -> lean_bool
 
 (** Whether one [Int64] is at most another: [Int64.decLe]. *)
-val lean_int64_dec_le : int64_u -> int64_u -> int#
+val lean_int64_dec_le : int64_u -> int64_u -> lean_bool
 
 (** An [Int64] as the nearest [Float]: [Int64.toFloat]. *)
 val lean_int64_to_float : int64_u -> float#
@@ -720,13 +723,13 @@ val lean_isize_neg : nativeint_u -> nativeint_u
 val lean_isize_abs : nativeint_u -> nativeint_u
 
 (** Whether two [ISize]s are equal: [ISize.decEq]. *)
-val lean_isize_dec_eq : nativeint_u -> nativeint_u -> int#
+val lean_isize_dec_eq : nativeint_u -> nativeint_u -> lean_bool
 
 (** Whether one [ISize] is less than another: [ISize.decLt]. *)
-val lean_isize_dec_lt : nativeint_u -> nativeint_u -> int#
+val lean_isize_dec_lt : nativeint_u -> nativeint_u -> lean_bool
 
 (** Whether one [ISize] is at most another: [ISize.decLe]. *)
-val lean_isize_dec_le : nativeint_u -> nativeint_u -> int#
+val lean_isize_dec_le : nativeint_u -> nativeint_u -> lean_bool
 
 (** An [ISize] as the nearest [Float]: [ISize.toFloat]. *)
 val lean_isize_to_float : nativeint_u -> float#
@@ -758,40 +761,40 @@ val lean_uint64_div_wide : int64_u -> int64_u -> int64_u -> int64_u
 val lean_uint64_mul_mod : int64_u -> int64_u -> int64_u -> int64_u
 
 (** [true] as 1 and [false] as 0, as a [UInt8]: [Bool.toUInt8]. *)
-val lean_bool_to_uint8 : int# -> int#
+val lean_bool_to_uint8 : lean_bool -> int#
 
 (** [true] as 1 and [false] as 0, as a [UInt16]: [Bool.toUInt16]. *)
-val lean_bool_to_uint16 : int# -> int#
+val lean_bool_to_uint16 : lean_bool -> int#
 
 (** [true] as 1 and [false] as 0, as a [UInt32]: [Bool.toUInt32]. *)
-val lean_bool_to_uint32 : int# -> int#
+val lean_bool_to_uint32 : lean_bool -> int#
 
 (** [true] as 1 and [false] as 0, as a [UInt64]: [Bool.toUInt64]. *)
-val lean_bool_to_uint64 : int# -> int64_u
+val lean_bool_to_uint64 : lean_bool -> int64_u
 
 (** [true] as 1 and [false] as 0, as a [USize]: [Bool.toUSize]. *)
-val lean_bool_to_usize : int# -> nativeint_u
+val lean_bool_to_usize : lean_bool -> nativeint_u
 
 (** [true] as 1 and [false] as 0, as an [Int8]: [Bool.toInt8]. *)
-val lean_bool_to_int8 : int# -> int#
+val lean_bool_to_int8 : lean_bool -> int#
 
 (** [true] as 1 and [false] as 0, as an [Int16]: [Bool.toInt16]. *)
-val lean_bool_to_int16 : int# -> int#
+val lean_bool_to_int16 : lean_bool -> int#
 
 (** [true] as 1 and [false] as 0, as an [Int32]: [Bool.toInt32]. *)
-val lean_bool_to_int32 : int# -> int#
+val lean_bool_to_int32 : lean_bool -> int#
 
 (** [true] as 1 and [false] as 0, as an [Int64]: [Bool.toInt64]. *)
-val lean_bool_to_int64 : int# -> int64_u
+val lean_bool_to_int64 : lean_bool -> int64_u
 
 (** [true] as 1 and [false] as 0, as an [ISize]: [Bool.toISize]. *)
-val lean_bool_to_isize : int# -> nativeint_u
+val lean_bool_to_isize : lean_bool -> nativeint_u
 
 (** The conjunction of two [Bool]s, both evaluated: [strictAnd]. *)
-val lean_strict_and : int# -> int# -> int#
+val lean_strict_and : lean_bool -> lean_bool -> lean_bool
 
 (** The disjunction of two [Bool]s, both evaluated: [strictOr]. *)
-val lean_strict_or : int# -> int# -> int#
+val lean_strict_or : lean_bool -> lean_bool -> lean_bool
 
 (** Two 64-bit hashes mixed into one: [mixHash]. *)
 val lean_uint64_mix_hash : int64_u -> int64_u -> int64_u

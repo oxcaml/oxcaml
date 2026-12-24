@@ -25,20 +25,23 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** The orderings of Lean's kernel on terms. *)
+
+(** A Lean [Bool]: see [Lean_prim.lean_bool]. *)
+type lean_bool := Lean_prim.lean_bool
 
 (** An order on terms that compares their constructors, then their hashes and
     then their structure: [Expr.quickLt]. It is total up to [Expr.eqv]: two
     terms that differ only in the names and kinds of their binders are not
     ordered. Unlike Lean's order, it also orders the integers and syntax in
     metadata. *)
-val lean_expr_quick_lt : Lean_expr_core.expr -> Lean_expr_core.expr -> int#
+val lean_expr_quick_lt : Lean_expr_core.expr -> Lean_expr_core.expr -> lean_bool
 
 (** An order on terms by structure: [Expr.lt]. It is total up to [Expr.eqv]: two
     terms that differ only in the names and kinds of their binders are not
     ordered. Unlike Lean's order, it also orders the integers and syntax in
     metadata. *)
-val lean_expr_lt : Lean_expr_core.expr -> Lean_expr_core.expr -> int#
+val lean_expr_lt : Lean_expr_core.expr -> Lean_expr_core.expr -> lean_bool

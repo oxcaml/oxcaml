@@ -26,20 +26,22 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** Types of Lean values, for OxCaml code that uses modules compiled from Lean.
     Its modules have the names of modules of the standard library. It is
     therefore not meant to be opened. *)
 
-(** Natural numbers. *)
-module Nat : sig
-  (** A Lean [Nat]. A number that fits in an OxCaml [int] is an immediate. Any
-      other number is a block whose layout is private to [Lean_nat]. *)
+(** The signature of the integers of any size. An integer that fits in an OxCaml
+    [int] is an immediate. Any other is a block whose layout is private to
+    [Lean_nat]. *)
+module type Big_int = sig
+  (** A Lean integer of the type. *)
   type t
 
-  (** Raises [Invalid_argument] on a negative number. *)
+  (** Returns the Lean integer with the same value. Raises [Invalid_argument] on
+      a number outside the range of the type. *)
   val of_int : int -> t
 
   (** Returns [None] if the number does not fit in an [int]. *)
@@ -51,33 +53,17 @@ module Nat : sig
   (** Returns the decimal representation of the number. *)
   val to_string : t -> string
 
-  (** Parses a non-empty sequence of decimal digits. Returns [None] for any
-      other string. *)
+  (** Parses a non-empty sequence of decimal digits, which a minus sign can
+      precede if the type has negative numbers. Returns [None] for any other
+      string. *)
   val of_string : string -> t option
 end
 
-(** Integers. *)
-module Int : sig
-  (** A Lean [Int]. A number that fits in an OxCaml [int] is an immediate. Any
-      other number is a block whose layout is private to [Lean_nat]. *)
-  type t
+(** The natural numbers: [Nat]. *)
+module Nat : Big_int
 
-  (** Returns the Lean integer with the same value. *)
-  val of_int : int -> t
-
-  (** Returns [None] if the number does not fit in an [int]. *)
-  val to_int_opt : t -> int option
-
-  (** Raises [Failure] if the number does not fit in an [int]. *)
-  val to_int : t -> int
-
-  (** Returns the decimal representation of the number. *)
-  val to_string : t -> string
-
-  (** Parses a non-empty sequence of decimal digits, optionally preceded by a
-      minus sign. Returns [None] for any other string. *)
-  val of_string : string -> t option
-end
+(** The integers: [Int]. *)
+module Int : Big_int
 
 (** The signature of the integers of at most 32 bits. Such an integer is an
     immediate. An unsigned integer is represented as the OxCaml integer with the

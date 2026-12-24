@@ -25,7 +25,7 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 @@ portable
@@ -37,21 +37,18 @@
     nothing else by the scheduler. *)
 
 (** A place to sleep. *)
-type place : immutable_data
-
-(** Where the workers with nothing to run sleep. *)
-val pool : place
-
-(** Where the domains waiting for a task to finish, or for the pool to become
-    quiet, sleep. *)
-val done_ : place
+type place =
+  | Pool  (** Where the workers with nothing to run sleep. *)
+  | Done
+      (** Where the domains waiting for a task to finish, or for the pool to
+          become quiet, sleep. *)
 
 (** [with_lock place f] runs [f ()] with the mutex of [place] held. The mutex is
     released when [f] returns or raises an exception.
 
     [f] must not poll, which rules out any allocation. A signal handler or a
     finaliser of the host, which runs at a poll, may finish a task. Finishing a
-    task wakes the domains asleep in [done_], and so needs the mutex. *)
+    task wakes the domains asleep in [Done], and so needs the mutex. *)
 val with_lock : place -> (unit -> 'a) -> 'a
 
 (** Waits until woken, or until the given number of nanoseconds has passed. A
@@ -68,7 +65,7 @@ val signal : place -> unit
 *)
 val broadcast : place -> unit
 
-(** Wakes one of the workers asleep in [pool]. To be called after the change of
+(** Wakes one of the workers asleep in [Pool]. To be called after the change of
     state that the worker may be waiting for. *)
 val wake_worker : unit -> unit
 
@@ -87,7 +84,7 @@ val collections : unit -> int
     the domains asleep in either place. *)
 val collected : unit -> unit
 
-(** Sleeps in [done_] until [finished ()], or for at most [nanos] nanoseconds if
+(** Sleeps in [Done] until [finished ()], or for at most [nanos] nanoseconds if
     given. [finished] is evaluated again after each call of [wake_waiters] and
     of [collected], and after the domain has run its pending signal handlers and
     finalisers. *)

@@ -25,7 +25,7 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** Strings, slices and substrings. This module is included in [Lean_runtime],
@@ -38,6 +38,9 @@
     that character, and every other byte is a character of its own, which is
     read as ['A']. The functions that compare, hash or copy the bytes of a
     string use the bytes as they are. *)
+
+(** A Lean [Bool]: see [Lean_prim.lean_bool]. *)
+type lean_bool := Lean_prim.lean_bool
 
 (** A Lean [Nat]: see [Lean_nat.nat]. *)
 type nat := Lean_nat.nat
@@ -104,7 +107,7 @@ val lean_string_utf8_prev : string -> nat -> nat
 
 (** Whether a byte position is at or beyond the end of a string:
     [String.Pos.Raw.atEnd]. *)
-val lean_string_utf8_at_end : string -> nat -> int#
+val lean_string_utf8_at_end : string -> nat -> lean_bool
 
 (** The part of a string from one byte position to another:
     [String.Pos.Raw.extract]. The result is empty unless the first position
@@ -122,7 +125,7 @@ val lean_string_utf8_set : string -> nat -> int# -> string
 
 (** Whether a byte position starts a character of a string or is its end:
     [String.Pos.Raw.isValid]. *)
-val lean_string_is_valid_pos : string -> nat -> int#
+val lean_string_is_valid_pos : string -> nat -> lean_bool
 
 (** The byte at a position of a string, or zero if the position is out of
     bounds: [String.getUTF8Byte]. A byte that is not part of the encoding of a
@@ -135,11 +138,11 @@ val lean_string_get_byte_fast : string -> nat -> int#
 val lean_string_uget_byte_fast : string -> nativeint_u -> int#
 
 (** Whether two strings are equal: [String.decEq]. *)
-val lean_string_dec_eq : string -> string -> int#
+val lean_string_dec_eq : string -> string -> lean_bool
 
 (** Whether one string comes before another, comparing their bytes
     lexicographically: [String.decidableLT]. *)
-val lean_string_dec_lt : string -> string -> int#
+val lean_string_dec_lt : string -> string -> lean_bool
 
 (** The [Ordering] of two strings, by their bytes, with [lt], [eq] and [gt] as
     0, 1 and 2: [String.compare]. *)
@@ -151,12 +154,12 @@ val lean_string_compare : string -> string -> int#
     ranges that are not empty, of which one starts and ends at a character
     boundary and the other does not, which only strings that are not valid UTF-8
     can have with the same bytes. *)
-val lean_string_memcmp : string -> string -> nat -> nat -> nat -> int#
+val lean_string_memcmp : string -> string -> nat -> nat -> nat -> lean_bool
 
 (** Whether the range of bytes of the first string comes before that of the
     second, with arguments as for [lean_string_memcmp]:
     [String.Slice.Pattern.Internal.memcmpStrLt]. *)
-val lean_string_memcmp_lt : string -> string -> nat -> nat -> nat -> int#
+val lean_string_memcmp_lt : string -> string -> nat -> nat -> nat -> lean_bool
 
 (** The [Ordering] of two ranges of bytes, with arguments as for
     [lean_string_memcmp]: [String.Slice.Pattern.Internal.memcmpStrCompare]. *)
@@ -177,16 +180,16 @@ val lean_slice_hash : slice -> int64_u
 
 (** Whether any character of a string satisfies a predicate:
     [String.Internal.any]. *)
-val lean_string_any : string -> (int -> bool) -> int#
+val lean_string_any : string -> (int -> bool) -> lean_bool
 
 (** Whether a string contains a character: [String.Internal.contains]. *)
-val lean_string_contains : string -> int# -> int#
+val lean_string_contains : string -> int# -> lean_bool
 
 (** The characters of a string folded from the left: [String.Internal.foldl]. *)
 val lean_string_foldl : ('a -> int -> 'a) -> 'a -> string -> 'a
 
 (** Whether a string is empty: [String.Internal.isEmpty]. *)
-val lean_string_isempty : string -> int#
+val lean_string_isempty : string -> lean_bool
 
 (** The first character of a string, or ['A'] for the empty string:
     [String.Internal.front]. *)
@@ -195,7 +198,7 @@ val lean_string_front : string -> int#
 (** Whether the first string is a prefix of the second:
     [String.Internal.isPrefixOf]. The prefix must end at a character boundary of
     the second string, as it does when both are valid UTF-8. *)
-val lean_string_isprefixof : string -> string -> int#
+val lean_string_isprefixof : string -> string -> lean_bool
 
 (** The byte position of the first occurrence of a character in a string, or the
     end of the string if there is none: [String.Internal.posOf]. *)
@@ -246,7 +249,7 @@ val lean_substring_tostring : substring -> string
 
 (** Whether the stop of a substring is not after its start:
     [Substring.Raw.Internal.isEmpty]. *)
-val lean_substring_isempty : substring -> int#
+val lean_substring_isempty : substring -> lean_bool
 
 (** The character at a byte position of a substring, relative to its start:
     [Substring.Raw.Internal.get]. *)
@@ -274,8 +277,8 @@ val lean_substring_takewhile : substring -> (int -> bool) -> substring
 (** Whether every character of a substring satisfies a predicate:
     [Substring.Raw.Internal.all]. As in Lean, if the positions of the substring
     are not valid and in order, this panics and returns [true]. *)
-val lean_substring_all : substring -> (int -> bool) -> int#
+val lean_substring_all : substring -> (int -> bool) -> lean_bool
 
 (** Whether two substrings have the same characters, after any invalid positions
     have been moved to the end of the string: [Substring.Raw.Internal.beq]. *)
-val lean_substring_beq : substring -> substring -> int#
+val lean_substring_beq : substring -> substring -> lean_bool

@@ -25,7 +25,7 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** The functions of [Lean_io] that Lean code calls. [Lean_io] and
@@ -41,6 +41,9 @@
     [lean_io_process_set_current_dir] does so too, where Lean uses the part of
     the path before that byte. *)
 module type S = sig
+  (** A Lean [Bool]: see [Lean_prim.lean_bool]. *)
+  type lean_bool := Lean_prim.lean_bool
+
   (** The result of an [IO] action: see [Lean_io.io]. *)
   type 'a io
 
@@ -152,19 +155,19 @@ module type S = sig
   val lean_io_prim_handle_truncate : handle -> unit io
 
   (** Whether a handle is a terminal, as 1 or 0: [IO.FS.Handle.isTty]. *)
-  val lean_io_prim_handle_is_tty : handle -> int#
+  val lean_io_prim_handle_is_tty : handle -> lean_bool
 
   (** Acquires the file lock ([flock]) of a handle, waiting until it is
       available: [IO.FS.Handle.lock]. The lock is exclusive if the flag is not
       0, and shared otherwise. A dropped handle of this program may hold the
       lock until a collection finds it. The wait therefore collects from time to
       time. *)
-  val lean_io_prim_handle_lock : handle -> int# -> unit io
+  val lean_io_prim_handle_lock : handle -> lean_bool -> unit io
 
   (** Acquires the file lock ([flock]) of a handle if it is available
       immediately, and returns whether it did so: [IO.FS.Handle.tryLock]. The
       lock is exclusive if the flag is not 0, and shared otherwise. *)
-  val lean_io_prim_handle_try_lock : handle -> int# -> bool io
+  val lean_io_prim_handle_try_lock : handle -> lean_bool -> bool io
 
   (** Releases the file lock ([flock]) of a handle: [IO.FS.Handle.unlock]. *)
   val lean_io_prim_handle_unlock : handle -> unit io
@@ -263,7 +266,7 @@ module type S = sig
       [IO.Process.Child.kill]. A child started with [setsid] is signalled
       together with its process group, even after it has exited. Any other child
       that has exited and been waited for is not signalled. *)
-  val lean_io_process_child_kill : stdio_config -> child -> int# -> unit io
+  val lean_io_process_child_kill : stdio_config -> child -> lean_bool -> unit io
 
   (** The process identifier of a child: [IO.Process.Child.pid]. *)
   val lean_io_process_child_pid : stdio_config -> child -> int#
@@ -324,7 +327,7 @@ module type S = sig
 
   (** Whether the modules are still being initialised, as 1 or 0:
       [IO.initializing]. *)
-  val lean_io_initializing : unit -> int#
+  val lean_io_initializing : unit -> lean_bool
 
   (** The heartbeats of the domain, modulo 2^64: [IO.getNumHeartbeats]. This is
       the number last set in the domain, by any task, plus the number of words

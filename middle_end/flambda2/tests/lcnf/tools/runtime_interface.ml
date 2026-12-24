@@ -135,6 +135,7 @@ let value = "value"
    each of their names. *)
 let unboxed =
   [ "int#", "int#";
+    "Lean_prim.lean_bool", "int#";
     "int64#", "int64#";
     "int64_u", "int64#";
     "nativeint#", "nativeint#";

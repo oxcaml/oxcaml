@@ -25,12 +25,15 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** Lean's arrays: [Array], [ByteArray], [FloatArray] and [ByteSlice], and the
     network addresses of [Std.Net], which are arrays. This module is included in
     [Lean_runtime], which describes how its functions are called. *)
+
+(** A Lean [Bool]: see [Lean_prim.lean_bool]. *)
+type lean_bool := Lean_prim.lean_bool
 
 (** A Lean [Nat]: see [Lean_nat.nat]. *)
 type nat := Lean_nat.nat
@@ -190,7 +193,7 @@ val lean_byte_array_shrink : byte_array -> nat -> byte_array
     and [dest_off] is clamped to the size of [dest]. If [src_off] is beyond the
     end of [src], the result is [dest] itself. [exact] is ignored. *)
 val lean_byte_array_copy_slice :
-  byte_array -> nat -> byte_array -> nat -> nat -> int# -> byte_array
+  byte_array -> nat -> byte_array -> nat -> nat -> lean_bool -> byte_array
 
 (** The hash of a byte array: [ByteArray.hash]. *)
 val lean_byte_array_hash : byte_array -> int64_u
@@ -200,11 +203,11 @@ val lean_byte_array_compare : byte_array -> byte_array -> int#
 
 (** Whether one byte array comes before another lexicographically:
     [ByteArray.decidableLT]. *)
-val lean_byte_array_dec_lt : byte_array -> byte_array -> int#
+val lean_byte_array_dec_lt : byte_array -> byte_array -> lean_bool
 
 (** Whether two byte arrays have the same bytes: [ByteArray.decEq] and
     [ByteArray.beq]. *)
-val lean_sarray_dec_eq : byte_array -> byte_array -> int#
+val lean_sarray_dec_eq : byte_array -> byte_array -> lean_bool
 
 (** The [UInt16] stored little-endian at a [USize] byte position of a byte
     array: [ByteArray.ugetUInt16LE]. The position is checked, and a position out
@@ -247,7 +250,7 @@ val lean_string_to_utf8 : string -> byte_array
 val lean_string_from_utf8_unchecked : byte_array -> string
 
 (** Whether a byte array is valid UTF-8: [ByteArray.validateUTF8]. *)
-val lean_string_validate_utf8 : byte_array -> int#
+val lean_string_validate_utf8 : byte_array -> lean_bool
 
 (** An empty float array with room for the given number of elements:
     [FloatArray.emptyWithCapacity]. Nothing is reserved. A capacity that no
@@ -308,7 +311,7 @@ val lean_sarray_propagate_mark :
   ('a, 'b) Lean_sarray.t -> ('c, 'd) Lean_sarray.t -> ('c, 'd) Lean_sarray.t
 
 (** Whether two byte slices contain the same bytes: [ByteSlice.beq]. *)
-val lean_byteslice_beq : byte_slice -> byte_slice -> int#
+val lean_byteslice_beq : byte_slice -> byte_slice -> lean_bool
 
 (** The IPv4 address that a string denotes in dotted decimal notation, as an
     array of four [UInt8]s, or [None] if it denotes none:

@@ -25,11 +25,14 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:opus-5.5
+(*= OxCaml-Written-By: ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** Equality of Lean's terms, with and without a budget, and the comparisons of
     byte arrays and syntax that it shares with the orderings. *)
+
+(** A Lean [Bool]: see [Lean_prim.lean_bool]. *)
+type lean_bool := Lean_prim.lean_bool
 
 (** The lexicographic order on byte arrays. *)
 val byte_arrays_compare :
@@ -48,11 +51,11 @@ val expr_eqv : Lean_expr_core.expr -> Lean_expr_core.expr -> bool
 
 (** Whether two terms are equal up to the names and kinds of binders:
     [Expr.eqv]. *)
-val lean_expr_eqv : Lean_expr_core.expr -> Lean_expr_core.expr -> int#
+val lean_expr_eqv : Lean_expr_core.expr -> Lean_expr_core.expr -> lean_bool
 
 (** Whether two terms are equal, including the names and kinds of binders:
     [Expr.equal]. *)
-val lean_expr_equal : Lean_expr_core.expr -> Lean_expr_core.expr -> int#
+val lean_expr_equal : Lean_expr_core.expr -> Lean_expr_core.expr -> lean_bool
 
 (** As [lean_expr_eqv], but the comparison stops once it has exhausted the
     budget: [Expr.eqvBudgeted]. The result is an [LBool]: 0 for false, 1 for

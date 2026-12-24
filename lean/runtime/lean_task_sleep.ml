@@ -25,14 +25,14 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
-type place = int
-
-let pool : place = 0
-
-let done_ : place = 1
+(* The C functions use the constructors as indices, in the order of their
+   declaration (see [lean_sleep_stubs.c]). *)
+type place =
+  | Pool
+  | Done
 
 (* The domain is in a blocking section while it waits for the mutex, so that the
    other domains can collect in the meantime (see [lean_sleep_stubs.c]). *)
@@ -64,27 +64,27 @@ let[@inline never] with_lock place f =
 (* A state is always changed first. The domains that may be waiting for the
    change are then woken with the mutex held. Those domains check, with the
    mutex held, that they have not been woken before they sleep. A worker checks
-   the state of the scheduler. A domain that sleeps in [done_] waits for an
+   the state of the scheduler. A domain that sleeps in [Done] waits for an
    arbitrary condition, so it checks a count of the wakes instead ([wakes]). *)
 
-(* How many domains are, or are about to be, asleep in [done_]. *)
+(* How many domains are, or are about to be, asleep in [Done]. *)
 let waiters = Atomic.make 0
 
-(* Counts the times that the domains asleep in [done_] have been woken. A domain
+(* Counts the times that the domains asleep in [Done] have been woken. A domain
    reads the count before it evaluates the condition that it waits for. If the
    count has changed by the time the domain holds the mutex, the condition may
    have changed too, and the domain does not sleep. *)
 let wakes = Atomic.make 0
 
-let wake_worker () = with_lock pool (fun () -> signal pool)
+let wake_worker () = with_lock Pool (fun () -> signal Pool)
 
-let wake_workers () = with_lock pool (fun () -> broadcast pool)
+let wake_workers () = with_lock Pool (fun () -> broadcast Pool)
 
 let wake_waiters () =
   if Atomic.get waiters > 0
   then (
     Atomic.incr wakes;
-    with_lock done_ (fun () -> broadcast done_))
+    with_lock Done (fun () -> broadcast Done))
 
 let collection_count = Atomic.make 0
 
@@ -95,16 +95,16 @@ let collected () =
   wake_workers ();
   wake_waiters ()
 
-(* Sleeps in [done_] for at most [nanos] nanoseconds, or until woken if [nanos]
+(* Sleeps in [Done] for at most [nanos] nanoseconds, or until woken if [nanos]
    is negative. Does not sleep if the domains asleep there have been woken since
    [ticket] was read from [wakes], or if a collection has run since [seen] was
    read from [collection_count]. *)
 let sleep_unless_woken ~ticket ~seen nanos =
-  with_lock done_ (fun () ->
+  with_lock Done (fun () ->
       if
         Int.equal (Atomic.get wakes) ticket
         && Int.equal (Atomic.get collection_count) seen
-      then wait done_ nanos)
+      then wait Done nanos)
 
 let sleep_until ?nanos finished =
   let deadline = Option.map (fun nanos -> Lean_backoff.now () + nanos) nanos in

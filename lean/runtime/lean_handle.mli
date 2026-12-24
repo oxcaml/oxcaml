@@ -25,13 +25,16 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** Lean's handles ([IO.FS.Handle]), and the descriptors that the runtime keeps
     open for them. Lean closes a handle as soon as it is unreachable. This
     runtime closes it once a collection has found it unreachable, and collects
     where a program could otherwise observe the difference. *)
+
+(** A Lean [Bool]: see [Lean_prim.lean_bool]. *)
+type lean_bool := Lean_prim.lean_bool
 
 (** An [IO.FS.Handle]. *)
 type handle
@@ -87,18 +90,18 @@ val lean_io_prim_handle_rewind : handle -> unit Lean_io_error.io
 val lean_io_prim_handle_truncate : handle -> unit Lean_io_error.io
 
 (** Whether a handle is a terminal, as 1 or 0: [IO.FS.Handle.isTty]. *)
-val lean_io_prim_handle_is_tty : handle -> int#
+val lean_io_prim_handle_is_tty : handle -> lean_bool
 
 (** Acquires the file lock ([flock]) of a handle, waiting until it is available:
     [IO.FS.Handle.lock]. The lock is exclusive if the flag is not 0. A dropped
     handle of this program may hold the lock until a collection finds it, so
     this function collects from time to time. *)
-val lean_io_prim_handle_lock : handle -> int# -> unit Lean_io_error.io
+val lean_io_prim_handle_lock : handle -> lean_bool -> unit Lean_io_error.io
 
 (** Acquires the file lock ([flock]) of a handle if it is available immediately,
     and returns whether it did so: [IO.FS.Handle.tryLock]. The lock is exclusive
     if the flag is not 0. *)
-val lean_io_prim_handle_try_lock : handle -> int# -> bool Lean_io_error.io
+val lean_io_prim_handle_try_lock : handle -> lean_bool -> bool Lean_io_error.io
 
 (** Releases the file lock ([flock]) of a handle: [IO.FS.Handle.unlock]. *)
 val lean_io_prim_handle_unlock : handle -> unit Lean_io_error.io

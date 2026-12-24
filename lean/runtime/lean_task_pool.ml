@@ -25,7 +25,7 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 open Lean_task_cell
@@ -414,7 +414,7 @@ and work ~wait =
   | None ->
     let timed = Atomic.get suspended_tasks > 0 in
     let start = Backoff.now () in
-    Sleep.with_lock Sleep.pool (fun () ->
+    Sleep.with_lock Sleep.Pool (fun () ->
         let s = Atomic.get scheduler in
         (* The dropped promises are checked last: a finaliser of this domain can
            only add one at a poll, and there is no poll between here and the
@@ -424,7 +424,7 @@ and work ~wait =
           || Scheduler.at_capacity s ~resolving:(Atomic.get Dropped.resolving))
           && Sleep.collections () = seen
           && not (Dropped.has_dropped ())
-        then Sleep.wait Sleep.pool (if timed then wait else -1));
+        then Sleep.wait Sleep.Pool (if timed then wait else -1));
     if timed && Backoff.now () - start >= wait
     then (
       ignore (Dropped.collect_for_promises () : bool);

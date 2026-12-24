@@ -25,10 +25,13 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:opus-5.5
+(*= OxCaml-Written-By: ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** Lean's [Level]. *)
+
+(** A Lean [Bool]: see [Lean_prim.lean_bool]. *)
+type lean_bool := Lean_prim.lean_bool
 
 (** Lean's [Level]. The low 32 bits of [data] contain the hash. Bit 32 records
     whether the level has metavariables and bit 33 whether it has parameters.
@@ -61,10 +64,11 @@ type level =
 (** The cached data of a level, computed from its hash, its depth and whether it
     has metavariables and parameters: [Level.mkData]. A depth of 2^24 or more
     causes an internal panic. *)
-val lean_level_mk_data : int64_u -> Lean_nat.nat -> int# -> int# -> int64_u
+val lean_level_mk_data :
+  int64_u -> Lean_nat.nat -> lean_bool -> lean_bool -> int64_u
 
 (** Whether two levels are equal, comparing their hashes first: [Level.beq]. *)
-val lean_level_eq : level -> level -> int#
+val lean_level_eq : level -> level -> lean_bool
 
 (** The hash of a level, from its cached data. *)
 val level_hash : level -> int

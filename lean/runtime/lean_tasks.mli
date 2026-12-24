@@ -25,12 +25,15 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** Tasks and promises: the functions of Lean's [Task] and [IO.Promise], and
     those of [IO] that create and wait for tasks. This module is included in
     [Lean_runtime], which describes how its functions are called. *)
+
+(** A Lean [Bool]: see [Lean_prim.lean_bool]. *)
+type lean_bool := Lean_prim.lean_bool
 
 (** A Lean [Nat]: see [Lean_nat.nat]. The name is local to this interface:
     [Lean_runtime], which includes the module, has its own [nat]. *)
@@ -72,14 +75,14 @@ val lean_task_get_own : 'a Lean_task.t -> 'a
     synchronous and runs in the domain where the given task finishes, or in the
     calling domain if that task has already finished. *)
 val lean_task_map :
-  ('a -> 'b) -> 'a Lean_task.t -> nat -> int# -> 'b Lean_task.t
+  ('a -> 'b) -> 'a Lean_task.t -> nat -> lean_bool -> 'b Lean_task.t
 
 (** The task returned by the function for the value of a task, with the given
     priority: [Task.bind]. If the flag is not 0, the function is synchronous and
     runs in the domain where the given task finishes, or in the calling domain
     if that task has already finished. *)
 val lean_task_bind :
-  'a Lean_task.t -> ('a -> 'b Lean_task.t) -> nat -> int# -> 'b Lean_task.t
+  'a Lean_task.t -> ('a -> 'b Lean_task.t) -> nat -> lean_bool -> 'b Lean_task.t
 
 (** Creates a task that runs an action with the given [Task.Priority]:
     [BaseIO.asTask]. A priority above 8 gets a dedicated domain. *)
@@ -90,7 +93,7 @@ val lean_io_as_task : (unit -> 'a) -> nat -> 'a Lean_task.t
     0, the new task is synchronous and runs in the domain where the given task
     finishes, or in the calling domain if that task has already finished. *)
 val lean_io_map_task :
-  ('a -> unit -> 'b) -> 'a Lean_task.t -> nat -> int# -> 'b Lean_task.t
+  ('a -> unit -> 'b) -> 'a Lean_task.t -> nat -> lean_bool -> 'b Lean_task.t
 
 (** The task returned by the action that the function returns for the value of a
     task, with the given priority: [BaseIO.bindTask]. If the flag is not 0, the
@@ -100,7 +103,7 @@ val lean_io_bind_task :
   'a Lean_task.t ->
   ('a -> unit -> 'b Lean_task.t) ->
   nat ->
-  int# ->
+  lean_bool ->
   'b Lean_task.t
 
 (** The value of a task: [IO.wait]. Waits for the task to finish, running it in
@@ -135,4 +138,4 @@ val lean_io_promise_result_opt : 'a Lean_task.promise -> 'a option Lean_task.t
 
 (** Whether the running task has been cancelled or the program is ending, as 1
     or 0: [IO.checkCanceled]. Returns 0 outside a task. *)
-val lean_io_check_canceled : unit -> int#
+val lean_io_check_canceled : unit -> lean_bool

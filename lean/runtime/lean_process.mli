@@ -25,11 +25,14 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** Processes for the Lean runtime: the functions of Lean's [IO.Process], which
     start and wait for child processes and act on this process. *)
+
+(** A Lean [Bool]: see [Lean_prim.lean_bool]. *)
+type lean_bool := Lean_prim.lean_bool
 
 (** The working directory of the process: [IO.Process.getCurrentDir]. *)
 val lean_io_process_get_current_dir : unit -> string Lean_io_error.io
@@ -92,7 +95,7 @@ val lean_io_process_child_try_wait :
     with its process group, even after it has exited. Any other child that has
     exited and been waited for is not signalled. *)
 val lean_io_process_child_kill :
-  stdio_config -> child -> int# -> unit Lean_io_error.io
+  stdio_config -> child -> lean_bool -> unit Lean_io_error.io
 
 (** The process identifier of a child: [IO.Process.Child.pid]. *)
 val lean_io_process_child_pid : stdio_config -> child -> int#

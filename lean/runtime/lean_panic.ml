@@ -25,7 +25,7 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:opus-5.5
+(*= OxCaml-Written-By: ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (* Panics, [sorry] and the output of Lean's debugging functions. *)
@@ -103,7 +103,8 @@ let lean_option_get_or_block (value : Lean_value.t option) =
     if abort_on_panic () then Lean_exit.abort ();
     Lean_exit.sleep_forever ()
 
-let lean_sorry (_ : int#) = Lean_exit.internal_panic "executed 'sorry'"
+let lean_sorry (_ : Lean_prim.lean_bool) =
+  Lean_exit.internal_panic "executed 'sorry'"
 
 let lean_dbg_trace (s : string) (f : unit -> 'a) =
   panic_eprintln ~direct:false s;

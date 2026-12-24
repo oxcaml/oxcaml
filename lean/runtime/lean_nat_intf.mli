@@ -26,7 +26,7 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** The functions of [Lean_nat] that Lean code calls. [Lean_nat] and
@@ -36,6 +36,9 @@
     conversions between these numbers and Lean's integers of a fixed size.
     [Lean_runtime] describes how they are called. *)
 module type S = sig
+  (** A Lean [Bool]: see [Lean_prim.lean_bool]. *)
+  type lean_bool := Lean_prim.lean_bool
+
   (** A Lean [Nat]: see [Lean_nat.nat]. *)
   type nat
 
@@ -72,14 +75,14 @@ module type S = sig
   val lean_nat_mod : nat -> nat -> nat
 
   (** Whether two natural numbers are equal: [Nat.decEq] and [Nat.beq]. *)
-  val lean_nat_dec_eq : nat -> nat -> int#
+  val lean_nat_dec_eq : nat -> nat -> lean_bool
 
   (** Whether one natural number is less than another: [Nat.decLt]. *)
-  val lean_nat_dec_lt : nat -> nat -> int#
+  val lean_nat_dec_lt : nat -> nat -> lean_bool
 
   (** Whether one natural number is at most another: [Nat.decLe] and [Nat.ble].
   *)
-  val lean_nat_dec_le : nat -> nat -> int#
+  val lean_nat_dec_le : nat -> nat -> lean_bool
 
   (** The bitwise and of two natural numbers: [Nat.land]. *)
   val lean_nat_land : nat -> nat -> nat
@@ -171,16 +174,16 @@ module type S = sig
   val lean_int_emod : lean_int -> lean_int -> lean_int
 
   (** Whether two integers are equal: [Int.decEq]. *)
-  val lean_int_dec_eq : lean_int -> lean_int -> int#
+  val lean_int_dec_eq : lean_int -> lean_int -> lean_bool
 
   (** Whether one integer is less than another: [Int.decLt]. *)
-  val lean_int_dec_lt : lean_int -> lean_int -> int#
+  val lean_int_dec_lt : lean_int -> lean_int -> lean_bool
 
   (** Whether one integer is at most another: [Int.decLe]. *)
-  val lean_int_dec_le : lean_int -> lean_int -> int#
+  val lean_int_dec_le : lean_int -> lean_int -> lean_bool
 
   (** Whether an integer is non-negative: [Int.decNonneg]. *)
-  val lean_int_dec_nonneg : lean_int -> int#
+  val lean_int_dec_nonneg : lean_int -> lean_bool
 
   (** The absolute value of an integer, as a natural number: [Int.natAbs]. *)
   val lean_nat_abs : lean_int -> nat

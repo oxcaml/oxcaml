@@ -25,7 +25,7 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (* The fixed-width integers, from [UInt8] to [ISize], and [Bool]. *)
@@ -695,21 +695,21 @@ let lean_uint64_mul_mod a b m =
 
 (* [Bool] *)
 
-let[@inline] lean_bool_to_uint8 (a : int#) = a
+let[@inline] lean_bool_to_uint8 (a : lean_bool) = a
 
-let[@inline] lean_bool_to_uint16 (a : int#) = a
+let[@inline] lean_bool_to_uint16 (a : lean_bool) = a
 
-let[@inline] lean_bool_to_uint32 (a : int#) = a
+let[@inline] lean_bool_to_uint32 (a : lean_bool) = a
 
 let[@inline] lean_bool_to_uint64 a = int64_u_of_int (tag a)
 
 let[@inline] lean_bool_to_usize a = nativeint_u_of_int (tag a)
 
-let[@inline] lean_bool_to_int8 (a : int#) = a
+let[@inline] lean_bool_to_int8 (a : lean_bool) = a
 
-let[@inline] lean_bool_to_int16 (a : int#) = a
+let[@inline] lean_bool_to_int16 (a : lean_bool) = a
 
-let[@inline] lean_bool_to_int32 (a : int#) = a
+let[@inline] lean_bool_to_int32 (a : lean_bool) = a
 
 let[@inline] lean_bool_to_int64 a = int64_u_of_int (tag a)
 

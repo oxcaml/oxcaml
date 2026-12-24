@@ -25,7 +25,7 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:opus-5.5
+(*= OxCaml-Written-By: ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (* The functions on Lean's arrays: [Array], [ByteArray], [FloatArray] and
@@ -215,7 +215,7 @@ let lean_byte_array_shrink b n =
   let n = index n in
   if n >= byte_size b then b else Byte_array.truncate b n
 
-let lean_byte_array_copy_slice src src_off dest dest_off len (_ : int#) =
+let lean_byte_array_copy_slice src src_off dest dest_off len (_ : lean_bool) =
   let ssz = byte_size src and dsz = byte_size dest in
   let src_off = index src_off in
   if src_off > ssz

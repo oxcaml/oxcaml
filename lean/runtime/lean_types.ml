@@ -26,7 +26,7 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (* Formats a number for an error message. The number is written in decimal
@@ -44,6 +44,20 @@ let describe_number (n : Lean_nat.lean_int) =
     Printf.sprintf "a %snumber of %d bits"
       (if Lean_nat.int_is_neg n then "negative " else "")
       bits
+
+module type Big_int = sig
+  type t
+
+  val of_int : int -> t
+
+  val to_int_opt : t -> int option
+
+  val to_int : t -> int
+
+  val to_string : t -> string
+
+  val of_string : string -> t option
+end
 
 module Nat = struct
   type t = Lean_nat.nat

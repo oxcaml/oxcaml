@@ -25,11 +25,14 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:opus-5.5
+(*= OxCaml-Written-By: ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** Panics, [sorry] and Lean's debugging functions. This module is included in
     [Lean_runtime], which describes how its functions are called. *)
+
+(** A Lean [Bool]: see [Lean_prim.lean_bool]. *)
+type lean_bool := Lean_prim.lean_bool
 
 (** The value of a resolved promise: [IO.Option.getOrBlock!]. If the promise was
     dropped before it was resolved, this panics, then aborts if
@@ -49,7 +52,7 @@ val lean_panic_fn_borrowed : 'a -> string -> 'a
 
 (** Ends the program with an internal panic, for code that executes a [sorry]:
     [sorryAx]. *)
-val lean_sorry : int# -> 'a
+val lean_sorry : lean_bool -> 'a
 
 (** Prints a message on Lean's standard error, then returns the result of the
     closure: [dbgTrace]. *)
