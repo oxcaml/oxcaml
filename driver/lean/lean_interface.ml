@@ -26,7 +26,7 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 type error =
@@ -443,6 +443,9 @@ let constructor_ident name =
     | [] -> ""
   in
   upper_ident [ Str last ]
+
+(* CR-someday mshinwell: the interface is printed as text here. Consider building
+   a [Parsetree.signature] with [Ast_helper] and printing it with [Pprintast]. *)
 
 (* The declaration of a type, after [type] or [and]. *)
 let type_declaration ~path ~ident decl =

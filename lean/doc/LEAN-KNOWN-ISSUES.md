@@ -276,6 +276,18 @@ that is documented and not prevented.
 Below, `tests/lcnf` is `middle_end/flambda2/tests/lcnf`, and `LcnfExport`
 is `lean/tools/LcnfExport`.
 
+### Simplifications to consider
+
+- **The reader of s-expressions** (`lean/lcnf/lcnf_sexp.ml`) could be
+  replaced by an existing library, vendored under `external/`.
+- **A Lean with a slightly different standard library** could be
+  supported, instead of the unmodified upstream one. This could for
+  example avoid the treatment of the identity of objects.
+- **`Nat` and `Int`** could be implemented with an existing library such
+  as Zarith. This may depend on the previous item.
+- **`ocamldep`** could print the dependencies of Lean files, as
+  `ocamlopt -lean-deps` does.
+
 ### Exporter
 
 - **No typed record of a unit** (its exports, its initialisers, its
