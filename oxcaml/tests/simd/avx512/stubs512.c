@@ -131,6 +131,12 @@ int64_t mask_stack_arg(int64_t i0, int64_t i1, int64_t i2, int64_t i3,
     return i0 + i1 + i2 + i3 + i4 + i5 + (int64_t)m;
 }
 
+int64_t mask_stack_args(int64_t i0, int64_t i1, int64_t i2, int64_t i3,
+                        int64_t i4, int64_t i5, __mmask64 m0, __mmask64 m1)
+{
+    return i0 + i1 + i2 + i3 + i4 + i5 + (int64_t)m0 + 2 * (int64_t)m1;
+}
+
 // Masks are returned as integers per the C ABI.
 __mmask64 mask_ret(int64_t x)
 {

@@ -189,8 +189,12 @@ type 'a stack_result = private
     returns [Stack_large_offset_sp offset] (for SP-relative slots) or
     [Stack_large_offset_domainstate offset] (for domain state slots). The caller
     must then emit instructions to compute the address (typically: mov base to
-    tmp register, add offset, access via tmp). *)
+    tmp register, add offset, access via tmp).
+
+    [access_size] is the number of bytes loaded or stored. It defaults to the
+    size of the register's type. *)
 val stack :
+  ?access_size:int ->
   stack_offset:int ->
   contains_calls:bool ->
   num_stack_slots:int Stack_class.Tbl.t ->

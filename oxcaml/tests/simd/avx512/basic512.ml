@@ -296,6 +296,19 @@ let () =
   let m = Sys.opaque_identity (mask_of_int64 0x5AL) in
   eq (mask_stack_arg 1L 2L 3L 4L 5L 6L m) 0x6FL
 
+(* Pass the same mask twice on the stack, from a function since CSE is not
+   applied to module initialisation code by default. *)
+external mask_stack_args :
+  int64 -> int64 -> int64 -> int64 -> int64 -> int64 -> mask -> mask -> int64
+  = "" "mask_stack_args"
+[@@noalloc] [@@unboxed]
+
+let[@inline never] mask_stack_args_repeated bits =
+  let m = mask_of_int64 bits in
+  mask_stack_args 1L 2L 3L 4L 5L 6L m m
+
+let () = eq (mask_stack_args_repeated 0x5AL) 0x123L
+
 (* Return a mask from an external: per the C ABI, masks are returned as integers
    (this exercises the GPR-to-mask conversion of the result). *)
 external mask_ret : int64 -> mask = "" "mask_ret" [@@noalloc] [@@unboxed]

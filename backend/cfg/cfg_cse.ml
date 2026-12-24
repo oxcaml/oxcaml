@@ -403,7 +403,19 @@ module Cse_generic (Target : Cfg_cse_target_intf.S) = struct
          | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_is_enabled _
          | Specific _ | Name_for_debugger _ | Pause | Trace_pc_guard_gate
          | Trace_pc_guard _ ) as op) -> (
-      match class_of_operation op with
+      let op_class : op_class =
+        (* An operation may write directly to the stack slot of an argument of
+           an external call (see [insert_move_extcall_arg]). It must be kept:
+           the previous result may be in another such slot, and there are no
+           moves between stack slots. *)
+        if Array.exists i.res ~f:Reg.is_stack
+        then
+          match class_of_operation op with
+          | Op_pure | Op_load _ -> Op_other
+          | (Op_store _ | Op_other) as op_class -> op_class
+        else class_of_operation op
+      in
+      match op_class with
       | (Op_pure | Op_load _) as op_class -> (
         let n1, varg = valnum_regs n i.arg in
         let n2 = set_unknown_regs n1 (Proc.destroyed_at_basic i.desc) in

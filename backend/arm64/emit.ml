@@ -119,6 +119,7 @@ module Env : sig
   val slot_offset : t -> Reg.stack_location -> Stack_class.t -> int
 
   val stack_operand :
+    ?access_size:int ->
     t ->
     Reg.t ->
     [`Mem of Ast.Addressing_mode.single] Ast.Operand.t H.stack_result
@@ -220,9 +221,9 @@ end = struct
     | Bytes_relative_to_domainstate_pointer _ ->
       Misc.fatal_errorf "Not a stack slot"
 
-  let stack_operand t r =
-    H.stack ~stack_offset:t.stack_offset ~contains_calls:t.contains_calls
-      ~num_stack_slots:t.num_stack_slots r
+  let stack_operand ?access_size t r =
+    H.stack ?access_size ~stack_offset:t.stack_offset
+      ~contains_calls:t.contains_calls ~num_stack_slots:t.num_stack_slots r
 
   let find_or_add_literal literals f =
     match List.assoc_opt f !literals with
@@ -966,9 +967,11 @@ let emit_ldr_sp_offset reg offset = emit_load_store_sp_offset LDR reg offset
 let emit_str_sp_offset reg offset = emit_load_store_sp_offset STR reg offset
 
 (* Generic load/store with stack register that handles large offsets. Works with
-   any instruction (LDR, STR, LDR_simd_and_fp, STR_simd_and_fp). *)
-let emit_stack_load_store env instr reg (r : Reg.t) =
-  match Env.stack_operand env r with
+   any instruction (LDR, STR, LDR_simd_and_fp, STR_simd_and_fp). [access_size]
+   must be given if the instruction accesses fewer bytes than the size of the
+   register's type, since that determines which offsets can be encoded. *)
+let emit_stack_load_store ?access_size env instr reg (r : Reg.t) =
+  match Env.stack_operand ?access_size env r with
   | Stack_operand operand -> A.ins2 instr reg operand
   | Stack_large_offset_sp { bytes } ->
     A.ins_mov_from_sp ~dst:reg_x_tmp1;
@@ -979,18 +982,21 @@ let emit_stack_load_store env instr reg (r : Reg.t) =
     emit_addimm reg_x_tmp1 reg_x_tmp1 bytes;
     A.ins2 instr reg (H.mem reg_tmp1_base)
 
-let emit_stack_ldr env reg r = emit_stack_load_store env LDR reg r
+let emit_stack_ldr ?access_size env reg r =
+  emit_stack_load_store ?access_size env LDR reg r
 
-let emit_stack_str env reg r = emit_stack_load_store env STR reg r
+let emit_stack_str ?access_size env reg r =
+  emit_stack_load_store ?access_size env STR reg r
 
 (* Moves of 8- and 16-bit stack arguments. The store writes exactly the
    argument's width; instruction selection only creates these moves with a
    stack-slot destination, so every other shape is unexpected. *)
-let emit_sized_move env ~str (src : Reg.t) (dst : Reg.t) =
+let emit_sized_move env ~str ~access_size (src : Reg.t) (dst : Reg.t) =
   if not (Reg.same_loc src dst)
   then
     match src.loc, dst.loc with
-    | Reg _, Stack _ -> emit_stack_load_store env str (H.reg_w src) dst
+    | Reg _, Stack _ ->
+      emit_stack_load_store ~access_size env str (H.reg_w src) dst
     | Reg _, Reg _ | Stack _, (Reg _ | Stack _) | _, Unknown | Unknown, _ ->
       Misc.fatal_errorf "Emit.emit_sized_move: unexpected move (%a to %a)"
         Printreg.reg src Printreg.reg dst
@@ -1558,16 +1564,18 @@ let emit_instr env i =
   | Lop (Reinterpret_cast cast) -> emit_reinterpret_cast env cast i
   | Lop (Static_cast cast) -> emit_static_cast cast i
   | Lop (Move | Spill | Reload) -> move env i.arg.(0) i.res.(0)
-  | Lop (Specific Imove8) -> emit_sized_move env ~str:STRB i.arg.(0) i.res.(0)
-  | Lop (Specific Imove16) -> emit_sized_move env ~str:STRH i.arg.(0) i.res.(0)
+  | Lop (Specific Imove8) ->
+    emit_sized_move env ~str:STRB ~access_size:1 i.arg.(0) i.res.(0)
+  | Lop (Specific Imove16) ->
+    emit_sized_move env ~str:STRH ~access_size:2 i.arg.(0) i.res.(0)
   | Lop (Specific Imove32) -> (
     let src = i.arg.(0) and dst = i.res.(0) in
     if not (Reg.same_loc src dst)
     then
       match src.loc, dst.loc with
       | Reg _, Reg _ -> A.ins_mov_reg_w (H.reg_w dst) (H.reg_w src)
-      | Reg _, Stack _ -> emit_stack_str env (H.reg_w src) dst
-      | Stack _, Reg _ -> emit_stack_ldr env (H.reg_w dst) src
+      | Reg _, Stack _ -> emit_stack_str ~access_size:4 env (H.reg_w src) dst
+      | Stack _, Reg _ -> emit_stack_ldr ~access_size:4 env (H.reg_w dst) src
       | Stack _, Stack _ | _, Unknown | Unknown, _ ->
         Misc.fatal_errorf "Emit.emit_instr: illegal Imove32 (%a to %a)"
           Printreg.reg src Printreg.reg dst)
@@ -1654,9 +1662,8 @@ let emit_instr env i =
     if stack_ofs > 0
     then (
       A.ins_mov_from_sp ~dst:reg_stack_arg_begin;
-      A.ins4 ADD_immediate reg_stack_arg_end O.sp
-        (O.imm (Misc.align stack_ofs 16))
-        O.optional_none;
+      emit_addimm reg_stack_arg_end reg_stack_arg_begin
+        (Misc.align stack_ofs 16);
       emit_load_symbol_addr reg_x8 (S.create_global func);
       A.ins1 BL (runtime_function S.Predef.caml_c_call_stack_args);
       record_frame env i.live (Dbg_other i.dbg))
