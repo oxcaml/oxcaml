@@ -65,7 +65,7 @@ exception Too_many_loop_steps
    depth-first traversal. The loop of a header consists of the header and the
    blocks from which the source of one of its back edges can be reached without
    passing through the header. If the computation is abandoned (see
-   [max_loop_steps_per_block]), no depths are returned, and the successors are
+   [max_loop_steps_per_block]), the result is [None], and the successors are
    then ordered by the original layout alone. *)
 let compute_loop_depths (cfg : Cfg.t) =
   let successors label =
@@ -128,8 +128,13 @@ let compute_loop_depths (cfg : Cfg.t) =
           (grow (Label.Set.singleton header) sources))
       !back_edges
   with
-  | () -> depths
-  | exception Too_many_loop_steps -> Label.Tbl.create 0
+  | () -> Some depths
+  | exception Too_many_loop_steps -> None
+
+let loop_depth loop_depths label =
+  match loop_depths with
+  | None -> 0
+  | Some depths -> Option.value (Label.Tbl.find_opt depths label) ~default:0
 
 (* Successors of [block] that are candidates to be placed immediately after it,
    in decreasing order of preference. A successor contained in more loops is
@@ -154,9 +159,7 @@ let preferred_successors (block : Cfg.basic_block) ~position ~loop_depths =
         "Cfg_block_layout.preferred_successors: block %a is not in the layout"
         Label.print label
   in
-  let[@inline] depth label =
-    Option.value (Label.Tbl.find_opt loop_depths label) ~default:0
-  in
+  let[@inline] depth label = loop_depth loop_depths label in
   let sorted_distinct labels =
     List.sort_uniq
       (fun left right ->
@@ -231,3 +234,10 @@ let run (cfg_with_layout : Cfg_with_layout.t) =
       Misc.fatal_errorf "Cfg_block_layout: layout size changed (%s)"
         (Cfg.fun_name cfg);
     Cfg_with_layout.set_layout cfg_with_layout new_layout)
+
+module For_testing = struct
+  let loop_depth cfg =
+    match compute_loop_depths cfg with
+    | None -> None
+    | Some _ as loop_depths -> Some (loop_depth loop_depths)
+end
