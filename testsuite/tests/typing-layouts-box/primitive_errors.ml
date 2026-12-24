@@ -90,8 +90,7 @@ let box_vec128 (x : int64x2#) = box x
 Line 1, characters 32-37:
 1 | let box_vec128 (x : int64x2#) = box x
                                     ^^^^^
-Error: The "%box" primitive cannot be used on vectors.
-       Hint: Try using "%box_vec128" instead.
+Error: The "%box" primitive cannot be used on vectors or masks.
 |}]
 
 let unbox_vec128 (x : int64x2) : int64x2# = unbox x
@@ -99,8 +98,7 @@ let unbox_vec128 (x : int64x2) : int64x2# = unbox x
 Line 1, characters 44-51:
 1 | let unbox_vec128 (x : int64x2) : int64x2# = unbox x
                                                 ^^^^^^^
-Error: The "%unbox" primitive cannot be used on vectors.
-       Hint: Try using "%unbox_vec128" instead.
+Error: The "%unbox" primitive cannot be used on vectors or masks.
 |}]
 
 (* The check also happens when a layout-polymorphic function is instantiated
@@ -112,8 +110,7 @@ let box_poly_vec128 (x : int64x2#) =
 Line 2, characters 25-30:
 2 |   let poly_ box_poly x = box x in
                              ^^^^^
-Error: The "%box" primitive cannot be used on vectors.
-       Hint: Try using "%box_vec128" instead.
+Error: The "%box" primitive cannot be used on vectors or masks.
 |}]
 
 type contains_vector = { mutable v : int64x4#; u : unit# }
