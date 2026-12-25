@@ -335,3 +335,56 @@ val prove_relation :
   Type_grammar.Relation.t ->
   Type_grammar.t ->
   Target_ocaml_int.t proof_of_property
+
+val prove_is_int_type :
+  Typing_env.t -> Type_grammar.t -> Type_grammar.t proof_of_property
+
+val meet_is_int_type :
+  Typing_env.t -> Type_grammar.t -> Type_grammar.t meet_shortcut
+
+val prove_get_tag_type :
+  Typing_env.t -> Type_grammar.t -> Type_grammar.t proof_of_property
+
+val meet_get_tag_type :
+  Typing_env.t -> Type_grammar.t -> Type_grammar.t meet_shortcut
+
+val prove_untag_type :
+  Typing_env.t -> Type_grammar.t -> Type_grammar.t proof_of_property
+
+val meet_untag_type :
+  Typing_env.t -> Type_grammar.t -> Type_grammar.t meet_shortcut
+
+val prove_unbox_number_type :
+  Flambda_kind.Boxable_number.t ->
+  Typing_env.t ->
+  Type_grammar.t ->
+  Type_grammar.t proof_of_property
+
+val meet_unbox_number_type :
+  Flambda_kind.Boxable_number.t ->
+  Typing_env.t ->
+  Type_grammar.t ->
+  Type_grammar.t meet_shortcut
+
+val prove_block_load_type :
+  Target_ocaml_int.t ->
+  Flambda_kind.t ->
+  Typing_env.t ->
+  Type_grammar.t ->
+  Type_grammar.t proof_of_property
+
+val meet_block_load_type :
+  Target_ocaml_int.t ->
+  Flambda_kind.t ->
+  Typing_env.t ->
+  Type_grammar.t ->
+  Type_grammar.t meet_shortcut
+
+val prove_project_value_slot_type :
+  Value_slot.t ->
+  Typing_env.t ->
+  Type_grammar.t ->
+  Type_grammar.t proof_of_property
+
+val meet_project_value_slot_type :
+  Value_slot.t -> Typing_env.t -> Type_grammar.t -> Type_grammar.t meet_shortcut

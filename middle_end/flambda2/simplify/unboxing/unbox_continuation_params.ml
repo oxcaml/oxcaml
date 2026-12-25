@@ -151,6 +151,15 @@ let make_decisions ~continuation_arg_types denv params params_types :
   in
   let rewrite_ids_seen = match seen with None -> empty | Some s -> s in
   let decisions = List.combine params (List.rev rev_decisions) in
+  let denv =
+    DE.map_join_analysis denv ~f:(fun join_analysis ->
+        List.fold_left
+          (fun join_analysis (param, decision) ->
+            Unboxing_epa.define_in_join_analysis
+              ~machine_width:(DE.machine_width denv) join_analysis decision
+              ~arg:(Bound_parameter.simple param))
+          join_analysis decisions)
+  in
   ( denv,
     { decisions; rewrite_ids_seen; rewrites_ids_known_as_invalid = invalids } )
 

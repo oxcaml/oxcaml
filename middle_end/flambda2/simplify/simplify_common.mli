@@ -98,8 +98,14 @@ type simplify_function_body =
   Rebuilt_expr.t * Upwards_acc.t
 
 val simplify_projection :
+  ?define_in_join_analysis:
+    (Apply_cont_rewrite_id.t Join_analysis.t ->
+    Variable.t ->
+    arg:Simple.t ->
+    Apply_cont_rewrite_id.t Join_analysis.t) ->
   Downwards_acc.t ->
   original_term:Named.t ->
+  deconstructing_simple:Simple.t ->
   deconstructing:Flambda2_types.t ->
   shape:Flambda2_types.t ->
   result_var:Bound_var.t ->

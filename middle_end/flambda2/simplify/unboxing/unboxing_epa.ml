@@ -551,3 +551,68 @@ let add_extra_params_and_args extra_params_and_args ~invalids decision =
       EPA.add extra_params_and_args ~invalids ~extra_param ~extra_args:epa.args
   in
   aux extra_params_and_args decision
+
+let define_in_join_analysis ~machine_width join_analysis decision ~arg =
+  let rec aux join_analysis (decision : U.decision) ~arg =
+    match decision with
+    | Do_not_unbox _ -> join_analysis
+    | Unbox (Unique_tag_and_size { tag = _; shape; fields }) ->
+      let _, join_analysis =
+        List.fold_left
+          (fun (index, join_analysis)
+               ({ epa; decision; kind = _ } : U.field_decision) ->
+            let kind = K.Block_shape.element_kind shape index in
+            let join_analysis =
+              Join_analysis.define_block_load
+                (Target_ocaml_int.of_int machine_width index)
+                kind join_analysis epa.param ~arg
+            in
+            index + 1, aux join_analysis decision ~arg:(Simple.var epa.param))
+          (0, join_analysis) fields
+      in
+      join_analysis
+    | Unbox (Closure_single_entry { function_slot = _; vars_within_closure }) ->
+      Value_slot.Map.fold
+        (fun value_slot ({ epa; decision; kind = _ } : U.field_decision)
+             join_analysis ->
+          let join_analysis =
+            Join_analysis.define_project_value_slot value_slot join_analysis
+              epa.param ~arg
+          in
+          aux join_analysis decision ~arg:(Simple.var epa.param))
+        vars_within_closure join_analysis
+    | Unbox (Variant { tag; const_ctors; fields_by_tag }) -> (
+      match const_ctors with
+      | Zero -> (
+        match Tag.Scannable.Map.get_singleton fields_by_tag with
+        | None -> Join_analysis.define_get_tag join_analysis tag.param ~arg
+        | Some (tag, (shape, fields)) ->
+          aux join_analysis
+            (U.Unbox
+               (Unique_tag_and_size
+                  { tag = Tag.Scannable.to_tag tag; shape; fields }))
+            ~arg)
+      | At_least_one { is_int; ctor } ->
+        if Tag.Scannable.Map.is_empty fields_by_tag
+        then aux join_analysis ctor ~arg
+        else Join_analysis.define_is_int join_analysis is_int.param ~arg)
+    | Unbox (Number (naked_number_kind, epa)) -> (
+      let[@local] for_boxable_number boxable_number_kind =
+        Join_analysis.define_unbox_number boxable_number_kind join_analysis
+          epa.param ~arg
+      in
+      match naked_number_kind with
+      | Naked_immediate ->
+        Join_analysis.define_untag join_analysis epa.param ~arg
+      | Naked_float -> for_boxable_number Naked_float
+      | Naked_float32 -> for_boxable_number Naked_float32
+      | Naked_int32 -> for_boxable_number Naked_int32
+      | Naked_int64 -> for_boxable_number Naked_int64
+      | Naked_nativeint -> for_boxable_number Naked_nativeint
+      | Naked_vec128 -> for_boxable_number Naked_vec128
+      | Naked_vec256 -> for_boxable_number Naked_vec256
+      | Naked_vec512 -> for_boxable_number Naked_vec512
+      | Naked_mask -> for_boxable_number Naked_mask
+      | Naked_int8 | Naked_int16 -> join_analysis)
+  in
+  aux join_analysis decision ~arg
