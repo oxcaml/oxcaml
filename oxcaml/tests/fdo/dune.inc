@@ -207,88 +207,92 @@
  (action
   (with-stdout-to
    backend.output.corrected
-   (progn
-    (run mkdir -p backend_default_cmm)
-    (with-stderr-to
-     backend_default_cmm.constructs.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -fdo-counters -dcmm -color never -o
-      backend_default_cmm/constructs.cmx %{dep:constructs.ml}))
-    (run mkdir -p backend_default_ir)
-    (with-stderr-to
-     backend_default_ir.constructs.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -fdo-counters -dcfg -color never -o
-      backend_default_ir/constructs.cmx %{dep:constructs.ml}))
-    (run %{exe:tools/fdo_annotations.exe} compare-sets
-     backend_default_cmm.constructs.cmx.dump
-     backend_default_ir.constructs.cmx.dump)
-    (run mkdir -p backend_default_cmm)
-    (with-stderr-to
-     backend_default_cmm.simplify.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -fdo-counters -dcmm -color never -o
-      backend_default_cmm/simplify.cmx %{dep:simplify.ml}))
-    (run mkdir -p backend_default_ir)
-    (with-stderr-to
-     backend_default_ir.simplify.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -fdo-counters -dcfg -color never -o
-      backend_default_ir/simplify.cmx %{dep:simplify.ml}))
-    (run %{exe:tools/fdo_annotations.exe} compare-sets
-     backend_default_cmm.simplify.cmx.dump backend_default_ir.simplify.cmx.dump)
-    (run mkdir -p backend_o3_cmm)
-    (with-stderr-to
-     backend_o3_cmm.constructs.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -dcmm -color never -o
-      backend_o3_cmm/constructs.cmx %{dep:constructs.ml}))
-    (run mkdir -p backend_o3_ir)
-    (with-stderr-to
-     backend_o3_ir.constructs.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -dcfg -color never -o
-      backend_o3_ir/constructs.cmx %{dep:constructs.ml}))
-    (run %{exe:tools/fdo_annotations.exe} compare-sets
-     backend_o3_cmm.constructs.cmx.dump backend_o3_ir.constructs.cmx.dump)
-    (run mkdir -p backend_o3_cmm)
-    (with-stderr-to
-     backend_o3_cmm.simplify.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -dcmm -color never -o
-      backend_o3_cmm/simplify.cmx %{dep:simplify.ml}))
-    (run mkdir -p backend_o3_ir)
-    (with-stderr-to
-     backend_o3_ir.simplify.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -dcfg -color never -o
-      backend_o3_ir/simplify.cmx %{dep:simplify.ml}))
-    (run %{exe:tools/fdo_annotations.exe} compare-sets
-     backend_o3_cmm.simplify.cmx.dump backend_o3_ir.simplify.cmx.dump)
-    (run mkdir -p backend_o3_merge_blocks_cmm)
-    (with-stderr-to
-     backend_o3_merge_blocks_cmm.constructs.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -dcmm
-      -color never -o backend_o3_merge_blocks_cmm/constructs.cmx
-      %{dep:constructs.ml}))
-    (run mkdir -p backend_o3_merge_blocks_ir)
-    (with-stderr-to
-     backend_o3_merge_blocks_ir.constructs.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -dcfg
-      -color never -o backend_o3_merge_blocks_ir/constructs.cmx
-      %{dep:constructs.ml}))
-    (run %{exe:tools/fdo_annotations.exe} compare-sets
-     backend_o3_merge_blocks_cmm.constructs.cmx.dump
-     backend_o3_merge_blocks_ir.constructs.cmx.dump)
-    (run mkdir -p backend_o3_merge_blocks_cmm)
-    (with-stderr-to
-     backend_o3_merge_blocks_cmm.simplify.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -dcmm
-      -color never -o backend_o3_merge_blocks_cmm/simplify.cmx
-      %{dep:simplify.ml}))
-    (run mkdir -p backend_o3_merge_blocks_ir)
-    (with-stderr-to
-     backend_o3_merge_blocks_ir.simplify.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -dcfg
-      -color never -o backend_o3_merge_blocks_ir/simplify.cmx
-      %{dep:simplify.ml}))
-    (run %{exe:tools/fdo_annotations.exe} compare-sets
-     backend_o3_merge_blocks_cmm.simplify.cmx.dump
-     backend_o3_merge_blocks_ir.simplify.cmx.dump)
-    (run %{exe:tools/fdo_annotations.exe} list
-     backend_default_ir.constructs.cmx.dump)))))
+   (setenv
+    OCAMLPARAM
+    ""
+    (progn
+     (run mkdir -p backend_default_cmm)
+     (with-stderr-to
+      backend_default_cmm.constructs.cmx.dump
+      (run %{bin:ocamlopt.opt} -c -fdo-counters -dcmm -color never -o
+       backend_default_cmm/constructs.cmx %{dep:constructs.ml}))
+     (run mkdir -p backend_default_ir)
+     (with-stderr-to
+      backend_default_ir.constructs.cmx.dump
+      (run %{bin:ocamlopt.opt} -c -fdo-counters -dcfg -color never -o
+       backend_default_ir/constructs.cmx %{dep:constructs.ml}))
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      backend_default_cmm.constructs.cmx.dump
+      backend_default_ir.constructs.cmx.dump)
+     (run mkdir -p backend_default_cmm)
+     (with-stderr-to
+      backend_default_cmm.simplify.cmx.dump
+      (run %{bin:ocamlopt.opt} -c -fdo-counters -dcmm -color never -o
+       backend_default_cmm/simplify.cmx %{dep:simplify.ml}))
+     (run mkdir -p backend_default_ir)
+     (with-stderr-to
+      backend_default_ir.simplify.cmx.dump
+      (run %{bin:ocamlopt.opt} -c -fdo-counters -dcfg -color never -o
+       backend_default_ir/simplify.cmx %{dep:simplify.ml}))
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      backend_default_cmm.simplify.cmx.dump
+      backend_default_ir.simplify.cmx.dump)
+     (run mkdir -p backend_o3_cmm)
+     (with-stderr-to
+      backend_o3_cmm.constructs.cmx.dump
+      (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -dcmm -color never -o
+       backend_o3_cmm/constructs.cmx %{dep:constructs.ml}))
+     (run mkdir -p backend_o3_ir)
+     (with-stderr-to
+      backend_o3_ir.constructs.cmx.dump
+      (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -dcfg -color never -o
+       backend_o3_ir/constructs.cmx %{dep:constructs.ml}))
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      backend_o3_cmm.constructs.cmx.dump backend_o3_ir.constructs.cmx.dump)
+     (run mkdir -p backend_o3_cmm)
+     (with-stderr-to
+      backend_o3_cmm.simplify.cmx.dump
+      (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -dcmm -color never -o
+       backend_o3_cmm/simplify.cmx %{dep:simplify.ml}))
+     (run mkdir -p backend_o3_ir)
+     (with-stderr-to
+      backend_o3_ir.simplify.cmx.dump
+      (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -dcfg -color never -o
+       backend_o3_ir/simplify.cmx %{dep:simplify.ml}))
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      backend_o3_cmm.simplify.cmx.dump backend_o3_ir.simplify.cmx.dump)
+     (run mkdir -p backend_o3_merge_blocks_cmm)
+     (with-stderr-to
+      backend_o3_merge_blocks_cmm.constructs.cmx.dump
+      (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -dcmm
+       -color never -o backend_o3_merge_blocks_cmm/constructs.cmx
+       %{dep:constructs.ml}))
+     (run mkdir -p backend_o3_merge_blocks_ir)
+     (with-stderr-to
+      backend_o3_merge_blocks_ir.constructs.cmx.dump
+      (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -dcfg
+       -color never -o backend_o3_merge_blocks_ir/constructs.cmx
+       %{dep:constructs.ml}))
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      backend_o3_merge_blocks_cmm.constructs.cmx.dump
+      backend_o3_merge_blocks_ir.constructs.cmx.dump)
+     (run mkdir -p backend_o3_merge_blocks_cmm)
+     (with-stderr-to
+      backend_o3_merge_blocks_cmm.simplify.cmx.dump
+      (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -dcmm
+       -color never -o backend_o3_merge_blocks_cmm/simplify.cmx
+       %{dep:simplify.ml}))
+     (run mkdir -p backend_o3_merge_blocks_ir)
+     (with-stderr-to
+      backend_o3_merge_blocks_ir.simplify.cmx.dump
+      (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -dcfg
+       -color never -o backend_o3_merge_blocks_ir/simplify.cmx
+       %{dep:simplify.ml}))
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      backend_o3_merge_blocks_cmm.simplify.cmx.dump
+      backend_o3_merge_blocks_ir.simplify.cmx.dump)
+     (run %{exe:tools/fdo_annotations.exe} list
+      backend_default_ir.constructs.cmx.dump))))))
 
 (rule
  (alias runtest)
