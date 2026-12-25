@@ -100,6 +100,60 @@ let compare_with_cmm ?(flags = []) ?(list = true) ~dir ~pass source =
   @ [annotations ["compare-sets"; dump; cmm]]
   @ if list then [annotations ["list"; cmm]] else []
 
+(* Traced test output depends on the generated code, so we disable features
+   whose defaults vary across CI builds (poll insertion, ASan, Cfg stack
+   checks). Pass these when compiling and linking (linking compiles startup
+   code). *)
+let fixed_flags =
+  ["-disable-poll-insertion"; "-fno-asan"; "-no-cfg-stack-checks"]
+
+(* Test program traced with the LBR emulator (tools/singlestep_profiler.c). *)
+module Traced = struct
+  type t =
+    { dir : string;
+      source : string
+    }
+
+  let path t ext = t.dir ^ "/" ^ Filename.chop_extension t.source ^ ext
+
+  let exe t = path t ".exe"
+
+  (* Trace file in [perf script] format. *)
+  let lbr t = path t ".lbr"
+
+  let cmx t source = t.dir ^ "/" ^ Filename.chop_extension source ^ ".cmx"
+
+  let compile_without_metadata t source =
+    compile ~output:(cmx t source) ~flags:(fixed_flags @ ["-O3"]) source
+
+  let compile_with_metadata t =
+    compile ~output:(cmx t t.source)
+      ~flags:
+        (fixed_flags
+        @ ["-O3"; "-fdo-metadata"; "-fdo-metadata-names"; "-I"; t.dir])
+      t.source
+
+  (* Link the program, with the modules compiled without metadata first, and run
+     it, printing its result. *)
+  let trace ?(without_metadata = []) t =
+    let objects =
+      ("%{dep:tools/singlestep_profiler.o}" :: List.map (cmx t) without_metadata)
+      @ [cmx t t.source]
+    in
+    [ run
+        (("%{bin:ocamlopt.opt}" :: fixed_flags)
+        @ ["-ccopt"; "-no-pie"; "-o"; exe t]
+        @ objects);
+      (* [run] would make the program a dependency, and no rule builds it. *)
+      field "system" [Atom (Printf.sprintf "%S" ("./" ^ exe t ^ " " ^ lbr t))]
+    ]
+
+  let decode t args =
+    run
+      (("%{bin:oxcaml-fdo-decode}" :: args)
+      @ ["-perf-script-output"; lbr t; "-binary"; exe t])
+end
+
 (* {2 Tests} *)
 
 let main_context = List (atoms ["="; "%{context_name}"; "\"main\""])
@@ -135,7 +189,7 @@ let units names =
   field "executables"
     [ field "names" (atoms names);
       field "modules" (atoms ("test_ir" :: names));
-      field "libraries" [Atom "ocamloptcomp"] ]
+      field "libraries" (atoms ["ocamloptcomp"; "fdo_decode"]) ]
   :: List.concat_map
        (fun name -> expect name [run ["./" ^ name ^ ".exe"]])
        names
@@ -239,7 +293,8 @@ let tests =
         "simplify_terminator_counters";
         "ssa_counters";
         "cfg_to_linear_counters";
-        "metadata_format" ];
+        "metadata_format";
+        "perf_script_parsing" ];
     expect "function_ids"
       (let original = fexpr ~pass:"raw" "function_ids.ml" in
        let edited =
@@ -293,6 +348,16 @@ let tests =
     metadata
       ~sources:["actions.ml"; "constructs.ml"; "simplify.ml"]
       ~print:["actions.ml"];
+    (* The decisions of the decoder for each sample of a trace. *)
+    expect ~requires:amd64_linux "decode_trace"
+      (let traced =
+         { Traced.dir = "decode_trace"; source = "decode_trace.ml" }
+       in
+       let fold = "decode_trace_fold.ml" in
+       Traced.compile_without_metadata traced fold
+       @ Traced.compile_with_metadata traced
+       @ Traced.trace traced ~without_metadata:[fold]
+       @ [Traced.decode traced ["-dump-trace"]]);
     codegen
       ~sources:
         [ "body_hash.ml";

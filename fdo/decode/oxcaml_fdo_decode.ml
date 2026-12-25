@@ -26,32 +26,56 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(* The FDO tool for OxCaml executables. For now, it prints the FDO metadata of
-   an executable compiled with -fdo-metadata (see [Fdo_metadata_decode]):
+(*= Decodes an LBR perf profile of an executable compiled with -fdo-metadata:
 
-   oxcaml-fdo-decode -dump-metadata -binary ./prog
+      perf record -e cycles:u -j any,u -- ./prog
+      oxcaml-fdo-decode -dump-trace -perf-data perf.data -binary ./prog
 
-   Positions are stored as hashes, so the dump prints hashes unless the
-   executable was compiled with -fdo-metadata-names. *)
+    Dumps print position hashes unless the executable was compiled with
+    -fdo-metadata-names. *)
 (* CR-someday yusumez: Add a README.md (probably under fdo/) that describes how
    to use FDO. *)
 
 module Elf_info = Fdo_decode.Elf_info
 module Fdo_metadata_decode = Fdo_decode.Fdo_metadata_decode
+module Fdo_sample_decode = Fdo_decode.Fdo_sample_decode
+module Perf_script = Fdo_decode.Perf_script
 
-let usage = "usage: oxcaml-fdo-decode -dump-metadata -binary <exe>"
+let usage =
+  "usage: oxcaml-fdo-decode -dump-trace (-perf-data <perf.data> | \
+   -perf-script-output <file>) -binary <exe>\n\
+  \       oxcaml-fdo-decode -dump-metadata -binary <exe>"
 
 let binary = ref ""
 
+let perf_data = ref "perf.data"
+
+let perf_script_output = ref None
+
 let dump_metadata = ref false
 
+let dump_trace = ref false
+
 let args =
-  [ "-binary", Arg.Set_string binary, "<file>  the executable";
+  [ "-binary", Arg.Set_string binary, "<file>  the profiled executable";
+    ( "-perf-data",
+      Arg.Set_string perf_data,
+      "<file>  the perf profile to decode (default: perf.data)" );
+    ( "-perf-script-output",
+      Arg.String (fun file -> perf_script_output := Some file),
+      "<file>  read the captured output of 'perf script -F\n\
+      \     pid,period,brstack --show-mmap-events --show-task-events' instead\n\
+      \     of running perf" );
+    ( "-dump-trace",
+      Arg.Set dump_trace,
+      " print the decisions of the decoder for each sample" );
     ( "-dump-metadata",
       Arg.Set dump_metadata,
       " print the FDO metadata of -binary and exit" ) ]
 
-type mode = Dump_metadata
+type mode =
+  | Dump_metadata
+  | Dump_trace
 
 (* The mode the arguments select, or [None] if they are incomplete. *)
 let mode () =
@@ -59,6 +83,8 @@ let mode () =
   then None
   else if !dump_metadata
   then Some Dump_metadata
+  else if !dump_trace
+  then Some Dump_trace
   else None
 
 (* Raised, with a message for the user, on an error that ends the program. *)
@@ -82,10 +108,35 @@ let read_metadata elf =
       error "%s: malformed %s section: %s" filename
         Fdo_metadata_format.section_name message)
 
+let iter_samples elf ~f =
+  let executable : Perf_script.Executable.t =
+    { path = !binary; address_of_offset = Elf_info.address_of_offset elf }
+  in
+  match
+    match !perf_script_output with
+    | None -> Perf_script.collect ~executable ~perf_data:!perf_data ~f
+    | Some file ->
+      In_channel.with_open_text file (Perf_script.iter_channel ~executable ~f)
+  with
+  | () -> ()
+  | exception Perf_script.Malformed message ->
+    error "%s: %s"
+      (Option.value !perf_script_output ~default:!perf_data)
+      message
+
+let print_trace elf =
+  let decoder = Fdo_sample_decode.create (read_metadata elf) in
+  iter_samples elf ~f:(fun (sample : Perf_script.Sample.t) ->
+      Format.printf "sample@.";
+      (* CR-soon yusumez: replace the [ignore] *)
+      Fdo_sample_decode.process_sample ~trace:Format.std_formatter decoder
+        ~code_byte:(Elf_info.code_byte elf) ~branches:sample.branches ~f:ignore)
+
 let run = function
   | Dump_metadata ->
     Fdo_metadata_decode.print Format.std_formatter
       (read_metadata (Elf_info.read !binary))
+  | Dump_trace -> print_trace (Elf_info.read !binary)
 
 let () =
   Arg.parse args
