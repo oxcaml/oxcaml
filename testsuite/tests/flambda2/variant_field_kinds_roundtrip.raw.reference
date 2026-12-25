@@ -1,0 +1,20 @@
+let $first_const_0 = Block 0 () in
+(let code size(2)
+       read_0 (block, offset : int64)
+         my_closure &my_alloc_region my_depth
+         : val =
+   let next_depth = rec_info (succ my_depth) in
+   let field =
+     %read_offset.kind[[`5`], [[`0`, `2`, [`float`], [[value, or_null],
+       [[`7`], [[`0`, `1`, [`float`], [[value], [`float`]]]]],
+       [`float`]]]]].mut (block, offset)
+   in
+   goto ret (field)
+ in
+ let read = closure read_0 @read &toplevel in
+ let Pmakeblock = %block.[`0`].`toplevel` (read) in
+ goto k (Pmakeblock))
+  where k define_root_symbol (module_block) =
+    let field_0 = %block_load.tag[`0`].`size`[`1`].[`0`] (module_block) in
+    let $. = Block 0 (field_0) in
+    goto ret ($.)
