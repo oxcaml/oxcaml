@@ -29,8 +29,9 @@
 (** An FDO profile represents execution counts for certain locations in code
     (labelled via [Fdo_counter.t]s). The counts form a forest of inverse tries
     over positions where deeper vertices contain more context. It can be queried
-    via {!count}. It also contains the body hash of every function of the
-    profiled build ({!body_status}). *)
+    via {!count}. It also contains information about the functions that each
+    call site reached ({!call_targets}) and the body hash of every function of
+    the profiled build ({!body_status}). *)
 
 type t
 
@@ -87,7 +88,13 @@ val body_status :
   body_hash:Fdo_counter.Body_hash.t ->
   Body_status.t
 
-(** Prints the tries and body hashes, formatting positions with [name]. *)
+(** Given a callsite counter, list all the entry positions reached via that call
+    with their corresponding counts. *)
+val call_targets :
+  t -> Fdo_counter.t -> (Fdo_counter.Position_hash.t * Bound.t) list
+
+(** Prints the tries, body hashes and call targets, formatting positions with
+    [name]. *)
 val print :
   name:(Fdo_counter.Position_hash.t -> string) -> Format.formatter -> t -> unit
 

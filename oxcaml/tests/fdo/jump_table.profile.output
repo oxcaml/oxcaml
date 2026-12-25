@@ -39,3 +39,8 @@ bodies:
   "Jump_table.run":0 29ad3917
   "Jump_table.(fun)@param,run,a":0 3371523c
   "Jump_table.step":0 9b20b0ad
+call targets:
+  "Jump_table.run":0:29ad3917:6:call
+    "Jump_table.step":0
+  "Jump_table.(fun)@param,run,a":0:3371523c:0:call
+    "Jump_table.run":0

@@ -110,6 +110,10 @@ let compare_with_cmm ?(flags = []) ?(list = true) ~dir ~pass source =
 let fixed_flags =
   ["-disable-poll-insertion"; "-fno-asan"; "-no-cfg-stack-checks"]
 
+(* Link with [fixed_flags] too, as linking compiles startup code. *)
+let link ~exe flags objects =
+  run (("%{bin:ocamlopt.opt}" :: fixed_flags) @ flags @ ["-o"; exe] @ objects)
+
 (* Test program traced with the LBR emulator (tools/singlestep_profiler.c). *)
 module Traced = struct
   type t =
@@ -143,10 +147,7 @@ module Traced = struct
       ("%{dep:tools/singlestep_profiler.o}" :: List.map (cmx t) without_metadata)
       @ [cmx t t.source]
     in
-    [ run
-        (("%{bin:ocamlopt.opt}" :: fixed_flags)
-        @ ["-ccopt"; "-no-pie"; "-o"; exe t]
-        @ objects);
+    [ link ~exe:(exe t) ["-ccopt"; "-no-pie"] objects;
       (* [run] would make the program a dependency, and no rule builds it. *)
       field "system" [Atom (Printf.sprintf "%S" ("./" ^ exe t ^ " " ^ lbr t))]
     ]
@@ -156,7 +157,8 @@ module Traced = struct
       (("%{bin:oxcaml-fdo-decode}" :: args)
       @ ["-perf-script-output"; lbr t; "-binary"; exe t])
 
-  let profile t = path t ".fdo"
+  (* Kept in the rule's directory so other rules can depend on it. *)
+  let profile t = t.dir ^ ".fdo"
 
   let decode_profile t =
     [ decode t ["-o"; profile t];
@@ -186,7 +188,8 @@ end
 
 let main_context = List (atoms ["="; "%{context_name}"; "\"main\""])
 
-(* [-fdo-metadata] is only supported on amd64 ELF targets. *)
+(* [-fdo-metadata] and [-fdo-reorder-functions] are only supported on amd64 ELF
+   targets. *)
 let amd64_linux =
   [ List (atoms ["="; "%{system}"; "\"linux\""]);
     List (atoms ["="; "%{architecture}"; "\"amd64\""]) ]
@@ -199,18 +202,21 @@ let enabled_if requires =
 
 (* For each [name, actions] of [outputs], run [actions] and compare what they
    print with [name ^ ".output"]. The actions run in order in one rule, so that
-   they can share files. The tests only run where the conditions [requires]
-   hold. *)
-let expect_all ?(requires = []) outputs =
+   they can share files. [targets] are the files that the rule also writes for
+   other rules. The tests only run where the conditions [requires] hold. *)
+let expect_all ?(requires = []) ?(targets = []) outputs =
   let corrected name = name ^ ".output.corrected" in
   field "rule"
-    [ enabled_if requires;
-      field "action"
-        [ progn
-            (List.map
-               (fun (name, actions) ->
-                 field "with-stdout-to" [Atom (corrected name); progn actions])
-               outputs) ] ]
+    ((match targets with
+       | [] -> []
+       | targets -> [field "targets" (atoms targets)])
+    @ [ enabled_if requires;
+        field "action"
+          [ progn
+              (List.map
+                 (fun (name, actions) ->
+                   field "with-stdout-to" [Atom (corrected name); progn actions])
+                 outputs) ] ])
   :: List.map
        (fun (name, _) ->
          let output = name ^ ".output" in
@@ -334,6 +340,8 @@ let metadata ~sources ~print =
 
    - [layout]: the block layout of each function.
 
+   - [call_graph]: the edges of the call graph profile.
+
    [counts] and [layout] print the blocks of the Cfg, which the flags that some
    CI builds set in OCAMLPARAM change. Command-line flags cannot override them,
    so the stages run without OCAMLPARAM. *)
@@ -341,6 +349,7 @@ let traced name =
   let traced = { Traced.dir = name; source = name ^ ".ml" } in
   let stage stage actions = name ^ "." ^ stage, [without_ocamlparam actions] in
   expect_all ~requires:amd64_linux
+    ~targets:[Traced.profile traced]
     [ stage "profile"
         (Traced.compile_with_metadata traced
         @ Traced.trace traced
@@ -350,7 +359,11 @@ let traced name =
       stage "layout"
         (Traced.compile_with_profile traced ~stage:"layout"
            ~lines:["FDO block frequencies"; "layout:"]
-           ["-fdo-reorder-blocks"]) ]
+           ["-fdo-reorder-blocks"]);
+      stage "call_graph"
+        (Traced.compile_with_profile traced ~stage:"call_graph"
+           ~lines:["FDO block frequencies"; "call from"]
+           ["-fdo-reorder-functions"]) ]
 
 let tests =
   [ units
@@ -427,6 +440,35 @@ let tests =
        @ Traced.trace traced ~without_metadata:[fold]
        @ [Traced.decode traced ["-dump-trace"]]);
     traced "specialize";
+    (* Link [specialize] with lld and the call graph profile, then print the
+       resulting function order. lld sorts with its default cdsort algorithm.
+       Like [specialize], whose profile this reads, it runs without
+       OCAMLPARAM. *)
+    (* CR yusumez for yusumez: Think about whether this needs to run without
+       OCAMLPARAM. Running it with the OCAMLPARAM of CI on the profile of
+       [specialize], which is compiled without OCAMLPARAM, is not tested. *)
+    expect
+      ~requires:(amd64_linux @ [Atom "%{bin-available:ld.lld}"])
+      "function_order"
+      (let cmx = "function_order/specialize.cmx"
+       and exe = "function_order/specialize.exe" in
+       [ without_ocamlparam
+           (compile ~output:cmx
+              ~flags:
+                (fixed_flags
+                @ [ "-O3";
+                    "-fdo-profile";
+                    "%{dep:specialize.fdo}";
+                    "-fdo-reorder-blocks";
+                    "-fdo-reorder-functions" ])
+              "specialize.ml"
+           @ [ link ~exe
+                 ["-ccopt"; "-no-pie"; "-ccopt"; "-fuse-ld=lld"]
+                 ["%{dep:tools/singlestep_profiler.o}"; cmx];
+               field "pipe-stdout"
+                 [ run ["nm"; "-n"; "--defined-only"; exe];
+                   run ["grep"; "\" [tT] camlSpecialize\""];
+                   run ["cut"; "\"-d \""; "-f3"] ] ]) ]);
     traced "jump_table";
     codegen
       ~sources:

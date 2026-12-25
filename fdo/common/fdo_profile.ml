@@ -37,10 +37,14 @@ exception Error of string
     header:
       magic number      its last byte is the version
       roots             u64    offset of the root index
+      call targets      u64    offset of the call-target index
       bodies            u64    offset of the body index
     nodes, each child before its parent:
       children          u32 n, then n x entry, sorted by unsigned hash
     root index:         u32 n, then n x entry, sorted by unsigned hash
+    call-target index:  same layout as the root index, with all counts 0. Each
+                        root is a call site, and its children are the entry
+                        positions of functions reached from that site.
     body index:         u32 n, then n x (entry position hash u32, body hash u32),
                         sorted by unsigned hash
 
@@ -53,7 +57,7 @@ exception Error of string
     end at a node (its count minus its children's counts) therefore only reads
     its children array, without following each child's offset. *)
 
-let magic_number = "oxcaml-fdo-profile\001"
+let magic_number = "oxcaml-fdo-profile\002"
 
 type bigstring =
   (char, Bigarray.int8_unsigned_elt, Bigarray.c_layout) Bigarray.Array1.t
@@ -127,6 +131,8 @@ module Entries = struct
   (* Entries are identified by their offset, which is also the handle of the
      node they lead to. *)
   let entry { base; entry_size; _ } i = base + (entry_size * i)
+
+  let hash_at raw t i = Raw.hash raw (entry t i)
 
   let iter t ~f =
     for i = 0 to t.length - 1 do
@@ -219,6 +225,7 @@ end
 type t =
   { raw : Raw.t;
     roots : Entries.t;
+    call_roots : Entries.t;
     bodies : Entries.t
   }
 
@@ -245,7 +252,8 @@ let of_data ~filename data =
   let header = String.length magic_number in
   { raw;
     roots = index ~entry_size:Entries.node_entry_size header;
-    bodies = index ~entry_size:Entries.body_entry_size (header + 8)
+    call_roots = index ~entry_size:Entries.node_entry_size (header + 8);
+    bodies = index ~entry_size:Entries.body_entry_size (header + 16)
   }
 
 let mmap : (string -> bigstring) option ref = ref None
@@ -392,6 +400,24 @@ let count t counter : Bound.t =
   | None ->
     if position_existed t position then Bound.exact 0. else Bound.unbounded
 
+let call_targets t callsite =
+  match
+    Entries.find t.raw t.call_roots
+      (Fdo_counter.Position.hash (Fdo_counter.position callsite))
+  with
+  | None -> []
+  | Some node ->
+    (* Look up each callee's entry in the calling context of [callsite]. *)
+    let context =
+      Fdo_counter.position callsite :: Fdo_counter.inlining_stack callsite
+    in
+    let children = Handle.children t.raw node in
+    List.init children.length (Entries.hash_at t.raw children)
+    |> List.filter_map (fun callee ->
+        Option.map
+          (fun root -> callee, count_in_context t root context)
+          (find_root t callee))
+
 let print_tries ~name ppf t =
   let rec print_entries ~depth entries =
     Entries.iter entries ~f:(fun node ->
@@ -414,7 +440,12 @@ let print ~name ppf t =
   Entries.iter t.bodies ~f:(fun pos ->
       Format.fprintf ppf "  %s %a@."
         (name (Raw.hash t.raw pos))
-        Fdo_counter.Body_hash.print (body_hash_at t pos))
+        Fdo_counter.Body_hash.print (body_hash_at t pos));
+  Format.fprintf ppf "call targets:@.";
+  Entries.iter t.call_roots ~f:(fun node ->
+      Format.fprintf ppf "  %s@." (name (Handle.hash t.raw node));
+      Entries.iter (Handle.children t.raw node) ~f:(fun callee ->
+          Format.fprintf ppf "    %s@." (name (Handle.hash t.raw callee))))
 
 module Writer = struct
   module Node = struct
@@ -458,6 +489,20 @@ module Writer = struct
 
   let add t path ~count = add_path t.roots path ~count
 
+  (* Invert the first level of function-entry tries to map each call site to the
+     function entries it reached. *)
+  let call_targets t =
+    let index = Hash.Tbl.create 256 in
+    Hash.Tbl.iter
+      (fun callee (node : Node.t) ->
+        if Hash.is_function_entry callee
+        then
+          Hash.Tbl.iter
+            (fun callsite _ -> add_path index [callsite; callee] ~count:0L)
+            node.children)
+      t.roots;
+    index
+
   let sorted table =
     Hash.Tbl.fold (fun hash value acc -> (hash, value) :: acc) table []
     |> List.sort (fun (a, _) (b, _) -> Hash.compare a b)
@@ -489,11 +534,14 @@ module Writer = struct
       (sorted table)
 
   let serialize t =
-    let header_size = String.length magic_number + 16 in
+    let header_size = String.length magic_number + 24 in
     let body = Buffer.create 65536 in
     let roots = emit_nodes body ~base:header_size t.roots in
+    let call_roots = emit_nodes body ~base:header_size (call_targets t) in
     let roots_offset = header_size + Buffer.length body in
     add_entries body roots;
+    let call_roots_offset = header_size + Buffer.length body in
+    add_entries body call_roots;
     let bodies_offset = header_size + Buffer.length body in
     let bodies = sorted t.bodies in
     add_u32 body (List.length bodies);
@@ -505,6 +553,7 @@ module Writer = struct
     let header = Buffer.create header_size in
     Buffer.add_string header magic_number;
     add_offset header roots_offset;
+    add_offset header call_roots_offset;
     add_offset header bodies_offset;
     header, body
 

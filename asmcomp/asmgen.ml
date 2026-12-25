@@ -431,11 +431,17 @@ let reorder_blocks_random ppf_dump cl =
    them. *)
 let use_fdo_profile ppf_dump cl =
   let dump = !Oxcaml_flags.dump_fdo
-  and reorder_blocks = !Oxcaml_flags.fdo_reorder_blocks in
+  and reorder_blocks = !Oxcaml_flags.fdo_reorder_blocks
+  and reorder_functions = !Oxcaml_flags.fdo_reorder_functions in
   match Oxcaml_flags.fdo_profile () with
-  | Some profile when dump || reorder_blocks ->
+  | Some profile when dump || reorder_blocks || reorder_functions ->
     let counts = Cfg_fdo_counts.compute profile cl in
     if dump then Cfg_fdo_counts.dump ppf_dump counts;
+    if reorder_functions
+    then
+      Cfg_fdo_call_graph.record
+        ~dump:(if dump then Some ppf_dump else None)
+        profile counts (Cfg_with_layout.cfg cl);
     if reorder_blocks
     then (
       Cfg_fdo_layout.reorder_blocks counts cl;

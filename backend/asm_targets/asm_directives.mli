@@ -382,6 +382,10 @@ val offset_into_dwarf_section_symbol :
 val reloc_x86_64_plt32 :
   offset_from_this:int64 -> target_symbol:Asm_symbol.t -> addend:int64 -> unit
 
+(** Emit an [R_X86_64_NONE] relocation for [target_symbol] at the current
+    position, recording a reference without patching anything. *)
+val reloc_x86_64_none : target_symbol:Asm_symbol.t -> unit
+
 module Directive : sig
   module Constant : sig
     type t = private
@@ -452,7 +456,9 @@ module Directive : sig
   type comment = private string
 
   (* ELF specific *)
-  type reloc_type = R_X86_64_PLT32
+  type reloc_type =
+    | R_X86_64_PLT32
+    | R_X86_64_NONE
   (* X86 only *)
 
   (** Internal representation of directives. Only needed if writing a custom
