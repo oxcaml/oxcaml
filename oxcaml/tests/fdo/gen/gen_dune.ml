@@ -28,6 +28,9 @@ let run args = field "run" (atoms args)
 
 let progn = function [action] -> action | actions -> field "progn" actions
 
+let without_ocamlparam actions =
+  field "setenv" [Atom "OCAMLPARAM"; Atom "\"\""; progn actions]
+
 (* The file for the dumps of a compile to [output]. It is in the directory of
    the rule, as dune requires of its targets. *)
 let dump_file output =
@@ -194,11 +197,17 @@ let backend ~sources ~(configs : named_flags list) ~ir_dump =
     @ [ annotations
           ["compare-sets"; dump config source "cmm"; dump config source "ir"] ]
   in
+  (* [-dcfg] prints the CFG after each pass that runs, so optional passes set in
+     CI's OCAMLPARAM (like [vectorize]) duplicate the listing, and [use-ssa]
+     drops counters before SSA carries them. Command-line flags cannot override
+     settings after [_] in OCAMLPARAM. *)
   expect "backend"
-    (List.concat_map
-       (fun config -> List.concat_map (compare config) sources)
-       configs
-    @ [annotations ["list"; dump (List.hd configs) (List.hd sources) "ir"]])
+    [ without_ocamlparam
+        (List.concat_map
+           (fun config -> List.concat_map (compare config) sources)
+           configs
+        @ [annotations ["list"; dump (List.hd configs) (List.hd sources) "ir"]]
+        ) ]
 
 let tests =
   [ units
