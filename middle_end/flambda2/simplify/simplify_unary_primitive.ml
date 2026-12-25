@@ -834,12 +834,19 @@ let simplify_duplicate_array ~kind:_ ~(source_mutability : Mutability.t)
       Named.print original_term
 
 let simplify_duplicate_block ~kind:_ ~alloc_region:_ dacc ~original_term ~arg:_
-    ~arg_ty ~result_var =
-  (* Any alias in the type to the whole block will be dropped, but aliases
-     inside the type (e.g. in fields) can remain. *)
-  let ty = T.remove_outermost_alias (DA.typing_env dacc) arg_ty in
-  let dacc = DA.add_variable dacc result_var ty in
-  SPR.create original_term ~try_reify:false dacc
+    ~arg_ty:_ ~result_var =
+  (* The copy must not be given the type of the original block. This primitive
+     is only generated for functional updates of large records, which write the
+     fields being updated into the copy afterwards, using [Block_set]. Those
+     writes do not affect the typing environment. If the type of the original
+     described the contents of one of those fields, a later read of that field
+     from the copy (which is an immutable load, unless the field is mutable in
+     the source language) would be simplified to the contents of the field in
+     the original. *)
+  (* CR mshinwell: The type of the copy could be more precise, for example by
+     describing the fields that are not updated, if the fields being updated
+     were arguments of this primitive instead of being written afterwards. *)
+  SPR.create_unknown dacc ~result_var K.value ~original_term
 
 let simplify_obj_dup ~alloc_region dbg dacc ~original_term ~arg ~arg_ty
     ~result_var =
