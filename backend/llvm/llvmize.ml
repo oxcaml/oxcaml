@@ -45,7 +45,9 @@ module E = LL.Function.Emitter
 module I = LL.Instruction
 module F = LL.Format
 
-type error = Llvm_tool_failed of (string * int)
+type error =
+  | Llvm_tool_failed of (string * int)
+  | Unsupported_target
 
 exception Error of error
 
@@ -1892,7 +1894,20 @@ let declare_data t =
 
 (* Interface with the rest of the compiler *)
 
+(* The target must match [target_triple] and [data_layout]. *)
+let check_target () =
+  let supported =
+    match Target_system.architecture (), Target_system.system () with
+    | X86_64, Linux -> true
+    | ( (IA32 | X86_64 | ARM | AArch64 | POWER | Z | Riscv),
+        ( Linux | Windows _ | MacOS_like | FreeBSD | NetBSD | OpenBSD
+        | Generic_BSD | Solaris | Dragonfly | GNU | BeOS | Unknown ) ) ->
+      false
+  in
+  if not supported then raise (Error Unsupported_target)
+
 let init ~output_prefix ~ppf_dump =
+  check_target ();
   fail_if_not ~msg:"stack checks not supported" "init" Config.no_stack_checks;
   fail_if_not ~msg:"-internal-assembler not supported" "init"
     (not !Emitaux.binary_backend_available);
@@ -2158,6 +2173,11 @@ let end_assembly () =
 let report_error ppf = function
   | Llvm_tool_failed (fn, ret_code) ->
     Format_doc.fprintf ppf "Error running opt/llc on %s: %d" fn ret_code
+  | Unsupported_target ->
+    Format_doc.fprintf ppf
+      "The LLVM backend only supports amd64 Linux, but this compiler targets \
+       %s %s"
+      Config.architecture Config.system
 
 let () =
   Location.register_error_of_exn (function
