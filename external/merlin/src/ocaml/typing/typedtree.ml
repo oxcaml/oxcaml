@@ -367,7 +367,7 @@ and expression_desc =
       representation : Types.record_representation;
       extended_expression :
         (expression * Jkind.sort * Types.record_representation
-         * Unique_barrier.t) option;
+         * Unique_barrier.t * locality_mode_l) option;
       locality_mode : locality_mode_r option
     }
   | Texp_record_unboxed_product of {

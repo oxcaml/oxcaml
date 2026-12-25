@@ -146,7 +146,7 @@ let make () = B {
 }
 
 let () =
-  match Sys.opaque_identity (make ()) with
+  match (Sys.opaque_identity make) () with
   | A _ -> failwith "initializer must produce B"
   | B r ->
     let rec copied = B { r with f000 = #() }

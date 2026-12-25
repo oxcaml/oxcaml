@@ -1,0 +1,6 @@
+raise:false the GC changed 0 words of a stack-allocated array
+raise:true the GC changed 0 words of a stack-allocated array
+raise:false the GC changed 0 words of a stack-allocated array
+raise:true the GC changed 0 words of a stack-allocated array
+raise:false the GC changed 0 words of a stack-allocated array
+raise:true the GC changed 0 words of a stack-allocated array
