@@ -49,18 +49,20 @@ end
         runtime = globalThis.jsoo_runtime,
         caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
         Assert_failure = runtime.caml_get_global_predef("Assert_failure"),
-        _a_ = [0, runtime.caml_string_of_jsbytes("test.ml"), 12, 38];
+        _a_ = [0, runtime.caml_string_of_jsbytes("test.ml"), 12, 38],
+        offset = [0, 1],
+        offset$0 = [0, 1];
        runtime.foo
         (function(param){
           function f(param){
            throw caml_maybe_attach_backtrace([0, Assert_failure, _a_], 1);
           }
-          var block = [0, f(0), 24029], dst = block, offset = 1;
+          var block = [0, f(0), 24029], dst = block, offset$1 = offset;
           for(;;){
            var dst$0 = [0, f(0), 24029];
-           dst[offset + 1] = dst$0;
+           runtime.caml_set_idx_bytecode(dst, offset$1, dst$0);
            dst = dst$0;
-           offset = 1;
+           offset$1 = offset$0;
           }
          });
        runtime.caml_register_global([0, [0]], "Test");
