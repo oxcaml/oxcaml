@@ -1,0 +1,5 @@
+File "index_recmodule_cycle.ml", line 32, characters 9-16:
+32 | let _ = (M.empty : int)
+              ^^^^^^^
+Error: The value M.empty has type M.t = Set.Make(T).t
+       but an expression was expected of type int
