@@ -191,3 +191,37 @@ let[@inline never] f12 : type a. a rep12 * a -> int = function
 let () =
   assert (f12 (Block12, (1, 2)) = 1);
   assert (f12 (Int12, Sys.opaque_identity 0) = 0)
+
+(* Regression test: total match where the argument is a float record in one
+   case and a block of another kind in the others. The join of the kinds of
+   the cases used to be a kind that stops the compiler with a fatal error. *)
+type floats13 = { x13 : float; y13 : float }
+
+type 'a rep13 =
+  | Floats13 : floats13 rep13
+  | Option13 : int option rep13
+  | Tuple13 : (int * int) rep13
+
+let[@inline never] f13 : type a. a rep13 * a -> int = function
+  | Floats13, { x13; y13 } -> int_of_float (x13 +. y13)
+  | Option13, Some i -> i
+  | Option13, None -> 0
+  | Tuple13, (a, b) -> a + b
+
+let () =
+  assert (f13 (Floats13, { x13 = 1.; y13 = 2. }) = 3);
+  assert (f13 (Option13, Some 4) = 4);
+  assert (f13 (Option13, None) = 0);
+  assert (f13 (Tuple13, (5, 6)) = 11)
+
+(* The same with the float record in the last case, and without a constant
+   constructor in the other case. *)
+type 'a rep14 = Tuple14 : (int * int) rep14 | Floats14 : floats13 rep14
+
+let[@inline never] f14 : type a. a rep14 * a -> a = function
+  | Tuple14, t -> t
+  | Floats14, r -> r
+
+let () =
+  assert (f14 (Tuple14, (1, 2)) = (1, 2));
+  assert ((f14 (Floats14, { x13 = 1.; y13 = 2. })).y13 = 2.)
