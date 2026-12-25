@@ -210,14 +210,16 @@ let eval (expr : 'a expr) =
         -> 'b eval
      }] *)
   let lambda =
-    let _static_data, raw_lambda =
-      Slambda.eval ~cu_static_data:Compilenv.get_static_data
+    let tlambda =
+      Simplif.simplify_lambda
+        ~restrict_to_upstream_dwarf:!Clflags.restrict_to_upstream_dwarf
+        ~gdwarf_may_alter_codegen:!Dwarf_flags.gdwarf_may_alter_codegen
         tlambda_program.code
     in
-    Simplif.simplify_lambda
-      ~restrict_to_upstream_dwarf:!Clflags.restrict_to_upstream_dwarf
-      ~gdwarf_may_alter_codegen:!Dwarf_flags.gdwarf_may_alter_codegen
-      raw_lambda
+    let _static_data, lambda =
+      Slambda.eval ~cu_static_data:Compilenv.get_static_data tlambda
+    in
+    lambda
   in
   let program = { tlambda_program with code = lambda } in
   (* TODO may want to revisit this formatter which appears to eat everything *)
