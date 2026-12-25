@@ -123,10 +123,10 @@ let code inline(never) loopify(never) size(10) newer_version_of(add_float32_7)
       add_float32_7_1 (x : float32 boxed, y : float32 boxed)
         my_closure &my_alloc_region my_depth
         : float32 boxed =
-  let prim = %unbox_num.fnt32 (y) in
-  let prim_1 = %unbox_num.fnt32 (x) in
+  let prim = %unbox_num.`float32` (y) in
+  let prim_1 = %unbox_num.`float32` (x) in
   let prim_2 = %bfloat_arith.`float32`.add (prim_1, prim) in
-  let float32_add = %box_num.fnt32.my_alloc_region (prim_2) in
+  let float32_add = %box_num.`float32`.my_alloc_region (prim_2) in
   goto ret (float32_add)
 in
 let $add_float32_8 = closure add_float32_7_1 @add_float32 &toplevel in
@@ -155,16 +155,16 @@ let code loopify(never) size(23) newer_version_of(test_float32_9)
         : imm tagged =
   (let prim = %untag_imm (b) in
    let prim_1 = %num_conv.[`imm`].[`float32`] (prim) in
-   let float32_of_int = %box_num.fnt32.my_alloc_region (prim_1) in
+   let float32_of_int = %box_num.`float32`.my_alloc_region (prim_1) in
    let prim_2 = %untag_imm (a) in
    let prim_3 = %num_conv.[`imm`].[`float32`] (prim_2) in
-   let float32_of_int_1 = %box_num.fnt32.my_alloc_region (prim_3) in
+   let float32_of_int_1 = %box_num.`float32`.my_alloc_region (prim_3) in
    apply direct(add_float32_7_1 &my_alloc_region)
      ($add_float32_8 : _ -> float32 boxed)
        (float32_of_int_1, float32_of_int)
        -> k)
     where k (apply_result : float32 boxed) =
-      let prim = %unbox_num.fnt32 (apply_result) in
+      let prim = %unbox_num.`float32` (apply_result) in
       let prim_1 = %num_conv.[`float32`].[`imm`] (prim) in
       let int_of_float32 = %tag_imm (prim_1) in
       goto ret (int_of_float32)

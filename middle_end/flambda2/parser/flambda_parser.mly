@@ -405,7 +405,7 @@ prim_param:
       subvals = separated_nonempty_list(COMMA, prim_param);
     RBRACK
     { Labeled (label, subvals) }
-  | LBRACK; ps = separated_nonempty_list(COMMA, prim_param); RBRACK
+  | LBRACK; ps = separated_list(COMMA, prim_param); RBRACK
     { Anonymous ps }
 
 prim_op:
