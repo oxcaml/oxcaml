@@ -1,4 +1,7 @@
-(executable (name fdo_counters) (modules fdo_counters) (libraries ocamlcommon))
+(executables
+ (names fdo_counters cmm_switch_counters)
+ (modules test_ir fdo_counters cmm_switch_counters)
+ (libraries ocamloptcomp))
 
 (rule
  (enabled_if (= %{context_name} "main"))
@@ -10,6 +13,19 @@
  (enabled_if (= %{context_name} "main"))
  (deps fdo_counters.output fdo_counters.output.corrected)
  (action (diff fdo_counters.output fdo_counters.output.corrected)))
+
+(rule
+ (enabled_if (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   cmm_switch_counters.output.corrected
+   (run ./cmm_switch_counters.exe))))
+
+(rule
+ (alias runtest)
+ (enabled_if (= %{context_name} "main"))
+ (deps cmm_switch_counters.output cmm_switch_counters.output.corrected)
+ (action (diff cmm_switch_counters.output cmm_switch_counters.output.corrected)))
 
 (rule
  (enabled_if (= %{context_name} "main"))
@@ -111,6 +127,51 @@
  (action (diff simplify_o3_reaper.output simplify_o3_reaper.output.corrected)))
 
 (rule
+ (enabled_if (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   to_cmm.output.corrected
+   (progn
+    (run mkdir -p to_cmm)
+    (with-stderr-to
+     to_cmm.constructs.cmx.dump
+     (run %{bin:ocamlopt.opt} -c -dcmm -fdo-counters -fexpr-print-fdo-counters
+      -fexpr-print-branch-annotations -dflambda-heavy-invariants
+      -dfexpr-annot-after simplify -color never -o to_cmm/constructs.cmx
+      %{dep:constructs.ml}))
+    (run %{exe:tools/fdo_annotations.exe} compare-sets
+     to_cmm/constructs.simplify.fl to_cmm.constructs.cmx.dump)
+    (run %{exe:tools/fdo_annotations.exe} list to_cmm.constructs.cmx.dump)
+    (run mkdir -p to_cmm_fast_path)
+    (with-stderr-to
+     to_cmm_fast_path.constructs.cmx.dump
+     (run %{bin:ocamlopt.opt} -c -caml-apply-inline-fast-path -dcmm
+      -fdo-counters -fexpr-print-fdo-counters -fexpr-print-branch-annotations
+      -dflambda-heavy-invariants -dfexpr-annot-after simplify -color never -o
+      to_cmm_fast_path/constructs.cmx %{dep:constructs.ml}))
+    (run %{exe:tools/fdo_annotations.exe} compare-sets
+     to_cmm_fast_path/constructs.simplify.fl
+     to_cmm_fast_path.constructs.cmx.dump)
+    (run %{exe:tools/fdo_annotations.exe} list
+     to_cmm_fast_path.constructs.cmx.dump)
+    (run mkdir -p to_cmm_o3_reaper)
+    (with-stderr-to
+     to_cmm_o3_reaper.simplify.cmx.dump
+     (run %{bin:ocamlopt.opt} -c -O3 -flambda2-reaper -no-reaper-local-fields
+      -dcmm -fdo-counters -fexpr-print-fdo-counters
+      -fexpr-print-branch-annotations -dflambda-heavy-invariants
+      -dfexpr-annot-after reaper -color never -o to_cmm_o3_reaper/simplify.cmx
+      %{dep:simplify.ml}))
+    (run %{exe:tools/fdo_annotations.exe} compare-sets
+     to_cmm_o3_reaper/simplify.reaper.fl to_cmm_o3_reaper.simplify.cmx.dump)))))
+
+(rule
+ (alias runtest)
+ (enabled_if (= %{context_name} "main"))
+ (deps to_cmm.output to_cmm.output.corrected)
+ (action (diff to_cmm.output to_cmm.output.corrected)))
+
+(rule
  (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
  (action
   (progn
@@ -135,6 +196,32 @@
  (alias runtest)
  (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
  (action (diff body_hash.default.without.code body_hash.default.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_default_without)
+   (run %{bin:ocamlopt.opt} -c -color never -o
+    codegen_default_without/constructs.cmx %{dep:constructs.ml})
+   (with-stdout-to
+    constructs.default.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_default_without/constructs.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_default_with)
+   (run %{bin:ocamlopt.opt} -c -fdo-counters -color never -o
+    codegen_default_with/constructs.cmx %{dep:constructs.ml})
+   (with-stdout-to
+    constructs.default.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_default_with/constructs.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action (diff constructs.default.without.code constructs.default.with.code)))
 
 (rule
  (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
@@ -248,6 +335,32 @@
   (progn
    (run mkdir -p codegen_o3_without)
    (run %{bin:ocamlopt.opt} -c -O3 -color never -o
+    codegen_o3_without/constructs.cmx %{dep:constructs.ml})
+   (with-stdout-to
+    constructs.o3.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_without/constructs.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_o3_with)
+   (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -color never -o
+    codegen_o3_with/constructs.cmx %{dep:constructs.ml})
+   (with-stdout-to
+    constructs.o3.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_with/constructs.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action (diff constructs.o3.without.code constructs.o3.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_o3_without)
+   (run %{bin:ocamlopt.opt} -c -O3 -color never -o
     codegen_o3_without/function_ids.cmx %{dep:function_ids.ml})
    (with-stdout-to
     function_ids.o3.without.code
@@ -345,6 +458,32 @@
  (alias runtest)
  (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
  (action (diff body_hash.ssa.without.code body_hash.ssa.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_ssa_without)
+   (run %{bin:ocamlopt.opt} -c -use-ssa -color never -o
+    codegen_ssa_without/constructs.cmx %{dep:constructs.ml})
+   (with-stdout-to
+    constructs.ssa.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_ssa_without/constructs.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_ssa_with)
+   (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-counters -color never -o
+    codegen_ssa_with/constructs.cmx %{dep:constructs.ml})
+   (with-stdout-to
+    constructs.ssa.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_ssa_with/constructs.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action (diff constructs.ssa.without.code constructs.ssa.with.code)))
 
 (rule
  (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
@@ -456,6 +595,32 @@
   (progn
    (run mkdir -p codegen_o3_ssa_without)
    (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -color never -o
+    codegen_o3_ssa_without/constructs.cmx %{dep:constructs.ml})
+   (with-stdout-to
+    constructs.o3_ssa.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_ssa_without/constructs.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_o3_ssa_with)
+   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-counters -color never -o
+    codegen_o3_ssa_with/constructs.cmx %{dep:constructs.ml})
+   (with-stdout-to
+    constructs.o3_ssa.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_ssa_with/constructs.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action (diff constructs.o3_ssa.without.code constructs.o3_ssa.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_o3_ssa_without)
+   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -color never -o
     codegen_o3_ssa_without/function_ids.cmx %{dep:function_ids.ml})
    (with-stdout-to
     function_ids.o3_ssa.without.code
@@ -556,6 +721,34 @@
  (action
   (diff body_hash.o3_merge_blocks.without.code
    body_hash.o3_merge_blocks.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_o3_merge_blocks_without)
+   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -color never -o
+    codegen_o3_merge_blocks_without/constructs.cmx %{dep:constructs.ml})
+   (with-stdout-to
+    constructs.o3_merge_blocks.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_merge_blocks_without/constructs.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_o3_merge_blocks_with)
+   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -color never
+    -o codegen_o3_merge_blocks_with/constructs.cmx %{dep:constructs.ml})
+   (with-stdout-to
+    constructs.o3_merge_blocks.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_merge_blocks_with/constructs.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (diff constructs.o3_merge_blocks.without.code
+   constructs.o3_merge_blocks.with.code)))
 
 (rule
  (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
