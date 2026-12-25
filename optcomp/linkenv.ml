@@ -34,8 +34,8 @@ type objfile_to_link =
     units : Compilation_unit.t list
   }
 
-module Cmi_consistbl = Consistbl.Make (CU.Name) (Import_info.Intf.Nonalias.Kind)
-module Cmx_consistbl = Consistbl.Make (CU) (Unit)
+module Cmi_consistbl = Consistbl.Make (CU.Name)
+module Cmx_consistbl = Consistbl.Make (CU)
 
 type error =
   | File_not_found of filepath
@@ -112,12 +112,11 @@ let check_cmi_consistency t file_name cmis =
     Array.iter
       (fun import ->
         let name = Import_info.name import in
-        let info = Import_info.Intf.info import in
+        let crco = Import_info.Intf.crc import in
         CU.Name.Tbl.replace t.interfaces name ();
-        match info with
+        match crco with
         | None -> ()
-        | Some (kind, crc) ->
-          Cmi_consistbl.check t.crc_interfaces name kind crc file_name)
+        | Some crc -> Cmi_consistbl.check t.crc_interfaces name crc file_name)
       cmis
   with
   | Cmi_consistbl.Inconsistency
@@ -137,7 +136,7 @@ let check_cmx_consistency t file_name cmxs =
           if CU.Set.mem name t.cmx_required
           then raise (Error (Missing_cmx (file_name, name)))
         | Some crc ->
-          Cmx_consistbl.check t.crc_implementations name () crc file_name)
+          Cmx_consistbl.check t.crc_implementations name crc file_name)
       cmxs
   with
   | Cmx_consistbl.Inconsistency
@@ -154,7 +153,7 @@ let check_consistency t ~unit cmis cmxs =
      raise (Error (Multiple_definition (ui_unit, unit.file_name, source)))
    with Not_found -> ());
   t.implementations <- CU.Set.add unit.name t.implementations;
-  Cmx_consistbl.check t.crc_implementations unit.name () unit.crc unit.file_name;
+  Cmx_consistbl.check t.crc_implementations unit.name unit.crc unit.file_name;
   CU.Tbl.replace t.implementations_defined unit.name unit.file_name;
   if CU.is_packed unit.name
   then t.cmx_required <- CU.Set.add unit.name t.cmx_required
@@ -162,15 +161,13 @@ let check_consistency t ~unit cmis cmxs =
 let extract_crc_interfaces t =
   CU.Name.Tbl.fold
     (fun name () crcs ->
-      let crc_with_unit = Cmi_consistbl.find t.crc_interfaces name in
-      Import_info.Intf.create name crc_with_unit :: crcs)
+      let crc = Cmi_consistbl.find t.crc_interfaces name in
+      Import_info.Intf.create name ~crc :: crcs)
     t.interfaces []
 
 let extract_crc_implementations t =
   Cmx_consistbl.fold_map t.implementations ~init:[]
-    ~f:(fun acc cu crc ->
-      let crc = Option.map (fun ((), crc) -> crc) crc in
-      Import_info.create_normal cu ~crc :: acc)
+    ~f:(fun acc cu crc -> Import_info.Impl.create cu ~crc :: acc)
     t.crc_implementations
 
 (* Add C objects and options and "custom" info from a library descriptor. See
@@ -219,10 +216,7 @@ let assume_no_prefix modname =
 let make_globals_map t units_list =
   (* The order in which entries appear in the globals map does not matter (see
      the natdynlink code). *)
-  let find_crc name =
-    Cmi_consistbl.find t.crc_interfaces name
-    |> Option.map (fun (_unit, crc) -> crc)
-  in
+  let find_crc name = Cmi_consistbl.find t.crc_interfaces name in
   let interfaces = CU.Name.Tbl.copy t.interfaces in
   let defined =
     List.map
