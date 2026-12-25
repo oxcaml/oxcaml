@@ -34,6 +34,8 @@ installed. ppxlib's dependencies, ppx_derivers and sexp_type, are shared on
 purpose and shipped as their own packages (see
 `external/ppxlib/HACKING.jst.md`); they and the test-only dependencies are
 symlinked into `external/ast-dependent-libs/deps/`.
+The upstream-compatible build erases all of these back to their upstream versions
+(see `tools/unprivatize_deps.ml`).
 
 Make refreshes the local `_install`. Set `OXCAML_INSTALL` to use an existing
 installation without modifying it. Its `bin` and `lib/ocaml` select the
