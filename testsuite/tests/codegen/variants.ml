@@ -3,6 +3,7 @@
  flags += " -test-optimizations";
  only-default-codegen;
  flags += " -g -gdwarf-inlined-frames";
+ flags += " -dcmm-check-machtypes";
  expect.opt;
 *)
 

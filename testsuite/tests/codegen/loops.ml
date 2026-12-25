@@ -10,6 +10,7 @@
  flags += " -test-optimizations";
  flags += " -no-flambda2-simplify-stubs";
  flags += " -g -gdwarf-inlined-frames";
+ flags += " -dcmm-check-machtypes";
  expect.opt;
 *)
 

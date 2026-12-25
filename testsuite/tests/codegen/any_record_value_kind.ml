@@ -3,6 +3,7 @@
  only-default-codegen;
  flat-float-array;
  flags += " -g -gdwarf-inlined-frames";
+ flags += " -dcmm-check-machtypes";
  expect.opt;
 *)
 

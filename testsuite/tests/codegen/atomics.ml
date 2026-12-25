@@ -3,6 +3,7 @@
  flags += " -O3";
  flags += " -test-optimizations";
  only-default-codegen;
+ flags += " -dcmm-check-machtypes";
  expect.opt;
 *)
 
