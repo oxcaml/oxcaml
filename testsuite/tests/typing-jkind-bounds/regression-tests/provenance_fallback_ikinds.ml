@@ -49,9 +49,7 @@ Line 1, characters 0-41:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod dynamic,
-       because
-       - unboxed records are not mod dynamic
-       - int is not mod dynamic
+       because int is not mod dynamic.
 |}]
 
 type t : value mod dynamic = A of int
@@ -100,7 +98,8 @@ Error: This type definition does not satisfy its kind annotation
        because mutable fields are not mod contended.
 |}]
 
-(* Each base value has its own wording; these all pick [immediate]. *)
+(* Unboxed types have no base value of their own, so only their contents are
+   blamed. Enumerations pick [immediate], with its own wording. *)
 
 type t : value mod dynamic = { x : int } [@@unboxed]
 [%%expect {|
@@ -109,9 +108,7 @@ Line 1, characters 0-52:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod dynamic,
-       because
-       - unboxed records are not mod dynamic
-       - int is not mod dynamic
+       because int is not mod dynamic.
 |}]
 
 type t : value mod dynamic = A of int [@@unboxed]
@@ -121,9 +118,7 @@ Line 1, characters 0-49:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod dynamic,
-       because
-       - unboxed variants are not mod dynamic
-       - int is not mod dynamic
+       because int is not mod dynamic.
 |}]
 
 type t : value mod dynamic = A | B
