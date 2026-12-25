@@ -161,6 +161,7 @@ let f p =
      entering the scope of an exception handler. We use [depth_stack]
      to restore the previous depth when leaving the scope of an
      exception handler. *)
+  let code_bodies = ref [] in
   let rec traverse depth_stack max_depth depth start_pc pc =
     if not (BitSet.mem visited pc)
     then (
@@ -174,6 +175,9 @@ let f p =
               Var.Hashtbl.replace candidates x depth
           | Let (_, Closure (_, (pc', _), _)) ->
               traverse [] (max_depth + 1) (max_depth + 1) pc' pc'
+          | Let (_, Code { cont = pc', _; _ }) ->
+              (* Deferred until toplevel traversal finishes. *)
+              code_bodies := pc' :: !code_bodies
           | Let (_, Field (x, 0, Non_float)) -> ignore (check_field_access depth x)
           | Offset_ref (x, _) ->
               if check_field_access depth x then Var.Hashtbl.replace updated x start_pc
@@ -197,6 +201,16 @@ let f p =
             ())
   in
   traverse [] 0 0 p.start p.start;
+  (* Traverse [Code] bodies after toplevel code, since they may reference
+     toplevel variables bound later. Using a depth distinct from toplevel
+     depths ensures any toplevel reference accessed from a [Code] is not
+     unboxed. *)
+  let code_depth = max_int / 2 in
+  while not (List.is_empty !code_bodies) do
+    let l = !code_bodies in
+    code_bodies := [];
+    List.iter l ~f:(fun pc -> traverse [] code_depth code_depth pc pc)
+  done;
   if debug ()
   then
     Print.program

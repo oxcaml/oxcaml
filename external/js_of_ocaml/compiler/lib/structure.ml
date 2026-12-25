@@ -303,14 +303,16 @@ let norm p =
       List.iter
         ~f:(fun i ->
           match i with
-          | Let (_, Closure (_, (pc', _), _)) -> mark_used ~function_start:true pc'
+          | Let (_, Closure (_, (pc', _), _)) | Let (_, Code { cont = pc', _; _ }) ->
+              mark_used ~function_start:true pc'
           | _ -> ())
         block.body;
       fold_children p.blocks pc (fun pc' () -> mark_used ~function_start:false pc') ())
   in
   mark_used ~function_start:true p.start;
   let closure_need_update = function
-    | Let (_, Closure (_, (pc, _), _)) -> BitSet.mem visited pc
+    | Let (_, Closure (_, (pc, _), _)) | Let (_, Code { cont = pc, _; _ }) ->
+        BitSet.mem visited pc
     | _ -> false
   in
   let rewrite_cont cont blocks =
@@ -337,6 +339,10 @@ let norm p =
                   let cont', blocks' = rewrite_cont cont !blocks in
                   blocks := blocks';
                   Let (x, Closure (params, cont', loc))
+              | Let (x, Code ({ cont; _ } as code)) as i when closure_need_update i ->
+                  let cont', blocks' = rewrite_cont cont !blocks in
+                  blocks := blocks';
+                  Let (x, Code { code with cont = cont' })
               | i -> i)
           in
           Addr.Map.add pc { block with body } !blocks

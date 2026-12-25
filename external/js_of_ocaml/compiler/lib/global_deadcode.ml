@@ -202,7 +202,7 @@ let usages prog (global_info : Global_flow.info) scoped_live_vars :
     | Field (z, _, _) -> add_use Compute x z
     | Constant _ -> ()
     | Special _ -> ()
-    | Closure (_, cont, _) -> add_cont_deps cont
+    | Closure (_, cont, _) | Code { cont; _ } -> add_cont_deps cont
     | Prim (_, args) ->
         List.iter
           ~f:(fun arg ->
@@ -210,6 +210,17 @@ let usages prog (global_info : Global_flow.info) scoped_live_vars :
             | Pv v -> add_use Compute x v
             | Pc _ -> ())
           args
+    | External_code _ -> ()
+    | Set_of_closures { function_slots; value_slots } ->
+        (* A live set of closures keeps all its code variables and value slots live. *)
+        List.iter ~f:(fun (_, code) -> add_use Compute x code) function_slots;
+        List.iter ~f:(fun (_, v) -> add_use Compute x v) value_slots
+    | Project_function_slot { closure; _ } | Project_value_slot { closure; _ } ->
+        add_use Compute x closure
+    | Apply_code { code; closure; args } ->
+        add_use Compute x code;
+        Option.iter ~f:(add_use Compute x) closure;
+        List.iter ~f:(add_use Compute x) args
   in
   let add_block_uses scope block =
     (* Add uses from block body *)
@@ -270,6 +281,22 @@ let expr_vars e =
      in the expression, so not parameters. The continuation may use some variables
      but we will add these when we visit the body *)
   | Constant _ | Closure (_, _, _) | Special _ -> vars
+  | Code _ | External_code _ -> vars
+  | Set_of_closures { function_slots; value_slots } ->
+      let add_slots vars slots =
+        List.fold_left slots ~init:vars ~f:(fun vars (_, x) -> Var.Set.add x vars)
+      in
+      add_slots (add_slots vars function_slots) value_slots
+  | Project_function_slot { closure; _ } | Project_value_slot { closure; _ } ->
+      Var.Set.add closure vars
+  | Apply_code { code; closure; args } ->
+      let vars = Var.Set.add code vars in
+      let vars =
+        match closure with
+        | None -> vars
+        | Some closure -> Var.Set.add closure vars
+      in
+      List.fold_left ~f:(fun acc x -> Var.Set.add x acc) ~init:vars args
 
 (** Compute the initial liveness of each variable in the program.
 
@@ -315,7 +342,7 @@ let liveness prog pure_funs (global_info : Global_flow.info) =
     (* If e is impure, set all variables in e as Top. The only exception is for function applications,
        where we may be able to do better. Global flow gives us information about which arguments in
        a function application escape, so set only these as top. *)
-    | Let (_, e) -> (
+    | Let (x, e) -> (
         if not (Pure_fun.pure_expr pure_funs e)
         then
           match e with
@@ -324,12 +351,18 @@ let liveness prog pure_funs (global_info : Global_flow.info) =
               List.iter
                 ~f:(fun x -> if variable_may_escape x global_info then add_top scope x)
                 args
+          | Code _ -> add_top scope x
           | Block (_, _, _, _)
           | Field (_, _, _)
           | Closure (_, _, _)
           | Constant _
           | Prim (_, _)
-          | Special _ ->
+          | Special _
+          | External_code _
+          | Set_of_closures _
+          | Project_function_slot _
+          | Project_value_slot _
+          | Apply_code _ ->
               let vars = expr_vars e in
               Var.Set.iter (fun x -> add_top scope x) vars)
     | Set_field (x, i, _, y) ->
@@ -474,7 +507,13 @@ let zero prog pure_funs sentinel live_table =
             let args = List.map ~f:zero_var ap.args in
             Let (x, Apply { ap with args })
         | Field (_, _, _) | Closure (_, _, _) | Constant _ | Prim (_, _) | Special _ ->
-            instr)
+            instr
+        | Code _
+        | External_code _
+        | Set_of_closures _
+        | Project_function_slot _
+        | Project_value_slot _
+        | Apply_code _ -> instr)
     | Event _
     | Assign (_, _)
     | Set_field (_, _, _, _)
@@ -495,7 +534,7 @@ let zero prog pure_funs sentinel live_table =
                be eliminated later by the deadcode pass, don't make it live again by
                returning its result. *)
             match List.last body with
-            | Some (Let (x', (Apply _ as e))) ->
+            | Some (Let (x', ((Apply _ | Apply_code _) as e))) ->
                 Code.Var.equal x x' && (is_live x' || not (Pure_fun.pure_expr pure_funs e))
             | Some _ | None -> false
           in
