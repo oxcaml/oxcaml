@@ -40,3 +40,21 @@
  (instrumentation (backend bisect_ppx))
  (modules datalog)
  (libraries flambda2_datalog))
+
+(executable
+ (name stable_scc_tests)
+ (modules stable_scc_tests)
+ (libraries ocamlfrontend))
+
+(rule
+ (target stable_scc_tests.output)
+ (deps stable_scc_tests.exe)
+ (action
+  (with-stdout-to
+   %{target}
+   (run %{deps}))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff stable_scc_tests.expected stable_scc_tests.output)))
