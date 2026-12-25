@@ -71,10 +71,6 @@ Lines 3-5, characters 6-3:
 4 |   external id : 'a @ [< 'm] -> 'a @ [> 'm] = "%identity"
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig external id : 'a @ [< 'm] -> 'a @ [> 'm] = "%identity" end
-       is not included in
-         sig val id : 'a @ [< 'm] -> 'a @ [> 'm] end
        Values do not match:
          external id : 'a @ [< 'm] -> 'a @ [> 'm] = "%identity"
        is not included in
@@ -209,18 +205,6 @@ Lines 4-7, characters 6-3:
 6 |     @@ stateless = "%int32_add"
 7 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           external add :
-             int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
-             = "%int32_add"
-         end
-       is not included in
-         sig
-           val add :
-             int32 @ [< 'm & global] ->
-             int32 @ [< 'n & global] -> int32 @ [> 'n | 'm] @@ stateless
-         end
        Values do not match:
          external add :
            int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
@@ -691,10 +675,6 @@ Lines 3-5, characters 6-3:
 4 |   external eq : 'a @ [< 'm] -> 'a @ [< 'm] -> bool = "%equal"
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig external eq : 'a @ 'm -> 'a @ 'n -> bool = "%equal" end
-       is not included in
-         sig val eq : 'a @ [< 'm] -> ('a @ [< 'n] -> bool) @ [> 'n | 'm] end
        Values do not match:
          external eq : 'a @ 'm -> 'a @ 'n -> bool = "%equal"
        is not included in
@@ -873,15 +853,6 @@ Lines 3-5, characters 6-3:
 4 |   external id : 'a @ [< 'm & unyielding] -> 'a @ [> 'm] = "%identity"
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           external id : 'a @ [< 'm & unyielding] -> 'a @ [> 'm]
-             = "%identity"
-         end
-       is not included in
-         sig
-           external id : ('a [@local_opt]) -> ('a [@local_opt]) = "%identity"
-         end
        Values do not match:
          external id : 'a @ [< 'm & unyielding] -> 'a @ [> 'm] = "%identity"
        is not included in
@@ -903,14 +874,6 @@ Lines 3-5, characters 6-3:
 4 |   external id : 'a @ [< 'm & forkable] -> 'a @ [> 'm] = "%identity"
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           external id : 'a @ [< 'm & forkable] -> 'a @ [> 'm] = "%identity"
-         end
-       is not included in
-         sig
-           external id : ('a [@local_opt]) -> ('a [@local_opt]) = "%identity"
-         end
        Values do not match:
          external id : 'a @ [< 'm & forkable] -> 'a @ [> 'm] = "%identity"
        is not included in
@@ -932,14 +895,6 @@ Lines 4-6, characters 6-3:
 5 |   external add : int32 -> int32 -> int32 = "%int32_add"
 6 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig external add : int32 -> int32 -> int32 = "%int32_add" end
-       is not included in
-         sig
-           external add :
-             int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
-             = "%int32_add"
-         end
        Values do not match:
          external add : int32 -> int32 -> int32 = "%int32_add"
        is not included in
@@ -969,18 +924,6 @@ Lines 4-8, characters 6-3:
 7 |     = "%int32_add"
 8 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           external add :
-             (int32 [@local_opt]) ->
-             (int32 [@local_opt]) -> (int32 [@local_opt]) = "%int32_add"
-         end
-       is not included in
-         sig
-           external add :
-             int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
-             = "%int32_add"
-         end
        Values do not match:
          external add :
            (int32 [@local_opt]) ->
