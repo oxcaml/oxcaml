@@ -14,17 +14,36 @@
 (*                                                                        *)
 (**************************************************************************)
 
+type payload =
+  { size : int;
+    arity : [`Complex] Flambda_arity.t
+  }
+
 include Slot.Make (struct
   let colour = Flambda_colours.function_slot
 
-  type payload = int
+  type nonrec payload = payload
 
-  let print_payload ppf size = Format.fprintf ppf " [size %d]" size
+  let print_payload ppf { size; arity = _ } =
+    Format.fprintf ppf " [size %d]" size
 end)
 
-let create compilation_unit ~name ~size = create compilation_unit ~name size
+let create compilation_unit ~name ~size ~arity =
+  let arity =
+    Flambda_arity.unarize arity
+    |> List.map Flambda_kind.With_subkind.erase_subkind
+    |> Flambda_arity.with_unarized_kinds arity
+  in
+  create compilation_unit ~name { size; arity }
 
-let size = payload
+let size t = (payload t).size
+
+let arity t = (payload t).arity
 
 let size_from_arity ~num_complex_params ~is_tupled =
-  if is_tupled || num_complex_params > 1 then 3 else 2
+  match Clflags.jsir_target () with
+  | Some Wasm -> 1
+  | Some Js | None -> if is_tupled || num_complex_params > 1 then 3 else 2
+
+let header_size () =
+  match Clflags.jsir_target () with Some Wasm -> 0 | Some Js | None -> 1
