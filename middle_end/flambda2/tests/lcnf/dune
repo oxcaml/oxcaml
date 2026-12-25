@@ -1,0 +1,118 @@
+; The tests of the Lean backend: Lean code compiled by OxCaml, compared with
+; the same code compiled by Lean's native backend. They run under the alias
+; runtest-lean, in the main context, and need the Lean toolchain named in
+; lean/VERSION: LEAN is its lean executable (by default lean) and
+; LEANC its leanc (by default leanc). The test of stack_args is the
+; exception: it needs no Lean, and on macOS it also runs under the alias
+; runtest (see stack_args/dune).
+
+; Every command that compiles or links Lean code runs the compiler through
+; ocamlopt_lean (see tools/ocamlopt_lean.ml).
+
+; The tests compare the messages of the compiler with expected text, so the
+; compiler must not colour them. Dune runs its commands with
+; OCAML_COLOR=always when its own output is coloured, for example when
+; CLICOLOR_FORCE=1 is set. A message then contains escape sequences around
+; the names that it quotes. The compiler breaks the lines of its messages at
+; the width COLUMNS, if that is a number, so the variable is cleared.
+
+(env
+ (_
+  (binaries
+   (tools/ocamlopt_lean.exe as ocamlopt_lean))
+  (env-vars
+   (OCAML_COLOR never)
+   (COLUMNS ""))))
+
+; lean_backend.key changes when the compiler, the runtime or the exporter of
+; the build changes, or Lean does. The rules that compile or link Lean code
+; depend on it, except the rule of stack_args/stack_args.exe, which must not
+; run Lean. ocamlopt_lean finds the compiler and its libraries where dune
+; stages them for installation. ocaml.install depends on everything that is
+; staged, but does not change when a staged file does, so the files that the
+; compilation of Lean code reads are listed too. The rule always runs, since
+; dune cannot tell that the Lean executable has changed.
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (deps
+  (universe)
+  %{project_root}/ocaml.install
+  %{bin:ocamlopt.opt}
+  tools/ocamlopt_lean.exe
+  (glob_files %{project_root}/lean/runtime/*.{cmxa,a})
+  (glob_files %{project_root}/lean/runtime/.lean_runtime.objs/byte/*.cmi)
+  (glob_files %{project_root}/lean/runtime/.lean_runtime.objs/native/*.cmx)
+  (glob_files %{project_root}/otherlibs/unix/*.{cmxa,a})
+  (glob_files %{project_root}/otherlibs/unix/.unix.objs/byte/*.cmi)
+  (glob_files %{project_root}/otherlibs/unix/.unix.objs/native/*.cmx)
+  (glob_files %{project_root}/lean/tools/*.lean)
+  (glob_files %{project_root}/lean/tools/LcnfExport/*.lean))
+ (action
+  (with-stdout-to
+   lean_backend.key
+   (progn
+    (run cksum %{deps})
+    (run %{env:LEAN=lean} --version)))))
+
+; The rules of the Lean libraries and of the test modules are generated (see
+; tools/gen_dune.ml). dune.inc must be what the generator prints.
+
+(include dune.inc)
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (deps
+  (glob_files *.lean)
+  (glob_files *.args)
+  (glob_files *.stdin)
+  (glob_files *.expected)
+  (glob_files *.expected-*))
+ (action
+  (with-stdout-to
+   dune.inc.gen
+   (run tools/gen_dune.exe %{deps}))))
+
+(rule
+ (alias runtest-lean-rules)
+ (enabled_if
+  (= %{context_name} main))
+ (action
+  (diff dune.inc dune.inc.gen)))
+
+(alias
+ (name runtest-lean)
+ (deps
+  (alias runtest-lean-rules)))
+
+; The checks of the runtime for which Lean cannot serve as an oracle. Like the
+; runtime, they are compiled by the compiler that builds the main context.
+; They are compiled without -O3, which would remove some of the allocations
+; and comparisons that they are about, and without the warnings on principal
+; types and fragile matches, which the file does not observe.
+; LEAN_TEST_SEED is the seed of the randomised checks. Like the programs of
+; the test modules, the checks do not run while another test program does.
+
+(executable
+ (name runtime_checks)
+ (enabled_if
+  (= %{context_name} main))
+ (modes native)
+ (modules runtime_checks)
+ (flags
+  (:standard -no-principal -w -4))
+ (ocamlopt_flags
+  (:standard \ -O3))
+ (libraries unix lean_runtime))
+
+(rule
+ (alias runtest-lean)
+ (enabled_if
+  (= %{context_name} main))
+ (deps
+  (sandbox always))
+ (locks test_program)
+ (action
+  (run ./runtime_checks.exe %{env:LEAN_TEST_SEED=0})))

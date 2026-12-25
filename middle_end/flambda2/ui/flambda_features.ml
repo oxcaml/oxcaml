@@ -34,9 +34,7 @@ type any_mode = Mode : _ mode -> any_mode
 let lto_support () =
   !Oxcaml_flags.Flambda2.lto_support |> with_default ~f:(fun d -> d.lto_support)
 
-let classic_mode () =
-  !Oxcaml_flags.Flambda2.classic_mode
-  |> with_default ~f:(fun d -> d.classic_mode)
+let classic_mode () = Oxcaml_flags.Flambda2.classic_mode_is_enabled ()
 
 let mode () = if classic_mode () then Mode Classic else Mode Normal
 

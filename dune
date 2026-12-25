@@ -51,6 +51,22 @@
 
 (copy_files# driver/*.ml{,i})
 
+(copy_files# driver/lean/*.ml{,i})
+
+; The Lean toolchain that the compiler needs: its name, which ocamlopt
+; -lean-version prints, and its version. The rule fails unless the tag of the
+; name in lean/VERSION is the tag that the constants of
+; lean/runtime/lean_version.ml give. It does not check the origin, the commit
+; or, for a nightly, the version numbers.
+
+(rule
+ (targets lean_toolchain.ml)
+ (action
+  (with-stdout-to
+   %{targets}
+   (run sh %{dep:lean/toolchain_module.sh} %{dep:lean/VERSION}
+    %{dep:lean/runtime/lean_version.ml}))))
+
 (copy_files# asmcomp/*.ml{,i})
 
 (copy_files# asmcomp/dissector/*.ml{,i})
@@ -856,6 +872,19 @@
   ;; driver/
   opterrors
   optmaindriver
+  ;; driver/lean/
+  lean_toolchain
+  lean_needed_version
+  lean_paths
+  lean_command
+  lean_records
+  lean_interface
+  lean_directory
+  lean_manifest
+  lean_link
+  lean_frontend
+  lean_lookup
+  lean_compile
   compiler_hooks
   ;; printer/
   printast_with_mappings
@@ -866,6 +895,7 @@
  (libraries
   ocamlfrontend
   oxcaml_common
+  lcnf
   flambda2_identifiers
   flambda2_cmx
   flambda2_datalog
@@ -897,6 +927,7 @@
    (glob_files_rec fdo/SCRUTINY)
    (glob_files_rec file_formats/SCRUTINY)
    (glob_files_rec lambda/SCRUTINY)
+   (glob_files_rec lean/SCRUTINY)
    (glob_files_rec middle_end/SCRUTINY)
    (glob_files_rec optcomp/SCRUTINY)
    (glob_files_rec parsing/SCRUTINY)
@@ -1039,6 +1070,8 @@
    %{dep:middle_end/flambda2/fdo/flambda2_fdo.a}
    %{dep:middle_end/flambda2/from_lambda/flambda2_from_lambda.a}
    %{dep:middle_end/flambda2/simplify/flambda2_simplify.a}
+   %{dep:lean/lcnf/lcnf.a}
+   %{dep:middle_end/flambda2/from_lcnf/flambda2_from_lcnf.a}
    %{dep:middle_end/flambda2/reaper/flambda2_reaper.a}
    %{dep:middle_end/flambda2/parser/flambda2_parser.a}
    %{dep:external/owee/compiler_owee.a}
@@ -1083,6 +1116,8 @@
    %{dep:middle_end/flambda2/fdo/flambda2_fdo.cma}
    %{dep:middle_end/flambda2/from_lambda/flambda2_from_lambda.cma}
    %{dep:middle_end/flambda2/simplify/flambda2_simplify.cma}
+   %{dep:lean/lcnf/lcnf.cma}
+   %{dep:middle_end/flambda2/from_lcnf/flambda2_from_lcnf.cma}
    %{dep:middle_end/flambda2/reaper/flambda2_reaper.cma}
    %{dep:middle_end/flambda2/parser/flambda2_parser.cma}
    %{dep:external/owee/compiler_owee.cma}
@@ -1127,6 +1162,8 @@
    %{dep:middle_end/flambda2/fdo/flambda2_fdo.cmxa}
    %{dep:middle_end/flambda2/from_lambda/flambda2_from_lambda.cmxa}
    %{dep:middle_end/flambda2/simplify/flambda2_simplify.cmxa}
+   %{dep:lean/lcnf/lcnf.cmxa}
+   %{dep:middle_end/flambda2/from_lcnf/flambda2_from_lcnf.cmxa}
    %{dep:middle_end/flambda2/reaper/flambda2_reaper.cmxa}
    %{dep:middle_end/flambda2/parser/flambda2_parser.cmxa}
    %{dep:external/owee/compiler_owee.cmxa}
@@ -1326,6 +1363,10 @@
    (middle_end/flambda2/fdo/.flambda2_fdo.objs/byte/flambda2*.{cmi,cmsi,cms,cmti,cmt} with_prefix compiler-libs))
   (glob_files
    (middle_end/flambda2/from_lambda/.flambda2_from_lambda.objs/byte/flambda2*.{cmi,cmsi,cms,cmti,cmt} with_prefix compiler-libs))
+  (glob_files
+   (lean/lcnf/.lcnf.objs/byte/lcnf*.{cmi,cmsi,cms,cmti,cmt} with_prefix compiler-libs))
+  (glob_files
+   (middle_end/flambda2/from_lcnf/.flambda2_from_lcnf.objs/byte/flambda2*.{cmi,cmsi,cms,cmti,cmt} with_prefix compiler-libs))
   (glob_files
    (middle_end/flambda2/identifiers/.flambda2_identifiers.objs/byte/flambda2*.{cmi,cmsi,cms,cmti,cmt} with_prefix compiler-libs))
   (glob_files

@@ -172,6 +172,7 @@ type t =
   | Redundant_modality                      (* 220 *)
   | Unused_alert_disable of string          (* 221 *)
   | Tmc_breaks_tailcall_region              (* 222 *)
+  | Lean_unsupported of string              (* 223 *)
 
 (* If you remove a warning, leave a hole in the numbering.  NEVER change
    the numbers of existing warnings.
@@ -276,6 +277,7 @@ let number = function
   | Redundant_modality -> 220
   | Unused_alert_disable _ -> 221
   | Tmc_breaks_tailcall_region -> 222
+  | Lean_unsupported _ -> 223
 ;;
 (* DO NOT REMOVE the ;; above: it is used by
    the testsuite/ests/warnings/mnemonics.mll test to determine where
@@ -723,6 +725,11 @@ let descriptions = [
     description = "A tail call is turned into a non-tail call by the\n\
     \    @tail_mod_cons transformation, because it is enclosed in a\n\
     \    local-allocation region that cannot be closed at the call.";
+    since = since 5 4 };
+  { number = 223;
+    names = ["lean-unsupported"];
+    description = "Lean code that cannot be compiled has been replaced by\n\
+    \    code that fails when it is reached.";
     since = since 5 4 };
 ]
 
@@ -1647,6 +1654,7 @@ let message = function
       msg "This attribute disables alert %a,@ \
            but it did not suppress any occurrence of the alert."
         Style.inline_code name
+  | Lean_unsupported s -> msg "%s" s
 ;;
 
 let nerrors = ref 0

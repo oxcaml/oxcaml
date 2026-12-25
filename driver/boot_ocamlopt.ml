@@ -9,7 +9,18 @@ module Unix_for_owee = struct
   let waitpid flags pid = Unix.waitpid flags pid
 end
 
+let realpath path =
+  try Some (Unix.realpath path) with Unix.Unix_error _ -> None
+
+let readlink path =
+  try Some (Unix.readlink path) with Unix.Unix_error _ -> None
+
+let symlink ~target ~link =
+  try Ok (Unix.symlink target link)
+  with Unix.Unix_error (error, _, _) -> Error (Unix.error_message error)
+
 let () =
   exit (Optmaindriver.main (module Unix_for_owee : Compiler_owee.Unix_intf.S)
+    ~realpath ~readlink ~symlink
     Sys.argv Format.err_formatter
     ~flambda2:(module Flambda2))

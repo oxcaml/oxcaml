@@ -1,0 +1,133 @@
+;                                 OxCaml
+;                              Jane Street
+;
+;                           Apache License 2.0
+;
+; Copyright (c) 2026 Jane Street Group LLC
+; opensource-contacts@janestreet.com
+;
+; Licensed under the Apache License, Version 2.0 (the "License"); you may
+; not use this file except in compliance with the License. You may obtain a
+; copy of the License in the file LICENSE in this directory, or at
+;
+;     http://www.apache.org/licenses/LICENSE-2.0
+;
+; Unless required by applicable law or agreed to in writing, software
+; distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+; WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+; License for the specific language governing permissions and limitations
+; under the License.
+
+; The runtime for Lean code compiled by OxCaml. The compiler looks up Lean's
+; runtime functions by name in the module Lean_runtime, so the library is not
+; wrapped. Like unix, on which it depends, it is only built in the main
+; context, whose ocamlopt_flags include -O3.
+
+(library
+ (name lean_runtime)
+ (public_name ocaml.lean_runtime)
+ (enabled_if
+  (= %{context_name} main))
+ (wrapped false)
+ (modes native)
+ (flags
+  (:standard
+   -strict-sequence
+   -absname
+   -bin-annot
+   -safe-string
+   -strict-formats))
+ (ocamlopt_flags
+  (:standard
+   (:include %{project_root}/ocamlopt_flags.sexp)))
+ (libraries unix)
+ (foreign_stubs
+  (language c)
+  (names
+   lean_error_stubs
+   lean_file_stubs
+   lean_process_stubs
+   lean_sleep_stubs
+   lean_platform)
+  (include_dirs %{project_root}/otherlibs/unix)
+  (flags
+   ((:include %{project_root}/oc_cflags.sexp)
+    (:include %{project_root}/sharedlib_cflags.sexp)
+    (:include %{project_root}/oc_cppflags.sexp))))
+ (modules_without_implementation lean_nat_intf lean_io_intf)
+ (modules
+  lean_value
+  lean_mark
+  lean_target
+  lean_exit
+  lean_version
+  lean_from_lcnf
+  lean_identity
+  lean_prim
+  lean_hash
+  lean_nat_intf
+  lean_nat
+  lean_vector
+  lean_sarray
+  lean_array
+  lean_exn
+  lean_backoff
+  lean_collect
+  lean_task_sleep
+  lean_task_scheduler
+  lean_task_cell
+  lean_task_context
+  lean_task_dropped
+  lean_task_pool
+  lean_task
+  lean_ref
+  lean_thunk
+  lean_sync
+  lean_block
+  lean_copy
+  lean_share_common
+  lean_io_error
+  lean_stream
+  lean_handle
+  lean_file_system
+  lean_process
+  lean_io_intf
+  lean_io
+  lean_name
+  lean_level
+  lean_expr_core
+  lean_expr_eq
+  lean_expr_order
+  lean_expr_print
+  lean_expr
+  lean_panic
+  lean_float
+  lean_fixed_int
+  lean_string
+  lean_arrays
+  lean_tasks
+  lean_runtime
+  lean_program
+  lean_types))
+
+; The target for which the runtime is built. Lean_version derives from it the
+; target that Lean reports.
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (action
+  (with-stdout-to
+   lean_target.ml
+   (progn
+    (echo "let architecture = \"%{architecture}\"\n")
+    (echo "let system = \"%{system}\"\n")))))
+
+(install
+ (enabled_if
+  (= %{context_name} main))
+ (files
+  (META as lean_runtime/META)
+  (LICENSE as lean_runtime/LICENSE))
+ (section lib)
+ (package ocaml))

@@ -1,0 +1,34 @@
+; The demo: the Lean module Demo, compiled by OxCaml and linked with an OxCaml
+; client, main.ml, that uses the interface that the exporter generates for
+; Demo. The output of the program must be main.expected.
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets demo.exe Demo.cmi Demo.cmx Demo.o Demo.olean Demo.lcnf Demo.mli
+  Demo.lean-deps Demo.lean-user main.cmi main.cmx main.o)
+ (deps
+  Demo.lean
+  main.ml
+  ../lean_lib
+  ../lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -lean-library ../lean_lib -o demo.exe Demo.lean
+   main.ml)))
+
+(rule
+ (alias runtest-lean)
+ (enabled_if
+  (= %{context_name} main))
+ (deps
+  demo.exe
+  main.expected
+  (sandbox always))
+ (locks ../test_program)
+ (action
+  (progn
+   (with-stdout-to
+    demo.stdout
+    (run ./demo.exe))
+   (run diff -u main.expected demo.stdout))))

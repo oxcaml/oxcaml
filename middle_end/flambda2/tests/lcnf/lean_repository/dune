@@ -1,0 +1,127 @@
+; The programs of Lean's own repository, compiled by OxCaml: its compile tests
+; (tests/compile there) and its benchmark programs (tests/compile_bench). They
+; run under the alias runtest-lean when LEAN_SOURCES is the absolute path of a
+; checkout of Lean's repository at the version of the toolchain. Otherwise
+; no program has a rule. A build without LEAN_SOURCES therefore removes what
+; the rules of the programs have built, as dune does for the targets of a rule
+; that no longer exists.
+;
+; The rules of the programs are generated (see ../tools/gen_lean_repository.ml)
+; and are in the directories compile and compile_bench, which include them. A
+; program is compiled against a Lean library, linked, then run and checked.
+; run_program.sh describes how a program runs. LEAN_TEST_TIMEOUT is its time
+; limit in seconds, by default 300.
+;
+; A compile test is run as Lean's test suite runs it. Its standard output and
+; error are compared with the [.out.expected] file beside it, and must be
+; empty if there is no such file. Its exit status is compared with TEST_EXIT,
+; which is 0 by default. A TEST_EXIT of "nonzero" requires an exit with a
+; status from 1 to 255, or SIGABRT for the programs that Lean aborts. Lean
+; also runs each program in its interpreter, which these rules do not do.
+;
+; Five lists, with one program per line, record the compile tests that are
+; not expected to behave as under Lean, or that are not run each time:
+;   compile_tests.skip            programs that cannot work with OxCaml,
+;                                 with the reason. They are not run, and
+;                                 neither are the programs that Lean only
+;                                 interprets.
+;   compile_tests.import_all      programs that import all of Lean or of
+;                                 Lake. They are not run unless
+;                                 LEAN_TEST_IMPORT_ALL is set and not empty.
+;                                 The Lean library of the programs then
+;                                 contains all of Lean, and takes about an
+;                                 hour and 18 GB of memory to build.
+;   compile_tests.known_failures  programs that fail because of a defect in
+;                                 the compiler or the runtime, with a
+;                                 diagnosis. They are run, and any that
+;                                 passes is reported and fails the build.
+;   compile_tests.normalise       programs whose output cannot be entirely
+;                                 the same under OxCaml, with a rule that is
+;                                 applied to each line of the output and of
+;                                 the expected output.
+;   compile_tests.slow            programs that are much slower with OxCaml,
+;                                 with the number by which their time limit
+;                                 is multiplied, and the reason.
+;
+; A benchmark program must exit with status 0. Its standard output and error
+; together must match the expected output stored beside it, or be empty if
+; there is none. The output of a program that Lean's test suite does not run
+; (one with a [.no_test] file) is not checked. benchmarks.skip lists the
+; benchmark programs that cannot work with OxCaml.
+;
+; To run one program, build the files that its run writes, for example
+; compile/Compile_qsort.status in the build directory.
+
+; A copy of the two directories of Lean's repository. The rule always runs,
+; since dune does not track the files of LEAN_SOURCES.
+
+(rule
+ (enabled_if
+  (and
+   (= %{context_name} main)
+   (<> %{env:LEAN_SOURCES=} "")))
+ (targets
+  (dir tests))
+ (deps (universe))
+ (action
+  (progn
+   (run mkdir tests)
+   (run cp -R -L %{env:LEAN_SOURCES=}/tests/compile tests/compile)
+   (run
+    cp
+    -R
+    -L
+    %{env:LEAN_SOURCES=}/tests/compile_bench
+    tests/compile_bench))))
+
+(rule
+ (enabled_if
+  (and
+   (= %{context_name} main)
+   (<> %{env:LEAN_SOURCES=} "")))
+ (targets compile.dune compile_bench.dune library_modules)
+ (deps
+  tests
+  compile_tests.skip
+  compile_tests.import_all
+  compile_tests.known_failures
+  compile_tests.slow
+  benchmarks.skip)
+ (action
+  (run
+   ../tools/gen_lean_repository.exe
+   %{env:LEAN_TEST_TIMEOUT=300}
+   "%{env:LEAN_TEST_IMPORT_ALL=}")))
+
+(rule
+ (enabled_if
+  (or
+   (<> %{context_name} main)
+   (= %{env:LEAN_SOURCES=} "")))
+ (action
+  (progn
+   (write-file compile.dune "")
+   (write-file compile_bench.dune "")
+   (write-file library_modules Init))))
+
+; The units of Lean's libraries that the programs need: the modules that they
+; import, and all the modules that these import (see ../tools/gen_dune.ml).
+; The rule does not depend on LEAN_SOURCES, so that a build without
+; LEAN_SOURCES does not remove the library.
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets
+  (dir lean_lib))
+ (deps ../lean_backend.key)
+ (action
+  (run
+   ocamlopt_lean
+   -O3
+   -dflambda-invariants
+   -flambda2-kind-checks
+   -lean-make-library
+   lean_lib
+   -lean-modules
+   %{read:library_modules})))

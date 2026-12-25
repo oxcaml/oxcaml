@@ -174,6 +174,26 @@ val llvm_flags : string ref
 
 val fdo_counters : bool ref
 
+module Lean : sig
+  val stub_missing_externs : bool ref
+  val task_fibers : bool or_default ref
+  val executable : string ref
+  val options : string list ref
+  val default_dir : string
+  val dir : string option ref
+  val root : string option ref
+  val library : string option ref
+  val make_library : string option ref
+  val modules : string list ref
+  val export_library : string option ref
+  val library_unit : bool ref
+  val from_export : string option ref
+  val deps : bool ref
+  val module_system : bool ref
+  val allow_unsafe_casts : bool ref
+  val allow_unsupported_options : bool ref
+end
+
 module Flambda2 : sig
   val debug : bool ref
   val reaper_debug_flags : string list ref
@@ -228,6 +248,11 @@ module Flambda2 : sig
   val function_result_types : function_result_types or_default ref
 
   val classic_mode : bool or_default ref
+
+  (** Whether classic mode is in use, given [classic_mode] and the optimization
+      level. *)
+  val classic_mode_is_enabled : unit -> bool
+
   val join_points : bool or_default ref
   val unbox_along_intra_function_control_flow : bool or_default ref
   val backend_cse_at_toplevel : bool or_default ref

@@ -1,0 +1,104 @@
+; C functions of the program that take integer arguments on the stack (see
+; Stackargs.lean). This test needs no Lean. Stackargs.lcnf and Stackargs.mli
+; are the files that the compiler writes for Stackargs.lean. They are
+; compiled here, and the OxCaml program main.ml calls the module through its
+; interface. The output of the program must be main.expected, which is the
+; output of the same calls compiled by Lean (see Reference.lean).
+;
+; The rule that builds the program depends directly on the compiler and the
+; libraries of the build. It does not depend on ../lean_backend.key, which
+; lists the same files, because the rule of that file runs Lean.
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets stack_args.exe)
+ (deps
+  Stackargs.lcnf
+  Stackargs.mli
+  stack_args.c
+  main.ml
+  %{project_root}/ocaml.install
+  %{bin:ocamlopt.opt}
+  (glob_files %{project_root}/lean/runtime/*.{cmxa,a})
+  (glob_files %{project_root}/lean/runtime/.lean_runtime.objs/byte/*.cmi)
+  (glob_files %{project_root}/lean/runtime/.lean_runtime.objs/native/*.cmx)
+  (glob_files %{project_root}/otherlibs/unix/*.{cmxa,a})
+  (glob_files %{project_root}/otherlibs/unix/.unix.objs/byte/*.cmi)
+  (glob_files %{project_root}/otherlibs/unix/.unix.objs/native/*.cmx)
+  (sandbox always))
+ (action
+  (progn
+   (run ocamlopt_lean -c Stackargs.mli)
+   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks -c
+    Stackargs.lcnf)
+   (run ocamlopt_lean -a -o stackargs.cmxa Stackargs.cmx)
+   (run ocamlopt_lean -O3 -c main.ml)
+   (run ocamlopt_lean -o stack_args.exe unix.cmxa lean_runtime.cmxa
+    stack_args.c stackargs.cmxa main.cmx))))
+
+(rule
+ (alias stack-args)
+ (enabled_if
+  (= %{context_name} main))
+ (deps
+  stack_args.exe
+  (sandbox always))
+ (locks ../test_program)
+ (action
+  (progn
+   (with-stdout-to
+    stack_args.stdout
+    (run ./stack_args.exe))
+   (diff main.expected stack_args.stdout))))
+
+; The test runs under the alias runtest-lean on every system. On macOS for
+; arm64 an argument on the stack occupies as many bytes as its type has. On
+; macOS the test therefore also runs under the alias runtest, so that a
+; machine without Lean runs it.
+
+(alias
+ (name runtest-lean)
+ (enabled_if
+  (= %{context_name} main))
+ (deps
+  (alias stack-args)))
+
+(alias
+ (name runtest)
+ (enabled_if
+  (and
+   (= %{context_name} main)
+   (= %{system} macosx)))
+ (deps
+  (alias stack-args)))
+
+; Stackargs.lcnf and Stackargs.mli must be the files that the compiler
+; writes for Stackargs.lean. They change when a line of Stackargs.lean moves,
+; since the LCNF records the places of the source, and when the format of
+; LCNF, the exporter or the Lean toolchain changes. Promote the new files
+; then (dune promote).
+
+(subdir
+ generated
+ (rule
+  (enabled_if
+   (= %{context_name} main))
+  (targets Stackargs.lcnf Stackargs.mli)
+  (deps
+   ../Stackargs.lean
+   ../../lean_lib
+   ../../lean_backend.key
+   (sandbox preserve_file_kind))
+  (action
+   (progn
+    (copy ../Stackargs.lean Stackargs.lean)
+    (run ocamlopt_lean -O3 -lean-library ../../lean_lib -c Stackargs.lean))))
+ (rule
+  (alias runtest-lean)
+  (enabled_if
+   (= %{context_name} main))
+  (action
+   (progn
+    (diff ../Stackargs.lcnf Stackargs.lcnf)
+    (diff ../Stackargs.mli Stackargs.mli)))))

@@ -19,6 +19,10 @@ val init_path :
 val init_parameters : unit -> unit
 val initial_env : unit -> Env.t
 
+val make_directory : string -> unit
+(** Creates a directory and its missing parents, unless it exists. Another
+    process may create the same directory concurrently. *)
+
 val with_ppf_file :
   file_prefix:string -> file_extension:string -> (Format.formatter -> 'a) -> 'a
 

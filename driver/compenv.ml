@@ -867,6 +867,11 @@ type deferred_action =
 let c_object_of_filename name =
   Filename.chop_suffix (Filename.basename name) ".c" ^ Config.ext_obj
 
+let compile_lean_file = ref None
+
+let is_lean_file name =
+  Filename.check_suffix name ".lean" || Filename.check_suffix name ".lcnf"
+
 let process_action
     (ppf, implementation, interface, ocaml_mod_ext, ocaml_lib_ext) action
     ~keep_symbol_tables =
@@ -936,6 +941,16 @@ let process_action
       else if not (target_is_native ())
            && Filename.check_suffix name Config.ext_dll then
         dllibs := (~suffixed:false, name) :: !dllibs
+      else if is_lean_file name then begin
+        match !compile_lean_file with
+        | None ->
+          fatalf "%s: this compiler cannot compile Lean files: use ocamlopt, \
+                  which compiles them to native code" name
+        | Some compile ->
+          readenv ppf (Before_compile name);
+          Location.input_name := name;
+          objfiles := compile name :: !objfiles
+      end
       else
         match Compiler_pass.of_input_filename name with
         | Some start_from ->
@@ -958,6 +973,21 @@ let action_of_file name =
 let deferred_actions = ref []
 let defer action =
   deferred_actions := action :: !deferred_actions
+
+type input_file = { name : string; is_lean : bool }
+
+(* Every file of the command has a deferred action, which [process_action]
+   compiles. With -functorize or -instantiate, [process_action] takes a
+   [ProcessOtherFile] for the name of a module, and compiles no Lean file. *)
+let input_files () =
+  List.filter_map (function
+      | ProcessImplementation name
+      | ProcessInterface name
+      | ProcessCFile name -> Some { name; is_lean = false }
+      | ProcessOtherFile name -> Some { name; is_lean = is_lean_file name }
+      | ProcessObjects _
+      | ProcessDLLs _ -> None)
+    (List.rev !deferred_actions)
 
 let anonymous filename =
   Opt_fuel.add_arg filename;
@@ -983,6 +1013,7 @@ let process_deferred_actions env =
               | ProcessCFile _
               | ProcessImplementation _
               | ProcessInterface _ -> true
+              | ProcessOtherFile name -> is_lean_file name
               | _ -> false) !deferred_actions) > 1 then
             fatal "Options -c -o are incompatible with compiling multiple files"
         end;

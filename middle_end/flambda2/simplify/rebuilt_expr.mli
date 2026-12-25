@@ -12,6 +12,10 @@
 (*                                                                        *)
 (**************************************************************************)
 
+(* CR mshinwell: This module is also convenient for building terms outside the
+   simplifier: [from_lcnf] uses it, as does [Fexpr_to_flambda]. It should be
+   moved into a shared place. *)
+
 (** The type of expressions constructed by the simplifier.
 
     Using a type that is different from [Expr.t] enables us to robustly avoid
@@ -138,6 +142,19 @@ val create_invalid : Invalid.t -> t
 val bind_no_simplification :
   Are_rebuilding_terms.t ->
   bindings:(Bound_var.t * Code_size.t * Named.t) list ->
+  body:t ->
+  t
+
+(** Binds the pattern to the result of the defining expression, as [create_let]
+    does. The free names and the cost metrics of the defining expression are
+    computed from it. The code of the functions of a set of closures is counted
+    as having size zero. This function is for building terms outside the
+    simplifier. *)
+val create_let_of_named :
+  Are_rebuilding_terms.t ->
+  machine_width:Target_system.Machine_width.t ->
+  Bound_pattern.t ->
+  Named.t ->
   body:t ->
   t
 

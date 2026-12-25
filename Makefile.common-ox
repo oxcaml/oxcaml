@@ -104,7 +104,7 @@ endef
 
 
 .DEFAULT_GOAL := compiler
-.PHONY: boot-compiler boot-runtest compiler runtest runtest-llvmize runtest-dwarf runtest-sancov
+.PHONY: boot-compiler boot-runtest compiler runtest runtest-llvmize runtest-dwarf runtest-sancov runtest-lean
 
 boot_targets = \
   $(boot_ocamlc) \
@@ -174,6 +174,41 @@ runtest-dwarf: compiler
 
 runtest-sancov: compiler
 	$(dune) build @runtest-sancov $(ws_main)
+
+# Lean code compiled by OxCaml, compared with Lean itself. This requires the
+# Lean toolchain named in lean/VERSION, whose executables are LEAN and LEANC.
+# Running the compile tests and the benchmark programs of Lean's repository
+# also requires a checkout of that repository at the same version
+# (LEAN_SOURCES). The tests that import all of Lean run only if
+# LEAN_TEST_IMPORT_ALL is set in the environment, since their first build
+# takes about an hour and 18 GB of memory.
+#
+# The tests are dune rules and cram tests, under the alias runtest-lean: the
+# test modules and their stress runs, the checks of the runtime, of the
+# driver and of the externs, the demos and the programs of Lean's repository
+# (see middle_end/flambda2/tests/lcnf/dune). They use the compiler, the
+# runtime and the exporter of the build. LEAN_TEST_SEED is the seed of the
+# randomised checks of runtime_checks.ml. A failure of these checks reports
+# the seed. LEAN_TEST_TIMEOUT and LEAN_STRESS_TIMEOUT are the time limits in
+# seconds of a run of a test program (by default 300) and of a stress run (by
+# default 1200).
+#
+# make runtest needs no Lean. The recipe checks this first: it builds the alias
+# runtest of the directory of the tests with a LEAN and a LEANC that do not
+# exist. One of these tests is attached to the alias runtest, on macOS only:
+# stack_args, which compiles LCNF that is checked in and does not run Lean.
+LEAN ?= lean
+LEANC ?= $(if $(findstring /,$(LEAN)),$(dir $(LEAN))leanc,leanc)
+LEAN_SOURCES ?=
+LEAN_TEST_SEED ?= 0
+lean_tests = middle_end/flambda2/tests/lcnf
+runtest-lean: compiler
+	LEAN=/nonexistent/lean LEANC=/nonexistent/leanc \
+	  LEAN_SOURCES='$(abspath $(LEAN_SOURCES))' \
+	  $(dune) build @$(lean_tests)/runtest $(ws_main)
+	LEAN='$(LEAN)' LEANC='$(LEANC)' LEAN_TEST_SEED='$(LEAN_TEST_SEED)' \
+	  LEAN_SOURCES='$(abspath $(LEAN_SOURCES))' \
+	  $(dune) build @runtest-lean $(ws_main)
 
 # This Makefile supports old versions that don't have $(file), so we're using
 # environment var trickery to get a multiline string into a file.

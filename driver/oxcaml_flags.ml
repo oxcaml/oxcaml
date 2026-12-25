@@ -226,6 +226,32 @@ let llvm_flags = ref "" (* -llvm-flags *)
 
 let fdo_counters = ref false (* -fdo-counters *)
 
+module Lean = struct
+  let stub_missing_externs = ref false (* -[no-]lean-stub-missing-externs *)
+  let task_fibers = ref Default (* -[no-]lean-task-fibers *)
+  let executable = ref "lean" (* -lean *)
+
+  (* -leanopt, last first. Read them with [Lean_command.lean_options], which
+     checks them. *)
+  let options = ref []
+
+  let default_dir = "_lean"
+  let dir = ref None (* -lean-dir *)
+  let root = ref None (* -lean-root *)
+  let library = ref None (* -lean-library *)
+  let make_library = ref None (* -lean-make-library *)
+  let modules = ref [] (* -lean-modules *)
+  let export_library = ref None (* -lean-export-library *)
+  let library_unit = ref false (* -lean-library-unit *)
+  let from_export = ref None (* -lean-from-export *)
+  let deps = ref false (* -lean-deps *)
+  let module_system = ref false (* -lean-module *)
+  let allow_unsafe_casts = ref false (* -lean-allow-unsafe-casts *)
+
+  (* -lean-allow-unsupported-options *)
+  let allow_unsupported_options = ref false
+end
+
 module Flambda2 = struct
   let debug = ref false (* -flambda2-debug *)
   let reaper_debug_flags = ref [] (* -reaper-debug-flags *)
@@ -325,6 +351,12 @@ module Flambda2 = struct
     flags_by_opt_level ~opt_level ~default ~oclassic ~o2 ~o3 ~o4
 
   let classic_mode = ref Default
+
+  let classic_mode_is_enabled () =
+    match !classic_mode with
+    | Set classic_mode -> classic_mode
+    | Default -> (default_for_opt_level !opt_level).classic_mode
+
   let join_points = ref Default
   let unbox_along_intra_function_control_flow = ref Default
   let backend_cse_at_toplevel = ref Default

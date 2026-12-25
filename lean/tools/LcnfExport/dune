@@ -1,0 +1,24 @@
+; The modules of the exporter that LcnfExport.lean imports, which the driver
+; compiles before it runs the exporter.
+
+(install
+ (enabled_if
+  (= %{context_name} main))
+ (files
+  (Sexp.lean as lean_export/LcnfExport/Sexp.lean)
+  (KnownValues.lean as lean_export/LcnfExport/KnownValues.lean)
+  (Basic.lean as lean_export/LcnfExport/Basic.lean)
+  (ClosedTerms.lean as lean_export/LcnfExport/ClosedTerms.lean)
+  (Rerun.lean as lean_export/LcnfExport/Rerun.lean)
+  (Lower.lean as lean_export/LcnfExport/Lower.lean)
+  (ToSexp.lean as lean_export/LcnfExport/ToSexp.lean)
+  (InitOrderExceptions.lean as
+   lean_export/LcnfExport/InitOrderExceptions.lean)
+  (CastExceptions.lean as lean_export/LcnfExport/CastExceptions.lean)
+  (Casts.lean as lean_export/LcnfExport/Casts.lean)
+  (Proofs.lean as lean_export/LcnfExport/Proofs.lean)
+  (InitOrder.lean as lean_export/LcnfExport/InitOrder.lean)
+  (ExportModule.lean as lean_export/LcnfExport/ExportModule.lean)
+  (ImportClosure.lean as lean_export/LcnfExport/ImportClosure.lean))
+ (section lib)
+ (package ocaml))
