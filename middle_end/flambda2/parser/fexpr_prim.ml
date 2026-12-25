@@ -699,6 +699,15 @@ let kind_with_subkind =
         param2_case non_null_value_subkind nullable ~decode:(fun _ sk n ->
             K.With_subkind.create K.value sk n)
       in
+      (* [or_null] written before the subkind. This case is the last one, so it
+         reads only what no other case reads. In [value, or_null, boxed_float],
+         the fields of a variant, [or_null] still belongs to [value]. No kind is
+         printed in this way. *)
+      let| _or_null_first =
+        param2_case (flag "or_null") non_null_value_subkind
+          ~decode:(fun _ () sk ->
+            K.With_subkind.create K.value sk K.With_subkind.Nullable.Nullable)
+      in
       return_either (fun full_kind ->
           match K.With_subkind.kind full_kind with
           | Region -> region ()
