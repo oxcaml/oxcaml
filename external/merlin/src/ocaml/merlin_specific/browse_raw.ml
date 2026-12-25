@@ -352,7 +352,8 @@ let of_expression e = app (Expression e) ** list_fold of_exp_extra e.exp_extra
 let of_pat_extra (pat, _, _) =
   match pat with
   | Tpat_constraint (ct, modes) -> option_fold of_core_type ct ** of_modes modes
-  | Tpat_type _ | Tpat_unpack | Tpat_open _ | Tpat_inspected_type _ -> id_fold
+  | Tpat_unpack pt -> option_fold (fun pt -> app (Package_type pt)) pt
+  | Tpat_type _ | Tpat_open _ | Tpat_inspected_type _ -> id_fold
 
 let of_pattern (type k) (p : k general_pattern) =
   app (Pattern p) ** list_fold of_pat_extra p.pat_extra

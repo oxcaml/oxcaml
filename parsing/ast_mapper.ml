@@ -734,7 +734,8 @@ module P = struct
     | Ppat_alias_deref (p, s) ->
         alias_deref ~loc ~attrs (sub.pat sub p) (map_loc sub s)
     | Ppat_lazy p -> lazy_ ~loc ~attrs (sub.pat sub p)
-    | Ppat_unpack s -> unpack ~loc ~attrs (map_loc sub s)
+    | Ppat_unpack (s, ptyp) ->
+        unpack ~loc ~attrs (map_loc sub s) (map_opt (sub.package_type sub) ptyp)
     | Ppat_open (lid,p) ->
         open_ ~loc ~attrs (map_loc_lid sub lid) (sub.pat sub p)
     | Ppat_exception p -> exception_ ~loc ~attrs (sub.pat sub p)
