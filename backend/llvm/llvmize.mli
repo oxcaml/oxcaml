@@ -27,8 +27,6 @@
  ******************************************************************************)
 (*= OxCaml-Written-By: human
     OxCaml-Review-Status: ai:fable-5.2:xhigh *)
-(* CR yusumez: Placeholder review status: run the AI review and update this
-   header before merging. *)
 [@@@ocaml.warning "+a-40-41-42"]
 
 val cfg : Cfg_with_layout.t -> unit
