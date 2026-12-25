@@ -91,7 +91,7 @@ type binop =
   | Or
   | And
   | Comparison
-      (** Matches all versions of the [Ccmpi] and [Ccmpf] operations *)
+      (** Matches all versions of the [Ccmpi], [Ccmpv] and [Ccmpf] operations *)
   | Bitwise_op  (** All binary bit-wise operations: [Cand], [Cor], [Cxor] *)
 
 type cmm_pattern =
