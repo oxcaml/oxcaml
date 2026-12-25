@@ -49,7 +49,11 @@ val field_used : 'f Solution.t -> Code_id_or_name.t -> Field.t -> bool
 (* The call queries below expect the corresponding application to have been
    recorded during traversal. *)
 val code_id_actually_directly_called :
-  'f Solution.t -> Name.t -> Code_id.Set.t Or_unknown.t
+  'f Solution.t ->
+  Name.t ->
+  original_params_arity:[`Complex] Flambda_arity.t ->
+  original_result_arity:[`Complex] Flambda_arity.t ->
+  Code_id.Set.t Or_unknown.t
 
 val arguments_used_by_known_arity_call :
   'f Solution.t ->

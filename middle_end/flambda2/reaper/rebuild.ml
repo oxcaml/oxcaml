@@ -963,15 +963,17 @@ let decide_whether_apply_needs_calling_convention_change env apply =
         (Flambda_arity.cardinal_unarized (Apply.args_arity apply))
         (fun _ -> Points_to_analysis.Keep)
     in
-    ( Unboxing_analysis.Not_changing_calling_convention
-        { used_params; never_returns = false },
-      call_kind )
+    Or_invalid.Ok
+      ( Unboxing_analysis.Not_changing_calling_convention
+          { used_params; never_returns = false },
+        call_kind )
   in
   let[@local] direct code_id =
     let call_kind = Call_kind.direct_function_call code_id in
-    ( Analysis.get_calling_convention_change env.solution
-        ~params_arity:(Apply.args_arity apply) code_id,
-      call_kind )
+    Or_invalid.Ok
+      ( Analysis.get_calling_convention_change env.solution
+          ~params_arity:(Apply.args_arity apply) code_id,
+        call_kind )
   in
   let[@local] known_arity callee call_kind_if_unknown =
     let callee =
@@ -989,33 +991,29 @@ let decide_whether_apply_needs_calling_convention_change env apply =
             ~params_arity:(Apply.args_arity apply)
             ~return_arity:(Apply.return_arity apply)
         in
-        ( Unboxing_analysis.Not_changing_calling_convention
-            { used_params; never_returns },
-          call_kind )
+        Or_invalid.Ok
+          ( Unboxing_analysis.Not_changing_calling_convention
+              { used_params; never_returns },
+            call_kind )
       in
       let code_ids =
         Analysis.code_id_actually_directly_called env.solution callee
+          ~original_params_arity:(Apply.args_arity apply)
+          ~original_result_arity:(Apply.return_arity apply)
       in
       match code_ids with
       | Unknown -> not_changing call_kind_if_unknown
       | Known code_ids -> (
         if Code_id.Set.is_empty code_ids
-        then
-          (* ncourant: I don't think this can happen if the closure is not dead
-             code, in which case we shouldn't even call this function. Failing
-             here is a way to catch bugs that would incorrectly rewrite
-             call_kinds. *)
-          Misc.fatal_errorf
-            "Empty potentially called code_ids while trying to rewrite \
-             call_kind %a with callee %a@."
-            Call_kind.print call_kind Name.print callee;
-        let singleton_code_id = Code_id.Set.get_singleton code_ids in
-        match singleton_code_id with
-        | None ->
-          not_changing
-            (Call_kind.indirect_function_call_known_arity
-               ~code_ids:(Known code_ids))
-        | Some code_id -> direct code_id))
+        then Or_invalid.Invalid
+        else
+          let singleton_code_id = Code_id.Set.get_singleton code_ids in
+          match singleton_code_id with
+          | None ->
+            not_changing
+              (Call_kind.indirect_function_call_known_arity
+                 ~code_ids:(Known code_ids))
+          | Some code_id -> direct code_id))
   in
   match call_kind with
   | Function { function_call = Direct code_id } -> (
@@ -1047,9 +1045,10 @@ let decide_whether_apply_needs_calling_convention_change env apply =
           ~params_arity:(Apply.args_arity apply)
           ~return_arity:(Apply.return_arity apply)
       in
-      ( Unboxing_analysis.Not_changing_calling_convention
-          { used_params; never_returns },
-        call_kind ))
+      Or_invalid.Ok
+        ( Unboxing_analysis.Not_changing_calling_convention
+            { used_params; never_returns },
+          call_kind ))
   | Function { function_call = Indirect_known_arity _ } ->
     known_arity
       (Option.get (Apply.callee apply))
@@ -1062,8 +1061,20 @@ let rebuild_apply env apply =
     | None -> false
     | Some c -> simple_is_dead env c
   in
-  if callee_is_dead || List.exists (simple_is_dead env) (Apply.args apply)
-  then
+  (* CR ncourant: we never rewrite alloc_mode. This is currently ok because we
+     never remove begin- or end-region primitives, but might be needed later if
+     we chose to handle them. *)
+  match decide_whether_apply_needs_calling_convention_change env apply with
+  | Or_invalid.Invalid ->
+    RE.from_expr
+      ~expr:
+        (Expr.create_invalid
+           (Message
+              (Format.asprintf "This apply is dead code: %a" Apply.print apply)))
+      ~free_names:Name_occurrences.empty ~code_size:Code_size.invalid
+  | Or_invalid.Ok _
+    when callee_is_dead || List.exists (simple_is_dead env) (Apply.args apply)
+    ->
     (* This is to avoid having to consider the case where the callee or one of
        its arguments is dead in the rest of rebuilding the apply. This invalid
        should be eliminated higher anyway, at the moment the dead
@@ -1077,13 +1088,7 @@ let rebuild_apply env apply =
                   or one of the args has no source for apply %a"
                  Apply.print apply)))
       ~free_names:Name_occurrences.empty ~code_size:Code_size.invalid
-  else
-    (* CR ncourant: we never rewrite alloc_mode. This is currently ok because we
-       never remove begin- or end-region primitives, but might be needed later
-       if we chose to handle them. *)
-    let updating_calling_convention, call_kind =
-      decide_whether_apply_needs_calling_convention_change env apply
-    in
+  | Or_invalid.Ok (updating_calling_convention, call_kind) -> (
     let exn_continuation = Apply.exn_continuation apply in
     let exn_continuation =
       let exn_handler = Exn_continuation.exn_handler exn_continuation in
@@ -1339,7 +1344,7 @@ let rebuild_apply env apply =
           ~relative_history:(Apply.relative_history apply)
       in
       make_apply_wrapper env make_apply (Apply.continuation apply)
-        return_decisions ~never_returns
+        return_decisions ~never_returns)
 
 let load_field_from_value_which_is_being_unboxed env ~to_bind field arg dbg
     ~hole =
