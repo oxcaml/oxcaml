@@ -100,7 +100,7 @@ let unit name =
       field "libraries" [Atom "ocamlcommon"] ]
   :: expect name [run ["./" ^ name ^ ".exe"]]
 
-type codegen_config =
+type named_flags =
   { name : string;
     flags : string list
   }
@@ -108,7 +108,7 @@ type codegen_config =
 (* Check that counters do not change the code: compile each source with each
    named set of flags, with and without counters, and compare the
    disassembly. *)
-let codegen ~sources ~(configs : codegen_config list) =
+let codegen ~sources ~(configs : named_flags list) =
   (* The test needs objdump. *)
   let enabled_if =
     field "enabled_if"
