@@ -71,14 +71,7 @@ Lines 3-5, characters 6-3:
 4 |   external id : 'a @ [< 'm] -> 'a @ [> 'm] = "%identity"
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig external id : 'a @ [< 'm] -> 'a @ [> 'm] = "%identity" end
-       is not included in
-         sig val id : 'a @ [< 'm] -> 'a @ [> 'm] end
-       Values do not match:
-         external id : 'a @ [< 'm] -> 'a @ [> 'm] = "%identity"
-       is not included in
-         val id : 'a @ [< 'm] -> 'a @ [> 'm]
+       The value "id" does not match its expected declaration
        The type "'a @ [< 'm > past('n) | local] -> 'a @ [> 'm | local]"
        is not compatible with the type "'a @ [< 'o & past('n)] -> 'a @ [> 'o]"
        The return mode was expected to be "global" but is "local"
@@ -209,32 +202,13 @@ Lines 4-7, characters 6-3:
 6 |     @@ stateless = "%int32_add"
 7 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           external add :
-             int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
-             = "%int32_add"
-         end
-       is not included in
-         sig
-           val add :
-             int32 @ [< 'm & global] ->
-             int32 @ [< 'n & global] -> int32 @ [> 'n | 'm] @@ stateless
-         end
-       Values do not match:
-         external add :
-           int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
-           = "%int32_add"
-       is not included in
-         val add :
-           int32 @ [< 'm & global] ->
-           int32 @ [< 'n & global] -> int32 @ [> 'n | 'm] @@ stateless
+       The value "add" does not match its expected declaration
        The type
-         "int32 @ [< 'm & global] ->
-         int32 @ [< 'n & global] -> int32 @ [< global > 'n | 'm]"
+         "int32 @ [< 'm & past('n) & global] ->
+         (int32 @ [< 'o & global] -> int32 @ [< global > 'o | 'm]) @ [> past('n) | nonportable stateful]"
        is not compatible with the type
-         "int32 @ [< 'o & global] ->
-         int32 @ [< 'p & global] -> int32 @ [> 'p | 'o]"
+         "int32 @ [< 'p & past('q) & global] ->
+         (int32 @ [< 'mm0 & global] -> int32 @ [> 'mm0 | 'p]) @ [> past('q)]"
        The return mode was expected to be "stateless" but is "stateful"
 |}];;
 
@@ -691,19 +665,13 @@ Lines 3-5, characters 6-3:
 4 |   external eq : 'a @ [< 'm] -> 'a @ [< 'm] -> bool = "%equal"
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig external eq : 'a @ 'm -> 'a @ 'n -> bool = "%equal" end
-       is not included in
-         sig val eq : 'a @ [< 'm] -> ('a @ [< 'n] -> bool) @ [> 'n | 'm] end
-       Values do not match:
-         external eq : 'a @ 'm -> 'a @ 'n -> bool = "%equal"
-       is not included in
-         val eq : 'a @ [< 'm] -> ('a @ [< 'n] -> bool) @ [> 'n | 'm]
+       The value "eq" does not match its expected declaration
        The type
-         "'a @ [> past('m) | local] -> 'a @ [> past('n) | local] -> bool"
+         "'a @ [< past('m) > past('n) | local] ->
+         ('a @ [> past('o) | local] -> bool) @ [> past('m) | local nonportable stateful]"
        is not compatible with the type
-         "'a @ [< 'o & past('m)] ->
-         ('a @ [< 'p & past('n)] -> bool) @ [> 'p | 'o]"
+         "'a @ [< 'p & past('n)] ->
+         ('a @ [< 'q & past('o)] -> bool) @ [> 'q | 'p]"
        The return mode was expected to be "stateless" but is "stateful"
 |}];;
 
@@ -873,19 +841,7 @@ Lines 3-5, characters 6-3:
 4 |   external id : 'a @ [< 'm & unyielding] -> 'a @ [> 'm] = "%identity"
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           external id : 'a @ [< 'm & unyielding] -> 'a @ [> 'm]
-             = "%identity"
-         end
-       is not included in
-         sig
-           external id : ('a [@local_opt]) -> ('a [@local_opt]) = "%identity"
-         end
-       Values do not match:
-         external id : 'a @ [< 'm & unyielding] -> 'a @ [> 'm] = "%identity"
-       is not included in
-         external id : ('a [@local_opt]) -> ('a [@local_opt]) = "%identity"
+       The value "id" does not match its expected declaration
        The type "'a @ [< 'm & unyielding] -> 'a @ [> 'm]"
        is not compatible with the type "'a @ yielding -> 'a @ yielding"
        The argument mode was expected to be "unyielding" but is "yielding"
@@ -903,18 +859,7 @@ Lines 3-5, characters 6-3:
 4 |   external id : 'a @ [< 'm & forkable] -> 'a @ [> 'm] = "%identity"
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           external id : 'a @ [< 'm & forkable] -> 'a @ [> 'm] = "%identity"
-         end
-       is not included in
-         sig
-           external id : ('a [@local_opt]) -> ('a [@local_opt]) = "%identity"
-         end
-       Values do not match:
-         external id : 'a @ [< 'm & forkable] -> 'a @ [> 'm] = "%identity"
-       is not included in
-         external id : ('a [@local_opt]) -> ('a [@local_opt]) = "%identity"
+       The value "id" does not match its expected declaration
        The type "'a @ [< 'm & forkable] -> 'a @ [> 'm]"
        is not compatible with the type "'a @ unforkable -> 'a @ unforkable"
        The argument mode was expected to be "forkable" but is "unforkable"
@@ -932,24 +877,15 @@ Lines 4-6, characters 6-3:
 5 |   external add : int32 -> int32 -> int32 = "%int32_add"
 6 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig external add : int32 -> int32 -> int32 = "%int32_add" end
-       is not included in
-         sig
-           external add :
-             int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
-             = "%int32_add"
-         end
-       Values do not match:
-         external add : int32 -> int32 -> int32 = "%int32_add"
-       is not included in
-         external add :
-           int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
-           = "%int32_add"
-       The type "int32 -> int32 -> int32" is not compatible with the type
-         "int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]"
-       Type "int32 -> int32" is not compatible with type
-         "int32 @ [< 'n] -> int32 @ [> 'n | 'm]"
+       The value "add" does not match its expected declaration
+       The type
+         "... -> int32 -> int32"
+       is not compatible with the type
+         "... -> int32 @ [< 'm] -> int32 @ [> 'm]"
+       Type
+         "int32 -> int32"
+       is not compatible with type
+         "int32 @ [< 'm] -> int32 @ [> 'm]"
        The argument mode was expected to be "global" but is "local"
 |}];;
 
@@ -969,36 +905,18 @@ Lines 4-8, characters 6-3:
 7 |     = "%int32_add"
 8 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           external add :
-             (int32 [@local_opt]) ->
-             (int32 [@local_opt]) -> (int32 [@local_opt]) = "%int32_add"
-         end
-       is not included in
-         sig
-           external add :
-             int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
-             = "%int32_add"
-         end
-       Values do not match:
-         external add :
-           (int32 [@local_opt]) ->
-           (int32 [@local_opt]) -> (int32 [@local_opt]) = "%int32_add"
-       is not included in
-         external add :
-           int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
-           = "%int32_add"
+       The value "add" does not match its expected declaration
        The type
-         "int32 @ local forkable unyielding ->
+         "... ->
          int32 @ local forkable unyielding -> int32 @ local forkable
          unyielding"
        is not compatible with the type
-         "int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]"
+         "... -> int32 @ [< 'm] -> int32 @ [> 'm]"
        Type
          "int32 @ local forkable unyielding -> int32 @ local forkable
          unyielding"
-       is not compatible with type "int32 @ [< 'n] -> int32 @ [> 'n | 'm]"
+       is not compatible with type
+         "int32 @ [< 'm] -> int32 @ [> 'm]"
        The return mode was expected to be "global" but is "local"
 |}];;
 

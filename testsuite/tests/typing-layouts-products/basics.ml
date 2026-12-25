@@ -565,10 +565,10 @@ Line 3, characters 17-21:
                      ^^^^
 Error: The value "utup" has type "('a : value_or_null)"
        but an expression was expected of type "#('b * 'c)"
-       The layout of #('a * 'b) is
+       The layout of #('b * 'c) is
            '_representable_layout_5 & '_representable_layout_6
          because it is an unboxed tuple.
-       But the layout of #('a * 'b) must be a value layout
+       But the layout of #('b * 'c) must be a value layout
          because it's the type of a variable captured in an object.
 |}];;
 
@@ -1712,10 +1712,10 @@ Line 2, characters 25-26:
                              ^
 Error: The value "x" has type "('a : value)"
        but an expression was expected of type "#('b * 'c)"
-       The layout of #('a * 'b) is
+       The layout of #('b * 'c) is
            '_representable_layout_13 & '_representable_layout_14
          because it is an unboxed tuple.
-       But the layout of #('a * 'b) must be a value layout
+       But the layout of #('b * 'c) must be a value layout
          because it's the type of a term-level argument to a class constructor.
 |}]
 

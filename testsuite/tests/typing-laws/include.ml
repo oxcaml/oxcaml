@@ -39,10 +39,6 @@ Line 4, characters 6-14:
 4 | end = Included
           ^^^^^^^^
 Error: Signature mismatch:
-       Modules do not match:
-         sig val f : int -> int law_? id (x : int) : (f x) = x end
-       is not included in
-         sig val f : int -> int law_? id (x : int) : (I.f x) = x end
        Laws do not match:
          law_? id (x : int) : (f x) = x
        is not included in

@@ -176,10 +176,6 @@ Lines 3-5, characters 6-3:
 4 |   type t = #{ a : int8# }
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig type t = #{ a : int8#; } end
-       is not included in
-         sig type t = #{ inherit a : int8#; } end
        Type declarations do not match:
          type t = #{ a : int8#; }
        is not included in

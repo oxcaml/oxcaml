@@ -41,10 +41,6 @@ Lines 3-5, characters 6-3:
 4 |   law_? p : M.x = M.x
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig law_? p : M.x = M.x end
-       is not included in
-         sig law_? p : M.x = N.x end
        Laws do not match:
          law_? p : M.x = M.x
        is not included in
@@ -105,10 +101,7 @@ Lines 1-3, characters 52-3:
 2 |   law_? p : M.x = N.x
 3 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig law_? p : M.x = N.x end
-       is not included in
-         Substitution_decl
+       Modules do not match: this module is not included in Substitution_decl
        Laws do not match:
          law_? p : M.x = N.x
        is not included in
@@ -134,13 +127,6 @@ Lines 4-7, characters 6-3:
 6 |   law_? p : Q.x = Q.x
 7 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           module Q : sig type t = F(A).t = A | B val x : int end
-           law_? p : Q.x = Q.x
-         end
-       is not included in
-         sig law_? p : F(A).x = F(A).x end
        Laws do not match:
          law_? p : Q.x = Q.x
        is not included in
@@ -170,10 +156,6 @@ Line 1, characters 48-61:
 1 | module Ascribed : sig law_? p : M.x = M.x end = Claim (F (A))
                                                     ^^^^^^^^^^^^^
 Error: Signature mismatch:
-       Modules do not match:
-         sig law_? p : F(A).x = F(A).x end
-       is not included in
-         sig law_? p : M.x = M.x end
        Laws do not match:
          law_? p : F(A).x = F(A).x
        is not included in
@@ -197,17 +179,7 @@ module G :
   functor (X : sig val r : int ref end) ->
     sig val x : int module Sub : sig law_? p : x = x end end
 Line 1:
-Error: In module "GM":
-       Modules do not match:
-         sig val x : int module Sub = GM.Sub end
-       is not included in
-         sig val x : int module Sub : sig law_? p : x = x end end
-       In module "GM.Sub":
-       Modules do not match:
-         sig law_? p : GM.x = GM.x end
-       is not included in
-         sig law_? p : x = x end
-       In module "GM.Sub":
+Error: In module "GM.Sub":
        Laws do not match:
          law_? p : GM.x = GM.x
        is not included in
@@ -246,15 +218,6 @@ Line 1, characters 68-70:
 1 | module Cross : sig module Sub : sig law_? p : GM.x = GM.x end end = GN
                                                                         ^^
 Error: Signature mismatch:
-       Modules do not match:
-         sig val x : int module Sub = GN.Sub end
-       is not included in
-         sig module Sub : sig law_? p : GM.x = GM.x end end
-       In module "Sub":
-       Modules do not match:
-         sig law_? p : GN.x = GN.x end
-       is not included in
-         sig law_? p : GM.x = GM.x end
        In module "Sub":
        Laws do not match:
          law_? p : GN.x = GN.x

@@ -277,14 +277,7 @@ Lines 1-3, characters 59-3:
 2 |   let f (x @ local) = x
 3 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig val f : 'a @ [< 'm > local] -> 'a @ [> 'm | local] end
-       is not included in
-         sig val f : 'a @ [< 'm] -> 'a @ [> 'm] @@ stateless end
-       Values do not match:
-         val f : 'a @ [< 'm > local] -> 'a @ [> 'm | local]
-       is not included in
-         val f : 'a @ [< 'm] -> 'a @ [> 'm] @@ stateless
+       The value "f" does not match its expected declaration
        The type "'a @ [< 'm > past('n) | local] -> 'a @ [> 'm | local]"
        is not compatible with the type "'a @ [< 'o & past('n)] -> 'a @ [> 'o]"
        The return mode was expected to be "global" but is "local"
@@ -299,14 +292,7 @@ Lines 1-3, characters 60-3:
 2 |   let f (x @ unique) = x
 3 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig val f : 'a @ [< 'm & unique] -> 'a @ [> 'm] end
-       is not included in
-         sig val f : 'a @ [< 'm] -> 'a @ [> 'm] @@ stateless end
-       Values do not match:
-         val f : 'a @ [< 'm & unique] -> 'a @ [> 'm]
-       is not included in
-         val f : 'a @ [< 'm] -> 'a @ [> 'm] @@ stateless
+       The value "f" does not match its expected declaration
        The type "'a @ [< 'm & unique] -> 'a @ [> 'm]"
        is not compatible with the type "'a @ [< 'n] -> 'a @ [> 'n]"
        The argument mode was expected to be "unique" but is "aliased"
@@ -321,14 +307,7 @@ Lines 1-3, characters 60-3:
 2 |   let f (x @ global) = x
 3 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig val f : 'a @ [< 'm & global] -> 'a @ [> 'm] end
-       is not included in
-         sig val f : 'a @ [< 'm] -> 'a @ [> 'm] @@ stateless end
-       Values do not match:
-         val f : 'a @ [< 'm & global] -> 'a @ [> 'm]
-       is not included in
-         val f : 'a @ [< 'm] -> 'a @ [> 'm] @@ stateless
+       The value "f" does not match its expected declaration
        The type "'a @ [< 'm & global] -> 'a @ [> 'm]"
        is not compatible with the type "'a @ [< 'n] -> 'a @ [> 'n]"
        The argument mode was expected to be "global" but is "local"
@@ -343,16 +322,49 @@ Lines 1-3, characters 62-3:
 2 |   let f (x @ portable) = x
 3 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig val f : 'a @ [< 'm & portable] -> 'a @ [> 'm] end
-       is not included in
-         sig val f : 'a @ [< 'm] -> 'a @ [> 'm] @@ stateless end
-       Values do not match:
-         val f : 'a @ [< 'm & portable] -> 'a @ [> 'm]
-       is not included in
-         val f : 'a @ [< 'm] -> 'a @ [> 'm] @@ stateless
+       The value "f" does not match its expected declaration
        The type "'a @ [< 'm & portable] -> 'a @ [> 'm]"
        is not compatible with the type "'a @ [< 'n] -> 'a @ [> 'n]"
+       The argument mode was expected to be "portable" but is "nonportable"
+|}]
+
+module Fail_irrelevant_modes_before : sig
+  val f : (int -> int) -> 'a @ [< 'm] -> 'a @ [> 'm]
+end = struct
+  let f g (x @ portable) = ignore (g 0); x
+end
+[%%expect{|
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f g (x @ portable) = ignore (g 0); x
+5 | end
+Error: Signature mismatch:
+       The value "f" does not match its expected declaration
+       The type
+         "... -> 'a @ [< 'm & portable] -> 'a @ [> 'm]"
+       is not compatible with the type
+         "... -> 'a @ [< 'n] -> 'a @ [> 'n]"
+       Type
+         "'a @ [< 'm & portable] -> 'a @ [> 'm]"
+       is not compatible with type
+         "'a @ [< 'n] -> 'a @ [> 'n]"
+       The argument mode was expected to be "portable" but is "nonportable"
+|}]
+
+module Fail_irrelevant_modes_after : sig
+  val f : 'a @ [< 'm] -> int -> 'a @ [> 'm]
+end = struct
+  let f (x @ portable) _ = x
+end
+[%%expect{|
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f (x @ portable) _ = x
+5 | end
+Error: Signature mismatch:
+       The value "f" does not match its expected declaration
+       The type "'a @ [< 'm & portable] -> int -> 'a @ [> 'm]"
+       is not compatible with the type "'a @ [< 'n] -> int -> 'a @ [> 'n]"
        The argument mode was expected to be "portable" but is "nonportable"
 |}]
 
@@ -388,20 +400,13 @@ Lines 1-3, characters 46-3:
 2 |   let f (x @ local) y = y
 3 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig val f : 'a @ [> local] -> 'b @ [< 'm] -> 'b @ [> 'm] end
-       is not included in
-         sig
-           val f : 'a @ [< global] -> 'b @ [< 'm] -> 'b @ [> 'm] @@ stateless
-         end
-       Values do not match:
-         val f : 'a @ [> local] -> 'b @ [< 'm] -> 'b @ [> 'm]
-       is not included in
-         val f : 'a @ [< global] -> 'b @ [< 'm] -> 'b @ [> 'm] @@ stateless
+       The value "f" does not match its expected declaration
        The type
-         "'a @ [> past('m) | local] -> 'b @ [< 'n > past('o)] -> 'b @ [> 'n]"
+         "'a @ [< past('m) > past('n) | local] ->
+         ('b @ [< 'o > past('p)] -> 'b @ [> 'o]) @ [> past('m) | local]"
        is not compatible with the type
-         "'a @ [< past('m) & global] -> 'b @ [< 'p & past('o)] -> 'b @ [> 'p]"
+         "'a @ [< past('q) & past('n) & global] ->
+         ('b @ [< 'mm0 & past('p)] -> 'b @ [> 'mm0]) @ [> past('q)]"
        The return mode was expected to be "global" but is "local"
 |}]
 
@@ -416,17 +421,10 @@ Lines 3-5, characters 6-3:
 4 |   let f x = x
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig val f : 'a @ [< 'm] -> 'a @ [> 'm] end
-       is not included in
-         sig val f : 'a @ local -> 'a end
-       Values do not match:
-         val f : 'a @ [< 'm] -> 'a @ [> 'm]
-       is not included in
-         val f : 'a @ local -> 'a
+       The value "f" does not match its expected declaration
        The type
-         "'a @ [< 'm > local aliased nonportable unforkable yielding stateful dynamic] ->
-         'a @ [> 'm | local aliased nonportable unforkable yielding stateful dynamic]"
+         "'a @ local ->
+         'a @ [> local aliased nonportable unforkable yielding stateful dynamic]"
        is not compatible with the type "'a @ local -> 'a"
        The return mode was expected to be "global" but is "local"
 |}]
@@ -442,16 +440,7 @@ Lines 3-5, characters 6-3:
 4 |   let f x = use_portable x
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           val f : 'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]
-         end
-       is not included in
-         sig val f : 'a -> 'a end
-       Values do not match:
-         val f : 'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]
-       is not included in
-         val f : 'a -> 'a
+       The value "f" does not match its expected declaration
        The type "'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]"
        is not compatible with the type "'a -> 'a"
        The argument mode was expected to be "portable" but is "nonportable"
@@ -476,10 +465,6 @@ Lines 3-9, characters 6-3:
 8 |     !r
 9 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig val r : int ref val f : unit @ 'm -> int @ [> dynamic] end @ nonportable
-       is not included in
-         sig val f : unit -> int @@ portable end @ nonportable
        Values do not match:
          val f : unit @ 'm -> int @ [> dynamic] (* in a structure at nonportable *)
        is not included in
@@ -498,14 +483,6 @@ Lines 3-9, characters 6-3:
 8 |     !r
 9 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           val r : int ref
-           val f :
-             unit @ 'm -> int @ [> aliased nonportable stateful dynamic]
-         end @ nonportable
-       is not included in
-         sig val f : unit -> int @@ portable end @ nonportable
        Values do not match:
          val f : unit @ 'm -> int @ [> aliased nonportable stateful dynamic] (* in a structure at nonportable *)
        is not included in
@@ -559,4 +536,42 @@ module Weak_mode_at_application :
     module M : sig val f : string @ local -> int -> int @ [> dynamic] end
     val force : string @ [> local] -> int @ [> dynamic]
   end
+|}]
+
+module Tight_modes : sig
+  val f : get:(int -> 'a) @ local -> compare:('a -> int) @ local -> int list
+end = struct
+  let f ~(get @ local) ~(compare @ local) = compare (get 0)
+end
+[%%expect{|
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f ~(get @ local) ~(compare @ local) = compare (get 0)
+5 | end
+Error: Signature mismatch:
+       The value "f" does not match its expected declaration
+       The type
+         "get:... -> compare:... -> int"
+       is not compatible with the type
+         "get:... -> compare:... -> int list"
+       Type "int" is not compatible with type "int list"
+|}]
+
+module Type_error_with_mode_variables : sig
+  val f : ('a -> 'b @ [> 'm] -> 'c) -> 'a -> 'b @ [< 'm] -> 'c * 'a
+end = struct
+  let f g x y = (g x (y : int), x)
+end
+[%%expect{|
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f g x y = (g x (y : int), x)
+5 | end
+Error: Signature mismatch:
+       The value "f" does not match its expected declaration
+       The type
+         "(... -> int -> ...) -> ..."
+       is not compatible with the type
+         "(... -> 'c @ 'm -> ...) -> ..."
+       Type "int" is not compatible with type "'c"
 |}]

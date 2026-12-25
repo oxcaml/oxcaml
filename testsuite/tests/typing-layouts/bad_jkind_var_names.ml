@@ -1,0 +1,65 @@
+(* TEST
+ expect;
+*)
+
+module M1 : sig
+  val f : ('a : bits64). 'a -> 'a
+end = struct
+  let f x = ignore x; x
+end
+[%%expect{|
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f x = ignore x; x
+5 | end
+Error: Signature mismatch:
+       The value "f" does not match its expected declaration
+       The type
+         "'a -> ..."
+       is not compatible with the type
+         "('b : bits64). 'b -> ..."
+       The layout of 'b is bits64
+         because of the definition of f at line 2, characters 2-33.
+       But the layout of 'b must be a value layout
+         because of the definition of f at line 4, characters 8-23.
+|}]
+
+module M2 : sig
+  val g : ('b : bits64). 'a -> 'b -> 'a
+end = struct
+  let g x y = ignore y; x
+end
+[%%expect{|
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let g x y = ignore y; x
+5 | end
+Error: Signature mismatch:
+       The value "g" does not match its expected declaration
+       The type
+         "... -> 'a -> ..."
+       is not compatible with the type
+         "'b ('c : bits64). ... -> 'c -> ..."
+       The layout of 'c is bits64
+         because of the definition of g at line 2, characters 2-39.
+       But the layout of 'c must be a value layout
+         because of the definition of g at line 4, characters 8-25.
+|}]
+
+let make_pair () : _ * (_ : bits64) = assert false
+let take_pair (_ : _ * (_ : immediate)) = ()
+let () = take_pair (make_pair ())
+[%%expect{|
+val make_pair : ('a : any) ('b : bits64). unit -> 'a * 'b = <fun>
+val take_pair : ('a : any) ('b : immediate). 'a * 'b -> unit = <fun>
+Line 3, characters 19-33:
+3 | let () = take_pair (make_pair ())
+                       ^^^^^^^^^^^^^^
+Error: This expression has type "'a * 'b"
+       but an expression was expected of type "'a * 'c"
+       The layout of 'c is value non_pointer
+         because of the definition of take_pair at line 2, characters 14-44.
+       But the layout of 'c must overlap with bits64
+         because of the definition of make_pair at line 1, characters 14-50.
+       Note: The layout of immediate is value non_pointer.
+|}]

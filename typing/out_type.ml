@@ -937,6 +937,103 @@ let printer_iter_type_expr f fm ty =
   | _ ->
       Btype.iter_type_expr f fm ty
 
+type spine = TypeSet.t TransientTypeMap.t
+
+type spine_pos = Full | Root of spine | Child of spine * TypeSet.t
+
+let find_spine spine ty =
+  TransientTypeMap.find_opt (Transient_expr.repr ty) spine
+
+let enter_spine pos ty ty' =
+  let step spine =
+    let allowed =
+      match find_spine spine ty with
+      | Some _ as a -> a
+      | None -> find_spine spine ty'
+    in
+    match allowed with
+    | None -> Full
+    | Some allowed -> Child (spine, allowed)
+  in
+  match pos with
+  | Full -> Some Full
+  | Root spine -> Some (step spine)
+  | Child (spine, allowed) ->
+      if TypeSet.mem ty allowed || TypeSet.mem ty' allowed then
+        Some (step spine)
+      else None
+
+let step_skipped pos ty =
+  match pos with
+  | Child (spine, _) when Option.is_some (find_spine spine ty) -> Root spine
+  | _ -> Full
+
+let is_child_shown pos ty =
+  match pos with
+  | Full | Root _ -> true
+  | Child (_, allowed) -> TypeSet.mem ty allowed
+
+let printer_iter_shown_type_expr spine f fm ty =
+  match spine with
+  | Some table ->
+      begin match find_spine table ty with
+      | None -> printer_iter_type_expr (f None) fm ty
+      | Some allowed ->
+          let shown ty = TypeSet.mem ty allowed in
+          let f ty = if shown ty then f spine ty in
+          begin match get_desc ty with
+          | Tarrow ((_, marg, mret), ty1, ty2, _) ->
+              if shown ty1 then fm marg;
+              if shown ty2 then fm mret;
+              f ty1;
+              f ty2
+          | _ -> printer_iter_type_expr f fm ty
+          end
+      end
+  | None -> printer_iter_type_expr (f None) fm ty
+
+let has_matching_child parent is_target =
+  let exception Found in
+  try
+    printer_iter_type_expr
+      (fun c -> if is_target c then raise_notrace Found)
+      (Fun.const ()) parent;
+    begin match get_desc parent with
+    | Tobject (fi, { contents = None }) ->
+        is_target (snd (flatten_fields fi))
+    | _ -> false
+    end
+  with Found -> true
+
+let type_spine diffs =
+  let open Errortrace in
+  let allow allowed parent targets =
+    if not (has_matching_child parent (fun c -> TypeSet.mem c targets))
+    then allowed
+    else
+      TransientTypeMap.update (Transient_expr.repr parent)
+        (fun cur ->
+          let cur = Option.value cur ~default:TypeSet.empty in
+          Some (TypeSet.union targets cur))
+        allowed
+  in
+  let rec loop allowed = function
+    | [] -> allowed
+    | [{ got; expected }] ->
+        List.fold_left (fun allowed ty ->
+          TransientTypeMap.remove (Transient_expr.repr ty) allowed)
+          allowed [got.ty; got.expanded; expected.ty; expected.expanded]
+    | { got = g; expected = e } ::
+      ({ got = g'; expected = e' } :: _ as rest) ->
+        let step allowed d n =
+          let targets = TypeSet.add n.ty (TypeSet.singleton n.expanded) in
+          allow (allow allowed d.ty targets) d.expanded targets
+        in
+        loop (step (step allowed g g') e e') rest
+  in
+  let allowed = loop TransientTypeMap.empty diffs in
+  if TransientTypeMap.is_empty allowed then None else Some allowed
+
 let quoted_ident ppf x =
   Style.as_inline_code !Oprint.out_ident ppf x
 
@@ -946,6 +1043,61 @@ let mode_polymorphism_printing_enabled () =
   Language_extension.(
     is_at_least Mode_polymorphism Alpha
     && is_enabled Mode_polymorphism_printing)
+
+let const_of_mode ~arg m =
+  match With_locality.zap_to_legacy ~arg m with
+  | Some _ as c -> c
+  | None -> With_locality.Guts.check_const m
+
+let is_mode_variable m =
+  With_locality.check_generic m
+  && Option.is_none (With_locality.Guts.check_const m)
+
+let relevant_modes = ref []
+
+let arrow_modes_of_types tys =
+  let visited = ref TypeSet.empty in
+  let modes = ref [] in
+  let rec visit ty =
+    if not (TypeSet.mem ty !visited) then begin
+      visited := TypeSet.add ty !visited;
+      begin match get_desc ty with
+      | Tarrow ((_, marg, mret), _, _, _) ->
+        modes := (mret, false) :: (marg, true) :: !modes
+      | _ -> ()
+      end;
+      Btype.iter_type_expr visit (fun _ -> ()) ty
+    end
+  in
+  List.iter visit tys;
+  List.rev !modes
+
+let zap_irrelevant_modes ~guarded modes =
+  let bounds m =
+    With_locality.Guts.get_floor m, With_locality.Guts.get_ceil m
+  in
+  let eq_bounds (floor1, ceil1) (floor2, ceil2) =
+    With_locality.Const.equal floor1 floor2
+    && With_locality.Const.equal ceil1 ceil2
+  in
+  let before = List.map bounds guarded in
+  List.iter (fun (m, arg) ->
+    if is_mode_variable m then begin
+      let snap = Btype.snapshot () in
+      ignore (With_locality.zap_to_legacy_force ~arg m);
+      if not (List.equal eq_bounds before (List.map bounds guarded))
+      then Btype.backtrack snap
+    end)
+    modes
+
+let with_relevant_modes ~relevant ~got ~expected f =
+  let snap = Btype.snapshot () in
+  try_finally ~always:(fun () -> Btype.backtrack snap) (fun () ->
+    let guarded =
+      relevant @ List.map fst (arrow_modes_of_types expected)
+    in
+    zap_irrelevant_modes ~guarded (arrow_modes_of_types got);
+    Misc.protect_refs [R (relevant_modes, relevant)] f)
 
 module Internal_names : sig
 
@@ -1019,7 +1171,7 @@ let curry_acc :
     With_locality.lr ->
     Curry_mode.t =
   fun ?instance acc marg ->
-    match With_locality.zap_to_legacy ~arg:true marg with
+    match const_of_mode ~arg:true marg with
     | Some arg -> Curry_mode.add_const_arg acc arg
     | None ->
       if mode_polymorphism_printing_enabled ()
@@ -1039,7 +1191,7 @@ let curry_mode_of_occurrence :
     With_locality.lr ->
     Curry_mode.t =
   fun ?instance ~arg m ->
-    match With_locality.zap_to_legacy ~arg m with
+    match const_of_mode ~arg m with
     | Some c -> Curry_mode.const c
     | None ->
       if mode_polymorphism_printing_enabled ()
@@ -1060,13 +1212,13 @@ let equate_with_const_curry : With_locality.lr -> Curry_mode.t -> bool =
     | Variable _ -> false
 
 let is_generic_curry_mode m =
-  mode_polymorphism_printing_enabled () && With_locality.check_generic m
+  mode_polymorphism_printing_enabled () && is_mode_variable m
 
 (** Forward reference to [Aliases.aliases_of], defined after [Variable_names].
     [Variable_names.reserve] needs the type aliases before the printer marks
     them. *)
-let aliases_of_type : (type_expr -> transient_expr list) ref =
-  ref (fun _ -> assert false)
+let aliases_of_type : (?spine:spine -> type_expr -> transient_expr list) ref =
+  ref (fun ?spine:_ _ -> assert false)
 
 module Variable_names : sig
   val reset_names : unit -> unit
@@ -1087,8 +1239,9 @@ module Variable_names : sig
   val check_name_of_type : non_gen:bool -> transient_expr -> unit
 
 
-  val reserve: type_expr -> unit
-  val reserve_with_base: base:Curry_mode.t -> type_expr -> unit
+  val reserve: ?spine:spine -> type_expr -> unit
+  val reserve_with_base:
+    ?spine:spine -> base:Curry_mode.t -> type_expr -> unit
 
   val remove_names : transient_expr list -> unit
 
@@ -1113,7 +1266,8 @@ end = struct
   let name_subst = ref ([] : (transient_expr * transient_expr) list)
   let name_counter = ref 0
   let named_vars = ref ([] : string list)
-  let visited_for_named_vars = ref ([] : transient_expr list)
+  let visited_key (px, full) (px', full') = px == px' && full = full'
+  let visited_for_named_vars = ref ([] : (transient_expr * bool) list)
 
   module Desc = With_locality.Desc
   module C = With_locality.C
@@ -1329,16 +1483,20 @@ end = struct
         named_vars := name :: !named_vars
     | _ -> ()
 
-  let rec add_named_vars ty =
+  let rec add_named_vars spine ty =
     let tty = Transient_expr.repr ty in
     let px = proxy ty in
-    if not (List.memq px !visited_for_named_vars) then begin
-      visited_for_named_vars := px :: !visited_for_named_vars;
+    let full =
+      Option.is_none (Option.bind spine (fun s -> find_spine s ty))
+    in
+    let key = px, full in
+    if not (List.exists (visited_key key) !visited_for_named_vars) then begin
+      visited_for_named_vars := key :: !visited_for_named_vars;
       match tty.desc with
       | Tvar _ | Tunivar _ ->
           add_named_var tty
       | _ ->
-          printer_iter_type_expr add_named_vars (Fun.const ()) ty
+          printer_iter_shown_type_expr spine add_named_vars (Fun.const ()) ty
     end
 
   let eq_pair :
@@ -1401,11 +1559,11 @@ end = struct
 
   (** [register_visible_modes] iterates over the type and registers every
       visible mode variable. *)
-  let register_visible_modes ty =
+  let register_visible_modes spine ty =
     let seen = ref [] in
     let walked_type_aliases = ref [] in
     let register_visible_mode (mode : With_locality.lr) =
-      if With_locality.check_generic mode then begin
+      if is_mode_variable mode then begin
         let ({ monadic; comonadic } as pair) = pair_of_mode mode in
         add_visible With_locality.obj_monadic monadic;
         add_visible With_locality.obj_comonadic comonadic;
@@ -1415,11 +1573,11 @@ end = struct
           visible_pairs := pair :: !visible_pairs
       end
     in
-    let rec visit ty =
+    let rec visit spine ty =
       if should_walk ~walked_type_aliases ty then
-        printer_iter_type_expr visit register_visible_mode ty
+        printer_iter_shown_type_expr spine visit register_visible_mode ty
     in
-    visit ty
+    visit spine ty
 
   (* The next preprocessing step registers all direct
     paths from one visible mode variable to another.
@@ -2085,10 +2243,17 @@ end = struct
     | Some (_, edges) -> edges
     | None -> { lower = []; upper = [] }
 
+  let is_relevant m =
+    match pair_of_mode m with
+    | { monadic = Amode _; comonadic = Amode _ } -> false
+    | pair ->
+      List.exists (fun r -> eq_pair pair (pair_of_mode r)) !relevant_modes
+
   let is_implied_curry_mode : With_locality.lr -> Curry_mode.t -> bool =
     fun m acc_mode ->
-      if is_generic_curry_mode m then List.memq m !suppressed_curries
-      else equate_with_const_curry m acc_mode
+      not (is_relevant m)
+      && (if is_generic_curry_mode m then List.memq m !suppressed_curries
+          else equate_with_const_curry m acc_mode)
 
   type instance_mapping =
     { mode : With_locality.lr;
@@ -2154,6 +2319,7 @@ end = struct
              [register_suppressed_curries] *)
           | Tarrow _
             when not (is_type_alias ty2)
+                 && not (is_relevant mret)
                  && is_generic_curry_mode mret
                  && not (has_upper_edges mret) -> ()
           | _ -> equate_instances mret ~instances_generic ~instances_rigid
@@ -2222,6 +2388,7 @@ end = struct
           let hidden =
             match get_desc ty2 with
             | Tarrow _ when is_type_alias ty2 -> false
+            | Tarrow _ when is_relevant mret -> false
             | Tarrow _ when is_generic_curry_mode mret ->
               register_curry_mode mret
                 ~m_generic:(find_mode_instance mret instances_generic)
@@ -2455,18 +2622,19 @@ end = struct
     named_weak_vars := s;
     weak_var_map := m
 
-  let reserve_with_base ~base ty =
+  let reserve_with_base ?spine ~base ty =
     normalize_type ty;
-    add_named_vars ty;
+    add_named_vars spine ty;
     if mode_polymorphism_printing_enabled () then begin
-      type_aliases := !aliases_of_type ty;
-      register_visible_modes ty;
+      type_aliases := !aliases_of_type ?spine ty;
+      register_visible_modes spine ty;
       add_visible_paths ();
       add_visible_edges ();
       suppress_curry_modes ~base ty
     end
 
-  let reserve ty = reserve_with_base ~base:Curry_mode.legacy ty
+  let reserve ?spine ty =
+    reserve_with_base ?spine ~base:Curry_mode.legacy ty
 end
 
 module Aliases = struct
@@ -2519,7 +2687,7 @@ module Aliases = struct
     | Tobject _ -> opened_object ty
     | _ -> false
 
-  let rec mark_loops_rec visited ty =
+  let rec mark_loops_rec visited spine ty =
     let px = proxy ty in
     if List.memq px visited && aliasable ty then add_proxy px else
       let tty = Transient_expr.repr ty in
@@ -2529,22 +2697,25 @@ module Aliases = struct
           if List.memq px !visited_objects then add_proxy px else begin
             if should_visit_object ty then
               visited_objects := px :: !visited_objects;
-            printer_iter_type_expr (mark_loops_rec visited) (Fun.const ()) ty
+            printer_iter_shown_type_expr spine (mark_loops_rec visited)
+              (Fun.const ()) ty
           end
-      | Tpoly(ty, tyl) ->
+      | Tpoly(_, tyl) ->
           List.iter add tyl;
-          mark_loops_rec visited ty
+          printer_iter_shown_type_expr spine (mark_loops_rec visited)
+            (Fun.const ()) ty
       | _ ->
-          printer_iter_type_expr (mark_loops_rec visited) (Fun.const ()) ty
+          printer_iter_shown_type_expr spine (mark_loops_rec visited)
+            (Fun.const ()) ty
 
-  let mark_loops ty =
-    mark_loops_rec [] ty
+  let mark_loops ?spine ty =
+    mark_loops_rec [] spine ty
 
   (** [aliases_of ty] returns the types that [mark_loops ty] marks as aliased,
       without modifying the current state *)
-  let aliases_of ty =
+  let aliases_of ?spine ty =
     protect_refs [R (visited_objects, []); R (aliased, [])]
-      (fun () -> mark_loops ty; !aliased)
+      (fun () -> mark_loops ?spine ty; !aliased)
 
   let reset () =
     visited_objects := []; aliased := []; delayed := []; printed_aliases := []
@@ -2737,17 +2908,36 @@ type typvariant_repr = {
   tags : string list option
 }
 
-let rec tree_of_modal_typexp mode modal ty =
+let rec tree_of_modal_typexp pos mode modal ty =
+  let ty' =
+    Ctype.reduce_head ~expand_reducible_abbrevs:!print_reduced_abbrevs
+      !printing_env ty
+  in
+  match enter_spine pos ty ty' with
+  | None ->
+      let elided = Otyp_stuff "..." in
+      begin match modal with
+      | Arrow_return _ -> Otyp_ret (Orm_any [], elided)
+      | Other _ -> elided
+      end
+  | Some pos ->
+      tree_of_shown_modal_typexp pos mode modal ty'
+
+and tree_of_shown_modal_typexp pos mode modal ty =
+  let tree_of_acc_typexp_at = tree_of_acc_typexp in
+  let tree_of_modal_typexp = tree_of_modal_typexp pos in
+  let tree_of_acc_typexp = tree_of_acc_typexp pos in
+  let tree_of_typexp = tree_of_typexp pos in
+  let tree_of_typlist = tree_of_typlist ~pos in
+  let tree_of_labeled_typlist = tree_of_labeled_typlist pos in
+  let tree_of_typobject = tree_of_typobject pos in
+  let tree_of_package = tree_of_package pos in
   let not_arrow tree =
     match modal with
     | Arrow_return {mode; _} ->
         let acc = curry_mode_of_occurrence ~arg:false mode in
         Otyp_ret (Orm_any (tree_of_modes mode acc), tree)
     | Other _ -> tree
-  in
-  let ty =
-    Ctype.reduce_head ~expand_reducible_abbrevs:!print_reduced_abbrevs
-      !printing_env ty
   in
   let px = proxy ty in
   if Aliases.is_printed_proxy px && not (Aliases.is_delayed px) then
@@ -2772,19 +2962,21 @@ let rec tree_of_modal_typexp mode modal ty =
            as legacy. The best we can do is to zap to legacy and if they do land
            at legacy, we will be able to omit printing them. *)
         let arg_acc = curry_mode_of_occurrence ~arg:true marg in
+        let shown1 = is_child_shown pos ty1 in
         let t1 =
-          if is_optional l then
+          if not shown1 then Otyp_stuff "..."
+          else if is_optional l then
             match
               get_desc (Ctype.expand_head !printing_env (tpoly_get_mono ty1))
             with
             | Tconstr(path, [ty], _)
               when Path.same path Predef.path_option ->
-                tree_of_acc_typexp mode arg_acc ty
+                tree_of_acc_typexp_at (step_skipped pos ty1) mode arg_acc ty
             | _ -> Otyp_stuff "<hidden>"
           else
             tree_of_acc_typexp mode arg_acc ty1
         in
-        let marg_tree = tree_of_modes marg arg_acc in
+        let marg_tree = if shown1 then tree_of_modes marg arg_acc else [] in
         let acc_mode = curry_acc acc_mode marg in
         let modal = Arrow_return {acc = acc_mode; mode = mret} in
         let t2 = tree_of_modal_typexp mode modal ty2 in
@@ -2907,7 +3099,9 @@ let rec tree_of_modal_typexp mode modal ty =
                let sort_names = tree_of_qsvs tyl in
                let tr =
                  Otyp_repr
-                   (sort_names, tree_of_acc_typexp mode acc_mode inner_ty)
+                   (sort_names,
+                    tree_of_acc_typexp_at (step_skipped pos ty)
+                      mode acc_mode inner_ty)
                in
                Variable_names.remove_names tyl;
                Aliases.delayed := old_delayed;
@@ -2956,11 +3150,11 @@ let rec tree_of_modal_typexp mode modal ty =
         Otyp_ret (rm, ty)
     | Other acc_mode -> pr_typ acc_mode
 
-and tree_of_acc_typexp mode acc_mode ty =
-  tree_of_modal_typexp mode (Other acc_mode) ty
+and tree_of_acc_typexp pos mode acc_mode ty =
+  tree_of_modal_typexp pos mode (Other acc_mode) ty
 
-and tree_of_typexp mode mode_with_locality ty =
-  tree_of_acc_typexp mode (Curry_mode.const mode_with_locality) ty
+and tree_of_typexp pos mode mode_with_locality ty =
+  tree_of_acc_typexp pos mode (Curry_mode.const mode_with_locality) ty
 
 and tree_of_qtv v jkind =
     (* CR layouts: We ignore nullability here to avoid needlessly printing
@@ -3021,17 +3215,17 @@ and tree_of_typvariant_repr row =
     if all_present then None else Some (List.map fst present) in
   { fields; name; closed; present; all_present; tags }
 
-and tree_of_typlist mode tyl =
-  List.map (tree_of_typexp mode With_locality.Const.legacy) tyl
+and tree_of_typlist ?(pos = Full) mode tyl =
+  List.map (tree_of_typexp pos mode With_locality.Const.legacy) tyl
 
-and tree_of_labeled_typlist mode tyl =
+and tree_of_labeled_typlist pos mode tyl =
   List.map
     (fun (label, ty) ->
-      label, tree_of_typexp mode With_locality.Const.legacy ty)
+      label, tree_of_typexp pos mode With_locality.Const.legacy ty)
     tyl
 
 and tree_of_typ_gf {ca_type=ty; ca_modalities=gf; _} =
-  (tree_of_typexp Type With_locality.Const.legacy ty,
+  (tree_of_typexp Full Type With_locality.Const.legacy ty,
    tree_of_modalities Immutable gf)
 
 (** NB: This function might mutate states; the caller is responsible for
@@ -3069,18 +3263,19 @@ and tree_of_typobject_repr fi =
   let fields, open_row = tree_of_typfields rest sorted_fields in
   { fields; open_row }
 
-and tree_of_typobject mode fi nm =
+and tree_of_typobject pos mode fi nm =
   match nm with
   | None ->
       let { fields; open_row } = tree_of_typobject_repr fi in
       let fields =
         List.map
-          (fun (s, t) -> (s, tree_of_typexp mode With_locality.Const.legacy t))
+          (fun (s, t) ->
+            (s, tree_of_typexp pos mode With_locality.Const.legacy t))
           fields
       in
       Otyp_object {fields; open_row}
   | Some (p, _ty :: tyl) ->
-      let args = tree_of_typlist mode tyl in
+      let args = tree_of_typlist ~pos mode tyl in
       let (p', s) = best_type_path p in
       assert (s = Id);
       Otyp_class (tree_of_path (Some Type) p', args)
@@ -3099,20 +3294,21 @@ and tree_of_typfields rest = function
       let (fields, rest) = tree_of_typfields rest l in
       (field :: fields, rest)
 
-and tree_of_package mode {pack_path; pack_cstrs} =
+and tree_of_package pos mode {pack_path; pack_cstrs} =
   { opack_path = tree_of_path (Some Module_type) pack_path;
     opack_cstrs =
       List.map
         (fun (li, ty) ->
            (String.concat "." li,
-            tree_of_typexp mode With_locality.Const.legacy ty))
+            tree_of_typexp pos mode With_locality.Const.legacy ty))
         pack_cstrs }
 
-let tree_of_acc_typexp ~base mode ty =
+let tree_of_acc_typexp ?spine ~base mode ty =
+  let pos = match spine with None -> Full | Some s -> Root s in
   (* [tree_of_typexp] mutates state, which we need to backtrack. *)
-  wrap_mutation (fun () -> tree_of_acc_typexp mode base ty)
+  wrap_mutation (fun () -> tree_of_acc_typexp pos mode base ty)
 
-let tree_of_acc_typexp ~base mode ty =
+let tree_of_acc_typexp ?spine ~base mode ty =
   (* CR metaprogramming jbachurski: Remove this [Env.enter_future] hack once
      errors track their stage, as we should usually print at stage 0.
      See ticket 6726. *)
@@ -3120,12 +3316,12 @@ let tree_of_acc_typexp ~base mode ty =
   then
     wrap_printing_env_unguarded
       (Env.enter_future !printing_env)
-      (fun () -> tree_of_acc_typexp ~base mode ty)
+      (fun () -> tree_of_acc_typexp ?spine ~base mode ty)
   else
-    tree_of_acc_typexp ~base mode ty
+    tree_of_acc_typexp ?spine ~base mode ty
 
-let tree_of_typexp ~base mode ty =
-  tree_of_acc_typexp ~base:(Curry_mode.const base) mode ty
+let tree_of_typexp ?spine ~base mode ty =
+  tree_of_acc_typexp ?spine ~base:(Curry_mode.const base) mode ty
 
 let typexp mode ppf ty =
   !Oprint.out_type ppf (tree_of_typexp ~base:With_locality.Const.legacy mode ty)
@@ -4388,39 +4584,90 @@ let same_path t t' =
 type 'a diff = Same of 'a | Diff of 'a * 'a
 
 let trees_of_type_expansion'
-      ~var_jkinds mode Errortrace.{ty = t; expanded = t'} =
-  let tree_of_typexp' ty =
-    let out = tree_of_typexp ~base:With_locality.Const.legacy mode ty in
-    if var_jkinds then
-      match get_desc ty with
-      | Tvar { jkind; _ } | Tunivar { jkind; _ } ->
-          let okind = out_jkind_of_desc !printing_env (Jkind.get jkind) in
-          Otyp_jkind_annot (out, okind)
-      | _ ->
-          out
-    else
-      out
+      ?spine ?(quantify = false) ~var_jkinds mode
+      Errortrace.{ty = t; expanded = t'} =
+  let tree_of_typexp' ?spine ty =
+    let annot_var out =
+      if var_jkinds then
+        match get_desc ty with
+        | Tvar { jkind; _ } | Tunivar { jkind; _ } ->
+            let okind = out_jkind_of_desc !printing_env (Jkind.get jkind) in
+            Otyp_jkind_annot (out, okind)
+        | _ ->
+            out
+      else
+        out
+    in
+    match if quantify then extract_qtvs [ty] else [] with
+    | [] ->
+        annot_var
+          (tree_of_typexp ?spine ~base:With_locality.Const.legacy mode ty)
+    | qtvs ->
+        let rec add_layout acc (l : Jkind.Sort.Flat.t Jkind_types.Layout.t) =
+          match l with
+          | Sort (Genvar v, _) ->
+              let id = (Jkind.Sort.Var.get_id v :> int) in
+              if List.exists (fun v' ->
+                   Int.equal id (Jkind.Sort.Var.get_id v' :> int)) acc
+              then acc
+              else v :: acc
+          | Product ls -> List.fold_left add_layout acc ls
+          | Addressable l | Box (l, _) -> add_layout acc l
+          | Any _ | Sort ((Var _ | Univar _ | Base _), _) -> acc
+        in
+        let lpoly =
+          List.fold_left (fun acc (_, jkind) ->
+            match (Jkind.get jkind).base with
+            | Layout l -> add_layout acc l
+            | Kconstr _ -> acc) [] qtvs
+          |> List.rev
+        in
+        Jkind_types.Sort.print_with_genvars lpoly (fun qsvs ->
+          let out =
+            tree_of_typexp ?spine ~base:With_locality.Const.legacy mode ty
+          in
+          let out =
+            match zap_qtvs_if_boring (tree_of_qtvs qtvs) with
+            | [] -> annot_var out
+            | qtvs -> Otyp_poly (qtvs, out)
+          in
+          match qsvs with
+          | [] -> out
+          | _ -> Otyp_newlayout (qsvs, out))
   in
   Aliases.reset ();
-  Aliases.mark_loops t;
+  Aliases.mark_loops ?spine t;
   if same_path t t'
-  then begin Aliases.add_delayed (proxy t); Same (tree_of_typexp' t) end
+  then begin Aliases.add_delayed (proxy t); Same (tree_of_typexp' ?spine t) end
   else begin
-    Aliases.mark_loops t';
-    let t' = if proxy t == proxy t' then unalias t' else t' in
+    Aliases.mark_loops ?spine t';
+    let spine', t' =
+      if proxy t == proxy t' then
+        let t'' = unalias t' in
+        let spine' =
+          Option.map (fun s ->
+            match find_spine s t' with
+            | None -> s
+            | Some allowed ->
+                TransientTypeMap.add (Transient_expr.repr t'') allowed s)
+            spine
+        in
+        spine', t''
+      else spine, t'
+    in
     (* beware order matter due to side effect,
        e.g. when printing object types *)
     let first =
       (* preserve unreduced abbrevs in types *)
-      with_reduced_abbrevs false (fun () -> tree_of_typexp' t)
+      with_reduced_abbrevs false (fun () -> tree_of_typexp' ?spine t)
     in
-    let second = tree_of_typexp' t' in
+    let second = tree_of_typexp' ?spine:spine' t' in
     if first = second then Same first
     else Diff(first,second)
   end
 
-let trees_of_type_expansion =
-  trees_of_type_expansion' ~var_jkinds:false
+let trees_of_type_expansion ?spine mode ty_exp =
+  trees_of_type_expansion' ?spine ?quantify:None ~var_jkinds:false mode ty_exp
 
 let pp_type ppf t =
   Style.as_inline_code !Oprint.out_type ppf t
@@ -4446,11 +4693,11 @@ let hide_variant_name t =
                       (Jkind.Builtin.value ~why:Row_variable))))
   | _ -> t
 
-let prepare_expansion Errortrace.{ty; expanded} =
+let prepare_expansion ?spine Errortrace.{ty; expanded} =
   let expanded = hide_variant_name expanded in
-  Variable_names.reserve ty;
+  Variable_names.reserve ?spine ty;
   if not (same_path ty expanded) then
-    Variable_names.reserve expanded;
+    Variable_names.reserve ?spine expanded;
   Errortrace.{ty; expanded}
 
 (* Adapt functions to exposed interface *)
@@ -4458,6 +4705,7 @@ let abbreviate ~abbrev f =
   f ?abbrev:(if abbrev then Some (Abbrev.abbrev ()) else None)
 
 (* let tree_of_path = tree_of_path None *)
+let tree_of_typexp ~base mode ty = tree_of_typexp ~base mode ty
 let tree_of_module ident ?(ellipsis = false) =
   tree_of_module ~ment:Mentionable ident
     ?abbrev:(if ellipsis then Some (Abbrev.ellipsis ()) else None)
