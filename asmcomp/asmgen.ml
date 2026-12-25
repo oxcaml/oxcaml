@@ -206,12 +206,20 @@ let should_use_linscan fd =
      > 0
 
 (* The attribute [@@@llvm_backend] is separate from [-experimental-llvm-backend]
-   since experimental flags are not visible where attributes are checked. We use
-   [Clflags.llvm_backend_attribute] to check whether we should enable it for
-   this compilation unit. *)
-let enable_llvm_backend_if_requested_by_attribute () =
-  if !Clflags.llvm_backend_attribute
-  then Oxcaml_flags.Experimental.set_enabled Feature_llvm_backend ~enabled:true
+   since experimental flags are not visible where attributes are checked. The
+   attribute sets [Clflags.llvm_backend_attribute]. We clear it here and enable
+   the LLVM backend while [f] compiles this compilation unit only. *)
+let with_llvm_backend_if_requested_by_attribute f =
+  let requested = !Clflags.llvm_backend_attribute in
+  Clflags.llvm_backend_attribute := false;
+  if
+    requested && not (Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend)
+  then (
+    Oxcaml_flags.Experimental.set_enabled Feature_llvm_backend ~enabled:true;
+    Fun.protect f ~finally:(fun () ->
+        Oxcaml_flags.Experimental.set_enabled Feature_llvm_backend
+          ~enabled:false))
+  else f ()
 
 let if_emit_do f x = if should_emit () then f x else ()
 
@@ -927,7 +935,7 @@ let asm_filename output_prefix =
 
 let compile_implementation unix ?toplevel ~pipeline ~sourcefile ~prefixname
     ~ppf_dump (program : Lambda.program) =
-  enable_llvm_backend_if_requested_by_attribute ();
+  with_llvm_backend_if_requested_by_attribute @@ fun () ->
   compile_unit unix ~ppf_dump ~output_prefix:prefixname
     ~asm_filename:(asm_filename prefixname) ~keep_asm:!keep_asm_file
     ~obj_filename:(prefixname ^ ext_obj)
