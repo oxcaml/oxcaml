@@ -1,0 +1,28 @@
+compare static: 0 exception exception
+compare dynamic: 0 exception exception
+compare inlined: 0 exception exception
+compare partial: 0 exception exception
+compare even: 0
+compare odd: exception
+compare in block: false exception false
+physical: true false true false true
+hash static: true
+hash dynamic: true
+hash inlined: true
+hash partial: true
+hash in block: true
+marshal static: exception
+marshal dynamic: exception
+marshal inlined: exception
+marshal partial: exception
+marshal in block: exception
+obj static: true false true
+obj dynamic: true false true
+obj inlined: true false true
+obj partial: true false true
+obj even: true false true
+obj odd: true false true
+obj round trip: 2
+weak: true
+still alive: 5
+assq: f

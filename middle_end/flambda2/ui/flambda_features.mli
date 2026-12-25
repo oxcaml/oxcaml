@@ -73,6 +73,8 @@ val function_result_types : is_a_functor:bool -> bool
 
 val debug : unit -> bool
 
+val jsir_inlining_disabled : unit -> bool
+
 val opaque : unit -> bool
 
 val float_const_prop : unit -> bool

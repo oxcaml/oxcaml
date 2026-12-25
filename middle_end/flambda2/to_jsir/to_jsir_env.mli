@@ -35,9 +35,12 @@ type t
 
     [return_continuation] and [exn_continuation] refer to the top-level
     return/exception continuations, and does not change once the environment is
-    created. *)
+    created. [offsets] gives slot offsets and [all_code] gives code metadata for
+    the current and external units. *)
 val create :
   module_symbol:Symbol.t ->
+  offsets:Exported_offsets.t ->
+  all_code:Exported_code.t ->
   return_continuation:Continuation.t ->
   exn_continuation:Continuation.t ->
   t
@@ -216,3 +219,37 @@ val add_value_slot_if_not_found : t -> Value_slot.t -> t
 val set_my_closure : t -> Variable.t -> Jsir.Var.t -> t
 
 val is_my_closure : t -> Variable.t -> bool
+
+(** Number of JSIR parameters (excluding the closure). *)
+val code_arity : Code_metadata.t -> int
+
+val declare_code :
+  res:To_jsir_result.t ->
+  Code_id.t ->
+  Code_metadata.t ->
+  To_jsir_result.t * To_jsir_result.code
+
+(** Return the code record for a code ID. If the code ID has not been declared
+    yet, we declare it using its metadata from [all_code]. This allows
+    references to code of the current unit before its definition is translated,
+    and to code of other units. Raises if the code ID is undeclared and has no
+    metadata in [all_code]. *)
+val get_or_declare_code_exn :
+  t ->
+  res:To_jsir_result.t ->
+  Code_id.t ->
+  To_jsir_result.code * To_jsir_result.t
+
+val code_metadata_exn : t -> Code_id.t -> Code_metadata.t
+
+(** [true] when the code is never partially applied, in which case the reaper
+    may change its calling convention. *)
+val closures_cannot_be_applied : Code_metadata.t -> bool
+
+(** Returns [None] for a dead function slot (absent from every set of closures);
+    raises if the slot is missing from [offsets]. *)
+val function_slot_offset : t -> Function_slot.t -> Jsir.function_slot option
+
+(** Returns [None] for a dead value slot (absent from every set of closures);
+    raises if the slot is missing from [offsets]. *)
+val value_slot_offset : t -> Value_slot.t -> int option
