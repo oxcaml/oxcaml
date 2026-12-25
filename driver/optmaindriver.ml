@@ -74,6 +74,18 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
     if !Oxcaml_flags.gc_timings then Gc_timings.start_collection ();
     if !Clflags.plugin then
       Compenv.fatal "-plugin is only supported up to OCaml 4.08.0";
+    (* Only the amd64 emitter emits the metadata, in an ELF section. *)
+    if !Oxcaml_flags.fdo_metadata then begin
+      let elf =
+        match Target_system.system () with
+        | Linux | FreeBSD | NetBSD | OpenBSD | Generic_BSD | Solaris
+        | Dragonfly | GNU | BeOS -> true
+        | Windows _ | MacOS_like | Unknown -> false
+      in
+      if not (Target_system.architecture () = Target_system.X86_64 && elf)
+      then
+        Compenv.fatal "-fdo-metadata is only supported on amd64 ELF targets"
+    end;
     if !Clflags.requires_metaprogramming
       && not Language_extension.(is_enabled Runtime_metaprogramming) then
         Compenv.fatal "The -requires-metaprogramming flag is only supported \

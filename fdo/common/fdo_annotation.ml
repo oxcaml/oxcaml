@@ -76,6 +76,9 @@ module Entry = struct
   let counters { entry_counter; body_hash = _; annotation } =
     combine (singleton entry_counter) annotation
 
+  let function_ t =
+    Fdo_counter.Position.function_ (Fdo_counter.position t.entry_counter)
+
   let map { entry_counter; body_hash; annotation } ~f =
     { entry_counter = f entry_counter;
       body_hash;
