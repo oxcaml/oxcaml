@@ -84,6 +84,7 @@ let caml_sys_const name =
     | Standard_library_default -> "standard_library_default"
     | Arch_amd64 -> "arch_amd64"
     | Arch_arm64 -> "arch_arm64"
+    | Target_is_jsir -> "target_is_jsir"
   in
   ccallf "caml_sys_const_%s" const_name
 
