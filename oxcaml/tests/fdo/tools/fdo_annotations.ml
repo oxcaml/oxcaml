@@ -11,11 +11,11 @@
    - [compare-counters <dump a> <dump b>] checks that the functions with the
    same body hash in both dumps have the same interior counters, in order. *)
 
-(* CR yusumez: This is done to not dump the entire fexpr. I still find this a
-   bit sad. *)
-(* CR yusumez: The string-wrangling here can be turned into proper parsers in
-   their respective modules. Alternatively, we can use an easier-to-parse
-   representation (like a sexp) *)
+(* CR-someday yusumez: This is done to not dump the entire fexpr. I still find
+   this a bit sad. *)
+(* CR-someday yusumez: The string-wrangling here can be turned into proper
+   parsers in their respective modules. Alternatively, we can use an
+   easier-to-parse representation (like a sexp) *)
 
 module Kind = struct
   type t =
