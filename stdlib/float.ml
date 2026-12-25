@@ -186,6 +186,8 @@ module Array = struct
   external get : t -> int -> float @@ portable = "%floatarray_safe_get"
   external set : t -> int -> float -> unit @@ portable = "%floatarray_safe_set"
   external create : int -> t @@ portable = "caml_floatarray_create"
+  external max_wosize : unit -> int @@ portable = "%max_wosize"
+  external word_size : unit -> int @@ portable = "%word_size"
   external unsafe_get : t -> int -> float @@ portable = "%floatarray_unsafe_get"
   external unsafe_set : t -> int -> float -> unit @@ portable = "%floatarray_unsafe_set"
 
@@ -220,8 +222,9 @@ module Array = struct
       res
 
   let make_matrix sx sy v =
-    (* We raise even if [sx = 0 && sy < 0]: *)
-    if sy < 0 then invalid_arg "Float.Array.make_matrix";
+    (* We raise even if [sx = 0] and [sy] is out of range: *)
+    if sy < 0 || sy > max_wosize () / (64 / word_size ()) then
+      invalid_arg "Float.Array.make_matrix";
     let res = Array.make sx (create 0) in
     if sy > 0 then begin
       for x = 0 to sx - 1 do
@@ -231,8 +234,9 @@ module Array = struct
     res
 
   let init_matrix sx sy f =
-    (* We raise even if [sx = 0 && sy < 0]: *)
-    if sy < 0 then invalid_arg "Float.Array.init_matrix";
+    (* We raise even if [sx = 0] and [sy] is out of range: *)
+    if sy < 0 || sy > max_wosize () / (64 / word_size ()) then
+      invalid_arg "Float.Array.init_matrix";
     let res = Array.make sx (create 0) in
     if sy > 0 then begin
       for x = 0 to sx - 1 do
