@@ -28,9 +28,6 @@ let run args = field "run" (atoms args)
 
 let progn = function [action] -> action | actions -> field "progn" actions
 
-let without_ocamlparam actions =
-  field "setenv" [Atom "OCAMLPARAM"; Atom "\"\""; progn actions]
-
 (* The file for the dumps of a compile to [output]. It is in the directory of
    the rule, as dune requires of its targets. *)
 let dump_file output =
@@ -197,16 +194,11 @@ let backend ~sources ~(configs : named_flags list) ~ir_dump =
     @ [ annotations
           ["compare-sets"; dump config source "cmm"; dump config source "ir"] ]
   in
-  (* [-dcfg] prints the CFG after each pass that runs, so optional passes set in
-     CI's OCAMLPARAM (like [vectorize]) duplicate the listing. Command-line
-     flags cannot override settings after [_] in OCAMLPARAM. *)
   expect "backend"
-    [ without_ocamlparam
-        (List.concat_map
-           (fun config -> List.concat_map (compare config) sources)
-           configs
-        @ [annotations ["list"; dump (List.hd configs) (List.hd sources) "ir"]]
-        ) ]
+    (List.concat_map
+       (fun config -> List.concat_map (compare config) sources)
+       configs
+    @ [annotations ["list"; dump (List.hd configs) (List.hd sources) "ir"]])
 
 let tests =
   [ units
@@ -214,7 +206,8 @@ let tests =
         "cmm_switch_counters";
         "selection_counters";
         "simplify_terminator_counters";
-        "ssa_counters" ];
+        "ssa_counters";
+        "cfg_to_linear_counters" ];
     expect "function_ids"
       (let original = fexpr ~pass:"raw" "function_ids.ml" in
        let edited =
@@ -262,7 +255,7 @@ let tests =
              counters of the one selected from Cmm. *)
           { name = "ssa"; flags = ["-use-ssa"; "-ssa-validate"] };
           { name = "o3_ssa"; flags = ["-O3"; "-use-ssa"; "-ssa-validate"] } ]
-      ~ir_dump:"-dcfg";
+      ~ir_dump:"-dlinear";
     codegen
       ~sources:
         [ "body_hash.ml";

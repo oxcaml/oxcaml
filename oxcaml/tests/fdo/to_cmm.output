@@ -30,6 +30,13 @@ to_cmm.constructs.cmx.dump:
   call: "Constructs.compare":0:16665463:6:call
   branch: "Constructs.compare":0:16665463:3:branch
   call: "Constructs.compare":0:16665463:7:call
+  entry: body_hash:4cf19536 "Constructs.three_way":0
+  branch: "Constructs.three_way":0:4cf19536:2:branch
+  call: "Constructs.three_way":0:4cf19536:9:call
+  branch: "Constructs.three_way":0:4cf19536:3:branch
+  call: "Constructs.three_way":0:4cf19536:8:call
+  branch: "Constructs.three_way":0:4cf19536:4:branch
+  call: "Constructs.three_way":0:4cf19536:7:call
 only in to_cmm_fast_path/constructs.simplify.fl:
 only in to_cmm_fast_path.constructs.cmx.dump:
 to_cmm_fast_path.constructs.cmx.dump:
@@ -64,5 +71,12 @@ to_cmm_fast_path.constructs.cmx.dump:
   call: "Constructs.compare":0:16665463:6:call
   branch: "Constructs.compare":0:16665463:3:branch
   call: "Constructs.compare":0:16665463:7:call
+  entry: body_hash:4cf19536 "Constructs.three_way":0
+  branch: "Constructs.three_way":0:4cf19536:2:branch
+  call: "Constructs.three_way":0:4cf19536:9:call
+  branch: "Constructs.three_way":0:4cf19536:3:branch
+  call: "Constructs.three_way":0:4cf19536:8:call
+  branch: "Constructs.three_way":0:4cf19536:4:branch
+  call: "Constructs.three_way":0:4cf19536:7:call
 only in to_cmm_o3_reaper/simplify.reaper.fl:
 only in to_cmm_o3_reaper.simplify.cmx.dump:

@@ -92,9 +92,15 @@ module Keyword : sig
   val callsite : string
 
   val entry : string
+
+  val fallthrough : string
 end
 
 val print_edge : Format.formatter -> t -> unit
+
+(** Print the counters of the edge that a conditional branch falls through to.
+*)
+val print_fallthrough : Format.formatter -> t -> unit
 
 val print_callsite_counter : Format.formatter -> Fdo_counter.t option -> unit
 
