@@ -10,17 +10,22 @@ The empty registry must compile, including its refutation cases.
     | _ -> .
   let review_level : t -> review_level = function
     | _ -> .
+  let in_universes : t -> bool = function
+    | _ -> .
   $ ocamlc -c empty.mli empty.ml
 
-Registrations support comments, either key order, tabs and CRLF. The generated
+Registrations support comments, any key order, tabs and CRLF. The generated
 identifiers distinguish hyphens from dots and support leading digits.
 
   $ mkdir -p first nested/second third fourth
-  $ printf 'flag a-b\nlevel ai-reviewed\n' > first/SCRUTINY
+  $ printf 'flag a-b\nlevel ai-reviewed\nuniverse included\n' > first/SCRUTINY
   $ printf '# A comment\nlevel human-reviewed # another comment\n\nflag a.b\n' \
   >   > nested/second/SCRUTINY
-  $ printf '\tflag 0\r\nlevel ai-reviewed\r\n' > third/SCRUTINY
-  $ printf 'flag a.b-1\nlevel human-reviewed\n' > fourth/SCRUTINY
+  $ printf 'universe included\n' >> nested/second/SCRUTINY
+  $ printf '\tflag 0\r\nuniverse included\r\nlevel ai-reviewed\r\n' \
+  >   > third/SCRUTINY
+  $ printf 'flag a.b-1\nuniverse excluded # comment\nlevel human-reviewed\n' \
+  >   > fourth/SCRUTINY
   $ ../tools/gen_experimental_features.exe registry.ml registry.mli \
   >   nested/second/SCRUTINY fourth/SCRUTINY \
   >   first/SCRUTINY third/SCRUTINY
@@ -37,15 +42,18 @@ identifiers distinguish hyphens from dots and support leading digits.
   >         | Ai_reviewed -> "ai-reviewed"
   >         | Human_reviewed -> "human-reviewed"
   >       in
-  >       Printf.printf "%s %s\n" (flag_name feature) level)
+  >       let universes =
+  >         if in_universes feature then "included" else "excluded"
+  >       in
+  >       Printf.printf "%s %s %s\n" (flag_name feature) level universes)
   >     all
   > EOF
   $ ocamlc -o use_registry.exe registry.mli registry.ml use_registry.ml
   $ ocamlrun ./use_registry.exe
-  0 ai-reviewed
-  a-b ai-reviewed
-  a.b human-reviewed
-  a.b-1 human-reviewed
+  0 ai-reviewed included
+  a-b ai-reviewed included
+  a.b human-reviewed included
+  a.b-1 human-reviewed excluded
 
 Input ordering does not change either generated file.
 
@@ -65,6 +73,9 @@ Malformed registrations are rejected before either output is overwritten.
   [2]
   $ reject 'flag a\n'
   invalid:1: missing level
+  [2]
+  $ reject 'flag a\nlevel ai-reviewed\n'
+  invalid:1: missing universe
   [2]
   $ reject 'level ai-reviewed\n'
   invalid:1: missing flag
@@ -90,6 +101,18 @@ Malformed registrations are rejected before either output is overwritten.
   $ reject 'flag a\nlevel none\n'
   invalid:2: unknown review level none
   [2]
+  $ reject 'flag a\nlevel ai-reviewed\nuniverse none\n'
+  invalid:3: unknown universe value none
+  [2]
+  $ reject 'flag a\nlevel ai-reviewed\nuniverse\n'
+  invalid:3: expected universe <token>
+  [2]
+  $ reject 'flag a\nlevel ai-reviewed\nuniverse excluded included\n'
+  invalid:3: expected universe <token>
+  [2]
+  $ reject 'flag a\nuniverse excluded\nlevel ai-reviewed\nuniverse excluded\n'
+  invalid:4: duplicate key universe
+  [2]
   $ reject 'flag all\nlevel ai-reviewed\n'
   invalid:1: reserved flag name all
   [2]
@@ -104,7 +127,7 @@ Malformed registrations are rejected before either output is overwritten.
 
 Flag names must be unique across registrations.
 
-  $ printf 'flag a-b\nlevel human-reviewed\n' > duplicate
+  $ printf 'flag a-b\nlevel human-reviewed\nuniverse included\n' > duplicate
   $ ../tools/gen_experimental_features.exe registry.ml registry.mli \
   >   first/SCRUTINY duplicate
   duplicate:1: duplicate flag a-b (also registered in first/SCRUTINY)

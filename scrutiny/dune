@@ -8,16 +8,19 @@
 (copy_files# ../driver/oxcaml_args.ml{,i})
 
 (rule
- (targets ai.registration human.registration)
+ (targets ai.registration human.registration excluded.registration)
  (action
   (progn
-   (write-file ai.registration "flag sample-ai\nlevel ai-reviewed\n")
+   (write-file ai.registration
+    "flag sample-ai\nlevel ai-reviewed\nuniverse included\n")
    (write-file human.registration
-    "flag sample-human\nlevel human-reviewed\n"))))
+    "flag sample-human\nlevel human-reviewed\nuniverse included\n")
+   (write-file excluded.registration
+    "flag sample-excluded\nlevel ai-reviewed\nuniverse excluded\n"))))
 
 (rule
  (targets experimental_feature_registry.ml experimental_feature_registry.mli)
- (deps ai.registration human.registration)
+ (deps ai.registration human.registration excluded.registration)
  (action
   (run %{exe:../tools/gen_experimental_features.exe}
    experimental_feature_registry.ml experimental_feature_registry.mli
