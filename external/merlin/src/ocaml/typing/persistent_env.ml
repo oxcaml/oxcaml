@@ -163,6 +163,7 @@ type 'a t = {
     (Global_module.Name.t, 'a pers_struct_info) Hashtbl.t;
   locals_bound_to_runtime_parameters : unit Ident.Tbl.t;
   imported_units: CU.Name.Set.t ref;
+  read_units: CU.Name.Set.t ref;
   imported_opaque_units: CU.Name.Set.t ref;
   quoted_intfs: CU.Name.Set.t ref;
   quoted_impls: CU.Set.t ref;
@@ -179,6 +180,7 @@ let empty () = {
   persistent_structures = Hashtbl.create 17;
   locals_bound_to_runtime_parameters = Ident.Tbl.create 17;
   imported_units = ref CU.Name.Set.empty;
+  read_units = ref CU.Name.Set.empty;
   imported_opaque_units = ref CU.Name.Set.empty;
   quoted_intfs = ref CU.Name.Set.empty;
   quoted_impls = ref CU.Set.empty;
@@ -196,6 +198,7 @@ let clear penv =
     persistent_structures;
     locals_bound_to_runtime_parameters;
     imported_units;
+    read_units;
     imported_opaque_units;
     quoted_intfs;
     quoted_impls;
@@ -210,6 +213,7 @@ let clear penv =
   Hashtbl.clear persistent_structures;
   Ident.Tbl.clear locals_bound_to_runtime_parameters;
   imported_units := CU.Name.Set.empty;
+  read_units := CU.Name.Set.empty;
   imported_opaque_units := CU.Name.Set.empty;
   quoted_intfs := CU.Name.Set.empty;
   quoted_impls := CU.Set.empty;
@@ -231,6 +235,12 @@ let clear_missing {imports; _} =
 
 let add_import {imported_units; _} s =
   imported_units := CU.Name.Set.add s !imported_units
+
+(* Record that this compilation read (or wrote) the interface of [s]. Only
+   these imports are listed with a CRC by [imports]. *)
+let add_read_import ({read_units; _} as penv) s =
+  add_import penv s;
+  read_units := CU.Name.Set.add s !read_units
 
 let rec add_imports_in_name penv (g : Global_module.Name.t) =
   add_import penv (g |> CU.Name.of_head_of_global_name);
@@ -281,7 +291,10 @@ let import_crcs penv ~source crcs =
         match Consistbl.find crc_units name with
         | Some (_, known_crc) when Digest.equal known_crc crc -> ()
         | _ ->
-          add_import penv name;
+          (* The CRC is checked against every other CRC of [name] seen by
+             this compilation, but [name] is not recorded as an import:
+             this compilation only learned the CRC from another interface,
+             without reading [name]'s interface itself. *)
           Consistbl.check crc_units name kind crc source
   in Array.iter import_crc crcs
 
@@ -384,7 +397,7 @@ let save_import penv crc modname impl flags filename =
         | Opaque -> register_import_as_opaque penv modname)
     flags;
   Consistbl.check crc_units modname impl crc filename;
-  add_import penv modname
+  add_read_import penv modname
 
 (* Add an import to the hash table. Checks that we are allowed to access
    this .cmi. *)
@@ -467,7 +480,7 @@ let acknowledge_import penv ~check modname pers_sig =
 
 let read_import penv ~check modname cmi =
   let filename = Unit_info.Artifact.filename cmi in
-  add_import penv modname;
+  add_read_import penv modname;
   let cmi = Cmi_cache.read filename in
   let pers_sig =
     { Persistent_signature.filename; cmi;
@@ -500,7 +513,7 @@ let find_import ~allow_hidden penv ~check modname =
                   (Missing { hidden_were_allowed = allow_hidden });
                 raise Not_found
           in
-          add_import penv modname;
+          add_read_import penv modname;
           acknowledge_import penv ~check modname psig
 
 let remember_global { globals; _ } global ~precision ~mentioned_by =
@@ -1066,7 +1079,7 @@ let read_cmi_file penv ~cmx_guaranteed filename =
   let cmi = Cmi_cache.read filename in
   let unit_name = cmi.cmi_name in
   let modname = CU.Name.to_global_name unit_name in
-  add_import penv unit_name;
+  add_read_import penv unit_name;
   (* Register as hidden so that direct user-code references to the module
      are still reported as unbound; only transitive lookups can reach it. *)
   let pers_sig =
@@ -1125,12 +1138,52 @@ let crc_of_unit penv name =
       | None -> assert false
       | Some crc -> crc
 
-let imports {imported_units; crc_units; _} =
+(* The parameters of this compilation unit, and the units named by the
+   globals that it records for substitution (see [make_cmi]), i.e. the
+   incomplete instances of parameterised units. Their CRCs are listed even
+   when only learned from another interface, since the instance information
+   was too. *)
+let units_of_parameters_and_incomplete_globals {globals; param_imports; _} =
+  let params =
+    Param_set.fold
+      (fun param acc -> CU.Name.Set.add (CU.Name.of_parameter_name param) acc)
+      !param_imports CU.Name.Set.empty
+  in
+  let rec add_name (g : Global_module.Name.t) acc =
+    let acc = CU.Name.Set.add (CU.Name.of_head_of_global_name g) acc in
+    List.fold_left
+      (fun acc ({ param; value } : Global_module.Name.argument) ->
+         add_name value
+           (CU.Name.Set.add (CU.Name.of_parameter_name param) acc))
+      acc g.args
+  in
+  Hashtbl.fold
+    (fun name { gn_global = (global, _); _ } acc ->
+       if Global_module.is_complete global then acc else add_name name acc)
+    globals params
+
+let imports ({imported_units; read_units; crc_units; _} as penv) =
+  let global_units =
+    units_of_parameters_and_incomplete_globals penv
+    |> CU.Name.Set.filter (fun name ->
+           Option.is_some (Consistbl.find crc_units name))
+  in
   let imports =
-    Consistbl.extract (CU.Name.Set.elements !imported_units)
+    Consistbl.extract
+      (CU.Name.Set.elements (CU.Name.Set.union !imported_units global_units))
       crc_units
   in
-  List.map (fun (cu_name, spec) -> Import_info.Intf.create cu_name spec)
+  List.map (fun (cu_name, spec) ->
+      (* An import whose interface this compilation did not read (e.g. the
+         target of a module alias under -no-alias-deps) is listed without a
+         CRC, even if its CRC was learned from another interface. *)
+      let spec =
+        if CU.Name.Set.mem cu_name !read_units
+        || CU.Name.Set.mem cu_name global_units
+        then spec
+        else None
+      in
+      Import_info.Intf.create cu_name spec)
     imports
 
 let require_intf_for_quote {quoted_intfs; _} name =

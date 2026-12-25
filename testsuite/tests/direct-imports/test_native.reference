@@ -1,0 +1,39 @@
+File src/c.cmx
+Name: C
+CRC of implementation: 00000000000000000000000000000000
+Globals defined:
+	C
+Interfaces imported:
+	00000000000000000000000000000000	Stdlib
+	00000000000000000000000000000000	C
+	00000000000000000000000000000000	B
+Implementations imported:
+	--------------------------------	B
+Interfaces used in quotations:
+Implementations used in quotations:
+Flambda 2 unit with export information
+Currying functions:
+Apply functions:
+Send functions:
+Force link: no
+Static data: (missing)
+File src/d.cmx
+Name: D
+CRC of implementation: 00000000000000000000000000000000
+Globals defined:
+	D
+Interfaces imported:
+	00000000000000000000000000000000	Stdlib
+	00000000000000000000000000000000	D
+	00000000000000000000000000000000	B
+	00000000000000000000000000000000	A
+Implementations imported:
+	--------------------------------	B
+Interfaces used in quotations:
+Implementations used in quotations:
+Flambda 2 unit with export information
+Currying functions:
+Apply functions:
+Send functions:
+Force link: no
+Static data: (missing)

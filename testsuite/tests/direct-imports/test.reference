@@ -1,0 +1,38 @@
+File src/c.cmi
+Unit name: C
+Is parameter: no
+Parameters:
+Interfaces imported:
+	00000000000000000000000000000000	C
+	00000000000000000000000000000000	Stdlib
+	00000000000000000000000000000000	B
+Globals in scope:
+File src/c.cmo
+Unit name: C
+Interfaces imported:
+	00000000000000000000000000000000	Stdlib
+	00000000000000000000000000000000	C
+	00000000000000000000000000000000	B
+Required globals:
+	B
+Uses unsafe features: no
+Force link: no
+File src/d.cmi
+Unit name: D
+Is parameter: no
+Parameters:
+Interfaces imported:
+	00000000000000000000000000000000	D
+	00000000000000000000000000000000	Stdlib
+	00000000000000000000000000000000	B
+	00000000000000000000000000000000	A
+Globals in scope:
+File src/e.cmi
+Unit name: E
+Is parameter: no
+Parameters:
+Interfaces imported:
+	00000000000000000000000000000000	E
+	00000000000000000000000000000000	Stdlib
+	--------------------------------	A
+Globals in scope:
