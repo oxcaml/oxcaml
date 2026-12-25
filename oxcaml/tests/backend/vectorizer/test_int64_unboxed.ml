@@ -37,6 +37,12 @@ let[@opaque][@specialize never] add_fours_mutable_record (a : t1) (b: t1)
   c.d3 <- Int64_u.add a.d1 b.d1;
   ()
 
+(* The constants are too wide to be operands of a store instruction, so each
+   is first loaded into a register. *)
+let[@opaque][@specialize never] store_constants (a : t1) : unit =
+  a.d0 <- #0x1111_1111_2222_2222L;
+  a.d1 <- #0x3333_3333_4444_4444L
+
 let print_t1 ppf (t1 : t1) =
   Format.fprintf ppf "{ d0 = %Ld ; d1 = %Ld }" (Int64_u.to_int64 t1.d0)
     (Int64_u.to_int64 t1.d1)
@@ -60,4 +66,6 @@ let () =
   Format.printf "copy_mutable_record %a\n" print_t1 res;
   add_fours_mutable_record a b d;
   Format.printf "add_fours_mutable_record %a\n" print_t4 d;
+  store_constants res;
+  Format.printf "store_constants %a\n" print_t1 res;
   ()
