@@ -1,0 +1,7 @@
+(tests
+ (names name_occurrences_tests)
+ (modes native)
+ (instrumentation (backend bisect_ppx))
+ (libraries
+  ocamlfrontend flambda2_algorithms flambda2_identifiers flambda2_kinds
+  flambda2_nominal))
