@@ -61,6 +61,19 @@ module Format = struct
 
   let string_of_pp pp_fun = asprintf "%a" (fun ppf () -> pp_fun ppf) ()
 
+  (* LLVM IR's string literals are much more restrictive than OCaml. The only
+     excape sequences allowed are [\\] for a backslash and [\XX] with two hex
+     digits with the character code. *)
+  let pp_string_literal ppf s =
+    Format.pp_print_char ppf '"';
+    String.iter
+      (fun c ->
+        match c with
+        | ' ' .. '~' when c <> '"' && c <> '\\' -> Format.pp_print_char ppf c
+        | _ -> Format.fprintf ppf "\\%02X" (Char.code c))
+      s;
+    Format.pp_print_char ppf '"'
+
   (* Comments *)
 
   let do_if_comments_enabled f = if !Oxcaml_flags.dasm_comments then f ()

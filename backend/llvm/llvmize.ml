@@ -96,9 +96,7 @@ type fun_info =
   }
 
 type t =
-  { llvmir_filename : string;
-    oc : Out_channel.t;
-    ppf : Format.formatter;
+  { output_prefix : string;
     ppf_dump : Format.formatter;
     mutable sourcefile : string option; (* gets set in [begin_assembly] *)
     mutable asm_filename : string option; (* gets set in [open_out] *)
@@ -155,15 +153,11 @@ let get_current_compilation_unit msg =
   | Some t -> t
   | None -> fail_msg "current compilation unit not set (%s)" msg
 
-let create ~llvmir_filename ~ppf_dump =
-  let oc = Out_channel.open_text llvmir_filename in
-  let ppf = Format.formatter_of_out_channel oc in
-  { llvmir_filename;
+let create ~output_prefix ~ppf_dump =
+  { output_prefix;
     asm_filename = None;
     obj_filename = None;
     sourcefile = None;
-    oc;
-    ppf;
     ppf_dump;
     current_fun_info = None;
     function_defs = [];
@@ -1949,16 +1943,9 @@ let init ~output_prefix ~ppf_dump =
   fail_if_not ~msg:"stack checks not supported" "init" Config.no_stack_checks;
   fail_if_not ~msg:"-internal-assembler not supported" "init"
     (not !Emitaux.binary_backend_available);
-  let llvmir_filename = output_prefix ^ ".ll" in
-  current_compilation_unit := Some (create ~llvmir_filename ~ppf_dump)
+  current_compilation_unit := Some (create ~output_prefix ~ppf_dump)
 
-let close_out () =
-  match !current_compilation_unit with
-  | None -> ()
-  | Some t ->
-    (* Exception raised during llvmize, keep .ll file. *)
-    Out_channel.close t.oc;
-    current_compilation_unit := None
+let close_out () = current_compilation_unit := None
 
 let open_out ~asm_filename ~obj_filename =
   let t = get_current_compilation_unit "open_out" in
@@ -2031,16 +2018,23 @@ let run_llc ~input_filename ~(output : llc_output) =
     @ output
     @ [Filename.quote input_filename])
 
-let opt_llvmir_filename t =
-  t.llvmir_filename ^ if opt_output_is_text () then ".opt.ll" else ".opt.bc"
+(* [-keep-llvmir] keeps the IR next to the output. Otherwise, a temporary file
+   avoids clobbering a file of the user's. *)
+let llvmir_filename t =
+  if !Oxcaml_flags.keep_llvmir
+  then t.output_prefix ^ ".ll"
+  else Filename.temp_file "oxcaml_llvmize_llvmir" ".ll"
 
-let compile_llvmir t =
+let opt_llvmir_filename ~llvmir_filename =
+  llvmir_filename ^ if opt_output_is_text () then ".opt.ll" else ".opt.bc"
+
+let compile_llvmir t ~llvmir_filename =
   match t.asm_filename with
   | None -> 0
   | Some asm_filename ->
-    let opt_llvmir_filename = opt_llvmir_filename t in
+    let opt_llvmir_filename = opt_llvmir_filename ~llvmir_filename in
     let ret =
-      run_opt ~input_filename:t.llvmir_filename
+      run_opt ~input_filename:llvmir_filename
         ~output_filename:opt_llvmir_filename
     in
     if ret <> 0
@@ -2059,11 +2053,11 @@ let dump_llvmir ~llvmir_filename ~message t =
   Format.fprintf t.ppf_dump "\n*** %s\n\n%s" message contents;
   In_channel.close ic
 
-let dump_llvmir_after_llvmize t =
-  dump_llvmir ~llvmir_filename:t.llvmir_filename ~message:"After llvmize" t
+let dump_llvmir_after_llvmize t ~llvmir_filename =
+  dump_llvmir ~llvmir_filename ~message:"After llvmize" t
 
-let dump_llvmir_after_opt t =
-  let opt_llvmir_filename = opt_llvmir_filename t in
+let dump_llvmir_after_opt t ~llvmir_filename =
+  let opt_llvmir_filename = opt_llvmir_filename ~llvmir_filename in
   if Sys.file_exists opt_llvmir_filename
   then dump_llvmir ~llvmir_filename:opt_llvmir_filename ~message:"After opt" t
 
@@ -2081,62 +2075,69 @@ let begin_assembly ~sourcefile =
   t.sourcefile <- sourcefile
 
 (* CR yusumez: Lift this to [Llvm_ir] when we have proper metadata support *)
-let write_module_metadata t =
+let write_module_metadata ppf =
   (* CR yusumez: Use [Cmm_helpers.make_symbol ""] instead and remove the special
      handling of "caml" and "__" from LLVM *)
   let module_name =
     Compilation_unit.(Current_unit.get_cu_or_dummy () |> name |> Name.to_string)
   in
-  F.pp_line t.ppf "";
-  F.pp_line t.ppf {|!0 = !{ i32 1, !"oxcaml_module", !"%s" }|} module_name;
+  F.pp_line ppf "";
+  F.pp_line ppf {|!0 = !{ i32 1, !"oxcaml_module", !"%s" }|} module_name;
   (* Tell LLVM's frametable printer to emit the short frame-descriptor format
      expected by this runtime: an escape byte before each descriptor, and no
      alignment padding. (The printer only emits escaped descriptors, whose wire
      format is shared with the classic layout.) *)
-  F.pp_line t.ppf {|!1 = !{ i32 1, !"oxcaml_short_frametables", i32 1 }|};
-  F.pp_line t.ppf {|!llvm.module.flags = !{ !0, !1 }|}
+  F.pp_line ppf {|!1 = !{ i32 1, !"oxcaml_short_frametables", i32 1 }|};
+  F.pp_line ppf {|!llvm.module.flags = !{ !0, !1 }|}
 
-let write_llvmir_to_file t =
+let write_llvmir_to_file ppf t =
   (match t.sourcefile with
-  | Some sourcefile -> F.pp_line t.ppf "source_filename = \"%s\"" sourcefile
+  | Some sourcefile ->
+    F.pp_line ppf "source_filename = %a" F.pp_string_literal sourcefile
   | None -> ());
-  F.pp_line t.ppf "target triple = \"%s\"\n" target_triple;
-  List.iter (LL.Function.pp_t t.ppf) (List.rev t.function_defs);
-  List.iter (LL.Data.pp_t t.ppf) (List.rev t.data_defs);
-  F.pp_line t.ppf "";
+  F.pp_line ppf "target triple = \"%s\"\n" target_triple;
+  List.iter (LL.Function.pp_t ppf) (List.rev t.function_defs);
+  List.iter (LL.Data.pp_t ppf) (List.rev t.data_defs);
+  F.pp_line ppf "";
   String.Map.iter
-    (fun _ fundecl -> LL.Fundecl.pp_t t.ppf fundecl)
+    (fun _ fundecl -> LL.Fundecl.pp_t ppf fundecl)
     t.called_intrinsics;
-  F.pp_line t.ppf "";
+  F.pp_line ppf "";
   List.iter
-    (fun asm_line -> F.pp_line t.ppf {|module asm "%s"|} asm_line)
+    (fun asm_line -> F.pp_line ppf {|module asm "%s"|} asm_line)
     t.module_asm;
-  write_module_metadata t
+  write_module_metadata ppf
 
 let end_assembly () =
   let t = get_current_compilation_unit "end_asm" in
   define_auxiliary_functions t;
   declare_data t;
-  write_llvmir_to_file t;
-  Out_channel.close t.oc;
-  (* Optimise with opt and compile with llc *)
-  let ret_code = compile_llvmir t in
-  (* Dump if -dllvmir passed *)
-  if !Oxcaml_flags.dump_llvmir
-  then (
-    dump_llvmir_after_llvmize t;
-    dump_llvmir_after_opt t);
-  if ret_code <> 0
-  then
-    raise
-      (Error
-         (Llvm_tool_failed
-            ( Option.value ~default:"(no source file specified)" t.sourcefile,
-              ret_code )));
-  if not !Oxcaml_flags.keep_llvmir
-  then (
-    Misc.remove_file t.llvmir_filename;
-    Misc.remove_file (opt_llvmir_filename t));
+  let llvmir_filename = llvmir_filename t in
+  Misc.try_finally
+    ~always:(fun () ->
+      if not !Oxcaml_flags.keep_llvmir
+      then (
+        Misc.remove_file llvmir_filename;
+        Misc.remove_file (opt_llvmir_filename ~llvmir_filename)))
+    (fun () ->
+      Out_channel.with_open_text llvmir_filename (fun oc ->
+          let ppf = Format.formatter_of_out_channel oc in
+          write_llvmir_to_file ppf t;
+          Format.pp_print_flush ppf ());
+      (* Optimise with opt and compile with llc *)
+      let ret_code = compile_llvmir t ~llvmir_filename in
+      (* Dump if -dllvmir passed *)
+      if !Oxcaml_flags.dump_llvmir
+      then (
+        dump_llvmir_after_llvmize t ~llvmir_filename;
+        dump_llvmir_after_opt t ~llvmir_filename);
+      if ret_code <> 0
+      then
+        raise
+          (Error
+             (Llvm_tool_failed
+                ( Option.value ~default:"(no source file specified)" t.sourcefile,
+                  ret_code ))));
   current_compilation_unit := None
 
 (* CR-someday gyorsh: currently, llvm backend can be selected at the compilation

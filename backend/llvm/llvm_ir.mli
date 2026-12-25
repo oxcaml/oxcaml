@@ -500,6 +500,9 @@ module Format : sig
 
   val pp_str_if : string -> formatter -> bool -> unit
 
+  (** [%S] but for LLVM IR string literals. *)
+  val pp_string_literal : formatter -> string -> unit
+
   val do_if_comments_enabled : (unit -> unit) -> unit
 
   val pp_comment : formatter -> ('a, formatter, unit, unit) format4 -> 'a
