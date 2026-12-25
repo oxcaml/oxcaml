@@ -651,7 +651,7 @@ let flambda_o4_attribute attr =
 let llvm_backend_attribute attr =
   clflags_attribute_without_payload' attr
     ~name:"llvm_backend"
-    ~f:(fun () -> Clflags.llvm_backend := true)
+    ~f:(fun () -> Clflags.llvm_backend_attribute := true)
 
 let inline_attribute attr =
   when_attribute_is ["inline"; "ocaml.inline"] attr ~f:(fun () ->

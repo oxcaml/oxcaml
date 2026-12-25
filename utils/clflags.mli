@@ -371,7 +371,10 @@ val kind_verbosity : int ref
 val emit_optimized_probes : bool ref
 val supports_optimized_probes : bool
 
-val llvm_backend : bool ref
+(** Set by [@@@llvm_backend], which enables the LLVM backend for the current
+    compilation unit in [Asmgen]. In particular, this is not a flag.
+    [-experimental-llvm-backend] in [Oxcaml_flags] is the corresponding flag. *)
+val llvm_backend_attribute : bool ref
 
 (* Dedicated flag for the ikinds kind checker (enabled by default). *)
 val ikinds : bool ref

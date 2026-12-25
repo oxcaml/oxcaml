@@ -744,8 +744,6 @@ let ocaml_ignored_flags =
     "-fno-f16c";
     "-dllvmir";
     "-keep-llvmir";
-    "-llvm-backend";
-    "-no-llvm-backend";
     "-fdo-counters";
     "-ddwarf-types";
     "-ocamlcfg";
