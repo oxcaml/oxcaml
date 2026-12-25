@@ -501,6 +501,7 @@ let block_access_field_kind_of_value_kind
     ({ raw_kind; nullable = _ } : L.value_kind) : P.Block_access_field_kind.t =
   match raw_kind with
   | Pintval -> Immediate
+  | Pgcignorableval -> Gc_ignorable_value
   | Pvariant { consts = _; non_consts } -> (
     match non_consts with [] -> Immediate | _ :: _ -> Any_value)
   | Pgenval | Pboxedfloatval _ | Pboxedintval _ | Parrayval _

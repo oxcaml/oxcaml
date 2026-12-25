@@ -668,13 +668,13 @@ let makearray_dynamic0 env (lambda_array_kind : L.array_kind)
     makearray_dynamic_scannable_unboxed_product env lambda_array_kind mode
       ~length ~init loc
   | Pgcignorableproductarray ignorable ->
-    (* Care: all (unarized) elements that are valid OCaml values, in this case
-       of type [int] or equivalent, must be initialized. This is to ensure
-       soundness in the event of a read occurring prior to initialization (e.g.
-       by ensuring that values without the bottom bit set cannot be returned at
-       type [int]). *)
+    (* Care: all (unarized) elements that are valid OCaml values, in this case,
+       tagged ints or GC-ignorable pointers, must be initialized. This is to
+       ensure soundness in the event of a read occurring prior to initialization
+       (e.g. by ensuring that values without the bottom bit set cannot be
+       returned at type [int]). *)
     let init =
-      if List.exists L.ignorable_product_element_kind_involves_int ignorable
+      if List.exists L.ignorable_product_element_kind_involves_value ignorable
       then Some (must_have_initializer ())
       else init
     in
@@ -865,13 +865,13 @@ let arrayblit_runtime env args loc =
 let arrayblit env ~src_mutability ~(dst_array_set_kind : L.array_set_kind) args
     loc =
   match dst_array_set_kind with
-  | Pgenarray_set _ | Paddrarray_set _ | Pgcignorableaddrarray_set ->
+  | Pgenarray_set _ | Paddrarray_set _ ->
     (* Take advantage of various GC-related tricks in [caml_array_blit]. *)
     arrayblit_runtime env args loc
-  | Pintarray_set | Pfloatarray_set | Punboxedfloatarray_set _
-  | Punboxedoruntaggedintarray_set _ | Punboxedvectorarray_set _
-  | Punboxedmaskarray_set | Pgcscannableproductarray_set _
-  | Pgcignorableproductarray_set _ ->
+  | Pintarray_set | Pgcignorableaddrarray_set | Pfloatarray_set
+  | Punboxedfloatarray_set _ | Punboxedoruntaggedintarray_set _
+  | Punboxedvectorarray_set _ | Punboxedmaskarray_set
+  | Pgcscannableproductarray_set _ | Pgcignorableproductarray_set _ ->
     arrayblit_expanded env ~src_mutability ~dst_array_set_kind args loc
   | Punspecializedarray_set _ ->
     Misc.fatal_error "arrayblit: Punspecializedarray_set"

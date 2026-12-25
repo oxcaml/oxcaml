@@ -3,6 +3,7 @@
 
 type immediate_or_pointer =
   | Immediate
+  | Gc_ignorable
   | Pointer
 
 type boxed_float = Primitive.boxed_float =
@@ -43,6 +44,7 @@ type scannable_product_element_kind =
 
 type ignorable_product_element_kind =
   | Pint_ignorable
+  | Paddr_ignorable
   | Punboxedfloat_ignorable of unboxed_float
   | Punboxedvector_ignorable of unboxed_vector
   | Punboxedoruntaggedint_ignorable of unboxed_or_untagged_integer

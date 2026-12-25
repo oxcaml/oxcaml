@@ -56,6 +56,7 @@ let keyword_table =
     "float", KWD_FLOAT;
     "float32", KWD_FLOAT32;
     "forward", KWD_FORWARD;
+    "gc_ignorable", KWD_GC_IGNORABLE;
     "goto", KWD_GOTO;
     "halt_and_catch_fire", KWD_HCF;
     "hint", KWD_HINT;

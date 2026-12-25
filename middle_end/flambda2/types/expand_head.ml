@@ -845,7 +845,7 @@ and is_useful_head_of_kind_value_non_null env
     (non_null_value_subkind : K.With_subkind.Non_null_value_subkind.t)
     (non_null : TG.head_of_kind_value_non_null) =
   match non_null_value_subkind, non_null with
-  | ( Anything,
+  | ( (Anything | Gc_ignorable),
       ( Variant _ | Mutable_block _ | Boxed_float32 _ | Boxed_float _
       | Boxed_int32 _ | Boxed_int64 _ | Boxed_nativeint _ | Boxed_vec128 _
       | Boxed_vec256 _ | Boxed_vec512 _ | Boxed_mask _ | Closures _ | String _
