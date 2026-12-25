@@ -1994,6 +1994,10 @@ let emit_instr env i =
   | Lop (Specific (Isignext size)) ->
     let rd, rn = H.reg_x i.res.(0), H.reg_x i.arg.(0) in
     A.ins4 SBFM rd rn (O.imm_six 0) (O.imm_six (size - 1))
+  | Lop (Specific (Ibitfield_extract { lsb; width; signed })) ->
+    let rd, rn = H.reg_x i.res.(0), H.reg_x i.arg.(0) in
+    let immr = O.imm_six lsb and imms = O.imm_six (lsb + width - 1) in
+    if signed then A.ins4 SBFM rd rn immr imms else A.ins4 UBFM rd rn immr imms
   | Lop (Specific (Isimd simd)) -> simd_instr simd i
   | Lop (Name_for_debugger _) -> ()
   | Lcall_op (Lprobe _) ->
