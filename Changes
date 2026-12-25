@@ -116,6 +116,9 @@ OCaml 5.4.1
   (Tim McGilchrist, reported by mattiasdrp, review by Sadiq Jaffer and
    Zane Hambly)
 
+- #15274: Fix integer overflow in bounds check for `Dynarray.blit`.
+  (Durwasa Chakraborty, report by KC Sivaramakrishnan)
+
 OCaml 5.4.0 (9 October 2025)
 ----------------------------
 
