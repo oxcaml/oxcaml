@@ -25,6 +25,26 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-val print_block : Format.formatter -> Ssa.finished Ssa.Block.t -> unit
+(** Block- and graph-level pretty-printers for a finished graph. *)
+module type S = sig
+  type block
 
-val print : Format.formatter -> Ssa.finished Ssa.graph -> unit
+  type graph
+
+  val print_block : Format.formatter -> block -> unit
+
+  val print : Format.formatter -> graph -> unit
+end
+
+module Make (G : Ssa_intf.S) :
+  S with type block := G.finished G.Block.t and type graph := G.finished G.graph
+
+module Unselected :
+  S
+    with type block := Ssa.Unselected.finished Ssa.Unselected.Block.t
+     and type graph := Ssa.Unselected.finished Ssa.Unselected.graph
+
+include
+  S
+    with type block := Ssa.Selected.finished Ssa.Selected.Block.t
+     and type graph := Ssa.Selected.finished Ssa.Selected.graph

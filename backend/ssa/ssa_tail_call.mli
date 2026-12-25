@@ -32,5 +32,5 @@
 val run :
   ppf_dump:Format.formatter ->
   keep_unused_ops:bool ->
-  Ssa.finished Ssa.graph ->
-  Ssa.finished Ssa.graph
+  Ssa.Selected.finished Ssa.Selected.graph ->
+  Ssa.Selected.finished Ssa.Selected.graph

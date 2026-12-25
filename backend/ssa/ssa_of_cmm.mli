@@ -15,10 +15,11 @@
 (*                                                                        *)
 (**************************************************************************)
 
-(** [ppf_dump] receives the diagnostic context (the [Cmm] function) if the
+(** Also returns the let-bindings of the [Cmm] code, for {!Ssa_selection}.
+    [ppf_dump] receives the diagnostic context (the [Cmm] function) if the
     conversion fails. *)
 val convert :
   ppf_dump:Format.formatter ->
   Cmm.fundecl ->
   keep_unused_ops:bool ->
-  Ssa.finished Ssa.graph
+  Ssa.Unselected.finished Ssa.Unselected.graph * Ssa_selection.cmm_lets
