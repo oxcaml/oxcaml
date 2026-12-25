@@ -36,7 +36,7 @@ val create :
   function_:Fdo_counter.Function.t -> body_hash:Fdo_counter.Body_hash.t -> t
 
 (** The counters of the entry edge of the function, with its body hash. *)
-val entry_annotation : t -> Fdo_annotation.With_body_hash.t
+val entry_annotation : t -> Fdo_annotation.Entry.t
 
 (** The counter of a call of the source program ([Lapply] or [Lsend]) at the
     given location. *)

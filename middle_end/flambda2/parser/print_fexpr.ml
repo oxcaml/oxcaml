@@ -773,13 +773,6 @@ let rec expr scope ppf = function
         (pp_like "inlining_state(%a)" inlining_state)
         ppf is
     in
-    let pp_callsite_counter ppf () =
-      pp_option ~space:Before
-        (fun ppf counter ->
-          Format.fprintf ppf "callsite_counter(%s)"
-            (Fdo_counter.to_string counter))
-        ppf callsite_counter
-    in
     let non_default_exn_continuation ppf =
       match ek with
       | Special Error, [] -> ()
@@ -792,8 +785,9 @@ let rec expr scope ppf = function
       (call_kind_and_alloc_mode ~space:Before)
       (kind, alloc_mode)
       (inlined_attribute_opt ~space:Before)
-      inlined pp_inlining_state () pp_callsite_counter () Flambda_colours.pop
-      func_name_with_optional_arities (func, arities)
+      inlined pp_inlining_state () Fdo_annotation.print_callsite_counter
+      callsite_counter Flambda_colours.pop func_name_with_optional_arities
+      (func, arities)
       (simple_args ~space:Before ~omit_if_empty:true)
       args result_continuation ret non_default_exn_continuation
 
@@ -923,10 +917,8 @@ and code_binding ppf
     (fun ppf is_tupled -> if is_tupled then Format.fprintf ppf "@ tupled@ ")
     is_tupled
     (fun ppf stub -> if stub then Format.fprintf ppf "@ stub")
-    stub
-    (pp_option ~space:Before
-       (pp_like "fdo_entry_annotation%a" Fdo_annotation.With_body_hash.print))
-    fdo_entry_annotation Flambda_colours.pop code_id id;
+    stub Fdo_annotation.print_entry fdo_entry_annotation Flambda_colours.pop
+    code_id id;
   let { params; closure_var; region_vars; depth_var; body } = params_and_body in
   Format.fprintf ppf "%a@]@ @[<hov 2>%a%a@ %a@]%a%s@]@] =@ %a"
     (kinded_parameters ~space:Before)

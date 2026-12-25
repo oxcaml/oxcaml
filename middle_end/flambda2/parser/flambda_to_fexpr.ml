@@ -471,9 +471,8 @@ and static_let_expr env bound_static defining_expr body : Fexpr.expr =
       let is_tupled = Code.is_tupled code in
       let stub = Code.stub code in
       let fdo_entry_annotation =
-        let annotation = Code.fdo_entry_annotation code in
         if Flambda_features.fexpr_print_fdo_counters ()
-        then Some annotation
+        then Code.fdo_entry_annotation code
         else None
       in
       let params_and_body =

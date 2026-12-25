@@ -390,7 +390,7 @@ module Function_decls : sig
       body:(Acc.t -> Env.t -> Acc.t * Flambda.Import.Expr.t) ->
       attr:Lambda.function_attribute ->
       loc:Lambda.scoped_location ->
-      fdo_entry_annotation:Fdo_annotation.With_body_hash.t ->
+      fdo_entry_annotation:Fdo_annotation.Entry.t option ->
       free_idents_of_body:Ident.Set.t ->
       Recursive.t ->
       closure_alloc_mode:Lambda.locality_mode ->
@@ -452,7 +452,7 @@ module Function_decls : sig
 
     (** The counters of the entry edge of the function's code and its body hash.
     *)
-    val fdo_entry_annotation : t -> Fdo_annotation.With_body_hash.t
+    val fdo_entry_annotation : t -> Fdo_annotation.Entry.t option
 
     val recursive : t -> Recursive.t
 

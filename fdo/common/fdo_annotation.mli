@@ -58,29 +58,44 @@ val equal : t -> t -> bool
 
 val print : Format.formatter -> t -> unit
 
-(** The counters bundled with a function body hash. Used for function entries.
-    The actual entry counters must be first in the list of counters. *)
-module With_body_hash : sig
+(** The FDO annotation of a function's entry. *)
+module Entry : sig
   type annotation = t
 
-  type t
+  type t =
+    { entry_counter : Fdo_counter.t;  (** Of the function itself. *)
+      body_hash : Fdo_counter.Body_hash.t;
+      annotation : annotation
+          (** Other counters at the entry, e.g. reattached orphans. *)
+    }
 
-  val create :
-    annotation:annotation -> body_hash:Fdo_counter.Body_hash.t option -> t
+  (** Return [entry_counter] followed by [annotation]. *)
+  val counters : t -> annotation
 
-  val annotation : t -> annotation
-
-  val body_hash : t -> Fdo_counter.Body_hash.t option
-
-  val with_annotation : t -> annotation -> t
-
-  val with_body_hash : t -> Fdo_counter.Body_hash.t -> t
-
-  val empty : t
-
-  val is_empty : t -> bool
+  val map : t -> f:(Fdo_counter.t -> Fdo_counter.t) -> t
 
   val equal : t -> t -> bool
 
+  (** Print [(body_hash:hash entry_counter counter ...)] on one line. *)
   val print : Format.formatter -> t -> unit
 end
+
+(** {2 Dumps}
+
+    Annotations are printed as [keyword(...)] on one line so tests can read them
+    from dumps. The printers below print nothing when empty or [None], and a
+    leading space followed by [keyword(...)] otherwise. *)
+
+module Keyword : sig
+  val edge : string
+
+  val callsite : string
+
+  val entry : string
+end
+
+val print_edge : Format.formatter -> t -> unit
+
+val print_callsite_counter : Format.formatter -> Fdo_counter.t option -> unit
+
+val print_entry : Format.formatter -> Entry.t option -> unit

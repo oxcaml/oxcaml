@@ -1,18 +1,18 @@
 instrumentation.raw.fl:
-  entry: "Instrumentation.f":0 body_hash:00000000
-  entry: "Instrumentation.branches":0 body_hash:6fcbb642
+  entry: body_hash:00000000 "Instrumentation.f":0
+  entry: body_hash:6fcbb642 "Instrumentation.branches":0
   branch: "Instrumentation.branches":0:6fcbb642:2:branch
   branch: "Instrumentation.branches":0:6fcbb642:3:branch
   call: "Instrumentation.branches":0:6fcbb642:6:call
-  entry: "Instrumentation.bounds_checked":0 body_hash:00000000
-  entry: "Instrumentation.matches":0 body_hash:3ae9a290
+  entry: body_hash:00000000 "Instrumentation.bounds_checked":0
+  entry: body_hash:3ae9a290 "Instrumentation.matches":0
   branch: "Instrumentation.matches":0:3ae9a290:2:branch
   branch: "Instrumentation.matches":0:3ae9a290:3:branch
   branch: "Instrumentation.matches":0:3ae9a290:8:branch
   branch: "Instrumentation.matches":0:3ae9a290:9:branch
   call: "Instrumentation.matches":0:3ae9a290:12:call
   call: "Instrumentation.matches":0:3ae9a290:13:call
-  entry: "Instrumentation.variants":0 body_hash:70da295e
+  entry: body_hash:70da295e "Instrumentation.variants":0
   branch: "Instrumentation.variants":0:70da295e:0:branch
   branch: "Instrumentation.variants":0:70da295e:1:branch
   branch: "Instrumentation.variants":0:70da295e:2:branch
@@ -23,7 +23,7 @@ instrumentation.raw.fl:
   branch: "Instrumentation.variants":0:70da295e:8:branch
   call: "Instrumentation.variants":0:70da295e:10:call
   call: "Instrumentation.variants":0:70da295e:11:call
-  entry: "Instrumentation.defaults":0 body_hash:ac67784e
+  entry: body_hash:ac67784e "Instrumentation.defaults":0
   branch: "Instrumentation.defaults":0:ac67784e:0:branch
   branch: "Instrumentation.defaults":0:ac67784e:1:branch
   branch: "Instrumentation.defaults":0:ac67784e:5:branch
@@ -32,14 +32,14 @@ instrumentation.raw.fl:
   branch: "Instrumentation.defaults":0:ac67784e:6:branch
   call: "Instrumentation.defaults":0:ac67784e:10:call
   call: "Instrumentation.defaults":0:ac67784e:11:call
-  entry: "Instrumentation.single_constant":0 body_hash:b23f8aee
+  entry: body_hash:b23f8aee "Instrumentation.single_constant":0
   branch: "Instrumentation.single_constant":0:b23f8aee:0:branch
   branch: "Instrumentation.single_constant":0:b23f8aee:1:branch
   branch: "Instrumentation.single_constant":0:b23f8aee:4:branch
   branch: "Instrumentation.single_constant":0:b23f8aee:5:branch
   call: "Instrumentation.single_constant":0:b23f8aee:7:call
   call: "Instrumentation.single_constant":0:b23f8aee:8:call
-  entry: "Instrumentation.all_constants_to_default":0 body_hash:fbaa0236
+  entry: body_hash:fbaa0236 "Instrumentation.all_constants_to_default":0
   branch: "Instrumentation.all_constants_to_default":0:fbaa0236:0:branch
   branch: "Instrumentation.all_constants_to_default":0:fbaa0236:1:branch
   branch: "Instrumentation.all_constants_to_default":0:fbaa0236:5:branch
@@ -48,27 +48,26 @@ instrumentation.raw.fl:
   branch: "Instrumentation.all_constants_to_default":0:fbaa0236:9:branch
   branch: "Instrumentation.all_constants_to_default":0:fbaa0236:6:branch
   call: "Instrumentation.all_constants_to_default":0:fbaa0236:10:call
-  entry: "Instrumentation.apply":0 body_hash:3371523c
+  entry: body_hash:3371523c "Instrumentation.apply":0
   call: "Instrumentation.apply":0:3371523c:0:call
-  entry: "Instrumentation.nested.g":0 body_hash:6fcbb642
+  entry: body_hash:6fcbb642 "Instrumentation.nested.g":0
   branch: "Instrumentation.nested.g":0:6fcbb642:2:branch
   branch: "Instrumentation.nested.g":0:6fcbb642:3:branch
   call: "Instrumentation.nested.g":0:6fcbb642:6:call
-  entry: "Instrumentation.nested.(fun)@z,g":0 body_hash:063b8036
+  entry: body_hash:063b8036 "Instrumentation.nested.(fun)@z,g":0
   call: "Instrumentation.nested.(fun)@z,g":0:063b8036:1:call
   call: "Instrumentation.nested.(fun)@z,g":0:063b8036:0:call
-  entry: "Instrumentation.nested":0 body_hash:4772748b
+  entry: body_hash:4772748b "Instrumentation.nested":0
   call: "Instrumentation.nested":0:4772748b:0:call
-  entry: "Instrumentation.add":0 body_hash:00000000
-  entry: <none>
+  entry: body_hash:00000000 "Instrumentation.add":0
   call: "Instrumentation.partial":0:3371523c:0:call
-  entry: "Instrumentation.partial":0 body_hash:3371523c
-  entry: "Instrumentation.over":0 body_hash:60bf6920
+  entry: body_hash:3371523c "Instrumentation.partial":0
+  entry: body_hash:60bf6920 "Instrumentation.over":0
   call: "Instrumentation.over":0:60bf6920:0:call
-  entry: "Instrumentation.F":0 body_hash:c5866f6e
+  entry: body_hash:c5866f6e "Instrumentation.F":0
   call: "Instrumentation.F":0:c5866f6e:0:call
   call: "Instrumentation.F":0:module("Instrumentation.F":0):0:call
-  entry: "Instrumentation.local":0 body_hash:036dcc88
+  entry: body_hash:036dcc88 "Instrumentation.local":0
   call: "Instrumentation.local":0:module("Instrumentation.local.L":0):0:call
   call: "Instrumentation.local":0:036dcc88:0:call
   call: "Instrumentation":0:dfb81a8d:0:call

@@ -55,48 +55,61 @@ let equal t1 t2 =
     (List.sort Fdo_counter.compare t1)
     (List.sort Fdo_counter.compare t2)
 
-let print_raw =
-  Format.pp_print_list ~pp_sep:Format.pp_print_space (fun ppf counter ->
-      Format.pp_print_string ppf (Fdo_counter.to_string counter))
+(* CR-someday yusumez: For the sake of the tests being legible, consider
+   printing every counter in a new line. Further, we could print the context of
+   every counter in indented new lines. *)
 
-let print ppf t = Format.fprintf ppf "@[<hov 1>(%a)@]" print_raw t
+(* Print on one line so tests can read annotations from any dump. *)
+let print_words ppf words = Format.fprintf ppf "(%s)" (String.concat " " words)
 
-module With_body_hash = struct
+let print ppf t = print_words ppf (List.map Fdo_counter.to_string t)
+
+module Entry = struct
   type annotation = t
 
-  (* CR yusumez: 1- this is a glorified pair. 2- we should just have a special
-     [Fdo_annotation.Entry] for entry annotations in the form of [{
-     entry_counter; annotation; body_hash }]. *)
   type t =
-    { annotation : annotation;
-      body_hash : Fdo_counter.Body_hash.t option
+    { entry_counter : Fdo_counter.t;
+      body_hash : Fdo_counter.Body_hash.t;
+      annotation : annotation
     }
 
-  let create ~annotation ~body_hash = { annotation; body_hash }
+  let counters { entry_counter; body_hash = _; annotation } =
+    combine (singleton entry_counter) annotation
 
-  let annotation { annotation; _ } = annotation
-
-  let body_hash { body_hash; _ } = body_hash
-
-  let with_annotation t annotation = { t with annotation }
-
-  let with_body_hash t body_hash = { t with body_hash = Some body_hash }
-
-  let empty = { annotation = empty; body_hash = None }
-
-  let is_empty { annotation; body_hash } =
-    is_empty annotation && Option.is_none body_hash
+  let map { entry_counter; body_hash; annotation } ~f =
+    { entry_counter = f entry_counter;
+      body_hash;
+      annotation = map f annotation
+    }
 
   let equal t1 t2 =
-    equal t1.annotation t2.annotation
-    && Option.equal Fdo_counter.Body_hash.equal t1.body_hash t2.body_hash
+    Fdo_counter.equal t1.entry_counter t2.entry_counter
+    && Fdo_counter.Body_hash.equal t1.body_hash t2.body_hash
+    && equal t1.annotation t2.annotation
 
-  let print ppf { annotation; body_hash } =
-    Format.fprintf ppf "@[<hov 1>(%a%a)@]" print_raw annotation
-      (Format.pp_print_option
-         ~none:(fun _ () -> ())
-         (fun ppf body_hash ->
-           Format.fprintf ppf " body_hash:%a" Fdo_counter.Body_hash.print
-             body_hash))
-      body_hash
+  let print ppf t =
+    print_words ppf
+      (("body_hash:" ^ Fdo_counter.Body_hash.to_string t.body_hash)
+      :: List.map Fdo_counter.to_string (counters t))
 end
+
+module Keyword = struct
+  let edge = "fdo_annotation"
+
+  let callsite = "callsite_counter"
+
+  let entry = "fdo_entry_annotation"
+end
+
+let print_edge ppf t =
+  if not (is_empty t) then Format.fprintf ppf " %s%a" Keyword.edge print t
+
+let print_callsite_counter ppf = function
+  | None -> ()
+  | Some counter ->
+    Format.fprintf ppf " %s(%s)" Keyword.callsite
+      (Fdo_counter.to_string counter)
+
+let print_entry ppf = function
+  | None -> ()
+  | Some entry -> Format.fprintf ppf " %s%a" Keyword.entry Entry.print entry

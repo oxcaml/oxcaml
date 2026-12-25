@@ -55,12 +55,12 @@ let create ~function_ ~body_hash =
     module_call_indices = String.Tbl.create 3
   }
 
-let entry_annotation t =
-  Fdo_annotation.With_body_hash.create
-    ~annotation:
-      (Fdo_annotation.singleton
-         (FC.of_position (FC.Position.create_function_entry t.function_)))
-    ~body_hash:(Some t.body_hash)
+let entry_annotation t : Fdo_annotation.Entry.t =
+  { entry_counter =
+      FC.of_position (FC.Position.create_function_entry t.function_);
+    body_hash = t.body_hash;
+    annotation = Fdo_annotation.empty
+  }
 
 let fresh_index t =
   let index = t.next_index in
