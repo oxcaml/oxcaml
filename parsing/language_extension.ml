@@ -79,6 +79,7 @@ let get_level_ops : type a. a t -> (module Extension_level with type t = a) =
   | Runtime_metaprogramming -> (module Unit)
   | Rec_type_parameters -> (module Unit)
   | Laws -> (module Unit)
+  | Proofs -> (module Unit)
   | Type_directed_scalar_literal_disambiguation -> (module Unit)
 
 (* We'll do this in a more principled way later. *)
@@ -91,7 +92,7 @@ let get_level_ops : type a. a t -> (module Extension_level with type t = a) =
 *)
 let is_erasable : type a. a t -> bool = function
   | Mode | Unique | Overwriting | Layouts | Layout_poly | Mode_polymorphism
-  | Mode_polymorphism_printing | Laws ->
+  | Mode_polymorphism_printing | Laws | Proofs ->
     true
   | Comprehensions | Include_functor | Polymorphic_parameters | Immutable_arrays
   | Module_strengthening | SIMD | Small_numbers | Instances | Let_mutable
@@ -126,6 +127,7 @@ module Exist_pair = struct
     | Pair (Runtime_metaprogramming, ()) -> Some Beta
     | Pair (Rec_type_parameters, ()) -> Some Stable
     | Pair (Laws, ()) -> Some Alpha
+    | Pair (Proofs, ()) -> None
     | Pair (Type_directed_scalar_literal_disambiguation, ()) -> Some Stable
 
   let is_erasable : t -> bool = function Pair (ext, _) -> is_erasable ext
@@ -145,7 +147,7 @@ module Exist_pair = struct
         ( (( Comprehensions | Include_functor | Polymorphic_parameters
            | Immutable_arrays | Module_strengthening | Instances | Overwriting
            | Let_mutable | Runtime_metaprogramming | Mode_polymorphism_printing
-           | Rec_type_parameters | Laws
+           | Rec_type_parameters | Laws | Proofs
            | Type_directed_scalar_literal_disambiguation ) as ext),
           _ ) ->
       to_string ext
@@ -189,6 +191,7 @@ module Exist_pair = struct
     | "runtime_metaprogramming" -> Some (Pair (Runtime_metaprogramming, ()))
     | "rec_type_parameters" -> Some (Pair (Rec_type_parameters, ()))
     | "laws" -> Some (Pair (Laws, ()))
+    | "proofs" -> Some (Pair (Proofs, ()))
     | "type_directed_scalar_literal_disambiguation" ->
       Some (Pair (Type_directed_scalar_literal_disambiguation, ()))
     | _ -> None
@@ -218,6 +221,7 @@ let all_extensions =
     Pack Runtime_metaprogramming;
     Pack Rec_type_parameters;
     Pack Laws;
+    Pack Proofs;
     Pack Type_directed_scalar_literal_disambiguation ]
 
 (**********************************)
@@ -263,6 +267,7 @@ let equal_t (type a b) (a : a t) (b : b t) : (a, b) Misc.eq option =
   | Runtime_metaprogramming, Runtime_metaprogramming -> Some Refl
   | Rec_type_parameters, Rec_type_parameters -> Some Refl
   | Laws, Laws -> Some Refl
+  | Proofs, Proofs -> Some Refl
   | ( Type_directed_scalar_literal_disambiguation,
       Type_directed_scalar_literal_disambiguation ) ->
     Some Refl
@@ -270,8 +275,8 @@ let equal_t (type a b) (a : a t) (b : b t) : (a, b) Misc.eq option =
       | Polymorphic_parameters | Immutable_arrays | Module_strengthening
       | Layouts | SIMD | Small_numbers | Instances | Let_mutable | Layout_poly
       | Runtime_metaprogramming | Mode_polymorphism | Mode_polymorphism_printing
-      | Rec_type_parameters | Laws | Type_directed_scalar_literal_disambiguation
-        ),
+      | Rec_type_parameters | Laws | Proofs
+      | Type_directed_scalar_literal_disambiguation ),
       _ ) ->
     None
 
