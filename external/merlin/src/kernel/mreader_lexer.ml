@@ -135,6 +135,7 @@ let is_operator = function
   | INFIXOP3 s
   | INFIXOP4 s -> Some s
   | BANG -> Some "!"
+  | BANGCARET -> Some "!^"
   | PERCENT -> Some "%"
   | PLUS -> Some "+"
   | PLUSDOT -> Some "+."
@@ -148,6 +149,7 @@ let is_operator = function
   | BARBAR -> Some "||"
   | AMPERSAND -> Some "&"
   | AMPERAMPER -> Some "&&"
+  | AMPERCARET -> Some "&^"
   | COLONEQUAL -> Some ":="
   | PLUSEQ -> Some "+="
   | _ -> None

@@ -50,7 +50,6 @@ let all_keywords =
   let always = None in
   let oxcaml = None in
   [
-    "addr_", ADDR, oxcaml;
     "addr_imm_", ADDR_IMM, oxcaml;
     "and", AND, always;
     "as", AS, always;
@@ -59,7 +58,6 @@ let all_keywords =
     "borrow_", BORROW, oxcaml;
     "class", CLASS, v1_0;
     "constraint", CONSTRAINT, v1_0;
-    "deref_", DEREF, oxcaml;
     "do", DO, always;
     "done", DONE, always;
     "downto", DOWNTO, always;
@@ -874,6 +872,7 @@ rule token = parse
       }
   | "&"  { AMPERSAND }
   | "&&" { AMPERAMPER }
+  | "&^" { AMPERCARET }
   | "`"  { BACKQUOTE }
   | "\'" { QUOTE }
   | "("  { LPAREN }
@@ -940,6 +939,7 @@ rule token = parse
   | "[%"   { LBRACKETPERCENT }
   | "[%%"  { LBRACKETPERCENTPERCENT }
   | "!"  { BANG }
+  | "!^" { BANGCARET }
   | "!=" { INFIXOP0 "!=" }
   | "+"  { PLUS }
   | "+." { PLUSDOT }

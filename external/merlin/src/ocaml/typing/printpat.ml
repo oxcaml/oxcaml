@@ -143,13 +143,13 @@ let rec pretty_val : type k . _ -> k general_pattern -> _ = fun ppf v ->
       let punct = if Types.is_mutable am then '|' else ':' in
       fprintf ppf "@[[%c %a %c]@]" punct (pretty_vals " ;") vs punct
   | Tpat_addr (Mutable _, _, v) ->
-      fprintf ppf "@[<2>addr_@ %a@]" pretty_arg v
+      fprintf ppf "@[<2>&^%a@]" pretty_arg v
   | Tpat_addr (Immutable, _, v) ->
       fprintf ppf "@[<2>addr_imm_@ %a@]" pretty_arg v
   | Tpat_deref { pattern = None; id = x; _ } ->
-      fprintf ppf "@[<2>deref_@ %s@]" (Ident.name x)
+      fprintf ppf "!^%s" (Ident.name x)
   | Tpat_deref { pattern = Some v; id = x; _ } ->
-      fprintf ppf "@[(%a@ as deref_ %s)@]" pretty_val v (Ident.name x)
+      fprintf ppf "@[(%a@ as !^%s)@]" pretty_val v (Ident.name x)
   | Tpat_lazy v ->
       fprintf ppf "@[<2>lazy@ %a@]" pretty_arg v
   | Tpat_alias { pattern = v; id = x; _ } ->

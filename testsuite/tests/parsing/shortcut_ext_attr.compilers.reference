@@ -1,17 +1,17 @@
 [
-  structure_item (shortcut_ext_attr.ml[9,170+0]..[33,810+31])
+  structure_item (shortcut_ext_attr.ml[9,170+0]..[31,753+31])
     Pstr_value Nonrec
     [
       <def>
         pattern (shortcut_ext_attr.ml[9,170+4]..[9,170+6])
           Ppat_construct "()" (shortcut_ext_attr.ml[9,170+4]..[9,170+6])
           None
-        expression (shortcut_ext_attr.ml[10,179+2]..[33,810+31])
+        expression (shortcut_ext_attr.ml[10,179+2]..[31,753+31])
           Pexp_extension "foo"
           [
-            structure_item (shortcut_ext_attr.ml[10,179+2]..[33,810+31]) ghost
+            structure_item (shortcut_ext_attr.ml[10,179+2]..[31,753+31]) ghost
               Pstr_eval
-              expression (shortcut_ext_attr.ml[10,179+2]..[33,810+31]) ghost
+              expression (shortcut_ext_attr.ml[10,179+2]..[31,753+31]) ghost
                 Pexp_let Immutable Nonrec
                 [
                   <def>
@@ -33,7 +33,7 @@
                       constant (shortcut_ext_attr.ml[11,201+16]..[11,201+17])
                         PConst_int (4,None)
                 ]
-                expression (shortcut_ext_attr.ml[12,222+2]..[33,810+31])
+                expression (shortcut_ext_attr.ml[12,222+2]..[31,753+31])
                   Pexp_sequence
                   expression (shortcut_ext_attr.ml[12,222+2]..[12,222+36])
                     Pexp_extension "foo"
@@ -50,7 +50,7 @@
                             Pexp_construct "()" (shortcut_ext_attr.ml[12,222+33]..[12,222+35])
                             None
                     ]
-                  expression (shortcut_ext_attr.ml[13,261+2]..[33,810+31])
+                  expression (shortcut_ext_attr.ml[13,261+2]..[31,753+31])
                     Pexp_sequence
                     expression (shortcut_ext_attr.ml[13,261+2]..[13,261+30])
                       Pexp_extension "foo"
@@ -67,7 +67,7 @@
                               Pexp_construct "()" (shortcut_ext_attr.ml[13,261+27]..[13,261+29])
                               None
                       ]
-                    expression (shortcut_ext_attr.ml[14,294+2]..[33,810+31])
+                    expression (shortcut_ext_attr.ml[14,294+2]..[31,753+31])
                       Pexp_sequence
                       expression (shortcut_ext_attr.ml[14,294+2]..[14,294+25])
                         Pexp_extension "foo"
@@ -91,7 +91,7 @@
                                   Pexp_construct "()" (shortcut_ext_attr.ml[14,294+22]..[14,294+24])
                                   None
                         ]
-                      expression (shortcut_ext_attr.ml[15,322+2]..[33,810+31])
+                      expression (shortcut_ext_attr.ml[15,322+2]..[31,753+31])
                         Pexp_sequence
                         expression (shortcut_ext_attr.ml[15,322+2]..[15,322+30])
                           Pexp_extension "foo"
@@ -114,7 +114,7 @@
                                         None
                                   ]
                           ]
-                        expression (shortcut_ext_attr.ml[16,355+2]..[33,810+31])
+                        expression (shortcut_ext_attr.ml[16,355+2]..[31,753+31])
                           Pexp_sequence
                           expression (shortcut_ext_attr.ml[16,355+2]..[16,355+33])
                             Pexp_extension "foo"
@@ -137,7 +137,7 @@
                                         None
                                   ]
                             ]
-                          expression (shortcut_ext_attr.ml[17,391+2]..[33,810+31])
+                          expression (shortcut_ext_attr.ml[17,391+2]..[31,753+31])
                             Pexp_sequence
                             expression (shortcut_ext_attr.ml[17,391+2]..[17,391+35])
                               Pexp_extension "foo"
@@ -159,7 +159,7 @@
                                         Pexp_construct "()" (shortcut_ext_attr.ml[17,391+32]..[17,391+34])
                                         None
                               ]
-                            expression (shortcut_ext_attr.ml[18,429+2]..[33,810+31])
+                            expression (shortcut_ext_attr.ml[18,429+2]..[31,753+31])
                               Pexp_sequence
                               expression (shortcut_ext_attr.ml[18,429+2]..[18,429+31])
                                 Pexp_extension "foo"
@@ -177,7 +177,7 @@
                                         Pexp_construct "()" (shortcut_ext_attr.ml[18,429+24]..[18,429+26])
                                         None
                                 ]
-                              expression (shortcut_ext_attr.ml[19,463+2]..[33,810+31])
+                              expression (shortcut_ext_attr.ml[19,463+2]..[31,753+31])
                                 Pexp_sequence
                                 expression (shortcut_ext_attr.ml[19,463+2]..[19,463+39])
                                   Pexp_extension "foo"
@@ -200,22 +200,22 @@
                                           Pexp_construct "()" (shortcut_ext_attr.ml[19,463+32]..[19,463+34])
                                           None
                                   ]
-                                expression (shortcut_ext_attr.ml[20,505+2]..[33,810+31])
+                                expression (shortcut_ext_attr.ml[20,505+2]..[31,753+31])
                                   Pexp_extension "foo"
                                   [
-                                    structure_item (shortcut_ext_attr.ml[20,505+2]..[33,810+31]) ghost
+                                    structure_item (shortcut_ext_attr.ml[20,505+2]..[31,753+31]) ghost
                                       Pstr_eval
-                                      expression (shortcut_ext_attr.ml[20,505+2]..[33,810+31]) ghost
+                                      expression (shortcut_ext_attr.ml[20,505+2]..[31,753+31]) ghost
                                         Pexp_sequence
                                         expression (shortcut_ext_attr.ml[20,505+2]..[20,505+4])
                                           Pexp_construct "()" (shortcut_ext_attr.ml[20,505+2]..[20,505+4])
                                           None
-                                        expression (shortcut_ext_attr.ml[20,505+11]..[33,810+31])
+                                        expression (shortcut_ext_attr.ml[20,505+11]..[31,753+31])
                                           Pexp_sequence
                                           expression (shortcut_ext_attr.ml[20,505+11]..[20,505+13])
                                             Pexp_construct "()" (shortcut_ext_attr.ml[20,505+11]..[20,505+13])
                                             None
-                                          expression (shortcut_ext_attr.ml[21,521+2]..[33,810+31])
+                                          expression (shortcut_ext_attr.ml[21,521+2]..[31,753+31])
                                             Pexp_sequence
                                             expression (shortcut_ext_attr.ml[21,521+2]..[21,521+23])
                                               Pexp_extension "foo"
@@ -230,7 +230,7 @@
                                                       Pexp_construct "true" (shortcut_ext_attr.ml[21,521+19]..[21,521+23])
                                                       None
                                               ]
-                                            expression (shortcut_ext_attr.ml[22,547+2]..[33,810+31])
+                                            expression (shortcut_ext_attr.ml[22,547+2]..[31,753+31])
                                               Pexp_sequence
                                               expression (shortcut_ext_attr.ml[22,547+2]..[22,547+18])
                                                 Pexp_extension "foo"
@@ -244,7 +244,7 @@
                                                       expression (shortcut_ext_attr.ml[22,547+17]..[22,547+18])
                                                         Pexp_ident "x" (shortcut_ext_attr.ml[22,547+17]..[22,547+18])
                                                 ]
-                                              expression (shortcut_ext_attr.ml[23,568+2]..[33,810+31])
+                                              expression (shortcut_ext_attr.ml[23,568+2]..[31,753+31])
                                                 Pexp_sequence
                                                 expression (shortcut_ext_attr.ml[23,568+2]..[23,568+22])
                                                   Pexp_extension "foo"
@@ -260,7 +260,7 @@
                                                             Ppat_any
                                                           []
                                                   ]
-                                                expression (shortcut_ext_attr.ml[24,593+2]..[33,810+31])
+                                                expression (shortcut_ext_attr.ml[24,593+2]..[31,753+31])
                                                   Pexp_sequence
                                                   expression (shortcut_ext_attr.ml[24,593+2]..[24,593+23])
                                                     Pexp_extension "foo"
@@ -274,7 +274,7 @@
                                                           constant (shortcut_ext_attr.ml[24,593+18]..[24,593+19])
                                                             PConst_int (3,None)
                                                     ]
-                                                  expression (shortcut_ext_attr.ml[25,619+2]..[33,810+31])
+                                                  expression (shortcut_ext_attr.ml[25,619+2]..[31,753+31])
                                                     Pexp_sequence
                                                     expression (shortcut_ext_attr.ml[25,619+2]..[25,619+17])
                                                       Pexp_extension "foo"
@@ -286,12 +286,12 @@
                                                               []
                                                             Pexp_new "x" (shortcut_ext_attr.ml[25,619+16]..[25,619+17])
                                                       ]
-                                                    expression (shortcut_ext_attr.ml[27,640+2]..[33,810+31])
+                                                    expression (shortcut_ext_attr.ml[27,640+2]..[31,753+31])
                                                       Pexp_extension "foo"
                                                       [
-                                                        structure_item (shortcut_ext_attr.ml[27,640+2]..[33,810+31]) ghost
+                                                        structure_item (shortcut_ext_attr.ml[27,640+2]..[31,753+31]) ghost
                                                           Pstr_eval
-                                                          expression (shortcut_ext_attr.ml[27,640+2]..[33,810+31]) ghost
+                                                          expression (shortcut_ext_attr.ml[27,640+2]..[31,753+31]) ghost
                                                             attribute "foo"
                                                               []
                                                             Pexp_match
@@ -300,256 +300,232 @@
                                                               None
                                                             [
                                                               <case>
-                                                                pattern (shortcut_ext_attr.ml[29,694+4]..[29,694+21])
+                                                                pattern (shortcut_ext_attr.ml[29,694+4]..[29,694+25])
                                                                   Ppat_extension "foo"
-                                                                  pattern (shortcut_ext_attr.ml[29,694+4]..[29,694+21]) ghost
-                                                                    attribute "foo"
-                                                                      []
-                                                                    Ppat_addr Mutable
-                                                                    pattern (shortcut_ext_attr.ml[29,694+20]..[29,694+21])
-                                                                      Ppat_var "x" (shortcut_ext_attr.ml[29,694+20]..[29,694+21])
-                                                                expression (shortcut_ext_attr.ml[29,694+25]..[29,694+27])
-                                                                  Pexp_construct "()" (shortcut_ext_attr.ml[29,694+25]..[29,694+27])
-                                                                  None
-                                                              <case>
-                                                                pattern (shortcut_ext_attr.ml[30,722+4]..[30,722+25])
-                                                                  Ppat_extension "foo"
-                                                                  pattern (shortcut_ext_attr.ml[30,722+4]..[30,722+25]) ghost
+                                                                  pattern (shortcut_ext_attr.ml[29,694+4]..[29,694+25]) ghost
                                                                     attribute "foo"
                                                                       []
                                                                     Ppat_addr Immutable
-                                                                    pattern (shortcut_ext_attr.ml[30,722+24]..[30,722+25])
-                                                                      Ppat_var "x" (shortcut_ext_attr.ml[30,722+24]..[30,722+25])
-                                                                expression (shortcut_ext_attr.ml[30,722+29]..[30,722+31])
-                                                                  Pexp_construct "()" (shortcut_ext_attr.ml[30,722+29]..[30,722+31])
+                                                                    pattern (shortcut_ext_attr.ml[29,694+24]..[29,694+25])
+                                                                      Ppat_var "x" (shortcut_ext_attr.ml[29,694+24]..[29,694+25])
+                                                                expression (shortcut_ext_attr.ml[29,694+29]..[29,694+31])
+                                                                  Pexp_construct "()" (shortcut_ext_attr.ml[29,694+29]..[29,694+31])
                                                                   None
                                                               <case>
-                                                                pattern (shortcut_ext_attr.ml[31,754+4]..[31,754+22])
+                                                                pattern (shortcut_ext_attr.ml[30,726+4]..[30,726+20])
                                                                   Ppat_extension "foo"
-                                                                  pattern (shortcut_ext_attr.ml[31,754+4]..[31,754+22]) ghost
-                                                                    attribute "foo"
-                                                                      []
-                                                                    Ppat_deref
-                                                                    pattern (shortcut_ext_attr.ml[31,754+21]..[31,754+22])
-                                                                      Ppat_var "x" (shortcut_ext_attr.ml[31,754+21]..[31,754+22])
-                                                                expression (shortcut_ext_attr.ml[31,754+26]..[31,754+28])
-                                                                  Pexp_construct "()" (shortcut_ext_attr.ml[31,754+26]..[31,754+28])
-                                                                  None
-                                                              <case>
-                                                                pattern (shortcut_ext_attr.ml[32,783+4]..[32,783+20])
-                                                                  Ppat_extension "foo"
-                                                                  pattern (shortcut_ext_attr.ml[32,783+4]..[32,783+20]) ghost
+                                                                  pattern (shortcut_ext_attr.ml[30,726+4]..[30,726+20]) ghost
                                                                     attribute "foo"
                                                                       []
                                                                     Ppat_lazy
-                                                                    pattern (shortcut_ext_attr.ml[32,783+19]..[32,783+20])
-                                                                      Ppat_var "x" (shortcut_ext_attr.ml[32,783+19]..[32,783+20])
-                                                                expression (shortcut_ext_attr.ml[32,783+24]..[32,783+26])
-                                                                  Pexp_construct "()" (shortcut_ext_attr.ml[32,783+24]..[32,783+26])
+                                                                    pattern (shortcut_ext_attr.ml[30,726+19]..[30,726+20])
+                                                                      Ppat_var "x" (shortcut_ext_attr.ml[30,726+19]..[30,726+20])
+                                                                expression (shortcut_ext_attr.ml[30,726+24]..[30,726+26])
+                                                                  Pexp_construct "()" (shortcut_ext_attr.ml[30,726+24]..[30,726+26])
                                                                   None
                                                               <case>
-                                                                pattern (shortcut_ext_attr.ml[33,810+4]..[33,810+25])
+                                                                pattern (shortcut_ext_attr.ml[31,753+4]..[31,753+25])
                                                                   Ppat_extension "foo"
-                                                                  pattern (shortcut_ext_attr.ml[33,810+4]..[33,810+25]) ghost
+                                                                  pattern (shortcut_ext_attr.ml[31,753+4]..[31,753+25]) ghost
                                                                     attribute "foo"
                                                                       []
                                                                     Ppat_exception
-                                                                    pattern (shortcut_ext_attr.ml[33,810+24]..[33,810+25])
-                                                                      Ppat_var "x" (shortcut_ext_attr.ml[33,810+24]..[33,810+25])
-                                                                expression (shortcut_ext_attr.ml[33,810+29]..[33,810+31])
-                                                                  Pexp_construct "()" (shortcut_ext_attr.ml[33,810+29]..[33,810+31])
+                                                                    pattern (shortcut_ext_attr.ml[31,753+24]..[31,753+25])
+                                                                      Ppat_var "x" (shortcut_ext_attr.ml[31,753+24]..[31,753+25])
+                                                                expression (shortcut_ext_attr.ml[31,753+29]..[31,753+31])
+                                                                  Pexp_construct "()" (shortcut_ext_attr.ml[31,753+29]..[31,753+31])
                                                                   None
                                                             ]
                                                       ]
                                   ]
           ]
     ]
-  structure_item (shortcut_ext_attr.ml[37,868+0]..[49,1138+5])
+  structure_item (shortcut_ext_attr.ml[35,811+0]..[47,1081+5])
     Pstr_class
     [
-      class_declaration (shortcut_ext_attr.ml[37,868+0]..[49,1138+5])
+      class_declaration (shortcut_ext_attr.ml[35,811+0]..[47,1081+5])
         pci_virt = Concrete
         pci_params =
           []
-        pci_name = "x" (shortcut_ext_attr.ml[37,868+6]..[37,868+7])
+        pci_name = "x" (shortcut_ext_attr.ml[35,811+6]..[35,811+7])
         pci_expr =
-          class_expr (shortcut_ext_attr.ml[38,878+12]..[49,1138+5])
+          class_expr (shortcut_ext_attr.ml[36,821+12]..[47,1081+5])
             attribute "foo"
               []
             Pcl_fun
             Nolabel
             None
-            pattern (shortcut_ext_attr.ml[38,878+12]..[38,878+13])
-              Ppat_var "x" (shortcut_ext_attr.ml[38,878+12]..[38,878+13])
-            class_expr (shortcut_ext_attr.ml[39,895+2]..[49,1138+5])
+            pattern (shortcut_ext_attr.ml[36,821+12]..[36,821+13])
+              Ppat_var "x" (shortcut_ext_attr.ml[36,821+12]..[36,821+13])
+            class_expr (shortcut_ext_attr.ml[37,838+2]..[47,1081+5])
               Pcl_let Nonrec
               [
                 <def>
                     attribute "foo"
                       []
-                  pattern (shortcut_ext_attr.ml[39,895+12]..[39,895+13])
-                    Ppat_var "x" (shortcut_ext_attr.ml[39,895+12]..[39,895+13])
-                  expression (shortcut_ext_attr.ml[39,895+16]..[39,895+17])
+                  pattern (shortcut_ext_attr.ml[37,838+12]..[37,838+13])
+                    Ppat_var "x" (shortcut_ext_attr.ml[37,838+12]..[37,838+13])
+                  expression (shortcut_ext_attr.ml[37,838+16]..[37,838+17])
                     Pexp_constant
-                    constant (shortcut_ext_attr.ml[39,895+16]..[39,895+17])
+                    constant (shortcut_ext_attr.ml[37,838+16]..[37,838+17])
                       PConst_int (3,None)
               ]
-              class_expr (shortcut_ext_attr.ml[40,916+2]..[49,1138+5])
+              class_expr (shortcut_ext_attr.ml[38,859+2]..[47,1081+5])
                 attribute "foo"
                   []
                 Pcl_structure
                 class_structure
-                  pattern (shortcut_ext_attr.ml[40,916+14]..[40,916+14]) ghost
+                  pattern (shortcut_ext_attr.ml[38,859+14]..[38,859+14]) ghost
                     Ppat_any
                   [
-                    class_field (shortcut_ext_attr.ml[41,931+4]..[41,931+19])
+                    class_field (shortcut_ext_attr.ml[39,874+4]..[39,874+19])
                         attribute "foo"
                           []
                       Pcf_inherit Fresh
-                        class_expr (shortcut_ext_attr.ml[41,931+18]..[41,931+19])
-                          Pcl_constr "x" (shortcut_ext_attr.ml[41,931+18]..[41,931+19])
+                        class_expr (shortcut_ext_attr.ml[39,874+18]..[39,874+19])
+                          Pcl_constr "x" (shortcut_ext_attr.ml[39,874+18]..[39,874+19])
                           []
                         None
-                    class_field (shortcut_ext_attr.ml[42,951+4]..[42,951+19])
+                    class_field (shortcut_ext_attr.ml[40,894+4]..[40,894+19])
                         attribute "foo"
                           []
                       Pcf_val Immutable
-                        "x" (shortcut_ext_attr.ml[42,951+14]..[42,951+15])
+                        "x" (shortcut_ext_attr.ml[40,894+14]..[40,894+15])
                         Concrete Fresh
-                        expression (shortcut_ext_attr.ml[42,951+18]..[42,951+19])
+                        expression (shortcut_ext_attr.ml[40,894+18]..[40,894+19])
                           Pexp_constant
-                          constant (shortcut_ext_attr.ml[42,951+18]..[42,951+19])
+                          constant (shortcut_ext_attr.ml[40,894+18]..[40,894+19])
                             PConst_int (3,None)
-                    class_field (shortcut_ext_attr.ml[43,971+4]..[43,971+27])
+                    class_field (shortcut_ext_attr.ml[41,914+4]..[41,914+27])
                         attribute "foo"
                           []
                       Pcf_val Immutable
-                        "x" (shortcut_ext_attr.ml[43,971+22]..[43,971+23])
+                        "x" (shortcut_ext_attr.ml[41,914+22]..[41,914+23])
                         Virtual
-                        core_type (shortcut_ext_attr.ml[43,971+26]..[43,971+27])
-                          Ptyp_constr "t" (shortcut_ext_attr.ml[43,971+26]..[43,971+27])
+                        core_type (shortcut_ext_attr.ml[41,914+26]..[41,914+27])
+                          Ptyp_constr "t" (shortcut_ext_attr.ml[41,914+26]..[41,914+27])
                           []
-                    class_field (shortcut_ext_attr.ml[44,999+4]..[44,999+28])
+                    class_field (shortcut_ext_attr.ml[42,942+4]..[42,942+28])
                         attribute "foo"
                           []
                       Pcf_val Mutable
-                        "x" (shortcut_ext_attr.ml[44,999+23]..[44,999+24])
+                        "x" (shortcut_ext_attr.ml[42,942+23]..[42,942+24])
                         Concrete Override
-                        expression (shortcut_ext_attr.ml[44,999+27]..[44,999+28])
+                        expression (shortcut_ext_attr.ml[42,942+27]..[42,942+28])
                           Pexp_constant
-                          constant (shortcut_ext_attr.ml[44,999+27]..[44,999+28])
+                          constant (shortcut_ext_attr.ml[42,942+27]..[42,942+28])
                             PConst_int (3,None)
-                    class_field (shortcut_ext_attr.ml[45,1028+4]..[45,1028+22])
+                    class_field (shortcut_ext_attr.ml[43,971+4]..[43,971+22])
                         attribute "foo"
                           []
                       Pcf_method Public
-                        "x" (shortcut_ext_attr.ml[45,1028+17]..[45,1028+18])
+                        "x" (shortcut_ext_attr.ml[43,971+17]..[43,971+18])
                         Concrete Fresh
-                        expression (shortcut_ext_attr.ml[45,1028+21]..[45,1028+22]) ghost
+                        expression (shortcut_ext_attr.ml[43,971+21]..[43,971+22]) ghost
                           Pexp_poly
-                          expression (shortcut_ext_attr.ml[45,1028+21]..[45,1028+22])
+                          expression (shortcut_ext_attr.ml[43,971+21]..[43,971+22])
                             Pexp_constant
-                            constant (shortcut_ext_attr.ml[45,1028+21]..[45,1028+22])
+                            constant (shortcut_ext_attr.ml[43,971+21]..[43,971+22])
                               PConst_int (3,None)
                           None
-                    class_field (shortcut_ext_attr.ml[46,1051+4]..[46,1051+30])
+                    class_field (shortcut_ext_attr.ml[44,994+4]..[44,994+30])
                         attribute "foo"
                           []
                       Pcf_method Public
-                        "x" (shortcut_ext_attr.ml[46,1051+25]..[46,1051+26])
+                        "x" (shortcut_ext_attr.ml[44,994+25]..[44,994+26])
                         Virtual
-                        core_type (shortcut_ext_attr.ml[46,1051+29]..[46,1051+30])
-                          Ptyp_constr "t" (shortcut_ext_attr.ml[46,1051+29]..[46,1051+30])
+                        core_type (shortcut_ext_attr.ml[44,994+29]..[44,994+30])
+                          Ptyp_constr "t" (shortcut_ext_attr.ml[44,994+29]..[44,994+30])
                           []
-                    class_field (shortcut_ext_attr.ml[47,1082+4]..[47,1082+31])
+                    class_field (shortcut_ext_attr.ml[45,1025+4]..[45,1025+31])
                         attribute "foo"
                           []
                       Pcf_method Private
-                        "x" (shortcut_ext_attr.ml[47,1082+26]..[47,1082+27])
+                        "x" (shortcut_ext_attr.ml[45,1025+26]..[45,1025+27])
                         Concrete Override
-                        expression (shortcut_ext_attr.ml[47,1082+30]..[47,1082+31]) ghost
+                        expression (shortcut_ext_attr.ml[45,1025+30]..[45,1025+31]) ghost
                           Pexp_poly
-                          expression (shortcut_ext_attr.ml[47,1082+30]..[47,1082+31])
+                          expression (shortcut_ext_attr.ml[45,1025+30]..[45,1025+31])
                             Pexp_constant
-                            constant (shortcut_ext_attr.ml[47,1082+30]..[47,1082+31])
+                            constant (shortcut_ext_attr.ml[45,1025+30]..[45,1025+31])
                               PConst_int (3,None)
                           None
-                    class_field (shortcut_ext_attr.ml[48,1114+4]..[48,1114+23])
+                    class_field (shortcut_ext_attr.ml[46,1057+4]..[46,1057+23])
                         attribute "foo"
                           []
                       Pcf_initializer
-                        expression (shortcut_ext_attr.ml[48,1114+22]..[48,1114+23])
-                          Pexp_ident "x" (shortcut_ext_attr.ml[48,1114+22]..[48,1114+23])
+                        expression (shortcut_ext_attr.ml[46,1057+22]..[46,1057+23])
+                          Pexp_ident "x" (shortcut_ext_attr.ml[46,1057+22]..[46,1057+23])
                   ]
     ]
-  structure_item (shortcut_ext_attr.ml[52,1174+0]..[60,1354+5])
+  structure_item (shortcut_ext_attr.ml[50,1117+0]..[58,1297+5])
     Pstr_class_type
     [
-      class_type_declaration (shortcut_ext_attr.ml[52,1174+0]..[60,1354+5])
+      class_type_declaration (shortcut_ext_attr.ml[50,1117+0]..[58,1297+5])
         pci_virt = Concrete
         pci_params =
           []
-        pci_name = "t" (shortcut_ext_attr.ml[52,1174+11]..[52,1174+12])
+        pci_name = "t" (shortcut_ext_attr.ml[50,1117+11]..[50,1117+12])
         pci_expr =
-          class_type (shortcut_ext_attr.ml[53,1189+2]..[60,1354+5])
+          class_type (shortcut_ext_attr.ml[51,1132+2]..[58,1297+5])
             attribute "foo"
               []
             Pcty_signature
             class_signature
-              core_type (shortcut_ext_attr.ml[53,1189+14]..[53,1189+14]) ghost
+              core_type (shortcut_ext_attr.ml[51,1132+14]..[51,1132+14]) ghost
                 Ptyp_any
               [
-                class_type_field (shortcut_ext_attr.ml[54,1204+4]..[54,1204+19])
+                class_type_field (shortcut_ext_attr.ml[52,1147+4]..[52,1147+19])
                     attribute "foo"
                       []
                   Pctf_inherit
-                  class_type (shortcut_ext_attr.ml[54,1204+18]..[54,1204+19])
-                    Pcty_constr "t" (shortcut_ext_attr.ml[54,1204+18]..[54,1204+19])
+                  class_type (shortcut_ext_attr.ml[52,1147+18]..[52,1147+19])
+                    Pcty_constr "t" (shortcut_ext_attr.ml[52,1147+18]..[52,1147+19])
                     []
-                class_type_field (shortcut_ext_attr.ml[55,1224+4]..[55,1224+19])
+                class_type_field (shortcut_ext_attr.ml[53,1167+4]..[53,1167+19])
                     attribute "foo"
                       []
                   Pctf_val "x" Immutable Concrete
-                    core_type (shortcut_ext_attr.ml[55,1224+18]..[55,1224+19])
-                      Ptyp_constr "t" (shortcut_ext_attr.ml[55,1224+18]..[55,1224+19])
+                    core_type (shortcut_ext_attr.ml[53,1167+18]..[53,1167+19])
+                      Ptyp_constr "t" (shortcut_ext_attr.ml[53,1167+18]..[53,1167+19])
                       []
-                class_type_field (shortcut_ext_attr.ml[56,1244+4]..[56,1244+27])
+                class_type_field (shortcut_ext_attr.ml[54,1187+4]..[54,1187+27])
                     attribute "foo"
                       []
                   Pctf_val "x" Mutable Concrete
-                    core_type (shortcut_ext_attr.ml[56,1244+26]..[56,1244+27])
-                      Ptyp_constr "t" (shortcut_ext_attr.ml[56,1244+26]..[56,1244+27])
+                    core_type (shortcut_ext_attr.ml[54,1187+26]..[54,1187+27])
+                      Ptyp_constr "t" (shortcut_ext_attr.ml[54,1187+26]..[54,1187+27])
                       []
-                class_type_field (shortcut_ext_attr.ml[57,1272+4]..[57,1272+22])
+                class_type_field (shortcut_ext_attr.ml[55,1215+4]..[55,1215+22])
                     attribute "foo"
                       []
                   Pctf_method "x" Public Concrete
-                    core_type (shortcut_ext_attr.ml[57,1272+21]..[57,1272+22])
-                      Ptyp_constr "t" (shortcut_ext_attr.ml[57,1272+21]..[57,1272+22])
+                    core_type (shortcut_ext_attr.ml[55,1215+21]..[55,1215+22])
+                      Ptyp_constr "t" (shortcut_ext_attr.ml[55,1215+21]..[55,1215+22])
                       []
-                class_type_field (shortcut_ext_attr.ml[58,1295+4]..[58,1295+30])
+                class_type_field (shortcut_ext_attr.ml[56,1238+4]..[56,1238+30])
                     attribute "foo"
                       []
                   Pctf_method "x" Private Concrete
-                    core_type (shortcut_ext_attr.ml[58,1295+29]..[58,1295+30])
-                      Ptyp_constr "t" (shortcut_ext_attr.ml[58,1295+29]..[58,1295+30])
+                    core_type (shortcut_ext_attr.ml[56,1238+29]..[56,1238+30])
+                      Ptyp_constr "t" (shortcut_ext_attr.ml[56,1238+29]..[56,1238+30])
                       []
-                class_type_field (shortcut_ext_attr.ml[59,1326+4]..[59,1326+27])
+                class_type_field (shortcut_ext_attr.ml[57,1269+4]..[57,1269+27])
                     attribute "foo"
                       []
                   Pctf_constraint
-                    core_type (shortcut_ext_attr.ml[59,1326+21]..[59,1326+22])
-                      Ptyp_constr "t" (shortcut_ext_attr.ml[59,1326+21]..[59,1326+22])
+                    core_type (shortcut_ext_attr.ml[57,1269+21]..[57,1269+22])
+                      Ptyp_constr "t" (shortcut_ext_attr.ml[57,1269+21]..[57,1269+22])
                       []
-                    core_type (shortcut_ext_attr.ml[59,1326+25]..[59,1326+27])
-                      Ptyp_constr "t'" (shortcut_ext_attr.ml[59,1326+25]..[59,1326+27])
+                    core_type (shortcut_ext_attr.ml[57,1269+25]..[57,1269+27])
+                      Ptyp_constr "t'" (shortcut_ext_attr.ml[57,1269+25]..[57,1269+27])
                       []
               ]
     ]
-  structure_item (shortcut_ext_attr.ml[63,1384+0]..[64,1393+22])
+  structure_item (shortcut_ext_attr.ml[61,1327+0]..[62,1336+22])
     Pstr_type Rec
     [
-      type_declaration "t" (shortcut_ext_attr.ml[63,1384+5]..[63,1384+6]) (shortcut_ext_attr.ml[63,1384+0]..[64,1393+22])
+      type_declaration "t" (shortcut_ext_attr.ml[61,1327+5]..[61,1327+6]) (shortcut_ext_attr.ml[61,1327+0]..[62,1336+22])
         ptype_params =
           []
         ptype_cstrs =
@@ -559,91 +535,91 @@
         ptype_private = Public
         ptype_manifest =
           Some
-            core_type (shortcut_ext_attr.ml[64,1393+2]..[64,1393+22])
+            core_type (shortcut_ext_attr.ml[62,1336+2]..[62,1336+22])
               Ptyp_extension "foo"
-              core_type (shortcut_ext_attr.ml[64,1393+2]..[64,1393+22]) ghost
+              core_type (shortcut_ext_attr.ml[62,1336+2]..[62,1336+22]) ghost
                 attribute "foo"
                   []
                 Ptyp_package
-                  package_type "M" (shortcut_ext_attr.ml[64,1393+20]..[64,1393+21])
+                  package_type "M" (shortcut_ext_attr.ml[62,1336+20]..[62,1336+21])
                   []
         ptype_jkind_annotation =
           None
     ]
-  structure_item (shortcut_ext_attr.ml[67,1442+0]..[70,1498+22])
+  structure_item (shortcut_ext_attr.ml[65,1385+0]..[68,1441+22])
     Pstr_module
-    "M" (shortcut_ext_attr.ml[67,1442+7]..[67,1442+8])
-      module_expr (shortcut_ext_attr.ml[68,1453+16]..[70,1498+22])
+    "M" (shortcut_ext_attr.ml[65,1385+7]..[65,1385+8])
+      module_expr (shortcut_ext_attr.ml[66,1396+16]..[68,1441+22])
         attribute "foo"
           []
-        Pmod_functor "M" (shortcut_ext_attr.ml[68,1453+17]..[68,1453+18])
-        module_type (shortcut_ext_attr.ml[68,1453+21]..[68,1453+22])
-          Pmty_ident "S" (shortcut_ext_attr.ml[68,1453+21]..[68,1453+22])
-        module_expr (shortcut_ext_attr.ml[69,1480+4]..[70,1498+22])
+        Pmod_functor "M" (shortcut_ext_attr.ml[66,1396+17]..[66,1396+18])
+        module_type (shortcut_ext_attr.ml[66,1396+21]..[66,1396+22])
+          Pmty_ident "S" (shortcut_ext_attr.ml[66,1396+21]..[66,1396+22])
+        module_expr (shortcut_ext_attr.ml[67,1423+4]..[68,1441+22])
           Pmod_apply
-          module_expr (shortcut_ext_attr.ml[69,1480+4]..[69,1480+17])
+          module_expr (shortcut_ext_attr.ml[67,1423+4]..[67,1423+17])
             attribute "foo"
               []
             Pmod_unpack
-            expression (shortcut_ext_attr.ml[69,1480+15]..[69,1480+16])
-              Pexp_ident "x" (shortcut_ext_attr.ml[69,1480+15]..[69,1480+16])
-          module_expr (shortcut_ext_attr.ml[70,1498+5]..[70,1498+21])
+            expression (shortcut_ext_attr.ml[67,1423+15]..[67,1423+16])
+              Pexp_ident "x" (shortcut_ext_attr.ml[67,1423+15]..[67,1423+16])
+          module_expr (shortcut_ext_attr.ml[68,1441+5]..[68,1441+21])
             attribute "foo"
               []
             Pmod_structure
             []
-  structure_item (shortcut_ext_attr.ml[73,1551+0]..[76,1624+19])
-    Pstr_modtype "S" (shortcut_ext_attr.ml[73,1551+12]..[73,1551+13])
-      module_type (shortcut_ext_attr.ml[74,1567+16]..[76,1624+19])
+  structure_item (shortcut_ext_attr.ml[71,1494+0]..[74,1567+19])
+    Pstr_modtype "S" (shortcut_ext_attr.ml[71,1494+12]..[71,1494+13])
+      module_type (shortcut_ext_attr.ml[72,1510+16]..[74,1567+19])
         attribute "foo"
           []
-        Pmty_functor "M" (shortcut_ext_attr.ml[74,1567+17]..[74,1567+18])
-        module_type (shortcut_ext_attr.ml[74,1567+19]..[74,1567+20])
-          Pmty_ident "S" (shortcut_ext_attr.ml[74,1567+19]..[74,1567+20])
-        module_type (shortcut_ext_attr.ml[75,1592+4]..[76,1624+19])
+        Pmty_functor "M" (shortcut_ext_attr.ml[72,1510+17]..[72,1510+18])
+        module_type (shortcut_ext_attr.ml[72,1510+19]..[72,1510+20])
+          Pmty_ident "S" (shortcut_ext_attr.ml[72,1510+19]..[72,1510+20])
+        module_type (shortcut_ext_attr.ml[73,1535+4]..[74,1567+19])
           Pmty_functor "_" (_none_[0,0+-1]..[0,0+-1]) ghost
-          module_type (shortcut_ext_attr.ml[75,1592+5]..[75,1592+27])
+          module_type (shortcut_ext_attr.ml[73,1535+5]..[73,1535+27])
             attribute "foo"
               []
             Pmty_typeof
-            module_expr (shortcut_ext_attr.ml[75,1592+26]..[75,1592+27])
-              Pmod_ident "M" (shortcut_ext_attr.ml[75,1592+26]..[75,1592+27])
-          module_type (shortcut_ext_attr.ml[76,1624+5]..[76,1624+18])
+            module_expr (shortcut_ext_attr.ml[73,1535+26]..[73,1535+27])
+              Pmod_ident "M" (shortcut_ext_attr.ml[73,1535+26]..[73,1535+27])
+          module_type (shortcut_ext_attr.ml[74,1567+5]..[74,1567+18])
             attribute "foo"
               []
             Pmty_signature
             []
-  structure_item (shortcut_ext_attr.ml[79,1667+0]..[80,1687+15]) ghost
+  structure_item (shortcut_ext_attr.ml[77,1610+0]..[78,1630+15]) ghost
     Pstr_extension "foo"
     [
-      structure_item (shortcut_ext_attr.ml[79,1667+0]..[80,1687+15])
+      structure_item (shortcut_ext_attr.ml[77,1610+0]..[78,1630+15])
         Pstr_value Nonrec
         [
           <def>
               attribute "foo"
                 []
-            pattern (shortcut_ext_attr.ml[79,1667+14]..[79,1667+15])
-              Ppat_var "x" (shortcut_ext_attr.ml[79,1667+14]..[79,1667+15])
-            expression (shortcut_ext_attr.ml[79,1667+18]..[79,1667+19])
+            pattern (shortcut_ext_attr.ml[77,1610+14]..[77,1610+15])
+              Ppat_var "x" (shortcut_ext_attr.ml[77,1610+14]..[77,1610+15])
+            expression (shortcut_ext_attr.ml[77,1610+18]..[77,1610+19])
               Pexp_constant
-              constant (shortcut_ext_attr.ml[79,1667+18]..[79,1667+19])
+              constant (shortcut_ext_attr.ml[77,1610+18]..[77,1610+19])
                 PConst_int (4,None)
           <def>
               attribute "foo"
                 []
-            pattern (shortcut_ext_attr.ml[80,1687+10]..[80,1687+11])
-              Ppat_var "y" (shortcut_ext_attr.ml[80,1687+10]..[80,1687+11])
-            expression (shortcut_ext_attr.ml[80,1687+14]..[80,1687+15])
-              Pexp_ident "x" (shortcut_ext_attr.ml[80,1687+14]..[80,1687+15])
+            pattern (shortcut_ext_attr.ml[78,1630+10]..[78,1630+11])
+              Ppat_var "y" (shortcut_ext_attr.ml[78,1630+10]..[78,1630+11])
+            expression (shortcut_ext_attr.ml[78,1630+14]..[78,1630+15])
+              Pexp_ident "x" (shortcut_ext_attr.ml[78,1630+14]..[78,1630+15])
         ]
     ]
-  structure_item (shortcut_ext_attr.ml[82,1704+0]..[83,1727+17])
+  structure_item (shortcut_ext_attr.ml[80,1647+0]..[81,1670+17])
     Pstr_extension "foo"
     [
-      structure_item (shortcut_ext_attr.ml[82,1704+0]..[83,1727+17]) ghost
+      structure_item (shortcut_ext_attr.ml[80,1647+0]..[81,1670+17]) ghost
         Pstr_type Rec
         [
-          type_declaration "t" (shortcut_ext_attr.ml[82,1704+15]..[82,1704+16]) (shortcut_ext_attr.ml[82,1704+0]..[82,1704+22])
+          type_declaration "t" (shortcut_ext_attr.ml[80,1647+15]..[80,1647+16]) (shortcut_ext_attr.ml[80,1647+0]..[80,1647+22])
             attribute "foo"
               []
             ptype_params =
@@ -655,12 +631,12 @@
             ptype_private = Public
             ptype_manifest =
               Some
-                core_type (shortcut_ext_attr.ml[82,1704+19]..[82,1704+22])
-                  Ptyp_constr "int" (shortcut_ext_attr.ml[82,1704+19]..[82,1704+22])
+                core_type (shortcut_ext_attr.ml[80,1647+19]..[80,1647+22])
+                  Ptyp_constr "int" (shortcut_ext_attr.ml[80,1647+19]..[80,1647+22])
                   []
             ptype_jkind_annotation =
               None
-          type_declaration "t" (shortcut_ext_attr.ml[83,1727+10]..[83,1727+11]) (shortcut_ext_attr.ml[83,1727+0]..[83,1727+17])
+          type_declaration "t" (shortcut_ext_attr.ml[81,1670+10]..[81,1670+11]) (shortcut_ext_attr.ml[81,1670+0]..[81,1670+17])
             attribute "foo"
               []
             ptype_params =
@@ -672,27 +648,27 @@
             ptype_private = Public
             ptype_manifest =
               Some
-                core_type (shortcut_ext_attr.ml[83,1727+14]..[83,1727+17])
-                  Ptyp_constr "int" (shortcut_ext_attr.ml[83,1727+14]..[83,1727+17])
+                core_type (shortcut_ext_attr.ml[81,1670+14]..[81,1670+17])
+                  Ptyp_constr "int" (shortcut_ext_attr.ml[81,1670+14]..[81,1670+17])
                   []
             ptype_jkind_annotation =
               None
         ]
     ]
-  structure_item (shortcut_ext_attr.ml[84,1745+0]..[84,1745+21])
+  structure_item (shortcut_ext_attr.ml[82,1688+0]..[82,1688+21])
     Pstr_extension "foo"
     [
-      structure_item (shortcut_ext_attr.ml[84,1745+0]..[84,1745+21]) ghost
+      structure_item (shortcut_ext_attr.ml[82,1688+0]..[82,1688+21]) ghost
         Pstr_typext
         type_extension
           attribute "foo"
             []
-          ptyext_path = "t" (shortcut_ext_attr.ml[84,1745+15]..[84,1745+16])
+          ptyext_path = "t" (shortcut_ext_attr.ml[82,1688+15]..[82,1688+16])
           ptyext_params =
             []
           ptyext_constructors =
             [
-              extension_constructor (shortcut_ext_attr.ml[84,1745+20]..[84,1745+21])
+              extension_constructor (shortcut_ext_attr.ml[82,1688+20]..[82,1688+21])
                 pext_name = "T"
                 pext_kind =
                   Pext_decl
@@ -702,66 +678,66 @@
             ]
           ptyext_private = Public
     ]
-  structure_item (shortcut_ext_attr.ml[86,1768+0]..[86,1768+21])
+  structure_item (shortcut_ext_attr.ml[84,1711+0]..[84,1711+21])
     Pstr_extension "foo"
     [
-      structure_item (shortcut_ext_attr.ml[86,1768+0]..[86,1768+21]) ghost
+      structure_item (shortcut_ext_attr.ml[84,1711+0]..[84,1711+21]) ghost
         Pstr_class
         [
-          class_declaration (shortcut_ext_attr.ml[86,1768+0]..[86,1768+21])
+          class_declaration (shortcut_ext_attr.ml[84,1711+0]..[84,1711+21])
             attribute "foo"
               []
             pci_virt = Concrete
             pci_params =
               []
-            pci_name = "x" (shortcut_ext_attr.ml[86,1768+16]..[86,1768+17])
+            pci_name = "x" (shortcut_ext_attr.ml[84,1711+16]..[84,1711+17])
             pci_expr =
-              class_expr (shortcut_ext_attr.ml[86,1768+20]..[86,1768+21])
-                Pcl_constr "x" (shortcut_ext_attr.ml[86,1768+20]..[86,1768+21])
+              class_expr (shortcut_ext_attr.ml[84,1711+20]..[84,1711+21])
+                Pcl_constr "x" (shortcut_ext_attr.ml[84,1711+20]..[84,1711+21])
                 []
         ]
     ]
-  structure_item (shortcut_ext_attr.ml[87,1790+0]..[87,1790+26])
+  structure_item (shortcut_ext_attr.ml[85,1733+0]..[85,1733+26])
     Pstr_extension "foo"
     [
-      structure_item (shortcut_ext_attr.ml[87,1790+0]..[87,1790+26]) ghost
+      structure_item (shortcut_ext_attr.ml[85,1733+0]..[85,1733+26]) ghost
         Pstr_class_type
         [
-          class_type_declaration (shortcut_ext_attr.ml[87,1790+0]..[87,1790+26])
+          class_type_declaration (shortcut_ext_attr.ml[85,1733+0]..[85,1733+26])
             attribute "foo"
               []
             pci_virt = Concrete
             pci_params =
               []
-            pci_name = "x" (shortcut_ext_attr.ml[87,1790+21]..[87,1790+22])
+            pci_name = "x" (shortcut_ext_attr.ml[85,1733+21]..[85,1733+22])
             pci_expr =
-              class_type (shortcut_ext_attr.ml[87,1790+25]..[87,1790+26])
-                Pcty_constr "x" (shortcut_ext_attr.ml[87,1790+25]..[87,1790+26])
+              class_type (shortcut_ext_attr.ml[85,1733+25]..[85,1733+26])
+                Pcty_constr "x" (shortcut_ext_attr.ml[85,1733+25]..[85,1733+26])
                 []
         ]
     ]
-  structure_item (shortcut_ext_attr.ml[88,1817+0]..[88,1817+30])
+  structure_item (shortcut_ext_attr.ml[86,1760+0]..[86,1760+30])
     Pstr_extension "foo"
     [
-      structure_item (shortcut_ext_attr.ml[88,1817+0]..[88,1817+30]) ghost
+      structure_item (shortcut_ext_attr.ml[86,1760+0]..[86,1760+30]) ghost
         Pstr_primitive
-        value_description "x" (shortcut_ext_attr.ml[88,1817+19]..[88,1817+20]) (shortcut_ext_attr.ml[88,1817+0]..[88,1817+30])
+        value_description "x" (shortcut_ext_attr.ml[86,1760+19]..[86,1760+20]) (shortcut_ext_attr.ml[86,1760+0]..[86,1760+30])
           attribute "foo"
             []
-          core_type (shortcut_ext_attr.ml[88,1817+23]..[88,1817+24])
+          core_type (shortcut_ext_attr.ml[86,1760+23]..[86,1760+24])
             Ptyp_any
           [
             ""
           ]
     ]
-  structure_item (shortcut_ext_attr.ml[89,1848+0]..[89,1848+21])
+  structure_item (shortcut_ext_attr.ml[87,1791+0]..[87,1791+21])
     Pstr_extension "foo"
     [
-      structure_item (shortcut_ext_attr.ml[89,1848+0]..[89,1848+21]) ghost
+      structure_item (shortcut_ext_attr.ml[87,1791+0]..[87,1791+21]) ghost
         Pstr_exception
         type_exception
           ptyext_constructor =
-            extension_constructor (shortcut_ext_attr.ml[89,1848+0]..[89,1848+21])
+            extension_constructor (shortcut_ext_attr.ml[87,1791+0]..[87,1791+21])
               attribute "foo"
                 []
               pext_name = "X"
@@ -771,113 +747,113 @@
                   []
                   None
     ]
-  structure_item (shortcut_ext_attr.ml[91,1871+0]..[91,1871+22])
+  structure_item (shortcut_ext_attr.ml[89,1814+0]..[89,1814+22])
     Pstr_extension "foo"
     [
-      structure_item (shortcut_ext_attr.ml[91,1871+0]..[91,1871+22]) ghost
+      structure_item (shortcut_ext_attr.ml[89,1814+0]..[89,1814+22]) ghost
         Pstr_module
-        "M" (shortcut_ext_attr.ml[91,1871+17]..[91,1871+18])
+        "M" (shortcut_ext_attr.ml[89,1814+17]..[89,1814+18])
           attribute "foo"
             []
-          module_expr (shortcut_ext_attr.ml[91,1871+21]..[91,1871+22])
-            Pmod_ident "M" (shortcut_ext_attr.ml[91,1871+21]..[91,1871+22])
+          module_expr (shortcut_ext_attr.ml[89,1814+21]..[89,1814+22])
+            Pmod_ident "M" (shortcut_ext_attr.ml[89,1814+21]..[89,1814+22])
     ]
-  structure_item (shortcut_ext_attr.ml[92,1894+0]..[93,1925+19])
+  structure_item (shortcut_ext_attr.ml[90,1837+0]..[91,1868+19])
     Pstr_extension "foo"
     [
-      structure_item (shortcut_ext_attr.ml[92,1894+0]..[93,1925+19]) ghost
+      structure_item (shortcut_ext_attr.ml[90,1837+0]..[91,1868+19]) ghost
         Pstr_recmodule
         [
-          "M" (shortcut_ext_attr.ml[92,1894+21]..[92,1894+22])
+          "M" (shortcut_ext_attr.ml[90,1837+21]..[90,1837+22])
             attribute "foo"
               []
-            module_expr (shortcut_ext_attr.ml[92,1894+23]..[92,1894+30])
+            module_expr (shortcut_ext_attr.ml[90,1837+23]..[90,1837+30])
               Pmod_constraint
-              module_expr (shortcut_ext_attr.ml[92,1894+29]..[92,1894+30])
-                Pmod_ident "M" (shortcut_ext_attr.ml[92,1894+29]..[92,1894+30])
-              module_type (shortcut_ext_attr.ml[92,1894+25]..[92,1894+26])
-                Pmty_ident "S" (shortcut_ext_attr.ml[92,1894+25]..[92,1894+26])
-          "M" (shortcut_ext_attr.ml[93,1925+10]..[93,1925+11])
+              module_expr (shortcut_ext_attr.ml[90,1837+29]..[90,1837+30])
+                Pmod_ident "M" (shortcut_ext_attr.ml[90,1837+29]..[90,1837+30])
+              module_type (shortcut_ext_attr.ml[90,1837+25]..[90,1837+26])
+                Pmty_ident "S" (shortcut_ext_attr.ml[90,1837+25]..[90,1837+26])
+          "M" (shortcut_ext_attr.ml[91,1868+10]..[91,1868+11])
             attribute "foo"
               []
-            module_expr (shortcut_ext_attr.ml[93,1925+12]..[93,1925+19])
+            module_expr (shortcut_ext_attr.ml[91,1868+12]..[91,1868+19])
               Pmod_constraint
-              module_expr (shortcut_ext_attr.ml[93,1925+18]..[93,1925+19])
-                Pmod_ident "M" (shortcut_ext_attr.ml[93,1925+18]..[93,1925+19])
-              module_type (shortcut_ext_attr.ml[93,1925+14]..[93,1925+15])
-                Pmty_ident "S" (shortcut_ext_attr.ml[93,1925+14]..[93,1925+15])
+              module_expr (shortcut_ext_attr.ml[91,1868+18]..[91,1868+19])
+                Pmod_ident "M" (shortcut_ext_attr.ml[91,1868+18]..[91,1868+19])
+              module_type (shortcut_ext_attr.ml[91,1868+14]..[91,1868+15])
+                Pmty_ident "S" (shortcut_ext_attr.ml[91,1868+14]..[91,1868+15])
         ]
     ]
-  structure_item (shortcut_ext_attr.ml[94,1945+0]..[94,1945+27])
+  structure_item (shortcut_ext_attr.ml[92,1888+0]..[92,1888+27])
     Pstr_extension "foo"
     [
-      structure_item (shortcut_ext_attr.ml[94,1945+0]..[94,1945+27]) ghost
-        Pstr_modtype "S" (shortcut_ext_attr.ml[94,1945+22]..[94,1945+23])
+      structure_item (shortcut_ext_attr.ml[92,1888+0]..[92,1888+27]) ghost
+        Pstr_modtype "S" (shortcut_ext_attr.ml[92,1888+22]..[92,1888+23])
           attribute "foo"
             []
-          module_type (shortcut_ext_attr.ml[94,1945+26]..[94,1945+27])
-            Pmty_ident "S" (shortcut_ext_attr.ml[94,1945+26]..[94,1945+27])
+          module_type (shortcut_ext_attr.ml[92,1888+26]..[92,1888+27])
+            Pmty_ident "S" (shortcut_ext_attr.ml[92,1888+26]..[92,1888+27])
     ]
-  structure_item (shortcut_ext_attr.ml[96,1974+0]..[96,1974+19])
+  structure_item (shortcut_ext_attr.ml[94,1917+0]..[94,1917+19])
     Pstr_extension "foo"
     [
-      structure_item (shortcut_ext_attr.ml[96,1974+0]..[96,1974+19]) ghost
+      structure_item (shortcut_ext_attr.ml[94,1917+0]..[94,1917+19]) ghost
         Pstr_include        Structure
           attribute "foo"
             []
-        module_expr (shortcut_ext_attr.ml[96,1974+18]..[96,1974+19])
-          Pmod_ident "M" (shortcut_ext_attr.ml[96,1974+18]..[96,1974+19])
+        module_expr (shortcut_ext_attr.ml[94,1917+18]..[94,1917+19])
+          Pmod_ident "M" (shortcut_ext_attr.ml[94,1917+18]..[94,1917+19])
     ]
-  structure_item (shortcut_ext_attr.ml[97,1994+0]..[97,1994+16])
+  structure_item (shortcut_ext_attr.ml[95,1937+0]..[95,1937+16])
     Pstr_extension "foo"
     [
-      structure_item (shortcut_ext_attr.ml[97,1994+0]..[97,1994+16]) ghost
+      structure_item (shortcut_ext_attr.ml[95,1937+0]..[95,1937+16]) ghost
         Pstr_open Fresh
-        module_expr (shortcut_ext_attr.ml[97,1994+15]..[97,1994+16])
-          Pmod_ident "M" (shortcut_ext_attr.ml[97,1994+15]..[97,1994+16])
+        module_expr (shortcut_ext_attr.ml[95,1937+15]..[95,1937+16])
+          Pmod_ident "M" (shortcut_ext_attr.ml[95,1937+15]..[95,1937+16])
           attribute "foo"
             []
     ]
-  structure_item (shortcut_ext_attr.ml[100,2034+0]..[123,2430+3])
-    Pstr_modtype "S" (shortcut_ext_attr.ml[100,2034+12]..[100,2034+13])
-      module_type (shortcut_ext_attr.ml[100,2034+16]..[123,2430+3])
+  structure_item (shortcut_ext_attr.ml[98,1977+0]..[121,2373+3])
+    Pstr_modtype "S" (shortcut_ext_attr.ml[98,1977+12]..[98,1977+13])
+      module_type (shortcut_ext_attr.ml[98,1977+16]..[121,2373+3])
         Pmty_signature
         [
-          signature_item (shortcut_ext_attr.ml[101,2054+2]..[101,2054+21])
+          signature_item (shortcut_ext_attr.ml[99,1997+2]..[99,1997+21])
             Psig_extension "foo"
             [
-              signature_item (shortcut_ext_attr.ml[101,2054+2]..[101,2054+21]) ghost
+              signature_item (shortcut_ext_attr.ml[99,1997+2]..[99,1997+21]) ghost
                 Psig_value
-                value_description "x" (shortcut_ext_attr.ml[101,2054+16]..[101,2054+17]) (shortcut_ext_attr.ml[101,2054+2]..[101,2054+21])
+                value_description "x" (shortcut_ext_attr.ml[99,1997+16]..[99,1997+17]) (shortcut_ext_attr.ml[99,1997+2]..[99,1997+21])
                   attribute "foo"
                     []
-                  core_type (shortcut_ext_attr.ml[101,2054+20]..[101,2054+21])
-                    Ptyp_constr "t" (shortcut_ext_attr.ml[101,2054+20]..[101,2054+21])
+                  core_type (shortcut_ext_attr.ml[99,1997+20]..[99,1997+21])
+                    Ptyp_constr "t" (shortcut_ext_attr.ml[99,1997+20]..[99,1997+21])
                     []
                   []
             ]
-          signature_item (shortcut_ext_attr.ml[102,2076+2]..[102,2076+31])
+          signature_item (shortcut_ext_attr.ml[100,2019+2]..[100,2019+31])
             Psig_extension "foo"
             [
-              signature_item (shortcut_ext_attr.ml[102,2076+2]..[102,2076+31]) ghost
+              signature_item (shortcut_ext_attr.ml[100,2019+2]..[100,2019+31]) ghost
                 Psig_value
-                value_description "x" (shortcut_ext_attr.ml[102,2076+21]..[102,2076+22]) (shortcut_ext_attr.ml[102,2076+2]..[102,2076+31])
+                value_description "x" (shortcut_ext_attr.ml[100,2019+21]..[100,2019+22]) (shortcut_ext_attr.ml[100,2019+2]..[100,2019+31])
                   attribute "foo"
                     []
-                  core_type (shortcut_ext_attr.ml[102,2076+25]..[102,2076+26])
-                    Ptyp_constr "t" (shortcut_ext_attr.ml[102,2076+25]..[102,2076+26])
+                  core_type (shortcut_ext_attr.ml[100,2019+25]..[100,2019+26])
+                    Ptyp_constr "t" (shortcut_ext_attr.ml[100,2019+25]..[100,2019+26])
                     []
                   [
                     ""
                   ]
             ]
-          signature_item (shortcut_ext_attr.ml[104,2109+2]..[105,2134+20])
+          signature_item (shortcut_ext_attr.ml[102,2052+2]..[103,2077+20])
             Psig_extension "foo"
             [
-              signature_item (shortcut_ext_attr.ml[104,2109+2]..[105,2134+20]) ghost
+              signature_item (shortcut_ext_attr.ml[102,2052+2]..[103,2077+20]) ghost
                 Psig_type Rec
                 [
-                  type_declaration "t" (shortcut_ext_attr.ml[104,2109+17]..[104,2109+18]) (shortcut_ext_attr.ml[104,2109+2]..[104,2109+24])
+                  type_declaration "t" (shortcut_ext_attr.ml[102,2052+17]..[102,2052+18]) (shortcut_ext_attr.ml[102,2052+2]..[102,2052+24])
                     attribute "foo"
                       []
                     ptype_params =
@@ -889,12 +865,12 @@
                     ptype_private = Public
                     ptype_manifest =
                       Some
-                        core_type (shortcut_ext_attr.ml[104,2109+21]..[104,2109+24])
-                          Ptyp_constr "int" (shortcut_ext_attr.ml[104,2109+21]..[104,2109+24])
+                        core_type (shortcut_ext_attr.ml[102,2052+21]..[102,2052+24])
+                          Ptyp_constr "int" (shortcut_ext_attr.ml[102,2052+21]..[102,2052+24])
                           []
                     ptype_jkind_annotation =
                       None
-                  type_declaration "t'" (shortcut_ext_attr.ml[105,2134+12]..[105,2134+14]) (shortcut_ext_attr.ml[105,2134+2]..[105,2134+20])
+                  type_declaration "t'" (shortcut_ext_attr.ml[103,2077+12]..[103,2077+14]) (shortcut_ext_attr.ml[103,2077+2]..[103,2077+20])
                     attribute "foo"
                       []
                     ptype_params =
@@ -906,27 +882,27 @@
                     ptype_private = Public
                     ptype_manifest =
                       Some
-                        core_type (shortcut_ext_attr.ml[105,2134+17]..[105,2134+20])
-                          Ptyp_constr "int" (shortcut_ext_attr.ml[105,2134+17]..[105,2134+20])
+                        core_type (shortcut_ext_attr.ml[103,2077+17]..[103,2077+20])
+                          Ptyp_constr "int" (shortcut_ext_attr.ml[103,2077+17]..[103,2077+20])
                           []
                     ptype_jkind_annotation =
                       None
                 ]
             ]
-          signature_item (shortcut_ext_attr.ml[106,2155+2]..[106,2155+23])
+          signature_item (shortcut_ext_attr.ml[104,2098+2]..[104,2098+23])
             Psig_extension "foo"
             [
-              signature_item (shortcut_ext_attr.ml[106,2155+2]..[106,2155+23]) ghost
+              signature_item (shortcut_ext_attr.ml[104,2098+2]..[104,2098+23]) ghost
                 Psig_typext
                 type_extension
                   attribute "foo"
                     []
-                  ptyext_path = "t" (shortcut_ext_attr.ml[106,2155+17]..[106,2155+18])
+                  ptyext_path = "t" (shortcut_ext_attr.ml[104,2098+17]..[104,2098+18])
                   ptyext_params =
                     []
                   ptyext_constructors =
                     [
-                      extension_constructor (shortcut_ext_attr.ml[106,2155+22]..[106,2155+23])
+                      extension_constructor (shortcut_ext_attr.ml[104,2098+22]..[104,2098+23])
                         pext_name = "T"
                         pext_kind =
                           Pext_decl
@@ -936,14 +912,14 @@
                     ]
                   ptyext_private = Public
             ]
-          signature_item (shortcut_ext_attr.ml[108,2180+2]..[108,2180+23])
+          signature_item (shortcut_ext_attr.ml[106,2123+2]..[106,2123+23])
             Psig_extension "foo"
             [
-              signature_item (shortcut_ext_attr.ml[108,2180+2]..[108,2180+23]) ghost
+              signature_item (shortcut_ext_attr.ml[106,2123+2]..[106,2123+23]) ghost
                 Psig_exception
                 type_exception
                   ptyext_constructor =
-                    extension_constructor (shortcut_ext_attr.ml[108,2180+2]..[108,2180+23])
+                    extension_constructor (shortcut_ext_attr.ml[106,2123+2]..[106,2123+23])
                       attribute "foo"
                         []
                       pext_name = "X"
@@ -953,108 +929,108 @@
                           []
                           None
             ]
-          signature_item (shortcut_ext_attr.ml[110,2205+2]..[110,2205+24])
+          signature_item (shortcut_ext_attr.ml[108,2148+2]..[108,2148+24])
             Psig_extension "foo"
             [
-              signature_item (shortcut_ext_attr.ml[110,2205+2]..[110,2205+24]) ghost
-                Psig_module "M" (shortcut_ext_attr.ml[110,2205+19]..[110,2205+20])
+              signature_item (shortcut_ext_attr.ml[108,2148+2]..[108,2148+24]) ghost
+                Psig_module "M" (shortcut_ext_attr.ml[108,2148+19]..[108,2148+20])
                   attribute "foo"
                     []
-                module_type (shortcut_ext_attr.ml[110,2205+23]..[110,2205+24])
-                  Pmty_ident "S" (shortcut_ext_attr.ml[110,2205+23]..[110,2205+24])
+                module_type (shortcut_ext_attr.ml[108,2148+23]..[108,2148+24])
+                  Pmty_ident "S" (shortcut_ext_attr.ml[108,2148+23]..[108,2148+24])
             ]
-          signature_item (shortcut_ext_attr.ml[111,2230+2]..[112,2259+17])
+          signature_item (shortcut_ext_attr.ml[109,2173+2]..[110,2202+17])
             Psig_extension "foo"
             [
-              signature_item (shortcut_ext_attr.ml[111,2230+2]..[112,2259+17]) ghost
+              signature_item (shortcut_ext_attr.ml[109,2173+2]..[110,2202+17]) ghost
                 Psig_recmodule
                 [
-                  "M" (shortcut_ext_attr.ml[111,2230+23]..[111,2230+24])
+                  "M" (shortcut_ext_attr.ml[109,2173+23]..[109,2173+24])
                     attribute "foo"
                       []
-                    module_type (shortcut_ext_attr.ml[111,2230+27]..[111,2230+28])
-                      Pmty_ident "S" (shortcut_ext_attr.ml[111,2230+27]..[111,2230+28])
-                  "M" (shortcut_ext_attr.ml[112,2259+12]..[112,2259+13])
+                    module_type (shortcut_ext_attr.ml[109,2173+27]..[109,2173+28])
+                      Pmty_ident "S" (shortcut_ext_attr.ml[109,2173+27]..[109,2173+28])
+                  "M" (shortcut_ext_attr.ml[110,2202+12]..[110,2202+13])
                     attribute "foo"
                       []
-                    module_type (shortcut_ext_attr.ml[112,2259+16]..[112,2259+17])
-                      Pmty_ident "S" (shortcut_ext_attr.ml[112,2259+16]..[112,2259+17])
+                    module_type (shortcut_ext_attr.ml[110,2202+16]..[110,2202+17])
+                      Pmty_ident "S" (shortcut_ext_attr.ml[110,2202+16]..[110,2202+17])
                 ]
             ]
-          signature_item (shortcut_ext_attr.ml[113,2277+2]..[113,2277+24])
+          signature_item (shortcut_ext_attr.ml[111,2220+2]..[111,2220+24])
             Psig_extension "foo"
             [
-              signature_item (shortcut_ext_attr.ml[113,2277+2]..[113,2277+24]) ghost
-                Psig_module "M" (shortcut_ext_attr.ml[113,2277+19]..[113,2277+20])
+              signature_item (shortcut_ext_attr.ml[111,2220+2]..[111,2220+24]) ghost
+                Psig_module "M" (shortcut_ext_attr.ml[111,2220+19]..[111,2220+20])
                   attribute "foo"
                     []
-                module_type (shortcut_ext_attr.ml[113,2277+23]..[113,2277+24])
-                  Pmty_alias "M" (shortcut_ext_attr.ml[113,2277+23]..[113,2277+24])
+                module_type (shortcut_ext_attr.ml[111,2220+23]..[111,2220+24])
+                  Pmty_alias "M" (shortcut_ext_attr.ml[111,2220+23]..[111,2220+24])
             ]
-          signature_item (shortcut_ext_attr.ml[115,2303+2]..[115,2303+29])
+          signature_item (shortcut_ext_attr.ml[113,2246+2]..[113,2246+29])
             Psig_extension "foo"
             [
-              signature_item (shortcut_ext_attr.ml[115,2303+2]..[115,2303+29]) ghost
-                Psig_modtype "S" (shortcut_ext_attr.ml[115,2303+24]..[115,2303+25])
+              signature_item (shortcut_ext_attr.ml[113,2246+2]..[113,2246+29]) ghost
+                Psig_modtype "S" (shortcut_ext_attr.ml[113,2246+24]..[113,2246+25])
                   attribute "foo"
                     []
-                  module_type (shortcut_ext_attr.ml[115,2303+28]..[115,2303+29])
-                    Pmty_ident "S" (shortcut_ext_attr.ml[115,2303+28]..[115,2303+29])
+                  module_type (shortcut_ext_attr.ml[113,2246+28]..[113,2246+29])
+                    Pmty_ident "S" (shortcut_ext_attr.ml[113,2246+28]..[113,2246+29])
             ]
-          signature_item (shortcut_ext_attr.ml[117,2334+2]..[117,2334+21])
+          signature_item (shortcut_ext_attr.ml[115,2277+2]..[115,2277+21])
             Psig_extension "foo"
             [
-              signature_item (shortcut_ext_attr.ml[117,2334+2]..[117,2334+21]) ghost
+              signature_item (shortcut_ext_attr.ml[115,2277+2]..[115,2277+21]) ghost
                 Psig_include
                 Structure
-                module_type (shortcut_ext_attr.ml[117,2334+20]..[117,2334+21])
-                  Pmty_ident "M" (shortcut_ext_attr.ml[117,2334+20]..[117,2334+21])
+                module_type (shortcut_ext_attr.ml[115,2277+20]..[115,2277+21])
+                  Pmty_ident "M" (shortcut_ext_attr.ml[115,2277+20]..[115,2277+21])
                   attribute "foo"
                     []
             ]
-          signature_item (shortcut_ext_attr.ml[118,2356+2]..[118,2356+18])
+          signature_item (shortcut_ext_attr.ml[116,2299+2]..[116,2299+18])
             Psig_extension "foo"
             [
-              signature_item (shortcut_ext_attr.ml[118,2356+2]..[118,2356+18]) ghost
-                Psig_open Fresh "M" (shortcut_ext_attr.ml[118,2356+17]..[118,2356+18])
+              signature_item (shortcut_ext_attr.ml[116,2299+2]..[116,2299+18]) ghost
+                Psig_open Fresh "M" (shortcut_ext_attr.ml[116,2299+17]..[116,2299+18])
                   attribute "foo"
                     []
             ]
-          signature_item (shortcut_ext_attr.ml[120,2376+2]..[120,2376+23])
+          signature_item (shortcut_ext_attr.ml[118,2319+2]..[118,2319+23])
             Psig_extension "foo"
             [
-              signature_item (shortcut_ext_attr.ml[120,2376+2]..[120,2376+23]) ghost
+              signature_item (shortcut_ext_attr.ml[118,2319+2]..[118,2319+23]) ghost
                 Psig_class
                 [
-                  class_description (shortcut_ext_attr.ml[120,2376+2]..[120,2376+23])
+                  class_description (shortcut_ext_attr.ml[118,2319+2]..[118,2319+23])
                     attribute "foo"
                       []
                     pci_virt = Concrete
                     pci_params =
                       []
-                    pci_name = "x" (shortcut_ext_attr.ml[120,2376+18]..[120,2376+19])
+                    pci_name = "x" (shortcut_ext_attr.ml[118,2319+18]..[118,2319+19])
                     pci_expr =
-                      class_type (shortcut_ext_attr.ml[120,2376+22]..[120,2376+23])
-                        Pcty_constr "t" (shortcut_ext_attr.ml[120,2376+22]..[120,2376+23])
+                      class_type (shortcut_ext_attr.ml[118,2319+22]..[118,2319+23])
+                        Pcty_constr "t" (shortcut_ext_attr.ml[118,2319+22]..[118,2319+23])
                         []
                 ]
             ]
-          signature_item (shortcut_ext_attr.ml[121,2400+2]..[121,2400+28])
+          signature_item (shortcut_ext_attr.ml[119,2343+2]..[119,2343+28])
             Psig_extension "foo"
             [
-              signature_item (shortcut_ext_attr.ml[121,2400+2]..[121,2400+28]) ghost
+              signature_item (shortcut_ext_attr.ml[119,2343+2]..[119,2343+28]) ghost
                 Psig_class_type
                 [
-                  class_type_declaration (shortcut_ext_attr.ml[121,2400+2]..[121,2400+28])
+                  class_type_declaration (shortcut_ext_attr.ml[119,2343+2]..[119,2343+28])
                     attribute "foo"
                       []
                     pci_virt = Concrete
                     pci_params =
                       []
-                    pci_name = "x" (shortcut_ext_attr.ml[121,2400+23]..[121,2400+24])
+                    pci_name = "x" (shortcut_ext_attr.ml[119,2343+23]..[119,2343+24])
                     pci_expr =
-                      class_type (shortcut_ext_attr.ml[121,2400+27]..[121,2400+28])
-                        Pcty_constr "x" (shortcut_ext_attr.ml[121,2400+27]..[121,2400+28])
+                      class_type (shortcut_ext_attr.ml[119,2343+27]..[119,2343+28])
+                        Pcty_constr "x" (shortcut_ext_attr.ml[119,2343+27]..[119,2343+28])
                         []
                 ]
             ]

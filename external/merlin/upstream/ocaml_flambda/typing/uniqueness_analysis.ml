@@ -1786,7 +1786,7 @@ end = struct
      @ unique], this is rejected:
      {[
        match x with
-       | { foo = deref_ y; _ } ->
+       | { foo = !^y; _ } ->
          let addr_imm_ s = y in
          consume s;
          match x with { foo = _s; _ } -> ()
@@ -1797,7 +1797,7 @@ end = struct
      Currently, the value at a position and the memory storing it are in
      different subtrees, so an address owns both paths:
      {[
-       let { deref_ foo; _ } = x in
+       let { foo = !^foo; _ } = x in
        (* [foo] owns [x.foo] and [x.<memory>.foo] *)
        !foo
        (* the loaded value owns both *)
@@ -2119,7 +2119,7 @@ let field_memory_projection (l : label_description) : Projection.t option =
    {[
      val x : { foo : string; bar : string } @ unique
      let y : string addr_imm @ unique =
-       match x with { foo = deref_ y; _ } -> y
+       match x with { foo = !^y; _ } -> y
    ]}
    Then [y] owns both the memory the [string] is stored in, as well as one word
    of memory, initially owned by [x], that stores the address of the string.
@@ -2128,8 +2128,8 @@ let field_memory_projection (l : label_description) : Projection.t option =
    {[
      let _ =
        match x with
-       | { foo = deref_ y as z; _ } -> ...
-                                       ^^^
+       | { foo = !^y as z; _ } -> ...
+                                  ^^^
    ]}
    In this position, consuming the string z (i.e. [x.foo]) or the address y
    (which also owns [x.<memory>.foo]) should consume x, too.
@@ -2142,8 +2142,8 @@ let field_memory_projection (l : label_description) : Projection.t option =
    Hence, consuming [y] doesn't conflict with reading other fields, or with a
    functional update that replaces [foo]:
    {[
-     match x with { foo = deref_ y; _ } -> consume y; ignore x.bar
-     match x with { foo = deref_ y; _ } -> consume y; { x with foo = "" }
+     match x with { foo = !^y; _ } -> consume y; ignore x.bar
+     match x with { foo = !^y; _ } -> consume y; { x with foo = "" }
    ]}
    Both would be rejected if [y] owned all of [x.<memory>]. Consuming [y] still
    conflicts with reading [foo] again or overwriting [x].
@@ -2167,13 +2167,13 @@ let rec pattern_match_tuple pat values =
        purpose of the uniqueness analysis and treat all subpatterns as accessing
        the values directly.
 
-       A [deref_] pattern, however, might actually refer to the tuple's
+       A [!^] pattern, however, might actually refer to the tuple's
        allocation: the address owns both the value and the part of the
        allocation storing it. Fortunately, that part of the allocation can only
-       be accessed through [deref_] patterns, and only to read the value, since
+       be accessed through [!^] patterns, and only to read the value, since
        tuple elements are immutable. Hence, we identify the address with the
        value itself ([~base_paths:paths]), and don't need any additional special
-       casing for [deref_] patterns. *)
+       casing for [!^] patterns. *)
     Unique_barrier.enable pat.pat_unique_barrier;
     List.map2
       (fun (_, pat, _) value ->
@@ -2297,7 +2297,7 @@ and pattern_match_barrier pat paths : UF.t =
     (* unboxed records are not allocations *)
     no_memory_access ()
 
-(* [base_paths] are the paths a [deref_] pattern at this position would
+(* [base_paths] are the paths a [!^] pattern at this position would
    consume: the value stored there and the part of the memory storing it (see
    [deref_base_paths]). *)
 and pattern_match_single ?base_paths pat paths : Ienv.Extension.t * UF.t =

@@ -36,28 +36,28 @@ Print the two innermost enclosings.
 
   $ cat > "$file" << EOF
   > type t = { x : int }
-  > let f t = match t with { x = deref_ a } -> a
-  > let g t = match t with { x = 0 as deref_ a } -> Some a | _ -> None
+  > let f t = match t with { x = !^a } -> a
+  > let g t = match t with { x = 0 as !^a } -> Some a | _ -> None
   > EOF
 
 The variable of a dereference pattern is an address.
 
-  $ hover 2 36
-  let f t = match t with { x = deref_ a } -> a
+  $ hover 2 31
+  let f t = match t with { x = !^a } -> a
+                                 ^
+  "a" : "int addr_imm"
+  "!^a" : "int"
+
+  $ hover 3 36
+  let g t = match t with { x = 0 as !^a } -> Some a | _ -> None
                                       ^
   "a" : "int addr_imm"
-  "deref_ a" : "int"
-
-  $ hover 3 41
-  let g t = match t with { x = 0 as deref_ a } -> Some a | _ -> None
-                                           ^
-  "a" : "int addr_imm"
-  "0 as deref_ a" : "int"
+  "0 as !^a" : "int"
 
 The dereference pattern itself has the type of the value it matches.
 
-  $ hover 2 31
-  let f t = match t with { x = deref_ a } -> a
-                                 ^
-  "deref_ a" : "int"
-  "{ x = deref_ a }" : "t"
+  $ hover 2 29
+  let f t = match t with { x = !^a } -> a
+                               ^
+  "!^a" : "int"
+  "{ x = !^a }" : "t"

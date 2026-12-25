@@ -152,7 +152,6 @@ let print_symbol = function
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_DOLLAR) -> "$"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_DOCSTRING) -> "DOCSTRING"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_DO) -> "do"
-  | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_DEREF) -> "deref_"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_CONSTRAINT) -> "constraint"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_COMMENT) -> "COMMENT"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_COMMA) -> ","
@@ -168,6 +167,7 @@ let print_symbol = function
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_BARRBRACKET) -> "|]"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_BARBAR) -> "||"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_BAR) -> "|"
+  | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_BANGCARET) -> "!^"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_BANG) -> "!"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_BACKQUOTE) -> "`"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_ATAT) -> "@@"
@@ -177,9 +177,9 @@ let print_symbol = function
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_ANDOP) -> "ANDOP"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_AND) -> "and"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_AMPERSAND) -> "&"
+  | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_AMPERCARET) -> "&^"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_AMPERAMPER) -> "&&"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_ADDR_IMM) -> "addr_imm_"
-  | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_ADDR) -> "addr_"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_with_type_binder) -> "with_type_binder"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_with_constraint) -> "with_constraint"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_virtual_with_private_flag) -> "virtual_with_private_flag"
@@ -349,7 +349,7 @@ let print_symbol = function
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_mk_longident_mod_ext_longident_type_trailing_no_hash_) -> "mk_longident_mod_ext_longident_type_trailing_no_hash_"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_mk_longident_mod_ext_longident_type_trailing_hash_) -> "mk_longident_mod_ext_longident_type_trailing_hash_"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_mk_longident_mod_ext_longident_ident_) -> "mk_longident_mod_ext_longident_ident_"
-  | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_mk_longident_mod_ext_longident___anonymous_52_) -> "mk_longident_mod_ext_longident___anonymous_52_"
+  | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_mk_longident_mod_ext_longident___anonymous_53_) -> "mk_longident_mod_ext_longident___anonymous_53_"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_mk_longident_mod_ext_longident_UIDENT_) -> "mk_longident_mod_ext_longident_UIDENT_"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_mk_longident_mod_ext_longident_LIDENT_) -> "mk_longident_mod_ext_longident_LIDENT_"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_method_) -> "method_"
@@ -605,7 +605,6 @@ let print_value (type a) : a MenhirInterpreter.symbol -> a -> string = function
   | MenhirInterpreter.T MenhirInterpreter.T_DOLLAR -> (fun _ -> "$")
   | MenhirInterpreter.T MenhirInterpreter.T_DOCSTRING -> (fun _ -> "DOCSTRING")
   | MenhirInterpreter.T MenhirInterpreter.T_DO -> (fun _ -> "do")
-  | MenhirInterpreter.T MenhirInterpreter.T_DEREF -> (fun _ -> "deref_")
   | MenhirInterpreter.T MenhirInterpreter.T_CONSTRAINT -> (fun _ -> "constraint")
   | MenhirInterpreter.T MenhirInterpreter.T_COMMENT -> (fun _ -> "COMMENT")
   | MenhirInterpreter.T MenhirInterpreter.T_COMMA -> (fun _ -> ",")
@@ -621,6 +620,7 @@ let print_value (type a) : a MenhirInterpreter.symbol -> a -> string = function
   | MenhirInterpreter.T MenhirInterpreter.T_BARRBRACKET -> (fun _ -> "|]")
   | MenhirInterpreter.T MenhirInterpreter.T_BARBAR -> (fun _ -> "||")
   | MenhirInterpreter.T MenhirInterpreter.T_BAR -> (fun _ -> "|")
+  | MenhirInterpreter.T MenhirInterpreter.T_BANGCARET -> (fun _ -> "!^")
   | MenhirInterpreter.T MenhirInterpreter.T_BANG -> (fun _ -> "!")
   | MenhirInterpreter.T MenhirInterpreter.T_BACKQUOTE -> (fun _ -> "`")
   | MenhirInterpreter.T MenhirInterpreter.T_ATAT -> (fun _ -> "@@")
@@ -630,9 +630,9 @@ let print_value (type a) : a MenhirInterpreter.symbol -> a -> string = function
   | MenhirInterpreter.T MenhirInterpreter.T_ANDOP -> (fun _ -> "ANDOP")
   | MenhirInterpreter.T MenhirInterpreter.T_AND -> (fun _ -> "and")
   | MenhirInterpreter.T MenhirInterpreter.T_AMPERSAND -> (fun _ -> "&")
+  | MenhirInterpreter.T MenhirInterpreter.T_AMPERCARET -> (fun _ -> "&^")
   | MenhirInterpreter.T MenhirInterpreter.T_AMPERAMPER -> (fun _ -> "&&")
   | MenhirInterpreter.T MenhirInterpreter.T_ADDR_IMM -> (fun _ -> "addr_imm_")
-  | MenhirInterpreter.T MenhirInterpreter.T_ADDR -> (fun _ -> "addr_")
   | MenhirInterpreter.N MenhirInterpreter.N_with_type_binder -> (fun _ -> "with_type_binder")
   | MenhirInterpreter.N MenhirInterpreter.N_with_constraint -> (fun _ -> "with_constraint")
   | MenhirInterpreter.N MenhirInterpreter.N_virtual_with_private_flag -> (fun _ -> "virtual_with_private_flag")
@@ -802,7 +802,7 @@ let print_value (type a) : a MenhirInterpreter.symbol -> a -> string = function
   | MenhirInterpreter.N MenhirInterpreter.N_mk_longident_mod_ext_longident_type_trailing_no_hash_ -> (fun _ -> "mk_longident_mod_ext_longident_type_trailing_no_hash_")
   | MenhirInterpreter.N MenhirInterpreter.N_mk_longident_mod_ext_longident_type_trailing_hash_ -> (fun _ -> "mk_longident_mod_ext_longident_type_trailing_hash_")
   | MenhirInterpreter.N MenhirInterpreter.N_mk_longident_mod_ext_longident_ident_ -> (fun _ -> "mk_longident_mod_ext_longident_ident_")
-  | MenhirInterpreter.N MenhirInterpreter.N_mk_longident_mod_ext_longident___anonymous_52_ -> (fun _ -> "mk_longident_mod_ext_longident___anonymous_52_")
+  | MenhirInterpreter.N MenhirInterpreter.N_mk_longident_mod_ext_longident___anonymous_53_ -> (fun _ -> "mk_longident_mod_ext_longident___anonymous_53_")
   | MenhirInterpreter.N MenhirInterpreter.N_mk_longident_mod_ext_longident_UIDENT_ -> (fun _ -> "mk_longident_mod_ext_longident_UIDENT_")
   | MenhirInterpreter.N MenhirInterpreter.N_mk_longident_mod_ext_longident_LIDENT_ -> (fun _ -> "mk_longident_mod_ext_longident_LIDENT_")
   | MenhirInterpreter.N MenhirInterpreter.N_method_ -> (fun _ -> "method_")
@@ -1057,7 +1057,6 @@ let print_token = function
   | DOLLAR -> print_value (MenhirInterpreter.T MenhirInterpreter.T_DOLLAR) ()
   | DOCSTRING v -> print_value (MenhirInterpreter.T MenhirInterpreter.T_DOCSTRING) v
   | DO -> print_value (MenhirInterpreter.T MenhirInterpreter.T_DO) ()
-  | DEREF -> print_value (MenhirInterpreter.T MenhirInterpreter.T_DEREF) ()
   | CONSTRAINT -> print_value (MenhirInterpreter.T MenhirInterpreter.T_CONSTRAINT) ()
   | COMMENT v -> print_value (MenhirInterpreter.T MenhirInterpreter.T_COMMENT) v
   | COMMA -> print_value (MenhirInterpreter.T MenhirInterpreter.T_COMMA) ()
@@ -1073,6 +1072,7 @@ let print_token = function
   | BARRBRACKET -> print_value (MenhirInterpreter.T MenhirInterpreter.T_BARRBRACKET) ()
   | BARBAR -> print_value (MenhirInterpreter.T MenhirInterpreter.T_BARBAR) ()
   | BAR -> print_value (MenhirInterpreter.T MenhirInterpreter.T_BAR) ()
+  | BANGCARET -> print_value (MenhirInterpreter.T MenhirInterpreter.T_BANGCARET) ()
   | BANG -> print_value (MenhirInterpreter.T MenhirInterpreter.T_BANG) ()
   | BACKQUOTE -> print_value (MenhirInterpreter.T MenhirInterpreter.T_BACKQUOTE) ()
   | ATAT -> print_value (MenhirInterpreter.T MenhirInterpreter.T_ATAT) ()
@@ -1082,9 +1082,9 @@ let print_token = function
   | ANDOP v -> print_value (MenhirInterpreter.T MenhirInterpreter.T_ANDOP) v
   | AND -> print_value (MenhirInterpreter.T MenhirInterpreter.T_AND) ()
   | AMPERSAND -> print_value (MenhirInterpreter.T MenhirInterpreter.T_AMPERSAND) ()
+  | AMPERCARET -> print_value (MenhirInterpreter.T MenhirInterpreter.T_AMPERCARET) ()
   | AMPERAMPER -> print_value (MenhirInterpreter.T MenhirInterpreter.T_AMPERAMPER) ()
   | ADDR_IMM -> print_value (MenhirInterpreter.T MenhirInterpreter.T_ADDR_IMM) ()
-  | ADDR -> print_value (MenhirInterpreter.T MenhirInterpreter.T_ADDR) ()
 
 let token_of_terminal (type a) (t : a MenhirInterpreter.terminal) (v : a) : token =
   match t with
@@ -1222,7 +1222,6 @@ let token_of_terminal (type a) (t : a MenhirInterpreter.terminal) (v : a) : toke
   | MenhirInterpreter.T_DOLLAR -> DOLLAR
   | MenhirInterpreter.T_DOCSTRING -> DOCSTRING v
   | MenhirInterpreter.T_DO -> DO
-  | MenhirInterpreter.T_DEREF -> DEREF
   | MenhirInterpreter.T_CONSTRAINT -> CONSTRAINT
   | MenhirInterpreter.T_COMMENT -> COMMENT v
   | MenhirInterpreter.T_COMMA -> COMMA
@@ -1238,6 +1237,7 @@ let token_of_terminal (type a) (t : a MenhirInterpreter.terminal) (v : a) : toke
   | MenhirInterpreter.T_BARRBRACKET -> BARRBRACKET
   | MenhirInterpreter.T_BARBAR -> BARBAR
   | MenhirInterpreter.T_BAR -> BAR
+  | MenhirInterpreter.T_BANGCARET -> BANGCARET
   | MenhirInterpreter.T_BANG -> BANG
   | MenhirInterpreter.T_BACKQUOTE -> BACKQUOTE
   | MenhirInterpreter.T_ATAT -> ATAT
@@ -1247,6 +1247,6 @@ let token_of_terminal (type a) (t : a MenhirInterpreter.terminal) (v : a) : toke
   | MenhirInterpreter.T_ANDOP -> ANDOP v
   | MenhirInterpreter.T_AND -> AND
   | MenhirInterpreter.T_AMPERSAND -> AMPERSAND
+  | MenhirInterpreter.T_AMPERCARET -> AMPERCARET
   | MenhirInterpreter.T_AMPERAMPER -> AMPERAMPER
   | MenhirInterpreter.T_ADDR_IMM -> ADDR_IMM
-  | MenhirInterpreter.T_ADDR -> ADDR

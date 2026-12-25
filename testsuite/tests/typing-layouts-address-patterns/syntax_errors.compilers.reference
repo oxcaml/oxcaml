@@ -1,0 +1,57 @@
+Line 7, characters 24-25:
+7 | let f = function &^Some x -> () | _ -> ();;
+                            ^
+Error: Syntax error
+Line 4, characters 11-12:
+4 | let f (&^&^x) = x;;
+               ^
+Error: Syntax error: ) expected
+Line 4, characters 6-7:
+4 | let f (&^&^x) = x;;
+          ^
+  This ( might be unmatched
+Line 1, characters 17-20:
+1 | let f = function &^-1 -> true | _ -> false;;
+                     ^^^
+Error: Syntax error
+Line 1, characters 11-12:
+1 | let f (&^!^a) = a;;
+               ^
+Error: Syntax error: ) expected
+Line 1, characters 6-7:
+1 | let f (&^!^a) = a;;
+          ^
+  This ( might be unmatched
+Line 3, characters 16-19:
+3 | let f { contents=!^a } = a;;
+                    ^^^
+Error: Syntax error: } expected
+Line 3, characters 6-7:
+3 | let f { contents=!^a } = a;;
+          ^
+  This { might be unmatched
+Line 1, characters 10-11:
+1 | let f (!^!a, _) = a;;
+              ^
+Error: Syntax error: ) expected
+Line 1, characters 6-7:
+1 | let f (!^!a, _) = a;;
+          ^
+  This ( might be unmatched
+Line 1, characters 13-16:
+1 | let f ((_ as !^!a), _) = a;;
+                 ^^^
+Error: Syntax error: identifier expected.
+Line 3, characters 19-21:
+3 | let f = function &^[@foo] x -> x;;
+                       ^^
+Error: Syntax error
+Line 1, characters 9-11:
+1 | let f (!^[@foo] a, _) = a;;
+             ^^
+Error: Syntax error: ) expected
+Line 1, characters 6-7:
+1 | let f (!^[@foo] a, _) = a;;
+          ^
+  This ( might be unmatched
+

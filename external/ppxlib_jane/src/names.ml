@@ -119,7 +119,7 @@ module Language_feature_name = struct
     | Ppat_type _ -> "type '#' pattern"
     | Ppat_addr _ -> "address pattern"
     | Ppat_deref _ -> "dereference pattern"
-    | Ppat_alias_deref _ -> "alias 'as deref_' pattern"
+    | Ppat_alias_deref _ -> "alias 'as !^' pattern"
     | Ppat_lazy _ -> "lazy pattern"
     | Ppat_unpack _ -> "first-class module pattern"
     | Ppat_exception _ -> "exception pattern"

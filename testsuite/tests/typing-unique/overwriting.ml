@@ -1290,17 +1290,17 @@ type deref_mut = { mutable dm : string }
 let consume_addr : ('a : any). 'a addr @ unique -> unit = fun _ -> ()
 let overwrite_after_consume_addr (r : deref_mut @ unique) =
   match r with
-  | { dm = deref_ a } -> consume_addr a; overwrite_ r with { dm = "x" }
+  | { dm = !^a } -> consume_addr a; overwrite_ r with { dm = "x" }
 [%%expect{|
 type deref_mut = { mutable dm : string; }
 val consume_addr : ('a : any). 'a addr @ unique -> unit = <fun>
-Line 5, characters 52-53:
-5 |   | { dm = deref_ a } -> consume_addr a; overwrite_ r with { dm = "x" }
-                                                        ^
+Line 5, characters 47-48:
+5 |   | { dm = !^a } -> consume_addr a; overwrite_ r with { dm = "x" }
+                                                   ^
 Error: This value is used here, but it has already been used as unique at:
-Line 5, characters 38-39:
-5 |   | { dm = deref_ a } -> consume_addr a; overwrite_ r with { dm = "x" }
-                                          ^
+Line 5, characters 33-34:
+5 |   | { dm = !^a } -> consume_addr a; overwrite_ r with { dm = "x" }
+                                     ^
 
 |}]
 
@@ -1315,11 +1315,11 @@ val use_addr_imm : ('a : any). 'a addr_imm -> unit = <fun>
 
 (* Taking an address doesn't use the block *)
 let overwrite_unused_addr (r : ow @ unique) =
-  match r with { f = deref_ _a; _ } -> overwrite_ r with { f = "x" }
+  match r with { f = !^_a; _ } -> overwrite_ r with { f = "x" }
 [%%expect{|
-Line 2, characters 39-68:
-2 |   match r with { f = deref_ _a; _ } -> overwrite_ r with { f = "x" }
-                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 2, characters 34-63:
+2 |   match r with { f = !^_a; _ } -> overwrite_ r with { f = "x" }
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Alert Translcore: Overwrite not implemented.
 >> Fatal error: Location.todo_overwrite_not_implemented
 Uncaught exception: Misc.Fatal_error
@@ -1329,7 +1329,7 @@ Uncaught exception: Misc.Fatal_error
 (* After an overwrite, the address would see the new contents *)
 let use_addr_after_overwrite (r : ow @ unique) =
   match r with
-  | { f = deref_ a; _ } ->
+  | { f = !^a; _ } ->
     let r = overwrite_ r with { f = "x" } in
     use_addr_imm a;
     r
@@ -1347,15 +1347,15 @@ Line 4, characters 23-24:
 (* The address may still be in use when the block is overwritten *)
 let overwrite_after_use_addr (r : ow @ unique) =
   match r with
-  | { f = deref_ a; _ } -> use_addr_imm a; overwrite_ r with { f = "x" }
+  | { f = !^a; _ } -> use_addr_imm a; overwrite_ r with { f = "x" }
 [%%expect{|
-Line 3, characters 54-55:
-3 |   | { f = deref_ a; _ } -> use_addr_imm a; overwrite_ r with { f = "x" }
-                                                          ^
+Line 3, characters 49-50:
+3 |   | { f = !^a; _ } -> use_addr_imm a; overwrite_ r with { f = "x" }
+                                                     ^
 Error: This value is used here as unique, but it has already been used at:
-Line 3, characters 40-41:
-3 |   | { f = deref_ a; _ } -> use_addr_imm a; overwrite_ r with { f = "x" }
-                                            ^
+Line 3, characters 35-36:
+3 |   | { f = !^a; _ } -> use_addr_imm a; overwrite_ r with { f = "x" }
+                                       ^
 
 |}]
 
@@ -1363,29 +1363,29 @@ Line 3, characters 40-41:
    the address *)
 let overwrite_other_field_after_consume_addr (r : ow @ unique) =
   match r with
-  | { f = deref_ a; _ } -> consume_addr_imm a; overwrite_ r with { g = "x" }
+  | { f = !^a; _ } -> consume_addr_imm a; overwrite_ r with { g = "x" }
 [%%expect{|
-Line 3, characters 58-59:
-3 |   | { f = deref_ a; _ } -> consume_addr_imm a; overwrite_ r with { g = "x" }
-                                                              ^
+Line 3, characters 53-54:
+3 |   | { f = !^a; _ } -> consume_addr_imm a; overwrite_ r with { g = "x" }
+                                                         ^
 Error: This value is used here, but it has already been used as unique at:
-Line 3, characters 44-45:
-3 |   | { f = deref_ a; _ } -> consume_addr_imm a; overwrite_ r with { g = "x" }
-                                                ^
+Line 3, characters 39-40:
+3 |   | { f = !^a; _ } -> consume_addr_imm a; overwrite_ r with { g = "x" }
+                                           ^
 
 |}]
 
 let overwrite_tuple_after_consume_addr (t : (string * string) @ unique) =
   match t with
-  | (deref_ a, _) -> consume_addr_imm a; overwrite_ t with (_, "y")
+  | (!^a, _) -> consume_addr_imm a; overwrite_ t with (_, "y")
 [%%expect{|
-Line 3, characters 52-53:
-3 |   | (deref_ a, _) -> consume_addr_imm a; overwrite_ t with (_, "y")
-                                                        ^
+Line 3, characters 47-48:
+3 |   | (!^a, _) -> consume_addr_imm a; overwrite_ t with (_, "y")
+                                                   ^
 Error: This value is used here, but it has already been used as unique at:
-Line 3, characters 38-39:
-3 |   | (deref_ a, _) -> consume_addr_imm a; overwrite_ t with (_, "y")
-                                          ^
+Line 3, characters 33-34:
+3 |   | (!^a, _) -> consume_addr_imm a; overwrite_ t with (_, "y")
+                                     ^
 
 |}]
 
@@ -1395,7 +1395,7 @@ type inner_boxed = { i : string }
 type outer_boxed = { ob : inner_boxed; og : string }
 let overwrite_outer_boxed (r : outer_boxed @ unique) =
   match r with
-  | { ob = { i = deref_ a }; _ } ->
+  | { ob = { i = !^a }; _ } ->
     let r = overwrite_ r with { ob = { i = "x" } } in
     consume_addr_imm a;
     r
@@ -1416,7 +1416,7 @@ type inner_unboxed = #{ iu : string; iu' : string }
 type outer_unboxed = { ou : inner_unboxed; og' : string }
 let overwrite_outer_unboxed (r : outer_unboxed @ unique) =
   match r with
-  | { ou = #{ iu = deref_ a; _ }; _ } ->
+  | { ou = #{ iu = !^a; _ }; _ } ->
     let r = overwrite_ r with { ou = #{ iu = "x"; iu' = "y" } } in
     consume_addr_imm a;
     r
@@ -1437,7 +1437,7 @@ Line 6, characters 23-24:
    [deref_base_paths] in [Uniqueness_analysis]), so this is rejected... *)
 let overwrite_with_loaded_value (r : ow @ unique) =
   match r with
-  | { f = deref_ a; _ } ->
+  | { f = !^a; _ } ->
     let addr_imm_ s = a in
     overwrite_ r with { f = s }
 [%%expect{|
@@ -1471,7 +1471,7 @@ type ow_imm = { owi : ow_inner }
 type ow_mut = { mutable owm : ow_inner }
 let overwrite_through_addr_imm (r : ow_imm @ unique) =
   match r with
-  | { owi = deref_ a } ->
+  | { owi = !^a } ->
     (match a with addr_imm_ v -> overwrite_ v with { oi1 = "x" })
 [%%expect{|
 type ow_inner = { oi1 : string; }
@@ -1489,13 +1489,13 @@ Uncaught exception: Misc.Fatal_error
 (* ...but the value at a mutable position is aliased *)
 let overwrite_through_addr (r : ow_mut @ unique) =
   match r with
-  | { owm = deref_ a } ->
-    (match a with addr_ v -> overwrite_ v with { oi1 = "x" })
+  | { owm = !^a } ->
+    (match a with &^v -> overwrite_ v with { oi1 = "x" })
 [%%expect{|
-Line 4, characters 40-41:
-4 |     (match a with addr_ v -> overwrite_ v with { oi1 = "x" })
-                                            ^
+Line 4, characters 36-37:
+4 |     (match a with &^v -> overwrite_ v with { oi1 = "x" })
+                                        ^
 Error: This value is "aliased"
-         because it is the value (with some modality) at the address at line 4, characters 18-25.
+         because it is the value (with some modality) at the address at line 4, characters 18-21.
        However, the highlighted expression is expected to be "unique".
 |}]

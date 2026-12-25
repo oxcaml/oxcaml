@@ -1102,15 +1102,16 @@ let merloc startpos ?endpos x =
    string that will not trigger a syntax error; see how [not_expecting]
    is used in the definition of [type_variance]. */
 
-%token ADDR [@symbol "addr_"]
 %token ADDR_IMM [@symbol "addr_imm_"]
 %token AMPERAMPER [@symbol "&&"]
+%token AMPERCARET [@symbol "&^"]
 %token AMPERSAND [@symbol "&"]
 %token AND [@symbol "and"]
 %token AS [@symbol "as"]
 %token ASSERT [@symbol "assert"]
 %token BACKQUOTE [@symbol "`"]
 %token BANG [@symbol "!"]
+%token BANGCARET [@symbol "!^"]
 %token BAR [@symbol "|"]
 %token BARBAR [@symbol "||"]
 %token BARRBRACKET [@symbol "|]"]
@@ -1133,7 +1134,6 @@ let merloc startpos ?endpos x =
 %token DOTDOT [@symbol ".."]
 %token DOTHASH [@symbol ".#"]
 %token DOWNTO [@symbol "downto"]
-%token DEREF [@symbol "deref_"]
 %token EFFECT [@symbol "effect"]
 %token ELSE [@symbol "else"]
 %token END [@symbol "end"]
@@ -1318,7 +1318,7 @@ The precedences must be listed from low to high.
 %nonassoc below_AMPERSAND
 %right    AMPERSAND AMPERAMPER          /* expr (e && e && e) */
 %nonassoc below_EQUAL
-%left     INFIXOP0 EQUAL LESS GREATER   /* expr (e OP e OP e) */
+%left     INFIXOP0 AMPERCARET EQUAL LESS GREATER /* expr (e OP e OP e) */
 %right    ATAT AT INFIXOP1              /* expr (e OP e OP e) */
 %nonassoc below_LBRACKETAT
 %nonassoc LBRACKETAT
@@ -1338,7 +1338,7 @@ The precedences must be listed from low to high.
 %nonassoc below_DOT
 %nonassoc DOT DOTHASH DOTOP
 /* Finally, the first tokens of simple_expr are above everything else. */
-%nonassoc BACKQUOTE BANG BEGIN CHAR FALSE FLOAT INT OBJECT
+%nonassoc BACKQUOTE BANG BANGCARET BEGIN CHAR FALSE FLOAT INT OBJECT
           LBRACE LBRACELESS LBRACKET LBRACKETBAR LIDENT LPAREN
           NEW PREFIXOP STRING TRUE UIDENT
           LBRACKETPERCENT QUOTED_STRING_EXPR
@@ -3353,6 +3353,8 @@ block_access:
       { Pexp_apply($1, [Nolabel,$2]) }
   | op(BANG {"!"}) simple_expr
       { Pexp_apply($1, [Nolabel,$2]) }
+  | op(BANGCARET {"!^"}) simple_expr
+      { Pexp_apply($1, [Nolabel,$2]) }
   | LBRACELESS object_expr_content GREATERRBRACE
       { Pexp_override $2 }
   (*
@@ -3919,9 +3921,9 @@ pattern_no_exn:
   | mkpat(
       self AS mkrhs(val_ident)
         { Ppat_alias($1, $3) }
-    | self AS DEREF mkrhs(val_ident)
+    | self AS BANGCARET mkrhs(val_ident)
         { Ppat_alias_deref($1, $4) }
-    | self AS DEREF error
+    | self AS BANGCARET error
         { expecting $loc($4) "identifier"; assert false }
     | self AS error
         { expecting $loc($3) "identifier"; assert false }
@@ -4019,10 +4021,8 @@ pattern_gen:
     | name_tag pattern %prec prec_constr_appl
         { Ppat_variant($1, Some $2) }
     ) { $1 }
-  | addr_pattern_keyword ext_attributes simple_pattern
-      { mkpat_attrs ~loc:$sloc (Ppat_addr ($1, $3)) $2}
-  | DEREF ext_attributes simple_pattern
-      { mkpat_attrs ~loc:$sloc (Ppat_deref $3) $2}
+  | ADDR_IMM ext_attributes simple_pattern
+      { mkpat_attrs ~loc:$sloc (Ppat_addr (Immutable, $3)) $2}
   | LAZY ext_attributes simple_pattern
       { mkpat_attrs ~loc:$sloc (Ppat_lazy $3) $2}
 ;
@@ -4048,6 +4048,10 @@ simple_pattern_not_ident:
   | simple_pattern_not_ident_
       { $1 }
   | signed_constant { mkpat (Ppat_constant $1) ~loc:$sloc }
+  | AMPERCARET simple_pattern
+      { mkpat ~loc:$sloc (Ppat_addr (Mutable, $2)) }
+  | BANGCARET simple_pattern
+      { mkpat ~loc:$sloc (Ppat_deref $2) }
 ;
 %inline simple_pattern_not_ident_:
   mkpat(
@@ -5499,6 +5503,7 @@ operator:
   | DOTOP LBRACE index_mod RBRACE LESSMINUS     { "."^ $1 ^ "{" ^ $3 ^ "}<-" }
   | HASHOP                                      { $1 }
   | BANG                                        { "!" }
+  | BANGCARET                                   { "!^" }
   | infix_operator                              { $1 }
 ;
 %inline infixop3:
@@ -5507,6 +5512,7 @@ operator:
 ;
 %inline infix_operator:
   | op = INFIXOP0 { op }
+  | AMPERCARET    {"&^"}
   /* Still support the two symbols as infix operators */
   | AT            {"@"}
   | ATAT          {"@@"}
@@ -5675,10 +5681,6 @@ mutable_flag:
     /* empty */                                 { Immutable }
   | MUTABLE                                     { Mutable }
 ;
-%inline addr_pattern_keyword:
-    ADDR                                        { Mutable }
-  | ADDR_IMM                                    { Immutable }
-;
 poly_flag:
     /* empty */                                 { false }
   | POLY                                        { true }
@@ -5748,7 +5750,6 @@ optlabel:
 single_attr_id:
     LIDENT { $1 }
   | UIDENT { $1 }
-  | ADDR { "addr_" }
   | ADDR_IMM { "addr_imm_" }
   | AND { "and" }
   | AS { "as" }
@@ -5757,7 +5758,6 @@ single_attr_id:
   | BORROW { "borrow_" }
   | CLASS { "class" }
   | CONSTRAINT { "constraint" }
-  | DEREF { "deref_" }
   | DO { "do" }
   | DONE { "done" }
   | DOWNTO { "downto" }

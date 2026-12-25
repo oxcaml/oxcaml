@@ -270,7 +270,7 @@ type existential_binding =
 type mode_mismatch_kind = Parameter | Return
 
 (** Different ways of pointing into a block: either using a block index or
-    using a [deref_] pattern *)
+    using a [!^] pattern *)
 type block_path_kind =
   | Block_index
   | Deref_pattern
