@@ -173,23 +173,6 @@ type abstract_type
 type boxed_abstract = abstract_type box
 |}]
 
-(* Test 11: char# box = char *)
-
-type t_char = char# box;;
-[%%expect{|
-type t_char = char
-|}]
-
-let f_char (x : t_char) : char = x;;
-[%%expect{|
-val f_char : t_char -> char = <fun>
-|}]
-
-let g_char (x : char) : char# box = x;;
-[%%expect{|
-val g_char : char -> char = <fun>
-|}]
-
 (* Test 12: Implicit unboxed records - t# box = t
    Mixed records (not float-only) have implicit unboxed versions *)
 
@@ -622,11 +605,6 @@ val f_box : ('a : any). 'a box -> 'a box = <fun>
 let _ = f_box 5.;;
 [%%expect{|
 - : float = 5.
-|}]
-
-let _ = f_box 'x';;
-[%%expect{|
-- : char = 'x'
 |}]
 
 (* int also has an unboxed version (int#) *)

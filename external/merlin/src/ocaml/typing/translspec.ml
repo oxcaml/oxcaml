@@ -95,14 +95,13 @@ let unsupported loc what = raise (Error (loc, Unsupported what))
 let constant loc (c : Typedtree.constant) : Spec.constant =
   match c with
   | Const_int n -> Const_int n
-  | Const_char _ | Const_untagged_char _ | Const_string _ | Const_float _
-  | Const_float32 _ | Const_unboxed_float _ | Const_unboxed_float32 _
-  | Const_int8 _ | Const_int16 _ | Const_int32 _ | Const_int64 _
-  | Const_nativeint _ | Const_untagged_int _ | Const_untagged_int8 _
-  | Const_untagged_int16 _ | Const_unboxed_int32 _ | Const_unboxed_int64 _
-  | Const_unboxed_nativeint _ | Const_untagged_uint8 _ | Const_untagged_uint16 _
-  | Const_unboxed_uint32 _ | Const_unboxed_uint64 _ | Const_unboxed_unativeint _
-    ->
+  | Const_char _ | Const_string _ | Const_float _ | Const_float32 _
+  | Const_unboxed_float _ | Const_unboxed_float32 _ | Const_int8 _
+  | Const_int16 _ | Const_int32 _ | Const_int64 _ | Const_nativeint _
+  | Const_untagged_int _ | Const_untagged_int8 _ | Const_untagged_int16 _
+  | Const_unboxed_int32 _ | Const_unboxed_int64 _ | Const_unboxed_nativeint _
+  | Const_untagged_uint8 _ | Const_untagged_uint16 _ | Const_unboxed_uint32 _
+  | Const_unboxed_uint64 _ | Const_unboxed_unativeint _ ->
     unsupported loc Non_integer_constants
 
 (* Labels *)
