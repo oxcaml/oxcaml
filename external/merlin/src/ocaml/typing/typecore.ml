@@ -2453,21 +2453,27 @@ let enter_orpat_variables loc env  p1_vs p2_vs =
           Error.log_and_raise loc env err in
   unify_vars p1_vs p2_vs
 
-let rec build_as_type_and_mode (env : Env.t) p ~mode =
-  build_as_type_and_mode_extra env p p.pat_extra ~mode
+(* [in_or_pattern] is whether [p] is inside an or-pattern. The existential
+   types that a constructor introduces there are local to their side of the
+   or-pattern, so they cannot appear in the type built for the alias. *)
+let rec build_as_type_and_mode (env : Env.t) p ~in_or_pattern ~mode =
+  build_as_type_and_mode_extra env p p.pat_extra ~in_or_pattern ~mode
 
-and build_as_type_and_mode_extra env p ~mode : _ -> _ * _ = function
-  | [] -> build_as_type_aux env p ~mode
+and build_as_type_and_mode_extra env p ~in_or_pattern ~mode : _ -> _ * _ =
+  function
+  | [] -> build_as_type_aux env p ~in_or_pattern ~mode
   | ((Tpat_type _ | Tpat_open _ | Tpat_unpack | Tpat_constraint (None, _) |
       Tpat_inspected_type _), _, _) :: rest ->
-      build_as_type_and_mode_extra env p rest ~mode
+      build_as_type_and_mode_extra env p rest ~in_or_pattern ~mode
   | (Tpat_constraint (Some {ctyp_type = ty; _}, _), _, _) :: rest ->
       (* If the type constraint is ground, then this is the best type
          we can return, so just return an instance (cf. #12313) *)
       if closed_type_expr ty then instance ty, mode else
       (* Otherwise we combine the inferred type for the pattern with
          then non-ground constraint in a non-ambivalent way *)
-      let as_ty, as_mode = build_as_type_and_mode_extra env p rest ~mode in
+      let as_ty, as_mode =
+        build_as_type_and_mode_extra env p rest ~in_or_pattern ~mode
+      in
       (* [generic_instance] can only be used if the variables of the original
          type ([cty.ctyp_type] here) are not at [generic_level], which they are
          here.
@@ -2482,8 +2488,10 @@ and build_as_type_and_mode_extra env p ~mode : _ -> _ * _ = function
       unify_pat_types p.pat_loc env (instance as_ty) (instance ty);
       ty, as_mode
 
-and build_as_type_aux (env : Env.t) p ~mode =
-  let build_as_type env p = fst (build_as_type_and_mode env p ~mode) in
+and build_as_type_aux (env : Env.t) p ~in_or_pattern ~mode =
+  let build_as_type env p =
+    fst (build_as_type_and_mode env p ~in_or_pattern ~mode)
+  in
   let build_record_as_type lpl =
     let lbl = snd3 (List.hd lpl) in
     if lbl.lbl_private = Private then p.pat_type, mode else
@@ -2515,7 +2523,7 @@ and build_as_type_aux (env : Env.t) p ~mode =
   in
   match p.pat_desc with
     Tpat_alias { pattern = p1; _ } | Tpat_deref { pattern = Some p1; _ } ->
-     build_as_type_and_mode env p1 ~mode
+     build_as_type_and_mode env p1 ~in_or_pattern ~mode
   | Tpat_tuple pl ->
       let labeled_tyl =
         List.map (fun (label, p, _) -> label, build_as_type env p) pl in
@@ -2532,7 +2540,8 @@ and build_as_type_aux (env : Env.t) p ~mode =
       in
       let keep =
         priv ||
-        vto <> None (* be lazy and keep the type for node constraints *) in
+        vto <> None (* be lazy and keep the type for node constraints *) ||
+        (in_or_pattern && cstr.cstr_existentials <> []) in
       let ty =
         if keep then p.pat_type else
         let tyl = List.map (fun (_, p) -> build_as_type env p) pl in
@@ -2564,8 +2573,12 @@ and build_as_type_aux (env : Env.t) p ~mode =
   | Tpat_or(p1, p2, row) ->
       begin match row with
         None ->
-          let ty1, mode1 = build_as_type_and_mode ~mode env p1 in
-          let ty2, mode2 = build_as_type_and_mode ~mode env p2 in
+          let ty1, mode1 =
+            build_as_type_and_mode ~in_or_pattern:true ~mode env p1
+          in
+          let ty2, mode2 =
+            build_as_type_and_mode ~in_or_pattern:true ~mode env p2
+          in
           unify_pat env {p2 with pat_type = ty2} ty1;
           ty1, With_regionality.join [mode1; mode2]
       | Some row ->
@@ -2644,7 +2657,7 @@ let update_labels (type rep) env (form : rep record_form) ~representative_label
 let solve_Ppat_alias ~mode env pat =
   with_local_level_generalize
     ~before_generalize:(fun (ty_var, _) -> generalize ty_var)
-    (fun () -> build_as_type_and_mode ~mode env pat)
+    (fun () -> build_as_type_and_mode ~in_or_pattern:false ~mode env pat)
 
 (* Extracts the first element from a list matching a label. Roughly:
      pat <- List.assoc_opt label patl;
