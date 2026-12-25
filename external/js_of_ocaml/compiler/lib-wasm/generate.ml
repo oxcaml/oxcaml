@@ -32,6 +32,17 @@ let effects_cps () =
 module Generate (Target : Target_sig.S) = struct
   open Target
 
+  type code =
+    | Local_code of
+        { arity : int
+          (** Excludes the extra closure parameter. *)
+        ; export : string option
+        }
+    | Imported_code of
+        { name : string
+        ; arity : int
+        }
+
   type ctx =
     { live : int array
     ; in_cps : Effects.in_cps
@@ -40,9 +51,41 @@ module Generate (Target : Target_sig.S) = struct
     ; types : Typing.t
     ; blocks : block Addr.Map.t
     ; closures : Closure_conversion.closure Var.Map.t
+    ; codes : code Var.Hashtbl.t
+    ; exported_codes : Var.t String.Hashtbl.t
+          (** Maps raw export name to its code variable. *)
+    ; code_free_variables : Var.Set.t
+          (** Toplevel variables referenced by [Code] bodies. *)
     ; global_context : Code_generation.context
     ; at_toplevel : bool
     }
+
+  let code_export_name name = "code:" ^ name
+
+  let not_a_code_variable c =
+    failwith
+      (Format.asprintf
+         "%a is used as a code variable but is not bound by Code or External_code."
+         Var.print
+         c)
+
+  let code_arity ctx c =
+    match Var.Hashtbl.find_opt ctx.codes c with
+    | Some (Local_code { arity; _ } | Imported_code { arity; _ }) -> arity
+    | None -> not_a_code_variable c
+
+  let code_function ctx c =
+    match Var.Hashtbl.find_opt ctx.codes c with
+    | Some (Local_code _) -> return c
+    | Some (Imported_code { name; arity }) -> (
+        match String.Hashtbl.find_opt ctx.exported_codes name with
+        | Some c' -> return c'
+        | None ->
+            register_import
+              ~import_module:"OCaml"
+              ~name:(code_export_name name)
+              (Fun (Type.func_type arity)))
+    | None -> not_a_code_variable c
 
   let label_index context pc =
     let rec index_rec context pc i =
@@ -2762,6 +2805,89 @@ module Generate (Target : Target_sig.S) = struct
     | Number (Float32, Unboxed) -> Some F32
     | _ -> None
 
+  let check_slot_offset x ~kind offset =
+    if offset < 0
+    then
+      failwith
+        (Format.asprintf
+           "Set_of_closures %a: a %s slot has offset %d, which is negative."
+           Var.print
+           x
+           kind
+           offset)
+
+  let translate_function_slot ctx x ((slot : Code.function_slot), c) =
+    check_slot_offset x ~kind:"function" slot.offset;
+    let arity = code_arity ctx c in
+    if arity <> slot.arity
+    then
+      failwith
+        (Format.asprintf
+           "Set_of_closures %a: the code %a of arity %d is used for a function slot of \
+            arity %d."
+           Var.print
+           x
+           Var.print
+           c
+           arity
+           slot.arity);
+    let* f = code_function ctx c in
+    return (slot, f)
+
+  let translate_set_of_closures ctx x ~function_slots ~value_slots =
+    List.iter value_slots ~f:(fun (offset, _) -> check_slot_offset x ~kind:"value" offset);
+    let* function_slots =
+      expression_list (translate_function_slot ctx x) function_slots
+    in
+    let* value_slots =
+      expression_list
+        (fun (offset, y) ->
+          let* y = load_and_box ctx y in
+          return (offset, y))
+        value_slots
+    in
+    Closure.flambda_set_of_closures
+      ~safepoint_friendly_array_init:ctx.at_toplevel
+      ~function_slots
+      ~value_slots
+
+  let translate_project_value_slot ctx x ~closure ~project_from ~value_slot =
+    if value_slot < 0
+    then
+      failwith
+        (Format.asprintf
+           "Project_value_slot %a: the value slot has offset %d, which is negative."
+           Var.print
+           x
+           value_slot);
+    Closure.flambda_project_value_slot
+      ~closure:(load_and_box ctx closure)
+      ~project_from
+      ~value_slot
+
+  let translate_apply_code ctx x ~code ~closure ~args =
+    let arity = code_arity ctx code in
+    if arity <> List.length args
+    then
+      failwith
+        (Format.asprintf
+           "Apply_code %a: the code %a of arity %d is applied to %d arguments."
+           Var.print
+           x
+           Var.print
+           code
+           arity
+           (List.length args));
+    let closure =
+      match closure with
+      | Some closure -> load_and_box ctx closure
+      | None -> Value.unit
+    in
+    let* f = code_function ctx code in
+    let* args = expression_list (fun x -> load_and_box ctx x) args in
+    let* closure = closure in
+    return (W.Call (f, args @ [ closure ]))
+
   let box_number_if_needed ctx x e =
     match Typing.var_type ctx.types x with
     | Number (n, Boxed) as into -> convert ~from:(Number (n, Unboxed)) ~into e
@@ -2857,12 +2983,20 @@ module Generate (Target : Target_sig.S) = struct
             | Number (_, Unboxed) -> true
             | _ -> false)
           c
-    | Code _
-    | External_code _
-    | Set_of_closures _
-    | Project_function_slot _
-    | Project_value_slot _
-    | Apply_code _ -> Code.flambda_closures_not_supported ()
+    | Code _ | External_code _ ->
+        (* Handled in [translate_instr]. *)
+        assert false
+    | Set_of_closures { function_slots; value_slots } ->
+        translate_set_of_closures ctx x ~function_slots ~value_slots
+    | Project_function_slot { closure; move_from; move_to } ->
+        Closure.flambda_project_function_slot
+          ~closure:(load_and_box ctx closure)
+          ~move_from
+          ~move_to
+    | Project_value_slot { closure; project_from; value_slot } ->
+        translate_project_value_slot ctx x ~closure ~project_from ~value_slot
+    | Apply_code { code; closure; args } ->
+        translate_apply_code ctx x ~code ~closure ~args
     | Special (Alias_prim _) -> assert false
     | Prim (Extern ("caml_alloc_dummy_function", _), [ _; Pc (Int arity) ]) ->
         (* Removed in OCaml 5.2 *)
@@ -3079,6 +3213,10 @@ module Generate (Target : Target_sig.S) = struct
           ?typ:(unboxed_type tx)
           x
           (convert ~from:(Typing.var_type ctx.types y) ~into:tx (load y))
+    | Let (_, (Code _ | External_code _)) ->
+        (* Code variables represent Wasm functions (defined in
+           [translate_function] or imported in [code_function]), not values. *)
+        return ()
     | Let (x, e) ->
         if ctx.live.(Var.idx x) = 0
         then drop (translate_expr ctx context x e)
@@ -3292,6 +3430,17 @@ module Generate (Target : Target_sig.S) = struct
       ~fall_through
       ~context
 
+  (* A [Code] takes its closure as the last element of [params] and reads
+     free variables from globals rather than a closure environment. Returns
+     the export name of the code, if any. *)
+  let code_translation ctx f ~params =
+    match Var.Hashtbl.find_opt ctx.codes f with
+    | Some (Local_code { arity; export }) ->
+        assert (arity = List.length params - 1);
+        Some export
+    | Some (Imported_code _) -> assert false
+    | None -> None
+
   let translate_function
       p
       ctx
@@ -3308,6 +3457,7 @@ module Generate (Target : Target_sig.S) = struct
       | None -> { ctx with at_toplevel = true }
       | Some _ -> ctx
     in
+    let code = Option.bind name_opt ~f:(fun f -> code_translation ctx f ~params) in
     let return_type =
       match name_opt with
       | Some f -> Typing.return_type ctx.types f
@@ -3460,6 +3610,10 @@ module Generate (Target : Target_sig.S) = struct
     let build_initial_env =
       let* () = bind_parameters in
       match name_opt with
+      | Some _ when Option.is_some code ->
+          (* A [Code] has no environment: it reads the toplevel variables
+             from their globals. *)
+          return ()
       | Some f ->
           Closure.bind_environment
             ~context:ctx.global_context
@@ -3475,11 +3629,25 @@ module Generate (Target : Target_sig.S) = struct
     let param_names =
       match name_opt with
       | None -> []
+      | Some _ when Option.is_some code -> params
       | Some f -> params @ [ f ]
     in
     let param_count = List.length param_names in
     (match name_opt with
-    | None -> ctx.global_context.globalized_variables <- Globalize.f p g ctx.closures
+    | None ->
+        let code_free_variables = ctx.code_free_variables in
+        let globalized_variables = Globalize.f p g ctx.closures ~code_free_variables in
+        ctx.global_context.globalized_variables <- globalized_variables;
+        (* A [Code] body is compiled to a separate Wasm function with no environment, so
+           any toplevel variables referenced by it (which are given by
+           [code_free_variables]) must be reachable from that function.
+
+           Those defined outside of any loop take a single value, and can be
+           globalized soundly. By contrast, variables defined in a loop take
+           a new value at each iteration, and so globalizing them would be
+           wrong. Thus, they are stored in non-constant globals instead. *)
+        ctx.global_context.non_constant_globals <-
+          Var.Set.diff code_free_variables globalized_variables
     | Some _ -> ());
     let locals, body =
       function_body
@@ -3515,13 +3683,15 @@ module Generate (Target : Target_sig.S) = struct
           | None -> toplevel_name
           | Some x -> x)
       ; exported_name =
-          (match name_opt with
-          | None -> Option.map ~f:(fun name -> name ^ ".init") unit_name
-          | Some _ -> None)
+          (match name_opt, code with
+          | None, _ -> Option.map ~f:(fun name -> name ^ ".init") unit_name
+          | Some _, Some export -> Option.map ~f:code_export_name export
+          | Some _, None -> None)
       ; typ = None
       ; signature =
           (match name_opt with
           | None -> Type.primitive_type param_count
+          | Some _ when Option.is_some code -> Type.func_type (param_count - 1)
           | Some f ->
               if Typing.can_unbox_parameters ctx.fun_info f
               then
@@ -3630,6 +3800,35 @@ module Generate (Target : Target_sig.S) = struct
   let add_init_function ~context ~to_link =
     add_start_function ~context (init_function ~context ~to_link)
 
+  let collect_codes (p : Code.program) =
+    let codes = Var.Hashtbl.create 128 in
+    let exported_codes = String.Hashtbl.create 128 in
+    let collect i =
+      match i with
+      | Let (c, Code { params; export; _ }) ->
+          let arity = List.length params - 1 in
+          if arity < 1
+          then
+            failwith
+              (Format.asprintf
+                 "Code %a has arity %d; it must take a parameter besides its closure."
+                 Var.print
+                 c
+                 arity);
+          Var.Hashtbl.replace codes c (Local_code { arity; export });
+          Option.iter export ~f:(fun name ->
+              if String.Hashtbl.mem exported_codes name
+              then
+                failwith
+                  (Format.asprintf "Code %a: export %S is defined twice." Var.print c name);
+              String.Hashtbl.replace exported_codes name c)
+      | Let (c, External_code { name; arity }) ->
+          Var.Hashtbl.replace codes c (Imported_code { name; arity })
+      | _ -> ()
+    in
+    Addr.Map.iter (fun _ block -> List.iter block.body ~f:collect) p.blocks;
+    codes, exported_codes
+
   let f
       ~context:global_context
       ~unit_name
@@ -3642,10 +3841,13 @@ module Generate (Target : Target_sig.S) = struct
       ~fun_info
       ~types =
     global_context.unit_name <- unit_name;
-    let p, closures = Closure_conversion.f p in
+    let { Closure_conversion.program = p; closures; code_free_variables } =
+      Closure_conversion.f p
+    in
     (*
   Code.Print.program (fun _ _ -> "") p;
 *)
+    let codes, exported_codes = collect_codes p in
     let ctx =
       { live = live_vars
       ; in_cps
@@ -3654,6 +3856,9 @@ module Generate (Target : Target_sig.S) = struct
       ; types
       ; blocks = p.blocks
       ; closures
+      ; codes
+      ; exported_codes
+      ; code_free_variables
       ; global_context
       ; at_toplevel = false
       }

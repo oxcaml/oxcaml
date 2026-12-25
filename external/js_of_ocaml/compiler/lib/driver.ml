@@ -719,7 +719,20 @@ let link_and_pack ?(standalone = true) ?(wrap_with_fun = `Iife) ?(link = `No) p 
   |> check_js
 
 let check_flambda_closures p =
-  if Code.uses_flambda_closures p then Code.flambda_closures_not_supported ()
+  let reject_if_used ~unsupported_by =
+    if Code.uses_flambda_closures p
+    then
+      failwith
+        (Printf.sprintf
+           "The explicit closure representation of the OxCaml JSIR backend (Code, \
+            Set_of_closures, ...) is not supported by %s."
+           unsupported_by)
+  in
+  match Config.target (), Config.effects () with
+  | `Wasm, (`Disabled | `Jspi | `Native) -> ()
+  | `JavaScript, _ -> reject_if_used ~unsupported_by:"js_of_ocaml"
+  | `Wasm, (`Cps | `Double_translation) ->
+      reject_if_used ~unsupported_by:"wasm_of_ocaml with CPS effects (--effects=cps)"
 
 let optimize ~shapes ~profile ~keep_flow_data p =
   check_flambda_closures p;

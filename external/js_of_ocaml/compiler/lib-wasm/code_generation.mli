@@ -42,6 +42,13 @@ type context =
         (** Initialization code, stored in reverse execution order *)
   ; mutable fragments : Javascript.expression StringMap.t
   ; mutable globalized_variables : Code.Var.Set.t
+  ; mutable non_constant_globals : Code.Var.Set.t
+        (** Toplevel variables that [Code] bodies reference but that are
+            not in [globalized_variables], as they are defined in a loop.
+            These are stored in a mutable, non-constant globals. *)
+  ; non_constant_global_values : Wasm_ast.expression Code.Var.Hashtbl.t
+        (** For each variable of [non_constant_globals] assigned so far, the
+            expression that reads its global *)
   ; value_type : Wasm_ast.value_type
   ; mutable unit_name : string option
   ; mutable no_tail_call : unit Code.Var.Hashtbl.t

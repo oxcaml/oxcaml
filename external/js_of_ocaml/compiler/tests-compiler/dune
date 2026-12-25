@@ -12,6 +12,7 @@
   (deps
    %{bin:node}
    (file %{project_root}/compiler/bin-js_of_ocaml/js_of_ocaml.exe)
+   (file %{project_root}/compiler/bin-wasm_of_ocaml/wasm_of_ocaml.exe)
    (file %{project_root}/compiler/bin-jsoo_minify/jsoo_minify.exe)))
  (flags
   (:standard -open Jsoo_compiler_expect_tests_helper))
