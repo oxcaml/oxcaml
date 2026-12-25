@@ -204,12 +204,14 @@ static intnat do_compare_val(struct compare_stack* stk,
           if (t1 != t2)
               return (intnat)t1 - (intnat)t2;
       }
-      /* [Embedded_cont_hd] sets [reserved = 1] so its scannable size is 0.
-         Exclude [Cont_tag] from the mixed-block check so comparison falls
-         through to [case Cont_tag] and reports a continuation value. */
-      if ( t1 != Cont_tag
-        && (Is_mixed_block_reserved(Reserved_val(v1))
-            || Is_mixed_block_reserved(Reserved_val(v2)))) {
+      /* [Embedded_cont_hd] uses [Abstract_tag] with [reserved = 1], which
+         would otherwise trip the mixed-block check below. */
+      if (Hd_val(v1) == Embedded_cont_hd || Hd_val(v2) == Embedded_cont_hd) {
+        compare_free_stack(stk);
+        caml_invalid_argument("compare: continuation value");
+      }
+      if ( Is_mixed_block_reserved(Reserved_val(v1))
+        || Is_mixed_block_reserved(Reserved_val(v2))) {
         compare_free_stack(stk);
         caml_invalid_argument("compare: mixed block value");
       }
@@ -272,9 +274,6 @@ static intnat do_compare_val(struct compare_stack* stk,
       case Infix_tag:
         compare_free_stack(stk);
         caml_invalid_argument("compare: functional value");
-      case Cont_tag:
-        compare_free_stack(stk);
-        caml_invalid_argument("compare: continuation value");
       case Object_tag: {
         intnat oid1 = Oid_val(v1);
         intnat oid2 = Oid_val(v2);

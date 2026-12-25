@@ -623,7 +623,7 @@ class MlObjectTable {
 //Requires: caml_is_ml_bytes, caml_ml_bytes_length, caml_bytes_unsafe_get
 //Requires: caml_is_ml_string, caml_ml_string_length, caml_string_unsafe_get
 //Requires: MlObjectTable, caml_list_to_js_array, caml_custom_ops
-//Requires: caml_invalid_argument,caml_string_of_jsbytes, caml_is_continuation_tag
+//Requires: caml_invalid_argument,caml_string_of_jsbytes
 var caml_output_val = (function () {
   class Writer {
     constructor() {
@@ -760,10 +760,8 @@ var caml_output_val = (function () {
         writer.size_64 += 1 + nfloats;
       } else if (Array.isArray(v) && v[0] === (v[0] | 0)) {
         if (v[0] === 251) {
-          caml_failwith("output_value: abstract value (Abstract)");
+          caml_invalid_argument("output_value: abstract value (Abstract)");
         }
-        if (caml_is_continuation_tag(v[0]))
-          caml_invalid_argument("output_value: continuation value");
         if (v.length > 1 && memo(v)) return;
         if (v[0] < 16 && v.length - 1 < 8)
           writer.write(

@@ -34,6 +34,7 @@
       (func $caml_invalid_argument (param (ref eq))))
    (import "fail" "caml_raise_end_of_file" (func $caml_raise_end_of_file))
    (import "obj" "object_tag" (global $object_tag i32))
+   (import "obj" "abstract_tag" (global $abstract_tag i32))
    (import "obj" "null" (global $null_value (ref eq)))
    (import "obj" "caml_set_oo_id"
       (func $caml_set_oo_id (param (ref eq)) (result (ref eq))))
@@ -42,8 +43,6 @@
          (param (ref eq)) (param (ref eq)) (result (ref eq))))
    (import "obj" "caml_is_closure"
       (func $caml_is_closure (param (ref eq)) (result i32)))
-   (import "effect" "caml_is_continuation"
-      (func $caml_is_continuation (param (ref eq)) (result i32)))
    (import "io" "caml_really_putblock"
       (func $caml_really_putblock
          (param (ref eq)) (param (ref $bytes)) (param i32) (param i32)))
@@ -1396,7 +1395,6 @@
    (@string $array_too_large
       "output_value: array cannot be read back on 32-bit platform")
    (@string $func_value "output_value: functional value")
-   (@string $cont_value "output_value: continuation value")
    (@string $js_value "output_value: abstract value (JavaScript value)")
    (@string $abstract_value "output_value: abstract value")
    (@string $cust_value "output_value: abstract value (Custom)")
@@ -1440,6 +1438,9 @@
                   (i31.get_u
                      (ref.cast (ref i31)
                         (array.get $block (local.get $blk) (i32.const 0)))))
+               (if (i32.eq (local.get $tg) (global.get $abstract_tag))
+                  (then
+                     (call $caml_invalid_argument (global.get $abstract_value))))
                (local.set $sz (i32.sub (array.len (local.get $blk)) (i32.const 1)))
                (if (i32.eqz (local.get $sz))
                   (then
@@ -1529,8 +1530,6 @@
                (br $next_item)))
             (if (call $caml_is_closure (local.get $v))
                (then (call $caml_invalid_argument (global.get $func_value))))
-            (if (call $caml_is_continuation (local.get $v))
-               (then (call $caml_invalid_argument (global.get $cont_value))))
             (if (ref.test (ref $js) (local.get $v))
                (then (call $caml_invalid_argument (global.get $js_value))))
             (call $caml_invalid_argument (global.get $abstract_value)))

@@ -394,7 +394,7 @@ static value ephe_get_field_copy (value e, mlsize_t offset)
 
     /* Don't copy, but do darken, custom blocks #7279
        or continuations #14988 */
-    if (Tag_val(val) == Custom_tag || Tag_val(val) == Cont_tag) {
+    if (Tag_val(val) == Custom_tag || Hd_val(val) == Embedded_cont_hd) {
       if (caml_marking_started())
         caml_darken (Caml_state, val, 0);
       copy = val;

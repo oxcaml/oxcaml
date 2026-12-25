@@ -23,7 +23,7 @@
    (import "fail" "caml_failwith" (func $caml_failwith (param (ref eq))))
    (import "obj" "caml_fresh_oo_id"
      (func $caml_fresh_oo_id (param (ref eq)) (result (ref eq))))
-   (import "obj" "cont_tag" (global $cont_tag i32))
+   (import "obj" "abstract_tag" (global $abstract_tag i32))
    (import "obj" "object_tag" (global $object_tag i32))
    (import "obj" "null" (global $null (ref eq)))
    (import "obj" "caml_callback_1"
@@ -164,18 +164,6 @@
    (func (export "caml_get_continuation_callstack")
       (param (ref eq) (ref eq)) (result (ref eq))
       (array.new_fixed $block 1 (ref.i31 (i32.const 0))))
-
-   (func (export "caml_is_continuation") (param $v (ref eq)) (result i32)
-      (local $blk (ref $block))
-      (drop (block $not_continuation (result (ref eq))
-         (local.set $blk
-            (br_on_cast_fail $not_continuation (ref eq) (ref $block)
-               (local.get $v)))
-         (return
-            (ref.eq
-               (array.get $block (local.get $blk) (i32.const 0))
-               (ref.i31 (global.get $cont_tag))))))
-      (i32.const 0))
 
 (@if (and (= $effects "jspi") (not $wasi))
 (@then
@@ -444,7 +432,7 @@
       (local.set $v (global.get $stack))
       (struct.set $fiber $continuation (local.get $v) (local.get $k0))
       (local.set $continuation
-         (array.new_fixed $block 3 (ref.i31 (global.get $cont_tag))
+         (array.new_fixed $block 3 (ref.i31 (global.get $abstract_tag))
            (local.get $v) (local.get $v)))
       (local.set $k1 (call $pop_fiber))
       (return_call_ref $cont_func
@@ -953,7 +941,7 @@
       (local.set $last_fiber (global.get $cps_fiber_stack))
       (struct.set $cps_fiber $continuation (local.get $last_fiber) (local.get $k0))
       (local.set $continuation
-         (array.new_fixed $block 3 (ref.i31 (global.get $cont_tag))
+         (array.new_fixed $block 3 (ref.i31 (global.get $abstract_tag))
             (local.get $last_fiber) (local.get $last_fiber)))
       (local.set $k1 (call $caml_pop_fiber))
       (return_call_ref $function_4
@@ -977,7 +965,7 @@
       (local.set $last_fiber (global.get $cps_fiber_stack))
       (struct.set $cps_fiber $continuation (local.get $last_fiber) (local.get $k0))
       (local.set $continuation
-         (array.new_fixed $block 3 (ref.i31 (global.get $cont_tag))
+         (array.new_fixed $block 3 (ref.i31 (global.get $abstract_tag))
             (local.get $last_fiber) (local.get $last_fiber)))
       (local.set $k1 (call $caml_pop_fiber))
       (return_call_ref $function_3

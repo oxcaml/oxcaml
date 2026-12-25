@@ -16,7 +16,6 @@ let () = check_tags [
   "first_non_constant_constructor_tag", Obj.first_non_constant_constructor_tag, Runtimetags.first_non_constant_constructor_tag;
   "last_non_constant_constructor_tag", Obj.last_non_constant_constructor_tag, Runtimetags.last_non_constant_constructor_tag;
   "forcing_tag", Obj.forcing_tag, Runtimetags.forcing_tag;
-  "cont_tag", Obj.cont_tag, Runtimetags.cont_tag;
   "lazy_tag", Obj.lazy_tag, Runtimetags.lazy_tag;
   "closure_tag", Obj.closure_tag, Runtimetags.closure_tag;
   "object_tag", Obj.object_tag, Runtimetags.object_tag;
@@ -39,7 +38,6 @@ val check_tags : (string * int * int) list -> unit = <fun>
 values for "first_non_constant_constructor_tag" agree
 values for "last_non_constant_constructor_tag" agree
 values for "forcing_tag" agree
-values for "cont_tag" agree
 values for "lazy_tag" agree
 values for "closure_tag" agree
 values for "object_tag" agree

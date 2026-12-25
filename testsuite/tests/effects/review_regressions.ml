@@ -9,7 +9,7 @@ open Effect
 type _ t += Park : int t
 
 (* Minimal raw [@ unique] effects wrapper so the GC and marking tests below
-   exercise embedded [Cont_tag] continuations directly rather than the
+   exercise embedded continuations directly rather than the
    [Stdlib.Effect] atomic shim. *)
 module Raw = struct
   type (-'a, 'x, +'b) cont : value mod non_float
