@@ -18,14 +18,20 @@
   (with-stdout-to %{targets}
    ;; Partial applications of the form Obj.magic f x in menhirLib cause
    ;; an issue with locals, so rewrite these to Obj.magic (f x)
+   ;; OxCaml's [let rec] does not allow cycles that only go through
+   ;; immutable fields, but the empty stack is a cell which is its own
+   ;; [next] cell, so we mark the [next] field mutable (in the .mli too).
+   ;; Nothing ever mutates it, since menhirLib compiles with it immutable.
    (bash "cat $(menhir --suggest-menhirLib)/menhirLib.ml |
-          sed 's/\\b\\(in\\|then\\|with\\|else\\)\\b/@@@\\1/g; s/Obj.magic \\([a-z0-9_]\\+\\( [a-z0-9_]\\+\\)\\+\\)/Obj.magic (\\1)/g;  s/@@@//g'"))))
+          sed 's/\\b\\(in\\|then\\|with\\|else\\)\\b/@@@\\1/g; s/Obj.magic \\([a-z0-9_]\\+\\( [a-z0-9_]\\+\\)\\+\\)/Obj.magic (\\1)/g;  s/@@@//g' |
+          sed 's/^  next: \\(.*\\) stack;$/  mutable next: \\1 stack;/'"))))
 
 (rule
  (targets camlinternalMenhirLib.mli)
  (action
   (with-stdout-to %{targets}
-   (bash "cat $(menhir --suggest-menhirLib)/menhirLib.mli"))))
+   (bash "cat $(menhir --suggest-menhirLib)/menhirLib.mli |
+          sed 's/^  next: \\(.*\\) stack;$/  mutable next: \\1 stack;/'"))))
 
 (ocamllex
  (modules lexer)

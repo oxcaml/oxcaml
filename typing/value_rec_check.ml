@@ -25,13 +25,19 @@
 Some recursive definitions are meaningful
 {[
   let rec factorial = function 0 -> 1 | n -> n * factorial (n - 1)
-  let rec infinite_list = 0 :: infinite_list
+  type linked_list = { elem : int; mutable next : linked_list }
+  let rec cyclic_list = { elem = 0; next = cyclic_list }
 ]}
 but some other are meaningless
 {[
   let rec x = x
   let rec x = x+1
 ]}
+
+We additionally require that every recursive occurrence goes through a
+function, a lazy, or a mutable field: the cycle must not consist only
+of immutable blocks. For example, [let rec l = 0 :: l] is rejected,
+but [cyclic_list] above is accepted, as [next] is a mutable field.
 
 Intuitively, a recursive definition makes sense when the body of the
 definition can be evaluated without fully knowing what the recursive
@@ -42,9 +48,10 @@ evaluating the function definition [function ...] can be done
 immediately and will not force a recursive call to [factorial] -- this
 will only happen later, when [factorial] is called with an argument.
 
-In the [infinite_list] example, we can evaluate [0 :: infinite_list]
-without knowing the full content of [infinite_list], but with just its
-address. This is a case of productive/guarded recursion.
+In the [cyclic_list] example, we can evaluate
+[{ elem = 0; next = cyclic_list }] without knowing the full content of
+[cyclic_list], but with just its address. This is a case of
+productive/guarded recursion.
 
 On the contrary, [let rec x = x] is unguarded recursion (the meaning
 is undetermined), and [let rec x = x+1] would need the value of [x]
@@ -61,7 +68,7 @@ and xn = en
 ]}
 
 
-Our check (see function [is_valid_recursive_expression] is defined
+Our check (see function [is_valid_recursive_binding_group]) is defined
 using two criteria:
 
 Usage of recursive variables: how does each of the [e1 .. en] use the
@@ -79,7 +86,9 @@ variables, where an "access mode" [m] is defined as either
 
     m ::= Ignore (* the value is not used at all *)
         | Delay (* the value is not needed at definition time *)
-        | Guard (* the value is stored under a data constructor *)
+        | Discard (* the value is computed but not used *)
+        | Guard Mutable (* the value is stored in a mutable field *)
+        | Guard Immutable (* the value is stored in an immutable field *)
         | Return (* the value result is directly returned *)
         | Dereference (* full access and inspection of the value *)
 
@@ -384,6 +393,9 @@ let classify_expression : Typedtree.expression -> sd =
 (** {1 Usage of recursive variables} *)
 
 module Mode = struct
+  (** Whether a [Guard] stores the value in a mutable or an immutable field. *)
+  type mutability = Mutable | Immutable
+
   (** For an expression in a program, its "usage mode" represents
       static information about how the value produced by the expression
       will be used by the context around it. *)
@@ -398,21 +410,28 @@ module Mode = struct
         , which will only be needed at a later point of program execution. For
         example, [fun x -> ?] or [lazy ?] are [Delay] contexts. *)
 
-    | Guard
-    (** A [Guard] context returns the value as a member of a data structure,
-        for example a variant constructor or record. The value can safely be
-        defined mutually-recursively with their context, for example in
-        [let rec li = 1 :: li].
+    | Discard
+    (** A [Discard] context evaluates the value but does not inspect it, store
+        it or return it: the result of the subexpression is discarded. For
+        example, the subterm [?] is in a [Discard] context in [let _ = ? in e]
+        and in [?; e]. When these subexpressions participate in a cyclic
+        definition, they cannot create a self-loop. *)
+
+    | Guard of mutability
+    (** A [Guard Mutable] context stores the value in a mutable field of a
+        data structure, for example a mutable record field, a [ref] or an array.
+        The value can safely be defined mutually-recursively with its
+        context, for example in [let rec r = ref r].
         When these subexpressions participate in a cyclic definition,
         this definition is productive/guarded.
 
-        The [Guard] mode is also used when a value is not dereferenced,
-        it is returned by a sub-expression, but the result of this
-        sub-expression is discarded instead of being returned.
-        For example, the subterm [?] is in a [Guard] context
-        in [let _ = ? in e] and in [?; e].
-        When these subexpressions participate in a cyclic definition,
-        they cannot create a self-loop.
+        A [Guard Immutable] context returns the value as a member of an
+        immutable data structure, for example a tuple, a variant constructor
+        or an immutable record field. The value can be defined
+        mutually-recursively with its context, but only if the cycle of
+        definitions also goes through a function, a lazy or a mutable field:
+        [let rec x = Some y and y = fun () -> x] is accepted, but
+        [let rec li = 1 :: li] is rejected.
     *)
 
     | Return
@@ -431,14 +450,17 @@ module Mode = struct
   (* Lower-ranked modes demand/use less of the variable/expression they qualify
      -- so they allow more recursive definitions.
 
-     Ignore < Delay < Guard < Return < Dereference
+     Ignore < Delay < Discard < Guard Mutable < Guard Immutable < Return
+       < Dereference
   *)
   let rank = function
     | Ignore -> 0
     | Delay -> 1
-    | Guard -> 2
-    | Return -> 3
-    | Dereference -> 4
+    | Discard -> 2
+    | Guard Mutable -> 3
+    | Guard Immutable -> 4
+    | Return -> 5
+    | Dereference -> 6
 
   (* Returns the more conservative (highest-ranking) mode of the two
      arguments.
@@ -460,13 +482,19 @@ module Mode = struct
     | Ignore, _ | _, Ignore -> Ignore
     | Dereference, _ -> Dereference
     | Delay, _ -> Delay
-    | Guard, Return -> Guard
-    | Guard, ((Dereference | Guard | Delay) as m) -> m
+    | Discard, (Return | Guard _ | Discard) -> Discard
+    | Discard, ((Dereference | Delay) as m) -> m
+    | Guard Mutable, (Return | Guard Immutable) -> Guard Mutable
+    | Guard Mutable, ((Dereference | Guard Mutable | Discard | Delay) as m) -> m
+    | Guard Immutable, (Return | Guard Immutable) -> Guard Immutable
+    | Guard Immutable, ((Dereference | Guard Mutable | Discard | Delay) as m) ->
+      m
     | Return, Return -> Return
-    | Return, ((Dereference | Guard | Delay) as m) -> m
+    | Return, ((Dereference | Guard _ | Discard | Delay) as m) -> m
 end
 
-type mode = Mode.t = Ignore | Delay | Guard | Return | Dereference
+type mode = Mode.t =
+  | Ignore | Delay | Discard | Guard of Mode.mutability | Return | Dereference
 
 module Env :
 sig
@@ -484,8 +512,12 @@ sig
       Ignore. *)
 
   val unguarded : t -> Ident.t list -> Ident.t list
-  (** unguarded e l: the list of all identifiers in l that are dereferenced or
-      returned in the environment e. *)
+  (** unguarded e l: the list of all identifiers in l that are dereferenced,
+      returned, or immutably guarded in the environment e. *)
+
+  val immutably_guarded : t -> Ident.t list -> Ident.t list
+  (** immutably_guarded e l: the list of all identifiers in l that are
+      used in e with mode [Guard Immutable]. *)
 
   val dependent : t -> Ident.t list -> Ident.t list
   (** dependent e l: the list of all identifiers in l that are used in e
@@ -537,7 +569,12 @@ end = struct
   let single id mode = M.add id mode empty
 
   let unguarded env li =
-    List.filter (fun id -> Mode.rank (find id env) > Mode.rank Guard) li
+    List.filter
+      (fun id -> Mode.rank (find id env) > Mode.rank (Guard Mutable))
+      li
+
+  let immutably_guarded env li =
+    List.filter (fun id -> Mode.equal (find id env) (Guard Immutable)) li
 
   let dependent env li =
     List.filter (fun id -> Mode.rank (find id env) > Mode.rank Ignore) li
@@ -645,7 +682,7 @@ let array_mode exp =
     Dereference
   | Lambda.Paddrarray | Lambda.Pgcignorableaddrarray | Lambda.Pintarray ->
     (* non-generic, non-float arrays act as constructors *)
-    Guard
+    Guard Mutable
   | Lambda.Punboxedfloatarray _ | Lambda.Punboxedoruntaggedintarray _
   | Lambda.Punboxedvectorarray _ | Lambda.Punboxedmaskarray
   | Lambda.Pgcscannableproductarray _ | Lambda.Pgcignorableproductarray _ ->
@@ -701,14 +738,14 @@ let rec expression : Typedtree.expression -> term_judg =
       (*
         G1 |- low: m[Dereference]
         G2 |- high: m[Dereference]
-        G3 |- body: m[Guard]
+        G3 |- body: m[Discard]
         ---
         G1 + G2 + G3 |- for _ = low to high do body done: m
       *)
       join [
         expression tf.for_from << Dereference;
         expression tf.for_to << Dereference;
-        expression tf.for_body << Guard;
+        expression tf.for_body << Discard;
       ]
     | Texp_constant _ ->
       empty
@@ -732,11 +769,11 @@ let rec expression : Typedtree.expression -> term_judg =
          [_, Arg (arg, _)], _, _, _, _)
       when is_ref vd ->
       (*
-        G |- e: m[Guard]
+        G |- e: m[Guard Mutable]
         ------------------
         G |- ref e: m
       *)
-      expression arg << Guard
+      expression arg << Guard Mutable
     | Texp_apply (e, args, _, _, _, _)  ->
         (* [args] may contain omitted arguments, corresponding to labels in
            the function's type that were not passed in the actual application.
@@ -759,19 +796,24 @@ let rec expression : Typedtree.expression -> term_judg =
         let applied, delayed = split_args ~has_omitted_arg:false args in
         let function_mode =
           match applied with
-          | [] -> Guard
+          | [] -> Guard Mutable
           | _ :: _ -> Dereference
         in
         join [expression e << function_mode;
               list expression applied << Dereference;
-              list expression delayed << Guard]
+              list expression delayed << Guard Mutable]
     | Texp_tuple (exprs, _) ->
-      list expression (List.map (fun (_, e, _) -> e) exprs) << Guard
+      list expression (List.map (fun (_, e, _) -> e) exprs) << Guard Immutable
     | Texp_unboxed_tuple exprs ->
       list expression (List.map (fun (_, e, _) -> e) exprs) << Return
     | Texp_atomic_loc { record = expr; _ } ->
-      expression expr << Guard
-    | Texp_array (_, _, exprs, _) ->
+      (* An atomic location is an immutable block holding the record and the
+         field's offset, so the record is stored in an immutable field: the
+         mutability of the field it designates does not guard it. *)
+      expression expr << Guard Immutable
+    | Texp_array (Immutable, _, exprs, _) ->
+      list expression exprs << Mode.join (Guard Immutable) (array_mode exp)
+    | Texp_array (Mutable _, _, exprs, _) ->
       list expression exprs << array_mode exp
     | Texp_idx (ba, _uas) ->
       let block_access = function
@@ -784,10 +826,15 @@ let rec expression : Typedtree.expression -> term_judg =
       let _unboxed_access = function Uaccess_unboxed_field _ -> empty in
       block_access ba
     | Texp_list_comprehension { comp_body; comp_clauses } ->
-      join ((expression comp_body << Guard) ::
+      join ((expression comp_body << Guard Immutable) ::
             comprehension_clauses comp_clauses)
-    | Texp_array_comprehension (_, _, { comp_body; comp_clauses }) ->
-      join ((expression comp_body << array_mode exp) ::
+    | Texp_array_comprehension (mut, _, { comp_body; comp_clauses }) ->
+      let body_mode =
+        match mut with
+        | Immutable -> Mode.join (Guard Immutable) (array_mode exp)
+        | Mutable _ -> array_mode exp
+      in
+      join ((expression comp_body << body_mode) ::
             comprehension_clauses comp_clauses)
     | Texp_construct (_, desc, shape, exprs, _) ->
       let access_constructor =
@@ -805,7 +852,10 @@ let rec expression : Typedtree.expression -> term_judg =
             | Constructor_mixed _
             | Constructor_variable _
             | Constructor_immediate_all_void ->
-              Guard
+              (* Constructor arguments are immutable. Inline records are
+                 handled by [Texp_record], which checks the mutability of
+                 each field. *)
+              Guard Immutable
             | Constructor_undetermined ->
                 Misc.fatal_error
                   "value_rec_check: unexpected undetermined representation")
@@ -817,11 +867,11 @@ let rec expression : Typedtree.expression -> term_judg =
       ]
     | Texp_variant (_, eo) ->
       (*
-        G |- e: m[Guard]
-        ------------------   -----------
-        G |- `A e: m         [] |- `A: m
+        G |- e: m[Guard Immutable]
+        --------------------------   -----------
+        G |- `A e: m                 [] |- `A: m
       *)
-      option (fun (e, _) -> expression e) eo << Guard
+      option (fun (e, _) -> expression e) eo << Guard Immutable
     | Texp_record { fields = es; extended_expression = eo;
                     representation = rep } ->
         let field_mode =
@@ -832,7 +882,7 @@ let rec expression : Typedtree.expression -> term_judg =
           | Record_inlined
               (_, (Constructor_uniform_value | Constructor_mixed _
                   | Constructor_variable _), _) ->
-              Guard
+              Guard Mutable
           | Record_dummy _ ->
             Misc.fatal_error "value_rec_check: unexpected dummy representation"
           | Record_inlined (_, Constructor_immediate_all_void, _) ->
@@ -843,11 +893,20 @@ let rec expression : Typedtree.expression -> term_judg =
             Misc.fatal_error
               "value_rec_check: unexpected undetermined representation"
         in
-        let field (_, _, field_def) =
+        let field ((label : Data_types.label_description), _, field_def) =
           let env =
             match field_def with
             | Kept _ -> empty
             | Overridden (_, e) -> expression e
+          in
+          let field_mode =
+            match label.lbl_mut with
+            | Immutable -> Mode.join (Guard Immutable) field_mode
+            | Mutable _ ->
+              (* [field_mode] is already at least [Guard Mutable], so this join
+                 has no effect: we do it for symmetry with the immutable
+                 case. *)
+              Mode.join (Guard Mutable) field_mode
           in
           env << field_mode
         in
@@ -907,7 +966,7 @@ let rec expression : Typedtree.expression -> term_judg =
       ]
     | Texp_sequence (e1, _, e2) ->
       (*
-        G1 |- e1: m[Guard]
+        G1 |- e1: m[Discard]
         G2 |- e2: m
         --------------------
         G1 + G2 |- e1; e2: m
@@ -915,19 +974,19 @@ let rec expression : Typedtree.expression -> term_judg =
         Note: `e1; e2` is treated in the same way as `let _ = e1 in e2`
       *)
       join [
-        expression e1 << Guard;
+        expression e1 << Discard;
         expression e2;
       ]
     | Texp_while {wh_cond; wh_body} ->
       (*
         G1 |- cond: m[Dereference]
-        G2 |- body: m[Guard]
+        G2 |- body: m[Discard]
         ---------------------------------
         G1 + G2 |- while cond do body done: m
       *)
       join [
         expression wh_cond << Dereference;
-        expression wh_body << Guard;
+        expression wh_body << Discard;
       ]
     | Texp_send (e1, _, _) ->
       (*
@@ -1275,13 +1334,23 @@ and structure : Typedtree.structure -> term_judg =
     G1, {x: _, x in vars(G1)} |- item1: G2 + ... + Gn in m
     G2, {x: _, x in vars(G2)} |- item2: G3 + ... + Gn in m
     ...
-    Gn, {x: _, x in vars(Gn)} |- itemn: [] in m
+    Gn, {x: _, x in vars(Gn)} |- itemn: E in m
     ---
     (G1 + ... + Gn) - V |- struct item1 ... itemn end: m
+
+    where E maps the identifiers bound by the structure to
+    m[Guard Immutable], as they are stored in the (immutable) module block.
   *)
   fun s m ->
+    let exported =
+      List.fold_left
+        (fun env item ->
+          let id = Types.signature_item_id item in
+          Env.join env (Env.single id (Mode.compose m (Guard Immutable))))
+        Env.empty s.str_type
+    in
     List.fold_right (fun it env -> structure_item it m env)
-      s.str_items Env.empty
+      s.str_items exported
 
 (* G |- <structure item> : m -| G'
    where G is an output and m, G' are inputs *)
@@ -1289,14 +1358,14 @@ and structure_item : Typedtree.structure_item -> bind_judg =
   fun s m env -> match s.str_desc with
     | Tstr_eval (e, _, _) ->
       (*
-        Ge |- e: m[Guard]
+        Ge |- e: m[Discard]
         G |- items: m -| G'
         ---------------------------------
         Ge + G |- (e;; items): m -| G'
 
         The expression `e` is treated in the same way as let _ = e
       *)
-      let judg_e = expression e << Guard in
+      let judg_e = expression e << Discard in
       Env.join (judg_e m) env
     | Tstr_value (rec_flag, bindings) ->
       value_bindings rec_flag bindings m env
@@ -1347,16 +1416,16 @@ and structure_item : Typedtree.structure_item -> bind_judg =
 and module_binding : (Ident.t option * Typedtree.module_expr) -> bind_judg =
   fun (id, mexp) m env ->
       (*
-        GE |- E: m[mM + Guard]
+        GE |- E: m[mM + Discard]
         -------------------------------------
         GE + G |- module M = E : m -| M:mM, G
       *)
       let judg_E, env =
         match id with
-        | None -> modexp mexp << Guard, env
+        | None -> modexp mexp << Discard, env
         | Some id ->
           let mM, env = Env.take id env in
-          let judg_E = modexp mexp << (Mode.join mM Guard) in
+          let judg_E = modexp mexp << (Mode.join mM Discard) in
           judg_E, env
       in
       Env.join (judg_E m) env
@@ -1374,10 +1443,10 @@ and recursive_module_bindings
     let binding (mid, mexp) m =
       let judg_E =
         match mid with
-        | None -> modexp mexp << Guard
+        | None -> modexp mexp << Discard
         | Some mid ->
           let mM = Env.find mid env in
-          modexp mexp << (Mode.join mM Guard)
+          modexp mexp << (Mode.join mM Discard)
       in
       Env.remove_list mids (judg_E m)
     in
@@ -1435,10 +1504,10 @@ and value_bindings : rec_flag -> Typedtree.value_binding list -> bind_judg =
           list binding_env bindings mode
       | Recursive ->
         (*
-           (Gi, (xj : mdef_ij)^j |- ei : m[mbody_i])^i   (xi : mbody_i -| D)^i
+           (Gi, (xj : mdef_ij)^j |- ei : Return)^i   (xi : mbody_i -| D)^i
            G'i = Gi + mdef_ij[G'j]
            -------------------------------------------------------------------
-           Sum(G'i) + (D - (pi)^i) |- let rec (xi=ei)^i : m -| D
+           Sum(m[mbody_i][G'i]) + (D - (pi)^i) |- let rec (xi=ei)^i : m -| D
 
            The (mdef_ij)^i,j are a family of modes over two indices:
            mdef_ij represents the mode of use, within e_i the definition of x_i,
@@ -1471,16 +1540,36 @@ and value_bindings : rec_flag -> Typedtree.value_binding list -> bind_judg =
            An earlier version of our check would take only the (Gi)^i
            instead of the (G'i)^i, which is incorrect and would accept
            the example above.
+
+           The (Gi)^i and (mdef_ij)^i,j are computed in the [Return] mode,
+           and each G'i is composed with m[mbody_i] only once the fixpoint
+           is reached. Composing earlier would apply m[mbody_j] to the
+           dependencies that x_i has through x_j. In particular, as
+           mbody_j is at least [Discard], a [Guard Immutable] path through
+           x_j would be weakened to [Discard], and the following immutable
+           cycle would be accepted:
+
+             let rec a =
+               let rec y = Some z
+               and z = Some a
+               in y
+
+           For the same reason, mdef_ij is the mode of x_j in e_i alone,
+           without the [Discard] lower bound that [pattern] adds for
+           bindings that are evaluated but not used.
         *)
           (* [binding_env] takes a binding (x_i = e_i)
              and computes (Gi, (mdef_ij)^j). *)
-          let binding_env {vb_pat = x_i; vb_expr = e_i; _} =
-            let mbody_i = pattern x_i bound_env in
+          let binding_env {vb_expr = e_i; _} =
             (* Gi, (x_j:mdef_ij)^j  *)
-            let rhs_env_i = expression e_i (Mode.compose mode mbody_i) in
+            let rhs_env_i = expression e_i Return in
             (* (mdef_ij)^j (for a fixed i) *)
             let mutual_modes =
-              let mdef_ij {vb_pat = x_j; _} = pattern x_j rhs_env_i in
+              let mdef_ij {vb_pat = x_j; _} =
+                pat_bound_idents x_j
+                |> List.map (fun id -> Env.find id rhs_env_i)
+                |> List.fold_left Mode.join Ignore
+              in
               List.map mdef_ij bindings in
             (* Gi *)
             let env_i = remove_patlist all_bound_pats rhs_env_i in
@@ -1498,8 +1587,13 @@ and value_bindings : rec_flag -> Typedtree.value_binding list -> bind_judg =
             then env'
             else transitive_closure env'
           in
-          let env'_i = transitive_closure env in
-          Env.join_list env'_i
+          let env' = transitive_closure env in
+          List.map2
+            (fun {vb_pat = x_i; _} env'_i ->
+               let mbody_i = pattern x_i bound_env in
+               Env.compose (Mode.compose mode mbody_i) env'_i)
+            bindings env'
+          |> Env.join_list
     in Env.join bindings_env outer_env
 
 (* G; m' |- (p -> e) : m
@@ -1533,14 +1627,14 @@ and case
 and pattern : type k . k general_pattern -> Env.t -> mode = fun pat env ->
   (*
     mp := | Dereference if p is destructuring
-          | Guard       otherwise
+          | Discard otherwise
     me := sum{G(x), x in vars(p)}
     --------------------------------------------
     p : (mp + me) -| G
   *)
   let m_pat = if is_destructuring_pattern pat
               then Dereference
-              else Guard
+              else Discard
   in
   let m_env =
     pat_bound_idents pat
@@ -1573,31 +1667,105 @@ and is_destructuring_pattern : type k . k general_pattern -> bool =
     | Tpat_or (l,r,_) ->
         is_destructuring_pattern l || is_destructuring_pattern r
 
-let is_valid_recursive_expression idlist expr : sd option =
+(* [recursive_expression idlist expr] checks that [expr] uses the
+   recursively-bound identifiers [idlist] in a valid way, and returns the
+   identifiers of [idlist] that [expr] stores in immutable fields. *)
+let recursive_expression idlist expr : (sd * Ident.t list) option =
   match expr.exp_desc with
   | Texp_function _ ->
      (* Fast path: functions can never have invalid recursive references *)
-     Some Static
+     Some (Static, [])
   | _ ->
      let rkind = classify_expression expr in
+     let ty = expression expr Return in
      let is_valid =
        match rkind with
        | Static ->
          (* The expression has known size or is constant *)
-         let ty = expression expr Return in
-         Env.unguarded ty idlist = []
+         List.for_all
+           (fun id ->
+              Mode.rank (Env.find id ty) <= Mode.rank (Guard Immutable))
+           idlist
        | Dynamic ->
          (* The expression has unknown size *)
-         let ty = expression expr Return in
-         Env.unguarded ty idlist = [] && Env.dependent ty idlist = []
+         Env.dependent ty idlist = []
      in
-     if is_valid then Some rkind else None
+     if is_valid then Some (rkind, Env.immutably_guarded ty idlist) else None
+
+module Binding_graph = Strongly_connected_components.Make (Numbers.Int)
+
+(* [bindings_on_cycle bindings deps] returns, for each binding of
+   [bindings], whether it is on a cycle of the graph in which each binding
+   points to the bindings of the identifiers in its element of [deps]. *)
+let bindings_on_cycle bindings deps : bool array =
+  let binding_of_id =
+    List.fold_left
+      (fun (i, tbl) (ids, _) ->
+         i + 1, List.fold_left (fun tbl id -> Ident.add id i tbl) tbl ids)
+      (0, Ident.empty) bindings
+    |> snd
+  in
+  let graph =
+    List.mapi
+      (fun i deps ->
+         i,
+         Numbers.Int.Set.of_list
+           (List.map (fun id -> Ident.find_same id binding_of_id) deps))
+      deps
+    |> Numbers.Int.Map.of_list
+  in
+  let on_cycle = Array.make (List.length bindings) false in
+  Array.iter
+    (function
+      | Binding_graph.Has_loop is ->
+        List.iter (fun i -> on_cycle.(i) <- true) is
+      | Binding_graph.No_loop _ -> ())
+    (Binding_graph.connected_components_sorted_from_roots_to_leaf graph);
+  on_cycle
+
+type invalid_reason =
+  | Invalid_use
+  | Immutable_cycle
+
+let is_valid_recursive_binding_group bindings
+  : (sd, invalid_reason) result list =
+  let idlist = List.concat_map fst bindings in
+  let results =
+    List.map (fun (_, expr) -> recursive_expression idlist expr) bindings
+  in
+  (* Every cycle of definitions must go through a function, a lazy or
+     a mutable field: we reject the bindings that belong to a cycle of
+     [Guard Immutable] uses. *)
+  let on_cycle =
+    bindings_on_cycle bindings
+      (List.map
+         (function None -> [] | Some (_, deps) -> deps)
+         results)
+  in
+  (* The error for [Immutable_cycle] does not say which bindings form the
+     cycle. A fuller message would need:
+     - [bindings_on_cycle] to return each binding's strongly connected
+       component instead of a boolean, which lists the bindings on the cycle;
+     - to print an actual path such as [x -> y -> x], a depth-first search
+       within the component, as a component of three or more bindings may
+       contain several cycles;
+     - an argument to the corresponding error in [Typecore].
+     Similarly, [Invalid_use] could name the identifier and how it is used,
+     but pointing at the offending occurrence would need [Env] to record
+     where each identifier is used, not just its mode. *)
+  List.mapi
+    (fun i result ->
+       match result with
+       | None -> Error Invalid_use
+       | Some _ when on_cycle.(i) -> Error Immutable_cycle
+       | Some (rkind, _) -> Ok rkind)
+    results
 
 (* A class declaration may contain let-bindings. If they are recursive,
-   their validity will already be checked by [is_valid_recursive_expression]
-   during type-checking. This function here prevents a different kind of
-   invalid recursion, which is the unsafe creations of objects of this class
-   in the let-binding. For example,
+   their validity will already be checked by
+   [is_valid_recursive_binding_group] during type-checking. This function
+   here prevents a different kind of invalid recursion, which is the unsafe
+   creations of objects of this class in the let-binding. For example,
    {|class a = let x = new a in object ... end|}
    is forbidden, but
    {|class a = let x () = new a in object ... end|}

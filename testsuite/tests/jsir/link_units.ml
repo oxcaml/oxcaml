@@ -40,9 +40,7 @@ let () =
   Printf.printf "alias: %b\n" (Link_units_b.alias == constant);
   Printf.printf "branchy: %s %d\n" branchy.name branchy.value;
   Printf.printf "even/odd: %b %b\n" (even 10) (odd 10);
-  Printf.printf "cycle: %d %d %b\n" (List.hd cycle)
-    (List.hd (List.tl cycle))
-    (List.tl (List.tl cycle) == cycle);
+  Printf.printf "cycle: %d %d %b\n" cycle.hd cycle.tl.hd (cycle.tl.tl == cycle);
   Printf.printf "inner: %d\n" (Inner.f 21);
   Printf.printf "apply_twice: %d\n" (Link_units_b.apply_twice Inner.f 5);
   (match raise_error "boom" with
