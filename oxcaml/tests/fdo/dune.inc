@@ -400,6 +400,62 @@
    (= %{system} "linux")
    (= %{architecture} "amd64")))
  (action
+  (with-stdout-to
+   metadata.output.corrected
+   (progn
+    (run mkdir -p metadata)
+    (with-stderr-to
+     metadata.actions.cmx.dump
+     (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-metadata-names -dlinear
+      -color never -o metadata/actions.cmx %{dep:actions.ml}))
+    (run %{bin:ocamlopt.opt} -o metadata/actions.exe metadata/actions.cmx)
+    (with-stdout-to
+     metadata.actions.metadata
+     (run %{bin:oxcaml-fdo-decode} -dump-metadata -binary metadata/actions.exe))
+    (run %{exe:tools/fdo_annotations.exe} compare-sets metadata.actions.cmx.dump
+     metadata.actions.metadata)
+    (run mkdir -p metadata)
+    (with-stderr-to
+     metadata.constructs.cmx.dump
+     (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-metadata-names -dlinear
+      -color never -o metadata/constructs.cmx %{dep:constructs.ml}))
+    (run %{bin:ocamlopt.opt} -o metadata/constructs.exe metadata/constructs.cmx)
+    (with-stdout-to
+     metadata.constructs.metadata
+     (run %{bin:oxcaml-fdo-decode} -dump-metadata -binary
+      metadata/constructs.exe))
+    (run %{exe:tools/fdo_annotations.exe} compare-sets
+     metadata.constructs.cmx.dump metadata.constructs.metadata)
+    (run mkdir -p metadata)
+    (with-stderr-to
+     metadata.simplify.cmx.dump
+     (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-metadata-names -dlinear
+      -color never -o metadata/simplify.cmx %{dep:simplify.ml}))
+    (run %{bin:ocamlopt.opt} -o metadata/simplify.exe metadata/simplify.cmx)
+    (with-stdout-to
+     metadata.simplify.metadata
+     (run %{bin:oxcaml-fdo-decode} -dump-metadata -binary metadata/simplify.exe))
+    (run %{exe:tools/fdo_annotations.exe} compare-sets
+     metadata.simplify.cmx.dump metadata.simplify.metadata)
+    (run cat metadata.actions.metadata)))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (deps metadata.output metadata.output.corrected)
+ (action (diff metadata.output metadata.output.corrected)))
+
+(rule
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (action
   (progn
    (run mkdir -p codegen_default_without)
    (run %{bin:ocamlopt.opt} -c -color never -o

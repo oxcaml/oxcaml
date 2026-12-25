@@ -1,2 +1,4 @@
 common/*.ml
 common/*.mli
+decode/*.ml
+decode/*.mli
