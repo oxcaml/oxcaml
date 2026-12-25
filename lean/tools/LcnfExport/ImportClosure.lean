@@ -173,19 +173,26 @@ def checkLoadedFrom (m : Name) (olean : System.FilePath) : CoreM Unit := do
           remove its directory from the directories of -I."
 
 /-- The units that have a record of the driver in `dir`, each with a
-lower-case first letter. The record of a unit is `UNIT.lean-user`, or that
-name with a lower-case first letter. The driver writes it when the
-compilation of the module of the unit starts, and completes it when the
-compilation ends. A directory that has the record of a unit is therefore one
-into which the driver has compiled the module, or has started to. -/
-def recordedUnits (dir : System.FilePath) : IO (Std.HashSet String) := do
+lower-case first letter, and the path of the record of each. The record of a
+unit is `UNIT.lean-user`, or that name with a lower-case first letter. The
+driver writes it when the compilation of the module of the unit starts, and
+completes it when the compilation ends. A directory that has the record of a
+unit is therefore one into which the driver has compiled the module, or has
+started to. The path has the name of the file as `dir` lists it, also on a
+file system that ignores case. If `dir` has both names, the path is that of
+`UNIT.lean-user`. -/
+def recordedUnits (dir : System.FilePath) :
+    IO (Std.HashMap String System.FilePath) := do
   let entries ← try dir.readDir catch _ => pure #[]
-  let mut units : Std.HashSet String := {}
+  let mut units : Std.HashMap String System.FilePath := {}
   for entry in entries do
     let file := System.FilePath.mk entry.fileName
     if file.extension == some "lean-user" then
       if let some unit := file.fileStem then
-        units := units.insert unit.decapitalize
+        let lower := unit.decapitalize
+        units :=
+          if unit == lower then units.insertIfNew lower entry.path
+          else units.insert lower entry.path
   return units
 
 /-- The module whose name differs from that of `m` only in the case of its
@@ -200,15 +207,18 @@ def moduleOfSameUnit (m : Name) : Name :=
       else first.capitalize
     (other :: rest).foldl Name.mkStr .anonymous
 
-/-- Whether `dir` shows that the driver has compiled the module `d` into it,
-or has started to: `recorded`, the result of `recordedUnits` for `dir`, has
-the unit of `d`. A record does not name its module. It is taken to be that of
-the other module of the same unit if `dir` has the `.olean` file of that
-module. -/
-def hasRecordOf (dir : System.FilePath) (recorded : Std.HashSet String)
-    (d : Name) : IO Bool := do
-  if !recorded.contains (unitName d).decapitalize then return false
-  return !(← (modToFilePath dir (moduleOfSameUnit d) "olean").pathExists)
+/-- The record in `dir` which shows that the driver has compiled the module
+`d` into it, or has started to: that of the unit of `d` in `recorded`, the
+result of `recordedUnits` for `dir`. A record does not name its module. It is
+taken to be that of the other module of the same unit if `dir` has the
+`.olean` file of that module, and the result is then `none`. -/
+def recordOf? (dir : System.FilePath)
+    (recorded : Std.HashMap String System.FilePath) (d : Name) :
+    IO (Option System.FilePath) := do
+  let some record := recorded[(unitName d).decapitalize]? | return none
+  if ← (modToFilePath dir (moduleOfSameUnit d) "olean").pathExists then
+    return none
+  return some record
 
 /-- Whether `path` is a symbolic link to a file that does not exist. -/
 def isDanglingLink (path : System.FilePath) : IO Bool := do
@@ -322,14 +332,9 @@ def exportOnly (out olean library : System.FilePath)
     -- modules of the exporter are taken from the library, whatever these
     -- directories contain.
     unless d.getRoot == `LcnfInterface || d.getRoot == `LcnfExport do
-      let unit := unitName d
       let before := (known.zip records).take (found.getD known.length)
       for (dir, recorded) in before do
-        if ← hasRecordOf dir recorded d then
-          let upper := dir / s!"{unit}.lean-user"
-          let record :=
-            if ← upper.pathExists then upper
-            else dir / s!"{unit.decapitalize}.lean-user"
+        if let some record ← recordOf? dir recorded d then
           loadedElsewhereError m d olean dir record
         let link := modToFilePath dir d "olean"
         if d.getPrefix.isAnonymous && (← isDanglingLink link) then
@@ -374,8 +379,8 @@ def writeLoaded (dir : System.FilePath) (m : Name) : ExportM Unit := do
     else if ← inDir.pathExists then
       throwError "module {m} imports the module {d}, which Lean found at \
         {olean.getD ""} although {inDir} exists: remove one of the two."
-    else if ← hasRecordOf dir records d then
-      loadedElsewhereError m d olean dir (dir / s!"{unitName d}.lean-user")
+    else if let some record ← recordOf? dir records d then
+      loadedElsewhereError m d olean dir record
   writeModules (dir / s!"{unitName m}.lean-loaded") loaded
 
 end LcnfExport
