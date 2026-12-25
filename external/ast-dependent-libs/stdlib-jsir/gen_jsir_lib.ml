@@ -51,6 +51,8 @@ let cmxa = ref ""
 
 let cmi_dir = ref ""
 
+let stdlib_dir = ref ".."
+
 let flags = ref []
 
 (* [DIR=CMXA=CMI_DIR] *)
@@ -68,6 +70,10 @@ let speclist =
       Arg.Set_string cmxa,
       "FILE  The native archive, next to the sources" );
     "--cmi-dir", Arg.Set_string cmi_dir, "DIR  Where the native .cmi files are";
+    ( "--stdlib-dir",
+      Arg.Set_string stdlib_dir,
+      "DIR  Where the standard library is built for JSIR, relative to the \
+       rules (default: ..)" );
     ( "--flags",
       Arg.String (fun s -> flags := s :: !flags),
       "FLAGS  Extra flags for compiling the units (e.g. -extension-universe \
@@ -248,7 +254,7 @@ let parse_library_dep spec =
 
 let read_library_deps () =
   let stdlib =
-    library_dep ~dir:".."
+    library_dep ~dir:!stdlib_dir
       ~cmxa:(Filename.concat !ocaml_where "stdlib.cmxa")
       ~cmi_dir:!ocaml_where
   in
