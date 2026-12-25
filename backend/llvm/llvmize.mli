@@ -29,6 +29,14 @@
     OxCaml-Review-Status: ai:fable-5.2:xhigh *)
 [@@@ocaml.warning "+a-40-41-42"]
 
+(* CR yusumez: The interface here is rather confusing since it tries emulating
+   [Emit]'s interface. Most of these functions don't do much except update some
+   internal state, and [end_assembly] is the one that actually does the bulk of
+   the work: it writes the LLVM IR file, then runs opt and llc on it. The names
+   don't match what the functions do either: [init] opens the LLVM IR file,
+   [open_out] only records where llc's output goes, and [assemble_file] is only
+   needed when that output is assembly. *)
+
 val cfg : Cfg_with_layout.t -> unit
 
 val data : Cmm.data_item list -> unit
