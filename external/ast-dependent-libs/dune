@@ -40,7 +40,11 @@
   js_of_ocaml/js_of_ocaml.install
   js_of_ocaml/js_of_ocaml-toplevel.install
   stdlib-jsir/stdlib-jsir.install
-  stdlib-jsir/stdlib-wasm.install))
+  stdlib-jsir/stdlib-wasm.install
+  ; The js_of_ocaml libraries for JSIR, which dune does not install (see
+  ; stdlib-jsir/dune).
+  (alias stdlib-jsir/packages/js_of_ocaml-runtime/all)
+  (alias stdlib-jsir/packages/js_of_ocaml/all)))
 
 ; For js_of_ocaml's dune-workspace, which defines runtest-js and runtest-wasm.
 
