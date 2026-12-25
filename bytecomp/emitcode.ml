@@ -357,6 +357,12 @@ let remerge_events ev1 = function
     Kevent (Bytegen.merge_events ev1 ev2) :: c
   | c -> Kevent ev1 :: c
 
+(* An event linked to a parent or child event cannot share its position with
+   another linked event (see [Bytegen.merge_repr]). *)
+let can_remerge_events ev1 = function
+  | Kevent ev2 :: _ -> ev1.ev_repr = Event_none || ev2.ev_repr = Event_none
+  | _ -> true
+
 let rec emit = function
     [] -> ()
   (* Peephole optimizations *)
@@ -409,11 +415,13 @@ let rec emit = function
       end;
       emit c
   | Kpush :: (Kevent ({ev_kind = Event_before} as ev)) ::
-    (Kgetglobal _ as instr1) :: (Kgetfield _ as instr2) :: c ->
+    (Kgetglobal _ as instr1) :: (Kgetfield _ as instr2) :: c
+    when can_remerge_events ev c ->
       emit (Kpush :: instr1 :: instr2 :: remerge_events ev c)
   | Kpush :: (Kevent ({ev_kind = Event_before} as ev)) ::
     (Kacc _ | Kenvacc _ | Koffsetclosure _ | Kgetglobal _ | Kconst _ as instr)::
-    c ->
+    c
+    when can_remerge_events ev c ->
       emit (Kpush :: instr :: remerge_events ev c)
   | Kgetglobal id :: Kgetfield n :: c ->
       out opGETGLOBALFIELD; slot_for_getglobal id; out_int n; emit c

@@ -1,0 +1,4 @@
+external unbox_float : float -> float# = "%unbox_float"
+val g : int -> int = <fun>
+val x : int = 0
+
