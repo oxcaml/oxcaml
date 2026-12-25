@@ -27,6 +27,11 @@ module type S = sig
 
   val check_consistency :
     Linkenv.t -> string -> Cmx_format.unit_infos -> Digest.t -> unit
+
+  (* The object file that accompanies the [.cmx] file given as
+     [requested_filename] and found at [resolved_pathname]. *)
+  val object_file_of_unit :
+    requested_filename:string -> resolved_pathname:string -> string
 end
 
 module Make (Backend : Optcomp_intf.Backend) : S = struct
@@ -137,6 +142,20 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
       | exception Not_found ->
         Resolved_via_manifest_but_not_found_in_load_path object_filename
 
+  let object_file_of_unit ~requested_filename ~resolved_pathname =
+    match
+      find_companion_object_file ~requested_filename ~resolved_pathname
+        ~artifact_ext:Backend.ext_flambda_obj ~object_ext:Backend.ext_obj
+    with
+    | Adjacent object_pathname
+    | Resolved_via_manifest_and_found_in_load_path object_pathname ->
+      object_pathname
+    | Resolved_via_manifest_but_not_found_in_load_path object_filename ->
+      raise
+        (Linkenv.Error
+           (Companion_object_file_not_found_via_manifest
+              { object_filename; requested_filename }))
+
   let scan_file linkenv ~shared genfns requested_filename
       (full_paths, object_pathnames, tolink, cached_genfns_imports) =
     match read_file requested_filename with
@@ -174,18 +193,7 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
         }
       in
       let object_pathname =
-        match
-          find_companion_object_file ~requested_filename ~resolved_pathname
-            ~artifact_ext:Backend.ext_flambda_obj ~object_ext:Backend.ext_obj
-        with
-        | Adjacent object_pathname
-        | Resolved_via_manifest_and_found_in_load_path object_pathname ->
-          object_pathname
-        | Resolved_via_manifest_but_not_found_in_load_path object_filename ->
-          raise
-            (Linkenv.Error
-               (Companion_object_file_not_found_via_manifest
-                  { object_filename; requested_filename }))
+        object_file_of_unit ~requested_filename ~resolved_pathname
       in
       Profile.record_call ~accumulate:true "link/scan/check_consistency"
         (fun () ->
