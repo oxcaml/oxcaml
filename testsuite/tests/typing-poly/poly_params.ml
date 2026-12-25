@@ -33,8 +33,8 @@ let _ = poly1 (id (fun x -> x))
 Line 1, characters 14-31:
 1 | let _ = poly1 (id (fun x -> x))
                   ^^^^^^^^^^^^^^^^^
-Error: This argument has type "'b -> 'b" which is less general than
-         "'a. 'a -> 'a"
+Error: This argument has type "'a -> 'a" which is less general than
+         "'a0. 'a0 -> 'a0"
 |}];;
 
 let _ = poly1 (let r = ref None in fun x -> r := Some x; x)
@@ -42,8 +42,8 @@ let _ = poly1 (let r = ref None in fun x -> r := Some x; x)
 Line 1, characters 14-59:
 1 | let _ = poly1 (let r = ref None in fun x -> r := Some x; x)
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This argument has type "'b -> 'b" which is less general than
-         "'a. 'a -> 'a"
+Error: This argument has type "'a -> 'a" which is less general than
+         "'a0. 'a0 -> 'a0"
 |}];;
 
 let escape f = poly1 (fun x -> f x; x)
@@ -51,8 +51,8 @@ let escape f = poly1 (fun x -> f x; x)
 Line 1, characters 21-38:
 1 | let escape f = poly1 (fun x -> f x; x)
                          ^^^^^^^^^^^^^^^^^
-Error: This argument has type "'b -> 'b" which is less general than
-         "'a. 'a -> 'a"
+Error: This argument has type "'a -> 'a" which is less general than
+         "'a0. 'a0 -> 'a0"
 |}];;
 
 let poly2 : ('a. 'a -> 'a) -> int * string =
@@ -165,7 +165,7 @@ val needs_magic : ('a 'b. 'a -> 'b) -> string = <fun>
 Line 2, characters 20-32:
 2 | let _ = needs_magic (fun x -> x)
                         ^^^^^^^^^^^^
-Error: This argument has type "'c. 'c -> 'c" which is less general than
+Error: This argument has type "'b. 'b -> 'b" which is less general than
          "'a 'b. 'a -> 'b"
 |}];;
 

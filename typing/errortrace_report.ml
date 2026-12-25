@@ -392,18 +392,16 @@ let explanation (type variety) intro prev env
         *)
     end
   | Errortrace.Bad_jkind (t,e) ->
+    Variable_names.reserve t;
     Some (doc_printf "@ @[<hov>%a@]"
             (Jkind.Violation.report_with_offender
-               ~offender:(fun ppf ->
-                   prepare_for_printing [t];
-                   prepared_type_expr ppf t)
+               ~offender:(fun ppf -> type_expr_with_reserved_names ppf t)
                env) e)
   | Errortrace.Bad_jkind_sort (t,e) ->
+    Variable_names.reserve t;
     Some (doc_printf "@ @[<hov>%a@]"
             (Jkind.Violation.report_with_offender_sort
-               ~offender:(fun ppf ->
-                   prepare_for_printing [t];
-                   prepared_type_expr ppf t)
+               ~offender:(fun ppf -> type_expr_with_reserved_names ppf t)
                env) e)
   | Errortrace.Unequal_var_jkinds (t1,k1,t2,k2) ->
     let fmt_history t k ppf =

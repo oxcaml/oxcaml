@@ -179,9 +179,9 @@ Error: Signature mismatch:
        is not included in
          val poly_ g : 'a -> 'a
        The type "'a -> 'a" is not compatible with the type "'b -> 'b"
-       The kind of 'a is <genvar> addressable
+       The kind of 'b is <genvar> addressable
          because of the definition of g at line 5, characters 4-41.
-       But the kind of 'a must be a subkind of <genvar> addressable
+       But the kind of 'b must be a subkind of <genvar> addressable
          because of the definition of g at line 3, characters 4-53.
 |}]
 
@@ -210,9 +210,9 @@ Error: Signature mismatch:
        is not included in
          val g : ('a : bits8 addressable) ('b : bits8 addressable). 'a -> 'b
        The type "'a -> 'b" is not compatible with the type "'a -> 'c"
-       The layout of 'a is bits8 addressable
+       The layout of 'c is bits8 addressable
          because of the definition of g at line 5, characters 4-71.
-       But the layout of 'a must be a sublayout of bits8
+       But the layout of 'c must be a sublayout of bits8
          because of the definition of g at line 3, characters 4-62.
 |}]
 
