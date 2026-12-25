@@ -489,12 +489,11 @@ module Calling_conventions = struct
       (* Same as [Default] but threads runtime registers through and passes the
          function address through RAX. Used for [caml_c_call] *)
     | Oxcaml_c_call_stack_args
-      (* Passes the number of bytes on the stack to be transferred in R12 in
-         addition to [Ocaml_c_call]. Used for
-         [caml_c_call_stack_args_llvm_backend] *)
+      (* Like [Oxcaml_c_call], but also passes the start and end of the buffer
+         of stack arguments in R13 and R12. Used for [caml_c_call_stack_args] *)
     | Oxcaml_alloc
   (* Saves almost all registers (see [Proc.destroyed_at_alloc_or_poll]),
-     otherwise behaves like [Ocaml]. Used for [caml_call_gc] and
+     otherwise behaves like [Oxcaml]. Used for [caml_call_gc] and
      [caml_call_local_realloc] *)
 
   let to_string = function

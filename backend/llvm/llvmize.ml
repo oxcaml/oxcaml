@@ -319,9 +319,9 @@ let call_llvm_intrinsic_no_res t name args =
   emit_ins_no_res t (llvm_intrinsic_call_ins t name args None)
 
 (* [llvm.oxcaml.gc.ptrtoint] and [llvm.oxcaml.gc.inttoptr] are opaque wrappers
-   around [inttoptr] and [ptrtoint] respectively. They are marked as writing
-   inaccessible memory so that LLVM doesn't move [Val]s across GC points. They
-   are then lowered by the RS4GC pass where proper relocations are inserted. *)
+   around [ptrtoint] and [inttoptr] respectively. They read inaccessible memory,
+   which calls that may collect write, so LLVM doesn't move them across GC
+   points. The RS4GC pass inserts the relocations and then lowers them. *)
 
 let cast t arg (to_ : T.t) =
   let from : T.t = V.get_type arg in
@@ -476,8 +476,8 @@ let landing_pad t label =
       (I.landingpad
          (T.Struct
             [ T.val_ptr (* exn bucket, normally in rax *);
-              T.i64 (* domainstate ptr, normally in r14 *);
-              T.i64 (* allocation ptr, normally in r15 *) ]))
+              T.i64 (* allocation ptr, normally in r15 *);
+              T.i64 (* domainstate ptr, normally in r14 *) ]))
   in
   call_llvm_intrinsic_no_res t "lifetime.end.p0"
     [V.of_int 16; get_trap_block t label];

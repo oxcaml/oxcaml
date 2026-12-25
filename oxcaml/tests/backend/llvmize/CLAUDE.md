@@ -90,7 +90,7 @@ Tests with foreign C functions:
 (* extcalls.ml - compiled with LLVM *)
 external my_function : int -> int = "stub_function"
 
-(* extcalls_defn.c - compiled with clang *)
+(* extcalls_defn.c - compiled with the C compiler of the build *)
 value stub_function(value x) { ... }
 ```
 
@@ -134,7 +134,7 @@ Add a case to an existing test (below) when it fits, as a submodule with a comme
 
 - Tests require AMD64 architecture
 - OXCAML_LLVM_BIN_DIR environment variable must be set
-- All tests run with `-O3 -g` optimization flags
+- Tests run with `-O3 -g`, except those that override the flags in `gen/gen_dune.ml` (e.g. `tailcall_self` and `reraise_const`)
 - Poll insertion is enabled (`-enable-poll-insertion`), even if the compiler is configured without it
 
 ## Test Categories
