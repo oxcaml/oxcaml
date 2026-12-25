@@ -3442,8 +3442,7 @@ let name_recursion sdecl id decl =
         type_manifest = Some ty';
         type_ikind =
           Types.ikinds_todo
-            (Format_doc.asprintf "name_recursion path=%a"
-              Path.print (Path.Pident id)) }
+            ("name_recursion path=" ^ Ident.name id) }
     else decl
   | _ -> decl
 
@@ -5061,8 +5060,8 @@ let transl_with_constraint id ?fixed_row_path ~sig_env ~sig_decl ~outer_env
           type_jkind;
           type_ikind =
             (let reason =
-               Format.asprintf "transl_with_constraint unboxed path=%a"
-                 (Format_doc.compat Path.print) (Path.unboxed_version path)
+               "transl_with_constraint unboxed path="
+               ^ Path.name (Path.unboxed_version path)
              in
              Types.ikinds_todo reason);
           type_private = priv;
@@ -5100,8 +5099,7 @@ let transl_with_constraint id ?fixed_row_path ~sig_env ~sig_decl ~outer_env
       type_jkind;
       type_ikind =
         (let reason =
-           Format.asprintf "transl_with_constraint path=%a"
-             (Format_doc.compat Path.print) decl_path
+           "transl_with_constraint path=" ^ Path.name decl_path
          in
          Types.ikinds_todo reason);
       type_private = priv;
