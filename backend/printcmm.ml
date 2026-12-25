@@ -161,6 +161,7 @@ let chunk = function
   | Word_static_block -> "static_block"
   | Word_code_pointer -> "code_pointer"
   | Word_out_of_heap_data_pointer -> "out_of_heap_data_pointer"
+  | Sixtyfour -> "int64"
   | Word_mask -> "mask"
   | Word_val -> "val"
   | Single { reg = Float64 } -> "float32_as_float64"
