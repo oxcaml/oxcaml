@@ -85,6 +85,18 @@ let rebuild_arm uacc arm (action, ~annotations, use_id, arity, env_at_use)
     Simplify_common.clear_demoted_trap_action_and_patch_unused_exn_bucket uacc
       action
   in
+  (* CR-someday yusumez: These FDO orphans are lost if the switch is removed
+     when it is rebuilt. *)
+  let annotations =
+    match
+      Apply_cont_rewrite_id.Map.find_or_null use_id
+        (UA.fdo_orphans uacc).after_use
+    with
+    | Null -> annotations
+    | This fdo_orphans ->
+      Branch_annotations.map_fdo_annotation annotations ~f:(fun annotation ->
+          Fdo_annotation.combine annotation fdo_orphans)
+  in
   let create_arm action =
     let annotations =
       if UE.is_cold_continuation (UA.uenv uacc) (Apply_cont.continuation action)
@@ -876,7 +888,7 @@ let simplify_arm arm (switch_arm, env_at_use) (arms, dacc) =
   let dacc =
     DA.map_flow_acc dacc
       ~f:
-        (Flow.Acc.add_apply_cont_args ~rewrite_id
+        (Flow.Acc.add_apply_cont_args ~is_switch_arm:true ~rewrite_id
            (Apply_cont.continuation action)
            args)
   in
@@ -1066,6 +1078,14 @@ let simplify_switch dacc switch ~down_to_up =
       (* Rewrite to a regular apply_cont so that it is an inlinable use. *)
       let denv_at_use = DE.with_typing_env (DA.denv dacc) env_at_use in
       let dacc = DA.with_denv dacc denv_at_use in
+      (* The FDO counters of the arm are orphaned. *)
+      let dacc =
+        DA.map_flow_acc dacc
+          ~f:
+            (Flow.Acc.add_fdo_orphans
+               (Switch_arm.annotations arm |> Branch_annotations.fdo_annotation
+               |> DE.rewrite_fdo_annotation denv_at_use))
+      in
       Simplify_apply_cont_expr.simplify_apply_cont dacc (Switch_arm.action arm)
         ~down_to_up:(fun dacc simplified_expr ->
           down_to_up dacc

@@ -101,10 +101,33 @@ let simplify_expr_built_from_apply ~simplify_expr dacc expr ~down_to_up =
   simplify_expr dacc expr ~down_to_up
 
 let simplify_self_tail_call dacc apply self_cont ~down_to_up =
+  let dacc =
+    DA.map_flow_acc dacc
+      ~f:
+        (Flow.Acc.add_fdo_orphans
+           (Fdo_annotation.of_list
+              (Option.to_list (Apply.callsite_counter apply))))
+  in
   Simplify_apply_cont_expr.simplify_apply_cont dacc
     (Apply_cont_expr.create self_cont ~args:(Apply.args apply)
        ~dbg:(Apply.dbg apply))
     ~down_to_up
+
+(* Inlining [apply] orphans its callsite counter and the entry counters of the
+   callee. [dacc] is the one for the inlined body. *)
+let add_fdo_orphans_of_inlined_call dacc apply ~callee's_code_metadata =
+  let entry_annotation =
+    Code_metadata.fdo_entry_annotation callee's_code_metadata
+    |> Fdo_annotation.With_body_hash.annotation
+    |> DE.rewrite_fdo_annotation (DA.denv dacc)
+  in
+  DA.map_flow_acc dacc
+    ~f:
+      (Flow.Acc.add_fdo_orphans
+         (Fdo_annotation.combine
+            (Fdo_annotation.of_list
+               (Option.to_list (Apply.callsite_counter apply)))
+            entry_annotation))
 
 let simplify_direct_tuple_application ~simplify_expr dacc apply
     ~callee's_code_id ~callee's_code_metadata ~down_to_up =
@@ -331,6 +354,9 @@ let simplify_direct_full_application ~simplify_expr ~rebuild_expr dacc apply
   match inlined with
   | Inline (dacc, inlined) ->
     let is_cold = Code_metadata.cold callee's_code_metadata in
+    let dacc =
+      add_fdo_orphans_of_inlined_call dacc apply ~callee's_code_metadata
+    in
     let down_to_up dacc simplified_body =
       let simplified_body =
         update_direct_call_benefit simplified_body ~original_call

@@ -131,7 +131,9 @@ module Continuation_info = struct
       code_ids : Name_occurrences.t Code_id.Map.t;
       value_slots : Name_occurrences.t Name.Map.t Value_slot.Map.t;
       apply_cont_args :
-        Cont_arg.t Numeric_types.Int.Map.t Continuation_callsite_map.t
+        Cont_arg.t Numeric_types.Int.Map.t Continuation_callsite_map.t;
+      unconditional_exit_use : Apply_cont_rewrite_id.t option;
+      fdo_orphans : Fdo_annotation.t
     }
 
   let [@ocamlformat "disable"] print ppf
@@ -147,7 +149,9 @@ module Continuation_info = struct
         defined;
         code_ids;
         value_slots;
-        apply_cont_args
+        apply_cont_args;
+        unconditional_exit_use;
+        fdo_orphans
       } =
     Format.fprintf ppf "@[<hov 1>(\
         @[<hov 1>(continuation %a)@]@ \
@@ -162,7 +166,9 @@ module Continuation_info = struct
         @[<hov 1>(defined %a)@]@ \
         @[<hov 1>(code_ids %a)@]@ \
         @[<hov 1>(value_slots %a)@]@ \
-        @[<hov 1>(apply_cont_args %a)@]\
+        @[<hov 1>(apply_cont_args %a)@]@ \
+        @[<hov 1>(unconditional_exit_use %a)@]@ \
+        @[<hov 1>(fdo_orphans %a)@]\
       )@]"
       Continuation.print continuation
       (if recursive then "(recursive) " else "")
@@ -183,6 +189,9 @@ module Continuation_info = struct
       (Continuation.Map.print (Apply_cont_rewrite_id.Map.print
         (Numeric_types.Int.Map.print Cont_arg.print)))
       apply_cont_args
+      (Format.pp_print_option ~none:(fun ppf () -> Format.fprintf ppf "none")
+         Apply_cont_rewrite_id.print) unconditional_exit_use
+      Fdo_annotation.print fdo_orphans
 end
 
 (* Flow accumulator *)
@@ -339,6 +348,25 @@ module Mutable_unboxing_result = struct
       (Named_rewrite_id.Map.print Named_rewrite.print) let_rewrites
 end
 
+(* Result of the flow analysis: FDO orphans *)
+(* **************************************** *)
+
+module Fdo_orphans_result = struct
+  type t =
+    { at_entry : Fdo_annotation.t;
+      after_use : Fdo_annotation.t Apply_cont_rewrite_id.Map.t
+    }
+
+  let [@ocamlformat "disable"] print ppf { at_entry; after_use } =
+    Format.fprintf ppf
+      "@[<hov 1>(\
+         @[<hov 1>(at_entry@ %a)@]@ \
+         @[<hov 1>(after_use@ %a)@]\
+       )@]"
+      Fdo_annotation.print at_entry
+      (Apply_cont_rewrite_id.Map.print Fdo_annotation.print) after_use
+end
+
 (* Result of the flow analysis *)
 (* *************************** *)
 
@@ -346,18 +374,22 @@ module Flow_result = struct
   type t =
     { data_flow_result : Data_flow_result.t;
       aliases_result : Alias_result.t;
-      mutable_unboxing_result : Mutable_unboxing_result.t
+      mutable_unboxing_result : Mutable_unboxing_result.t;
+      fdo_orphans_result : Fdo_orphans_result.t
     }
 
   let [@ocamlformat "disable"] print ppf
-      { data_flow_result; aliases_result; mutable_unboxing_result; } =
+      { data_flow_result; aliases_result; mutable_unboxing_result;
+        fdo_orphans_result } =
     Format.fprintf ppf
       "@[<hov 1>(\
          @[<hov 1>(data_flow_result@ %a)@]@ \
          @[<hov 1>(aliases_result@ %a)@]@ \
-         @[<hov 1>(mutable_unboxing_result@ %a)@]\
+         @[<hov 1>(mutable_unboxing_result@ %a)@]@ \
+         @[<hov 1>(fdo_orphans_result@ %a)@]\
        )@]"
     Data_flow_result.print data_flow_result
     Alias_result.print aliases_result
     Mutable_unboxing_result.print mutable_unboxing_result
+    Fdo_orphans_result.print fdo_orphans_result
 end
