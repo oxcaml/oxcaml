@@ -946,10 +946,14 @@ Error: Signature mismatch:
          external add :
            int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
            = "%int32_add"
-       The type "int32 -> int32 -> int32" is not compatible with the type
-         "int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]"
-       Type "int32 -> int32" is not compatible with type
-         "int32 @ [< 'n] -> int32 @ [> 'n | 'm]"
+       The type
+         "... -> int32 -> int32"
+       is not compatible with the type
+         "... -> int32 @ [< 'm] -> int32 @ [> 'm]"
+       Type
+         "int32 -> int32"
+       is not compatible with type
+         "int32 @ [< 'm] -> int32 @ [> 'm]"
        The argument mode was expected to be "global" but is "local"
 |}];;
 
@@ -990,15 +994,16 @@ Error: Signature mismatch:
            int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
            = "%int32_add"
        The type
-         "int32 @ local forkable unyielding ->
+         "... ->
          int32 @ local forkable unyielding -> int32 @ local forkable
          unyielding"
        is not compatible with the type
-         "int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]"
+         "... -> int32 @ [< 'm] -> int32 @ [> 'm]"
        Type
          "int32 @ local forkable unyielding -> int32 @ local forkable
          unyielding"
-       is not compatible with type "int32 @ [< 'n] -> int32 @ [> 'n | 'm]"
+       is not compatible with type
+         "int32 @ [< 'm] -> int32 @ [> 'm]"
        The return mode was expected to be "global" but is "local"
 |}];;
 

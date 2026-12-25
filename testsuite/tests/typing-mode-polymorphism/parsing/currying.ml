@@ -165,9 +165,12 @@ Error: Signature mismatch:
        is not included in
          val f : (int -> int -> int) @ local -> unit
        The type
-         "(int @ 'm -> (int -> int) @ [< global]) @ 'n -> unit @ [> dynamic]"
-       is not compatible with the type "(int -> int -> int) @ local -> unit"
-       Type "int @ 'm -> (int -> int) @ [< global]" is not compatible with type
+         "(int @ 'm -> (int -> int) @ [< global]) @ 'n -> ..."
+       is not compatible with the type
+         "(int -> int -> int) @ local -> ..."
+       Type
+         "int @ 'm -> (int -> int) @ [< global]"
+       is not compatible with type
          "int -> (int -> int) @ local"
        The return mode was expected to be "global" but is "local"
 |}]
@@ -212,13 +215,13 @@ Error: Signature mismatch:
        is not included in
          val f : (int @ [> 'm] -> int @ 'n -> int @ [< 'm]) @ local -> unit
        The type
-         "(int @ 'm -> (int @ 'n -> int @ [< 'o]) @ [< global]) @ 'p ->
-         unit @ [> dynamic]"
+         "(int @ 'm -> (int @ 'n -> int @ [< 'o]) @ [< global]) @ 'p -> ..."
        is not compatible with the type
          "(int @ [< past('q) > 'o] ->
           (int @ 'n -> int @ [< 'o]) @ [> past('q) | local nonportable unforkable yielding stateful]) @ local ->
-         unit"
-       Type "int @ 'm -> (int @ 'n -> int @ [< 'o]) @ [< global]"
+         ..."
+       Type
+         "int @ 'm -> (int @ 'n -> int @ [< 'o]) @ [< global]"
        is not compatible with type
          "int @ [< past('q) > 'o] ->
          (int @ 'n -> int @ [< 'o]) @ [> past('q) | local nonportable unforkable yielding stateful]"

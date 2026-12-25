@@ -2005,15 +2005,16 @@ Error: Signature mismatch:
        is not included in
          val add : int32 @ local -> int32 @ local -> int32
        The type
-         "int32 @ local forkable unyielding ->
+         "... ->
          int32 @ local forkable unyielding -> int32 @ local forkable
          unyielding"
        is not compatible with the type
-         "int32 @ local -> int32 @ local -> int32"
+         "... -> int32 @ local -> int32"
        Type
          "int32 @ local forkable unyielding -> int32 @ local forkable
          unyielding"
-       is not compatible with type "int32 @ local -> int32"
+       is not compatible with type
+         "int32 @ local -> int32"
        The return mode was expected to be "global" but is "local"
 |}]
 module Opt32 : sig external add : (int32[@local_opt]) -> (int32[@local_opt]) -> (int32[@local_opt]) = "%int32_add" end = Int32
@@ -2045,15 +2046,16 @@ Error: Signature mismatch:
        is not included in
          val add : int32 @ local -> int32 @ local -> int32
        The type
-         "int32 @ local forkable unyielding ->
+         "... ->
          int32 @ local forkable unyielding -> int32 @ local forkable
          unyielding"
        is not compatible with the type
-         "int32 @ local -> int32 @ local -> int32"
+         "... -> int32 @ local -> int32"
        Type
          "int32 @ local forkable unyielding -> int32 @ local forkable
          unyielding"
-       is not compatible with type "int32 @ local -> int32"
+       is not compatible with type
+         "int32 @ local -> int32"
        The return mode was expected to be "global" but is "local"
 |}]
 
@@ -2465,9 +2467,13 @@ Error: Signature mismatch:
          val foo : (float -> string) inv
        is not included in
          val foo : (float -> string @ local) inv
-       The type "(float -> string) inv" is not compatible with the type
+       The type
+         "(float -> string) inv"
+       is not compatible with the type
          "(float -> string @ local) inv"
-       Type "float -> string" is not compatible with type
+       Type
+         "float -> string"
+       is not compatible with type
          "float -> string @ local"
        The return mode was expected to be "global" but is "local"
 |}]
@@ -2497,9 +2503,13 @@ Error: Signature mismatch:
          val foo : (float -> string) contra
        is not included in
          val foo : (float -> string @ local) contra
-       The type "(float -> string) contra" is not compatible with the type
+       The type
+         "(float -> string) contra"
+       is not compatible with the type
          "(float -> string @ local) contra"
-       Type "float -> string" is not compatible with type
+       Type
+         "float -> string"
+       is not compatible with type
          "float -> string @ local"
        The return mode was expected to be "global" but is "local"
 |}]
@@ -2529,9 +2539,13 @@ Error: Signature mismatch:
          val foo : (float -> string @ local) inv
        is not included in
          val foo : (float -> string) inv
-       The type "(float -> string @ local) inv" is not compatible with the type
+       The type
+         "(float -> string @ local) inv"
+       is not compatible with the type
          "(float -> string) inv"
-       Type "float -> string @ local" is not compatible with type
+       Type
+         "float -> string @ local"
+       is not compatible with type
          "float -> string"
        The return mode was expected to be "global" but is "local"
 |}]
@@ -2552,9 +2566,13 @@ Error: Signature mismatch:
          val foo : (float -> string @ local) co
        is not included in
          val foo : (float -> string) co
-       The type "(float -> string @ local) co" is not compatible with the type
+       The type
+         "(float -> string @ local) co"
+       is not compatible with the type
          "(float -> string) co"
-       Type "float -> string @ local" is not compatible with type
+       Type
+         "float -> string @ local"
+       is not compatible with type
          "float -> string"
        The return mode was expected to be "global" but is "local"
 |}]
