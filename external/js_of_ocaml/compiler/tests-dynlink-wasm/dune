@@ -17,7 +17,9 @@
   (:standard -linkall))
  (modes wasm)
  (wasm_of_ocaml
-  (compilation_mode separate)))
+  (compilation_mode separate)
+  (link_flags
+   (:standard --dynlink))))
 
 (rule
  (target plugin.cmo)
@@ -98,7 +100,9 @@
   (:standard -linkall))
  (modes wasm)
  (wasm_of_ocaml
-  (compilation_mode separate)))
+  (compilation_mode separate)
+  (link_flags
+   (:standard --dynlink))))
 
 (rule
  (target main_compile_and_load.out)
@@ -131,7 +135,9 @@
   (:standard -linkall))
  (modes wasm)
  (wasm_of_ocaml
-  (compilation_mode separate)))
+  (compilation_mode separate)
+  (link_flags
+   (:standard --dynlink))))
 
 (rule
  (target dynlink_loadfile.out)
