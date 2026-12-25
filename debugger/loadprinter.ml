@@ -84,6 +84,7 @@ let rec eval_address = function
     (* We can ignore [_field_sorts] since the debugger runs only bytecode *)
 
 let eval_value_path env path =
+  let path = Env.normalize_value_path None env path in
   match Env.find_value_address ~loc:Location.none path env with
   | addr -> eval_address addr
   | exception Not_found ->

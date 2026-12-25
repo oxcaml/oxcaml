@@ -87,6 +87,7 @@ let rec address path event = function
       Debugcom.Remote_value.field v pos
 
 let value_path event env path =
+  let path = Env.normalize_value_path None env path in
   match Env.find_value_address ~loc:Location.none path env with
   | addr -> address path event addr
   | exception Not_found ->

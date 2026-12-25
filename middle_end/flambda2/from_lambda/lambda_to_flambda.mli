@@ -16,6 +16,12 @@
 
 (** Conversion from Lambda to Flambda. *)
 
+(** The module aliases absent at runtime in the block that the given code
+    evaluates to, as far as the code shows: for each, the positions that lead to
+    it from that block, and the name of the compilation unit that its target
+    belongs to. *)
+val absent_modules : Lambda.lambda -> (int list * Compilation_unit.Name.t) list
+
 val lambda_to_flambda :
   mode:'mode Flambda_features.mode ->
   machine_width:Target_system.Machine_width.t ->

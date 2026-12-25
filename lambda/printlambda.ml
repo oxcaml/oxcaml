@@ -376,6 +376,8 @@ let primitive ppf = function
       in
       fprintf ppf "global%s %a!"
         static (Format_doc.compat Compilation_unit.print) cu
+  | Pabsent_module -> fprintf ppf "absent_module"
+  | Pchase -> fprintf ppf "chase"
   | Pgetpredef id -> fprintf ppf "getpredef %a!" Ident.print id
   | Pmakeblock(tag, Immutable, shape, mode) ->
       fprintf ppf "make%sblock %i%a"
@@ -981,6 +983,8 @@ let name_of_primitive = function
   | Pbytes_to_string -> "Pbytes_to_string"
   | Pignore -> "Pignore"
   | Pgetglobal _ -> "Pgetglobal"
+  | Pabsent_module -> "Pabsent_module"
+  | Pchase -> "Pchase"
   | Pgetpredef _ -> "Pgetpredef"
   | Pmakeblock _ -> "Pmakeblock"
   | Pmakefloatblock _ -> "Pmakefloatblock"
