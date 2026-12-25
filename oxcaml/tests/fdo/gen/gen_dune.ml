@@ -28,6 +28,9 @@ let run args = field "run" (atoms args)
 
 let progn = function [action] -> action | actions -> field "progn" actions
 
+let without_ocamlparam actions =
+  field "setenv" [Atom "OCAMLPARAM"; Atom "\"\""; progn actions]
+
 (* The file for the dumps of a compile to [output]. It is in the directory of
    the rule, as dune requires of its targets. *)
 let dump_file output =
@@ -158,6 +161,18 @@ module Traced = struct
   let decode_profile t =
     [ decode t ["-o"; profile t];
       run ["%{bin:oxcaml-fdo-decode}"; "-dump"; profile t; "-binary"; exe t] ]
+
+  (* Compile with the profile, [flags] and -dfdo, and print the dump. *)
+  let compile_with_profile t ~stage flags =
+    let output =
+      t.dir ^ "/" ^ stage ^ "/" ^ Filename.chop_extension t.source ^ ".cmx"
+    in
+    let dump = dump_file output in
+    compile ~output
+      ~flags:
+        (fixed_flags @ ["-O3"; "-fdo-profile"; profile t] @ flags @ ["-dfdo"])
+      ~stderr:dump t.source
+    @ [run ["cat"; dump]]
 end
 
 (* {2 Tests} *)
@@ -305,15 +320,20 @@ let metadata ~sources ~print =
 
 (* The stages of the traced program [name ^ ".ml"]. The output of a stage is
    compared with [<name>.<stage>.output]. [profile] prints the profile decoded
-   from the trace. *)
+   from the trace, and [counts] prints the derived block and edge counts.
+
+   [counts] prints the blocks of the Cfg, which the flags that some CI builds
+   set in OCAMLPARAM change. Command-line flags cannot override them, so the
+   stages run without OCAMLPARAM. *)
 let traced name =
   let traced = { Traced.dir = name; source = name ^ ".ml" } in
-  let stage stage actions = name ^ "." ^ stage, actions in
+  let stage stage actions = name ^ "." ^ stage, [without_ocamlparam actions] in
   expect_all ~requires:amd64_linux
     [ stage "profile"
         (Traced.compile_with_metadata traced
         @ Traced.trace traced
-        @ Traced.decode_profile traced) ]
+        @ Traced.decode_profile traced);
+      stage "counts" (Traced.compile_with_profile traced ~stage:"counts" []) ]
 
 let tests =
   [ units
