@@ -1757,30 +1757,24 @@ module Fdo : sig
 
   val begin_function : Linear.fundecl -> start:L.t -> unit
 
-  (** Record the call instruction that was just emitted. *)
   val record_call : tail:bool -> Fdo_counter.t option -> unit
 
-  (** Record the jump-table indirect jump that was just emitted. *)
   val record_jump_table : Linear.successor array -> unit
 
-  (** Record an exception handler of the current function. *)
   val record_handler : L.t -> unit
 
-  (** Conditional jumps emitted for a single instruction. Only the last jump can
-      fall through, so only the last jump gets the fallthrough counters. *)
+  (** A sequence of conditional jumps emitted for a single instruction. *)
   module Jumps : sig
     type t
 
     val create : unit -> t
 
-    (** Add the conditional jump that was just emitted. *)
     val add : t -> taken:Fdo_annotation.t -> unit
 
+    (** [fallthrough] only goes on the last jump. *)
     val record : t -> fallthrough:Fdo_annotation.t -> unit
   end
 
-  (** Finish recording the current function. This must be called after peephole
-      optimisation of the function's code. *)
   val end_function : unit -> unit
 
   val emit_section : unit -> unit
@@ -1796,19 +1790,14 @@ end = struct
       | Jump_table of (Label.t * Fdo_annotation.t) list
   end
 
-  (* State for the function being emitted. Instructions are recorded by output
-     position. In [end_function], after peephole optimisation, surviving
-     instructions get labels and are passed to [Fdo_metadata_encode]. *)
   type function_state =
     { metadata : Fdo_metadata_encode.function_metadata;
       mutable rev_instructions : (X86_proc.output_pos * Instruction.t) list;
       mutable handlers : L.t list
     }
 
-  (* [None] without -fdo-metadata. *)
   let unit_metadata : Fdo_metadata_encode.t option ref = ref None
 
-  (* [None] outside functions or without -fdo-metadata. *)
   let current : function_state option ref = ref None
 
   let reset () =
