@@ -77,10 +77,7 @@ let return_and_cache status =
 type result =
   { config : Mconfig.t;
     initial_env : Env.t;
-    initial_snapshot : Types.snapshot;
-    initial_stamp : int;
     stamp : int;
-    initial_uid_stamp : int;
     typedtree : typedtree_items;
     cache_stat : typer_cache_stats
   }
@@ -316,10 +313,7 @@ let run config parsetree =
   Typecore.reset_delayed_checks ();
   { config;
     initial_env = cached_result.env;
-    initial_snapshot = cached_result.snapshot;
-    initial_stamp = cached_result.ident_stamp;
     stamp;
-    initial_uid_stamp = cached_result.uid_stamp;
     typedtree = cached_result.value;
     cache_stat
   }
