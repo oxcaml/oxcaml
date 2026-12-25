@@ -78,10 +78,7 @@ let k : 'a @ [< 'n > 'm] -> 'a @ [< 'm > 'n] = fun x -> x
 [%%expect{|
 val k : 'a @ [< 'm > 'n] -> 'a @ [< 'n > 'm] = <fun>
 |}, Principal{|
-val k :
-  'a @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] ->
-  'a @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] =
-  <fun>
+val k : 'a -> 'a = <fun>
 |}]
 
 (* Mode variables in recursive let bindings *)
@@ -93,9 +90,7 @@ val k :
 
 let rec f : 'a @ [< 'm] -> 'a @ [> 'm] = fun x -> x
 [%%expect{|
-val f :
-  'a @ [< global many unique portable uncontended forkable unyielding stateless read_write static] ->
-  'a @ 'm = <fun>
+val f : 'a @ unique stateless static -> 'a @ 'm = <fun>
 |}, Principal{|
 val f :
   'a @ [< global many portable uncontended forkable unyielding stateless read_write] ->
@@ -119,9 +114,7 @@ let foo (x @ portable) =
   use_portable y
 [%%expect{|
 val use_portable : 'a @ [< portable] -> unit @ 'm = <fun>
-val foo :
-  'a @ [< global many unique portable uncontended forkable unyielding stateless read_write static] ->
-  unit @ [> dynamic] = <fun>
+val foo : 'a @ unique stateless static -> unit @ [> dynamic] = <fun>
 |}, Principal{|
 val use_portable : 'a @ [< portable] -> unit @ 'm = <fun>
 Line 4, characters 15-16:
@@ -182,12 +175,6 @@ val h :
 let rec g () = f (fun x -> x)
 and f = (fun k -> ignore (k ""); k 1 : ('a. 'a -> 'a) @ [< 'm] -> int)
 [%%expect{|
-val g : unit @ 'm -> int @ [> dynamic] = <fun>
-val f :
-  ('a. 'a -> 'a) @ [< many] ->
-  int @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] =
-  <fun>
-|}, Principal{|
 val g : unit @ 'm -> int @ [> dynamic] = <fun>
 val f : ('a. 'a -> 'a) @ [< many] -> int = <fun>
 |}]

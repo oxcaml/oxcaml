@@ -230,11 +230,11 @@ Error: Signature mismatch:
            int32 @ [< 'm & global] ->
            int32 @ [< 'n & global] -> int32 @ [> 'n | 'm] @@ stateless
        The type
-         "int32 @ [< 'm & global] ->
-         int32 @ [< 'n & global] -> int32 @ [< global > 'n | 'm]"
+         "int32 @ [< 'm & past('n) & global] ->
+         (int32 @ [< 'o & global] -> int32 @ [< global > 'o | 'm]) @ [> past('n) | nonportable stateful]"
        is not compatible with the type
-         "int32 @ [< 'o & global] ->
-         int32 @ [< 'p & global] -> int32 @ [> 'p | 'o]"
+         "int32 @ [< 'p & past('q) & global] ->
+         (int32 @ [< 'mm0 & global] -> int32 @ [> 'mm0 | 'p]) @ [> past('q)]"
        The return mode was expected to be "stateless" but is "stateful"
 |}];;
 
@@ -700,10 +700,11 @@ Error: Signature mismatch:
        is not included in
          val eq : 'a @ [< 'm] -> ('a @ [< 'n] -> bool) @ [> 'n | 'm]
        The type
-         "'a @ [> past('m) | local] -> 'a @ [> past('n) | local] -> bool"
+         "'a @ [< past('m) > past('n) | local] ->
+         ('a @ [> past('o) | local] -> bool) @ [> past('m) | local nonportable stateful]"
        is not compatible with the type
-         "'a @ [< 'o & past('m)] ->
-         ('a @ [< 'p & past('n)] -> bool) @ [> 'p | 'o]"
+         "'a @ [< 'p & past('n)] ->
+         ('a @ [< 'q & past('o)] -> bool) @ [> 'q | 'p]"
        The return mode was expected to be "stateless" but is "stateful"
 |}];;
 

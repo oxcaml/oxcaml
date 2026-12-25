@@ -815,12 +815,9 @@ Error: Signature mismatch:
            unit @ [> dynamic]
        is not included in
          val g : ('a -> int) -> unit
-       The type
-         "('a @ [> local] -> 'b @ 'm -> 'c @ [< 'n] -> 'c @ [> 'n]) @ [< many uncontended read_write] ->
-         unit @ [> dynamic]"
+       The type "('a @ local -> 'b -> 'c -> 'c) -> unit"
        is not compatible with the type "('a -> int) -> unit"
-       Type "'b @ 'm -> 'c @ [< 'n] -> 'c @ [> 'n]" is not compatible with type
-         "int"
+       Type "'b -> ('c -> 'c) @ local" is not compatible with type "int"
 |}]
 
 let call_and_return f x = f x, f

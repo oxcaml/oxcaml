@@ -164,10 +164,9 @@ Error: Signature mismatch:
          val f : (int @ 'm -> 'a @ [< global]) @ 'n -> unit @ [> dynamic]
        is not included in
          val f : (int -> int -> int) @ local -> unit
-       The type
-         "(int @ 'm -> (int -> int) @ [< global]) @ 'n -> unit @ [> dynamic]"
+       The type "(int -> (int -> int) @ [< global]) -> unit"
        is not compatible with the type "(int -> int -> int) @ local -> unit"
-       Type "int @ 'm -> (int -> int) @ [< global]" is not compatible with type
+       Type "int -> (int -> int) @ [< global]" is not compatible with type
          "int -> (int -> int) @ local"
        The return mode was expected to be "global" but is "local"
 |}]
@@ -211,17 +210,15 @@ Error: Signature mismatch:
          val f : (int @ 'm -> 'a @ [< global]) @ 'n -> unit @ [> dynamic]
        is not included in
          val f : (int @ [> 'm] -> int @ 'n -> int @ [< 'm]) @ local -> unit
-       The type
-         "(int @ 'm -> (int @ 'n -> int @ [< 'o]) @ [< global]) @ 'p ->
-         unit @ [> dynamic]"
+       The type "(int @ 'm -> (int @ 'n -> int @ [< 'o]) @ [< global]) -> unit"
        is not compatible with the type
-         "(int @ [< past('q) > 'o] ->
-          (int @ 'n -> int @ [< 'o]) @ [> past('q) | local nonportable unforkable yielding stateful]) @ local ->
+         "(int @ [< past('p) > 'o] ->
+          (int @ 'n -> int @ [< 'o]) @ [> past('p) | local nonportable unforkable yielding stateful]) @ local ->
          unit"
        Type "int @ 'm -> (int @ 'n -> int @ [< 'o]) @ [< global]"
        is not compatible with type
-         "int @ [< past('q) > 'o] ->
-         (int @ 'n -> int @ [< 'o]) @ [> past('q) | local nonportable unforkable yielding stateful]"
+         "int @ [< past('p) > 'o] ->
+         (int @ 'n -> int @ [< 'o]) @ [> past('p) | local nonportable unforkable yielding stateful]"
        The return mode was expected to be "global" but is "local"
 |}]
 
@@ -276,7 +273,9 @@ Error: Signature mismatch:
          val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
        is not included in
          val fst : 'a @ [< 'm] -> ('b @ 'n -> 'a @ [> 'm]) @ local
-       The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
+       The type
+         "'a @ [< 'm > past('n)] ->
+         ('b @ [> past('o)] -> 'a @ [> 'm]) @ [> close('m) | local]"
        is not compatible with the type
          "'a @ [< 'p & past('n)] -> ('b @ [< past('o)] -> 'a @ [> 'p]) @ local"
        The return mode was expected to be "many" but is "once"
@@ -316,7 +315,7 @@ Error: Signature mismatch:
            ('b @ 'n -> 'a @ [> 'm | aliased]) @ local
        The type
          "'a @ [< 'm > past('n) | aliased] ->
-         'b @ [> past('o)] -> 'a @ [> 'm | aliased]"
+         ('b @ [> past('o)] -> 'a @ [> 'm | aliased]) @ [> close('m) | local]"
        is not compatible with the type
          "'a @ [< 'p & past('n) > aliased] ->
          ('b @ [< past('o)] -> 'a @ [> 'p | aliased]) @ local"
@@ -351,7 +350,9 @@ Error: Signature mismatch:
          val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
        is not included in
          val fst : 'a @ [< 'm & many] -> ('b @ 'n -> 'a @ [> 'm]) @ local
-       The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
+       The type
+         "'a @ [< 'm > past('n)] ->
+         ('b @ [> past('o)] -> 'a @ [> 'm]) @ [> close('m) | local]"
        is not compatible with the type
          "'a @ [< 'p & past('n) & many] ->
          ('b @ [< past('o)] -> 'a @ [> 'p]) @ local"
@@ -408,7 +409,9 @@ Error: Signature mismatch:
          val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
        is not included in
          val fst : 'a @ [< 'm] -> ('b @ 'n -> 'a @ [> 'm]) @ once
-       The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
+       The type
+         "'a @ [< 'm > past('n)] ->
+         ('b @ [> past('o)] -> 'a @ [> 'm]) @ [> close('m) | local]"
        is not compatible with the type
          "'a @ [< 'p & past('n)] -> ('b @ [< past('o)] -> 'a @ [> 'p]) @ once"
        The return mode was expected to be "global" but is "local"
@@ -441,7 +444,9 @@ Error: Signature mismatch:
          val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
        is not included in
          val fst : 'a @ [< 'm & global] -> ('b @ 'n -> 'a @ [> 'm]) @ once
-       The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
+       The type
+         "'a @ [< 'm > past('n)] ->
+         ('b @ [> past('o)] -> 'a @ [> 'm]) @ [> close('m)]"
        is not compatible with the type
          "'a @ [< 'p & past('n) & global] ->
          ('b @ [< past('o)] -> 'a @ [> 'p]) @ once"
@@ -476,9 +481,11 @@ Error: Signature mismatch:
          val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
        is not included in
          val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
-       The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
+       The type
+         "'a @ [< 'm > past('n)] ->
+         ('b @ [> past('o)] -> 'a @ [> 'm]) @ [> close('m) | local]"
        is not compatible with the type
-         "'a @ [< 'p & past('n)] -> 'b @ [< past('o)] -> 'a @ [> 'p]"
+         "'a @ [< 'p & past('n)] -> ('b @ [< past('o)] -> 'a @ [> 'p]) @ 'q"
        The return mode was expected to be "global" but is "local"
 |}]
 
@@ -512,7 +519,9 @@ Error: Signature mismatch:
        is not included in
          val fst :
            'a @ [< 'm & 'n] -> ('b @ 'o -> 'a @ [> 'm]) @ [> 'n | local]
-       The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
+       The type
+         "'a @ [< 'm > past('n)] ->
+         ('b @ [> past('o)] -> 'a @ [> 'm]) @ [> close('m) | local]"
        is not compatible with the type
          "'a @ [< 'p & 'q & past('n)] ->
          ('b @ [< past('o)] -> 'a @ [> 'p]) @ [> 'q | local]"
