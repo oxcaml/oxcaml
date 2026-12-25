@@ -186,7 +186,7 @@ and print_bindings_to_place ppf = function
 
 and print_binding_to_place ppf binding =
   match (binding : Simplified_named.binding_to_place) with
-  | Delete_binding { original_defining_expr = _ } ->
+  | Delete_binding _ ->
     Format.fprintf ppf "%t<deleted_binding>%t" Flambda_colours.elide
       Flambda_colours.pop
   | Keep_binding

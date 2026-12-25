@@ -105,6 +105,14 @@ let cost_metrics = function
   | Expr_not_rebuilt { cost_metrics; _ } | Expr { cost_metrics; _ } ->
     cost_metrics
 
+let clear_removed t =
+  let cost_metrics =
+    Cost_metrics.from_size (Cost_metrics.size (cost_metrics t))
+  in
+  match t with
+  | Expr_not_rebuilt r -> Expr_not_rebuilt { r with cost_metrics }
+  | Expr r -> Expr { r with cost_metrics }
+
 let free_names = function
   | Expr_not_rebuilt { free_names; _ } | Expr { free_names; _ } -> free_names
 
