@@ -178,6 +178,16 @@ let dummy_instr_of_terminator : Cfg.terminator Cfg.instruction -> Instruction.t
     stack_offset = terminator.stack_offset
   }
 
+(* [Cfg_polling] appends the poll of a back edge at the end of the source block.
+   The instructions this pass adds at the end of a block are inserted before
+   such a poll, so that it stays adjacent to the terminator: [Cfg_to_linear]
+   fuses a block-final poll with an unconditional jump. *)
+let add_end_before_poll : Instruction.t DLL.t -> Instruction.t -> unit =
+ fun instrs instr ->
+  match DLL.last_cell instrs with
+  | Some cell when Cfg.is_poll (DLL.value cell) -> DLL.insert_before cell instr
+  | Some _ | None -> DLL.add_end instrs instr
+
 let occur_check : Instruction.t -> Reg.t -> bool =
  fun instr reg ->
   occurs_array instr.arg reg || occurs_array instr.res reg
@@ -407,7 +417,7 @@ let insert_reloads_in_block :
     ~copy_default:(dummy_instr_of_terminator block.terminator)
     ~add_default:(fun list instr _reg ->
       (* Same reasoning as for insert above *)
-      DLL.add_end list instr)
+      add_end_before_poll list instr)
     ~move_cell:DLL.next ~block_subst ~stack_subst block (DLL.hd_cell block.body)
     reloads
 
@@ -470,7 +480,7 @@ let add_phi_moves_to_instr_list :
             ~id:(InstructionId.get_and_incr instr_id)
             ~copy:before.terminator ~from ~to_
         in
-        DLL.add_end instrs phi_move)
+        add_end_before_poll instrs phi_move)
     to_unify
 
 (*= Insert phi moves:

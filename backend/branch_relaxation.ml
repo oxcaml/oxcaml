@@ -38,7 +38,7 @@ module Make (T : Branch_relaxation_intf.S) = struct
       | Lcondbranch (_, _)
       | Lcondbranch3 (_, _, _)
       | Lswitch _ | Ladjust_stack_offset _ | Lpushtrap _ | Lraise _
-      | Lstackcheck _ ->
+      | Lstackcheck _ | Lpoll_and_jump _ ->
         let { Branch_relaxation_intf.size; _ } = List.hd sizes in
         fill_map (pc + size) instr.next (List.tl sizes)
     in
@@ -79,6 +79,10 @@ module Make (T : Branch_relaxation_intf.S) = struct
            these instructions only branch forward. We further assume that any of
            these may branch to an out-of-line code block. *)
         code_size + max_out_of_line_code_offset - pc >= max_branch_offset
+      | Lpoll_and_jump lbl ->
+        (* The conditional branch jumps to [lbl] while the out-of-line GC stub
+           is reached via an unconditional branch. *)
+        branch_overflows map pc lbl max_branch_offset
       | Lop (Specific _) ->
         (* An already-relaxed far poll, allocation or stack check: it reaches
            its out-of-line code block via an unconditional branch and so can
@@ -131,7 +135,7 @@ module Make (T : Branch_relaxation_intf.S) = struct
       | Lcondbranch (_, _)
       | Lcondbranch3 (_, _, _)
       | Lswitch _ | Ladjust_stack_offset _ | Lpushtrap _ | Lraise _
-      | Lstackcheck _ -> (
+      | Lstackcheck _ | Lpoll_and_jump _ -> (
         let ({ size; max_displacement }
               : Branch_relaxation_intf.instruction_size) =
           List.hd sizes
@@ -153,7 +157,9 @@ module Make (T : Branch_relaxation_intf.S) = struct
             fixup true (new_size :: acc) (pc + new_size.size) instr.next rest
           in
           match instr.desc with
-          | Lop Poll -> relax_instr (T.relax_poll ())
+          | Lop Poll -> relax_instr (T.relax_poll ~return_label:None)
+          | Lpoll_and_jump lbl ->
+            relax_instr (T.relax_poll ~return_label:(Some lbl))
           | Lop (Alloc { bytes = num_bytes; dbginfo; mode }) ->
             relax_instr
               (T.relax_allocation ~num_bytes ~dbginfo ~res:instr.res.(0) ~mode)
@@ -217,7 +223,7 @@ module Make (T : Branch_relaxation_intf.S) = struct
                   | Lcall_op _ | Llabel_for_jump_target _ | Llabel_for_dwarf _
                   | Lbranch _ | Lcondbranch3 _ | Lswitch _
                   | Ladjust_stack_offset _ | Lpushtrap _ | Lraise _
-                  | Lstackcheck _ ->
+                  | Lstackcheck _ | Lpoll_and_jump _ ->
                     Misc.fatal_error
                       "Branch_relaxation.measure_expanded: expected \
                        Lcondbranch while measuring expansion"

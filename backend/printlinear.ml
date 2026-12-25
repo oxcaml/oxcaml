@@ -119,7 +119,9 @@ let instr' ?(print_reg = Printreg.reg) ppf i =
   | Lpoptrap { lbl_handler } -> fprintf ppf "pop trap %a" label lbl_handler
   | Lraise k -> fprintf ppf "%s %a" (Lambda.raise_kind k) reg i.arg.(0)
   | Lstackcheck { max_frame_size_bytes } ->
-    fprintf ppf "stack check (%d bytes)" max_frame_size_bytes);
+    fprintf ppf "stack check (%d bytes)" max_frame_size_bytes
+  | Lpoll_and_jump lbl ->
+    fprintf ppf "@[<1>{%a}@]@,poll and goto %a" regsetaddr i.live label lbl);
   if (not (Debuginfo.is_none i.dbg)) && !Clflags.locations
   then fprintf ppf " %s" (Debuginfo.to_string i.dbg)
 

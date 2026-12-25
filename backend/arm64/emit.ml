@@ -1807,9 +1807,13 @@ let emit_instr env i =
   | Lop End_region ->
     A.ins2 STR (H.reg_x i.arg.(0)) (H.domainstate_field Domain_local_sp)
   | Lop Poll -> assembly_code_for_poll env i ~far:false ~return_label:None
+  | Lpoll_and_jump lbl ->
+    assembly_code_for_poll env i ~far:false
+      ~return_label:(Some (label_to_asm_label ~section:Text lbl))
   | Lop Pause -> A.ins0 YIELD
-  | Lop (Specific Ifar_poll) ->
-    assembly_code_for_poll env i ~far:true ~return_label:None
+  | Lop (Specific (Ifar_poll { return_label })) ->
+    assembly_code_for_poll env i ~far:true
+      ~return_label:(Option.map (label_to_asm_label ~section:Text) return_label)
   | Lop (Intop_imm (Iadd, n)) ->
     emit_addimm (H.reg_x i.res.(0)) (H.reg_x i.arg.(0)) n
   | Lop (Intop_imm (Isub, n)) ->
@@ -2165,7 +2169,7 @@ let compute_instruction_sizes env code =
     | Lentertrap | Lpoptrap _ | Lop _ | Lcall_op _ | Llabel_for_jump_target _
     | Llabel_for_dwarf _ | Lbranch _ | Lcondbranch _ | Lcondbranch3 _
     | Lswitch _ | Ladjust_stack_offset _ | Lpushtrap _ | Lraise _
-    | Lstackcheck _ ->
+    | Lstackcheck _ | Lpoll_and_jump _ ->
       let m = measure_emit_instr env instr in
       let size : Branch_relaxation_intf.instruction_size =
         { size = m.count; max_displacement = m.min_max_displacement }
@@ -2191,7 +2195,7 @@ let out_of_line_code_block_sizes env =
   | Some _ -> [measure_instruction_count (fun () -> emit_stack_realloc env)]
 
 type relaxed_instruction =
-  | Far_poll
+  | Far_poll of Cmm.label option
   | Far_alloc of
       { num_bytes : int;
         dbginfo : Cmm.alloc_dbginfo;
@@ -2208,9 +2212,11 @@ type relaxed_instruction =
 
 let emit_relaxed_instruction (relaxed : relaxed_instruction) =
   match relaxed with
-  | Far_poll ->
+  | Far_poll return_label ->
     let _gc_lbl, _gc_return_lbl =
-      assembly_code_for_poll0 ~far:true ~return_label:None
+      assembly_code_for_poll0 ~far:true
+        ~return_label:
+          (Option.map (label_to_asm_label ~section:Text) return_label)
     in
     ()
   | Far_alloc { num_bytes; res; dbginfo = _; mode = Heap } ->
@@ -2264,7 +2270,7 @@ let relax_branches env body =
 
     let relaxed_instruction_desc ri : Linear.instruction_desc =
       match ri with
-      | Far_poll -> Lop (Specific Ifar_poll)
+      | Far_poll return_label -> Lop (Specific (Ifar_poll { return_label }))
       | Far_alloc { num_bytes; dbginfo; res = _; mode } ->
         Lop (Specific (Ifar_alloc { bytes = num_bytes; dbginfo; mode }))
       | Far_stackcheck { max_frame_size_bytes } ->
@@ -2272,7 +2278,7 @@ let relax_branches env body =
       | Condbranch { test; lbl; arg = _ } -> Lcondbranch (test, lbl)
       | Branch lbl -> Lbranch lbl
 
-    let relax_poll () = Far_poll
+    let relax_poll ~return_label = Far_poll return_label
 
     let relax_allocation ~num_bytes ~dbginfo ~res ~mode =
       Far_alloc { num_bytes; dbginfo; res; mode }

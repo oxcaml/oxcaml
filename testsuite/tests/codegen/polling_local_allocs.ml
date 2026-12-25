@@ -21,7 +21,7 @@ let[@inline never] no_alloc_loop n =
 [%%expect_asm_full X86_64{|
 no_alloc_loop:
   cmpq  $1, %rax
-  jl    .L3
+  jl    .L2
   subq  $8, %rsp
   sarq  $1, %rax
   xorl  %ebx, %ebx
@@ -29,22 +29,21 @@ no_alloc_loop:
   leaq  1(%rbx,%rbx), %rdi
   incq  %rbx
   cmpq  %rax, %rbx
-  jg    .L2
+  jg    .L1
   cmpq  (%r14), %r15
-  jb    .L4
+  jae   .L0
+  jmp   .L3
 .L1:
-  jmp   .L0
-.L2:
   movl  $1, %eax
   addq  $8, %rsp
   ret
-.L3:
+.L2:
   movl  $1, %eax
   ret
-.L4:
+.L3:
   call  .Lcaml_call_gc_
-.L5:
-  jmp   .L1
+.L4:
+  jmp   .L0
 |}]
 
 (* Control: a loop with a heap allocation gets no poll; the allocation's
@@ -99,7 +98,7 @@ let[@inline never] local_alloc_loop n =
 [%%expect_asm_full X86_64{|
 local_alloc_loop:
   cmpq  $1, %rax
-  jl    .L4
+  jl    .L3
   subq  $8, %rsp
   sarq  $1, %rax
   xorl  %ebx, %ebx
@@ -110,7 +109,7 @@ local_alloc_loop:
   subq  $16, %rdx
   movq  %rdx, 64(%r14)
   cmpq  80(%r14), %rdx
-  jl    .L7
+  jl    .L6
 .L1:
   addq  72(%r14), %rdx
   addq  $8, %rdx
@@ -119,23 +118,22 @@ local_alloc_loop:
   movq  %rdi, 64(%r14)
   incq  %rbx
   cmpq  %rax, %rbx
-  jg    .L3
+  jg    .L2
   cmpq  (%r14), %r15
-  jb    .L5
+  jae   .L0
+  jmp   .L4
 .L2:
-  jmp   .L0
-.L3:
   movl  $1, %eax
   addq  $8, %rsp
   ret
-.L4:
+.L3:
   movl  $1, %eax
   ret
-.L5:
+.L4:
   call  .Lcaml_call_gc_
+.L5:
+  jmp   .L0
 .L6:
-  jmp   .L2
-.L7:
   call  caml_call_local_realloc@PLT
   jmp   .L1
 |}]

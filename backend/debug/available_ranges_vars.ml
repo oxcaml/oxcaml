@@ -73,7 +73,8 @@ module Vars = struct
         | Lend | Lprologue | Lepilogue_open | Lepilogue_close | Lop _
         | Lcall_op _ | Lreloadretaddr | Lreturn | Llabel_for_jump_target _
         | Llabel_for_dwarf _ | Lbranch _ | Lcondbranch _ | Lcondbranch3 _
-        | Lswitch _ | Lentertrap | Lraise _ | Lstackcheck _ ->
+        | Lswitch _ | Lentertrap | Lraise _ | Lstackcheck _ | Lpoll_and_jump _
+          ->
           t.stack_offset
       in
       { stack_offset }

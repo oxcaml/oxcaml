@@ -486,9 +486,23 @@ let run cfg_with_layout =
         | (Some _ | None), None -> ()
         | None, Some _ -> tailrec_label := terminator_tailrec_label
         | Some old_trl, Some new_trl -> assert (Label.equal old_trl new_trl));
-        DLL.fold_right
-          ~f:(fun i next -> basic_to_linear i ~next)
-          ~init:terminator block.body
+        let _, body =
+          DLL.fold_right
+            ~f:(fun i (is_last, next_insn) ->
+              let instr =
+                match[@ocaml.warning "-4"]
+                  is_last, i.Cfg.desc, next_insn.L.desc
+                with
+                | true, Cfg.Op Poll, L.Lbranch lbl
+                  when not (next_insn == !next.insn) ->
+                  to_linear_instr ~like:i (L.Lpoll_and_jump lbl)
+                    ~next:next_insn.L.next
+                | _ -> basic_to_linear i ~next:next_insn
+              in
+              false, instr)
+            ~init:(true, terminator) block.body
+        in
+        body
       in
       let insn =
         match DLL.prev cell with
