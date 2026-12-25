@@ -485,6 +485,12 @@ let block_count t label =
   let { incoming; outgoing } = Label.Tbl.find t.state.incidence label in
   to_count (Float.max (flow t incoming) (flow t outgoing))
 
+let successor_edge_weights t label =
+  let block = Cfg.get_block_exn t.state.cfg label in
+  List.map
+    (fun dst -> dst, to_count (bound t.state (Edge (label, dst))).lower)
+    (Label.Set.elements (Cfg.successor_labels ~normal:true ~exn:false block))
+
 let position t label = Label.Tbl.find t.positions label
 
 let print_block t ppf label = Format.pp_print_int ppf (position t label)

@@ -96,9 +96,11 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
       then
         Compenv.fatal "-fdo-metadata is only supported on amd64 ELF targets"
     end;
-    if !Oxcaml_flags.dump_fdo
-       && Option.is_none !Oxcaml_flags.fdo_profile_path then
-      Compenv.fatal "-dfdo needs -fdo-profile";
+    List.iter (fun (flag, set) ->
+        if set && Option.is_none !Oxcaml_flags.fdo_profile_path then
+          Compenv.fatal (flag ^ " needs -fdo-profile"))
+      [ "-dfdo", !Oxcaml_flags.dump_fdo;
+        "-fdo-reorder-blocks", !Oxcaml_flags.fdo_reorder_blocks ];
     (* Force loading the profile now so errors are reported before compiling. *)
     ignore (Oxcaml_flags.fdo_profile () : Fdo_profile.t option);
     if !Clflags.requires_metaprogramming
