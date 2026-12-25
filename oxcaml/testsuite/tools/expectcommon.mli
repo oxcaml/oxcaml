@@ -30,7 +30,7 @@
    ]}
 *)
 
-type expectation_filter = Principal | X86_64 | Raw | Simplify | Reaper
+type expectation_filter = Principal | X86_64 | Arm64 | Raw | Simplify | Reaper
 
 type expectation_kind =
   | Expect_toplevel
