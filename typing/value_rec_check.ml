@@ -243,7 +243,7 @@ let classify_expression : Typedtree.expression -> sd =
 
     | Texp_array _ ->
        begin match Typeopt.array_kind e with
-       | Pgenarray -> Dynamic
+       | Pgenarray | Ptemplatearray _ -> Dynamic
        | Pfloatarray | Paddrarray | Pgcignorableaddrarray | Pintarray
        | Punboxedfloatarray _ | Punboxedoruntaggedintarray _
        | Punboxedvectorarray _ | Punboxedmaskarray
@@ -648,7 +648,8 @@ let array_mode exp =
     Guard
   | Lambda.Punboxedfloatarray _ | Lambda.Punboxedoruntaggedintarray _
   | Lambda.Punboxedvectorarray _ | Lambda.Punboxedmaskarray
-  | Lambda.Pgcscannableproductarray _ | Lambda.Pgcignorableproductarray _ ->
+  | Lambda.Pgcscannableproductarray _ | Lambda.Pgcignorableproductarray _
+  | Lambda.Ptemplatearray _ ->
     Dereference
   | Lambda.Punspecializedarray ->
     Misc.fatal_error "Value_rec_check.array_mode: Punspecializedarray"

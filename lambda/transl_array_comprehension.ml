@@ -775,6 +775,9 @@ let initial_array ~loc ~array_kind ~array_size ~array_sizing =
     | _, (Pgcscannableproductarray _ | Pgcignorableproductarray _) ->
       Misc.fatal_error
         "Transl_array_comprehension.initial_array: unboxed product array"
+    | _, Ptemplatearray _ ->
+      Misc.fatal_error
+        "Transl_array_comprehension.initial_array: Ptemplatearray"
     | _, Punspecializedarray ->
       Misc.fatal_error
         "Transl_array_comprehension.initial_array: Punspecializedarray"
@@ -871,6 +874,8 @@ let body ~loc ~array_kind ~array_size ~array_sizing ~array ~index ~body =
       set_element_in_bounds body
     | Pgcscannableproductarray _ | Pgcignorableproductarray _ ->
       Misc.fatal_error "Transl_array_comprehension.body: unboxed product array"
+    | Ptemplatearray _ ->
+      Misc.fatal_error "Transl_array_comprehension.body: Ptemplatearray"
     | Punspecializedarray ->
       Misc.fatal_error "Transl_array_comprehension.body: Punspecializedarray"
   in
@@ -898,6 +903,8 @@ let comprehension ~transl_exp ~scopes ~loc ~(array_kind : Lambda.array_kind)
   | Pgcscannableproductarray _ | Pgcignorableproductarray _ ->
     Misc.fatal_error
       "Transl_array_comprehension.comprehension: unboxed product array"
+  | Ptemplatearray _ ->
+    Misc.fatal_error "Transl_array_comprehension.comprehension: Ptemplatearray"
   | Punspecializedarray ->
     Misc.fatal_error
       "Transl_array_comprehension.comprehension: Punspecializedarray");
