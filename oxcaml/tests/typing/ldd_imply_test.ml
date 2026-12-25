@@ -49,7 +49,7 @@ let () =
     top;
   let immutable_data = Axis_lattice.immutable_data in
   let c = L.const immutable_data in
-  let d = L.const Axis_lattice.value in
+  let d = L.const Axis_lattice.mutable_data in
   assert_equiv "provenance variable implies constant" (L.imply x c) c;
   let implication_with_other_provenance = L.imply x (L.join c y) in
   assert_axis_lattice "round_down ignores other provenance"
