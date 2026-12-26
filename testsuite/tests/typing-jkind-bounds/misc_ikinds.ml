@@ -103,7 +103,7 @@ end
 [%%expect{|
 type 'witness wrap = { dummy : 'witness; }
 module Make_nonportable :
-  functor
+  functor [@pure]
     (A : sig
            type comparator_witness
            val comparator : comparator_witness wrap
@@ -135,7 +135,7 @@ end
 
 module S : sig type t : value mod portable end = Id(M)
 [%%expect{|
-module Id : functor (A : sig type t end) -> sig type t = A.t end
+module Id : functor [@pure] (A : sig type t end) -> sig type t = A.t end
 module M : sig type t : value mod portable end
 module S : sig type t : value mod portable end
 |}]

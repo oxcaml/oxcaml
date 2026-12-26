@@ -6,7 +6,7 @@ module type S = sig type t [@@immediate] end;;
 module F (M : S) : S = M;;
 [%%expect{|
 module type S = sig type t : immediate end
-module F : functor (M : S) -> S
+module F : functor [@pure] (M : S) -> S
 |}];;
 
 (* VALID DECLARATIONS *)
@@ -303,7 +303,7 @@ module F (X : sig type t end) = X
 module I = struct type t = int end
 type t = F(I).t [@@immediate]
 [%%expect{|
-module F : functor (X : sig type t end) -> sig type t = X.t end
+module F : functor [@pure] (X : sig type t end) -> sig type t = X.t end
 module I : sig type t = int end
 type t = F(I).t
 |}];;
@@ -311,7 +311,7 @@ module F (X : sig type t end) = X
 module I : sig type t = private int end = struct type t = int end
 type t = F(I).t [@@immediate]
 [%%expect{|
-module F : functor (X : sig type t end) -> sig type t = X.t end
+module F : functor [@pure] (X : sig type t end) -> sig type t = X.t end
 module I : sig type t = private int end
 type t = F(I).t
 |}];;
@@ -322,7 +322,8 @@ end
 [%%expect{|
 module type T = sig type t type s = t end
 module F :
-  functor (X : sig type t = int type s = t end) -> sig type t = X.s end
+  functor [@pure] (X : sig type t = int type s = t end) ->
+    sig type t = X.s end
 |}];;
 module type T = sig type t type s = t end
 module F (X : T with type t = private int) = struct
@@ -331,7 +332,7 @@ end
 [%%expect{|
 module type T = sig type t type s = t end
 module F :
-  functor (X : sig type t = private int type s = t end) ->
+  functor [@pure] (X : sig type t = private int type s = t end) ->
     sig type t = X.s end
 |}];;
 type t = int s [@@immediate] and 'a s = 'a

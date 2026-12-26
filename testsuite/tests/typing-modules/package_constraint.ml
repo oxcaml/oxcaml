@@ -229,7 +229,7 @@ end;;
 module type S = sig type t end
 type m = (module S with type t = int)
 module F :
-  functor (X : sig val x : m end) ->
+  functor [@pure] (X : sig val x : m end) ->
     sig module M : sig type t = int end type t = M.t end
 |}];;
 

@@ -50,7 +50,7 @@ module F(X : S with kind_ k = float64) = struct
 end
 [%%expect{|
 module F :
-  functor (X : sig kind_ k = float64 type t : float64 end) ->
+  functor [@pure] (X : sig kind_ k = float64 type t : float64 end) ->
     sig type ('a : float64) t type s = X.t t end
 |}]
 
@@ -151,7 +151,7 @@ module F(X : S with kind_ k := float64) = struct
 end
 [%%expect{|
 module F :
-  functor (X : sig type t : float64 end) ->
+  functor [@pure] (X : sig type t : float64 end) ->
     sig type ('a : float64) t type s = X.t t end
 |}]
 
@@ -314,7 +314,7 @@ module type S' =
       sig module M : sig kind_ k type t3 : float64 type t4 : k end end
   end
 module F :
-  functor (X : S') ->
+  functor [@pure] (X : S') ->
     sig
       type ('a : float64) require_float64
       type s1 = X.M.t1 require_float64
@@ -357,7 +357,7 @@ module type S' =
       sig module M : sig kind_ k type t3 : float64 type t4 : k end end
   end
 module F :
-  functor (X : S') ->
+  functor [@pure] (X : S') ->
     sig
       type ('a : float64) require_float64
       type s1 = X.M.t1 require_float64
@@ -560,7 +560,7 @@ module type S3 = sig
   and M2 : sig kind_ k end
 end with kind_ M2.k := float64
 [%%expect {|
-module Id : functor (X : sig kind_ k end) -> sig kind_ k = X.k end
+module Id : functor [@pure] (X : sig kind_ k end) -> sig kind_ k = X.k end
 Lines 2-5, characters 17-30:
 2 | .................sig
 3 |   module rec M : sig kind_ k = Id(M2).k end
@@ -786,7 +786,7 @@ end
 
 [%%expect {|
 module F1 :
-  functor
+  functor [@pure]
     (X : sig
            kind_ k = immediate
            type t : immediate
@@ -794,8 +794,9 @@ module F1 :
          end)
     -> sig type r = X.s end
 module F2 :
-  functor (X : sig type t : immediate type s : value mod portable with t end)
-    -> sig type r = X.s end
+  functor [@pure]
+    (X : sig type t : immediate type s : value mod portable with t end) ->
+    sig type r = X.s end
 |}]
 
 module F1(X : S with kind_ k = value) = struct
@@ -841,7 +842,7 @@ end
 [%%expect {|
 module type S = sig kind_ k type t : k end
 module F :
-  functor (X : S) (Y : sig kind_ k = X.k type t : k end) ->
+  functor [@pure] (X : S) (Y : sig kind_ k = X.k type t : k end) ->
     sig type s : X.k end
 |}]
 
@@ -851,7 +852,8 @@ end = struct
   type s = Y.t
 end
 [%%expect {|
-module F : functor (X : S) (Y : sig type t : X.k end) -> sig type s : X.k end
+module F :
+  functor [@pure] (X : S) (Y : sig type t : X.k end) -> sig type s : X.k end
 |}]
 
 (************************)
@@ -872,11 +874,12 @@ end
 [%%expect {|
 module type S = sig kind_ k type t : k end
 module F1 :
-  functor
+  functor [@pure]
     (X : sig kind_ k = value non_pointer type t : value non_pointer end) ->
     sig type s = X.t end
 module F2 :
-  functor (X : sig type t : value non_pointer end) -> sig type s = X.t end
+  functor [@pure] (X : sig type t : value non_pointer end) ->
+    sig type s = X.t end
 |}]
 
 module F1(X : S with kind_ k = value) = struct

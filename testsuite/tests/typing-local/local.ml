@@ -2346,7 +2346,7 @@ module F (X : sig val foo : float @ local -> string end) : sig
 end = X;;
 [%%expect{|
 module F :
-  functor (X : sig val foo : float @ local -> string end) ->
+  functor [@pure] (X : sig val foo : float @ local -> string end) ->
     sig val foo : float -> string end
 |}]
 
@@ -2355,7 +2355,7 @@ module F (X : sig val foo : float -> string end) : sig
 end = X;;
 [%%expect{|
 module F :
-  functor (X : sig val foo : float -> string end) ->
+  functor [@pure] (X : sig val foo : float -> string end) ->
     sig val foo : float -> string @ local end
 |}]
 
@@ -2427,7 +2427,7 @@ module F (X : sig val foo : float @ local -> float -> string end) : sig
 end = X;;
 [%%expect{|
 module F :
-  functor (X : sig val foo : float @ local -> float -> string end) ->
+  functor [@pure] (X : sig val foo : float @ local -> float -> string end) ->
     sig val foo : float -> (float -> string) @ local end
 |}]
 
@@ -2436,7 +2436,7 @@ module F (X : sig val foo : float -> float -> string end) : sig
 end = X;;
 [%%expect{|
 module F :
-  functor (X : sig val foo : float -> float -> string end) ->
+  functor [@pure] (X : sig val foo : float -> float -> string end) ->
     sig val foo : float -> (float -> string) @ local end
 |}]
 
@@ -2477,7 +2477,7 @@ module F (X : sig val foo : (float -> string) co end) : sig
 end = X;;
 [%%expect{|
 module F :
-  functor (X : sig val foo : (float -> string) co end) ->
+  functor [@pure] (X : sig val foo : (float -> string) co end) ->
     sig val foo : (float -> string @ local) co end
 |}]
 
@@ -2509,7 +2509,7 @@ module F (X : sig val foo : (float -> string) bi end) : sig
 end = X;;
 [%%expect{|
 module F :
-  functor (X : sig val foo : (float -> string) bi end) ->
+  functor [@pure] (X : sig val foo : (float -> string) bi end) ->
     sig val foo : (float -> string @ local) bi end
 |}]
 
@@ -2564,7 +2564,7 @@ module F (X : sig val foo : (float -> string @ local) contra end) : sig
 end = X;;
 [%%expect{|
 module F :
-  functor (X : sig val foo : (float -> string @ local) contra end) ->
+  functor [@pure] (X : sig val foo : (float -> string @ local) contra end) ->
     sig val foo : (float -> string) contra end
 |}]
 
@@ -2573,7 +2573,7 @@ module F (X : sig val foo : (float -> string @ local) bi end) : sig
 end = X;;
 [%%expect{|
 module F :
-  functor (X : sig val foo : (float -> string @ local) bi end) ->
+  functor [@pure] (X : sig val foo : (float -> string @ local) bi end) ->
     sig val foo : (float -> string) bi end
 |}]
 

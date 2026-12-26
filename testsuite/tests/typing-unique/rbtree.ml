@@ -496,7 +496,7 @@ Warning 72 [tmc-breaks-tailcall]: This call is in tail-modulo-cons position
   non-tailness explicit.
 
 module Make_Okasaki :
-  functor (Ord : Map.OrderedType) ->
+  functor [@pure] (Ord : Map.OrderedType) ->
     sig
       type 'a t = (Ord.t, 'a) tree
       val fold : ('a -> 'b -> 'c -> 'c) -> 'c -> ('a, 'b) tree -> 'c

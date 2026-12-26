@@ -128,7 +128,7 @@ end) = struct
 end
 [%%expect{|
 module F :
-  functor
+  functor [@pure]
     (X : sig
            kind_ k
            type t : k separable

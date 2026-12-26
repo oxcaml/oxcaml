@@ -405,7 +405,7 @@ end
 module type S =
   sig type a type b type c type d type e type f type g type h end
 module F :
-  functor (X : S) ->
+  functor [@pure] (X : S) ->
     sig
       type a = X.a
       type b = X.b
@@ -780,7 +780,7 @@ end
 module type S_coherence_deep = sig type t1 : any type t2 = #(int * t1) end
 module type S_coherence_deep' =
   sig type t1 = float# type t2 = #(int * t1) end
-module F : functor (X : S_coherence_deep') -> sig type r = X.t2 end
+module F : functor [@pure] (X : S_coherence_deep') -> sig type r = X.t2 end
 |}]
 
 module type S_coherence_deeper = sig
@@ -810,7 +810,7 @@ module type S_coherence_deeper' =
     type t3 = #(t2 * bool * int64_u)
     type t4 = #(float# * t3 * int)
   end
-module F : functor (X : S_coherence_deeper') -> sig type r = X.t4 end
+module F : functor [@pure] (X : S_coherence_deeper') -> sig type r = X.t4 end
 |}]
 
 (* Like the above, but hitting the nested expansion case in
@@ -835,7 +835,7 @@ module type S_constrain_type_jkind_deep' =
   sig type t1 = float# type t2 = #(int * t1) end
 type ('a : value & float64) t_constraint
 module F :
-  functor (X : S_constrain_type_jkind_deep') ->
+  functor [@pure] (X : S_constrain_type_jkind_deep') ->
     sig type r = X.t2 t_constraint end
 |}]
 
@@ -872,7 +872,7 @@ module type S_constrain_type_jkind_deeper' =
 type ('a : float64 & ((value & float64) & value & bits64) & value)
      t_constraint
 module F :
-  functor (X : S_constrain_type_jkind_deeper') ->
+  functor [@pure] (X : S_constrain_type_jkind_deeper') ->
     sig type r = X.t4 t_constraint end
 |}]
 

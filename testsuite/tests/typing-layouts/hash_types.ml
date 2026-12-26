@@ -693,7 +693,7 @@ module F(M : S) = struct
   let id : float# -> M.N.t# = fun x -> x
 end
 [%%expect{|
-module F : functor (M : S) -> sig val id : float# -> M.N.t# end
+module F : functor [@pure] (M : S) -> sig val id : float# -> M.N.t# end
 |}]
 
 (******************************************************)
@@ -734,7 +734,7 @@ end
 [%%expect{|
 type t = { i : int; j : int; }
 module Check_constraints :
-  functor (M : sig type t = t = { i : int; j : int; } end) ->
+  functor [@pure] (M : sig type t = t = { i : int; j : int; } end) ->
     sig val f : t# -> M.t# end
 |}]
 
@@ -918,7 +918,7 @@ module CheckSubsted(M : S) = struct
   let f : t# -> M.ru = fun x -> x
 end
 [%%expect{|
-module CheckSubsted : functor (M : S) -> sig val f : t# -> M.ru end
+module CheckSubsted : functor [@pure] (M : S) -> sig val f : t# -> M.ru end
 |}]
 
 module Bad(M : S) = struct
@@ -962,7 +962,7 @@ module F (M : S) = struct
 end
 [%%expect{|
 module type S = sig module type x = sig type t = float end module M : x end
-module F : functor (M : S) -> sig val id : M.M.t# -> float# end
+module F : functor [@pure] (M : S) -> sig val id : M.M.t# -> float# end
 |}]
 
 (* Unboxed record *)
@@ -979,7 +979,8 @@ end
 [%%expect{|
 type r = { i : int; j : int; }
 module type S = sig module M : sig type t = r end end
-module F : functor (M : S) -> sig val id : M.M.t# -> r# type u = M.M.t# end
+module F :
+  functor [@pure] (M : S) -> sig val id : M.M.t# -> r# type u = M.M.t# end
 |}]
 
 (* No unboxed version *)
@@ -1014,7 +1015,8 @@ end
 [%%expect{|
 module type S = sig module M : sig type t = float end end
 module F :
-  functor (M : S) -> sig val id : M.M.t# -> float# type u = M.M.t# end
+  functor [@pure] (M : S) ->
+    sig val id : M.M.t# -> float# type u = M.M.t# end
 |}]
 
 (* No unboxed version *)
@@ -1049,7 +1051,7 @@ end
 module type S = sig type t end
 type m = (module S with type t = float)
 module F :
-  functor (X : sig val x : m end) ->
+  functor [@pure] (X : sig val x : m end) ->
     sig
       module M : sig type t = float end
       val id : M.t# -> float#
@@ -1071,7 +1073,7 @@ module type S = sig type t end
 type r = { i : int; j : int; }
 type m = (module S with type t = r)
 module F :
-  functor (X : sig val x : m end) ->
+  functor [@pure] (X : sig val x : m end) ->
     sig module M : sig type t = r end val id : M.t# -> r# type u = M.t# end
 |}]
 
@@ -1131,7 +1133,8 @@ module F(M : sig type t = float end) = struct
 end
 module Bad = F(FloatId)
 [%%expect{|
-module F : functor (M : sig type t = float end) -> sig type u = M.t# end
+module F :
+  functor [@pure] (M : sig type t = float end) -> sig type u = M.t# end
 Line 4, characters 13-23:
 4 | module Bad = F(FloatId)
                  ^^^^^^^^^^
@@ -1253,9 +1256,10 @@ end
 module Bad = G(struct type t = float id end)
 [%%expect{|
 module F :
-  functor (M : sig type t = float end) -> sig type u = #(M.t# * M.t#) end
+  functor [@pure] (M : sig type t = float end) ->
+    sig type u = #(M.t# * M.t#) end
 module G :
-  functor (M : sig type t = float end) ->
+  functor [@pure] (M : sig type t = float end) ->
     sig
       module N : sig type t = M.t end
       module O : sig type u = #(N.t# * N.t#) end
@@ -1275,7 +1279,7 @@ end
 module Bad = F(FloatId)
 [%%expect{|
 module F :
-  functor (M : sig type t = float end) ->
+  functor [@pure] (M : sig type t = float end) ->
     sig type s = M.t type u = #(s# * s#) end
 Line 5, characters 13-23:
 5 | module Bad = F(FloatId)
@@ -1292,7 +1296,7 @@ end
 module Bad = F(FloatId)
 [%%expect{|
 module F :
-  functor (M : sig type t = float end) ->
+  functor [@pure] (M : sig type t = float end) ->
     sig type u = #(s# * s#) and s = M.t end
 Line 5, characters 13-23:
 5 | module Bad = F(FloatId)
@@ -1319,7 +1323,8 @@ module F(M : sig type t = float end) = struct
 end
 module M = F(FloatId)
 [%%expect{|
-module F : functor (M : sig type t = float end) -> sig type s = M.t end
+module F :
+  functor [@pure] (M : sig type t = float end) -> sig type s = M.t end
 module M : sig type s = FloatId.t end
 |}]
 

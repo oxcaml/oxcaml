@@ -141,7 +141,7 @@ Ptop_def
               []
   ]
 
-module F : functor (A : S) (B : S) -> sig end
+module F : functor [@pure] (A : S) (B : S) -> sig end
 Ptop_def
   [
     structure_item (//toplevel//[4,18+0]..[4,18+31])

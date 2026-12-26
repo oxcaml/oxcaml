@@ -508,7 +508,7 @@ end
 
 [%%expect{|
 module M :
-  functor (A : sig type ('a : any) t = private 'a end) ->
+  functor [@pure] (A : sig type ('a : any) t = private 'a end) ->
     sig
       external id : ('a : any). 'a A.t -> 'a = "%identity" [@@layout_poly]
       val f1 : unit -> float#

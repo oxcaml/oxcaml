@@ -76,20 +76,23 @@ module F : S -> T @@ stateless
 module F (M : S @ portable) (M' : S) = struct
 end
 [%%expect{|
-module F : functor (M : S @ portable) (M' : S) -> sig end @@ stateless
+module F : functor [@pure] (M : S @ portable) (M' : S) -> sig end @@
+  stateless
 |}]
 
 module F (M : S) (M' : S @ portable) @ portable = struct
 end
 [%%expect{|
-module F : functor (M : S) (M' : S @ portable) -> sig end @@ stateless
+module F : functor [@pure] (M : S) (M' : S @ portable) -> sig end @@
+  stateless
 |}]
 
 module F (M : S @ portable) (M' : S @ portable) : T @ portable = struct
   let g = M.f
 end
 [%%expect{|
-module F : functor (M : S @ portable) (M' : S @ portable) -> T @@ stateless
+module F : functor [@pure] (M : S @ portable) (M' : S @ portable) -> T @@
+  stateless
 |}]
 
 (* In REPL (called "toplevel" in the compiler source code), functors, just like
@@ -148,7 +151,8 @@ end
 module Workaround :
   sig
     module F :
-      functor (M : S @ portable) -> sig val g : unit -> unit end @ portable
+      functor [@pure] (M : S @ portable) ->
+        sig val g : unit -> unit end @ portable
       @@ stateless nonportable
     module M' : sig val g : unit -> unit end
   end @@ portable
@@ -411,8 +415,8 @@ val f_local : 'a @ local -> unit -> unit = <fun>
 
 module F (M : S @ local) () = struct end
 [%%expect{|
-module F : functor (M : S @ local) -> (functor () -> sig end) @ local @@
-  stateless
+module F : functor [@pure] (M : S @ local) -> (functor () -> sig end) @ local
+  @@ stateless
 |}]
 
 (* Demonstration. *)
@@ -421,7 +425,7 @@ let f_stateful (x @ stateful) () = ()
 module F (M : S @ stateful) () = struct end
 [%%expect{|
 val f_stateful : 'a -> unit -> unit = <fun>
-module F : functor (M : S) () -> sig end @@ stateless
+module F : functor [@pure] (M : S) () -> sig end @@ stateless
 |}]
 
 let f_stateful_app (x @ stateful) =
@@ -452,7 +456,7 @@ Line 2, characters 10-45:
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
-         functor (M : S) () -> sig end
+         functor [@pure] (M : S) () -> sig end
        is not included in
          functor (M : S) -> (functor () -> sig end) @ stateless
        Got "stateful"
@@ -489,7 +493,7 @@ Line 2, characters 10-45:
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
-         functor (M : S) () -> sig end
+         functor [@pure] (M : S) () -> sig end
        is not included in
          functor (M : S) -> (functor () -> sig end) @ stateless
        Got "stateful"
@@ -503,7 +507,7 @@ val f_read_write : 'a -> unit -> unit = <fun>
 
 module F (M : S @ read_write) () = struct end
 [%%expect{|
-module F : functor (M : S) () -> sig end @@ stateless
+module F : functor [@pure] (M : S) () -> sig end @@ stateless
 |}]
 
 let f_read_write_app (x @ read_write) =
@@ -534,7 +538,7 @@ Line 2, characters 10-47:
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
-         functor (M : S) () -> sig end
+         functor [@pure] (M : S) () -> sig end
        is not included in
          functor (M : S) -> (functor () -> sig end) @ stateless
        Got "stateful"
@@ -571,7 +575,7 @@ Line 2, characters 10-47:
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
-         S -> functor () -> sig end
+         functor [@pure] (_ : S) () -> sig end
        is not included in
          S -> (functor () -> sig end) @ stateless
        Got "stateful"
@@ -588,7 +592,7 @@ val f_read_write_ret : 'a -> unit -> unit = <fun>
 module F (M : S @ read_write) =
   ((functor () -> struct end) : (functor () -> sig end) @ stateless)
 [%%expect{|
-module F : functor (M : S) () -> sig end @@ stateless
+module F : functor [@pure] (M : S) () -> sig end @@ stateless
 |}]
 
 let f1 (x1 @ stateful) (x2 @ stateless) (x3 @ stateless) =
@@ -696,7 +700,7 @@ val test1 : 'a -> (unit -> unit) @ stateless = <fun>
 module F1 (M1 : S @ stateful) : (functor () -> sig end) @ stateless =
   functor () -> struct end
 [%%expect{|
-module F1 : functor (M1 : S) () -> sig end @@ stateless
+module F1 : functor [@pure] (M1 : S) () -> sig end @@ stateless
 |}]
 
 let test2 (x @ stateful) : (unit -> unit) @ stateless =
@@ -749,7 +753,7 @@ module type Nonportable_Nonportable = sig module F : functor (M : S) -> T end
 
 module F (M : Nonportable_Portable) = (M : Portable_Portable)
 [%%expect{|
-module F : functor (M : Nonportable_Portable) -> Portable_Portable @@
+module F : functor [@pure] (M : Nonportable_Portable) -> Portable_Portable @@
   stateless
 |}]
 
@@ -818,7 +822,7 @@ Error: Signature mismatch:
 
 module F (M : Portable_Portable) = (M : Portable_Nonportable)
 [%%expect{|
-module F : functor (M : Portable_Portable) -> Portable_Nonportable @@
+module F : functor [@pure] (M : Portable_Portable) -> Portable_Nonportable @@
   stateless
 |}]
 
@@ -942,7 +946,8 @@ module M = struct
 end
 type t' = F(M).t
 [%%expect{|
-module F : functor (X : S @ portable) -> sig type t = int end @@ stateless
+module F : functor [@pure] (X : S @ portable) -> sig type t = int end @@
+  stateless
 module M : sig val f : unit -> unit end
 type t' = F(M).t
 |}]
@@ -982,8 +987,9 @@ module F(G : S -> S @ portable) = struct
 end
 [%%expect{|
 module F :
-  functor (G : S -> S @ portable) -> sig module H : S -> S @ portable end @@
-  stateless
+  functor [@pure] (G : S -> S @ portable) ->
+    sig module H : S -> S @ portable end
+  @@ stateless
 |}]
 
 module F(G : S -> S) = struct
@@ -1036,7 +1042,8 @@ module F(G : S -> S) = struct
     = functor (X : S) -> struct include G(X) end
 end
 [%%expect{|
-module F : functor (G : S -> S) -> sig module H : S @ portable -> S end @@
+module F :
+  functor [@pure] (G : S -> S) -> sig module H : S @ portable -> S end @@
   stateless
 |}]
 
@@ -1189,7 +1196,8 @@ module type SigWithModalFunctor3 =
   sig module F : S @ portable -> S @ portable @@ portable end
 module type SigWithFunctorNoModal =
   sig module F : S @ portable -> S @ portable end
-module F : functor (M : SigWithModalFunctor3) -> SigWithFunctorNoModal @@
+module F :
+  functor [@pure] (M : SigWithModalFunctor3) -> SigWithFunctorNoModal @@
   stateless
 |}]
 

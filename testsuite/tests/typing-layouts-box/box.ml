@@ -492,7 +492,7 @@ module MakeBoxed (U : UNBOXED) : BOXED with type unboxed = U.t = struct
 end;;
 [%%expect{|
 module MakeBoxed :
-  functor (U : UNBOXED) ->
+  functor [@pure] (U : UNBOXED) ->
     sig type unboxed = U.t type t = unboxed box val zero : unboxed end
 |}]
 
@@ -1596,7 +1596,8 @@ end)
 [%%expect{|
 module type S = sig type t end
 module F :
-  functor (X : S) -> sig type x = X.t type y = X.t box type yu = y# end
+  functor [@pure] (X : S) ->
+    sig type x = X.t type y = X.t box type yu = y# end
 Lines 10-12, characters 11-4:
 10 | ...........F(struct
 11 |   type t

@@ -35,7 +35,7 @@ module X : x
 module Y : y
 module Z : z
 module W : w
-module F : functor (X : x) (Y : y) (Z : z) -> sig end
+module F : functor [@pure] (X : x) (Y : y) (Z : z) -> sig end
 |}]
 
 
@@ -142,7 +142,7 @@ Lines 2-4, characters 2-5:
 4 |   end
 Error: Signature mismatch:
        Modules do not match:
-         sig module F : functor (X : sig type t end) -> sig end end
+         sig module F : functor [@pure] (X : sig type t end) -> sig end end
        is not included in
          sig module F : functor (X : sig end) -> sig end end
        In module "F":
@@ -160,7 +160,7 @@ Error: Signature mismatch:
 module F(X:sig type t end) = struct end
 module M = F(struct type x end)
 [%%expect {|
-module F : functor (X : sig type t end) -> sig end
+module F : functor [@pure] (X : sig type t end) -> sig end
 Line 2, characters 11-31:
 2 | module M = F(struct type x end)
                ^^^^^^^^^^^^^^^^^^^^
@@ -174,8 +174,8 @@ end
 type u = F(X)(Z).t
 [%%expect {|
 module F :
-  functor (X : sig type x end) (Y : sig type y end) (Z : sig type z end) ->
-    sig type t = X of X.x | Y of Y.y | Z of Z.z end
+  functor [@pure] (X : sig type x end) (Y : sig type y end)
+    (Z : sig type z end) -> sig type t = X of X.x | Y of Y.y | Z of Z.z end
 Line 4, characters 9-16:
 4 | type u = F(X)(Z).t
              ^^^^^^^
@@ -193,7 +193,7 @@ Error: The functor application "F(X)(Z)" is ill-typed.
 module F()(X:sig type t end) = struct end
 module M = F()()
 [%%expect {|
-module F : functor () (X : sig type t end) -> sig end
+module F : functor () -> functor [@pure] (X : sig type t end) -> sig end
 Line 2, characters 11-16:
 2 | module M = F()()
                ^^^^^
@@ -218,7 +218,7 @@ Lines 3-5, characters 6-3:
 5 | end
 Error: Signature mismatch:
        Modules do not match:
-         sig module F : functor (X : sig type y end) -> sig end end
+         sig module F : functor [@pure] (X : sig type y end) -> sig end end
        is not included in
          sig
            module F :
@@ -289,7 +289,7 @@ module K = struct include X include Y end
 module M = F(K)(struct type x = K.x end)( (* struct type z = K.y end *) )
 [%%expect {|
 module F :
-  functor (A : sig type x type y end) (B : sig type x = A.x end)
+  functor [@pure] (A : sig type x type y end) (B : sig type x = A.x end)
     (C : sig type y = A.y end) -> sig end
 module K : sig type x = X.x type y = Y.y end
 Line 10, characters 11-73:
@@ -554,7 +554,7 @@ module M = struct
   end
 end
 [%%expect {|
-module F : functor (X : x) (B : b) (Y : y) -> sig type t end
+module F : functor [@pure] (X : x) (B : b) (Y : y) -> sig type t end
 Line 8, characters 15-57:
 8 |     module U = F(struct type x end)(B)(struct type w end)
                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -581,7 +581,7 @@ module M = struct
   end
 end
 [%%expect {|
-module F : functor (X : a) -> sig type t end
+module F : functor [@pure] (X : a) -> sig type t end
 Line 6, characters 13-17:
 6 |     type t = F(X).t
                  ^^^^
@@ -612,7 +612,7 @@ Error: Signature mismatch:
          sig
            module type aa = a
            module type a
-           module F : functor (X : aa) (Y : a) -> sig end
+           module F : functor [@pure] (X : aa) (Y : a) -> sig end
          end
        is not included in
          sig module F : functor (X : a) (Y : a) -> sig end end
@@ -692,7 +692,7 @@ Error: Signature mismatch:
        Modules do not match:
          sig
            module F :
-             functor
+             functor [@pure]
                (X : functor (A : sig type xa end) (B : sig type xz end) ->
                       sig end)
                (Y : functor (A : sig type ya end) (B : sig type ybb end) ->
@@ -785,7 +785,7 @@ Error: Signature mismatch:
        Modules do not match:
          sig
            module F :
-             functor
+             functor [@pure]
                (X : functor (A : sig type xa end) (B : sig type xz end) ->
                       sig end)
                (Y : functor (A : sig type ya end) (B : sig type yb end) ->
@@ -856,7 +856,7 @@ Error: Signature mismatch:
        Modules do not match:
          sig
            module F :
-             functor
+             functor [@pure]
                (X : functor (A : sig type xaa end) (B : sig type xz end) ->
                       sig end)
                (Y : functor (A : sig type ya end) (B : sig type ybb end) ->
@@ -1257,18 +1257,18 @@ end
 module U = F(PF)(PF)(PF)
 [%%expect {|
 module F :
-  functor (X : sig type witness module type t module M : t end) ->
+  functor [@pure] (X : sig type witness module type t module M : t end) ->
     (X.t with X.M)
 module PF :
   sig
     type witness
     module type t =
-      functor (X : sig type witness module type t module M : t end) ->
-        (X.t with X.M)
+      functor [@pure] (X : sig type witness module type t module M : t end)
+        -> (X.t with X.M)
     module M = F
   end
 module U :
-  functor (X : sig type witness module type t module M : t end) ->
+  functor [@pure] (X : sig type witness module type t module M : t end) ->
     (X.t with X.M)
 |}]
 
@@ -1289,7 +1289,8 @@ Error: This application of the functor "F" is ill-typed.
        5. Module PF matches the expected module type
        6. Modules do not match:
             F :
-            functor (X : sig type witness module type t module M : t end) ->
+            functor [@pure]
+              (X : sig type witness module type t module M : t end) ->
               (X.t with X.M)
           is not included in
             $T6 = sig type witness module type t module M : t end
@@ -1321,15 +1322,19 @@ module type arg = sig type arg end
 module A : sig type arg end
 module Add_one' :
   sig
-    module M : arg -> sig type arg = A.arg end
-    module type t = arg -> sig type arg = A.arg end
+    module M : functor [@pure] (_ : arg) -> sig type arg = A.arg end
+    module type t = functor [@pure] (_ : arg) -> sig type arg = A.arg end
   end
 module Add_one :
   sig type witness module M = Add_one'.M module type t = Add_one'.t end
 module Add_three :
   sig
-    module M : arg -> arg -> arg -> sig type arg = A.arg end
-    module type t = arg -> arg -> arg -> sig type arg = A.arg end
+    module M :
+      functor [@pure] (_ : arg) (_ : arg) (_ : arg) ->
+        sig type arg = A.arg end
+    module type t =
+      functor [@pure] (_ : arg) (_ : arg) (_ : arg) ->
+        sig type arg = A.arg end
     type witness
   end
 |}]
@@ -1411,7 +1416,8 @@ Error: Signature mismatch:
        Modules do not match:
          sig
            module F :
-             functor (X : sig type x end) (Z : sig type z end) -> sig end
+             functor [@pure] (X : sig type x end) (Z : sig type z end) ->
+               sig end
          end
        is not included in
          sig
@@ -1464,7 +1470,7 @@ Error: Signature mismatch:
        Modules do not match:
          sig
            module F :
-             functor (Wrong : sig type wrong end)
+             functor [@pure] (Wrong : sig type wrong end)
                (X : sig module type t module M : t end) -> X.t
          end
        is not included in
@@ -1525,9 +1531,9 @@ Error: Signature mismatch:
        Modules do not match:
          sig
            module F :
-             sig type wrong end ->
-               functor (X : sig module type T end) (Res : X.T) (Res : X.T)
-                 (Res : X.T) -> (X.T with Res)
+             functor [@pure] (_ : sig type wrong end)
+               (X : sig module type T end) (Res : X.T) (Res : X.T)
+               (Res : X.T) -> (X.T with Res)
          end
        is not included in
          sig
@@ -1579,7 +1585,7 @@ module Z = struct type t = Z of int end
 module Error=F(X)(struct type t = int end)(Y)(Z)
 [%%expect {|
 module F :
-  functor (X : sig type t end) (Y : sig type t = Y of X.t end)
+  functor [@pure] (X : sig type t end) (Y : sig type t = Y of X.t end)
     (Z : sig type t = Z of X.t end) -> sig end
 module X : sig type t = U end
 module Y : sig type t = Y of int end
@@ -1653,7 +1659,8 @@ module type Ext = sig module type T module X : T end
 module AExt : sig module type T = A module X = A end
 module FiveArgsExt :
   sig module type T = ty -> ty -> ty -> ty -> ty -> sig end module X : T end
-module Bar : functor (W : A) (X : Ext) (Y : B) (Z : Ext) -> (Z.T with Z.X)
+module Bar :
+  functor [@pure] (W : A) (X : Ext) (Y : B) (Z : Ext) -> (Z.T with Z.X)
 type fine = Bar(A)(FiveArgsExt)(B)(AExt).a
 |}]
 
@@ -1736,12 +1743,13 @@ end
 module Shape_arg :
   sig
     module M1 :
-      functor (Arg1 : sig end) -> sig module type S1 = sig type t end end
+      functor [@pure] (Arg1 : sig end) ->
+        sig module type S1 = sig type t end end
     module type S2 =
       sig module Make : functor (Arg2 : sig end) -> M1(Arg2).S1 end
     module M2 : S2
     module M3 :
-      functor (Arg4 : sig end) ->
+      functor [@pure] (Arg4 : sig end) ->
         sig module type S3 = sig type t = M2.Make(Arg4).t end end
     module M4 : functor (Arg5 : sig end) -> M3(Arg5).S3
   end
@@ -1763,10 +1771,10 @@ end
 module B = G(A)
 [%%expect{|
 module F :
-  functor (X : sig module type S module M : S end) ->
+  functor [@pure] (X : sig module type S module M : S end) ->
     sig module N : (X.S with X.M) end
 module G :
-  functor (X : sig module type S module M : S end) ->
+  functor [@pure] (X : sig module type S module M : S end) ->
     sig module O : sig module N : (X.S with X.M) end end
 module A : sig module type S = sig type t end module M : sig type t end end
 module B : sig module O : sig module N : sig type t = A.M.t end end end
@@ -1777,7 +1785,7 @@ module B : sig module O : sig module N : sig type t = A.M.t end end end
 module F(X:A) = struct end
 module R = F(struct end[@warning "-73"]);;
 [%%expect {|
-module F : functor (X : A) -> sig end
+module F : functor [@pure] (X : A) -> sig end
 Line 2, characters 11-40:
 2 | module R = F(struct end[@warning "-73"]);;
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1789,7 +1797,9 @@ module F()(X:empty)()(Y:A) = struct end
 module R =
   F(struct end[@warning "-73"])(struct end)(struct end[@warning "-73"])();;
 [%%expect {|
-module F : functor () (X : empty) () (Y : A) -> sig end
+module F :
+  functor () ->
+    functor [@pure] (X : empty) () -> functor [@pure] (Y : A) -> sig end
 Line 3, characters 2-73:
 3 |   F(struct end[@warning "-73"])(struct end)(struct end[@warning "-73"])();;
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1809,7 +1819,7 @@ module F(X:empty) = struct end
 module R =
   F(struct end)();;
 [%%expect {|
-module F : functor (X : empty) -> sig end
+module F : functor [@pure] (X : empty) -> sig end
 Line 3, characters 2-17:
 3 |   F(struct end)();;
       ^^^^^^^^^^^^^^^
@@ -1846,7 +1856,7 @@ include
     end)
 [%%expect {|
 module F :
-  functor (A : sig type 'a t end)
+  functor [@pure] (A : sig type 'a t end)
     (B : sig type 'a t val f : 'a A.t -> 'a t end) -> sig end
 Lines 15-21, characters 2-8:
 15 | ..F
@@ -1889,7 +1899,7 @@ struct end
 module R = G(struct end)(struct let f (x,_) = x end)
 [%%expect {|
 module G :
-  functor (A : sig type 'a t = 'a * 'a end)
+  functor [@pure] (A : sig type 'a t = 'a * 'a end)
     (B : sig val f : 'a A.t -> 'a end) -> sig end
 Line 8, characters 11-52:
 8 | module R = G(struct end)(struct let f (x,_) = x end)
@@ -1920,7 +1930,7 @@ module R = With_expansion(struct
     ()
 [%%expect {|
 module With_expansion :
-  functor (A : sig module type t module M : t end)
+  functor [@pure] (A : sig module type t module M : t end)
     (B : sig module type t = A.t end) -> B.t
 Lines 5-11, characters 11-6:
  5 | ...........With_expansion(struct
@@ -1998,7 +2008,7 @@ module _ =
     end)
 [%%expect {|
 module H :
-  functor (X : sig type 'a t type 'a s end)
+  functor [@pure] (X : sig type 'a t type 'a s end)
     (Y : sig val f : 'a X.s -> 'a end) -> sig end
 Lines 18-25, characters 2-8:
 18 | ..H
@@ -2053,7 +2063,7 @@ Error: Signature mismatch:
        Modules do not match:
          sig
            module F :
-             functor (X : sig type 'a t = 'a list end)
+             functor [@pure] (X : sig type 'a t = 'a list end)
                (Y : sig type 'a t = ('a * 'a) * 'a X.t end) -> sig end
          end
        is not included in
@@ -2156,7 +2166,7 @@ Error: Signature mismatch:
 module F_empty(_:empty) = Empty
 module M: empty = F_empty
 [%%expect {|
-module F_empty : empty -> sig end
+module F_empty : functor [@pure] (_ : empty) -> sig end
 Line 2, characters 18-25:
 2 | module M: empty = F_empty
                       ^^^^^^^
@@ -2181,8 +2191,8 @@ module F(X:empty -> empty) = Empty
 module G(X:empty) = Empty
 module A = F(Empty)
 [%%expect {|
-module F : functor (X : empty -> empty) -> sig end
-module G : functor (X : empty) -> sig end
+module F : functor [@pure] (X : empty -> empty) -> sig end
+module G : functor [@pure] (X : empty) -> sig end
 Line 3, characters 11-19:
 3 | module A = F(Empty)
                ^^^^^^^^
@@ -2195,7 +2205,7 @@ module B = G(F_empty)
 Line 1, characters 11-21:
 1 | module B = G(F_empty)
                ^^^^^^^^^^
-Error: Modules do not match: functor (Arg : empty) -> sig end
+Error: Modules do not match: functor [@pure] (Arg : empty) -> sig end
      is not included in empty
      This module should not be a functor, a structure was expected.
      Hint: Did you forget to apply the functor?
@@ -2256,8 +2266,8 @@ Error: Signature mismatch:
            type t
            module Inner : sig type t end
            module F :
-             functor (X : sig val f : t val g : Inner.t val h : int end) ->
-               sig end
+             functor [@pure]
+               (X : sig val f : t val g : Inner.t val h : int end) -> sig end
          end
        is not included in
          sig
@@ -2320,7 +2330,7 @@ Error: Signature mismatch:
            type t
            module Inner : sig type t end
            module F :
-             functor (X : sig val f : t val h : int end) (A : a)
+             functor [@pure] (X : sig val f : t val h : int end) (A : a)
                (Y : sig val f : Inner.t val h : int end) -> sig end
          end
        is not included in

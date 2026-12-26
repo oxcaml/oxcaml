@@ -392,7 +392,7 @@ module (F @ static) (M : sig end @ static) = struct
 end
 [%%expect{|
 val x : bool = true
-module F : functor (M : sig end @ static) -> sig val x : bool end
+module F : functor [@pure] (M : sig end @ static) -> sig val x : bool end
 |}]
 
 module (M @ static) = struct
@@ -442,7 +442,7 @@ module M : sig class point : object val mutable x : int end end
 (* A static functor takes a static parameter. *)
 module (F @ static) (X : sig end @ static) = struct end
 [%%expect{|
-module F : functor (X : sig end @ static) -> sig end
+module F : functor [@pure] (X : sig end @ static) -> sig end
 |}]
 
 (* Static functor, dynamic (unannotated) parameter: a contradiction. *)
@@ -470,7 +470,7 @@ Error: The module is "dynamic"
 (* [F] is defined as [static] (due to the parameter) and weakened to [dynamic]. *)
 module (F @ dynamic) (X : sig end @ static) = struct end
 [%%expect{|
-module F : functor (X : sig end @ static) -> sig end
+module F : functor [@pure] (X : sig end @ static) -> sig end
 |}]
 
 (* Generative functors are always dynamic. *)
@@ -533,7 +533,7 @@ module F : functor (X : sig end @ static) -> sig end
 module (F @ static) (X : sig end @ static) = struct end
 module (Y @ static) = F(struct end)
 [%%expect{|
-module F : functor (X : sig end @ static) -> sig end
+module F : functor [@pure] (X : sig end @ static) -> sig end
 Line 2, characters 22-35:
 2 | module (Y @ static) = F(struct end)
                           ^^^^^^^^^^^^^
@@ -548,7 +548,7 @@ end
 [%%expect{|
 module M :
   sig
-    module F : functor (X : sig end @ static) -> sig end @ static
+    module F : functor [@pure] (X : sig end @ static) -> sig end @ static
     module Y : sig end
   end
 |}]
@@ -587,7 +587,8 @@ module M :
 module (F @ static) (A : sig end @ static) (B : sig end @ static) = struct end
 module (Y @ static) = F(struct end)(struct end)
 [%%expect{|
-module F : functor (A : sig end @ static) (B : sig end @ static) -> sig end
+module F :
+  functor [@pure] (A : sig end @ static) (B : sig end @ static) -> sig end
 Line 2, characters 22-35:
 2 | module (Y @ static) = F(struct end)(struct end)
                           ^^^^^^^^^^^^^
@@ -605,8 +606,8 @@ end
 module M :
   sig
     module F :
-      functor (A : sig end @ static) ->
-        (functor (B : sig end @ static) -> sig end @ static) @ static
+      functor [@pure] (A : sig end @ static) ->
+        (functor [@pure] (B : sig end @ static) -> sig end @ static) @ static
     module Y : sig end
   end
 |}]
@@ -620,7 +621,7 @@ Line 2, characters 10-37:
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
-         functor (X : sig end) -> sig end
+         functor [@pure] (X : sig end) -> sig end
        is not included in
          functor (X : sig end @ static) -> sig end
        Their staticities disagree: one is a template functor
@@ -651,7 +652,8 @@ end
 [%%expect{|
 module M :
   sig
-    module F : functor (X : sig end @ static) -> sig val x : int end @ static
+    module F :
+      functor [@pure] (X : sig end @ static) -> sig val x : int end @ static
     module Y : sig val x : int end
   end
 |}]
@@ -808,7 +810,7 @@ end
 module M :
   sig
     module F :
-      functor (X : sig class c : object  end end @ static) ->
+      functor [@pure] (X : sig class c : object  end end @ static) ->
         sig val y : int end
     module Y : sig class c : object  end val y : int end
   end

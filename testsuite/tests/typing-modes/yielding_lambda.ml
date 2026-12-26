@@ -641,7 +641,7 @@ end
            (apply[yielding] (field_imm 0 X) 0)))
       (makeblock 0 g))))
 module Yf :
-  functor (X : sig val f : unit -> unit end @ yielding) ->
+  functor [@pure] (X : sig val f : unit -> unit end @ yielding) ->
     sig val g : unit -> unit end @ yielding
 |}]
 let () =
@@ -709,7 +709,8 @@ let () =
            (apply (field_imm 0 X) 0)))
       (makeblock 0 g))))
 module Uf :
-  functor (X : sig val f : unit -> unit end) -> sig val g : unit -> unit end
+  functor [@pure] (X : sig val f : unit -> unit end) ->
+    sig val g : unit -> unit end
 Line 6, characters 19-53:
 6 |     let module R = Uf (struct let f () = yield y end) in
                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -982,7 +983,7 @@ module type S = sig type t val x : t end
 (apply (field_imm 1 (global Toploop!)) "F/1033"
   (function {nlocal = 0} M is_a_functor never_loop
     (let (y = (field_imm 0 M)) (makeblock 0 y))))
-module F : functor (M : S) -> sig val y : M.t end
+module F : functor [@pure] (M : S) -> sig val y : M.t end
 (let (F =? (apply (field_imm 0 (global Toploop!)) "F/1033"))
   (apply (field_imm 1 (global Toploop!)) "M/1041"
     (let (x =[value<int>] 42 include = (apply F (makeblock 0 x)))
@@ -1012,7 +1013,7 @@ let () =
            (apply[yielding] (field_imm 0 X) 0)))
       (makeblock 0 g))))
 module Gf :
-  functor (X : sig val f : unit -> unit end @ yielding) ->
+  functor [@pure] (X : sig val f : unit -> unit end @ yielding) ->
     sig val g : unit -> unit end @ yielding
 (let
   (yield =? (apply (field_imm 0 (global Toploop!)) "yield")

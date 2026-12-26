@@ -225,7 +225,8 @@ module Destructive_with1 :
   sig
     module type S = sig type t end
     module type T = sig module M : S module N : sig type t = M.t end end
-    module F : functor (X : S) -> sig module N : sig type t = X.t end end
+    module F :
+      functor [@pure] (X : S) -> sig module N : sig type t = X.t end end
   end
 |}]
 
@@ -311,12 +312,12 @@ module Remove_aliases :
   sig
     module type T = sig module type S end
     module F :
-      functor (X : T) ->
+      functor [@pure] (X : T) ->
         sig
           module type U =
             sig module M : X.S module N : sig module O = M end end
           module G :
-            functor
+            functor [@pure]
               (Y : sig
                      module M : X.S
                      module N :
@@ -330,7 +331,7 @@ module Remove_aliases :
         module type U =
           sig module M : A.S module N : sig module O = M end end
         module G :
-          functor
+          functor [@pure]
             (Y : sig
                    module M : A.S
                    module N : sig module O : sig module Q : sig end end end

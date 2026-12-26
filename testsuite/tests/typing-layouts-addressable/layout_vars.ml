@@ -40,7 +40,7 @@ end
 module type Check =
   sig
     module F :
-      functor (M : S @ static) ->
+      functor [@pure] (M : S @ static) ->
         sig
           val g1 : int64_u -> int64_u -> unit
           val g2 : string -> string -> unit
@@ -76,7 +76,8 @@ module type S_swapped =
 module type Check_swapped =
   sig
     module F :
-      functor (M : S_swapped @ static) -> sig val g : b8a -> b8 -> unit end
+      functor [@pure] (M : S_swapped @ static) ->
+        sig val g : b8a -> b8 -> unit end
       @@ stateless
   end
 |}]
@@ -110,7 +111,8 @@ end
 [%%expect{|
 module type Check_unswapped =
   sig
-    module F : functor (M : S @ static) -> sig val g : b8a -> b8a -> unit end
+    module F :
+      functor [@pure] (M : S @ static) -> sig val g : b8a -> b8a -> unit end
       @@ stateless
   end
 |}]
@@ -147,7 +149,7 @@ end
 module type Inclusion_narrowing =
   sig
     module F :
-      functor (M : sig val poly_ g : 'a -> 'a end @ static) ->
+      functor [@pure] (M : sig val poly_ g : 'a -> 'a end @ static) ->
         sig val g : layout_ l. ('a : l addressable). 'a -> 'a end
       @@ stateless
   end
@@ -228,7 +230,7 @@ end
 module type Inclusion_incomplete_but_ok =
   sig
     module F :
-      functor
+      functor [@pure]
         (M : sig
                val g : layout_ l. ('a : l addressable) ('b : l). 'a -> 'b
              end @ static)
@@ -249,7 +251,7 @@ end
 module type Inclusion_incomplete_but_swapped_ok =
   sig
     module F :
-      functor
+      functor [@pure]
         (M : sig
                val g : layout_ l. ('a : l) ('b : l addressable). 'a -> 'b
              end @ static)

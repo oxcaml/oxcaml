@@ -33,7 +33,7 @@ module Make1 (T' : Termsig.Term.S) = struct
 end;;
 [%%expect{|
 module Make1 :
-  functor
+  functor [@pure]
     (T' : sig
             module Term0 : Termsig.Term0.S
             module T : sig module Id : sig end end
@@ -50,7 +50,7 @@ module Make2 (T' : Termsig.Term.S) = struct
 end;;
 [%%expect{|
 module Make2 :
-  functor
+  functor [@pure]
     (T' : sig
             module Term0 : Termsig.Term0.S
             module T : sig module Id : sig end end
@@ -71,7 +71,7 @@ module Make3 (T' : Termsig.Term.S) = struct
 end;;
 [%%expect{|
 module Make3 :
-  functor
+  functor [@pure]
     (T' : sig
             module Term0 : Termsig.Term0.S
             module T : sig module Id : sig end end
@@ -96,7 +96,7 @@ end;;
 module type S =
   sig module Term0 : sig module Id : sig end end module T = Term0 end
 module Make1 :
-  functor
+  functor [@pure]
     (T' : sig
             module Term0 : sig module Id : sig end end
             module T : sig module Id : sig end end
@@ -134,7 +134,7 @@ module Make3 (T' : S) = struct
 end;;
 [%%expect{|
 module Make3 :
-  functor
+  functor [@pure]
     (T' : sig
             module Term0 : sig module Id : sig end end
             module T : sig module Id : sig end end
@@ -180,7 +180,7 @@ end;;
 
 module M = Make1(IS);;
 [%%expect{|
-module MkT : functor (X : sig end) -> sig type t end
+module MkT : functor [@pure] (X : sig end) -> sig type t end
 module type S =
   sig
     module Term0 : sig module Id : sig end end
@@ -188,7 +188,7 @@ module type S =
     type t = MkT(T).t
   end
 module Make1 :
-  functor
+  functor [@pure]
     (T' : sig
             module Term0 : sig module Id : sig end end
             module T : sig module Id : sig end end
@@ -287,7 +287,7 @@ module type S =
     type u = t = E of (MkT(Term0).t, MkT(T).t) eq
   end
 module F :
-  functor
+  functor [@pure]
     (X : sig
            module Term0 : sig type t = int val compare : t -> t -> int end
            module T : sig type t = int val compare : t -> t -> int end

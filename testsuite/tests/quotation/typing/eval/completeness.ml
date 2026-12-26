@@ -171,7 +171,8 @@ end ) : sig
   val x : int
 end = M
 [%%expect {|
-module F : functor (M : sig val x : 'a eval end) -> sig val x : int end
+module F :
+  functor [@pure] (M : sig val x : 'a eval end) -> sig val x : int end
 |}]
 
 module F (M : sig

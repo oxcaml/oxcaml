@@ -122,7 +122,8 @@ module M2 (X : S2) = struct
 end
 
 [%%expect{|
-module M2 : functor (X : S2) -> sig val f : unit -> t_value_or_null end
+module M2 :
+  functor [@pure] (X : S2) -> sig val f : unit -> t_value_or_null end
 |}]
 
 type ('a : any) id_any = 'a
@@ -151,7 +152,8 @@ module M (X : sig type t : any mod separable end) : sig type t : any end = X
 
 [%%expect{|
 module M :
-  functor (X : sig type t : any separable end) -> sig type t : any end
+  functor [@pure] (X : sig type t : any separable end) ->
+    sig type t : any end
 |}]
 
 (* [any] is not a sublayout of [any mod separable] *)
@@ -201,7 +203,8 @@ type t = t_value id_value_or_null
 module M (X : sig type t : value end) : sig type t : value_or_null end = X
 
 [%%expect{|
-module M : functor (X : sig type t end) -> sig type t : value_or_null end
+module M :
+  functor [@pure] (X : sig type t end) -> sig type t : value_or_null end
 |}]
 
 (* [value_or_null] is not a sublayout of [value] *)
@@ -248,7 +251,8 @@ type t = t_value id_any_mod_separable
 module M (X : sig type t : value end) : sig type t : any mod separable end = X
 
 [%%expect{|
-module M : functor (X : sig type t end) -> sig type t : any separable end
+module M :
+  functor [@pure] (X : sig type t end) -> sig type t : any separable end
 |}]
 
 (* [value_or_null] is not a sublayout of [any mod separable] *)
@@ -300,7 +304,8 @@ module M (X : sig type t : value_or_null end) : sig type t : any end = X
 
 [%%expect{|
 module M :
-  functor (X : sig type t : value_or_null end) -> sig type t : any end
+  functor [@pure] (X : sig type t : value_or_null end) ->
+    sig type t : any end
 |}]
 
 (* [bits64] (and presumably similar jkinds) is a sublayout of [any mod separable] *)
@@ -315,7 +320,8 @@ module M (X : sig type t : bits64 end) : sig type t : any mod separable end = X
 
 [%%expect{|
 module M :
-  functor (X : sig type t : bits64 end) -> sig type t : any separable end
+  functor [@pure] (X : sig type t : bits64 end) ->
+    sig type t : any separable end
 |}]
 
 (* [any mod separable] is not a sublayout of [value] *)

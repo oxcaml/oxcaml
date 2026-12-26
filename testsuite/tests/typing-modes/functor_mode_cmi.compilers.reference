@@ -3,8 +3,9 @@ File "functor_mode_cmi.ml", line 16, characters 51-57:
                                                         ^^^^^^
 Error: Signature mismatch:
        Modules do not match:
-         functor (X : sig type t end) -> sig type t = X.t list end @ local
+         functor [@pure] (X : sig type t end) ->
+           sig type t = X.t list end @ local
        is not included in
-         functor (X : sig type t end) -> sig type t = X.t list end
+         functor [@pure] (X : sig type t end) -> sig type t = X.t list end
        Got local
        but expected global.

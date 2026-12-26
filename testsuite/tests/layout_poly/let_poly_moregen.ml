@@ -460,7 +460,7 @@ end @ static) = struct
 end
 [%%expect{|
 module Test :
-  functor
+  functor [@pure]
     (A : sig val choose : layout_ l. ('a : l) ('b : l). 'a -> 'b -> 'b end @ static)
     ->
     sig

@@ -31,7 +31,8 @@ end @ static = struct
   let h = M.f
 end
 [%%expect{|
-module F : functor (M : S @ static) -> sig val h : 'a -> 'b -> unit end
+module F :
+  functor [@pure] (M : S @ static) -> sig val h : 'a -> 'b -> unit end
 |}]
 
 module F (M : S @ static) : sig
@@ -75,7 +76,8 @@ module F (M : S @ static) = struct
     M.f y x
 end
 [%%expect{|
-module F : functor (M : S @ static) -> sig val g : int -> float# -> unit end
+module F :
+  functor [@pure] (M : S @ static) -> sig val g : int -> float# -> unit end
 |}]
 
 (* Two layout variables instantiated independently *)
@@ -86,7 +88,8 @@ end @ static) = struct
 end
 [%%expect{|
 module G :
-  functor (M : sig val poly_ map : ('a -> 'b) -> 'a -> 'b end @ static) ->
+  functor [@pure]
+    (M : sig val poly_ map : ('a -> 'b) -> 'a -> 'b end @ static) ->
     sig val apply_int_to_float : (int -> float#) -> int -> float# end
 |}]
 
@@ -137,7 +140,7 @@ end = struct
 end
 [%%expect{|
 module F :
-  functor (M : sig val poly_ f : 'a -> 'b -> unit end @ static) ->
+  functor [@pure] (M : sig val poly_ f : 'a -> 'b -> unit end @ static) ->
     sig val poly_ g : 'b -> unit end
 |}]
 
@@ -169,7 +172,7 @@ end @ static) = struct
 end
 [%%expect{|
 module H :
-  functor (M : sig val poly_ id : 'a -> 'a end @ static) ->
+  functor [@pure] (M : sig val poly_ id : 'a -> 'a end @ static) ->
     sig val use : int -> float# -> int * float# end
 |}]
 
@@ -180,7 +183,8 @@ end @ static) = struct
   let _ = M.f
 end
 [%%expect{|
-module I : functor (M : sig val poly_ f : 'a -> 'a end @ static) -> sig end
+module I :
+  functor [@pure] (M : sig val poly_ f : 'a -> 'a end @ static) -> sig end
 |}]
 
 (* Layout-poly value used in a type-constrained binding *)
@@ -191,7 +195,7 @@ end @ static) = struct
 end
 [%%expect{|
 module J :
-  functor (M : sig val poly_ id : 'a -> 'a end @ static) ->
+  functor [@pure] (M : sig val poly_ id : 'a -> 'a end @ static) ->
     sig val f : int -> int end
 |}]
 

@@ -19,7 +19,7 @@ module Types(X : sig type exp type a end) =
 module type ET = sig type exp end
 module type E = sig type exp val eval : (string * exp) list -> exp -> exp end
 module Types :
-  functor (X : sig type exp type a end) ->
+  functor [@pure] (X : sig type exp type a end) ->
     sig type exp = X.exp type a = X.a end
 |}]
 
@@ -48,7 +48,7 @@ module type VarS =
     val eval : (string * exp) list -> exp -> exp
   end
 module Var :
-  functor (E : VarS) ->
+  functor [@pure] (E : VarS) ->
     sig
       type exp0 = VarT.exp
       type exp = E.exp
@@ -111,7 +111,7 @@ module type LamS =
     val eval : (string * exp) list -> exp -> exp
   end
 module Lam :
-  functor (E : LamS) ->
+  functor [@pure] (E : LamS) ->
     sig
       type exp0 = E.a LamT.exp
       type exp = E.exp
@@ -212,7 +212,7 @@ module type ExprS =
     val eval : (string * exp) list -> exp -> exp
   end
 module Expr :
-  functor (E : ExprS) ->
+  functor [@pure] (E : ExprS) ->
     sig
       type exp0 = E.a ExprT.exp
       type exp = E.exp
@@ -289,7 +289,7 @@ module type LExprS =
     val eval : (string * exp) list -> exp -> exp
   end
 module LExpr :
-  functor (E : LExprS) ->
+  functor [@pure] (E : LExprS) ->
     sig
       type exp = E.exp
       type a = E.a

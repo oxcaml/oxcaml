@@ -157,7 +157,7 @@ module A = G (struct
 end)
 [%%expect{|
 module G :
-  functor (X : sig kind_ k = bits8 type 'a t : bits8 with 'a end) ->
+  functor [@pure] (X : sig kind_ k = bits8 type 'a t : bits8 with 'a end) ->
     sig type ok_g = string X.t require_external end
 module A : sig type ok_g end
 |}]

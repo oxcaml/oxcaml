@@ -13,7 +13,8 @@ end
 type t : immutable_data = F(Int).t
 [%%expect {|
 module F :
-  functor (M : sig type t end) -> sig type t : immutable_data with M.t end
+  functor [@pure] (M : sig type t end) ->
+    sig type t : immutable_data with M.t end
 module Int : sig type t = int end
 type t = F(Int).t
 |}]
@@ -43,7 +44,7 @@ end
 type 'a t : mutable_data with 'a = 'a F(Ref).t
 [%%expect {|
 module F :
-  functor (M : sig type 'a t end) ->
+  functor [@pure] (M : sig type 'a t end) ->
     sig type 'a t : immutable_data with 'a M.t end
 module Ref : sig type 'a t = 'a ref end
 type 'a t = 'a F(Ref).t
@@ -104,7 +105,7 @@ end
 type t : immutable_data = F(Int_int).t
 [%%expect {|
 module F :
-  functor (M : sig type t type u end) ->
+  functor [@pure] (M : sig type t type u end) ->
     sig type t : immediate with M.t with M.u end
 module Int_int : sig type t = int type u = int end
 type t = F(Int_int).t

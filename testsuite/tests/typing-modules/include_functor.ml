@@ -23,7 +23,7 @@ end
 let () = assert Int.(equal M1.y 5);;
 [%%expect{|
 module type S = sig type t val x : t end
-module F1 : functor (X : S) -> sig val y : X.t end
+module F1 : functor [@pure] (X : S) -> sig val y : X.t end
 module M1 : sig type t = int val x : int val y : int end
 |}];;
 
@@ -232,12 +232,13 @@ module M10 = struct
   include functor F10
 end;;
 [%%expect{|
-module F10 : functor (X : Set.OrderedType) -> sig val s : Set.Make(X).t end
+module F10 :
+  functor [@pure] (X : Set.OrderedType) -> sig val s : Set.Make(X).t end
 Line 8, characters 18-21:
 8 |   include functor F10
                       ^^^
 Error: This functor has type
-       "functor (X : Set.OrderedType) -> sig val s : Set.Make(X).t end"
+       "functor [@pure] (X : Set.OrderedType) -> sig val s : Set.Make(X).t end"
        The parameter cannot be eliminated in the result type.
        This functor can't be included directly; please apply it to an explicit argument.
 |}];;
@@ -436,12 +437,12 @@ module M14 = struct
   include functor F14
 end;;
 [%%expect{|
-module F14 : functor (X : S) (Y : S) -> sig val z : X.t * Y.t end
+module F14 : functor [@pure] (X : S) (Y : S) -> sig val z : X.t * Y.t end
 Line 9, characters 18-21:
 9 |   include functor F14
                       ^^^
 Error: The type of this functor's result is not includable; it is
-       "functor (Y : S) -> sig val z : X.t * Y.t end"
+       "functor [@pure] (Y : S) -> sig val z : X.t * Y.t end"
 |}];;
 
 module F14_2 (X : S) () () = struct
@@ -455,7 +456,7 @@ module M14_2 = struct
   include functor F14_2
 end;;
 [%%expect{|
-module F14_2 : functor (X : S) () () -> sig val z : X.t end
+module F14_2 : functor [@pure] (X : S) () () -> sig val z : X.t end
 Line 9, characters 18-23:
 9 |   include functor F14_2
                       ^^^^^
@@ -482,7 +483,7 @@ Line 4, characters 12-13:
                 ^
 Warning 60 [unused-module]: unused module "X".
 
-module F15 : functor (X : sig end) -> S15'
+module F15 : functor [@pure] (X : sig end) -> S15'
 val x : int = 42
 |}]
 
@@ -594,7 +595,7 @@ let () = assert (M18.equal_t' M18.z M18.z)
 [%%expect{|
 module type S18 = sig type t val x : t val equal : t -> t -> bool end
 module F18 :
-  functor (X : S18) () ->
+  functor [@pure] (X : S18) () ->
     sig type t' val z : t' val equal_t' : t' -> t' -> bool end
 module M18 :
   sig
@@ -620,7 +621,7 @@ module M18_2 (Y : S18) = struct
   include functor F18_2
 end;;
 [%%expect{|
-module F18_2 : functor (X : S18) () -> sig type t' val z : t' end
+module F18_2 : functor [@pure] (X : S18) () -> sig type t' val z : t' end
 Line 11, characters 18-23:
 11 |   include functor F18_2
                        ^^^^^
@@ -677,7 +678,8 @@ let () = M20.go 3;;
 [%%expect{|
 module I20 : sig type t = int end
 module F20 :
-  functor (M : sig type t = string end) -> sig val go : M.t -> unit end
+  functor [@pure] (M : sig type t = string end) ->
+    sig val go : M.t -> unit end
 module M20 : sig type t = string val go : string -> unit end
 Line 20, characters 16-17:
 20 | let () = M20.go 3;;
@@ -702,8 +704,9 @@ end;;
 [%%expect{|
 module M21 :
   sig
-    module F : sig end -> sig module type S = sig end end
-    module P : sig module Make : functor (M : sig end) -> F(M).S end
+    module F :
+      functor [@pure] (_ : sig end) -> sig module type S = sig end end
+    module P : sig module Make : functor [@pure] (M : sig end) -> F(M).S end
   end
 |}];;
 

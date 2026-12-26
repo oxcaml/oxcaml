@@ -766,7 +766,7 @@ end @ static) : sig
 end = M
 [%%expect {|
 module F_inst_static :
-  functor (M : sig val poly_ id : 'a -> 'a end @ static) ->
+  functor [@pure] (M : sig val poly_ id : 'a -> 'a end @ static) ->
     sig val id : 'a -> 'a end
 |}];;
 
@@ -828,7 +828,7 @@ end @ static) : sig
 end = M
 [%%expect {|
 module F_inst_static_but_other_dynamic :
-  functor
+  functor [@pure]
     (M : sig val poly_ id : 'a -> 'a val x : int @@ dynamic end @ static) ->
     sig val id : 'a -> 'a end
 |}];;

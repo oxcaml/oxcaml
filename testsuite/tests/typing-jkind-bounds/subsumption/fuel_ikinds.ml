@@ -142,7 +142,7 @@ module M = F (struct
 end)
 [%%expect {|
 module F :
-  functor
+  functor [@pure]
     (M : sig
            type t =
                Foo of
@@ -161,7 +161,7 @@ module M = F (struct
 end)
 [%%expect {|
 module F :
-  functor
+  functor [@pure]
     (M : sig
            type t =
                int list my_list list my_list list my_list list my_list list

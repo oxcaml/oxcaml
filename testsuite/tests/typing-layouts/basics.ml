@@ -456,7 +456,7 @@ module F2 (X : sig val x : t_float64 end) = struct
 end;;
 [%%expect{|
 module F2 :
-  functor (X : sig val x : t_float64 end) ->
+  functor [@pure] (X : sig val x : t_float64 end) ->
     sig val f : unit -> t_float64 end
 |}];;
 
@@ -465,7 +465,7 @@ module F2 (X : sig val f : t_float64 -> unit end) = struct
 end;;
 [%%expect{|
 module F2 :
-  functor (X : sig val f : t_float64 -> unit end) ->
+  functor [@pure] (X : sig val f : t_float64 -> unit end) ->
     sig val g : t_float64 -> unit end
 |}];;
 
@@ -2062,7 +2062,7 @@ module type S_float64 = sig val f : ('a : float64). 'a -> 'a end
 module F (X : S_any) : S_value = X
 
 [%%expect{|
-module F : functor (X : S_any) -> S_value
+module F : functor [@pure] (X : S_any) -> S_value
 |}]
 
 module F (X : S_value) : S_any = X
@@ -2879,7 +2879,7 @@ type (!'a : any) inj
 module type S = sig type 'a value type 'a bits64 : bits64 end
 type ('a : any) s = 'a
 module F :
-  functor (X : S) ->
+  functor [@pure] (X : S) ->
     sig
       val f1 : ([ `K of 'a X.bits64 inj ], [ `K of 'a X.value inj ]) eq -> 'b
       val f2 :

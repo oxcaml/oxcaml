@@ -712,7 +712,7 @@ module F (M : sig val foo : 'a -> 'a end) = struct
 end
 [%%expect{|
 module F :
-  functor (M : sig val foo : 'a -> 'a end) ->
+  functor [@pure] (M : sig val foo : 'a -> 'a end) ->
     sig module M' : sig val foo : 'a -> 'a @@ global many end end
   @@ stateless
 |}]
@@ -733,13 +733,15 @@ module rec M : sig module N : sig val foo : 'a -> 'a @@ global many end end
 module F (M : sig val f : 'a -> 'a @@ global many end) = struct
 end
 [%%expect{|
-module F : functor (M : sig val f : 'a -> 'a @@ global many end) -> sig end
-  @@ stateless
+module F :
+  functor [@pure] (M : sig val f : 'a -> 'a @@ global many end) -> sig end @@
+  stateless
 |}]
 
 module G (M : sig val f : 'a -> 'a end) = F(M)
 [%%expect{|
-module G : functor (M : sig val f : 'a -> 'a end) -> sig end @@ stateless
+module G : functor [@pure] (M : sig val f : 'a -> 'a end) -> sig end @@
+  stateless
 |}]
 
 (* Similiar for [include_functor] *)
@@ -748,7 +750,8 @@ module G (M : sig val f : 'a -> 'a end) = struct
   include functor F
 end
 [%%expect{|
-module G : functor (M : sig val f : 'a -> 'a end) -> sig val f : 'a -> 'a end
+module G :
+  functor [@pure] (M : sig val f : 'a -> 'a end) -> sig val f : 'a -> 'a end
   @@ stateless
 |}]
 
@@ -1014,7 +1017,7 @@ module F (X : SL) : SR = X
 [%%expect{|
 module type SR = sig end
 module type SL = sig end
-module F : functor (X : SL) -> SR @@ stateless
+module F : functor [@pure] (X : SL) -> SR @@ stateless
 |}]
 
 
@@ -1356,7 +1359,7 @@ let (bar @ portable) () =
   k
 [%%expect{|
 module type F = sig end -> sig end
-module F : functor (X : sig end) -> sig end @@ stateless nonportable
+module F : functor [@pure] (X : sig end) -> sig end @@ stateless nonportable
 Line 4, characters 18-19:
 4 |   let k = (module F : F) in
                       ^
@@ -1374,7 +1377,7 @@ let (bar @ portable) () =
   k
 [%%expect{|
 module type F = sig end -> sig end
-module F : functor (X : sig end) -> sig end @@ stateless
+module F : functor [@pure] (X : sig end) -> sig end @@ stateless
 val bar : unit -> (module F) = <fun>
 |}]
 
@@ -1439,7 +1442,8 @@ let (f @ portable) () =
   let _ : F(X).t = "hello" in
   ()
 [%%expect{|
-module F : functor (X : sig end) -> sig type t = string end @@ stateless
+module F : functor [@pure] (X : sig end) -> sig type t = string end @@
+  stateless
 module X : sig end @@ stateless
 val f : unit -> unit = <fun>
 |}]

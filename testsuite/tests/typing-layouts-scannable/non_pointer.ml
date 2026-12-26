@@ -469,7 +469,8 @@ module M (X : sig type t : any non_pointer end) : sig type t : any end = X
 module M (X : sig type t : any end) : sig type t : any non_pointer end = X
 [%%expect{|
 module M :
-  functor (X : sig type t : any non_pointer end) -> sig type t : any end
+  functor [@pure] (X : sig type t : any non_pointer end) ->
+    sig type t : any end
 Line 2, characters 73-74:
 2 | module M (X : sig type t : any end) : sig type t : any non_pointer end = X
                                                                              ^

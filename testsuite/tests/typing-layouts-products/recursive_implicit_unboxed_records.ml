@@ -412,7 +412,8 @@ module rec M : S = struct
 end
 [%%expect{|
 module type S = sig type u : any type t = { a : u; b : u; } end
-module F : functor (X : S) -> sig type u = X.t# = #{ a : X.u; b : X.u; } end
+module F :
+  functor [@pure] (X : S) -> sig type u = X.t# = #{ a : X.u; b : X.u; } end
 Line 12, characters 17-18:
 12 |   let rec u = #{ a = u ; b = u }
                       ^

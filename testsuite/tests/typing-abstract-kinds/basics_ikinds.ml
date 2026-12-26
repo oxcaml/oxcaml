@@ -686,7 +686,7 @@ end = struct
   kind_ k = F(A).fk mod portable
 end
 [%%expect{|
-module F : functor (X : sig kind_ k end) -> sig kind_ fk = X.k end
+module F : functor [@pure] (X : sig kind_ k end) -> sig kind_ fk = X.k end
 Lines 7-11, characters 0-3:
  7 | module rec A : sig
  8 |   kind_ k = F(A).fk mod portable
@@ -745,7 +745,7 @@ module F(X : S) = struct
   type s : X.M.k = t
 end
 [%%expect{|
-module F : functor (X : S) -> sig type t : X.M.k type s = t end
+module F : functor [@pure] (X : S) -> sig type t : X.M.k type s = t end
 |}]
 
 (* N.k is not *)
@@ -855,7 +855,8 @@ type q : k2 = t2 t1'
 [%%expect{|
 module type S = sig kind_ k1 type t1 : k1 end
 module F :
-  functor (X : S) -> sig kind_ k2 = X.k1 type ('a : X.k1) t1' : X.k1 end
+  functor [@pure] (X : S) ->
+    sig kind_ k2 = X.k1 type ('a : X.k1) t1' : X.k1 end
 kind_ k1
 type t1 : k1
 kind_ k2 = k1
@@ -880,12 +881,13 @@ end
 module M = F(struct type t end)
     [%%expect{|
 module F :
-  functor (X : sig type t end) -> sig kind_ k type t : k with X.t end
+  functor [@pure] (X : sig type t end) -> sig kind_ k type t : k with X.t end
 Line 6, characters 11-31:
 6 | module M = F(struct type t end)
                ^^^^^^^^^^^^^^^^^^^^
 Error: This functor has type
-       "functor (X : sig type t end) -> sig kind_ k type t : k with X.t end"
+       "functor [@pure] (X : sig type t end) ->
+         sig kind_ k type t : k with X.t end"
        The parameter cannot be eliminated in the result type.
        Please bind the argument to a module identifier.
 |}]
@@ -980,7 +982,7 @@ module M : sig kind_ k = F_M1.k end = F_M1'
 module M : sig kind_ k = F_M1'.k end = F_M1
 
 [%%expect{|
-module F : functor (X : sig type t end) -> sig kind_ k end
+module F : functor [@pure] (X : sig type t end) -> sig kind_ k end
 module M1 : sig type t end
 module M2 : sig type t end
 module F_M1 : sig kind_ k = F(M1).k end
@@ -1064,7 +1066,7 @@ module F_app (X : sig type s end) = struct
 end
 
 [%%expect{|
-module F_gen : functor (X : sig type s end) () -> sig kind_ k end
+module F_gen : functor [@pure] (X : sig type s end) () -> sig kind_ k end
 Line 5, characters 18-23:
 5 |   include functor F_gen
                       ^^^^^
@@ -1144,7 +1146,7 @@ module M = struct
 end
 
 [%%expect{|
-module F : functor (X : sig kind_ k end) -> sig kind_ k = X.k end
+module F : functor [@pure] (X : sig kind_ k end) -> sig kind_ k = X.k end
 Line 6, characters 2-19:
 6 |   include functor F
       ^^^^^^^^^^^^^^^^^
@@ -1187,7 +1189,7 @@ module M = struct
 end
 
 [%%expect{|
-module F : functor (X : sig kind_ k end) -> sig kind_ k2 = X.k end
+module F : functor [@pure] (X : sig kind_ k end) -> sig kind_ k2 = X.k end
 module M : sig kind_ k kind_ k2 = value end
 |}]
 
@@ -1327,7 +1329,7 @@ end
 [%%expect{|
 module type S = sig kind_ k type t : k end
 module F :
-  functor (X : S) (Y : S) ->
+  functor [@pure] (X : S) (Y : S) ->
     sig
       type ('a : any) repr = X : X.t repr | Y : Y.t repr
       val use_y : Y.t repr -> unit
@@ -1505,7 +1507,7 @@ module F(X : sig kind_ k end) = struct end [@@warning "-191"]
 
 module M = F(struct end)
 [%%expect{|
-module F : functor (X : sig kind_ k end) -> sig end
+module F : functor [@pure] (X : sig kind_ k end) -> sig end
 Line 3, characters 11-24:
 3 | module M = F(struct end)
                ^^^^^^^^^^^^^
@@ -1851,7 +1853,7 @@ end
 [%%expect{|
 type ('a : any) id
 module F :
-  functor (X : sig kind_ ka end) ->
+  functor [@pure] (X : sig kind_ ka end) ->
     sig val mk : ('a : X.ka). 'a id -> 'a id end
 |}]
 
@@ -1899,7 +1901,7 @@ end
 [%%expect{|
 val cell_manifest : '_weak2 id option ref = {contents = None}
 module G_manifest :
-  functor (X : sig end) ->
+  functor [@pure] (X : sig end) ->
     sig kind_ k = immediate val c : '_weak2 id option ref end
 |}]
 
@@ -2216,7 +2218,8 @@ module F2 (X : sig kind_ k end) = struct
   type t = (type : X.k)
 end
 [%%expect{|
-module F2 : functor (X : sig kind_ k end) -> sig type t = (type : X.k) end
+module F2 :
+  functor [@pure] (X : sig kind_ k end) -> sig type t = (type : X.k) end
 |}]
 
 module App = F2 (struct kind_ k end)
@@ -2225,7 +2228,7 @@ Line 1, characters 13-36:
 1 | module App = F2 (struct kind_ k end)
                  ^^^^^^^^^^^^^^^^^^^^^^^
 Error: This functor has type
-       "functor (X : sig kind_ k end) -> sig type t = (type : X.k) end"
+       "functor [@pure] (X : sig kind_ k end) -> sig type t = (type : X.k) end"
        The parameter cannot be eliminated in the result type.
        Please bind the argument to a module identifier.
 |}]
@@ -2241,7 +2244,7 @@ end
 [%%expect{|
 type ('a : any) box
 module G2 :
-  functor (X : sig kind_ k end) -> sig type t = (type : X.k) box end
+  functor [@pure] (X : sig kind_ k end) -> sig type t = (type : X.k) box end
 |}]
 
 module AppG = G2 (struct kind_ k end)
@@ -2297,5 +2300,5 @@ Error: Signature mismatch:
 
 module Ok_narrow (X : Value_id) : Portable_id = X
 [%%expect{|
-module Ok_narrow : functor (X : Value_id) -> Portable_id
+module Ok_narrow : functor [@pure] (X : Value_id) -> Portable_id
 |}]

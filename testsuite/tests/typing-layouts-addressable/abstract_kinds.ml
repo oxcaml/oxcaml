@@ -362,7 +362,7 @@ module M1 = F (M0)
 [%%expect{|
 module type Sk = sig type t : k end
 module type Ska = sig type t : k addressable end
-module F : Sk -> Ska
+module F : functor [@pure] (_ : Sk) -> Ska
 module M0 : sig type t : k end
 module M1 : sig type t = F(M0).t end
 |}]
@@ -409,7 +409,7 @@ module M1 = Wrap (M0)
 module M2 = Wrap (M1)
 [%%expect{|
 module Wrap :
-  functor (M : sig kind_ k type t : k end) ->
+  functor [@pure] (M : sig kind_ k type t : k end) ->
     sig kind_ k = M.k addressable type t : M.k addressable end
 module M0 : sig kind_ k type t : k end
 module M1 : sig kind_ k = M0.k addressable type t = Wrap(M0).t end

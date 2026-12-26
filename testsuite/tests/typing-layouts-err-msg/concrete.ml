@@ -238,7 +238,7 @@ module G (X : U) = struct type u = int end
 [%%expect{|
 module type S = sig val x : t_any val y : int end
 module type U = sig val y : int end
-module G : functor (X : U) -> sig type u = int end
+module G : functor [@pure] (X : U) -> sig type u = int end
 |}]
 
 module F (M : S) = struct

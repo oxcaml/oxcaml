@@ -427,7 +427,8 @@ end = struct
   type t = u
 end
 [%%expect{|
-module F : functor (X : sig type t end) -> sig type u = #{ u : X.t; } end
+module F :
+  functor [@pure] (X : sig type t end) -> sig type u = #{ u : X.t; } end
 module rec M : sig type u type t = u end
 |}]
 
@@ -448,7 +449,7 @@ end = struct
 end
 [%%expect{|
 module F :
-  functor (X : sig type u type t = #{ u : u; } end) ->
+  functor [@pure] (X : sig type u type t = #{ u : u; } end) ->
     sig type u = X.t = #{ u : X.u; } end
 Line 14, characters 14-20:
 14 |   let rec u = #{ u }
@@ -474,7 +475,8 @@ module rec M : S = struct
 end
 [%%expect{|
 module type S = sig type u : any type t = #{ a : u; b : u; } end
-module F : functor (X : S) -> sig type u = X.t = #{ a : X.u; b : X.u; } end
+module F :
+  functor [@pure] (X : S) -> sig type u = X.t = #{ a : X.u; b : X.u; } end
 Line 12, characters 17-18:
 12 |   let rec u = #{ a = u ; b = u }
                       ^

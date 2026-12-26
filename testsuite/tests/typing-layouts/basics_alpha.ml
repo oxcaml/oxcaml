@@ -199,7 +199,8 @@ module F2 (X : sig val x : t_void end) = struct
 end;;
 [%%expect{|
 module F2 :
-  functor (X : sig val x : t_void end) -> sig val f : unit -> t_void end
+  functor [@pure] (X : sig val x : t_void end) ->
+    sig val f : unit -> t_void end
 |}];;
 
 module F2 (X : sig val f : void_record -> unit end) = struct
@@ -207,7 +208,7 @@ module F2 (X : sig val f : void_record -> unit end) = struct
 end;;
 [%%expect{|
 module F2 :
-  functor (X : sig val f : void_record -> unit end) ->
+  functor [@pure] (X : sig val f : void_record -> unit end) ->
     sig val g : t_void -> unit end
 |}];;
 
@@ -662,7 +663,7 @@ struct
   | _ -> 42
 end;;
 [%%expect {|
-module M9_9 : functor (X : sig val vr : void_record end) -> sig end
+module M9_9 : functor [@pure] (X : sig val vr : void_record end) -> sig end
 |}];;
 
 (*************************************************)

@@ -17,7 +17,7 @@ module F (X : sig val n : int end) = struct
 end
 [%%expect{|
 module F :
-  functor (X : sig val n : int end) ->
+  functor [@pure] (X : sig val n : int end) ->
     sig val t : unit -> int val l : int list end
 |}]
 

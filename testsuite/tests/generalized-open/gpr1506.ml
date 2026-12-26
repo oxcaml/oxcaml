@@ -77,7 +77,7 @@ Line 3, characters 7-20:
 3 |   open M(struct end)
            ^^^^^^^^^^^^^
 Error: This module is not a structure; it has type
-       "functor (X : sig end) -> sig end"
+       "functor [@pure] (X : sig end) -> sig end"
 |}]
 
 open struct
@@ -215,8 +215,8 @@ module F(X:S) : T = X
 module G(X:T) : S = X
 [%%expect{|
 module type T = sig type s = int end
-module F : functor (X : S) -> T
-module G : functor (X : T) -> S
+module F : functor [@pure] (X : S) -> T
+module G : functor [@pure] (X : T) -> S
 |}]
 
 module Counter : sig val inc : unit -> unit val current : unit -> int val z : int val zz : int end = struct
@@ -394,5 +394,5 @@ Line 1, characters 27-53:
 1 | let f () = let open functor(X: sig end) -> struct end in ();;
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This module is not a structure; it has type
-       "functor (X : sig end) -> sig end"
+       "functor [@pure] (X : sig end) -> sig end"
 |}]

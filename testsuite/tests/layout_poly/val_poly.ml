@@ -111,7 +111,7 @@ end) : sig
 end = M
 [%%expect{|
 module F1 :
-  functor (M : sig val poly_ f : 'a -> 'b end) ->
+  functor [@pure] (M : sig val poly_ f : 'a -> 'b end) ->
     sig val poly_ f : 'a -> 'b end
 |}]
 
@@ -123,7 +123,7 @@ end @ static) : sig
 end = M
 [%%expect{|
 module F_value_or_null_inst :
-  functor (M : sig val poly_ f : 'a -> 'a end @ static) ->
+  functor [@pure] (M : sig val poly_ f : 'a -> 'a end @ static) ->
     sig val f : 'a -> 'a end
 |}]
 
@@ -159,7 +159,7 @@ end @ static) : sig
 end = M
 [%%expect{|
 module F_value_inst :
-  functor (M : sig val poly_ f : 'a -> 'a end @ static) ->
+  functor [@pure] (M : sig val poly_ f : 'a -> 'a end @ static) ->
     sig val f : 'a -> 'a end
 |}]
 
@@ -195,7 +195,7 @@ end @ static) : sig
 end = M
 [%%expect{|
 module F_bits64_inst :
-  functor (M : sig val poly_ f : 'a -> 'a end @ static) ->
+  functor [@pure] (M : sig val poly_ f : 'a -> 'a end @ static) ->
     sig val f : ('a : bits64). 'a -> 'a end
 |}]
 
@@ -272,7 +272,8 @@ end) : sig
 end = M
 [%%expect{|
 module FO1 :
-  functor (M : sig val f : layout_ l l0. ('a : l) ('b : l). 'a -> 'b end) ->
+  functor [@pure]
+    (M : sig val f : layout_ l l0. ('a : l) ('b : l). 'a -> 'b end) ->
     sig val f : layout_ l l0. ('a : l) ('b : l). 'a -> 'b end
 |}]
 
@@ -297,7 +298,7 @@ end) : sig
 end = M
 [%%expect{|
 module FO3 :
-  functor (M : sig val poly_ f : 'a -> 'b end) ->
+  functor [@pure] (M : sig val poly_ f : 'a -> 'b end) ->
     sig val poly_ f : 'a -> 'b end
 |}]
 
@@ -345,7 +346,8 @@ module F (M : sig val f : layout_ x. ('a : x). 'a -> 'a end  @ static) = struct
   let () = let _ = M.f in ()
 end
 [%%expect{|
-module F : functor (M : sig val poly_ f : 'a -> 'a end @ static) -> sig end
+module F :
+  functor [@pure] (M : sig val poly_ f : 'a -> 'a end @ static) -> sig end
 |}]
 
 (* You can add additional constraint on the modal bounds, which doesn't affect
@@ -365,7 +367,7 @@ end) : sig
 end = M
 [%%expect{|
 module F :
-  functor
+  functor [@pure]
     (M : sig
            val bar : layout_ l. ('a : l mod contended) ('b : l). 'a -> 'b
          end)
@@ -414,7 +416,8 @@ end) : sig
 end = M
 [%%expect{|
 module F :
-  functor (M : sig val bar : layout_ l. ('a : l) ('b : l). 'a -> 'b end) ->
+  functor [@pure]
+    (M : sig val bar : layout_ l. ('a : l) ('b : l). 'a -> 'b end) ->
     sig val bar : layout_ l. ('a : l mod contended) ('b : l). 'a -> 'b end
 |}]
 
@@ -457,7 +460,7 @@ end) : sig
 end = M
 [%%expect{|
 module F :
-  functor
+  functor [@pure]
     (M : sig
            val bar : layout_ l. ('a : l mod contended) ('b : l). 'a -> 'b
          end)

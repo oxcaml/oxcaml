@@ -179,7 +179,7 @@ module type Value_witness = sig type t end
 module F (V : Value_witness) (M : S2 with type t = V.t) = struct module A = M.N end
 [%%expect{|
 module F :
-  functor (V : Value_witness)
+  functor [@pure] (V : Value_witness)
     (M : sig
            type t = V.t
            val x : t
@@ -211,7 +211,8 @@ end
 module type Inner_with_type = sig type u val z : int end
 module type S3 = sig type t : any val x : t module N : Inner_with_type end
 module F :
-  functor (M : S3) -> sig type u = M.N.u module type T = Inner_with_type end
+  functor [@pure] (M : S3) ->
+    sig type u = M.N.u module type T = Inner_with_type end
 |}]
 
 (* Like projections from unrepresentable modules, addresses inside functor
@@ -223,7 +224,8 @@ end
 module Empty = struct end
 type u = G(Empty).N.u
 [%%expect{|
-module G : functor (X : sig end) -> sig module N : sig type u = int end end
+module G :
+  functor [@pure] (X : sig end) -> sig module N : sig type u = int end end
 module Empty : sig end
 type u = G(Empty).N.u
 |}]
@@ -288,7 +290,7 @@ module F
 end
 [%%expect{|
 module F :
-  functor (V : Value_witness)
+  functor [@pure] (V : Value_witness)
     (M : sig type t = V.t val x : t val y : int end) ->
     sig type t = V.t val x : t val y : int end
 |}]
@@ -302,7 +304,7 @@ module F (V : Value_witness) (M : S with type t = V.t) = struct
 end
 [%%expect{|
 module F :
-  functor (V : Value_witness)
+  functor [@pure] (V : Value_witness)
     (M : sig type t = V.t val x : t val y : int end) ->
     sig type t = V.t val x : t val y : int val poly_ g : 'a -> t * 'a end
 |}]
@@ -313,13 +315,13 @@ module F (V : Value_witness) (M : S with type t = V.t) = struct
 end
 [%%expect{|
 module F :
-  functor (V : Value_witness)
+  functor [@pure] (V : Value_witness)
     (M : sig type t = V.t val x : t val y : int end) ->
     sig
       type t = V.t
       val x : t
       val y : int
-      module G : functor (X : sig end @ static) -> sig val y : t end
+      module G : functor [@pure] (X : sig end @ static) -> sig val y : t end
     end
 |}]
 
@@ -331,7 +333,7 @@ module F (V : Value_witness) (M : S with type t = V.t) = struct
 end
 [%%expect{|
 module F :
-  functor (V : Value_witness)
+  functor [@pure] (V : Value_witness)
     (M : sig type t = V.t val x : t val y : int end) ->
     sig val poly_ g : 'a -> M.t * 'a end
 |}]
@@ -342,9 +344,12 @@ module F (V : Value_witness) (M : S with type t = V.t) = struct
 end
 [%%expect{|
 module F :
-  functor (V : Value_witness)
+  functor [@pure] (V : Value_witness)
     (M : sig type t = V.t val x : t val y : int end) ->
-    sig module G : functor (X : sig end @ static) -> sig val y : M.t end end
+    sig
+      module G :
+        functor [@pure] (X : sig end @ static) -> sig val y : M.t end
+    end
 |}]
 
 (* [open]ing a module expression binds its items like an [include] does *)
@@ -354,7 +359,7 @@ module F (V : Value_witness) (M : S with type t = V.t) = struct
 end
 [%%expect {|
 module F :
-  functor (V : Value_witness)
+  functor [@pure] (V : Value_witness)
     (M : sig type t = V.t val x : t val y : int end) ->
     sig val poly_ g : 'a -> V.t * 'a end
 |}]
@@ -365,9 +370,12 @@ module F (V : Value_witness) (M : S with type t = V.t) = struct
 end
 [%%expect {|
 module F :
-  functor (V : Value_witness)
+  functor [@pure] (V : Value_witness)
     (M : sig type t = V.t val x : t val y : int end) ->
-    sig module G : functor (X : sig end @ static) -> sig val y : V.t end end
+    sig
+      module G :
+        functor [@pure] (X : sig end @ static) -> sig val y : V.t end
+    end
 |}]
 
 (* In general, we can't open a module without knowing its representation. *)
@@ -377,7 +385,7 @@ module F (M : S) = struct
   open M
 end
 [%%expect {|
-module F : functor (M : S) -> sig end
+module F : functor [@pure] (M : S) -> sig end
 |}]
 
 module F (M : S) = struct
@@ -423,7 +431,7 @@ module F (V : Value_witness) (M : S with type t = V.t) = struct
 end
 [%%expect {|
 module F :
-  functor (V : Value_witness)
+  functor [@pure] (V : Value_witness)
     (M : sig type t = V.t val x : t val y : int end) -> sig end
 |}]
 
@@ -458,7 +466,7 @@ module G (X : sig end) : S = struct
   let y = 2
 end
 [%%expect {|
-module G : functor (X : sig end) -> S
+module G : functor [@pure] (X : sig end) -> S
 |}]
 
 module F (X : sig end) = struct
@@ -538,7 +546,7 @@ end
 module G (X : U) = struct type u = int end
 [%%expect{|
 module type U = sig val y : int end
-module G : functor (X : U) -> sig type u = int end
+module G : functor [@pure] (X : U) -> sig type u = int end
 |}]
 
 (* CR-soon jkerrigan: The only reason this is rejected is because we check
@@ -568,7 +576,7 @@ module F (V : Value_witness) (M : S with type t = V.t) = struct
 end
 [%%expect{|
 module F :
-  functor (V : Value_witness)
+  functor [@pure] (V : Value_witness)
     (M : sig type t = V.t val x : t val y : int end) ->
     sig type v = G(M).u end
 |}]
@@ -636,12 +644,13 @@ module Sig_primitive : sig type t : any val f : t end
 (* The constant and identity functors can take unrepresentable modules. *)
 module F (M : S) = struct end
 [%%expect{|
-module F : functor (M : S) -> sig end
+module F : functor [@pure] (M : S) -> sig end
 |}]
 
 module F (M : S) = M
 [%%expect{|
-module F : functor (M : S) -> sig type t = M.t val x : t val y : int end
+module F :
+  functor [@pure] (M : S) -> sig type t = M.t val x : t val y : int end
 |}]
 
 (* We're even able to take M's module type. *)
@@ -649,7 +658,7 @@ module F (M : S) = struct
   module type S1 = module type of M
 end
 [%%expect{|
-module F : functor (M : S) -> sig module type S1 = S end
+module F : functor [@pure] (M : S) -> sig module type S1 = S end
 |}]
 
 (* Unpacking and repacking an unrepresentable module is allowed, since no
@@ -703,7 +712,7 @@ module F(M : S) = struct
   let y = 42
 end
 [%%expect{|
-module F : functor (M : S) -> sig val y : int end
+module F : functor [@pure] (M : S) -> sig val y : int end
 |}]
 
 module M1 = struct
@@ -736,7 +745,7 @@ module M3 = struct
   include functor F_gen
 end
 [%%expect{|
-module F_gen : functor (M : S) () -> sig val y : int end
+module F_gen : functor [@pure] (M : S) () -> sig val y : int end
 module M3 : sig type t = int val x : int val y : int end
 |}]
 
@@ -843,8 +852,8 @@ module F(M : S with kind_ k = value) = struct
 end
 [%%expect{|
 module F :
-  functor (M : sig kind_ k = value type t val x : t val y : int end) ->
-    sig val f : unit -> int end
+  functor [@pure] (M : sig kind_ k = value type t val x : t val y : int end)
+    -> sig val f : unit -> int end
 |}]
 
 (* Interaction with GADTs *)
@@ -900,7 +909,7 @@ end
 module F(M : sig val x : int end) = M
 [%%expect{|
 module M : sig val x : int end
-module F : functor (M : sig val x : int end) -> sig val x : int end
+module F : functor [@pure] (M : sig val x : int end) -> sig val x : int end
 |}]
 
 module type S = sig

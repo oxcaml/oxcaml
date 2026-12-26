@@ -366,7 +366,7 @@ module type S = sig type t1 type t2 end
 type (_ : any, _ : any) eq = Refl : ('a : any). ('a, 'a) eq
 val use_portable : 'a @ portable -> unit = <fun>
 module F :
-  functor (X : S) ->
+  functor [@pure] (X : S) ->
     sig
       type t3 : value mod portable with X.t1
       type t4 : value mod portable with X.t2
@@ -629,7 +629,7 @@ module F2(M : S with type 'a b = int) = struct
 end
 [%%expect{|
 module F2 :
-  functor
+  functor [@pure]
     (M : sig
            type 'a b = int
            type t = P : ('a : value mod portable). 'a b -> t
@@ -648,7 +648,7 @@ module F3(M : S with type 'a b = 'a) = struct
 end
 [%%expect{|
 module F3 :
-  functor
+  functor [@pure]
     (M : sig
            type 'a b = 'a
            type t = P : ('a : value mod portable). 'a b -> t

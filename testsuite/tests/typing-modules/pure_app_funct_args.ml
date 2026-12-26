@@ -9,8 +9,8 @@ module G (X : S) = struct type t = X.t option end
 module Int = struct type t = int end
 [%%expect{|
 module type S = sig type t end
-module F : functor (X : S) -> sig type t = X.t list end
-module G : functor (X : S) -> sig type t = X.t option end
+module F : functor [@pure] (X : S) -> sig type t = X.t list end
+module G : functor [@pure] (X : S) -> sig type t = X.t option end
 module Int : sig type t = int end
 |}]
 
@@ -43,7 +43,7 @@ module E' = H (G (Int))
 let f (x : E.t) : E'.t = x
 [%%expect{|
 module type Abs = sig type t end
-module H : functor (X : S) -> Abs
+module H : functor [@pure] (X : S) -> Abs
 module E : Abs
 module E' : Abs
 Line 5, characters 25-26:
@@ -84,13 +84,13 @@ type t = F(GI).t
 module K (X : S) = struct type t = X.t * X.t end
 module L = K (G (Int))
 [%%expect{|
-module K : functor (X : S) -> sig type t = X.t * X.t end
+module K : functor [@pure] (X : S) -> sig type t = X.t * X.t end
 module L : sig type t = Int.t option * Int.t option end
 |}]
 
 module M (X : S) : sig type u = X.t end = struct type u = X.t end
 module Bad = M (H (Int))
 [%%expect{|
-module M : functor (X : S) -> sig type u = X.t end
+module M : functor [@pure] (X : S) -> sig type u = X.t end
 module Bad : sig type u = H(Int).t end
 |}]

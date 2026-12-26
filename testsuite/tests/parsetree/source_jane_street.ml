@@ -692,13 +692,13 @@ module M : sig end @@ stateless
 module F (X : S @ portable) = struct
 end
 [%%expect{|
-module F : functor (X : S @ portable) -> sig end @@ stateless
+module F : functor [@pure] (X : S @ portable) -> sig end @@ stateless
 |}]
 
 module F (_ : S @ portable) = struct
 end
 [%%expect{|
-module F : S @ portable -> sig end @@ stateless
+module F : functor [@pure] (_ : S @ portable) -> sig end @@ stateless
 |}]
 
 module M' = (M : S @ portable)
@@ -709,13 +709,13 @@ module M' : S @@ stateless
 module F (M : S @ portable) : S @ portable = struct
 end
 [%%expect{|
-module F : functor (M : S @ portable) -> S @@ stateless
+module F : functor [@pure] (M : S @ portable) -> S @@ stateless
 |}]
 
 module F (M : S @ portable) @ portable = struct
 end
 [%%expect{|
-module F : functor (M : S @ portable) -> sig end @@ stateless
+module F : functor [@pure] (M : S @ portable) -> sig end @@ stateless
 |}]
 
 
@@ -777,8 +777,9 @@ module G : functor () -> (functor () -> sig end) @ contended @@ portable
 module (G @ portable) (F : (S @ unique -> S @ once) @ local) @ contended = struct end
 [%%expect{|
 module G :
-  functor (F : (S @ unique -> S @ once) @ local) -> sig end @ contended @@
-  stateless
+  functor [@pure] (F : (S @ unique -> S @ once) @ local) ->
+    sig end @ contended
+  @@ stateless
 |}]
 
 module (G' @ portable) = F
@@ -929,7 +930,7 @@ module type S = sig
 end;;
 
 [%%expect{|
-module F_struct : sig end -> sig end @@ stateless
+module F_struct : functor [@pure] (_ : sig end) -> sig end @@ stateless
 module type F_sig = sig end -> sig end
 module T : sig end @@ stateless
 module type S = sig end
@@ -1573,12 +1574,15 @@ module _ = Base(Name1)(Value1)(Name2)(Value2(Name2_1)(Value2_1)) [@jane.non_eras
 
 
 [%%expect{|
-module Base : sig end -> sig end -> sig end -> sig end -> sig end @@
-  stateless
+module Base :
+  functor [@pure] (_ : sig end) (_ : sig end) (_ : sig end) (_ : sig end) ->
+    sig end
+  @@ stateless
 module Name1 : sig end @@ stateless
 module Name2 : sig end @@ stateless
 module Value1 : sig end @@ stateless
-module Value2 : sig end -> sig end -> sig end @@ stateless
+module Value2 : functor [@pure] (_ : sig end) (_ : sig end) -> sig end @@
+  stateless
 module Name2_1 : sig end @@ stateless
 module Name2_1 : sig end @@ stateless
 Line 9, characters 11-95:

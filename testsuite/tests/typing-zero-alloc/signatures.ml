@@ -1186,7 +1186,8 @@ module F' (X : S') : sig val[@zero_alloc] f : int -> int end = X
 module F (X : S) : sig val[@zero_alloc] f : int -> int end = X
 [%%expect{|
 module type S' = sig val f : int -> int @@ stateless [@@zero_alloc] end
-module F' : functor (X : S') -> sig val f : int -> int [@@zero_alloc] end
+module F' :
+  functor [@pure] (X : S') -> sig val f : int -> int [@@zero_alloc] end
 Line 7, characters 61-62:
 7 | module F (X : S) : sig val[@zero_alloc] f : int -> int end = X
                                                                  ^
@@ -1607,7 +1608,7 @@ module F (X : S_all) : S = X
 module type S_all = sig val f : int -> int [@@zero_alloc] end
 module type S_all_opt = sig val f : int -> int [@@zero_alloc opt] end
 module type S = sig val f : int -> int [@@zero_alloc] end
-module F : functor (X : S_all) -> S
+module F : functor [@pure] (X : S_all) -> S
 |}]
 
 (* This should be rejected *)
@@ -1658,12 +1659,12 @@ module F (X : S_all) : S = X
 module type S_all = sig type t val f : t end
 module type S_all_opt = sig type t val f : t end
 module type S = sig type t val f : t end
-module F : functor (X : S_all) -> S
+module F : functor [@pure] (X : S_all) -> S
 |}]
 
 module F (X : S_all_opt) : S = X
 [%%expect{|
-module F : functor (X : S_all_opt) -> S
+module F : functor [@pure] (X : S_all_opt) -> S
 |}]
 
 
@@ -1703,7 +1704,7 @@ Error: Signature mismatch:
 (* This should be accepted *)
 module F (X : S_all) : S_all_ignored = X
 [%%expect{|
-module F : functor (X : S_all) -> S_all_ignored
+module F : functor [@pure] (X : S_all) -> S_all_ignored
 |}]
 
 

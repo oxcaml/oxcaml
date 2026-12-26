@@ -108,7 +108,8 @@ type ('a : immediate) r2 = R
 type (!'a : immediate) s2 = private [> `A of 'a r2 ]
 module type T2 = sig type ('a : immediate) t = 'a s2 end
 module F2 :
-  functor (X : T2) -> sig val f : ('a : immediate). unit -> 'a X.t end
+  functor [@pure] (X : T2) ->
+    sig val f : ('a : immediate). unit -> 'a X.t end
 |}]
 
 type ('a : immediate) s2' = private [> `B of 'a]
@@ -294,7 +295,8 @@ type ('a : void) t4_void
 
 type t4 = M4.s t4_val;;
 [%%expect {|
-module F4 : functor (X : sig type t end) -> sig type s = Foo of X.t end
+module F4 :
+  functor [@pure] (X : sig type t end) -> sig type s = Foo of X.t end
 module M4 : sig type s : immutable_data end
 type 'a t4_val
 type ('a : void) t4_void
@@ -326,7 +328,7 @@ type ('a : immediate) t4_imm
 type t4 = M4'.s t4_imm;;
 [%%expect{|
 module F4' :
-  functor (X : sig type t : immediate end) ->
+  functor [@pure] (X : sig type t : immediate end) ->
     sig type s = Foo of X.t [@@unboxed] end
 module M4' : sig type s : immediate end
 type ('a : immediate) t4_imm
@@ -521,7 +523,7 @@ module F (_ : sig end) = struct
   assert false
 end;;
 [%%expect {|
-module F : sig end -> sig end
+module F : functor [@pure] (_ : sig end) -> sig end
 |}];;
 
 (****************************************)

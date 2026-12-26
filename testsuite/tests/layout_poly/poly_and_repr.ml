@@ -145,7 +145,7 @@ module Test_3 (X : sig val f : (repr_ 'a). 'a -> unit end)
   = X
 [%%expect {|
 module Test_3 :
-  functor (X : sig val f : (repr_ 'a). 'a -> unit end) ->
+  functor [@pure] (X : sig val f : (repr_ 'a). 'a -> unit end) ->
     sig val f : (repr_ 'b). 'b -> unit end
 |}]
 
@@ -176,7 +176,7 @@ module Test_3' (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end)
   = X
 [%%expect {|
 module Test_3' :
-  functor (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end) ->
+  functor [@pure] (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end) ->
     sig val f : (repr_ 'c) (repr_ 'd). 'c -> 'd end
 |}]
 
@@ -232,7 +232,7 @@ module Test_5' (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end)
   = X
 [%%expect {|
 module Test_5' :
-  functor (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end) ->
+  functor [@pure] (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end) ->
     sig val f : (repr_ 'b) (repr_ 'a). 'b -> 'a end
 |}]
 

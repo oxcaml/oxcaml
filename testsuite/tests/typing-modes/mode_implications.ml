@@ -461,7 +461,8 @@ end
 
 module _ = Functor_arg_unused (Stateless_nonportable)
 [%%expect{|
-module Functor_arg_unused : functor (M : Runnable @ stateless) -> sig end
+module Functor_arg_unused :
+  functor [@pure] (M : Runnable @ stateless) -> sig end
 module Stateless_nonportable : Runnable
 Line 7, characters 11-53:
 7 | module _ = Functor_arg_unused (Stateless_nonportable)

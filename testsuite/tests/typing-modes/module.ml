@@ -25,7 +25,7 @@ module type S = sig val x : 'a -> unit end
 module type SL = sig type 'a t end
 module M : sig type 'a t = int val x : 'a -> unit end @@ stateless
 val foo : unit -> unit = <fun>
-module F : functor (X : S) -> sig type t = int val x : 'a -> unit end
+module F : functor [@pure] (X : S) -> sig type t = int val x : 'a -> unit end
 |}]
 
 let u =
@@ -243,7 +243,7 @@ Error: The module "M" is "nonportable"
 module F (X : S @ portable) = struct
 end
 [%%expect{|
-module F : functor (X : S @ portable) -> sig end @@ stateless
+module F : functor [@pure] (X : S @ portable) -> sig end @@ stateless
 |}]
 
 module type S = functor () (M : S @ portable) (_ : S @ portable) -> S
@@ -392,8 +392,9 @@ module (F @ portable) (X : sig val x : int -> int end) = struct
 end
 [%%expect{|
 module F :
-  functor (X : sig val x : int -> int end) -> sig val bar : int -> int end @@
-  stateless
+  functor [@pure] (X : sig val x : int -> int end) ->
+    sig val bar : int -> int end
+  @@ stateless
 |}]
 
 
@@ -575,8 +576,8 @@ Error: The module is "nonportable" but is expected to be "portable".
    SigWithNonmodalModule (portable is more restrictive), but not vice versa. *)
 module F (M : SigWithModalModule) = (M : SigWithNonmodalModule)
 [%%expect{|
-module F : functor (M : SigWithModalModule) -> SigWithNonmodalModule @@
-  stateless
+module F : functor [@pure] (M : SigWithModalModule) -> SigWithNonmodalModule
+  @@ stateless
 |}]
 
 module F (M : SigWithNonmodalModule) = (M : SigWithModalModule)

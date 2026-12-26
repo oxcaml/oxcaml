@@ -396,7 +396,7 @@ let functor_result =
 [%%expect{|
 module type S = sig val pair : #(int * string) end
 module M : S
-module F : functor (X : S) -> sig val first : unit -> int end
+module F : functor [@pure] (X : S) -> sig val first : unit -> int end
 val m_size : int = 2
 val m_pair : int * string = (1, "m")
 val fresh : (module S) = <module>

@@ -390,7 +390,7 @@ module Stringable :
         val to_string : t -> string
       end
     module Make :
-      functor (M : Has_unwrap) ->
+      functor [@pure] (M : Has_unwrap) ->
         sig
           val unwrap : M.t -> x:int * string
           val to_string : M.t -> string

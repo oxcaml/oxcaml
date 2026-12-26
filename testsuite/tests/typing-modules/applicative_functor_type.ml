@@ -33,7 +33,8 @@ module F(X : sig type t = M.t val equal : unit end)
   = struct type t end
 [%%expect{|
 module F :
-  functor (X : sig type t = M.t val equal : unit end) -> sig type t end
+  functor [@pure] (X : sig type t = M.t val equal : unit end) ->
+    sig type t end
 |} ]
 
 type t = F(M).t

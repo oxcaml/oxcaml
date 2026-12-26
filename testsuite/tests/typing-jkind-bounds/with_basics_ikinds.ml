@@ -1012,7 +1012,8 @@ end = struct
 end
 [%%expect {|
 module F :
-  functor (T : sig type t end) -> sig type t : immutable_data with T.t end
+  functor [@pure] (T : sig type t end) ->
+    sig type t : immutable_data with T.t end
 |}]
 
 module Immutable = F(struct type t : immutable_data end)

@@ -14,7 +14,8 @@ module type S = sig type t val x : t val r : int ref end
 
 module Id (X : S) = X
 [%%expect{|
-module Id : functor (X : S) -> sig type t = X.t val x : t val r : int ref end
+module Id :
+  functor [@pure] (X : S) -> sig type t = X.t val x : t val r : int ref end
 |}]
 
 (* Pure values are allowed *)
@@ -162,7 +163,7 @@ module F (X : S) () = struct
   exception E
 end
 [%%expect{|
-module F : functor (X : S) () -> sig val y : int ref exception E end
+module F : functor [@pure] (X : S) () -> sig val y : int ref exception E end
 |}]
 
 module F (X : S) = struct
@@ -173,7 +174,7 @@ module F (X : S) = struct
 end
 [%%expect{|
 module F :
-  functor (X : S) ->
+  functor [@pure] (X : S) ->
     sig
       type t = X.t list
       module Make : functor () -> sig val tbl : t list ref end
@@ -187,7 +188,7 @@ module F (X : S) = struct
     M.y
 end
 [%%expect{|
-module F : functor (X : S) -> sig val f : unit -> int ref end
+module F : functor [@pure] (X : S) -> sig val f : unit -> int ref end
 |}]
 
 (* First-class modules *)
@@ -200,7 +201,8 @@ module F (X : sig val m : (module T) end) = struct
   module M = (val X.m)
 end
 [%%expect{|
-module F : functor (X : sig val m : (module T) end) -> sig module M : T end
+module F :
+  functor [@pure] (X : sig val m : (module T) end) -> sig module M : T end
 |}]
 
 module F (X : sig val m : unit -> (module T) end) = struct
