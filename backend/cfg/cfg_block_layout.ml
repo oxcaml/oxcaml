@@ -48,10 +48,101 @@ let compute_hot_labels (cfg : Cfg.t) =
   done;
   !hot
 
+(* [compute_loop_depths] traverses the loop of each header separately, so its
+   cost is the sum of the sizes of the loops. That sum is quadratic in the
+   number of blocks for deeply nested loops, and for irreducible flow, where the
+   traversal from one header can reach most of the function. The computation is
+   therefore abandoned once it has taken this number of steps for each block of
+   the function. *)
+let max_loop_steps_per_block = 50
+
+exception Too_many_loop_steps
+
+(* The number of loops containing each block. Loop information from
+   [Cfg_loop_infos] is not available here, since the CFG may be irreducible by
+   this point. The result only guides a heuristic, so any answer is acceptable
+   for irreducible flow. A back edge is an edge to a block on the stack of a
+   depth-first traversal. The loop of a header consists of the header and the
+   blocks from which the source of one of its back edges can be reached without
+   passing through the header. If the computation is abandoned (see
+   [max_loop_steps_per_block]), the result is [None], and the successors are
+   then ordered by the original layout alone. *)
+let compute_loop_depths (cfg : Cfg.t) =
+  let successors label =
+    Cfg.successor_labels ~normal:true ~exn:true (Cfg.get_block_exn cfg label)
+  in
+  let predecessors = Label.Tbl.create (Label.Tbl.length cfg.blocks) in
+  let on_stack = Label.Tbl.create (Label.Tbl.length cfg.blocks) in
+  let back_edges = ref Label.Map.empty in
+  let visit label =
+    Label.Tbl.replace on_stack label true;
+    Label.Set.elements (successors label)
+  in
+  let rec traverse = function
+    | [] -> ()
+    | (label, []) :: stack ->
+      Label.Tbl.replace on_stack label false;
+      traverse stack
+    | (label, succ :: rest) :: stack -> (
+      let stack = (label, rest) :: stack in
+      Label.Tbl.replace predecessors succ
+        (label
+        :: Option.value (Label.Tbl.find_opt predecessors succ) ~default:[]);
+      match Label.Tbl.find_opt on_stack succ with
+      | None -> traverse ((succ, visit succ) :: stack)
+      | Some true ->
+        back_edges
+          := Label.Map.update succ
+               (fun sources -> Some (label :: Option.value sources ~default:[]))
+               !back_edges;
+        traverse stack
+      | Some false -> traverse stack)
+  in
+  let entry = Cfg.entry_label cfg in
+  traverse [entry, visit entry];
+  let depths = Label.Tbl.create (Label.Tbl.length cfg.blocks) in
+  let remaining_steps =
+    ref (max_loop_steps_per_block * Label.Tbl.length cfg.blocks)
+  in
+  match
+    Label.Map.iter
+      (fun header sources ->
+        let rec grow loop = function
+          | [] -> loop
+          | label :: rest ->
+            decr remaining_steps;
+            if !remaining_steps < 0 then raise Too_many_loop_steps;
+            if Label.Set.mem label loop
+            then grow loop rest
+            else
+              grow (Label.Set.add label loop)
+                (Option.value
+                   (Label.Tbl.find_opt predecessors label)
+                   ~default:[]
+                @ rest)
+        in
+        Label.Set.iter
+          (fun label ->
+            Label.Tbl.replace depths label
+              (1 + Option.value (Label.Tbl.find_opt depths label) ~default:0))
+          (grow (Label.Set.singleton header) sources))
+      !back_edges
+  with
+  | () -> Some depths
+  | exception Too_many_loop_steps -> None
+
+let loop_depth loop_depths label =
+  match loop_depths with
+  | None -> 0
+  | Some depths -> Option.value (Label.Tbl.find_opt depths label) ~default:0
+
 (* Successors of [block] that are candidates to be placed immediately after it,
-   in decreasing order of preference. Ties between the outcomes of a test are
-   broken using the original layout order, thereby preserving the branch
-   structure chosen at selection. *)
+   in decreasing order of preference. A successor contained in more loops is
+   preferred to one contained in fewer. A branch out of a loop is taken once,
+   whereas the path that stays in the loop is taken on every iteration, so the
+   latter should be the fallthrough. Remaining ties between the outcomes of a
+   test are broken using the original layout order, thereby preserving the
+   branch structure chosen at selection. *)
 (* CR-someday xclerc: the position-based tie-break sorts back-edge targets
    first, and only the [placed] filter in [grow_chain] prevents chaining them.
    That such targets are always placed by then relies on the target dominating
@@ -59,7 +150,7 @@ let compute_hot_labels (cfg : Cfg.t) =
    dominate in the original layout; neither is enforced, and the former does
    not apply to irreducible flow. If the assumption ever broke, the layout
    would remain legal, merely rotating the loop (back edge as fallthrough). *)
-let preferred_successors (block : Cfg.basic_block) ~position =
+let preferred_successors (block : Cfg.basic_block) ~position ~loop_depths =
   let[@inline] find_position label =
     match Label.Tbl.find_opt position label with
     | Some index -> index
@@ -68,9 +159,12 @@ let preferred_successors (block : Cfg.basic_block) ~position =
         "Cfg_block_layout.preferred_successors: block %a is not in the layout"
         Label.print label
   in
+  let[@inline] depth label = loop_depth loop_depths label in
   let sorted_distinct labels =
     List.sort_uniq
-      (fun left right -> compare (find_position left) (find_position right))
+      (fun left right ->
+        let c = compare (depth right) (depth left) in
+        if c <> 0 then c else compare (find_position left) (find_position right))
       labels
   in
   match block.terminator.desc with
@@ -96,6 +190,7 @@ let compute_new_layout (cfg : Cfg.t) (layout : Label.t DLL.t) =
   let position = Label.Tbl.create (Label.Tbl.length cfg.blocks) in
   DLL.iteri layout ~f:(fun i label -> Label.Tbl.replace position label i);
   let hot_labels = compute_hot_labels cfg in
+  let loop_depths = compute_loop_depths cfg in
   let placed = ref Label.Set.empty in
   let hot_layout = DLL.make_empty () in
   let is_candidate label =
@@ -105,7 +200,10 @@ let compute_new_layout (cfg : Cfg.t) (layout : Label.t DLL.t) =
     placed := Label.Set.add label !placed;
     DLL.add_end hot_layout label;
     let block = Cfg.get_block_exn cfg label in
-    match List.find_opt is_candidate (preferred_successors block ~position) with
+    match
+      List.find_opt is_candidate
+        (preferred_successors block ~position ~loop_depths)
+    with
     | Some next -> grow_chain next
     | None -> ()
   in
@@ -136,3 +234,10 @@ let run (cfg_with_layout : Cfg_with_layout.t) =
       Misc.fatal_errorf "Cfg_block_layout: layout size changed (%s)"
         (Cfg.fun_name cfg);
     Cfg_with_layout.set_layout cfg_with_layout new_layout)
+
+module For_testing = struct
+  let loop_depth cfg =
+    match compute_loop_depths cfg with
+    | None -> None
+    | Some _ as loop_depths -> Some (loop_depth loop_depths)
+end
