@@ -1573,6 +1573,10 @@ val array_ref_kind_of_array_set_kind
 (* Returns true if the given lambda can allocate on the local stack *)
 val may_allocate_in_region : lambda -> bool
 
+(* Wraps the lambda in a region if it may allocate on the local stack; in the
+   no-region case, strips tail-call markers and exclave. *)
+val wrap_in_region_if_allocating : layout -> lambda -> lambda
+
 (* Returns [external_call_description] for [Pccall] assuming arguments
    and result all have layout [value] *)
 val simple_prim_on_values

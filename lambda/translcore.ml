@@ -194,25 +194,6 @@ let transl_apply_position position =
     if Config.stack_allocation then Rc_close_at_apply
     else Rc_normal
 
-let maybe_region get_layout lam =
-  let rec remove_tail_markers_and_exclave = function
-    | Lapply ({ap_region_close = Rc_close_at_apply} as ap) ->
-       Lapply ({ap with ap_region_close = Rc_normal})
-    | Lsend (k, lmet, lobj, largs, Rc_close_at_apply, mode, loc, layout,
-             yielding) ->
-       Lsend (k, lmet, lobj, largs, Rc_normal, mode, loc, layout, yielding)
-    | Lregion _ as lam -> lam
-    | Lexclave lam -> lam
-    | lam ->
-       Lambda.shallow_map ~tail:remove_tail_markers_and_exclave ~non_tail:Fun.id lam
-  in
-  if not Config.stack_allocation then lam
-  else if may_allocate_in_region lam then Lregion (lam, get_layout ())
-  else remove_tail_markers_and_exclave lam
-
-let maybe_region_layout layout lam =
-  maybe_region (fun () -> layout) lam
-
 
 let is_alloc_heap = function Alloc_heap -> true | Alloc_local -> false
 
@@ -1385,9 +1366,9 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
       let wh_body_layout = layout_exp wh_body_sort wh_body in
       let body = transl_exp ~scopes wh_body_layout wh_body in
       Lwhile {
-        wh_cond = maybe_region_layout layout_int cond;
+        wh_cond = wrap_in_region_if_allocating layout_int cond;
         wh_body = event_before ~scopes wh_body
-                    (maybe_region_layout layout_unit body);
+                    (wrap_in_region_if_allocating layout_unit body);
       }
   | Texp_for {for_id; for_debug_uid; for_from; for_to; for_dir; for_body;
               for_body_sort} ->
@@ -1402,7 +1383,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
         for_to = transl_exp ~scopes Lambda.layout_int for_to;
         for_dir;
         for_body = event_before ~scopes for_body
-                     (maybe_region_layout layout_unit body);
+                     (wrap_in_region_if_allocating layout_unit body);
       }
   | Texp_send(expr, met, pos) ->
       let lam =
@@ -1569,7 +1550,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
                             ~loc:(of_location ~scopes e.exp_loc)
                             ~mode:alloc_heap
                             ~ret_mode:not_alloc_stack
-                            ~body:(maybe_region_layout
+                            ~body:(wrap_in_region_if_allocating
                                      Lambda.layout_lazy_contents
                                      (transl_exp ~scopes
                                         Lambda.layout_lazy_contents e))
@@ -2541,7 +2522,9 @@ and transl_curried_function ~scopes loc repr params body
         in
         let enclosing_nlocal = nlocal - current_nlocal in
         let body =
-          if region then maybe_region_layout return_layout body else body
+          if region
+          then wrap_in_region_if_allocating return_layout body
+          else body
         in
         let body =
           lfunction
@@ -2658,7 +2641,9 @@ and transl_function
     { function_attribute_disallowing_arity_fusion with zero_alloc }
   in
   let loc = of_location ~scopes e.exp_loc in
-  let body = if region then maybe_region_layout return body else body in
+  let body =
+    if region then wrap_in_region_if_allocating return body else body
+  in
   let lf = lfunction' ~kind ~params ~return ~body ~attr ~loc ~mode ~ret_mode in
   let lam = Lfunction (lfunction_with_yielding yielding lf) in
   Translattribute.add_function_attributes lam e.exp_loc attrs
@@ -2709,7 +2694,7 @@ and transl_let ~scopes ~return_layout ?(add_regions=false) ?(in_structure=false)
               vb_attributes
           in
           let lam =
-            if add_regions then maybe_region_layout layout lam else lam
+            if add_regions then wrap_in_region_if_allocating layout lam else lam
           in
           let mk_body = transl rem in
           fun body ->
@@ -2737,7 +2722,9 @@ and transl_let ~scopes ~return_layout ?(add_regions=false) ?(in_structure=false)
             vb_loc vb_attributes
         in
         let def =
-          if add_regions then maybe_region_layout vb_layout def else def
+          if add_regions
+          then wrap_in_region_if_allocating vb_layout def
+          else def
         in
         ( id, id_duid, rkind, def ) in
       let lam_bds = List.map2 transl_case pat_expr_list idlist in
@@ -3364,7 +3351,7 @@ and transl_handler ~scopes ~return_layout ~body_layout e body
             val_caselist
         in
         let body =
-          maybe_region_layout return_layout
+          wrap_in_region_if_allocating return_layout
             (Matching.for_function ~scopes
               ~arg_sort:body_sort ~arg_layout:body_layout ~return_layout
               e.exp_loc None (Lvar param) val_cases partial)
@@ -3380,7 +3367,7 @@ and transl_handler ~scopes ~return_layout ~body_layout e body
       Typecore.name_cases ~pattern_kind:Exception_pattern "exn" exn_caselist
     in
     let body =
-      maybe_region_layout return_layout
+      wrap_in_region_if_allocating return_layout
         (Matching.for_trywith ~scopes ~return_layout e.exp_loc
           (Lvar param) exn_cases)
     in
@@ -3397,7 +3384,7 @@ and transl_handler ~scopes ~return_layout ~body_layout e body
     let cont_tail = Ident.create_local "ktail" in
     let eff_cases = transl_cases ~scopes ~cont return_layout eff_caselist in
     let body =
-      maybe_region_layout return_layout
+      wrap_in_region_if_allocating return_layout
         (Matching.for_handler ~scopes ~return_layout e.exp_loc (Lvar param)
           (Lvar cont) (Lvar cont_tail) eff_cases)
     in
@@ -3413,7 +3400,8 @@ and transl_handler ~scopes ~return_layout ~body_layout e body
      arg has layout [value] from [Lapply]. *)
   let (body_fun, arg) =
     let body =
-      maybe_region_layout body_layout (transl_exp ~scopes body_layout body)
+      wrap_in_region_if_allocating body_layout
+        (transl_exp ~scopes body_layout body)
     in
     let param = Ident.create_local "param" in
     (lfunction ~kind:(Curried {nlocal=0})
@@ -3519,7 +3507,7 @@ and transl_letop ~scopes loc env let_ ands param param_debug_uid param_sort case
     in
     let attr = function_attribute_disallowing_arity_fusion in
     let loc = of_location ~scopes case.c_rhs.exp_loc in
-    let body = maybe_region_layout return body in
+    let body = wrap_in_region_if_allocating return body in
     lfunction ~kind ~params ~return ~body ~attr ~loc
               ~mode:alloc_heap ~ret_mode
   in
@@ -3545,19 +3533,19 @@ and transl_letop ~scopes loc env let_ ands param param_debug_uid param_sort case
    that can only return global values *)
 
 let transl_exp ~scopes layout exp =
-  maybe_region_layout layout (transl_exp ~scopes layout exp)
+  wrap_in_region_if_allocating layout (transl_exp ~scopes layout exp)
 
 let transl_let ~scopes ~return_layout ?in_structure rec_flag pat_expr_list =
   transl_let ~scopes ~return_layout ~add_regions:true ?in_structure rec_flag
     pat_expr_list
 
 let transl_scoped_exp ~scopes layout exp =
-  maybe_region_layout layout (transl_scoped_exp ~scopes layout exp)
+  wrap_in_region_if_allocating layout (transl_scoped_exp ~scopes layout exp)
 
 let transl_apply
       ~scopes ?tailcall ?inlined ?specialised ?position ?mode ?yielding
       ~result_layout fn args loc =
-  maybe_region_layout result_layout
+  wrap_in_region_if_allocating result_layout
     (transl_apply
        ~scopes ?tailcall ?inlined ?specialised
        ~assume_zero_alloc:Zero_alloc_utils.Assume_info.none ?position ?mode

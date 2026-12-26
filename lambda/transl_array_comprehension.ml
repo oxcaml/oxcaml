@@ -475,7 +475,7 @@ let iterator ~transl_exp ~scopes ~loc :
           for_from = start.var;
           for_to = stop.var;
           for_dir = direction;
-          for_body = body
+          for_body = wrap_in_region_if_allocating layout_unit body
         }
     in
     mk_iterator, Range { start; stop; direction }
@@ -514,17 +514,18 @@ let iterator ~transl_exp ~scopes ~loc :
           for_to = iter_len.var - l1;
           for_dir = Upto;
           for_body =
-            Matching.for_let ~scopes
-              ~arg_sort:Jkind.Sort.Const.for_array_comprehension_element
-              ~return_layout:layout_int pattern.pat_loc
-              (Lprim
-                 ( Parrayrefu
-                     ( Lambda.(array_ref_kind alloc_heap iter_arr_kind),
-                       Ptagged_int_index,
-                       iter_arr_mut ),
-                   [iter_arr.var; Lvar iter_ix],
-                   loc ))
-              Immutable pattern body
+            wrap_in_region_if_allocating layout_unit
+              (Matching.for_let ~scopes
+                 ~arg_sort:Jkind.Sort.Const.for_array_comprehension_element
+                 ~return_layout:layout_int pattern.pat_loc
+                 (Lprim
+                    ( Parrayrefu
+                        ( Lambda.(array_ref_kind alloc_heap iter_arr_kind),
+                          Ptagged_int_index,
+                          iter_arr_mut ),
+                      [iter_arr.var; Lvar iter_ix],
+                      loc ))
+                 Immutable pattern body)
         }
     in
     mk_iterator, Array { iter_arr; iter_len }

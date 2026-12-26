@@ -3915,6 +3915,22 @@ let may_allocate_in_region lam =
     | exception Exit -> true
   end
 
+let wrap_in_region_if_allocating layout lam =
+  let rec remove_tail_markers_and_exclave = function
+    | Lapply ({ap_region_close = Rc_close_at_apply} as ap) ->
+       Lapply ({ap with ap_region_close = Rc_normal})
+    | Lsend (k, lmet, lobj, largs, Rc_close_at_apply, mode, loc, layout,
+             yielding) ->
+       Lsend (k, lmet, lobj, largs, Rc_normal, mode, loc, layout, yielding)
+    | Lregion _ as lam -> lam
+    | Lexclave lam -> lam
+    | lam ->
+       shallow_map ~tail:remove_tail_markers_and_exclave ~non_tail:Fun.id lam
+  in
+  if not Config.stack_allocation then lam
+  else if may_allocate_in_region lam then Lregion (lam, layout)
+  else remove_tail_markers_and_exclave lam
+
 let simple_prim_on_values ~name ~arity ~alloc =
   Primitive.make
     ~name
