@@ -1152,6 +1152,14 @@ and functor_symptom ~expansion_token ~env ~before ~ctx = function
           one is a template functor@ and the other is not.@]"
       in
       dwith_context ctx printer :: before
+  | Purity ->
+      let printer =
+        Fmt.dprintf
+          "@[The first functor is not pure,@ but the second is@ \
+          (it is marked %a).@]"
+          Style.inline_code "[@pure]"
+      in
+      dwith_context ctx printer :: before
 
 and signature ~expansion_token ~env:_ ~before ~ctx sgs =
   Printtyp.wrap_printing_env ~error:true sgs.env (fun () ->

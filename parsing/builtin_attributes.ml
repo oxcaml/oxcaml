@@ -160,6 +160,7 @@ let builtin_attrs =
   ; "immediate_all_void_constructor"
   ; "rec"
   ; "static"
+  ; "pure"
   ]
 
 let builtin_attrs =

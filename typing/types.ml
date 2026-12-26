@@ -734,6 +734,52 @@ module Lpoly = struct
     | Determined _ -> on_determined ()
 end
 
+module Functor_purity = struct
+  type t =
+    | Impure
+    | Pure_inferred
+    | Pure_marked
+
+  let is_pure = function
+    | Impure -> false
+    | Pure_inferred | Pure_marked -> true
+end
+
+module Functor_kind = struct
+  (* [Static] = 0 and [Dynamic] = 1, as for [Mode.Staticity.Const.t], plus
+     2 * the purity. *)
+  type t = int
+
+  let staticity_to_int : Mode.Staticity.Const.t -> int = function
+    | Static -> 0
+    | Dynamic -> 1
+
+  let purity_to_int : Functor_purity.t -> int = function
+    | Impure -> 0
+    | Pure_inferred -> 1
+    | Pure_marked -> 2
+
+  let make staticity purity =
+    staticity_to_int staticity + 2 * purity_to_int purity
+
+  let of_staticity staticity = make staticity Impure
+
+  let dynamic = of_staticity Dynamic
+
+  let staticity t : Mode.Staticity.Const.t =
+    if t land 1 = 0 then Static else Dynamic
+
+  let purity t : Functor_purity.t =
+    match t lsr 1 with
+    | 0 -> Impure
+    | 1 -> Pure_inferred
+    | _ -> Pure_marked
+
+  let is_pure t = Functor_purity.is_pure (purity t)
+
+  let with_purity t purity = make (staticity t) purity
+end
+
 module type Wrapped = sig
   type 'a wrapped
 
@@ -752,8 +798,8 @@ module type Wrapped = sig
     Mty_ident of Path.t
   | Mty_signature of signature
   | Mty_functor of functor_parameter * module_type * Mode.With_locality.lr
-                   * Mode.Staticity.Const.t
-      (* [Mode.Staticity.Const.t] is [Static] for template functors. *)
+                   * Functor_kind.t
+      (* The staticity is [Static] for template functors. *)
   | Mty_alias of Path.t
   | Mty_strengthen of module_type * Path.t * Aliasability.t
       (* See comments about the aliasability of strengthening in mtype.ml *)

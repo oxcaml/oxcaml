@@ -93,6 +93,10 @@ val mk_expected:
 val is_nonexpansive: Typedtree.expression -> bool
 val is_pure_value: Typedtree.expression -> bool
 val is_pure_module: Typedtree.module_expr -> bool
+(* For the bodies of pure functors: a pure value without side effects, that
+   applies only pure functors. *)
+val is_strictly_pure_value: Typedtree.expression -> bool
+val is_pure_functor: Typedtree.module_expr -> bool
 
 module Datatype_kind : sig
   type t = Record | Record_unboxed_product | Variant

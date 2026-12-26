@@ -1243,6 +1243,44 @@ module Lpoly : sig
     -> unit
 end
 
+(** Purity of an applicative functor (see [-pure-functor-args]). A pure
+    functor's body has no side effects. [Pure_inferred] and [Pure_marked]
+    differ only in how the purity was established: by inference from a
+    syntactically pure body, or by a [[@pure]] marker. *)
+module Functor_purity : sig
+  type t =
+    | Impure
+    | Pure_inferred
+    | Pure_marked
+
+  val is_pure : t -> bool
+end
+
+(** The kind of a functor arrow: its staticity and its purity.
+
+    This is an immediate encoding chosen so that the representation of
+    [Dynamic] and [Static] impure functors is the same as that of the bare
+    [Mode.Staticity.Const.t] used by earlier compilers, so that .cmi files are
+    compatible in both directions (old files read as impure functors). *)
+module Functor_kind : sig
+  type t [@@immediate]
+
+  val make : Mode.Staticity.Const.t -> Functor_purity.t -> t
+
+  (** [Dynamic] and impure. *)
+  val dynamic : t
+
+  val of_staticity : Mode.Staticity.Const.t -> t
+
+  val staticity : t -> Mode.Staticity.Const.t
+
+  val purity : t -> Functor_purity.t
+
+  val is_pure : t -> bool
+
+  val with_purity : t -> Functor_purity.t -> t
+end
+
 module type Wrapped = sig
   type 'a wrapped
 
@@ -1272,7 +1310,7 @@ module type Wrapped = sig
     Mty_ident of Path.t
   | Mty_signature of signature
   | Mty_functor of functor_parameter * module_type * Mode.With_locality.lr
-                   * Mode.Staticity.Const.t
+                   * Functor_kind.t
   | Mty_alias of Path.t
   | Mty_strengthen of module_type * Path.t * Aliasability.t
       (* See comments about the aliasability of strengthening in mtype.ml *)

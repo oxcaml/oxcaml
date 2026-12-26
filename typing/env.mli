@@ -309,6 +309,7 @@ type lookup_error =
   | Abstract_used_as_structure of Longident.t * Path.t * structure_components_reason
   | Generative_used_as_applicative of Longident.t
   | Impure_functor_argument_in_type of Longident.t
+  | Impure_functor_in_argument_path of Longident.t * Path.t
   | Generative_functor_in_type_path of Longident.t * string
   | Illegal_reference_to_recursive_module of
       { container : string option; unbound : string }
@@ -836,6 +837,18 @@ val check_well_formed_module:
     (t -> Location.t -> string -> module_type -> unit) ref
 (* Forward declaration to break mutual recursion with Typecore. *)
 val add_delayed_check_forward: ((unit -> unit) -> unit) ref
+(* For -pure-functor-args and -pure-functor-log *)
+val logging_pure_functors: unit -> bool
+val enforcing_pure_functor_args: unit -> bool
+(* Add a line to the -pure-functor-log census, unless already added. *)
+val pure_functor_census_line: string -> unit
+(* The uid (as printed) of the module at the path, or "?". *)
+val module_uid_string: Path.t -> t -> string
+val functor_purity: Path.t -> t -> Functor_purity.t option
+val functor_purity_string: Functor_purity.t option -> string
+val log_nested_application:
+  t -> ctx:string -> outer:Path.t option -> inner:Path.t ->
+  purity:Functor_purity.t option -> arg:Path.t -> Location.t -> unit
 (* For -pure-app-funct-generative, set by Typemod. *)
 val generative_functor_uid: (Path.t -> t -> string option) ref
 (* Types made fresh by -pure-app-funct-generative are tagged with an attribute

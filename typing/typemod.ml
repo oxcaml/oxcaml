@@ -86,6 +86,7 @@ type error =
   | Pack_interface_is_static of string
   | Not_allowed_in_functor_body of Mtype.Contains_type_or_jkind.t
   | Not_includable_in_functor_body of Mtype.Contains_type_or_jkind.t
+  | Impure_in_pure_functor of string
   | Not_a_packed_module of type_expr
   | Incomplete_packed_module of type_expr
   | Scoping_pack of Longident.t * type_expr
@@ -825,7 +826,8 @@ let try_typing f =
    check whether the code can instead be typed with [stateless]. That is
    first tried on top of the normal typing, so that in the common case where it
    fails the normal typing (with its warnings and delayed checks) is kept. *)
-let type_pure_or_stateless ~normal ~check ~stateless ~on_impure ~on_stateless =
+let type_pure_or_stateless ?(keep_normal = false) ~normal ~check ~stateless
+    ~on_impure ~on_stateless () =
   let before_normal = snapshot_typing () in
   let res = normal () in
   match check res with
@@ -838,7 +840,7 @@ let type_pure_or_stateless ~normal ~check ~stateless ~on_impure ~on_stateless =
         | None -> false
       in
       if not stateless_ok then begin on_impure impure; res end
-      else if Option.is_some !Clflags.pure_applicative_functors_log then begin
+      else if keep_normal then begin
         (* When only logging, keep the normal typing. *)
         on_stateless impure; res
       end
@@ -848,6 +850,332 @@ let type_pure_or_stateless ~normal ~check ~stateless ~on_impure ~on_stateless =
         | Some res -> res
         | None -> on_impure impure; normal ()
       end
+
+(* Pure functors ([[@pure]]).
+
+   A functor marked [[@pure]] must have a body without side effects: every
+   binding is a pure value without side effects
+   ([Typecore.is_strictly_pure_value]), or typechecks as [stateless] (as for
+   [-pure-app-funct]); bindings that bind no variables and toplevel
+   expressions must be pure values; and only pure functors are applied. An
+   unmarked applicative functor is inferred to be pure if its body satisfies
+   the same conditions without the [stateless] typing.
+
+   A marker on a functor applies to the curried chain of functors that it
+   starts, up to the first generative parameter. It can be written on a
+   functor expression or type ([functor [@pure] (X : S) -> ...]), or on the
+   module binding, declaration or module type declaration whose module
+   (type) is a functor ([module F (X : S) = ... [@@pure]]). *)
+
+let pure_attr_name = "pure"
+
+let is_pure_attr a = Builtin_attributes.attr_equals_builtin a pure_attr_name
+
+let synthetic_pure_attr =
+  Ast_helper.Attr.mk (Location.mknoloc pure_attr_name) (Parsetree.PStr [])
+
+(* Marks the attribute used for misplaced attribute warnings. *)
+let has_pure_attr attrs = Builtin_attributes.has_attribute pure_attr_name attrs
+
+let mark_mty_pure (smty : Parsetree.module_type) =
+  match smty.pmty_desc with
+  | Pmty_functor (Named _, _, _) ->
+      Some { smty with
+             pmty_attributes = synthetic_pure_attr :: smty.pmty_attributes }
+  | _ -> None
+
+let rec mark_mexp_pure (smod : Parsetree.module_expr) =
+  match smod.pmod_desc with
+  | Pmod_functor (Named _, _) ->
+      Some { smod with
+             pmod_attributes = synthetic_pure_attr :: smod.pmod_attributes }
+  | Pmod_constraint (body, smty, modes) ->
+      let body' = mark_mexp_pure body in
+      let smty' = Option.bind smty mark_mty_pure in
+      if Option.is_none body' && Option.is_none smty' then None
+      else
+        let body = Option.value body' ~default:body in
+        let smty = match smty' with Some _ -> smty' | None -> smty in
+        Some { smod with pmod_desc = Pmod_constraint (body, smty, modes) }
+  | _ -> None
+
+let mark_chain_pure mark x = Option.value (mark x) ~default:x
+
+(* An item attribute [[@@pure]] marks the item's module (type). *)
+let apply_pure_item_attr attrs mark x =
+  match List.find_opt is_pure_attr attrs with
+  | None -> x
+  | Some attr ->
+      match mark x with
+      | Some x -> ignore (has_pure_attr [attr] : bool); x
+      | None -> x
+
+let mark_pure_structure_item (item : Parsetree.structure_item) =
+  match item.pstr_desc with
+  | Pstr_module pmb ->
+      let pmb_expr =
+        apply_pure_item_attr pmb.pmb_attributes mark_mexp_pure pmb.pmb_expr
+      in
+      { item with pstr_desc = Pstr_module { pmb with pmb_expr } }
+  | Pstr_recmodule pmbs ->
+      let pmbs =
+        List.map (fun (pmb : Parsetree.module_binding) ->
+            let pmb_expr =
+              apply_pure_item_attr pmb.pmb_attributes mark_mexp_pure
+                pmb.pmb_expr
+            in
+            { pmb with pmb_expr })
+          pmbs
+      in
+      { item with pstr_desc = Pstr_recmodule pmbs }
+  | Pstr_modtype ({ pmtd_type = Some smty; _ } as pmtd) ->
+      let smty = apply_pure_item_attr pmtd.pmtd_attributes mark_mty_pure smty in
+      { item with pstr_desc = Pstr_modtype { pmtd with pmtd_type = Some smty } }
+  | _ -> item
+
+let mark_pure_signature_item (item : Parsetree.signature_item) =
+  let mark_decl (pmd : Parsetree.module_declaration) =
+    { pmd with
+      pmd_type =
+        apply_pure_item_attr pmd.pmd_attributes mark_mty_pure pmd.pmd_type }
+  in
+  match item.psig_desc with
+  | Psig_module pmd -> { item with psig_desc = Psig_module (mark_decl pmd) }
+  | Psig_recmodule pmds ->
+      { item with psig_desc = Psig_recmodule (List.map mark_decl pmds) }
+  | Psig_modtype ({ pmtd_type = Some smty; _ } as pmtd) ->
+      let smty = apply_pure_item_attr pmtd.pmtd_attributes mark_mty_pure smty in
+      { item with psig_desc = Psig_modtype { pmtd with pmtd_type = Some smty } }
+  | _ -> item
+
+(* What is known about the body of an applicative functor being typed. *)
+type pure_functor_info =
+  { pf_marked : bool;
+    (* The first side effect found (other than applying an impure functor),
+       as a short reason and a detail. *)
+    mutable pf_impure : (string * string) option;
+    (* Some bindings are pure only by the [stateless] typing (only known when
+       logging). *)
+    mutable pf_stateless : bool;
+    (* The impure functors applied, as "uid=path". *)
+    mutable pf_apps : string list }
+
+(* The applicative functor whose body is being typed, if any. *)
+let pf_current : pure_functor_info option ref = ref None
+
+(* The functors typed, indexed by location, for -pure-functor-log. *)
+let pf_infos : (Location.t, pure_functor_info) Hashtbl.t = Hashtbl.create 16
+
+let pf_context ~funct_body = if funct_body then !pf_current else None
+
+let impure_reason_message reason detail =
+  match reason with
+  | "eval" -> "This expression is not a pure value."
+  | "unit-binding" ->
+      "This binding binds no variables, and its expression is not a pure \
+       value."
+  | "binding" -> "This expression is neither a pure value nor stateless."
+  | "extension" -> "This defines a fresh extension constructor."
+  | "generative-app" -> "This applies a generative functor."
+  | "app" ->
+      Printf.sprintf "This applies the functor %s, which is not pure." detail
+  | "include-functor" ->
+      "This includes a functor that is not pure."
+  | "unpack" ->
+      "This unpacks an expression that is neither a pure value nor stateless."
+  | "class" -> "This class definition performs computation."
+  | _ -> "This has side effects."
+
+(* Record a side effect in the body of the current functor, an error if it is
+   marked pure. *)
+let pf_note_impure ~funct_body ?(detail = "") env loc reason =
+  match pf_context ~funct_body with
+  | None -> ()
+  | Some info ->
+      if info.pf_marked then
+        Error.log_and_raise loc env
+          (Impure_in_pure_functor (impure_reason_message reason detail))
+      else if Option.is_none info.pf_impure then
+        info.pf_impure <- Some (reason, detail)
+
+let rec head_functor_path : Path.t -> Path.t = function
+  | Papply (f, _) -> head_functor_path f
+  | (Pident _ | Pdot _ | Pextra_ty _) as p -> p
+
+let functor_path_string path env =
+  match path with
+  | None -> "?=?"
+  | Some p ->
+      Env.module_uid_string (head_functor_path p) env ^ "=" ^ Path.name p
+
+(* Record the application of a functor of kind [kind], at [path] if it is
+   one. *)
+let pf_note_application ~funct_body env loc path kind =
+  if not (Functor_kind.is_pure kind) then
+    match pf_context ~funct_body with
+    | None -> ()
+    | Some info ->
+        let name = Option.fold ~none:"?" ~some:Path.name path in
+        if info.pf_marked then
+          Error.log_and_raise loc env
+            (Impure_in_pure_functor (impure_reason_message "app" name))
+        else
+          info.pf_apps <- functor_path_string path env :: info.pf_apps
+
+(* Type some code (bindings or an unpacked expression) in the body of the
+   current functor. [pure] says whether the result has no side effects;
+   [binds] whether it binds variables. If it does not have side effects, it
+   may still be acceptable if it typechecks as [stateless]. *)
+let pf_type_with_stateless ~info ~env ~reason ~describe ~normal ~pure
+    ~binds ~stateless =
+  if info.pf_marked then begin
+    let error reason res =
+      let loc, detail = describe res in
+      Error.log_and_raise loc env
+        (Impure_in_pure_functor (impure_reason_message reason detail))
+    in
+    type_pure_or_stateless ~normal
+      ~check:(fun res ->
+        if pure res then Ok ()
+        else if binds res then Error res
+        else error "unit-binding" res)
+      ~stateless ~on_impure:(error reason) ~on_stateless:ignore ()
+  end else begin
+    let res = normal () in
+    if not (pure res) then begin
+      let loc, detail = describe res in
+      if not (binds res) then
+        pf_note_impure ~funct_body:true env loc "unit-binding" ~detail
+      else if Env.logging_pure_functors () then begin
+        let snap = snapshot_typing () in
+        match try_typing stateless with
+        | Some _ -> backtrack_typing snap; info.pf_stateless <- true
+        | None -> pf_note_impure ~funct_body:true env loc reason ~detail
+      end
+      else pf_note_impure ~funct_body:true env loc reason ~detail
+    end;
+    res
+  end
+
+(* Type the body of the functor at [loc] with [f]. *)
+let with_pure_functor_info ~marked ~named loc f =
+  let info =
+    if named then
+      Some { pf_marked = marked; pf_impure = None; pf_stateless = false;
+             pf_apps = [] }
+    else None
+  in
+  Option.iter (fun info ->
+      if Env.logging_pure_functors () then Hashtbl.replace pf_infos loc info)
+    info;
+  let saved = !pf_current in
+  pf_current := info;
+  let res = Misc.try_finally f ~always:(fun () -> pf_current := saved) in
+  res, info
+
+(* The purity of a functor with body [body] (of type [body_mty]), given what
+   is known about its body. The functors in a curried chain have the same
+   purity as the last one. *)
+let functor_purity_of_body env info body_mty : Functor_purity.t =
+  match info with
+  | None -> Impure
+  | Some info ->
+      if info.pf_marked then Pure_marked
+      else if Option.is_none info.pf_impure && not info.pf_stateless
+              && info.pf_apps = []
+              && (match Mtype.scrape_alias env body_mty with
+                  | Mty_functor (Named _, _, _, kind) ->
+                      Functor_kind.is_pure kind
+                  | Mty_functor (Unit, _, _, _) | Mty_ident _
+                  | Mty_signature _ | Mty_alias _ | Mty_strengthen _ -> true)
+      then Pure_inferred
+      else Impure
+
+(* -pure-functor-log: the class of each applicative functor definition, and
+   where to add [[@@pure]] to its definition and declarations. *)
+
+let rec count_functor_params_mty (smty : Parsetree.module_type) =
+  match smty.pmty_desc with
+  | Pmty_functor (Named _, res, _) -> 1 + count_functor_params_mty res
+  | _ -> 0
+
+let rec count_functor_params_mexp (smod : Parsetree.module_expr) =
+  match smod.pmod_desc with
+  | Pmod_functor (Named _, body) -> 1 + count_functor_params_mexp body
+  | Pmod_constraint (body, _, _) -> count_functor_params_mexp body
+  | _ -> 0
+
+let pf_census_line fields =
+  Env.pure_functor_census_line (String.concat "\t" fields ^ "\n")
+
+let pf_edit_line kind uid (loc : Location.t) nparams =
+  let pos = loc.loc_end in
+  pf_census_line
+    [ (if loc.loc_ghost then "GHOST-" ^ kind else kind); uid; pos.pos_fname;
+      Int.to_string pos.pos_cnum; "item-attr"; Int.to_string nparams ]
+
+let nonempty = function "" -> "-" | s -> s
+
+let log_pure_functor_def ~name (smodl : Parsetree.module_expr) modl md_uid
+    (loc : Location.t) =
+  if Env.logging_pure_functors () then begin
+    let nparams = count_functor_params_mexp smodl in
+    if nparams > 0 then begin
+      let uid = uid_to_string md_uid in
+      Clflags.pure_functor_def_uids := uid :: !Clflags.pure_functor_def_uids;
+      let rec strip m =
+        match m.mod_desc with
+        | Tmod_constraint (m, _, _, _) -> strip m
+        | _ -> m
+      in
+      let purity : Functor_purity.t =
+        match (strip modl).mod_type with
+        | Mty_functor (_, _, _, kind) -> Functor_kind.purity kind
+        | _ -> Impure
+      in
+      let infos =
+        List.filter_map (Hashtbl.find_opt pf_infos) (functor_chain_locs modl)
+      in
+      let impure = List.find_map (fun i -> i.pf_impure) infos in
+      let apps = List.concat_map (fun i -> List.rev i.pf_apps) infos in
+      let stateless = List.exists (fun i -> i.pf_stateless) infos in
+      let cls, reason, detail =
+        match purity with
+        | Pure_marked -> "marked", "-", "-"
+        | Pure_inferred -> "inferred", "-", "-"
+        | Impure ->
+            match impure with
+            | Some (reason, detail) -> "impure", reason, nonempty detail
+            | None ->
+                if apps <> [] then
+                  "impure", (if stateless then "app-stateless" else "app"), "-"
+                else if stateless then "needs-annotation", "stateless", "-"
+                else "impure", "result", "-"
+      in
+      let pos = loc.loc_start in
+      pf_census_line
+        [ "PFCLASS"; uid; Option.value name ~default:"_";
+          Printf.sprintf "%s:%d:%d" pos.pos_fname pos.pos_lnum
+            (pos.pos_cnum - pos.pos_bol);
+          Bool.to_string loc.loc_ghost; cls; reason; detail;
+          nonempty (String.concat "," apps); Int.to_string nparams ];
+      match purity with
+      | Pure_marked -> ()
+      | Pure_inferred | Impure -> pf_edit_line "PFDEF" uid loc nparams
+    end
+  end
+
+let log_pure_functor_decl (pmd : Parsetree.module_declaration) md_uid =
+  if Env.logging_pure_functors () then begin
+    let nparams = count_functor_params_mty pmd.pmd_type in
+    if nparams > 0
+    && not (List.exists is_pure_attr pmd.pmd_type.pmty_attributes)
+    then begin
+      let uid = uid_to_string md_uid in
+      Clflags.pure_functor_def_uids := uid :: !Clflags.pure_functor_def_uids;
+      pf_edit_line "PFSIG" uid pmd.pmd_loc nparams
+    end
+  end
 
 let check_for_generated_type_or_jkind ~funct_body env loc mty exn =
   if funct_body then
@@ -904,8 +1232,9 @@ let extract_sig_functor_open funct_body env loc mty sig_acc md_mode
   in
   match Mtype.scrape_alias env mty with
   | Mty_functor (Named (param, mty_param, mm_param),
-                 mty_result, mm_result, staticity)
+                 mty_result, mm_result, kind)
     as mty_func ->
+      let staticity = Functor_kind.staticity kind in
       let sg_param =
         match Mtype.scrape env mty_param with
         | Mty_signature sg_param -> sg_param
@@ -943,8 +1272,8 @@ let extract_sig_functor_open funct_body env loc mty sig_acc md_mode
         | Mty_signature sg_result ->
             Tincl_functor { input_coercion; input_repr; yielding; staticity },
             sg_result, mm_result
-        | Mty_functor (Unit, mty_result, mm_result, staticity') -> begin
-            assert (staticity' = Staticity.Dynamic);
+        | Mty_functor (Unit, mty_result, mm_result, kind') -> begin
+            assert (Functor_kind.staticity kind' = Staticity.Dynamic);
             check_for_generated_type_or_jkind ~funct_body env loc mty
               (fun tj -> Not_includable_in_functor_body tj);
             match Mtype.scrape extended_env mty_result with
@@ -955,7 +1284,8 @@ let extract_sig_functor_open funct_body env loc mty sig_acc md_mode
             | sg ->
                 Error.log_and_raise loc env
                   (Signature_result_expected
-                     (Mty_functor (Unit, sg, mm_result, Dynamic)))
+                     (Mty_functor (Unit, sg, mm_result,
+                                   Functor_kind.dynamic)))
           end
         | sg ->
             Error.log_and_raise loc env (Signature_result_expected sg)
@@ -972,7 +1302,7 @@ let extract_sig_functor_open funct_body env loc mty sig_acc md_mode
               (Cannot_eliminate_dependency (Functor_included, mty_func))
       in
       let mm = mm_result |> with_locality_as_regionality in
-      (sg, mm, incl_kind, staticity)
+      (sg, mm, incl_kind, kind)
   | Mty_functor (Unit,_,_,_) as mty ->
       Error.log_and_raise loc env
         (Signature_parameter_expected mty)
@@ -2188,6 +2518,17 @@ let rec approx_modtype env smty =
       let staticity, ~funct_hint:_, ~res_hint:_ =
         transl_functor_staticity_of_parameter param
       in
+      let purity : Functor_purity.t =
+        match param with
+        | Named _
+          when List.exists is_pure_attr smty.pmty_attributes -> Pure_marked
+        | Named _ | Unit -> Impure
+      in
+      let sres =
+        match purity with
+        | Pure_marked -> mark_chain_pure mark_mty_pure sres
+        | Pure_inferred | Impure -> sres
+      in
       let (param, newenv) =
         match param with
         | Unit -> Types.Unit, env
@@ -2209,7 +2550,7 @@ let rec approx_modtype env smty =
       let res = approx_modtype newenv sres in
       let {mode_modes = mres} = Typemode.transl_mode_with_locality mres in
       let mres = With_locality.of_const mres in
-      Mty_functor(param, res, mres, staticity)
+      Mty_functor(param, res, mres, Functor_kind.make staticity purity)
   | Pmty_with(sbody, constraints) ->
       (* the module type body is approximated and resolved to a signature.*)
       let approx_body = approx_modtype env sbody in
@@ -2787,6 +3128,16 @@ and transl_modtype_aux md_mode env smty =
       mkmty (Tmty_signature sg) (Mty_signature sg.sig_type) env loc
         smty.pmty_attributes
   | Pmty_functor(sarg_opt, sres, mres) ->
+      let purity : Functor_purity.t =
+        match sarg_opt with
+        | Named _ when has_pure_attr smty.pmty_attributes -> Pure_marked
+        | Named _ | Unit -> Impure
+      in
+      let sres =
+        match purity with
+        | Pure_marked -> mark_chain_pure mark_mty_pure sres
+        | Pure_inferred | Impure -> sres
+      in
       let tmres = Typemode.transl_mode_with_locality mres in
       let mres = tmres.mode_modes |> With_locality.of_const in
       (* Since we are translating a module type, and module types have no modes,
@@ -2829,7 +3180,8 @@ and transl_modtype_aux md_mode env smty =
       in
       let res = transl_modtype newenv sres in
       mkmty (Tmty_functor (t_arg, res, tmres))
-        (Mty_functor(ty_arg, res.mty_type, mres, staticity)) env loc
+        (Mty_functor(ty_arg, res.mty_type, mres,
+                     Functor_kind.make staticity purity)) env loc
         smty.pmty_attributes
   | Pmty_with(sbody, constraints) ->
       let body = transl_modtype env sbody in
@@ -2962,7 +3314,7 @@ and transl_signature ?(interface_toplevel = false) ~md_mode env
       | Functor ->
         Language_extension.assert_enabled ~loc Include_functor ();
         let funct_mode = With_regionality.disallow_right With_regionality.max in
-        let sg, mode, incl_kind, _staticity =
+        let sg, mode, incl_kind, _kind =
           extract_sig_functor_open false env smty.pmty_loc mty sig_acc
             md_mode ~funct_mode ~input_repr:(fun _ -> ())
         in
@@ -3006,6 +3358,7 @@ and transl_signature ?(interface_toplevel = false) ~md_mode env
   in
 
   let transl_sig_item env sig_acc item =
+    let item = mark_pure_signature_item item in
     let loc = item.psig_loc in
     match item.psig_desc with
     | Psig_value sdesc ->
@@ -3119,6 +3472,7 @@ and transl_signature ?(interface_toplevel = false) ~md_mode env
         }
         in
         log_functor_decl pmd.pmd_type md.md_uid;
+        log_pure_functor_decl pmd md.md_uid;
         let id, newenv =
           match pmd.pmd_name.txt with
           | None -> None, env
@@ -3509,6 +3863,23 @@ and transl_recmodule_modtypes env ~sig_modalities ~md_mode sdecls =
 
 exception Not_a_path
 
+(* The functor applications in a module expression, with their locations,
+   outermost first. *)
+let rec module_applications acc mexp =
+  match mexp.mod_desc with
+  | Tmod_apply (f, a, _, _, _) ->
+      module_applications (module_applications ((f, mexp.mod_loc) :: acc) f) a
+  | Tmod_constraint (m, _, _, _) -> module_applications acc m
+  | Tmod_ident _ | Tmod_structure _ | Tmod_functor _ | Tmod_apply_unit _
+  | Tmod_unpack _ -> acc
+
+let module_applications acc mexp = List.rev (module_applications acc mexp)
+
+let module_functor_purity f =
+  match Mtype.scrape_alias f.mod_env f.mod_type with
+  | Mty_functor (_, _, _, kind) -> Some (Functor_kind.purity kind)
+  | Mty_ident _ | Mty_signature _ | Mty_alias _ | Mty_strengthen _ -> None
+
 let rec path_of_module mexp =
   match mexp.mod_desc with
   | Tmod_ident (p,_) -> p
@@ -3522,16 +3893,27 @@ let rec path_of_module mexp =
     raise Not_a_path
 
 (* With [-pure-app-funct-args], a functor application is only applicative if
-   its argument contains no functor applications. *)
+   its argument contains no functor applications. With [-pure-functor-args],
+   if the functors applied in its argument are pure. *)
 and path_of_module_arg mexp =
   let path = path_of_module mexp in
   match Path.flatten path with
   | `Contains_apply when !Clflags.pure_applicative_functor_args ->
       raise Not_a_path
+  | `Contains_apply
+    when Env.enforcing_pure_functor_args ()
+         && List.exists
+              (fun (f, _) ->
+                 match module_functor_purity f with
+                 | Some (Pure_inferred | Pure_marked) -> false
+                 | Some Impure | None -> true)
+              (module_applications [] mexp) ->
+      raise Not_a_path
   | `Contains_apply | `Ok _ -> path
 
 let path_of_module mexp =
  try Some (path_of_module mexp) with Not_a_path -> None
+
 
 let path_of_module_arg mexp =
  try Some (path_of_module_arg mexp) with Not_a_path -> None
@@ -3969,6 +4351,33 @@ let simplify_app_summary app_view = match app_view.arg with
     | false, Some p -> Includemod.Error.Named p, mty, mode
     | false, None   -> Includemod.Error.Anonymous, mty, mode
 
+(* With -pure-functor-log, log the functor applications in the arguments of
+   an application of [funct] to [args]. *)
+let log_module_arg_applications funct args =
+  if Env.logging_pure_functors () then
+    ignore
+      (List.fold_left (fun outer (arg : application_summary) ->
+           match arg.arg with
+           | None -> None
+           | Some { arg; path; _ } ->
+               begin match path_of_module arg with
+               | Some arg_path ->
+                   List.iter (fun (f, loc) ->
+                       match path_of_module f with
+                       | Some inner ->
+                           Env.log_nested_application f.mod_env ~ctx:"module"
+                             ~outer ~inner ~purity:(module_functor_purity f)
+                             ~arg:arg_path loc
+                       | None -> ())
+                     (List.rev (module_applications [] arg))
+               | None -> ()
+               end;
+               match outer, path with
+               | Some outer, Some path -> Some (Papply (outer, path))
+               | _ -> None)
+          (path_of_module funct) args
+       : Path.t option)
+
 let check_package_closed ~loc ~env ~typ fl =
   if List.exists (fun (_n, t) -> not (Ctype.closed_type_expr t)) fl
   then
@@ -4043,6 +4452,14 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
       in
       md, shape
   | Pmod_functor(arg_opt, sbody) ->
+      let named, marked =
+        match arg_opt with
+        | Unit -> false, false
+        | Named _ -> true, has_pure_attr smod.pmod_attributes
+      in
+      let sbody =
+        if marked then mark_chain_pure mark_mexp_pure sbody else sbody
+      in
       let mode_with_locality, closed_over_mode =
         register_allocation sbody.pmod_loc
       in
@@ -4094,11 +4511,13 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
           newenv, var, true
       in
 
-      let body, body_shape =
+      let (body, body_shape), pf_info =
+        with_pure_functor_info ~marked ~named smod.pmod_loc (fun () ->
         with_app_enclosing ~funct_body smod.pmod_loc (fun () ->
           log_functor ~funct_body smod.pmod_loc (fun () ->
-            type_module ~strengthen:true ~funct_body None newenv sbody))
+            type_module ~strengthen:true ~funct_body None newenv sbody)))
       in
+      let purity = functor_purity_of_body newenv pf_info body.mod_type in
       let body_mode = mode_without_locks_exn body.mod_mode in
       let ret_mode = With_locality.newvar 0 in
       With_regionality.submode_exn
@@ -4122,7 +4541,9 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
            ret_mode
        | _ -> ());
       { mod_desc = Tmod_functor (t_arg, body, staticity);
-        mod_type = Mty_functor(ty_arg, body.mod_type, ret_mode, staticity);
+        mod_type =
+          Mty_functor(ty_arg, body.mod_type, ret_mode,
+                      Functor_kind.make staticity purity);
         mod_mode = With_regionality.disallow_right closed_over_mode, None;
         mod_env = env;
         mod_attributes = smod.pmod_attributes;
@@ -4173,17 +4594,39 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
             ~mode:(With_regionality.disallow_left mode))
       in
       let exp =
-        if not (pure_functor_body ~funct_body) then type_exp env
-        else
-          type_pure_or_stateless
-            ~normal:(fun () -> type_exp env)
-            ~check:(fun exp ->
-              if Typecore.is_pure_value exp then Ok () else Error ())
-            ~stateless:(fun () -> type_exp (stateless_env sexp.pexp_loc env))
-            ~on_impure:(fun () ->
-              impure_functor_body sexp.pexp_loc Impure_unpack)
-            ~on_stateless:(fun () ->
-              impure_functor_body sexp.pexp_loc Stateless_ok)
+        match pf_context ~funct_body with
+        | Some info when info.pf_marked || not (pure_functor_body ~funct_body)
+          ->
+            pf_type_with_stateless ~info ~env
+              ~reason:"unpack" ~describe:(fun _ -> sexp.pexp_loc, "")
+              ~normal:(fun () -> type_exp env)
+              ~pure:Typecore.is_strictly_pure_value
+              ~binds:(fun _ -> true)
+              ~stateless:(fun () ->
+                type_exp (stateless_env sexp.pexp_loc env))
+        | info_opt ->
+            let exp =
+              if not (pure_functor_body ~funct_body) then type_exp env
+              else
+                type_pure_or_stateless
+                  ~keep_normal:
+                    (Option.is_some !Clflags.pure_applicative_functors_log)
+                  ~normal:(fun () -> type_exp env)
+                  ~check:(fun exp ->
+                    if Typecore.is_pure_value exp then Ok () else Error ())
+                  ~stateless:(fun () ->
+                    type_exp (stateless_env sexp.pexp_loc env))
+                  ~on_impure:(fun () ->
+                    impure_functor_body sexp.pexp_loc Impure_unpack)
+                  ~on_stateless:(fun () ->
+                    impure_functor_body sexp.pexp_loc Stateless_ok) ()
+            in
+            (* With -pure-app-funct, record whether an unmarked functor is
+               pure for inference. *)
+            if Option.is_some info_opt
+            && not (Typecore.is_strictly_pure_value exp)
+            then pf_note_impure ~funct_body env sexp.pexp_loc "unpack";
+            exp
       in
       let mode =
         With_regionality.join
@@ -4354,6 +4797,7 @@ and type_application loc ~strengthen ~funct_body env smod =
       log_application ~funct_body env smod funct ~nargs:(List.length args)
   | _ -> ()
   end;
+  log_module_arg_applications funct args;
   let md, shape =
     List.fold_left
       (type_one_application ~ctx:(loc, sfunct, funct, args) funct_body env)
@@ -4399,10 +4843,11 @@ and type_one_application ~ctx:(apply_loc,sfunct,md_f,args)
     | _ -> ()
   in
   match Mtype.scrape_alias env funct.mod_type with
-  | Mty_functor (Unit, mty_res, mm_res, staticity) ->
-      assert (staticity = Staticity.Dynamic);
+  | Mty_functor (Unit, mty_res, mm_res, kind) ->
+      assert (Functor_kind.staticity kind = Staticity.Dynamic);
       if pure_functor_body ~funct_body then
         impure_functor_body app_view.loc Generative_functor_application;
+      pf_note_impure ~funct_body env app_view.loc "generative-app";
       begin match app_view.arg with
         | None -> ()
         | Some arg ->
@@ -4434,8 +4879,9 @@ and type_one_application ~ctx:(apply_loc,sfunct,md_f,args)
         mod_attributes = app_view.attributes;
         mod_loc = funct.mod_loc },
       Shape.app funct_shape ~arg:Shape.dummy_mod
-  | Mty_functor (Named (param, mty_param, mm_param), mty_res, mm_res, staticity)
+  | Mty_functor (Named (param, mty_param, mm_param), mty_res, mm_res, kind)
       as mty_functor ->
+      let staticity = Functor_kind.staticity kind in
       let mm_param = with_locality_as_regionality mm_param in
       let mm_res = with_locality_as_regionality mm_res in
       let apply_error () : Includemod.Apply_error.t =
@@ -4535,6 +4981,7 @@ and type_one_application ~ctx:(apply_loc,sfunct,md_f,args)
       Staticity.submode_err (funct.mod_loc, Functor)
         (With_regionality.proj_monadic Staticity funct_mode)
         (Staticity.of_const ~hint:Template_inst staticity);
+      pf_note_application ~funct_body env app_loc (path_of_module funct) kind;
       { mod_desc =
           Tmod_apply
             (funct, arg, coercion,
@@ -4650,11 +5097,12 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
       | Functor ->
         Language_extension.assert_enabled ~loc Include_functor ();
         let funct_mode = Typedtree.mode_without_locks_exn modl.mod_mode in
-        let sg, mode, incl_kind, staticity =
+        let sg, mode, incl_kind, kind =
           extract_sig_functor_open funct_body env smodl.pmod_loc
             modl.mod_type sig_acc md_mode ~funct_mode
             ~input_repr:(include_functor_input_repr env sig_acc)
         in
+        let staticity = Functor_kind.staticity kind in
         Staticity.submode_err (loc, Functor)
           (With_regionality.proj_monadic Staticity funct_mode)
           (Staticity.of_const ~hint:Template_inst staticity);
@@ -4663,6 +5111,13 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
             impure_functor_body smodl.pmod_loc
               Generative_functor_application
         | Tincl_gen_functor _ | Tincl_functor _ | Tincl_structure -> ()
+        end;
+        begin match incl_kind with
+        | Tincl_gen_functor _ ->
+            pf_note_impure ~funct_body env smodl.pmod_loc "generative-app"
+        | Tincl_functor _ when not (Functor_kind.is_pure kind) ->
+            pf_note_impure ~funct_body env smodl.pmod_loc "include-functor"
+        | Tincl_functor _ | Tincl_structure -> ()
         end;
         incl_kind, sg, With_regionality.disallow_right mode
       | Structure ->
@@ -4708,8 +5163,8 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
     Option.is_some toplevel
   in
 
-  let type_str_item
-        env shape_map {pstr_loc = loc; pstr_desc = desc} sig_acc =
+  let type_str_item env shape_map item sig_acc =
+    let {pstr_loc = loc; pstr_desc = desc} = mark_pure_structure_item item in
     match desc with
     | Pstr_eval (sexpr, attrs) ->
         let expr, sort =
@@ -4719,71 +5174,108 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
             (fun () -> Typecore.type_representable_expression
                          ~why:Structure_item_expression env sexpr)
         in
+        if not (Typecore.is_strictly_pure_value expr) then
+          pf_note_impure ~funct_body env expr.exp_loc "eval";
         Tstr_eval (expr, sort, attrs), [], shape_map, env
     | Pstr_value (rec_flag, sdefs) ->
         let type_binding env =
           Typecore.type_binding env Immutable rec_flag ~force_toplevel sdefs
         in
+        let type_stateless () =
+          let defs, lnewenv = type_binding (stateless_env loc env) in
+          let newenv =
+            List.fold_left
+              (fun newenv id ->
+                 let vd, mode = Env.find_value_no_locks_exn id lnewenv in
+                 let vd = Subst.Lazy.force_value_description vd in
+                 begin match
+                   Statefulness.submode
+                     (With_regionality.proj_comonadic Statefulness mode)
+                     Statefulness.stateless
+                 with
+                 | Ok () -> ()
+                 | Error _ -> raise Exit
+                 end;
+                 let mode =
+                   With_regionality.join
+                     [ mode;
+                       With_regionality.min_with_monadic Visibility
+                         Visibility.immutable ]
+                 in
+                 Env.add_value
+                   ~check:(fun s -> Warnings.Unused_value_declaration s)
+                   ~mode id vd newenv)
+              env (let_bound_idents defs)
+          in
+          defs, newenv
+        in
         let (defs, newenv) =
-          if not (pure_functor_body ~funct_body) then type_binding env
-          else begin
-            let check (defs, _) =
-              let is_impure vb = not (Typecore.is_pure_value vb.vb_expr) in
-              match List.find_opt is_impure defs with
-              | None -> Ok ()
-              | Some _ when let_bound_idents defs = [] ->
-                  (* No values are bound, so any effects cannot change the
-                     resulting module. *)
-                  Ok ()
-              | Some impure_vb -> Error (impure_vb, let_bound_idents defs)
-            in
-                let type_stateless () =
-                  let defs, lnewenv = type_binding (stateless_env loc env) in
-                  let newenv =
-                    List.fold_left
-                      (fun newenv id ->
-                         let vd, mode =
-                           Env.find_value_no_locks_exn id lnewenv
-                         in
-                         let vd = Subst.Lazy.force_value_description vd in
-                         begin match
-                           Statefulness.submode
-                             (With_regionality.proj_comonadic
-                                Statefulness mode)
-                             Statefulness.stateless
-                         with
-                         | Ok () -> ()
-                         | Error _ -> raise Exit
-                         end;
-                         let mode =
-                           With_regionality.join
-                             [ mode;
-                               With_regionality.min_with_monadic Visibility
-                                 Visibility.immutable ]
-                         in
-                         Env.add_value
-                           ~check:(fun s -> Warnings.Unused_value_declaration s)
-                           ~mode id vd newenv)
-                      env (let_bound_idents defs)
-                  in
-                  defs, newenv
+          match pf_context ~funct_body with
+          | Some info when info.pf_marked || not (pure_functor_body ~funct_body)
+            ->
+              let impure_vb (defs, _) =
+                List.find_opt
+                  (fun vb -> not (Typecore.is_strictly_pure_value vb.vb_expr))
+                  defs
+              in
+              let describe ((defs, _) as res) =
+                let loc =
+                  match impure_vb res with
+                  | Some vb -> vb.vb_expr.exp_loc
+                  | None -> loc
                 in
-                type_pure_or_stateless
-                  ~normal:(fun () -> type_binding env)
-                  ~check ~stateless:type_stateless
-                  ~on_impure:(fun (impure_vb, ids) ->
-                    let detail =
-                      String.concat "," (List.map Ident.name ids)
+                loc,
+                String.concat "," (List.map Ident.name (let_bound_idents defs))
+              in
+              pf_type_with_stateless ~info ~env ~reason:"binding" ~describe
+                ~normal:(fun () -> type_binding env)
+                ~pure:(fun res -> Option.is_none (impure_vb res))
+                ~binds:(fun (defs, _) -> let_bound_idents defs <> [])
+                ~stateless:type_stateless
+          | info_opt ->
+              let (defs, _) as res =
+                if not (pure_functor_body ~funct_body) then type_binding env
+                else begin
+                  let check (defs, _) =
+                    let is_impure vb =
+                      not (Typecore.is_pure_value vb.vb_expr)
                     in
-                    impure_functor_body ~detail impure_vb.vb_expr.exp_loc
-                      Impure_binding)
-                  ~on_stateless:(fun (impure_vb, ids) ->
-                    let detail =
-                      String.concat "," (List.map Ident.name ids)
-                    in
-                    impure_functor_body ~detail impure_vb.vb_expr.exp_loc
-                      Stateless_ok)
-          end
+                    match List.find_opt is_impure defs with
+                    | None -> Ok ()
+                    | Some _ when let_bound_idents defs = [] ->
+                        (* No values are bound, so any effects cannot change
+                           the resulting module. *)
+                        Ok ()
+                    | Some impure_vb ->
+                        Error (impure_vb, let_bound_idents defs)
+                  in
+                  type_pure_or_stateless
+                    ~keep_normal:
+                      (Option.is_some !Clflags.pure_applicative_functors_log)
+                    ~normal:(fun () -> type_binding env)
+                    ~check ~stateless:type_stateless
+                    ~on_impure:(fun (impure_vb, ids) ->
+                      let detail =
+                        String.concat "," (List.map Ident.name ids)
+                      in
+                      impure_functor_body ~detail impure_vb.vb_expr.exp_loc
+                        Impure_binding)
+                    ~on_stateless:(fun (impure_vb, ids) ->
+                      let detail =
+                        String.concat "," (List.map Ident.name ids)
+                      in
+                      impure_functor_body ~detail impure_vb.vb_expr.exp_loc
+                        Stateless_ok) ()
+                end
+              in
+              (* With -pure-app-funct, record whether an unmarked functor is
+                 pure for inference. *)
+              if Option.is_some info_opt
+              && not (List.for_all
+                        (fun vb -> Typecore.is_strictly_pure_value vb.vb_expr)
+                        defs)
+              then pf_note_impure ~funct_body env loc "binding";
+              res
         in
         let defs = match rec_flag with
           | Recursive -> Typecore.annotate_recursive_bindings env defs
@@ -4888,6 +5380,13 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
                      Generative_extension_constructor
                | Text_rebind _ -> ())
             constructors;
+        List.iter
+          (fun ext ->
+             match ext.ext_kind with
+             | Text_decl _ ->
+                 pf_note_impure ~funct_body env ext.ext_loc "extension"
+             | Text_rebind _ -> ())
+          constructors;
         let shape_map = List.fold_left2 (fun shape_map ext shape ->
             Signature_names.check_typext names ext.ext_loc ext.ext_id;
             Shape.Map.add_extcons shape_map ext.ext_id shape
@@ -4907,6 +5406,11 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
             impure_functor_body constructor.ext_loc
               Generative_extension_constructor
         | Text_decl _ | Text_rebind _ -> ()
+        end;
+        begin match constructor.ext_kind with
+        | Text_decl _ ->
+            pf_note_impure ~funct_body env constructor.ext_loc "extension"
+        | Text_rebind _ -> ()
         end;
         Signature_names.check_typext names constructor.ext_loc
           constructor.ext_id;
@@ -4950,6 +5454,7 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
         record_impure_functor_uid modl md_uid name.txt pmb_loc;
         record_functor_impl_uid modl md_uid;
         log_functor_def smodl md_uid;
+        log_pure_functor_def ~name:name.txt smodl modl md_uid pmb_loc;
         Typecore.lower_nongen loc env outer_scope md.md_type;
         let id, newenv, sg =
           match name.txt with
@@ -5099,7 +5604,8 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
         Tstr_open od, sg, shape_map, newenv
     | Pstr_class cl ->
         let (classes, new_env) = Typeclass.class_declarations env cl in
-        if pure_functor_body ~funct_body then
+        if pure_functor_body ~funct_body
+        || Option.is_some (pf_context ~funct_body) then
           List.iter
             (fun (cls : _ Typeclass.class_info) ->
                let rec is_pure (cexp : class_expr) =
@@ -5114,8 +5620,11 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
                  | Tcl_open (_, cexp) -> is_pure cexp
                in
                let decl = cls.cls_info in
-               if not (is_pure decl.ci_expr) then
-                 impure_functor_body decl.ci_loc Impure_class)
+               if not (is_pure decl.ci_expr) then begin
+                 pf_note_impure ~funct_body env decl.ci_loc "class";
+                 if pure_functor_body ~funct_body then
+                   impure_functor_body decl.ci_loc Impure_class
+               end)
             classes;
         let first_id, first_loc =
           classes
@@ -5965,7 +6474,7 @@ let functorize_signature ~params ~modules : Types.signature =
           (Named (Some param_id, param_type, With_locality.legacy),
            body,
            With_locality.legacy,
-           Dynamic))
+           Functor_kind.dynamic))
       params body
   in
   let body =
@@ -6001,7 +6510,7 @@ let functorize_signature ~params ~modules : Types.signature =
   in
   let make_result = Mty_ident (Path.Pdot (intf_applied_path, "S")) in
   let make_with_unit =
-    Mty_functor (Unit, make_result, With_locality.legacy, Dynamic)
+    Mty_functor (Unit, make_result, With_locality.legacy, Functor_kind.dynamic)
   in
   let make_mty = wrap_in_named_functor_layers make_params make_with_unit in
   [
@@ -6422,6 +6931,11 @@ let report_error ~loc env = function
         "@[This functor creates fresh %s when applied.@ %s@]"
         (Mtype.Contains_type_or_jkind.to_string_plural tj)
         "Including it is not allowed inside applicative functors."
+  | Impure_in_pure_functor what ->
+      Location.errorf ~loc
+        "@[%s@ The body of a pure functor (marked %a) must not have side \
+         effects.@]"
+        what Style.inline_code "[@pure]"
   | Not_a_packed_module ty ->
       Location.errorf ~loc
         "This expression is not a packed module. It has type@ %a"

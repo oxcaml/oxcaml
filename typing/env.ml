@@ -742,6 +742,7 @@ and functor_components = {
   fcomp_arg: functor_parameter;
   (* Formal parameter and argument signature *)
   fcomp_res: module_type;               (* Result signature *)
+  fcomp_purity: Functor_purity.t;
   fcomp_shape: Shape.t;
   fcomp_cache: (Path.t, module_components) Hashtbl.t;  (* For memoization *)
   fcomp_subst_cache: (Path.t, module_type) Hashtbl.t
@@ -905,6 +906,7 @@ type lookup_error =
   | Abstract_used_as_structure of Longident.t * Path.t * structure_components_reason
   | Generative_used_as_applicative of Longident.t
   | Impure_functor_argument_in_type of Longident.t
+  | Impure_functor_in_argument_path of Longident.t * Path.t
   | Generative_functor_in_type_path of Longident.t * string
   | Illegal_reference_to_recursive_module of
       { container: string option; unbound : string }
@@ -2746,7 +2748,7 @@ let rec components_of_module_maker
         items_and_paths;
       inner_full_env := !env;
       Ok (Structure_comps c)
-  | Mty_functor(arg, ty_res, _, _) ->
+  | Mty_functor(arg, ty_res, _, kind) ->
       let sub = cm_prefixing_subst in
       let scoping = Subst.Rescope (Path.scope cm_path) in
       let open Subst.Lazy in
@@ -2759,6 +2761,7 @@ let rec components_of_module_maker
             | Named (param, ty_arg, m_arg) ->
               Named (param, force_modtype (modtype scoping sub ty_arg), m_arg));
           fcomp_res = force_modtype (modtype scoping sub ty_res);
+          fcomp_purity = Functor_kind.purity kind;
           fcomp_shape = cm_shape;
           fcomp_cache = Hashtbl.create 17;
           fcomp_subst_cache = Hashtbl.create 17 })
@@ -4278,6 +4281,84 @@ let lookup_all_ident_constructors ~errors ~use ~loc usage s env =
 let generative_functor_uid : (Path.t -> t -> string option) ref =
   ref (fun _ _ -> None)
 
+(* [-pure-functor-args] and [-pure-functor-log] *)
+
+let logging_pure_functors () = Option.is_some !Clflags.pure_functor_log
+
+let enforcing_pure_functor_args () = !Clflags.pure_functor_args
+
+let census_seen : (string, unit) Hashtbl.t = Hashtbl.create 16
+
+let pure_functor_census_line line =
+  match !Clflags.pure_functor_log with
+  | None -> ()
+  | Some file ->
+      if not (Hashtbl.mem census_seen line) then begin
+        Hashtbl.add census_seen line ();
+        if String.equal file "+cms" then
+          Clflags.pure_applicative_functors_census :=
+            line :: !Clflags.pure_applicative_functors_census
+        else
+          let oc =
+            open_out_gen [Open_wronly; Open_append; Open_creat; Open_text]
+              0o666 file
+          in
+          Fun.protect ~finally:(fun () -> close_out oc) (fun () ->
+            output_string oc line)
+      end
+
+let rec head_functor_path = function
+  | Papply (f, _) -> head_functor_path f
+  | (Pident _ | Pdot _ | Pextra_ty _) as p -> p
+
+let module_uid_string path env =
+  match
+    find_module_lazy (normalize_module_path None env path) env
+  with
+  | md -> Format.asprintf "%a" Shape.Uid.print md.Subst.Lazy.md_uid
+  | exception Not_found -> "?"
+
+let functor_purity path env =
+  match find_functor_components path env with
+  | fc -> Some fc.fcomp_purity
+  | exception Not_found -> None
+
+let functor_purity_string : Functor_purity.t option -> string = function
+  | Some Pure_marked -> "marked"
+  | Some Pure_inferred -> "inferred"
+  | Some Impure -> "A"
+  | None -> "?"
+
+(* The functors applied in [path], with the purity of each, outermost
+   first. *)
+let rec applied_functors env acc = function
+  | Pident _ -> acc
+  | Pdot (p, _) | Pextra_ty (p, _) -> applied_functors env acc p
+  | Papply (f, a) ->
+      let acc = (f, functor_purity f env) :: acc in
+      applied_functors env (applied_functors env acc f) a
+
+let applied_functors env path = List.rev (applied_functors env [] path)
+
+(* With -pure-functor-log, log a functor application in the argument [arg] of
+   an application of [outer], made in a type expression ([ctx = "type"]) or
+   from a module expression ([ctx = "module"]). See LOG_FORMAT in
+   typemod.ml. *)
+let log_nested_application env ~ctx ~outer ~inner ~purity ~arg
+    (loc : Location.t) =
+  let pos = loc.loc_start in
+  let path_name = function None -> "?" | Some p -> Path.name p in
+  let uid = function
+    | None -> "?"
+    | Some p -> module_uid_string (head_functor_path p) env
+  in
+  pure_functor_census_line
+    (Printf.sprintf "PFNEST\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s:%d:%d\t%b\n"
+       ctx (path_name outer) (uid outer) (path_name (Some inner))
+       (uid (Some inner)) (functor_purity_string purity) (Path.name arg)
+       pos.pos_fname pos.pos_lnum (pos.pos_cnum - pos.pos_bol)
+       loc.loc_ghost)
+
 let rec lookup_module_components ~errors ~use ~loc lid env =
   match lid with
   | Lident s ->
@@ -4326,7 +4407,8 @@ and get_functor_components ~errors ~loc lid env comps =
 and lookup_all_args ~errors ~use lid0 env =
   let rec loop_lid_arg args = function
     | Lident _ | Ldot _ as f_lid ->
-        (f_lid, args)
+        (f_lid, List.map (fun (f, p, mty, _, _) -> (f, p, mty)) args,
+         List.map (fun (_, p, _, lid, loc) -> (p, lid, loc)) args)
     | Lapply (f_lid, arg_lid) ->
         (* [Lapply] only appears in e.g. [F(M).t], which does not incur functor
          application at runtime and thus both the functor and the arguments are not closed
@@ -4340,12 +4422,29 @@ and lookup_all_args ~errors ~use lid0 env =
               (Impure_functor_argument_in_type arg_lid)
         | `Contains_apply | `Ok _ -> ()
         end;
-        loop_lid_arg ((f_lid,arg_path,arg_md.md_type)::args) f_lid.txt
+        loop_lid_arg ((f_lid,arg_path,arg_md.md_type,arg_lid,loc)::args)
+          f_lid.txt
   in
   loop_lid_arg [] lid0
 
+(* [-pure-functor-args]: the functors applied in the arguments of a functor
+   application in a type path must be pure. *)
+and check_pure_functor_args ~errors ~use env ~f_path (arg_path, arg_lid, loc) =
+  if !Clflags.pure_functor_args || logging_pure_functors () then
+    List.iter (fun (inner, purity) ->
+        if use && logging_pure_functors () then
+          log_nested_application env ~ctx:"type" ~outer:(Some f_path) ~inner
+            ~purity ~arg:arg_path loc;
+        match (purity : Functor_purity.t option) with
+        | Some (Pure_inferred | Pure_marked) -> ()
+        | Some Impure | None ->
+            if enforcing_pure_functor_args () then
+              may_lookup_error errors loc env
+                (Impure_functor_in_argument_path (arg_lid, inner)))
+      (applied_functors env arg_path)
+
 and lookup_apply ~errors ~use ~loc lid0 env =
-  let f0_lid, args0 = lookup_all_args ~errors ~use lid0 env in
+  let f0_lid, args0, arg_locs = lookup_all_args ~errors ~use lid0 env in
   let args_for_errors = List.map (fun (_,p,mty) -> (p,mty)) args0 in
   let f0_path, _, f0_comp =
     lookup_module_components ~errors ~use ~loc f0_lid env
@@ -4368,7 +4467,14 @@ and lookup_apply ~errors ~use ~loc lid0 env =
       env;
     arg_path, f_comp
   in
-  let rec check_apply ~path:f_path ~comp:f_comp = function
+  let rec check_apply ~path:f_path ~comp:f_comp args arg_locs =
+    begin match arg_locs with
+    | arg_loc :: _ ->
+        check_pure_functor_args ~errors ~use env ~f_path arg_loc
+    | [] -> ()
+    end;
+    let arg_locs = match arg_locs with [] -> [] | _ :: l -> l in
+    match args with
     | [] -> invalid_arg "Env.lookup_apply: empty argument list"
     | [ f_lid, arg_path, arg_mty ] ->
         let arg_path, comps =
@@ -4385,9 +4491,9 @@ and lookup_apply ~errors ~use ~loc lid0 env =
           !components_of_functor_appl' ~loc ~f_path ~f_comp ~arg:arg_path env
         in
         let path = Papply (f_path, arg_path) in
-        check_apply ~path ~comp args
+        check_apply ~path ~comp args arg_locs
   in
-  check_apply ~path:f0_path ~comp:f0_comp args0
+  check_apply ~path:f0_path ~comp:f0_comp args0 arg_locs
 
 and lookup_module_lazy ~errors ~use ~loc lid env =
   match lid with
@@ -5782,6 +5888,13 @@ let report_lookup_error_doc loc env = function
         (-pure-app-funct-generative),@ it@ cannot@ be@ applied@ in@ type@ \
         expressions@ (GENERATIVE-UID %s)"
         quoted_longident lid uid
+  | Impure_functor_in_argument_path (lid, inner) ->
+     Location.errorf ~loc
+       "The module %a applies the functor %a,@ which@ is@ not@ pure,@ so@ it@ \
+        cannot@ be@ used@ as@ a@ functor@ argument@ in@ type@ expressions@ \
+        (because -pure-functor-args is enabled)"
+        quoted_longident lid
+        (Style.as_inline_code !print_path) inner
   | Impure_functor_argument_in_type lid ->
      Location.errorf ~loc
        "The module %a contains a functor application,@ it@ cannot@ be@ \

@@ -167,6 +167,24 @@ let save_cms target modname binary_annots initial_env shape
                 :: !Clflags.pure_applicative_functors_census)
             cms_declaration_dependencies
         end;
+        let defs = !Clflags.pure_functor_def_uids in
+        if defs <> [] then begin
+          let defs_tbl = Hashtbl.create 64 in
+          List.iter (fun s -> Hashtbl.replace defs_tbl s ()) defs;
+          let str uid = Format.asprintf "%a" Shape.Uid.print uid in
+          List.iter (fun (kind, u1, u2) ->
+            let s1 = str u1 and s2 = str u2 in
+            if Hashtbl.mem defs_tbl s1 || Hashtbl.mem defs_tbl s2 then
+              let kind =
+                match (kind : Cmt_format.dependency_kind) with
+                | Definition_to_declaration -> "def-decl"
+                | Declaration_to_declaration -> "decl-decl"
+              in
+              Clflags.pure_applicative_functors_census :=
+                (Printf.sprintf "PFDECL\t%s\t%s\t%s\n" kind s1 s2)
+                :: !Clflags.pure_applicative_functors_census)
+            cms_declaration_dependencies
+        end;
         match List.rev !Clflags.pure_applicative_functors_census with
         | [] -> ()
         | lines ->

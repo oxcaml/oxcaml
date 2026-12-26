@@ -189,6 +189,16 @@ val pure_applicative_functors_generative : string option ref
 (* Called before the census is written, to add the lines that can only be
    computed once the whole unit has been typed. *)
 val pure_applicative_functors_flush : (unit -> unit) ref
+(* -pure-functor-args: functors applied inside the arguments of functor
+   applications in paths must be pure ([[@pure]]). *)
+val pure_functor_args : bool ref
+(* -pure-functor-log: a file to append the pure functor census to, or "+cms"
+   to append it to the .cms file (in [pure_applicative_functors_census]).
+   Logging does not enforce the rule: only -pure-functor-args does. *)
+val pure_functor_log : string option ref
+(* With -pure-functor-log, the uids (as printed) of the module bindings of
+   applicative functors, whose declarations are recorded in the census. *)
+val pure_functor_def_uids : string list ref
 val typing_recovery : bool ref
 val make_runtime : bool ref
 val c_compiler : string option ref

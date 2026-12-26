@@ -197,7 +197,8 @@ type out_module_type =
   | Omty_abstract
   | Omty_functor of
       (string option * out_module_type * out_mode list) option *
-        out_module_type * out_mode list
+        out_module_type * out_mode list * bool
+        (* the bool indicates whether the functor is pure ([[@pure]]) *)
   | Omty_ident of out_ident
   | Omty_signature of out_sig_item list
   | Omty_alias of out_ident

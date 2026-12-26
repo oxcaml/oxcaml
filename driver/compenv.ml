@@ -391,6 +391,8 @@ let read_one_param ppf position name v =
     set "pure-app-funct" [ pure_applicative_functors ] v
   | "pure-app-funct-args" ->
     set "pure-app-funct-args" [ pure_applicative_functor_args ] v
+  | "pure-functor-args" ->
+    set "pure-functor-args" [ pure_functor_args ] v
   | "nodynlink" -> clear "nodynlink" [ dlcode ] v
   | "short-paths" -> clear "short-paths" [ real_paths ] v
   | "no-alias-deps" -> set "no-alias-deps" [ no_alias_deps ] v

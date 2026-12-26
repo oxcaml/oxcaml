@@ -4065,8 +4065,8 @@ let rec tree_of_modtype ?abbrev = function
       Omty_ident (tree_of_path (Some Module_type) p)
   | Mty_signature sg ->
       Omty_signature (tree_of_signature ?abbrev sg)
-  | Mty_functor(param, ty_res, m_res, _st) ->
-    (* [_st]aticity is printed as part of mode annotations on [param] *)
+  | Mty_functor(param, ty_res, m_res, kind) ->
+    (* The staticity is printed as part of mode annotations on [param] *)
       wrap_mutation (fun () ->
       let param, env =
         tree_of_functor_parameter ?abbrev param
@@ -4077,7 +4077,7 @@ let rec tree_of_modtype ?abbrev = function
         |> With_locality.zap_to_legacy_exn ~arg:false
         |> tree_of_modes_const
       in
-      Omty_functor (param, res, mres))
+      Omty_functor (param, res, mres, Functor_kind.is_pure kind))
   | Mty_alias p ->
       Omty_alias (tree_of_path (Some Module) p)
   | Mty_strengthen _ as mty ->

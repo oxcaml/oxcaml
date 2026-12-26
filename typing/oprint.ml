@@ -832,8 +832,8 @@ let constructor_of_extension_constructor
   }
 
 let rec print_out_module_type ppf = function
-  | Omty_functor (param, res, mres) ->
-      fprintf ppf "@[<2>%a@]" print_out_functor (param, res, mres)
+  | Omty_functor (param, res, mres, pure) ->
+      fprintf ppf "@[<2>%a@]" print_out_functor (param, res, mres, pure)
   | _ as mty -> print_simple_out_module_type ppf mty
 
 and print_out_module_type_with_modes ppf (mty, mm) =
@@ -849,29 +849,41 @@ and print_out_functor_parameter ppf = function
      (Option.value name ~default:"_")
      print_out_module_type_with_modes (mty, mm)
 
-and print_out_functor ppf (param, res, mres) =
+and print_out_functor ppf (param, res, mres, pure) =
   match param with
-  | Some (None, mty, mm) ->
+  | Some (None, mty, mm) when not pure ->
       fprintf ppf "%a ->@ %a"
         print_simple_out_module_type_with_modes (mty, mm)
         print_out_module_type_with_modes (res, mres)
   | _ ->
-      fprintf ppf "@[<2>functor@ %a%a"
+      (* A [[@pure]] marker applies to the curried chain of functor
+         parameters that follows it, up to the first [()]. *)
+      let chain_pure = pure && Option.is_some param in
+      fprintf ppf "@[<2>functor%s@ %a%a"
+        (if pure then " [@pure]" else "")
         print_out_functor_parameter param
-        print_out_functor_return_with_modes (res, mres)
+        (print_out_functor_return_with_modes ~chain_pure) (res, mres)
 
 (** The caller has printed [functor (X : S) ... (Y : T)] and we need to print
-    the functor return. *)
-and print_out_functor_return_with_modes ppf (mty, mm) =
+    the functor return. [chain_pure] is whether a parameter [(Z : U)] printed
+    next would be read as pure. *)
+and print_out_functor_return_with_modes ~chain_pure ppf (mty, mm) =
   let print_as_fresh () =
     fprintf ppf "@]@ ->@ %a" print_out_module_type_with_modes (mty, mm)
   in
   match mty with
-  | Omty_functor (param, res, mres) ->
+  | Omty_functor (param, res, mres, pure) ->
       begin match param, mm with
-      | (None | Some (Some _, _, _)), [] ->
+      | None, [] ->
           fprintf ppf "@ %a%a" print_out_functor_parameter param
-            print_out_functor_return_with_modes (res, mres)
+            (print_out_functor_return_with_modes ~chain_pure:false)
+            (res, mres)
+      | Some (Some _, _, _), [] when Bool.equal pure chain_pure ->
+          fprintf ppf "@ %a%a" print_out_functor_parameter param
+            (print_out_functor_return_with_modes ~chain_pure) (res, mres)
+      | Some (None, _, _), [] when pure && chain_pure ->
+          fprintf ppf "@ %a%a" print_out_functor_parameter param
+            (print_out_functor_return_with_modes ~chain_pure) (res, mres)
       | _ -> print_as_fresh ()
       end
   | _ -> print_as_fresh ()

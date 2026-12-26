@@ -100,6 +100,7 @@ module Error = struct
     | Params of functor_params_diff
     | Result of module_type_diff
     | Staticity
+    | Purity
 
   and ('arg,'path) functor_param_symptom =
     | Incompatible_params of 'arg * functor_parameter
@@ -819,17 +820,25 @@ and try_modtypes ~core ~direction ~loc env subst ~modes
       | Error e -> Error (Error.Signature e)
       end
 
-  | Mty_functor (param1, res1, mres1, staticity1),
-    Mty_functor (param2, res2, mres2, staticity2) ->
+  | Mty_functor (param1, res1, mres1, kind1),
+    Mty_functor (param2, res2, mres2, kind2) ->
       let* () =
         Includecore.check_modes env ~item:Module
           ~crossing:Ctype.mode_crossing_functor modes
         |> map_error (fun e -> Error.Mode e)
       in
+      let staticity1 = Functor_kind.staticity kind1 in
+      let staticity2 = Functor_kind.staticity kind2 in
       let* staticity =
         if Mode.Staticity.Const.equal staticity1 staticity2
         then Ok staticity1
         else Error (Error.Functor Staticity)
+      in
+      (* A pure functor can be used as an impure one, but not conversely. *)
+      let* () =
+        if Functor_kind.is_pure kind1 || not (Functor_kind.is_pure kind2)
+        then Ok ()
+        else Error (Error.Functor Purity)
       in
       let cc_arg, env, subst =
         let direction = Directionality.negate direction in

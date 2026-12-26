@@ -83,6 +83,7 @@ module Error: sig
     | Params of functor_params_diff
     | Result of module_type_diff
     | Staticity
+    | Purity
 
   and ('arg,'path) functor_param_symptom =
     | Incompatible_params of 'arg * Types.functor_parameter

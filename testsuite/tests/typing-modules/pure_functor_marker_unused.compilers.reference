@@ -1,0 +1,24 @@
+File "pure_functor_marker_unused.ml", line 21, characters 12-16:
+21 | let x = 1 [@pure]
+                 ^^^^
+Warning 53 [misplaced-attribute]: the pure attribute cannot appear in this context
+
+File "pure_functor_marker_unused.ml", line 22, characters 25-29:
+22 | module M = struct end [@@pure]
+                              ^^^^
+Warning 53 [misplaced-attribute]: the pure attribute cannot appear in this context
+
+File "pure_functor_marker_unused.ml", line 23, characters 30-34:
+23 | module Gen () = struct end [@@pure]
+                                   ^^^^
+Warning 53 [misplaced-attribute]: the pure attribute cannot appear in this context
+
+File "pure_functor_marker_unused.ml", line 24, characters 27-31:
+24 | module type V = sig end [@@pure]
+                                ^^^^
+Warning 53 [misplaced-attribute]: the pure attribute cannot appear in this context
+
+File "pure_functor_marker_unused.ml", line 25, characters 16-20:
+25 | module A = F [@@pure]
+                     ^^^^
+Warning 53 [misplaced-attribute]: the pure attribute cannot appear in this context
