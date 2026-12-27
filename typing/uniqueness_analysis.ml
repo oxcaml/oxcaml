@@ -3395,3 +3395,68 @@ let () =
     | Usage.Unique_use_during_borrowing.In_context inner ->
       Some (report_unique_use_during_borrowing inner)
     | _ -> None)
+
+module For_testing = struct
+  let tag name runtime_tag =
+    { Tag.tag = Types.Ordinary { src_index = runtime_tag; runtime_tag };
+      name_for_error =
+        { Asttypes.txt = Longident.Lident name; loc = Location.none }
+    }
+
+  let show t = Format.asprintf "%a" Overwrites.print t
+
+  let fail fmt =
+    Format.kasprintf
+      (fun msg -> failwith ("check_overwrites_algebra: " ^ msg))
+      fmt
+
+  let check_identity name op state =
+    let before = show state in
+    List.iter
+      (fun (side, f) ->
+        match f () with
+        | result when show result = before -> ()
+        | result -> fail "%s (%s): %s -> %s" name side before (show result)
+        | exception Overwrites.Error _ ->
+          fail "%s (%s): raised on %s" name side before)
+      [ ("left", fun () -> op Overwrites.empty state);
+        ("right", fun () -> op state Overwrites.empty) ]
+
+  let check_error name f =
+    match f () with
+    | _ -> fail "%s: expected an Overwrites.Error" name
+    | exception Overwrites.Error _ -> ()
+
+  let check_overwrites_algebra () =
+    let ov_a = Overwrites.overwrite_tag (tag "A" 0) in
+    let ov_b = Overwrites.overwrite_tag (tag "B" 1) in
+    let mut = Overwrites.mutate_tag in
+    let states =
+      [ "empty", Overwrites.empty;
+        "overwrite A", ov_a;
+        "overwrites A B", Overwrites.choose ov_a ov_b;
+        "mutated", mut;
+        "overwrite A or mutate", Overwrites.choose ov_a mut;
+        ( "overwrites A B or mutate",
+          Overwrites.choose (Overwrites.choose ov_a ov_b) mut );
+        "mutate or nothing", Overwrites.choose mut Overwrites.empty ]
+    in
+    List.iter
+      (fun (name, state) ->
+        check_identity (name ^ " seq") Overwrites.seq state;
+        check_identity (name ^ " par") Overwrites.par state;
+        check_identity (name ^ " choose") Overwrites.choose state)
+      states;
+    let mutate_or_nothing = Overwrites.choose mut Overwrites.empty in
+    check_error "mutate or nothing; then overwrite A" (fun () ->
+        Overwrites.seq mutate_or_nothing ov_a);
+    check_error "overwrite A; then mutate or nothing" (fun () ->
+        Overwrites.seq ov_a mutate_or_nothing);
+    check_error "mutate or nothing par overwrite A" (fun () ->
+        Overwrites.par mutate_or_nothing ov_a);
+    check_error "overwrite A par mutate or nothing" (fun () ->
+        Overwrites.par ov_a mutate_or_nothing);
+    let branch = Overwrites.choose ov_a mut in
+    check_error "overwrite A or mutate; then overwrite B" (fun () ->
+        Overwrites.seq branch ov_b)
+end

@@ -59,3 +59,10 @@ module Ienv : sig
 
   module Extension : P
 end
+
+(** Module for tests that validate internal overwrite-state invariants. *)
+module For_testing : sig
+  (** Check that [Overwrites.empty] is an exact identity for [seq], [par] and
+      [choose], and that mutation and overwrites cannot combine silently. *)
+  val check_overwrites_algebra : unit -> unit
+end
