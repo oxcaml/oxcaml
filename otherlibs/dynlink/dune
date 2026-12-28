@@ -38,28 +38,6 @@
  (modules dynlink_internal_native)
  (libraries dynlink_compilerlibs dynlink_internal_common))
 
-(rule
- (targets parser.ml)
- (deps ../../parser.ml)
- (action
-  (with-stdout-to
-   %{targets}
-   (progn
-    (echo "module MenhirLib = CamlinternalMenhirLib")
-    (cat %{deps})))))
-
-(rule
- (targets parser.mli)
- (deps ../../parser.mli)
- (action
-  (with-stdout-to
-   %{targets}
-   (progn
-    (echo "module MenhirLib = CamlinternalMenhirLib")
-    (cat %{deps})))))
-
-(copy_files ../../parsing/camlinternalMenhirLib.ml{,i})
-
 (library
  (name dynlink_compilerlibs)
  (wrapped true)
@@ -105,8 +83,10 @@
   longident
   docstrings
   lexer
-  camlinternalMenhirLib
+  parser_token
   parser_types
+  parser_state
+  parser_actions
   parser
   printast
   pprintast
@@ -316,7 +296,15 @@
 
 (copy_files ../../parsing/lexer.ml)
 
+(copy_files ../../parsing/parser_token.ml)
+
 (copy_files ../../parsing/parser_types.ml)
+
+(copy_files ../../parsing/parser_state.ml)
+
+(copy_files ../../parsing/parser_actions.ml)
+
+(copy_files ../../parsing/parser.ml)
 
 (copy_files ../../parsing/printast.ml)
 
@@ -536,6 +524,10 @@
 (copy_files ../../parsing/lexer.mli)
 
 (copy_files ../../parsing/parser_types.mli)
+
+(copy_files ../../parsing/parser_state.mli)
+
+(copy_files ../../parsing/parser.mli)
 
 (copy_files ../../parsing/printast.mli)
 
@@ -843,8 +835,10 @@
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Consistbl.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Data_types.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Datarepr.cmo
-  .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__CamlinternalMenhirLib.cmo
+  .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Parser_token.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Parser_types.cmo
+  .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Parser_state.cmo
+  .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Parser_actions.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Parser.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Persistent_env.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Type_shape.cmo
@@ -991,8 +985,10 @@
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Consistbl.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Data_types.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Datarepr.cmx
-  .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__CamlinternalMenhirLib.cmx
+  .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Parser_token.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Parser_types.cmx
+  .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Parser_state.cmx
+  .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Parser_actions.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Parser.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Persistent_env.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Type_shape.cmx

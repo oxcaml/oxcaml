@@ -7,23 +7,30 @@ link:location.mli[Location]:: This module contains utilities
 related to locations and error handling. In particular, it contains
 handlers that are used for all the error reporting in the compiler.
 
-link:parser.mly[parser.mly]:: This file contains the grammar used to
-generated the parser -- using the
-link:http://gallium.inria.fr/~fpottier/menhir/[menhir] parser
-generator, which is an external tool that you need to install if you
-wish to modify the parser.
+link:parser.ml[Parser]:: The parser, written by hand as a
+recursive-descent parser. Each parsing function is named after the
+nonterminal of link:parser.mly[] that it recognizes and builds the same
+parsetree, with the same locations. It reads tokens through
+link:parser_state.mli[Parser_state], which also handles errors and their
+recovery, and builds parsetrees with the helpers of
+link:parser_actions.ml[Parser_actions]. Its entry points come in two
+flavours: the strict ones, used by the compiler, raise `Syntaxerr.Error` at
+the first error; the `Recovering` ones (also exposed by
+link:parse.mli[Parse]) never fail, and return a parsetree with ghost holes
+for what is missing, together with all the errors.
 
-=== Working on the parser grammar
+link:parser.mly[parser.mly]:: The Menhir grammar of the language, which the
+compiler no longer uses. It is the specification of the parser: it is built
+as the separate library `Menhir_parser`, which the tests in
+`oxcaml/tests/parser_equivalence` compare with `Parser`, and tools such as
+ppxlib's lrgrep rules are written against it (see its installed
+`parser.cmly`).
 
-To avoid depending on an external tool, the compiler build system does
-not rebuild the parser from the source grammar link:parser.mly[] each
-time. It works from a versioned copy of the generated parser stored
-in the `boot/menhir` subdirectory.
+=== Working on the parser
 
-If you change link:parser.mly[], you need to run the `promote-menhir`
-target of the root Makefile to rebuild the compiler parser. See
-link:../Makefile.menhir[] for the details of the various
-Menhir-related targets and their use.
+A change of the syntax must be made both in link:parser.ml[] and in
+link:parser.mly[], so that they still accept the same language and build the
+same parsetrees: the equivalence tests check it.
 
 ==== Testing the grammar
 

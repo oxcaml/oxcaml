@@ -90,7 +90,8 @@ OCAMLPROF=config.cmo build_path_prefix_map.cmo misc.cmo identifiable.cmo \
   global_module.cmo \
   language_extension_kernel.cmo language_extension.cmo \
   ast_iterator.cmo zero_alloc_utils.cmo builtin_attributes.cmo \
-  camlinternalMenhirLib.cmo parser.cmo \
+  parser_token.cmo parser_types.cmo parser_state.cmo parser_actions.cmo \
+  parser.cmo \
   pprintast.cmo \
   lexer.cmo parse.cmo ocamlprof.cmo
 

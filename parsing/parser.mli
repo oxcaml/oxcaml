@@ -31,8 +31,8 @@
     described by the Menhir grammar in [parser.mly], and builds the same
     parsetrees.
 
-  {b Warning:} this module is unstable and part of
-  {{!Compiler_libs}compiler-libs}.
+    {b Warning:} this module is unstable and part of
+    {{!Compiler_libs}compiler-libs}.
 
 *)
 
@@ -45,7 +45,9 @@ end
     These read tokens by calling the given function, which must also set the
     positions of the lexing buffer, as [Lexer.token] does. They raise
     [Syntaxerr.Error] at the first syntax error, and let the exceptions of the
-    token function through. *)
+    token function through. [toplevel_phrase] raises [End_of_file] at the end
+    of the input, and never reads the token that follows the [;;] that ends a
+    phrase. *)
 
 val implementation :
   (Lexing.lexbuf -> token) -> Lexing.lexbuf -> Parsetree.structure
@@ -88,24 +90,35 @@ val parse_unprefixed_compilation_unit :
     strict entry points return if and only if there are no errors.
 
     An exception raised by the token function is treated as an error too: it is
-    added to the list and parsing resumes with the next token.
+    added to the list and parsing resumes with the next token. Like the strict
+    one, [toplevel_phrase] raises [End_of_file] at the end of the input (once
+    the errors of the last phrase have been returned).
 
-    Holes have a ghost location. They are [Pexp_hole] for expressions,
-    [Pmod_hole] for module expressions, [Ppat_any] for patterns, [Ptyp_any] for
-    types, and an empty signature for module types. *)
+    Every node that recovery invents has a ghost location, which is empty and
+    just before the token where the error was found when nothing was
+    consumed. Such holes are [Pexp_hole] for expressions, [Pmod_hole] for
+    module expressions, [Ppat_any] for patterns, [Ptyp_any] for types, an
+    empty signature for module types, an empty [object end] for class
+    expressions and class types, [Pjk_default] for kinds, [0] for constants,
+    ["_"] for names, [Lident "_"] for long identifiers, and [Pstr_eval] or
+    [Psig_extension] of such holes for definitions. *)
 module Recovering : sig
   val implementation :
     (Lexing.lexbuf -> token) -> Lexing.lexbuf -> Parsetree.structure * exn list
   val interface :
     (Lexing.lexbuf -> token) -> Lexing.lexbuf -> Parsetree.signature * exn list
   val toplevel_phrase :
-    (Lexing.lexbuf -> token) -> Lexing.lexbuf -> Parsetree.toplevel_phrase * exn list
+    (Lexing.lexbuf -> token) -> Lexing.lexbuf ->
+    Parsetree.toplevel_phrase * exn list
   val use_file :
-    (Lexing.lexbuf -> token) -> Lexing.lexbuf -> Parsetree.toplevel_phrase list * exn list
+    (Lexing.lexbuf -> token) -> Lexing.lexbuf ->
+    Parsetree.toplevel_phrase list * exn list
   val parse_module_type :
-    (Lexing.lexbuf -> token) -> Lexing.lexbuf -> Parsetree.module_type * exn list
+    (Lexing.lexbuf -> token) -> Lexing.lexbuf ->
+    Parsetree.module_type * exn list
   val parse_module_expr :
-    (Lexing.lexbuf -> token) -> Lexing.lexbuf -> Parsetree.module_expr * exn list
+    (Lexing.lexbuf -> token) -> Lexing.lexbuf ->
+    Parsetree.module_expr * exn list
   val parse_core_type :
     (Lexing.lexbuf -> token) -> Lexing.lexbuf -> Parsetree.core_type * exn list
   val parse_expression :

@@ -265,6 +265,8 @@
   ast_invariants
   depend
   parser_token
+  parser_state
+  parser_actions
   parser_types
   unit_info
   language_extension

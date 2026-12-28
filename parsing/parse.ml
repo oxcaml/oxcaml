@@ -51,7 +51,6 @@ let wrap (parser : 'a parser) lexbuf : 'a =
     in
     Lexer.init ?keyword_edition ();
     let ast = parser token lexbuf in
-    Parsing.clear_parser();
     Docstrings.warn_bad_docstrings ();
     last_token := Parser.EOF;
     ast
@@ -64,32 +63,6 @@ let wrap (parser : 'a parser) lexbuf : 'a =
     when !Location.input_name = "//toplevel//" ->
       maybe_skip_phrase lexbuf;
       raise err
-  | Parsing.Parse_error | Syntaxerr.Escape_error ->
-      let loc = Location.curr lexbuf in
-      if !Location.input_name = "//toplevel//"
-      then maybe_skip_phrase lexbuf;
-      raise(Syntaxerr.Error(Syntaxerr.Other loc))
-
-(* We pass [--strategy simplified] to Menhir, which means that we wish to use
-   its "simplified" strategy for handling errors. When a syntax error occurs,
-   the current token is replaced with an [error] token. The parser then
-   continues shifting and reducing, as far as possible. After (possibly)
-   shifting the [error] token, though, the parser remains in error-handling
-   mode, and does not request the next token, so the current token remains
-   [error].
-
-   In OCaml's grammar, the [error] token always appears at the end of a
-   production, and this production always raises an exception. In such
-   a situation, the strategy described above means that:
-
-   - either the parser will not be able to shift [error],
-     and will raise [Parser.Error];
-
-   - or it will be able to shift [error] and will then reduce
-     a production whose semantic action raises an exception.
-
-   In either case, the parser will not attempt to read one token past
-   the syntax error. *)
 
 let implementation = wrap Parser.implementation
 and interface = wrap Parser.interface
