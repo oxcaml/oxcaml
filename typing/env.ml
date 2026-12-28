@@ -3510,6 +3510,9 @@ let loop_str = "*loop*"
 
 let add_loop_label env ~loop_type ~loop_loc=
   let id = Ident.create_local loop_str in
+  (* We are storing [loop_type] and [loop_loc] here for convenience, so that
+     the information can be returned later in [find_loop_label_exn]. When typing
+     [break_], we also unify the enclosing loop's type with [unit]. *)
   let desc =
     { val_type = loop_type;
       val_kind = Val_reg (Representable Jkind_types.Sort.scannable);
@@ -3517,8 +3520,6 @@ let add_loop_label env ~loop_type ~loop_loc=
       val_attributes = [];
       val_zero_alloc = Zero_alloc.default;
       val_modalities = Mode.Modality.undefined;
-      (* Storing the location of the loop so that it can be returned in
-         [find_loop_label_exn] to construct error messages as needed.  *)
       val_loc = loop_loc;
       val_uid = Uid.internal_not_actually_unique
     }

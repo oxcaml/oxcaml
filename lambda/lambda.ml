@@ -1343,7 +1343,15 @@ and lambda_event_kind =
   | Lev_function
   | Lev_pseudo
 
-module Loop_label_map = struct
+module Loop_label_map : sig
+  type t
+
+  val empty : t
+
+  val add : Ident.t -> static_label -> t -> t
+
+  val find : Ident.t -> t -> static_label
+end = struct
   type t = static_label Ident.Map.t
 
   let empty = Ident.Map.empty
