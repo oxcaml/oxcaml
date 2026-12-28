@@ -654,8 +654,8 @@ uintnat caml_free_local_arenas(caml_local_arenas* s) {
     CAML_EV_COUNTER(EV_C_LOCAL_ARENA_FREED, s->arenas[i].length);
     bsize += s->arenas[i].length;
   }
-  atomic_fetch_add(Stack_stat(arenas_freed), s->count);
-  atomic_fetch_add(Stack_stat(arenas_freed_bytes), bsize);
+  Stack_stat_add(arenas_freed, s->count);
+  Stack_stat_add(arenas_freed_bytes, bsize);
 
   caml_stat_free(s);
   return bsize;
@@ -699,8 +699,8 @@ static void local_arenas_free_empty(struct stack_info* stack)
   }
   if (freed == 0) return;
 
-  atomic_fetch_add(Stack_stat(arenas_freed), freed);
-  atomic_fetch_add(Stack_stat(arenas_freed_bytes), freed_bsize);
+  Stack_stat_add(arenas_freed, freed);
+  Stack_stat_add(arenas_freed_bytes, freed_bsize);
   CAML_GC_MESSAGE(LOCALS,
                   "Fiber %"ARCH_INT64_PRINTF_FORMAT"d: trimmed %d local "
                   "arenas, %"ARCH_INTNAT_PRINTF_FORMAT"u bytes.\n",
@@ -769,7 +769,7 @@ static void local_arenas_release_pages(struct stack_info* stack)
 
   stack->local_limit = (char*)hi - top;
   CAML_EV_COUNTER(EV_C_LOCAL_ARENA_TRIMMED, hi - lo);
-  atomic_fetch_add(Stack_stat(arenas_released_bytes), hi - lo);
+  Stack_stat_add(arenas_released_bytes, hi - lo);
   CAML_GC_MESSAGE(LOCALS,
                   "Fiber %"ARCH_INT64_PRINTF_FORMAT"d: returned %"
                   ARCH_INTNAT_PRINTF_FORMAT"u bytes of its newest local "
@@ -874,8 +874,8 @@ void caml_local_realloc(void)
                   (ARCH_INT64_TYPE)Caml_state->current_stack->id,
                   s->count, s->next_length);
   CAML_EV_COUNTER(EV_C_LOCAL_ARENA_CREATED, s->next_length);
-  caml_atomic_counter_incr(Stack_stat(arenas_created));
-  atomic_fetch_add(Stack_stat(arenas_created_bytes), s->next_length);
+  Stack_stat_incr(arenas_created);
+  Stack_stat_add(arenas_created_bytes, s->next_length);
   s->count++;
   s->arenas[s->count-1].length = s->next_length;
   s->arenas[s->count-1].base = arena;

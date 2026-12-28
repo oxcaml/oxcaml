@@ -681,12 +681,12 @@ stack_alloc_uncached(mlsize_t wosize, int cache_bucket, int64_t id)
     caml_plat_lock_blocking(&stack_cache_global_lock);
     cached = cache_pop_with_lock(&stack_cache_global[cache_bucket]);
     if (cached != NULL) {
-      caml_atomic_counter_incr(Stack_stat(hits_global));
+      Stack_stat_incr(hits_global);
     } else {
       cached = cache_pop_with_lock(&stack_cache_extra[cache_bucket]);
       if (cached != NULL) {
         /* Dipping into the reserve. */
-        caml_atomic_counter_incr(Stack_stat(hits_extra));
+        Stack_stat_incr(hits_extra);
         minor_gc_request_hysteresis();
       }
     }
@@ -700,7 +700,7 @@ stack_alloc_uncached(mlsize_t wosize, int cache_bucket, int64_t id)
 #endif
   stack = alloc_for_stack(wosize, id);
   if (stack == NULL) return NULL;
-  caml_atomic_counter_incr(Stack_stat(created));
+  Stack_stat_incr(created);
   uintnat count = caml_atomic_counter_incr(&stack_count);
   uintnat peak = atomic_load_relaxed(&stack_count_peak);
   while (count > peak &&
@@ -749,7 +749,7 @@ alloc_size_class_stack_noexc(mlsize_t wosize, int cache_bucket, value hval,
           stack = stack_of_cached(cached);
           cache->len -= 1;
 #ifdef STACK_GUARD_PAGES
-          caml_atomic_counter_incr(Stack_stat(hits_local));
+          Stack_stat_incr(hits_local);
 #endif
         }
       } else {
@@ -1553,7 +1553,7 @@ struct stack_info* caml_alloc_main_stack (uintnat init_wsize)
 #ifdef STACK_GUARD_PAGES
 static void unmap_stack_with_guard_pages(struct stack_info* stack)
 {
-  caml_atomic_counter_incr(Stack_stat(freed));
+  Stack_stat_incr(freed);
   (void)caml_atomic_counter_decr(&stack_count);
   CAML_EV_COUNTER(EV_C_STACK_FREED, stack->size);
 #ifdef WITH_ADDRESS_SANITIZER
@@ -1583,7 +1583,7 @@ static void free_stack_memory_unlinked(struct stack_info* stack)
   }
   caml_stat_free(stack->alloc);
 #else
-  caml_atomic_counter_incr(Stack_stat(freed));
+  Stack_stat_incr(freed);
   (void)caml_atomic_counter_decr(&stack_count);
   CAML_EV_COUNTER(EV_C_STACK_FREED, stack->size);
 #if defined(DEBUG) && defined(STACK_CHECKS_ENABLED)
@@ -1896,9 +1896,8 @@ static void stack_idle(struct stack_info* stack)
 
   stack_release_memory(info);
 
-  caml_atomic_counter_incr(Stack_stat(idled));
-  atomic_fetch_add(Stack_stat(idled_bytes),
-                   data_bytes + sizeof(struct stack_handler));
+  Stack_stat_incr(idled);
+  Stack_stat_add(idled_bytes, data_bytes + sizeof(struct stack_handler));
   CAML_EV_COUNTER(EV_C_STACK_IDLED,
                   data_bytes + sizeof(struct stack_handler));
 }
@@ -2030,9 +2029,8 @@ static void stack_wake(struct stack_info* idle, struct stack_info* donor,
 #endif
   }
 
-  caml_atomic_counter_incr(Stack_stat(woken));
-  atomic_fetch_add(Stack_stat(woken_bytes),
-                   data_bytes + sizeof(struct stack_handler));
+  Stack_stat_incr(woken);
+  Stack_stat_add(woken_bytes, data_bytes + sizeof(struct stack_handler));
   CAML_EV_COUNTER(EV_C_STACK_WOKEN,
                   data_bytes + sizeof(struct stack_handler));
   caml_stat_free(old_base);
@@ -2170,7 +2168,7 @@ void caml_stack_cache_flush_from_stw(void)
     }
   }
   caml_plat_unlock(&stack_cache_global_lock);
-  atomic_fetch_add(Stack_stat(demoted), demoted);
+  Stack_stat_add(demoted, demoted);
   if (demoted > 0) {
     CAML_GC_MESSAGE(STACKS,
                     "Demoted %" ARCH_INTNAT_PRINTF_FORMAT "u guarded "

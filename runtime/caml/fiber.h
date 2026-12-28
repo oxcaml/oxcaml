@@ -494,6 +494,21 @@ extern struct caml_stack_stats caml_domain_stack_stats[];
 /* The current domain's statistics counter [field]. */
 #define Stack_stat(field) (&caml_domain_stack_stats[Caml_state->id].field)
 
+/* Add [n] to a per-domain stack statistic. The caller must hold the
+   domain lock, which excludes other writers, so no atomic
+   read-modify-write is needed. The accesses must still be atomic
+   because [stack_stats_sum] reads every domain's slot without holding
+   that domain's lock. */
+Caml_inline void caml_stack_stat_add(atomic_uintnat* counter, uintnat n)
+{
+  uintnat old = atomic_load_relaxed(counter);
+  CAMLassert(old + n >= old);
+  atomic_store_relaxed(counter, old + n);
+}
+
+#define Stack_stat_add(field, n) caml_stack_stat_add(Stack_stat(field), (n))
+#define Stack_stat_incr(field) Stack_stat_add(field, 1)
+
 /* Report the stack counters via CAML_GC_MESSAGE (STATS category). */
 void caml_stack_stats_print(void);
 
