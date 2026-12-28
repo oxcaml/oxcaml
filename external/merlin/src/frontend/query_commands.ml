@@ -198,8 +198,6 @@ let dump pipeline = function
        env/fullenv (at {col:, line:})"
 
 let with_backtracking_typer pipeline f =
-  (* Force the typer before taking the snapshot: backtracking undoes typing
-     effects but leaves the result cached in the pipeline. *)
   let typer = Mpipeline.typer_result pipeline in
   let snap = Btype.snapshot () in
   Fun.protect ~finally:(fun () -> Btype.backtrack snap) (fun () -> f typer)
@@ -215,14 +213,14 @@ let dispatch pipeline (type a) : a Query_protocol.t -> a = function
     ignore (Type_utils.type_in_env ~verbosity ~context env ppf source : bool);
     to_string ()
   | Stack_or_heap_enclosing (pos, lsp_compat, index) ->
+    with_backtracking_typer pipeline @@ fun typer ->
+    (* Optimise allocations only on programs that have type-checked. *)
     let errors =
       Mpipeline.reader_lexer_errors pipeline
       @ Mpipeline.reader_parser_errors pipeline
       @ Mpipeline.ppx_errors pipeline
       @ Mpipeline.typer_errors pipeline
     in
-    with_backtracking_typer pipeline @@ fun typer ->
-    (* Optimise allocations only on programs that have type-checked. *)
     if
       not
       @@ List.exists errors ~f:(function
