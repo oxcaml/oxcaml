@@ -199,7 +199,8 @@ It is not yet possible to annotate arbitrary sub-expressions or code blocks.
 
 A function annotated with `[@zero_alloc assume]` is never checked.
 
-A function annotated with `[@zero_alloc opt]` is not checked in a non-optimized build.
+A function annotated with `[@zero_alloc opt]` is not checked in a non-optimized build,
+and clients in non-optimized builds will not see this function's annotation.
 This is inconvenient because the signature of such a function cannot be annotated with
 `[@zero_alloc]` and its callers will often fail the check in a non-optimized build too,
 and would also need to be annotated with `[zero_alloc opt]` and therefore defer their
@@ -233,27 +234,6 @@ Such annotations have two effects:
   zero alloc.  This does not rely on inlining, so `f` is reliably
   known to be zero alloc even when compiling an application of it in a
   different library.
-
-### Legal payloads and module typing
-
-The payload of a such an annotation may contain the `strict` and `opt`
-directives (as well as a new `arity` directive, more on which below).  If `opt`
-is present, the information will only be available to clients in optimized
-builds.  Implementing modules must annotate the corresponding function with a
-`zero_alloc` attribute that is at least as strong, so, for example, this
-typechecks:
-```ocaml
-module M : sig
-  val f[@zero_alloc] : int -> int
-end = struct
-  let f[@zero_alloc strict] x = x
-end
-```
-However, if the signature had `strict` and the struct did not, this would be
-rejected by the typechecker.
-
-It is legal to satisfy a signature's `zero_alloc` requirement with a `zero_alloc
-assume` annotation in the implementation.
 
 ### Arity
 
@@ -292,6 +272,73 @@ end = struct
     if x = 42 then fun y -> (y,y) else fun y -> (y,y+1)
 end
 ```
+
+### Partial
+
+While OxCaml types represent functions as _curried_ (e.g. `'a -> 'b -> 'c`),
+OxCaml values remember how many arguments a function can be passed at once (e.g.
+`fun x y -> ...` is often more efficient than `fun x -> fun y -> ...`). For this
+reason, partial application -- that is, applying a function to fewer arguments
+than the `arity` specified above -- will often have to find a place to store
+these arguments while waiting for the full set of arguments to arrive. By
+default, these arguments are stored on the heap until a function has been fully
+applied, so partial applications of a `zero_alloc` function are not in general
+non-allocating. However, in many cases, we would like to know that partial
+applications will not allocate: for example, if a function
+`f : 'a -> 'b -> 'c -> 'd` is intended for use as a "factory" that takes `'a`s
+and `'b`s and produces reusable `'c -> 'd` closures, then downstream consumers
+of `f` ought to be able to check that `f` will not trigger garbage collection.
+
+Annotating a function `[@zero_alloc partial]` enforces that all applications of
+`f` _up to and including_ `arity` will not allocate. The backend can verify that
+_callers_ of `[@zero_alloc partial]` functions will not allocate under the same
+conditions, so this feature is not only helpful for function authors but also
+helpful for removing unnecessary `[@zero_alloc assume]`s in downstream code.
+
+The most common way to satisfy `[@zero_alloc partial]` is to change e.g.
+`'a -> 'b -> 'c` to `'a -> ('b -> 'c) @ local`. However, this does not always do
+the trick on its own, since `@ local` means that values _may_ but not _must_ be
+allocated on the stack. For example, this is correctly rejected:
+```ocaml
+module Local_but_allocates_on_heap : sig
+  val stack_allowed : int -> (int -> int) @ local [@@zero_alloc partial]
+  val heap_required : int -> int (* implicitly [@global] *)
+end = struct
+  let stack_allowed x y = x + y
+  let heap_required = stack_allowed 42
+end
+```
+Since each OCaml function corresponds to exactly one compiled function, the one
+implementation of `stack_allowed` needs to place its result on the *heap* to
+satisfy `heap_required`, whereas on its own it could have used the stack.
+
+### Legal payloads and module typing
+
+The payload of a such an annotation may contain a small set of _directives_,
+each of which provides additional information to the `zero_alloc` backend check.
+Below is an exhaustive list, all of which have already been explained above:
+
+- **`strict`** (e.g. `[@zero_alloc strict]`)
+- **`opt`** (e.g. `[@zero_alloc opt]`)
+- **`assume_unless_opt`** (e.g. `[@zero_alloc assume_unless_opt]`)
+- **`arity`** (e.g. `[@zero_alloc arity 3]`)
+- **`partial`** (e.g. `[@zero_alloc partial]`)
+
+Module inclusion respects these directives: that is, module implementations must
+annotate each function with a `zero_alloc` attribute at least as strong as that
+of corresponding declaration. For example, the following module typing is valid:
+```ocaml
+module M : sig
+  val f[@zero_alloc] : int -> int
+end = struct
+  let f[@zero_alloc strict] x = x
+end
+```
+However, if the signature had `strict` and the struct did not, this would be
+rejected by the typechecker.
+
+It is legal to satisfy a signature's `zero_alloc` requirement with a `zero_alloc
+assume` annotation in the implementation.
 
 ## Attribute `[@@noalloc]` vs `[@zero_alloc]`
 
