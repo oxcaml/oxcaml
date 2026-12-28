@@ -1,4 +1,5 @@
 File "parsing_inline_unboxed_record.ml", line 10, characters 22-24:
 10 | type variant = Foo of #{ x : string }
                            ^^
-Error: Syntax error
+Error: Syntax error: unexpected '#{', expected a type or '{'
+Constructors can't have inline unboxed records as arguments.

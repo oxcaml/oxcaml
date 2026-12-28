@@ -1,6 +1,6 @@
 source_known_broken.ml: FAIL, CANNOT REPARSE (test.ml 142:2)
 File "<str>", line 1, characters 7-16:
-Error: Syntax error
+Error: Syntax error: unexpected keyword exception, expected a parameter, ':' or '='
 let f1 exception e = ()
 let f2 effect E,  k = ()
 let f3 = function | (lazy exception e) -> () | _ -> ()

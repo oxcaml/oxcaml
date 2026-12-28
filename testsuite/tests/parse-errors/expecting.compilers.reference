@@ -1,33 +1,45 @@
 Line 6, characters 9-10:
 6 |   | 3 as 3 -> ()
              ^
-Error: Syntax error: identifier expected.
+Error: Syntax error: unexpected integer 3, expected an identifier
 Line 3, characters 9-11:
 3 |   | 3 :: -> ()
              ^^
-Error: Syntax error: pattern expected.
+Error: Syntax error: unexpected '->', expected a pattern
 Line 3, characters 8-10:
 3 |   | 3 | -> ()
             ^^
-Error: Syntax error: pattern expected.
+Error: Syntax error: unexpected '->', expected a pattern
 Line 3, characters 11-13:
 3 |   | List.( -> ()
                ^^
-Error: Syntax error: pattern expected.
+Error: Syntax error: unexpected '->', expected a pattern
+Line 3, characters 9-10:
+3 |   | List.( -> ()
+             ^
+  This ( might be unmatched
 Line 3, characters 9-10:
 3 |   | (3 : 3) -> ()
              ^
-Error: Syntax error: type expected.
+Error: Syntax error: unexpected integer 3, expected a type
 Line 3, characters 7-8:
 3 |   | (3,) -> ()
            ^
-Error: Syntax error: pattern expected.
+Error: Syntax error: unexpected ')', expected a pattern
 Line 3, characters 6-8:
 3 |   | ( -> ()
           ^^
-Error: Syntax error: operator expected.
+Error: Syntax error: unexpected '->', expected a pattern, an operator or ')'
+Line 3, characters 4-5:
+3 |   | ( -> ()
+        ^
+  This ( might be unmatched
 Line 3, characters 12-14:
 3 |   | (module -> ()
                 ^^
-Error: Syntax error: module-expr expected.
+Error: Syntax error: unexpected '->', expected a module name
+Line 3, characters 4-5:
+3 |   | (module -> ()
+        ^
+  This ( might be unmatched
 

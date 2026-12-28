@@ -1,7 +1,7 @@
 Line 7, characters 19-21:
 7 |     Foo: [> `Bla ] as 'b ) * 'b -> foo;;
                        ^^
-Error: Syntax error
+Error: Syntax error: unexpected keyword as, expected '->' or '*'
 Line 2, characters 35-49:
 2 |     Foo: 'b * 'b -> foo constraint 'b = [> `Bla ];;
                                        ^^^^^^^^^^^^^^

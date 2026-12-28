@@ -1,4 +1,5 @@
 File "flag_on.ml", line 11, characters 6-7:
 11 | let ( $ ) f x = f x
            ^
-Error: Syntax error: operator expected.
+Error: Syntax error: unexpected '$', expected a pattern, an operator or ')'
+$ is the splice operator when quotations are enabled.

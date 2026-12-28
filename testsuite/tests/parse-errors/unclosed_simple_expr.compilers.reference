@@ -161,7 +161,7 @@ Line 2, characters 5-7:
 Line 2, characters 20-22:
 2 | (module struct end :;;
                         ^^
-Error: Syntax error: ) expected
+Error: Syntax error: unexpected ';;', expected a module type
 Line 2, characters 0-1:
 2 | (module struct end :;;
     ^
@@ -169,7 +169,7 @@ Line 2, characters 0-1:
 Line 2, characters 25-27:
 2 | List.(module struct end :;;
                              ^^
-Error: Syntax error: ) expected
+Error: Syntax error: unexpected ';;', expected a module type
 Line 2, characters 5-6:
 2 | List.(module struct end :;;
          ^
@@ -182,17 +182,17 @@ Line 2, characters 0-1:
 2 | (=;;
     ^
   This ( might be unmatched
-Line 2, characters 14-16:
+Line 2, characters 16-18:
 2 | while true do ();;
-                  ^^
+                    ^^
 Error: Syntax error: done expected
 Line 2, characters 11-13:
 2 | while true do ();;
                ^^
   This do might be unmatched
-Line 2, characters 20-22:
+Line 2, characters 22-24:
 2 | for _ = e1 to e2 do ();;
-                        ^^
+                          ^^
 Error: Syntax error: done expected
 Line 2, characters 17-19:
 2 | for _ = e1 to e2 do ();;
