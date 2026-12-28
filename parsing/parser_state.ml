@@ -398,24 +398,6 @@ let rec in_attribute_id state token =
   | (Outside | After_component), _ ->
     token, if attribute_opener token then Component_expected else Outside
 
-(* Runs [step] over the tokens, from the current one (which must not be in the
-   identifier of an attribute). *)
-let scan p ~init ~at_end ~step =
-  let rec loop i acc state token startp ~previous =
-    match token with
-    | EOF | SEMISEMI -> at_end
-    | _ ->
-      let token, state = in_attribute_id state token in
-      match step acc token startp ~previous with
-      | Stop result -> result
-      | Continue acc ->
-        match nth_ahead p i with
-        | Lexer_error _ -> at_end
-        | Lexeme { token; startp = next; _ } ->
-          loop (i + 1) acc state token next ~previous:startp
-  in
-  loop 1 init Outside p.token p.startp ~previous:p.prev_endp
-
 let opens = function
   | LPAREN | LBRACE | LBRACELESS | LBRACKET | LBRACKETBAR | LBRACKETCOLON
   | LBRACKETLESS | LBRACKETGREATER | LBRACKETPERCENT | LBRACKETPERCENTPERCENT
@@ -428,6 +410,40 @@ let closes = function
   | RPAREN | RBRACE | GREATERRBRACE | RBRACKET | BARRBRACKET | COLONRBRACKET
   | RBRACKETGREATER | METAOCAML_BRACKET_CLOSE | END | DONE -> true
   | _ -> false
+
+(* Whether a [;;] can be inside the bracket, which contains a structure or a
+   signature, so that it doesn't end the phrase. *)
+let has_items = function
+  | STRUCT | SIG | LBRACKETAT | LBRACKETATAT | LBRACKETATATAT | LBRACKETPERCENT
+  | LBRACKETPERCENTPERCENT -> true
+  | _ -> false
+
+(* Runs [step] over the tokens, from the current one (which must not be in the
+   identifier of an attribute), until the end of the input or the end of the
+   phrase: a [;;] that isn't in a bracket opened during the scan that contains
+   items. [brackets] are the brackets opened during the scan. *)
+let scan p ~init ~at_end ~step =
+  let rec loop i acc state brackets token startp ~previous =
+    match token with
+    | EOF -> at_end
+    | SEMISEMI when not (List.exists has_items brackets) -> at_end
+    | _ ->
+      let token, state = in_attribute_id state token in
+      match step acc token startp ~previous with
+      | Stop result -> result
+      | Continue acc ->
+        let brackets =
+          if opens token then token :: brackets
+          else if closes token then
+            match brackets with [] -> [] | _ :: rest -> rest
+          else brackets
+        in
+        match nth_ahead p i with
+        | Lexer_error _ -> at_end
+        | Lexeme { token; startp = next; _ } ->
+          loop (i + 1) acc state brackets token next ~previous:startp
+  in
+  loop 1 init Outside [] p.token p.startp ~previous:p.prev_endp
 
 let let_has_in p =
   (* [lets] is the number of [let] that are waiting for their [in], and [depth]
@@ -528,8 +544,13 @@ let add_error p error =
   p.s.errors <- (error_position error, Syntaxerr.Error error) :: p.s.errors
 
 let report_semantic_error p error =
-  if p.recovering then add_error p error
-  else raise (Syntaxerr.Error error)
+  if not p.recovering then raise (Syntaxerr.Error error);
+  (* If an error was found at or after the start of this one, it was within the
+     construct that this one is about, and the strict parser stopped there: this
+     one is probably caused by it. *)
+  let position = error_position error in
+  if not (List.exists (fun (position', _) -> position' >= position) p.s.errors)
+  then add_error p error
 
 let report p error =
   if not p.recovering then raise (Syntaxerr.Error error);
@@ -587,23 +608,14 @@ let protect p ~default f =
       default ()
 
 let errors p =
-  (* They are found in source order, except for a few semantic ones. The sort
-     is stable: errors at the same position stay in the order they were found
-     in. *)
+  (* They are found in source order, except for some semantic errors at the
+     position of an earlier one. The sort is stable: errors at the same position
+     stay in the order they were found in. *)
   List.rev p.s.errors
   |> List.stable_sort (fun (pos, _) (pos', _) -> Int.compare pos pos')
   |> List.map snd
 
 let has_errors p = p.s.errors <> []
-
-(* Adds a note to the last error, which is about the current token *)
-let add_note p note =
-  match p.s.errors with
-  | (pos, Syntaxerr.Error (Unexpected u)) :: rest when silent p ->
-    p.s.errors <-
-      (pos, Syntaxerr.Error (Unexpected { u with notes = u.notes @ [note] }))
-      :: rest
-  | _ -> ()
 
 (* Resynchronisation *)
 
@@ -684,10 +696,11 @@ let close p bracket =
     resync p ~until:(fun token -> token == closer);
     if p.token == closer then advance p
   end
-  else if silent p then begin
-    (* What follows belongs to the enclosing constructs. *)
-    if not bracket.noted then add_note p (unmatched bracket)
-  end
+  else if silent p then
+    (* What follows belongs to the enclosing constructs. The error is reported
+       as the strict parser reports it, with a note about the innermost bracket
+       only. *)
+    ()
   else
     report p
       (Unclosed

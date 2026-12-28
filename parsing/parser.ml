@@ -808,6 +808,11 @@ let mod_longident p =
 (* [mk_longident(mod_longident or mod_ext_longident, last)] where [last] is
    lowercase or parenthesized, so that the prefix is not optional before
    a [UIDENT]. *)
+(* [prefix._] after an error: a module path, functor applications included,
+   can't stand for the name of a value, type, class... *)
+let missing_last_component p ~startp prefix =
+  Ldot (mkrhs prefix (span p startp), name_hole p)
+
 let qualified_longident p ~ext ~last ~expected =
   match p.token with
   | UIDENT _ ->
@@ -816,7 +821,7 @@ let qualified_longident p ~ext ~last ~expected =
     if p.token == DOT then dot_longident p ~startp prefix last
     else begin
       unexpected p [sym DOT];
-      prefix
+      missing_last_component p ~startp prefix
     end
   | LIDENT _ | LPAREN -> Lident (last p)
   | _ ->
@@ -862,12 +867,12 @@ let path_or_qualified_longident p ~last =
   let startp = p.startp in
   let path = mod_ext_longident_prefix p in
   if p.token == DOT then dot_longident p ~startp path last
-  else begin
-    (match path with
-     | Lapply _ -> unexpected p [sym DOT]
-     | Lident _ | Ldot _ -> ());
-    path
-  end
+  else
+    match path with
+    | Lapply _ ->
+      unexpected p [sym DOT];
+      missing_last_component p ~startp path
+    | Lident _ | Ldot _ -> path
 
 let mty_longident p =
   match p.token with
@@ -2142,8 +2147,10 @@ and atomic_type_head p =
             if p.token == DOT then
               dot_longident p ~startp path type_trailing_name
             else begin
+              (* A module path can't be a type constructor: complete it as
+                 if the [.] had been followed by a hole. *)
               unexpected p [sym DOT];
-              path
+              Ldot (mkrhs path path_loc, name_hole p)
             end
           in
           mk (Ptyp_constr (mkrhs lid (sloc p startp), []))
@@ -4818,14 +4825,16 @@ and class_type_codomain p ~startp label domain =
 and class_type_after_type p ~startp ty =
   match p.token, ty.ptyp_desc with
   | MINUSGREATER, _ -> class_type_codomain p ~startp Nolabel ty
-  | _, Ptyp_constr (lid, [])
-    when not (String.ends_with ~suffix:"#" (Longident.last lid.txt)) ->
+  | _,
+    Ptyp_constr
+      (({ txt = Lident name | Ldot (_, { txt = name; _ }); _ } as lid), [])
+    when not (String.ends_with ~suffix:"#" name) ->
     (* A [type_longident] has the same syntax as a [clty_longident], but
        [tuple_type] also accepts an unboxed type name [t#] (LIDENT followed by
        HASH_SUFFIX, see [type_unboxed_longident]), which it represents as a
        [Ptyp_constr] whose last component ends with "#", and which no
        identifier can otherwise end with. Menhir rejects [t#] as a class
-       path. *)
+       path. (An [Lapply] path only comes from error recovery.) *)
     class_signature_attributes p
       (mkcty ~loc:(sloc p startp) (Pcty_constr (lid, [])))
   | _, Ptyp_extension ext ->
@@ -5853,9 +5862,15 @@ and expr_binary_operation p ~startp left prec assoc =
     (* [operands]: the left operands and operators so far, the last first *)
     let rec run operands =
       let right_startp = p.startp in
+      (* A [function] (whose cases end with [-> .] if an operator follows) is
+         not a [fun_expr]: it can't be the left operand of the next operator,
+         which applies to the whole operation instead. (If the function is
+         the head of a tuple, [function_tuple] already took the operators
+         that apply to the tuple.) *)
+      let is_function = starts_function p in
       let right = expr_prec p ~allow_function:true ~strict:true prec in
       match expr_binary_operator p.token with
-      | Some (_, prec', _) when prec' = prec ->
+      | Some (_, prec', _) when prec' = prec && not is_function ->
         let build = operator () in
         run ((right_startp, right, build) :: operands)
       | _ ->
@@ -6275,6 +6290,11 @@ and let_bindings ~ext:with_ext p =
   expecting p (is_token AND) (fun p ->
       let attrs1 = attributes p in
       let lbs_mutable = mutable_flag p in
+      let errors_before =
+        match lbs_mutable with
+        | Mutable when p.recovering -> List.length (errors p)
+        | _ -> 0
+      in
       let lbs_rec = rec_flag p in
       let body = let_binding_body p in
       let attrs2 = post_item_attributes p in
@@ -6288,10 +6308,16 @@ and let_bindings ~ext:with_ext p =
         end
         else rev_bindings
       in
-      { lbs_bindings = and_bindings [first];
-        lbs_mutable;
-        lbs_rec;
-        lbs_extension = ext })
+      let lbs_bindings = and_bindings [first] in
+      (* [let mutable] is rejected in some places (Let_mutable_not_allowed_*
+         errors): not if the bindings already had a syntax error, which must
+         remain the first error. *)
+      let lbs_mutable =
+        match lbs_mutable with
+        | Mutable when List.length (errors p) > errors_before -> Immutable
+        | mutable_flag -> mutable_flag
+      in
+      { lbs_bindings; lbs_mutable; lbs_rec; lbs_extension = ext })
 
 (* [addlb] of parser.mly: a punned binding [let x] needs an extension. Menhir
    reports it when the binding is reduced, i.e. at the token after it. The

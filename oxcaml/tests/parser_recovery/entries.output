@@ -502,9 +502,9 @@ M.(+)
 File "entries.expr", line 80, characters 0-0:
 Error: Syntax error: unexpected end of input, expected '.'
 ---- as source, with holes as [%hole]
-M.A
+M.A._
 ---- parsetree
-M.A
+M.A._
 
 ==== entries.expr, line 81: unclosed operator [val_ident]
   81 | M.( +
