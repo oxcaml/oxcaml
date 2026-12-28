@@ -115,6 +115,26 @@ let unprefixed_compilation_unit =
 
 module Style = Misc.Style
 
+(* Symbols are quoted, since punctuation is hard to read in a sentence *)
+let pp_symbol ppf s = Format_doc.fprintf ppf "'%a'" Style.inline_code s
+
+let pp_found ppf : Syntaxerr.found -> unit = function
+  | End_of_input -> Format_doc.fprintf ppf "end of input"
+  | Found { category = ""; text } -> pp_symbol ppf text
+  | Found { category; text } ->
+      Format_doc.fprintf ppf "%s %a" category Style.inline_code text
+
+let pp_expected ppf : Syntaxerr.expected -> unit = function
+  | Construct s -> Format_doc.pp_print_string ppf s
+  | Symbol s -> pp_symbol ppf s
+
+let rec pp_alternatives ppf = function
+  | [] -> ()
+  | [x] -> pp_expected ppf x
+  | [x; y] -> Format_doc.fprintf ppf "%a or %a" pp_expected x pp_expected y
+  | x :: rest ->
+      Format_doc.fprintf ppf "%a, %a" pp_expected x pp_alternatives rest
+
 let prepare_error err =
   let open Syntaxerr in
   match err with
@@ -207,6 +227,13 @@ let prepare_error err =
          @{<hint>Hint@}: If you really want a mutable function variable, \
          use the de-sugared syntax:\n  %a"
          Style.inline_code "let mutable f = fun x -> .."
+  | Unexpected { loc; found; expected = []; notes } ->
+      Location.errorf ~loc ~sub:notes
+        "Syntax error: unexpected %a" pp_found found
+  | Unexpected { loc; found; expected; notes } ->
+      Location.errorf ~loc ~sub:notes
+        "Syntax error: unexpected %a, expected %a"
+        pp_found found pp_alternatives expected
   | Block_access_bad_paren loc ->
       Location.errorf ~loc
         "Syntax error: A parenthesis here can only follow %a, %a, or %a."
