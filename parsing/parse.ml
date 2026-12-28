@@ -118,8 +118,12 @@ end
 
 module Style = Misc.Style
 
-(* Symbols are quoted, since punctuation is hard to read in a sentence *)
-let pp_symbol ppf s = Format_doc.fprintf ppf "'%a'" Style.inline_code s
+(* Symbols are quoted, since punctuation is hard to read in a sentence. The
+   quote symbol itself is quoted with backquotes. *)
+let pp_symbol ppf s =
+  if String.contains s '\'' then
+    Format_doc.fprintf ppf "`%a`" Style.inline_code s
+  else Format_doc.fprintf ppf "'%a'" Style.inline_code s
 
 let pp_found ppf : Syntaxerr.found -> unit = function
   | End_of_input -> Format_doc.fprintf ppf "end of input"

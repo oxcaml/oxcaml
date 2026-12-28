@@ -39,10 +39,10 @@ Line 4, characters 4-9:
 4 | law_?foo: true;;
         ^^^^^
 Error: Syntax error: unexpected label ?foo:, expected '?'
-Hint: ?foo: is read as an optional label: write law_? foo :.
+Hint: '?foo:' is read as an optional label: write 'law_? foo :'.
 Line 2, characters 5-10:
 2 | law_ ?foo: true;;
          ^^^^^
 Error: Syntax error: unexpected label ?foo:, expected '?'
-Hint: ?foo: is read as an optional label: write law_? foo :.
+Hint: '?foo:' is read as an optional label: write 'law_? foo :'.
 

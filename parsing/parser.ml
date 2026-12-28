@@ -417,6 +417,32 @@ let starts_directive = function
 
 
 
+(* Declarations: value and primitive descriptions, type declarations and
+   their kinds, constructors and labels, exceptions, type extensions, [with]
+   constraints, jkind declarations and laws. *)
+
+let starts_type_parameter = function
+  | PLUS | MINUS | BANG | INFIXOP2 _ | PREFIXOP _ | QUOTE | UNDERSCORE -> true
+  | _ -> false
+
+(* Tokens that can start a [constr_ident]. *)
+let starts_constr_ident = function
+  | UIDENT _ | TRUE | FALSE | LPAREN | LBRACKET -> true
+  | _ -> false
+
+let starts_label_declaration = function
+  | LIDENT _ | MUTABLE | INHERIT -> true
+  | _ -> false
+
+(* Whether the token can follow the kind of a type declaration (or its name,
+   if it has no kind), so that it isn't worth an error message about the
+   declaration. *)
+let may_follow_type_kind = function
+  | CONSTRAINT | AND | LBRACKETATAT | SEMISEMI | EOF | HASH -> true
+  | token -> starts_structure_item token
+
+
+
 let constant_hole p = Const.mk ~loc:(hole_loc p) (Pconst_integer ("0", None))
 
 let value_constant_desc = function
@@ -1155,38 +1181,25 @@ let at_jkind_typevar p =
 
 
 
-(* Declarations: value and primitive descriptions, type declarations and
-   their kinds, constructors and labels, exceptions, type extensions, [with]
-   constraints, jkind declarations and laws. *)
-
 (* The start of the arguments of a GADT constructor: a bound type variable
    that can also start a type, or a type. *)
-type decl_gadt_head =
+type gadt_head =
   | Gadt_typevar of (string Location.loc * jkind_annotation option) * core_type
   | Gadt_type of core_type
 
 (* The result of a [type] item, which is only known once its name is
    parsed. *)
-type decls_type_item =
+type type_item_contents =
   | Type_declarations of
       ((rec_flag * string Location.loc option) * type_declaration list)
   | Type_substitutions of
       ((rec_flag * string Location.loc option) * type_declaration list)
   | Type_extension of (type_extension * string Location.loc option)
 
-let starts_type_parameter = function
-  | PLUS | MINUS | BANG | INFIXOP2 _ | PREFIXOP _ | QUOTE | UNDERSCORE -> true
-  | _ -> false
-
-(* Tokens that can start a [constr_ident]. *)
-let starts_constr_ident = function
-  | UIDENT _ | TRUE | FALSE | LPAREN | LBRACKET -> true
-  | _ -> false
-
 (* Whether the current token starts a [constr_ident], where a type could start
    too: [M.t], [F(M).t], [(t)] and [[`A]] are types, [M], [()], [(::)] and
    [[]] are constructors. *)
-let decl_at_constr_ident p =
+let at_constr_ident p =
   match p.token with
   | UIDENT _ -> (match peek p 1 with DOT | LPAREN -> false | _ -> true)
   | TRUE | FALSE -> true
@@ -1197,33 +1210,29 @@ let decl_at_constr_ident p =
 (* Whether the current token starts the representation of a type: its
    constructors, its fields, or [..]. [~ambiguous] when it could also be a
    type. *)
-let decl_at_representation ~ambiguous p =
+let at_type_representation ~ambiguous p =
   match p.token with
   | BAR | DOTDOT | LBRACE | HASHLBRACE -> true
   | token ->
-    if ambiguous then decl_at_constr_ident p else starts_constr_ident token
-
-let starts_label_declaration = function
-  | LIDENT _ | MUTABLE | INHERIT -> true
-  | _ -> false
+    if ambiguous then at_constr_ident p else starts_constr_ident token
 
 (* In a GADT constructor, [C : 'a 'b. ...] or [C : ('a : k). ...]: a type
    variable that can start the list of bound variables, but also the argument
    or result type. *)
-let decl_at_gadt_typevar p =
+let at_gadt_typevar p =
   match p.token with
   | QUOTE -> true
   | LPAREN ->
     peek p 1 == QUOTE && is_ident (peek p 2) && peek p 3 == COLON
   | _ -> false
 
-let decl_report_nonrec p = function
+let report_nonrec_flag p = function
   | None -> ()
   | Some loc ->
     report_semantic_error p (Syntaxerr.Not_expecting (loc, "nonrec flag"))
 
 (* At the [=] of a rebinding in a signature. *)
-let decl_report_rebind_in_sig p =
+let report_rebind_in_signature p =
   let notes =
     [ note "Constructors can only be rebound in structures, not in \
             signatures." ]
@@ -1231,7 +1240,7 @@ let decl_report_rebind_in_sig p =
   unexpected ~notes p []
 
 (* Where the arguments of a constructor are expected. *)
-let decl_check_constructor_arguments p =
+let check_constructor_arguments p =
   if not (starts_core_type p.token) then begin
     let notes =
       match p.token with
@@ -1241,6 +1250,13 @@ let decl_check_constructor_arguments p =
     in
     unexpected ~notes p [a_type; sym LBRACE]
   end
+
+(* Whether the token can follow a constructor declaration whose arguments or
+   result were parsed. *)
+let may_follow_constructor_declaration p =
+  match p.token with
+  | BAR | LBRACKETAT | IN -> true
+  | token -> may_follow_type_kind token || wanted p
 
 
 
@@ -1385,7 +1401,7 @@ let class_items p ~starts ~text ~extra item =
         match p.token with
         | LET ->
           [hint "Instance variables are defined with %a."
-             Misc.Style.inline_code "val"]
+             code "val"]
         | _ -> []
       in
       unexpected ~notes p [a_class_field; sym END];
@@ -1639,8 +1655,9 @@ let is_index_bracket = function
 
 (* What is between the brackets of a list or an array *)
 type bracket_contents =
-  | Bracket_elements of expression list * position
-      (** The elements, and where the closing bracket starts *)
+  | Bracket_elements of expression list * position option
+      (** The elements, and where the closing bracket starts, unless it is
+          missing *)
   | Bracket_comprehension of comprehension
 
 let starts_comprehension_clause = function
@@ -2735,7 +2752,7 @@ and paren_newtypes p =
 
 
 (* [mkrhs(constr_ident)] *)
-and decl_constr_name p =
+and constr_name p =
   if starts_constr_ident p.token then name_rhs p constr_ident
   else begin
     unexpected p [a_constructor];
@@ -2831,7 +2848,7 @@ and type_variance p =
 
 (* The type variable of a type parameter: ['name] or [_]. If it is missing,
    reports it and returns a hole. *)
-and decl_type_variable p expected =
+and type_variable p expected =
   let startp = p.startp in
   match p.token with
   | QUOTE ->
@@ -2847,23 +2864,23 @@ and decl_type_variable p expected =
 
 (* [type_variance type_variable attributes]: the variance, the variable, where
    it starts, and the attributes. *)
-and decl_type_parameter_start p =
+and type_parameter_start p =
   let index = p.index in
   let variance = type_variance p in
   let expected =
     if p.index = index then a_type_parameter else a_type_variable
   in
   let startp = p.startp in
-  let var = decl_type_variable p expected in
+  let var = type_variable p expected in
   let attrs = attributes p in
   variance, startp, var, attrs
 
 and type_parameter p =
-  let variance, _, var, attrs = decl_type_parameter_start p in
+  let variance, _, var, attrs = type_parameter_start p in
   { var with ptyp_attributes = attrs }, variance
 
 and parenthesized_type_parameter p =
-  let variance, startp, var, attrs = decl_type_parameter_start p in
+  let variance, startp, var, attrs = type_parameter_start p in
   if p.token == COLON then begin
     (* [type_param_with_jkind]: the attributes are before the kind, but the
        location of the type includes it. *)
@@ -2881,7 +2898,7 @@ and parenthesized_type_parameter p =
 (* Type declarations *)
 
 (* [constraints] *)
-and decl_constraints p =
+and constraints p =
   repeat p ~starts:(is_token CONSTRAINT) (fun p ->
     advance p;
     let startp = p.startp in
@@ -2890,22 +2907,8 @@ and decl_constraints p =
     let ty2 = core_type p in
     ty1, ty2, loc_of p startp)
 
-(* Whether the token can follow the kind of a type declaration (or its name,
-   if it has no kind), so that it isn't worth an error message about the
-   declaration. *)
-and decl_may_follow_type_kind = function
-  | CONSTRAINT | AND | LBRACKETATAT | SEMISEMI | EOF | HASH -> true
-  | token -> starts_structure_item token
-
-(* Whether the token can follow a constructor declaration whose arguments or
-   result were parsed. *)
-and decl_may_follow_constructor p =
-  match p.token with
-  | BAR | LBRACKETAT | IN -> true
-  | token -> decl_may_follow_type_kind token || wanted p
-
 (* [type_kind], or [type_subst_kind] if [subst] *)
-and decl_type_kind ~in_sig ~subst p =
+and type_kind ~in_sig ~subst p =
   if subst then begin
     expect p COLONEQUAL;
     nonempty_type_kind p
@@ -2926,7 +2929,7 @@ and decl_type_kind ~in_sig ~subst p =
       advance p;
       nonempty_type_kind p
     | token ->
-      if not (decl_may_follow_type_kind token || wanted p) then
+      if not (may_follow_type_kind token || wanted p) then
         unexpected p (if in_sig then [sym EQUAL; sym COLONEQUAL]
                       else [sym EQUAL]);
       Ptype_abstract, Public, None
@@ -2935,17 +2938,17 @@ and nonempty_type_kind p =
   match p.token with
   | PRIVATE ->
     advance p;
-    if decl_at_representation ~ambiguous:true p then
-      decl_type_representation p None Private
+    if at_type_representation ~ambiguous:true p then
+      type_representation p None Private
     else Ptype_abstract, Private, Some (core_type p)
-  | _ when decl_at_representation ~ambiguous:true p ->
-    decl_type_representation p None Public
+  | _ when at_type_representation ~ambiguous:true p ->
+    type_representation p None Public
   | token when starts_core_type token ->
     let ty = expecting p (is_token EQUAL) core_type in
     if accept p EQUAL then begin
       let priv = if accept p PRIVATE then Private else Public in
-      if decl_at_representation ~ambiguous:false p then
-        decl_type_representation p (Some ty) priv
+      if at_type_representation ~ambiguous:false p then
+        type_representation p (Some ty) priv
       else begin
         unexpected p [a_constructor; sym LBRACE; sym DOTDOT];
         Ptype_abstract, priv, Some ty
@@ -2957,7 +2960,7 @@ and nonempty_type_kind p =
     Ptype_abstract, Public, Some (typ_hole p)
 
 (* The constructors, the fields, or [..]. *)
-and decl_type_representation p manifest priv =
+and type_representation p manifest priv =
   match p.token with
   | DOTDOT ->
     advance p;
@@ -2974,7 +2977,7 @@ and decl_type_representation p manifest priv =
    the first declaration and the following [and] ones. [subst] tells whether
    it is a substitution ([:=]); if [None], it is one if its kind starts with
    [:=]. Returns the declaration and whether it is a substitution. *)
-and decl_type_declaration_body ~in_sig ~subst ~first p ~startp ~attrs1 ~params
+and type_declaration_body ~in_sig ~subst ~first p ~startp ~attrs1 ~params
     ~id =
   let jkind_annotation =
     if p.token == COLON then Some (jkind_constraint p) else None
@@ -2982,8 +2985,8 @@ and decl_type_declaration_body ~in_sig ~subst ~first p ~startp ~attrs1 ~params
   let subst =
     match subst with Some subst -> subst | None -> p.token == COLONEQUAL
   in
-  let kind, priv, manifest = decl_type_kind ~in_sig ~subst p in
-  let cstrs = decl_constraints p in
+  let kind, priv, manifest = type_kind ~in_sig ~subst p in
+  let cstrs = constraints p in
   let attrs2 = post_item_attributes p in
   let loc, docs = item_loc_docs p startp in
   let text = if first then None else Some (symbol_text startp) in
@@ -2993,19 +2996,19 @@ and decl_type_declaration_body ~in_sig ~subst ~first p ~startp ~attrs1 ~params
     subst )
 
 (* [generic_and_type_declaration] *)
-and decl_and_type_declaration ~in_sig ~subst p =
+and generic_and_type_declaration ~in_sig ~subst p =
   let startp = p.startp in
   advance p;
   let attrs1 = attributes p in
   let params = type_parameters p in
   let id = lident_loc p a_type_name in
   fst
-    (decl_type_declaration_body ~in_sig ~subst:(Some subst) ~first:false p
+    (type_declaration_body ~in_sig ~subst:(Some subst) ~first:false p
        ~startp ~attrs1 ~params ~id)
 
 (* A [type] item: type declarations, substitutions if [in_sig], or a type
    extension. *)
-and decl_type_item ~in_sig p =
+and type_item ~in_sig p =
   let startp = p.startp in
   advance p;
   let ext = ext p in
@@ -3016,7 +3019,7 @@ and decl_type_item ~in_sig p =
   let flag = nonrec_flag p in
   let params = type_parameters p in
   let type_extension tid =
-    decl_type_extension_body ~in_sig p ~startp ~ext ~attrs1 ~nonrec_loc
+    type_extension_body ~in_sig p ~startp ~ext ~attrs1 ~nonrec_loc
       ~params tid
   in
   match p.token with
@@ -3027,24 +3030,24 @@ and decl_type_item ~in_sig p =
     let id = lident_loc p a_type_name in
     let subst = if in_sig then None else Some false in
     let first, subst =
-      decl_type_declaration_body ~in_sig ~subst ~first:true p ~startp ~attrs1
+      type_declaration_body ~in_sig ~subst ~first:true p ~startp ~attrs1
         ~params ~id
     in
-    if subst then decl_report_nonrec p nonrec_loc;
+    if subst then report_nonrec_flag p nonrec_loc;
     let rest =
       repeat p ~starts:(is_token AND)
-        (decl_and_type_declaration ~in_sig ~subst)
+        (generic_and_type_declaration ~in_sig ~subst)
     in
     if subst then Type_substitutions ((flag, ext), first :: rest)
     else Type_declarations ((flag, ext), first :: rest)
 
 and str_type_item p =
-  match decl_type_item ~in_sig:false p with
+  match type_item ~in_sig:false p with
   | Type_declarations decls | Type_substitutions decls -> pstr_type decls
   | Type_extension te -> pstr_typext te
 
 and sig_type_item p =
-  match decl_type_item ~in_sig:true p with
+  match type_item ~in_sig:true p with
   | Type_declarations decls -> psig_type decls
   | Type_substitutions decls -> psig_typesubst decls
   | Type_extension te -> psig_typext te
@@ -3055,7 +3058,7 @@ and constructor_declarations p =
   match p.token with
   | BAR when not (starts_constr_ident (peek p 1)) ->
     advance p;
-    if not (decl_may_follow_type_kind p.token || wanted p) then
+    if not (may_follow_type_kind p.token || wanted p) then
       unexpected p [a_constructor];
     []
   | _ ->
@@ -3065,10 +3068,10 @@ and constructor_declarations p =
 
 (* [generic_constructor_declaration(opening)]: the opening [BAR], if any, is
    the current token. *)
-and decl_generic_constructor_declaration p =
+and generic_constructor_declaration p =
   let startp = p.startp in
   ignore (accept p BAR : bool);
-  let cid = decl_constr_name p in
+  let cid = constr_name p in
   let vars, args, res = generalized_constructor_arguments p in
   let attrs = attributes p in
   let info = symbol_info p.prev_endp in
@@ -3077,7 +3080,7 @@ and decl_generic_constructor_declaration p =
 
 and constructor_declaration p =
   let cid, vars, args, res, attrs, loc, info =
-    decl_generic_constructor_declaration p
+    generic_constructor_declaration p
   in
   Type.constructor cid ~vars ~args ?res ~attrs ~loc ~info
 
@@ -3088,7 +3091,7 @@ and generalized_constructor_arguments p =
     [], constructor_arguments p, None
   | COLON ->
     advance p;
-    decl_gadt_constructor_arguments p
+    gadt_constructor_arguments p
   | _ -> [], Pcstr_tuple [], None
 
 and constructor_arguments p =
@@ -3096,32 +3099,32 @@ and constructor_arguments p =
   | LBRACE ->
     Pcstr_record (delimited p ~opening:"{" RBRACE label_declarations)
   | _ ->
-    decl_check_constructor_arguments p;
-    let first = decl_constructor_argument p in
-    Pcstr_tuple (decl_constructor_arguments_after p first)
+    check_constructor_arguments p;
+    let first = constructor_argument p in
+    Pcstr_tuple (constructor_arguments_after p first)
 
 (* [constructor_argument] *)
-and decl_constructor_argument p =
+and constructor_argument p =
   let startp = p.startp in
-  decl_constructor_argument_after p startp (atomic_type p)
+  constructor_argument_after p startp (atomic_type p)
 
 (* The end of a [constructor_argument] whose type, which started at
    [startp], was parsed. *)
-and decl_constructor_argument_after p startp cty =
+and constructor_argument_after p startp cty =
   let modalities = optional_atat_modalities_expr p in
   Type.constructor_arg cty ~modalities ~loc:(loc_of p startp)
 
-and decl_constructor_arguments_after p first =
+and constructor_arguments_after p first =
   first
   :: repeat p ~starts:(is_token STAR) (fun p ->
        advance p;
-       decl_constructor_argument p)
+       constructor_argument p)
 
 (* A type variable in [C : 'a 'b. ...]: ['a] or [('a : k)], which can also
    start the argument or result type. Returns the bound variable and the same
    as a type. If [params], [('a : k, ...)] can also be the parameters of a type
    constructor, and then the application is returned. *)
-and decl_gadt_typevar p ~params =
+and gadt_typevar p ~params =
   let startp = p.startp in
   match p.token with
   | QUOTE ->
@@ -3151,15 +3154,15 @@ and decl_gadt_typevar p ~params =
     | `Params tys -> Gadt_type (type_application p startp tys)
 
 (* After [C :] *)
-and decl_gadt_constructor_arguments p =
-  if decl_at_gadt_typevar p then begin
+and gadt_constructor_arguments p =
+  if at_gadt_typevar p then begin
     let startp = p.startp in
     let from_type ty =
       let ty = atomic_type_suffix p startp ty in
-      let args, res = decl_gadt_arguments_and_result_after p startp ty in
+      let args, res = gadt_arguments_and_result_after p startp ty in
       [], args, res
     in
-    match decl_gadt_typevar p ~params:true with
+    match gadt_typevar p ~params:true with
     | Gadt_type ty -> from_type ty
     | Gadt_typevar (var, ty) ->
       match p.token with
@@ -3167,7 +3170,7 @@ and decl_gadt_constructor_arguments p =
         let rec vars acc =
           match p.token with
           | QUOTE | LPAREN ->
-            begin match decl_gadt_typevar p ~params:false with
+            begin match gadt_typevar p ~params:false with
             | Gadt_typevar (var, _) -> vars (var :: acc)
             | Gadt_type _ -> (* Not without [~params] *) vars acc
             end
@@ -3175,17 +3178,17 @@ and decl_gadt_constructor_arguments p =
         in
         let vars = vars [var] in
         expect p DOT;
-        let args, res = decl_gadt_arguments_and_result p in
+        let args, res = gadt_arguments_and_result p in
         vars, args, res
       | _ -> from_type ty
   end
   else begin
-    let args, res = decl_gadt_arguments_and_result p in
+    let args, res = gadt_arguments_and_result p in
     [], args, res
   end
 
 (* [constructor_arguments MINUSGREATER atomic_type] or [atomic_type] *)
-and decl_gadt_arguments_and_result p =
+and gadt_arguments_and_result p =
   match p.token with
   | LBRACE ->
     let args =
@@ -3194,21 +3197,21 @@ and decl_gadt_arguments_and_result p =
     expect p MINUSGREATER;
     args, Some (atomic_type p)
   | _ ->
-    decl_check_constructor_arguments p;
+    check_constructor_arguments p;
     let startp = p.startp in
     let ty = atomic_type p in
-    decl_gadt_arguments_and_result_after p startp ty
+    gadt_arguments_and_result_after p startp ty
 
 (* The same, once its first atomic type was parsed. *)
-and decl_gadt_arguments_and_result_after p startp ty =
-  let first = decl_constructor_argument_after p startp ty in
+and gadt_arguments_and_result_after p startp ty =
+  let first = constructor_argument_after p startp ty in
   match p.token, first.pca_modalities with
   | (STAR | MINUSGREATER), _ | _, _ :: _ ->
-    let args = decl_constructor_arguments_after p first in
+    let args = constructor_arguments_after p first in
     expect ~expected:[sym MINUSGREATER; sym STAR] p MINUSGREATER;
     Pcstr_tuple args, Some (atomic_type p)
   | _, [] ->
-    if not (decl_may_follow_constructor p) then
+    if not (may_follow_constructor_declaration p) then
       unexpected p [sym MINUSGREATER; sym STAR];
     Pcstr_tuple [], Some ty
 
@@ -3218,7 +3221,7 @@ and decl_gadt_arguments_and_result_after p startp ty =
    [;] if [semi]), and [resync_field] resumes after an error. *)
 and label_declarations p =
   let rec field acc =
-    let ld, semi = decl_label_declaration p in
+    let ld, semi = label_declaration p in
     let acc = ld :: acc in
     if (not semi) && starts_label_declaration p.token then
       unexpected p [sym SEMI; sym RBRACE];
@@ -3247,7 +3250,7 @@ and label_declarations p =
 
 (* [label_declaration] or [label_declaration_semi], and whether it is the
    latter. *)
-and decl_label_declaration p =
+and label_declaration p =
   let startp = p.startp in
   let inherit_ = if accept p INHERIT then Inherited else Not_inherited in
   let mut = mutable_flag p in
@@ -3278,15 +3281,15 @@ and decl_label_declaration p =
 
 (* Exceptions *)
 
-and decl_exception_declaration ~rebind p =
+and exception_declaration ~rebind p =
   let startp = p.startp in
   advance p;
   let ext = ext p in
   let attrs1 = attributes p in
-  let id = decl_constr_name p in
+  let id = constr_name p in
   let constructor =
     if p.token == EQUAL then begin
-      if not rebind then decl_report_rebind_in_sig p;
+      if not rebind then report_rebind_in_signature p;
       advance p;
       let lid = with_rhs p constr_longident in
       fun ~attrs ~loc ~docs -> Te.rebind id lid ~attrs ~loc ~docs
@@ -3303,13 +3306,13 @@ and decl_exception_declaration ~rebind p =
       (constructor ~attrs:(attrs1 @ attrs2) ~loc ~docs),
     ext )
 
-and str_exception_declaration p = decl_exception_declaration ~rebind:true p
+and str_exception_declaration p = exception_declaration ~rebind:true p
 
-and sig_exception_declaration p = decl_exception_declaration ~rebind:false p
+and sig_exception_declaration p = exception_declaration ~rebind:false p
 
 and let_exception_declaration p =
   let startp = p.startp in
-  let id = decl_constr_name p in
+  let id = constr_name p in
   let vars, args, res = generalized_constructor_arguments p in
   let attrs = attributes p in
   Te.decl id ~vars ~args ?res ~attrs ~loc:(loc_of p startp)
@@ -3317,7 +3320,7 @@ and let_exception_declaration p =
 (* Type extensions *)
 
 (* The rest of a type extension, after its name. *)
-and decl_type_extension_body ~in_sig p ~startp ~ext ~attrs1 ~nonrec_loc
+and type_extension_body ~in_sig p ~startp ~ext ~attrs1 ~nonrec_loc
     ~params tid =
   expect p PLUSEQ;
   let priv = private_flag p in
@@ -3333,7 +3336,7 @@ and decl_type_extension_body ~in_sig p ~startp ~ext ~attrs1 ~nonrec_loc
     end
   in
   let attrs2 = post_item_attributes p in
-  decl_report_nonrec p nonrec_loc;
+  report_nonrec_flag p nonrec_loc;
   let loc, docs = item_loc_docs p startp in
   let attrs = attrs1 @ attrs2 in
   Type_extension
@@ -3344,10 +3347,10 @@ and decl_type_extension_body ~in_sig p ~startp ~ext ~attrs1 ~nonrec_loc
 and extension_constructor ~in_sig p =
   let startp = p.startp in
   ignore (accept p BAR : bool);
-  let cid = decl_constr_name p in
+  let cid = constr_name p in
   let constructor =
     if p.token == EQUAL then begin
-      if in_sig then decl_report_rebind_in_sig p;
+      if in_sig then report_rebind_in_signature p;
       advance p;
       let lid = with_rhs p constr_longident in
       fun ~attrs ~loc ~info -> Te.rebind cid lid ~attrs ~loc ~info
@@ -3364,7 +3367,7 @@ and extension_constructor ~in_sig p =
 (* [with] constraints *)
 
 (* [=] or [:=]: whether it is the latter. *)
-and decl_with_binder p =
+and with_constraint_binder p =
   match p.token with
   | EQUAL ->
     advance p;
@@ -3408,7 +3411,7 @@ and with_constraint p =
       expect ~expected:[sym EQUAL; sym COLONEQUAL] p EQUAL;
       let priv = if accept p PRIVATE then Private else Public in
       let manifest = core_type_no_attr p in
-      let cstrs = decl_constraints p in
+      let cstrs = constraints p in
       Pwith_type
         (lid, Type.mk lident ~params ~cstrs ~manifest ~priv
                 ~loc:(loc_of p startp))
@@ -3417,20 +3420,20 @@ and with_constraint p =
     advance p;
     if accept p TYPE then begin
       let lid = with_rhs p mty_longident in
-      let subst = decl_with_binder p in
+      let subst = with_constraint_binder p in
       let rhs = module_type_in_constraint p ~subst in
       if subst then Pwith_modtypesubst (lid, rhs) else Pwith_modtype (lid, rhs)
     end
     else begin
       let lid = with_rhs p mod_longident in
-      let subst = decl_with_binder p in
+      let subst = with_constraint_binder p in
       let rhs = with_rhs p mod_ext_longident in
       if subst then Pwith_modsubst (lid, rhs) else Pwith_module (lid, rhs)
     end
   | KIND ->
     advance p;
     let lid = with_rhs p label_longident in
-    let subst = decl_with_binder p in
+    let subst = with_constraint_binder p in
     let jka = jkind_annotation_no_with_kinds p in
     let decl =
       { pjkind_name = loc_last lid;
@@ -3469,8 +3472,8 @@ and law_declaration p =
   | OPTLABEL name ->
     let notes =
       [ hint "%a is read as an optional label: write %a."
-          Misc.Style.inline_code ("?" ^ name ^ ":")
-          Misc.Style.inline_code ("law_? " ^ name ^ " :") ]
+          code ("?" ^ name ^ ":")
+          code ("law_? " ^ name ^ " :") ]
     in
     unexpected ~notes p [sym QUESTION];
     advance p
@@ -3481,10 +3484,10 @@ and law_declaration p =
   let plaw_params =
     repeat p
       ~starts:(function LIDENT _ | LPAREN -> true | _ -> false)
-      decl_law_param
+      law_param
   in
   expect ~expected:[a_parameter; sym COLON] p COLON;
-  let plaw_assumptions, plaw_conclusion = decl_law_body p in
+  let plaw_assumptions, plaw_conclusion = law_body p in
   let attrs2 = post_item_attributes p in
   let plaw_loc, docs = item_loc_docs p startp in
   let plaw_attributes = add_docs_attrs docs (attrs1 @ attrs2) in
@@ -3492,7 +3495,7 @@ and law_declaration p =
     plaw_attributes; plaw_loc }
 
 (* [law_param] *)
-and decl_law_param p =
+and law_param p =
   match p.token with
   | LPAREN ->
     delimited p ~opening:"(" RPAREN (fun p ->
@@ -3504,7 +3507,7 @@ and decl_law_param p =
   | _ -> lident_loc p an_identifier, None
 
 (* [law_body]: the assumptions and the conclusion. *)
-and decl_law_body p =
+and law_body p =
   let rec loop assumptions =
     let e = expecting p (is_token IMPLIES) expr in
     if p.token == SEMI then begin
@@ -4052,7 +4055,7 @@ and structure_until p ~closer =
             [ hint
                 "A definition has no %a. An expression can only be at the \
                  beginning of a structure or after %a."
-                Misc.Style.inline_code "in" Misc.Style.inline_code ";;" ]
+                code "in" code ";;" ]
           | _ -> []
         in
         unexpected ~notes p (a_structure_item :: expected_closer closer))
@@ -5371,7 +5374,7 @@ and pattern_parenthesized_start p =
     unexpected p [a_pattern; an_operator; sym RPAREN]
       ~notes:
         [ note "%a is the splice operator when quotations are enabled."
-            Misc.Style.inline_code "$" ];
+            code "$" ];
     false
   | token when not (starts_pattern token) ->
     unexpected p [a_pattern; an_operator; sym RPAREN];
@@ -5415,7 +5418,8 @@ and simple_delimited_pattern p =
   let array opening closer mut =
     let elements =
       delimited p ~opening closer (fun p ->
-          if p.token == closer then [] else semi_list p ~starts:starts_pattern pattern)
+          if p.token == closer then []
+          else semi_list p ~starts:starts_pattern pattern)
     in
     mk (Ppat_array (mut, elements))
   in
@@ -5431,12 +5435,22 @@ and simple_delimited_pattern p =
     in
     mk (Ppat_record_unboxed_product (fields, closed))
   | LBRACKET ->
-    let elements, nil_startp =
+    let elements, closer_startp, contents_endp =
       delimited p ~opening:"[" RBRACKET (fun p ->
           let elements = semi_list p ~starts:starts_pattern pattern in
-          elements, p.startp)
+          let closer_startp =
+            if p.token == RBRACKET then Some p.startp else None
+          in
+          elements, closer_startp, p.prev_endp)
     in
-    mk (fst (mktailpat (nil_startp, p.prev_endp) elements))
+    (* The final nil has the location of the closing bracket, or if that is
+       missing, an empty location after the elements *)
+    let nil_loc =
+      match closer_startp with
+      | Some startp -> startp, p.prev_endp
+      | None -> contents_endp, contents_endp
+    in
+    mk (fst (mktailpat nil_loc elements))
   | LBRACKETBAR -> array "[|" BARRBRACKET Mutable
   | LBRACKETCOLON -> array "[:" COLONRBRACKET Immutable
   | _ (* HASHLPAREN *) ->
@@ -5749,8 +5763,8 @@ and fun_seq_expr_rest p ~startp e1 =
             [ hint ~loc:semi_loc
                 "This %a may be superfluous: the %a that follows has no \
                  matching %a."
-                Misc.Style.inline_code ";" Misc.Style.inline_code "let"
-                Misc.Style.inline_code "in" ];
+                code ";" code "let"
+                code "in" ];
         finish rev_elements e
       | token when starts_expr token ->
         let startp = p.startp in
@@ -5777,7 +5791,7 @@ and expr_prec p ~allow_function ?(tuple = true) ?strict min =
       (* Only [stack_ function] can be there, as the head of a tuple *)
       unexpected p []
         ~notes:
-          [ hint "%a must be parenthesized here." Misc.Style.inline_code
+          [ hint "%a must be parenthesized here." code
               "stack_ function" ];
     function_tuple p ~startp ~tuple min e
   end
@@ -6295,7 +6309,7 @@ and let_bindings_check_pun p ext lb ~post_attrs =
       if ends_binding then
         [ hint "A let binding without %a is only allowed with an extension \
                 node, as in %a."
-            Misc.Style.inline_code "=" Misc.Style.inline_code "let%ext x in" ]
+            code "=" code "let%ext x in" ]
       else []
     in
     let expected =
@@ -7143,14 +7157,19 @@ and simple_expr_bracket p =
     if Option.is_some mut && peek p 1 == closer then begin
       advance p;
       advance p;
-      Bracket_elements ([], p.prev_endp)
+      Bracket_elements ([], None)
     end
-    else delimited p ~opening closer bracket_contents
+    else delimited p ~opening closer (bracket_contents ~closer)
   in
   let loc = sloc p startp in
   match contents, mut with
   | Bracket_elements (elements, closer_startp), None ->
-    mkexp ~loc (fst (mktailexp (closer_startp, p.prev_endp) elements))
+    (* The [[]] at the end is located at the closing bracket, or at the end
+       of the list if it is missing *)
+    let nil_loc =
+      Option.value closer_startp ~default:p.prev_endp, p.prev_endp
+    in
+    mkexp ~loc (fst (mktailexp nil_loc elements))
   | Bracket_elements (elements, _), Some mut ->
     mkexp ~loc (Pexp_array (mut, elements))
   | Bracket_comprehension c, None ->
@@ -7158,7 +7177,7 @@ and simple_expr_bracket p =
   | Bracket_comprehension c, Some mut ->
     mkexp ~loc (Pexp_comprehension (Pcomp_array_comprehension (mut, c)))
 
-and bracket_contents p =
+and bracket_contents ~closer p =
   let first =
     expecting p
       (fun token -> token == SEMI || starts_comprehension_clause token)
@@ -7171,7 +7190,8 @@ and bracket_contents p =
     Bracket_comprehension { pcomp_body = first; pcomp_clauses = clauses }
   else
     let rest = semi_list_after_first p ~starts:starts_expr expr in
-    Bracket_elements (first :: rest, p.startp)
+    let closer_startp = if p.token == closer then Some p.startp else None in
+    Bracket_elements (first :: rest, closer_startp)
 
 (* [separated_or_terminated_nonempty_list(SEMI, expr)] *)
 and expr_semi_list p = semi_list p ~starts:starts_expr expr_semi_list_element

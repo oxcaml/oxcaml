@@ -153,6 +153,9 @@ val silent : t -> bool
     [default ()] instead. *)
 val protect : t -> default:(unit -> 'a) -> (unit -> 'a) -> 'a
 
+(** Prints code in a note or hint, quoted like the symbols of syntax errors. *)
+val code : Format_doc.formatter -> string -> unit
+
 val note :
   ?loc:Location.t -> ('a, Format_doc.formatter, unit, Location.msg) format4
   -> 'a

@@ -542,6 +542,11 @@ let silent p = p.recovering && p.s.error_index = p.index
 
 let note ?loc fmt = Location.msg ?loc fmt
 
+let code ppf s =
+  if String.contains s '\'' then
+    Format_doc.fprintf ppf "`%a`" Misc.Style.inline_code s
+  else Format_doc.fprintf ppf "'%a'" Misc.Style.inline_code s
+
 let unmatched bracket =
   note ~loc:(make_loc bracket.opening_loc) "This %a might be unmatched"
     Misc.Style.inline_code bracket.opening

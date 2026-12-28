@@ -2,4 +2,4 @@ File "ocamlparam_on.ml", line 9, characters 6-7:
 9 | let ( $ ) f x = f x
           ^
 Error: Syntax error: unexpected '$', expected a pattern, an operator or ')'
-$ is the splice operator when quotations are enabled.
+'$' is the splice operator when quotations are enabled.
