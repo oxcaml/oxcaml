@@ -158,8 +158,10 @@ type token =
   | STACK
   | STAR
   | STRING of (string * Location.t * string option)
-  | QUOTED_STRING_EXPR of (string * Location.t * string * Location.t * string option)
-  | QUOTED_STRING_ITEM of (string * Location.t * string * Location.t * string option)
+  | QUOTED_STRING_EXPR of
+      (string * Location.t * string * Location.t * string option)
+  | QUOTED_STRING_ITEM of
+      (string * Location.t * string * Location.t * string option)
   | STRUCT
   | THEN
   | TILDE
