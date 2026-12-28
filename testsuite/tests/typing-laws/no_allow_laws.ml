@@ -19,8 +19,8 @@ law_? trivial (x : int) : x = x
 Line 1, characters 0-31:
 1 | law_? trivial (x : int) : x = x
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Laws are not allowed in the structures of this compilation unit.
-       Pass "-allow-laws" to the compiler to allow them.
+Error: The flag "-allow-laws" was not passed, so laws are not allowed to appear
+       in the structures of this compilation unit.
 |}]
 
 module M = struct
@@ -30,6 +30,6 @@ end
 Line 2, characters 2-35:
 2 |   law_? in_module (x : int) : x = x
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Laws are not allowed in the structures of this compilation unit.
-       Pass "-allow-laws" to the compiler to allow them.
+Error: The flag "-allow-laws" was not passed, so laws are not allowed to appear
+       in the structures of this compilation unit.
 |}]

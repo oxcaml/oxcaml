@@ -2315,8 +2315,9 @@ module Laws_check : sig
 end = struct
   let exportable_law_seen = ref false
 
-  (* Laws in structures are tested, so they additionally require [-allow-laws].
-     A build system passes it only where it knows how to test the laws. *)
+  (* Laws in structures are the laws that get tested, so they additionally
+     require [-allow-laws], which lets a build system choose the
+     compilation units whose laws it tests. *)
   let note_law_in_structure ~loc env =
     Language_extension.assert_enabled ~loc Laws ();
     if not !Clflags.allow_laws then
@@ -6174,8 +6175,8 @@ let report_error ~loc env = function
         Style.inline_code module_name Style.inline_code law
   | Laws_not_allowed ->
       Location.errorf ~loc
-        "@[Laws are not allowed in the structures of this compilation unit.@ \
-         Pass %a to the compiler to allow them.@]"
+        "@[The flag %a was not passed, so@ laws are not allowed to appear@ \
+         in the structures of this compilation unit.@]"
         Style.inline_code "-allow-laws"
   | Unrepresentable_include unrep ->
       Location.errorf ~loc ~sub:[unrepresentable_item_msg env unrep]
