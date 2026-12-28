@@ -1,0 +1,145 @@
+==== valid.impl, line 8: let ... in chains at column 0 [impl]
+   8 | let f x =
+   9 | let y = x in
+  10 | let z = y in
+  11 | z
+  12 | let g = 1
+---- no errors
+---- as source, with holes as [%hole]
+let f x = let y = x in let z = y in z
+let g = 1
+
+==== valid.impl, line 15: let at column 0 in a sequence [impl]
+  15 | let f () =
+  16 |   print_string "a";
+  17 | let x = 1 in
+  18 | x
+---- no errors
+---- as source, with holes as [%hole]
+let f () = print_string "a"; (let x = 1 in x)
+
+==== valid.impl, line 21: item keywords inside expressions [impl]
+  21 | let f (type a) (x : a) =
+  22 |   let module M = struct type t = a end in
+  23 |   let open M in
+  24 |   let exception E of t in
+  25 |   match (module M : S) with
+  26 |   | exception E _ -> ()
+  27 |   | _ -> ignore x
+---- no errors
+---- as source, with holes as [%hole]
+let f (type a) (x : a) =
+  let module M = struct type t = a end in
+    let open M in
+      let exception E of t  in
+        match (module M : S) with | exception E _ -> () | _ -> ignore x
+
+==== valid.impl, line 30: open!, include and module types inside a structure [impl]
+  30 | module M = struct
+  31 |   open! List
+  32 |   include struct let x = 1 end
+  33 |   module type S = sig type t val x : t end
+  34 | end
+---- no errors
+---- as source, with holes as [%hole]
+module M =
+  struct
+    open! List
+    include struct let x = 1 end
+    module type S  = sig type t val x : t end
+  end
+
+==== valid.impl, line 37: deeply indented definitions [impl]
+  37 | module A = struct
+  38 |       let x = 1
+  39 |   let y = 2
+  40 |           let z = 3
+  41 | end
+---- no errors
+---- as source, with holes as [%hole]
+module A = struct let x = 1
+                  let y = 2
+                  let z = 3 end
+
+==== valid.impl, line 44: let at column 0 after a match [impl]
+  44 | let f x =
+  45 |   match x with
+  46 |   | A -> 1
+  47 |   | B ->
+  48 | let y = 2 in
+  49 | y
+---- no errors
+---- as source, with holes as [%hole]
+let f x = match x with | A -> 1 | B -> let y = 2 in y
+
+==== valid.impl, line 52: a class with let and val [impl]
+  52 | class c =
+  53 |   let x = 1 in
+  54 |   object
+  55 |     val y = x
+  56 |     method m = y
+  57 |   end
+---- no errors
+---- as source, with holes as [%hole]
+class c = let x = 1 in object val y = x method m = y end
+
+==== valid.impl, line 60: the same constructs after an error [impl]
+  60 | let broken = (1
+  61 | let f x =
+  62 | let y = x in
+  63 | y
+  64 | let g (type a) (x : a) =
+  65 |   let module M = struct type t = a end in
+  66 |   let open M in
+  67 |   x
+---- 1 error
+File "valid.impl", line 61, characters 0-3:
+61 | let f x =
+     ^^^
+Error: Syntax error: ) expected
+File "valid.impl", line 60, characters 13-14:
+60 | let broken = (1
+                  ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+let broken = 1
+let f x = let y = x in y
+let g (type a) (x : a) =
+  let module M = struct type t = a end in let open M in x
+
+==== valid.impl, line 70: docstrings and attributes [impl]
+  70 | (** Documentation *)
+  71 | let x = 1 [@@inline]
+  72 | 
+  73 | (** More *)
+  74 | type t = A (** of A *) | B (** of B *)
+  75 | [@@deriving sexp]
+---- no errors
+---- as source, with holes as [%hole]
+let x = 1[@@ocaml.doc " Documentation "][@@inline ]
+type t =
+  | A [@ocaml.doc " of A "]
+  | B [@ocaml.doc " of B "][@@ocaml.doc " More "][@@deriving sexp]
+
+==== valid.impl, line 78: toplevel expressions with ;; [impl]
+  78 | ;; print_int 1
+  79 | ;; let x = 1 in x
+  80 | ;; let y = 2
+---- no errors
+---- as source, with holes as [%hole]
+;;print_int 1
+;;let x = 1 in x
+let y = 2
+
+==== valid.impl, line 83: keywords as extension names do not open brackets [impl]
+  83 | let f =
+  84 | let%struct _ = 1 in
+  85 | let%begin.in _ = 2 in
+  86 | 1
+  87 | let g = 2
+---- no errors
+---- as source, with holes as [%hole]
+let f = [%struct let _ = 1 in [%begin.in let _ = 2 in 1]]
+let g = 2
+
+==== 11 cases, 0 violations

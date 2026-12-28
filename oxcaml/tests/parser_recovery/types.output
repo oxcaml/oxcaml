@@ -1,0 +1,1423 @@
+==== types.impl, line 4: missing type after -> [impl]
+   4 | let f : int -> = fun x -> x
+   5 | let y = 2
+---- 1 error
+File "types.impl", line 4, characters 15-16:
+4 | let f : int -> = fun x -> x
+                   ^
+Error: Syntax error: unexpected '=', expected a type
+---- as source, with holes as [%hole]
+let f : int -> [%hole ] = fun x -> x
+let y = 2
+---- parsetree
+[
+  structure_item (types.impl[4,83+0]..[4,83+27])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (types.impl[4,83+4]..[4,83+5])
+          Ppat_var "f" (types.impl[4,83+4]..[4,83+5])
+        core_type (types.impl[4,83+8]..[4,83+14])
+          Ptyp_arrow
+          Nolabel
+          core_type (types.impl[4,83+8]..[4,83+11])
+            Ptyp_constr "int" (types.impl[4,83+8]..[4,83+11])
+            []
+          core_type (types.impl[4,83+14]..[4,83+14]) ghost
+            Ptyp_any
+        expression (types.impl[4,83+17]..[4,83+27])
+          Pexp_function
+          [
+            Pparam_val (types.impl[4,83+21]..[4,83+22])
+              Nolabel
+              None
+              pattern (types.impl[4,83+21]..[4,83+22])
+                Ppat_var "x" (types.impl[4,83+21]..[4,83+22])
+          ]
+          None
+          Pfunction_body
+            expression (types.impl[4,83+26]..[4,83+27])
+              Pexp_ident "x" (types.impl[4,83+26]..[4,83+27])
+    ]
+  structure_item (types.impl[5,111+0]..[5,111+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (types.impl[5,111+4]..[5,111+5])
+          Ppat_var "y" (types.impl[5,111+4]..[5,111+5])
+        expression (types.impl[5,111+8]..[5,111+9])
+          Pexp_constant
+          constant (types.impl[5,111+8]..[5,111+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== types.impl, line 8: missing type in a tuple type [impl]
+   8 | type t = int * * string
+   9 | type u = int
+---- 1 error
+File "types.impl", line 8, characters 15-16:
+8 | type t = int * * string
+                   ^
+Error: Syntax error: unexpected '*', expected a type
+---- as source, with holes as [%hole]
+type t = (int * string)
+type u = int
+---- parsetree
+[
+  structure_item (types.impl[8,161+0]..[8,161+23])
+    Pstr_type Rec
+    [
+      type_declaration "t" (types.impl[8,161+5]..[8,161+6]) (types.impl[8,161+0]..[8,161+23])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[8,161+9]..[8,161+23])
+              Ptyp_tuple
+              [
+                None
+                core_type (types.impl[8,161+9]..[8,161+12])
+                  Ptyp_constr "int" (types.impl[8,161+9]..[8,161+12])
+                  []
+                None
+                core_type (types.impl[8,161+17]..[8,161+23])
+                  Ptyp_constr "string" (types.impl[8,161+17]..[8,161+23])
+                  []
+              ]
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (types.impl[9,185+0]..[9,185+12])
+    Pstr_type Rec
+    [
+      type_declaration "u" (types.impl[9,185+5]..[9,185+6]) (types.impl[9,185+0]..[9,185+12])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[9,185+9]..[9,185+12])
+              Ptyp_constr "int" (types.impl[9,185+9]..[9,185+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== types.impl, line 12: missing type argument [impl]
+  12 | type t = ( , int) result
+  13 | type u = int
+---- 1 error
+File "types.impl", line 12, characters 11-12:
+12 | type t = ( , int) result
+                ^
+Error: Syntax error: unexpected ',', expected a type
+---- as source, with holes as [%hole]
+type t = ([%hole ], int) result
+type u = int
+---- parsetree
+[
+  structure_item (types.impl[12,231+0]..[12,231+24])
+    Pstr_type Rec
+    [
+      type_declaration "t" (types.impl[12,231+5]..[12,231+6]) (types.impl[12,231+0]..[12,231+24])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[12,231+9]..[12,231+24])
+              Ptyp_constr "result" (types.impl[12,231+18]..[12,231+24])
+              [
+                core_type (types.impl[12,231+10]..[12,231+10]) ghost
+                  Ptyp_any
+                core_type (types.impl[12,231+13]..[12,231+16])
+                  Ptyp_constr "int" (types.impl[12,231+13]..[12,231+16])
+                  []
+              ]
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (types.impl[13,256+0]..[13,256+12])
+    Pstr_type Rec
+    [
+      type_declaration "u" (types.impl[13,256+5]..[13,256+6]) (types.impl[13,256+0]..[13,256+12])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[13,256+9]..[13,256+12])
+              Ptyp_constr "int" (types.impl[13,256+9]..[13,256+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== types.impl, line 16: unclosed type parameter list [impl]
+  16 | type ('a, 'b t = 'a * 'b
+  17 | type u = int
+---- 1 error
+File "types.impl", line 16, characters 13-14:
+16 | type ('a, 'b t = 'a * 'b
+                  ^
+Error: Syntax error: ) expected
+File "types.impl", line 16, characters 5-6:
+16 | type ('a, 'b t = 'a * 'b
+          ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+type ('a, 'b) t = ('a * 'b)
+type u = int
+---- parsetree
+[
+  structure_item (types.impl[16,309+0]..[16,309+24])
+    Pstr_type Rec
+    [
+      type_declaration "t" (types.impl[16,309+13]..[16,309+14]) (types.impl[16,309+0]..[16,309+24])
+        ptype_params =
+          [
+            core_type (types.impl[16,309+6]..[16,309+8])
+              Ptyp_var a
+            core_type (types.impl[16,309+10]..[16,309+12])
+              Ptyp_var b
+          ]
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[16,309+17]..[16,309+24])
+              Ptyp_tuple
+              [
+                None
+                core_type (types.impl[16,309+17]..[16,309+19])
+                  Ptyp_var a
+                None
+                core_type (types.impl[16,309+22]..[16,309+24])
+                  Ptyp_var b
+              ]
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (types.impl[17,334+0]..[17,334+12])
+    Pstr_type Rec
+    [
+      type_declaration "u" (types.impl[17,334+5]..[17,334+6]) (types.impl[17,334+0]..[17,334+12])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[17,334+9]..[17,334+12])
+              Ptyp_constr "int" (types.impl[17,334+9]..[17,334+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== types.impl, line 20: missing constructor name after | [impl]
+  20 | type t = A | | B
+  21 | type u = int
+---- 1 error
+File "types.impl", line 20, characters 13-14:
+20 | type t = A | | B
+                  ^
+Error: Syntax error: unexpected '|', expected a constructor
+---- as source, with holes as [%hole]
+type t =
+  | A 
+  | _ 
+  | B 
+type u = int
+---- parsetree
+[
+  structure_item (types.impl[20,391+0]..[20,391+16])
+    Pstr_type Rec
+    [
+      type_declaration "t" (types.impl[20,391+5]..[20,391+6]) (types.impl[20,391+0]..[20,391+16])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_variant
+            [
+              (types.impl[20,391+9]..[20,391+10])
+                "A" (types.impl[20,391+9]..[20,391+10])
+                []
+                None
+              (types.impl[20,391+11]..[20,391+12])
+                "_" (types.impl[20,391+12]..[20,391+12]) ghost
+                []
+                None
+              (types.impl[20,391+13]..[20,391+16])
+                "B" (types.impl[20,391+15]..[20,391+16])
+                []
+                None
+            ]
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (types.impl[21,408+0]..[21,408+12])
+    Pstr_type Rec
+    [
+      type_declaration "u" (types.impl[21,408+5]..[21,408+6]) (types.impl[21,408+0]..[21,408+12])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[21,408+9]..[21,408+12])
+              Ptyp_constr "int" (types.impl[21,408+9]..[21,408+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== types.impl, line 24: lowercase constructor [impl]
+  24 | type t = a | B
+  25 | type u = int
+---- 1 error
+File "types.impl", line 24, characters 11-12:
+24 | type t = a | B
+                ^
+Error: Syntax error: unexpected '|', expected a definition
+---- as source, with holes as [%hole]
+type t = a
+type u = int
+---- parsetree
+[
+  structure_item (types.impl[24,454+0]..[24,454+10])
+    Pstr_type Rec
+    [
+      type_declaration "t" (types.impl[24,454+5]..[24,454+6]) (types.impl[24,454+0]..[24,454+10])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[24,454+9]..[24,454+10])
+              Ptyp_constr "a" (types.impl[24,454+9]..[24,454+10])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (types.impl[25,469+0]..[25,469+12])
+    Pstr_type Rec
+    [
+      type_declaration "u" (types.impl[25,469+5]..[25,469+6]) (types.impl[25,469+0]..[25,469+12])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[25,469+9]..[25,469+12])
+              Ptyp_constr "int" (types.impl[25,469+9]..[25,469+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== types.impl, line 28: missing field type [impl]
+  28 | type t = { a : ; b : int }
+  29 | type u = int
+---- 1 error
+File "types.impl", line 28, characters 15-16:
+28 | type t = { a : ; b : int }
+                    ^
+Error: Syntax error: unexpected ';', expected a type
+---- as source, with holes as [%hole]
+type t = {
+  a: [%hole ] ;
+  b: int }
+type u = int
+---- parsetree
+[
+  structure_item (types.impl[28,512+0]..[28,512+26])
+    Pstr_type Rec
+    [
+      type_declaration "t" (types.impl[28,512+5]..[28,512+6]) (types.impl[28,512+0]..[28,512+26])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_record
+            [
+              (types.impl[28,512+11]..[28,512+16])
+                Immutable
+                "a" (types.impl[28,512+11]..[28,512+12])                core_type (types.impl[28,512+14]..[28,512+14]) ghost
+                  Ptyp_any
+              (types.impl[28,512+17]..[28,512+24])
+                Immutable
+                "b" (types.impl[28,512+17]..[28,512+18])                core_type (types.impl[28,512+21]..[28,512+24])
+                  Ptyp_constr "int" (types.impl[28,512+21]..[28,512+24])
+                  []
+            ]
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (types.impl[29,539+0]..[29,539+12])
+    Pstr_type Rec
+    [
+      type_declaration "u" (types.impl[29,539+5]..[29,539+6]) (types.impl[29,539+0]..[29,539+12])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[29,539+9]..[29,539+12])
+              Ptyp_constr "int" (types.impl[29,539+9]..[29,539+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== types.impl, line 32: missing field name [impl]
+  32 | type t = { : int; b : int }
+  33 | type u = int
+---- 1 error
+File "types.impl", line 32, characters 11-12:
+32 | type t = { : int; b : int }
+                ^
+Error: Syntax error: unexpected ':', expected a field declaration
+---- as source, with holes as [%hole]
+type t = {
+  b: int }
+type u = int
+---- parsetree
+[
+  structure_item (types.impl[32,582+0]..[32,582+27])
+    Pstr_type Rec
+    [
+      type_declaration "t" (types.impl[32,582+5]..[32,582+6]) (types.impl[32,582+0]..[32,582+27])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_record
+            [
+              (types.impl[32,582+18]..[32,582+25])
+                Immutable
+                "b" (types.impl[32,582+18]..[32,582+19])                core_type (types.impl[32,582+22]..[32,582+25])
+                  Ptyp_constr "int" (types.impl[32,582+22]..[32,582+25])
+                  []
+            ]
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (types.impl[33,610+0]..[33,610+12])
+    Pstr_type Rec
+    [
+      type_declaration "u" (types.impl[33,610+5]..[33,610+6]) (types.impl[33,610+0]..[33,610+12])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[33,610+9]..[33,610+12])
+              Ptyp_constr "int" (types.impl[33,610+9]..[33,610+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== types.impl, line 36: GADT constructor with a broken result [impl]
+  36 | type _ t = A : int -> | B : bool t
+  37 | type u = int
+---- 1 error
+File "types.impl", line 36, characters 22-23:
+36 | type _ t = A : int -> | B : bool t
+                           ^
+Error: Syntax error: unexpected '|', expected a type
+---- as source, with holes as [%hole]
+type _ t =
+  | A: int -> [%hole ] 
+  | B: bool t 
+type u = int
+---- parsetree
+[
+  structure_item (types.impl[36,672+0]..[36,672+34])
+    Pstr_type Rec
+    [
+      type_declaration "t" (types.impl[36,672+7]..[36,672+8]) (types.impl[36,672+0]..[36,672+34])
+        ptype_params =
+          [
+            core_type (types.impl[36,672+5]..[36,672+6])
+              Ptyp_any
+          ]
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_variant
+            [
+              (types.impl[36,672+11]..[36,672+21])
+                "A" (types.impl[36,672+11]..[36,672+12])
+                [
+                  (types.impl[36,672+15]..[36,672+18])
+                    core_type (types.impl[36,672+15]..[36,672+18])
+                      Ptyp_constr "int" (types.impl[36,672+15]..[36,672+18])
+                      []
+                ]
+                Some
+                  core_type (types.impl[36,672+21]..[36,672+21]) ghost
+                    Ptyp_any
+              (types.impl[36,672+22]..[36,672+34])
+                "B" (types.impl[36,672+24]..[36,672+25])
+                []
+                Some
+                  core_type (types.impl[36,672+28]..[36,672+34])
+                    Ptyp_constr "t" (types.impl[36,672+33]..[36,672+34])
+                    [
+                      core_type (types.impl[36,672+28]..[36,672+32])
+                        Ptyp_constr "bool" (types.impl[36,672+28]..[36,672+32])
+                        []
+                    ]
+            ]
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (types.impl[37,707+0]..[37,707+12])
+    Pstr_type Rec
+    [
+      type_declaration "u" (types.impl[37,707+5]..[37,707+6]) (types.impl[37,707+0]..[37,707+12])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[37,707+9]..[37,707+12])
+              Ptyp_constr "int" (types.impl[37,707+9]..[37,707+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== types.impl, line 40: type constraint with a missing = [impl]
+  40 | type 'a t = 'a list constraint 'a int
+  41 | type u = int
+---- 1 error
+File "types.impl", line 41, characters 0-4:
+41 | type u = int
+     ^^^^
+Error: Syntax error: unexpected keyword type, expected '='
+---- as source, with holes as [%hole]
+type 'a t = 'a list constraint 'a int = [%hole ]
+type u = int
+---- parsetree
+[
+  structure_item (types.impl[40,764+0]..[40,764+37])
+    Pstr_type Rec
+    [
+      type_declaration "t" (types.impl[40,764+8]..[40,764+9]) (types.impl[40,764+0]..[40,764+37])
+        ptype_params =
+          [
+            core_type (types.impl[40,764+5]..[40,764+7])
+              Ptyp_var a
+          ]
+        ptype_cstrs =
+          [
+            <constraint> (types.impl[40,764+31]..[40,764+37])
+              core_type (types.impl[40,764+31]..[40,764+37])
+                Ptyp_constr "int" (types.impl[40,764+34]..[40,764+37])
+                [
+                  core_type (types.impl[40,764+31]..[40,764+33])
+                    Ptyp_var a
+                ]
+              core_type (types.impl[40,764+37]..[40,764+37]) ghost
+                Ptyp_any
+          ]
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[40,764+12]..[40,764+19])
+              Ptyp_constr "list" (types.impl[40,764+15]..[40,764+19])
+              [
+                core_type (types.impl[40,764+12]..[40,764+14])
+                  Ptyp_var a
+              ]
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (types.impl[41,802+0]..[41,802+12])
+    Pstr_type Rec
+    [
+      type_declaration "u" (types.impl[41,802+5]..[41,802+6]) (types.impl[41,802+0]..[41,802+12])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[41,802+9]..[41,802+12])
+              Ptyp_constr "int" (types.impl[41,802+9]..[41,802+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== types.impl, line 44: private with nothing after [impl]
+  44 | type t = private
+  45 | type u = int
+---- 1 error
+File "types.impl", line 45, characters 0-4:
+45 | type u = int
+     ^^^^
+Error: Syntax error: unexpected keyword type, expected a type
+---- as source, with holes as [%hole]
+type t = private [%hole ]
+type u = int
+---- parsetree
+[
+  structure_item (types.impl[44,853+0]..[44,853+16])
+    Pstr_type Rec
+    [
+      type_declaration "t" (types.impl[44,853+5]..[44,853+6]) (types.impl[44,853+0]..[44,853+16])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Private
+        ptype_manifest =
+          Some
+            core_type (types.impl[44,853+16]..[44,853+16]) ghost
+              Ptyp_any
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (types.impl[45,870+0]..[45,870+12])
+    Pstr_type Rec
+    [
+      type_declaration "u" (types.impl[45,870+5]..[45,870+6]) (types.impl[45,870+0]..[45,870+12])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[45,870+9]..[45,870+12])
+              Ptyp_constr "int" (types.impl[45,870+9]..[45,870+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== types.impl, line 48: type with and and a broken second type [impl]
+  48 | type t = A and u = and v = B
+  49 | type w = int
+---- 1 error
+File "types.impl", line 48, characters 19-22:
+48 | type t = A and u = and v = B
+                        ^^^
+Error: Syntax error: unexpected keyword and, expected a type, a constructor, '{' or '..'
+---- as source, with holes as [%hole]
+type t =
+  | A 
+and u = [%hole ]
+and v =
+  | B 
+type w = int
+---- parsetree
+[
+  structure_item (types.impl[48,933+0]..[48,933+28])
+    Pstr_type Rec
+    [
+      type_declaration "t" (types.impl[48,933+5]..[48,933+6]) (types.impl[48,933+0]..[48,933+10])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_variant
+            [
+              (types.impl[48,933+9]..[48,933+10])
+                "A" (types.impl[48,933+9]..[48,933+10])
+                []
+                None
+            ]
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+      type_declaration "u" (types.impl[48,933+15]..[48,933+16]) (types.impl[48,933+11]..[48,933+18])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[48,933+18]..[48,933+18]) ghost
+              Ptyp_any
+        ptype_jkind_annotation =
+          None
+      type_declaration "v" (types.impl[48,933+23]..[48,933+24]) (types.impl[48,933+19]..[48,933+28])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_variant
+            [
+              (types.impl[48,933+27]..[48,933+28])
+                "B" (types.impl[48,933+27]..[48,933+28])
+                []
+                None
+            ]
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (types.impl[49,962+0]..[49,962+12])
+    Pstr_type Rec
+    [
+      type_declaration "w" (types.impl[49,962+5]..[49,962+6]) (types.impl[49,962+0]..[49,962+12])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[49,962+9]..[49,962+12])
+              Ptyp_constr "int" (types.impl[49,962+9]..[49,962+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== types.impl, line 52: broken type extension [impl]
+  52 | type t += | A of
+  53 | type u = int
+---- 1 error
+File "types.impl", line 53, characters 0-4:
+53 | type u = int
+     ^^^^
+Error: Syntax error: unexpected keyword type, expected a type or '{'
+---- as source, with holes as [%hole]
+type t +=  
+  | A of [%hole ] 
+type u = int
+---- parsetree
+[
+  structure_item (types.impl[52,1008+0]..[52,1008+16])
+    Pstr_typext
+    type_extension
+      ptyext_path = "t" (types.impl[52,1008+5]..[52,1008+6])
+      ptyext_params =
+        []
+      ptyext_constructors =
+        [
+          extension_constructor (types.impl[52,1008+10]..[52,1008+16])
+            pext_name = "A"
+            pext_kind =
+              Pext_decl
+                []
+                [
+                  (types.impl[52,1008+16]..[52,1008+16])
+                    core_type (types.impl[52,1008+16]..[52,1008+16]) ghost
+                      Ptyp_any
+                ]
+                None
+        ]
+      ptyext_private = Public
+  structure_item (types.impl[53,1025+0]..[53,1025+12])
+    Pstr_type Rec
+    [
+      type_declaration "u" (types.impl[53,1025+5]..[53,1025+6]) (types.impl[53,1025+0]..[53,1025+12])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[53,1025+9]..[53,1025+12])
+              Ptyp_constr "int" (types.impl[53,1025+9]..[53,1025+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== types.impl, line 56: a quote without a name [impl]
+  56 | type 'a t = ' -> int
+  57 | type u = int
+---- 1 error
+File "types.impl", line 56, characters 14-16:
+56 | type 'a t = ' -> int
+                   ^^
+Error: Syntax error: unexpected '->', expected an identifier
+---- as source, with holes as [%hole]
+type 'a t = _ -> int
+type u = int
+---- parsetree
+[
+  structure_item (types.impl[56,1072+0]..[56,1072+20])
+    Pstr_type Rec
+    [
+      type_declaration "t" (types.impl[56,1072+8]..[56,1072+9]) (types.impl[56,1072+0]..[56,1072+20])
+        ptype_params =
+          [
+            core_type (types.impl[56,1072+5]..[56,1072+7])
+              Ptyp_var a
+          ]
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[56,1072+12]..[56,1072+20])
+              Ptyp_arrow
+              Nolabel
+              core_type (types.impl[56,1072+12]..[56,1072+13])
+                Ptyp_var _
+              core_type (types.impl[56,1072+17]..[56,1072+20])
+                Ptyp_constr "int" (types.impl[56,1072+17]..[56,1072+20])
+                []
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (types.impl[57,1093+0]..[57,1093+12])
+    Pstr_type Rec
+    [
+      type_declaration "u" (types.impl[57,1093+5]..[57,1093+6]) (types.impl[57,1093+0]..[57,1093+12])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[57,1093+9]..[57,1093+12])
+              Ptyp_constr "int" (types.impl[57,1093+9]..[57,1093+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== types.impl, line 60: a polymorphic type with a missing dot [impl]
+  60 | let f : 'a 'a -> 'a = fun x -> x
+  61 | let y = 2
+---- 1 error
+File "types.impl", line 60, characters 14-16:
+60 | let f : 'a 'a -> 'a = fun x -> x
+                   ^^
+Error: Syntax error: unexpected '->', expected '.'
+---- as source, with holes as [%hole]
+let f : 'a 'a . [%hole ] -> 'a = fun x -> x
+let y = 2
+---- parsetree
+[
+  structure_item (types.impl[60,1155+0]..[60,1155+32])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (types.impl[60,1155+4]..[60,1155+5])
+          Ppat_var "f" (types.impl[60,1155+4]..[60,1155+5])
+        core_type (types.impl[60,1155+8]..[60,1155+19])
+          Ptyp_poly
+          [
+            var: a
+            var: a
+          ]
+          core_type (types.impl[60,1155+14]..[60,1155+19])
+            Ptyp_arrow
+            Nolabel
+            core_type (types.impl[60,1155+13]..[60,1155+13]) ghost
+              Ptyp_any
+            core_type (types.impl[60,1155+17]..[60,1155+19])
+              Ptyp_var a
+        expression (types.impl[60,1155+22]..[60,1155+32])
+          Pexp_function
+          [
+            Pparam_val (types.impl[60,1155+26]..[60,1155+27])
+              Nolabel
+              None
+              pattern (types.impl[60,1155+26]..[60,1155+27])
+                Ppat_var "x" (types.impl[60,1155+26]..[60,1155+27])
+          ]
+          None
+          Pfunction_body
+            expression (types.impl[60,1155+31]..[60,1155+32])
+              Pexp_ident "x" (types.impl[60,1155+31]..[60,1155+32])
+    ]
+  structure_item (types.impl[61,1188+0]..[61,1188+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (types.impl[61,1188+4]..[61,1188+5])
+          Ppat_var "y" (types.impl[61,1188+4]..[61,1188+5])
+        expression (types.impl[61,1188+8]..[61,1188+9])
+          Pexp_constant
+          constant (types.impl[61,1188+8]..[61,1188+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== types.impl, line 64: a broken package type [impl]
+  64 | let f (m : (module S with type t = )) = m
+  65 | let y = 2
+---- 1 error
+File "types.impl", line 64, characters 35-36:
+64 | let f (m : (module S with type t = )) = m
+                                        ^
+Error: Syntax error: unexpected ')', expected a type
+---- as source, with holes as [%hole]
+let f (m : (module S with type t = [%hole ])) = m
+let y = 2
+---- parsetree
+[
+  structure_item (types.impl[64,1231+0]..[64,1231+41])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (types.impl[64,1231+4]..[64,1231+5])
+          Ppat_var "f" (types.impl[64,1231+4]..[64,1231+5])
+        expression (types.impl[64,1231+6]..[64,1231+41]) ghost
+          Pexp_function
+          [
+            Pparam_val (types.impl[64,1231+6]..[64,1231+37])
+              Nolabel
+              None
+              pattern (types.impl[64,1231+6]..[64,1231+37])
+                Ppat_constraint
+                pattern (types.impl[64,1231+7]..[64,1231+8])
+                  Ppat_var "m" (types.impl[64,1231+7]..[64,1231+8])
+                core_type (types.impl[64,1231+11]..[64,1231+36])
+                  Ptyp_package
+                    package_type "S" (types.impl[64,1231+19]..[64,1231+20])
+                    [
+                      with type "t" (types.impl[64,1231+31]..[64,1231+32])
+                      core_type (types.impl[64,1231+34]..[64,1231+34]) ghost
+                        Ptyp_any
+                    ]
+          ]
+          None
+          Pfunction_body
+            expression (types.impl[64,1231+40]..[64,1231+41])
+              Pexp_ident "m" (types.impl[64,1231+40]..[64,1231+41])
+    ]
+  structure_item (types.impl[65,1273+0]..[65,1273+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (types.impl[65,1273+4]..[65,1273+5])
+          Ppat_var "y" (types.impl[65,1273+4]..[65,1273+5])
+        expression (types.impl[65,1273+8]..[65,1273+9])
+          Pexp_constant
+          constant (types.impl[65,1273+8]..[65,1273+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== types.impl, line 68: a broken object type [impl]
+  68 | let f (o : < m : int; ; .. >) = o
+  69 | let y = 2
+---- 1 error
+File "types.impl", line 68, characters 22-23:
+68 | let f (o : < m : int; ; .. >) = o
+                           ^
+Error: Syntax error: unexpected ';', expected a type
+---- as source, with holes as [%hole]
+let f (o : < m: int  ;[%hole ]  ;.. > ) = o
+let y = 2
+---- parsetree
+[
+  structure_item (types.impl[68,1315+0]..[68,1315+33])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (types.impl[68,1315+4]..[68,1315+5])
+          Ppat_var "f" (types.impl[68,1315+4]..[68,1315+5])
+        expression (types.impl[68,1315+6]..[68,1315+33]) ghost
+          Pexp_function
+          [
+            Pparam_val (types.impl[68,1315+6]..[68,1315+29])
+              Nolabel
+              None
+              pattern (types.impl[68,1315+6]..[68,1315+29])
+                Ppat_constraint
+                pattern (types.impl[68,1315+7]..[68,1315+8])
+                  Ppat_var "o" (types.impl[68,1315+7]..[68,1315+8])
+                core_type (types.impl[68,1315+11]..[68,1315+28])
+                  Ptyp_object Open
+                    method m
+                      core_type (types.impl[68,1315+17]..[68,1315+20])
+                        Ptyp_constr "int" (types.impl[68,1315+17]..[68,1315+20])
+                        []
+                    Oinherit
+                      core_type (types.impl[68,1315+21]..[68,1315+21]) ghost
+                        Ptyp_any
+          ]
+          None
+          Pfunction_body
+            expression (types.impl[68,1315+32]..[68,1315+33])
+              Pexp_ident "o" (types.impl[68,1315+32]..[68,1315+33])
+    ]
+  structure_item (types.impl[69,1349+0]..[69,1349+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (types.impl[69,1349+4]..[69,1349+5])
+          Ppat_var "y" (types.impl[69,1349+4]..[69,1349+5])
+        expression (types.impl[69,1349+8]..[69,1349+9])
+          Pexp_constant
+          constant (types.impl[69,1349+8]..[69,1349+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== types.impl, line 72: a broken polymorphic variant type [impl]
+  72 | let f (x : [< `A | `B > ]) = x
+  73 | let f (x : [ `A of ]) = x
+  74 | let y = 2
+---- 2 errors
+File "types.impl", line 72, characters 24-25:
+72 | let f (x : [< `A | `B > ]) = x
+                             ^
+Error: Syntax error: unexpected ']', expected a polymorphic variant tag
+File "types.impl", line 73, characters 19-20:
+73 | let f (x : [ `A of ]) = x
+                        ^
+Error: Syntax error: unexpected ']', expected a type
+---- as source, with holes as [%hole]
+let f (x : [< `A  | `B ]) = x
+let f (x : [ `A of [%hole ] ]) = x
+let y = 2
+---- parsetree
+[
+  structure_item (types.impl[72,1404+0]..[72,1404+30])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (types.impl[72,1404+4]..[72,1404+5])
+          Ppat_var "f" (types.impl[72,1404+4]..[72,1404+5])
+        expression (types.impl[72,1404+6]..[72,1404+30]) ghost
+          Pexp_function
+          [
+            Pparam_val (types.impl[72,1404+6]..[72,1404+26])
+              Nolabel
+              None
+              pattern (types.impl[72,1404+6]..[72,1404+26])
+                Ppat_constraint
+                pattern (types.impl[72,1404+7]..[72,1404+8])
+                  Ppat_var "x" (types.impl[72,1404+7]..[72,1404+8])
+                core_type (types.impl[72,1404+11]..[72,1404+25])
+                  Ptyp_variant closed=Closed
+                  [
+                    Rtag "A" true
+                      []
+                    Rtag "B" true
+                      []
+                  ]
+                  Some
+                    []
+          ]
+          None
+          Pfunction_body
+            expression (types.impl[72,1404+29]..[72,1404+30])
+              Pexp_ident "x" (types.impl[72,1404+29]..[72,1404+30])
+    ]
+  structure_item (types.impl[73,1435+0]..[73,1435+25])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (types.impl[73,1435+4]..[73,1435+5])
+          Ppat_var "f" (types.impl[73,1435+4]..[73,1435+5])
+        expression (types.impl[73,1435+6]..[73,1435+25]) ghost
+          Pexp_function
+          [
+            Pparam_val (types.impl[73,1435+6]..[73,1435+21])
+              Nolabel
+              None
+              pattern (types.impl[73,1435+6]..[73,1435+21])
+                Ppat_constraint
+                pattern (types.impl[73,1435+7]..[73,1435+8])
+                  Ppat_var "x" (types.impl[73,1435+7]..[73,1435+8])
+                core_type (types.impl[73,1435+11]..[73,1435+20])
+                  Ptyp_variant closed=Closed
+                  [
+                    Rtag "A" false
+                      [
+                        core_type (types.impl[73,1435+18]..[73,1435+18]) ghost
+                          Ptyp_any
+                      ]
+                  ]
+                  None
+          ]
+          None
+          Pfunction_body
+            expression (types.impl[73,1435+24]..[73,1435+25])
+              Pexp_ident "x" (types.impl[73,1435+24]..[73,1435+25])
+    ]
+  structure_item (types.impl[74,1461+0]..[74,1461+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (types.impl[74,1461+4]..[74,1461+5])
+          Ppat_var "y" (types.impl[74,1461+4]..[74,1461+5])
+        expression (types.impl[74,1461+8]..[74,1461+9])
+          Pexp_constant
+          constant (types.impl[74,1461+8]..[74,1461+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== types.impl, line 77: a broken labelled arrow [impl]
+  77 | let f : x: -> int = fun ~x -> x
+  78 | let y = 2
+---- 1 error
+File "types.impl", line 77, characters 11-13:
+77 | let f : x: -> int = fun ~x -> x
+                ^^
+Error: Syntax error: unexpected '->', expected a type
+---- as source, with holes as [%hole]
+let f : x:[%hole ] -> int = fun ~x -> x
+let y = 2
+---- parsetree
+[
+  structure_item (types.impl[77,1506+0]..[77,1506+31])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (types.impl[77,1506+4]..[77,1506+5])
+          Ppat_var "f" (types.impl[77,1506+4]..[77,1506+5])
+        core_type (types.impl[77,1506+8]..[77,1506+17])
+          Ptyp_arrow
+          Labelled "x"
+          core_type (types.impl[77,1506+10]..[77,1506+10]) ghost
+            Ptyp_any
+          core_type (types.impl[77,1506+14]..[77,1506+17])
+            Ptyp_constr "int" (types.impl[77,1506+14]..[77,1506+17])
+            []
+        expression (types.impl[77,1506+20]..[77,1506+31])
+          Pexp_function
+          [
+            Pparam_val (types.impl[77,1506+24]..[77,1506+26])
+              Labelled "x"
+              None
+              pattern (types.impl[77,1506+25]..[77,1506+26])
+                Ppat_var "x" (types.impl[77,1506+25]..[77,1506+26])
+          ]
+          None
+          Pfunction_body
+            expression (types.impl[77,1506+30]..[77,1506+31])
+              Pexp_ident "x" (types.impl[77,1506+30]..[77,1506+31])
+    ]
+  structure_item (types.impl[78,1538+0]..[78,1538+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (types.impl[78,1538+4]..[78,1538+5])
+          Ppat_var "y" (types.impl[78,1538+4]..[78,1538+5])
+        expression (types.impl[78,1538+8]..[78,1538+9])
+          Pexp_constant
+          constant (types.impl[78,1538+8]..[78,1538+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== types.impl, line 81: a type annotation on an expression with a broken type [impl]
+  81 | let x = (1 : int -> )
+  82 | let y = 2
+---- 1 error
+File "types.impl", line 81, characters 20-21:
+81 | let x = (1 : int -> )
+                         ^
+Error: Syntax error: unexpected ')', expected a type
+---- as source, with holes as [%hole]
+let x = (1 : int -> [%hole ])
+let y = 2
+---- parsetree
+[
+  structure_item (types.impl[81,1613+0]..[81,1613+21])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (types.impl[81,1613+4]..[81,1613+5])
+          Ppat_var "x" (types.impl[81,1613+4]..[81,1613+5])
+        expression (types.impl[81,1613+8]..[81,1613+21])
+          Pexp_constraint
+          expression (types.impl[81,1613+9]..[81,1613+10])
+            Pexp_constant
+            constant (types.impl[81,1613+9]..[81,1613+10])
+              PConst_int (1,None)
+          core_type (types.impl[81,1613+13]..[81,1613+19])
+            Ptyp_arrow
+            Nolabel
+            core_type (types.impl[81,1613+13]..[81,1613+16])
+              Ptyp_constr "int" (types.impl[81,1613+13]..[81,1613+16])
+              []
+            core_type (types.impl[81,1613+19]..[81,1613+19]) ghost
+              Ptyp_any
+    ]
+  structure_item (types.impl[82,1635+0]..[82,1635+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (types.impl[82,1635+4]..[82,1635+5])
+          Ppat_var "y" (types.impl[82,1635+4]..[82,1635+5])
+        expression (types.impl[82,1635+8]..[82,1635+9])
+          Pexp_constant
+          constant (types.impl[82,1635+8]..[82,1635+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== types.impl, line 85: a coercion with a broken type [impl]
+  85 | let x = (o :> )
+  86 | let y = 2
+---- 1 error
+File "types.impl", line 85, characters 14-15:
+85 | let x = (o :> )
+                   ^
+Error: Syntax error: unexpected ')', expected a type
+---- as source, with holes as [%hole]
+let x = (o :> [%hole ])
+let y = 2
+---- parsetree
+[
+  structure_item (types.impl[85,1686+0]..[85,1686+15])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (types.impl[85,1686+4]..[85,1686+5])
+          Ppat_var "x" (types.impl[85,1686+4]..[85,1686+5])
+        expression (types.impl[85,1686+8]..[85,1686+15])
+          Pexp_coerce
+          expression (types.impl[85,1686+9]..[85,1686+10])
+            Pexp_ident "o" (types.impl[85,1686+9]..[85,1686+10])
+          None
+          core_type (types.impl[85,1686+13]..[85,1686+13]) ghost
+            Ptyp_any
+    ]
+  structure_item (types.impl[86,1702+0]..[86,1702+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (types.impl[86,1702+4]..[86,1702+5])
+          Ppat_var "y" (types.impl[86,1702+4]..[86,1702+5])
+        expression (types.impl[86,1702+8]..[86,1702+9])
+          Pexp_constant
+          constant (types.impl[86,1702+8]..[86,1702+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== types.impl, line 89: a missing type parameter [impl]
+  89 | type (_, ) t
+  90 | type u = int
+---- 1 error
+File "types.impl", line 89, characters 9-10:
+89 | type (_, ) t
+              ^
+Error: Syntax error: unexpected ')', expected a type parameter
+---- as source, with holes as [%hole]
+type (_, _) t
+type u = int
+---- parsetree
+[
+  structure_item (types.impl[89,1748+0]..[89,1748+12])
+    Pstr_type Rec
+    [
+      type_declaration "t" (types.impl[89,1748+11]..[89,1748+12]) (types.impl[89,1748+0]..[89,1748+12])
+        ptype_params =
+          [
+            core_type (types.impl[89,1748+6]..[89,1748+7])
+              Ptyp_any
+            core_type (types.impl[89,1748+8]..[89,1748+8]) ghost
+              Ptyp_any
+          ]
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (types.impl[90,1761+0]..[90,1761+12])
+    Pstr_type Rec
+    [
+      type_declaration "u" (types.impl[90,1761+5]..[90,1761+6]) (types.impl[90,1761+0]..[90,1761+12])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[90,1761+9]..[90,1761+12])
+              Ptyp_constr "int" (types.impl[90,1761+9]..[90,1761+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== types.impl, line 93: an empty type parameter list [impl]
+  93 | type ( = A
+  94 | type u = int
+---- 1 error
+File "types.impl", line 93, characters 7-8:
+93 | type ( = A
+            ^
+Error: Syntax error: unexpected '=', expected a type parameter
+File "types.impl", line 93, characters 5-6:
+93 | type ( = A
+          ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+type _ _ =
+  | A 
+type u = int
+---- parsetree
+[
+  structure_item (types.impl[93,1814+0]..[93,1814+10])
+    Pstr_type Rec
+    [
+      type_declaration "_" (types.impl[93,1814+6]..[93,1814+6]) ghost (types.impl[93,1814+0]..[93,1814+10])
+        ptype_params =
+          [
+            core_type (types.impl[93,1814+6]..[93,1814+6]) ghost
+              Ptyp_any
+          ]
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_variant
+            [
+              (types.impl[93,1814+9]..[93,1814+10])
+                "A" (types.impl[93,1814+9]..[93,1814+10])
+                []
+                None
+            ]
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (types.impl[94,1825+0]..[94,1825+12])
+    Pstr_type Rec
+    [
+      type_declaration "u" (types.impl[94,1825+5]..[94,1825+6]) (types.impl[94,1825+0]..[94,1825+12])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (types.impl[94,1825+9]..[94,1825+12])
+              Ptyp_constr "int" (types.impl[94,1825+9]..[94,1825+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== 23 cases, 0 violations

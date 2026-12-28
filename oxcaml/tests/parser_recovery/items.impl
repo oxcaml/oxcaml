@@ -1,0 +1,153 @@
+Stray tokens and broken definitions between definitions. The definitions
+before and after must be kept intact.
+
+(*** valid: a stray identifier between definitions is an argument ***)
+let x = 1
+garbage
+let y = 2
+
+(*** stray operator between definitions ***)
+let x = 1
++ * /
+let y = 2
+
+(*** stray keyword then between definitions ***)
+let x = 1
+then
+let y = 2
+
+(*** stray in between definitions ***)
+let x = 1
+in
+let y = 2
+
+(*** stray -> and | ***)
+type t = A
+-> | |
+type u = B
+
+(*** stray = after a type ***)
+type t = int = = string
+type u = B
+
+(*** several errors, several definitions ***)
+let a = 1 +
+let b = (2
+let c = 3 in
+let d = [4
+let e = 5
+
+(*** error in the first definition only ***)
+let a = if then 1
+let b = 2
+let c = 3
+let d = 4
+
+(*** valid: a type definition after an expression ***)
+let x = f a
+  type t = int
+let y = 2
+
+(*** external without a primitive name ***)
+external f : int -> int
+let y = 2
+
+(*** external without a type ***)
+external f = "f"
+let y = 2
+
+(*** valid: val in a structure (an OxCaml extension) ***)
+let x = 1
+val y : int
+let z = 3
+
+(*** let without a pattern ***)
+let = 1
+let y = 2
+
+(*** let with a keyword as name ***)
+let type = 1
+let y = 2
+
+(*** let with only a name ***)
+let x
+let y = 2
+
+(*** open without a module ***)
+open
+let y = 2
+
+(*** open with a lowercase name ***)
+open list
+let y = 2
+
+(*** include without a module ***)
+include
+let y = 2
+
+(*** exception without a name ***)
+exception
+let y = 2
+
+(*** exception with a lowercase name ***)
+exception e of int
+let y = 2
+
+(*** type without a name ***)
+type = int
+type u = A
+
+(*** module without a name ***)
+module = struct end
+module N = struct end
+
+(*** module with a lowercase name ***)
+module m = struct end
+module N = struct end
+
+(*** valid: an expression on the next line continues the application ***)
+let x = 1
+print_int x
+let y = 2
+
+(*** an expression item, then an error ***)
+;; print_int 1 +
+let y = 2
+
+(*** let at column 0 inside a function, no in ***)
+let f x =
+  let y = x in
+  let z = y
+let g x = x
+
+(*** let indented less than the definition, no in ***)
+module M = struct
+  let f x =
+    let y = x
+  let g = 1
+end
+
+(*** valid: let ... in at column 0 is not a definition ***)
+let f x =
+let y = x in
+y + 1
+let g = 2
+
+(*** a broken definition between valid definitions with documentation ***)
+(** Doc of x *)
+let x = 1
+
+(** Doc of y *)
+let y = (2
+
+(** Doc of z *)
+let z = 3
+
+(*** attributes after a broken item ***)
+let x = 1 + [@@inline]
+let y = 2 [@@inline]
+
+(*** floating attribute after an error ***)
+let x = (1
+[@@@warning "-8"]
+let y = 2

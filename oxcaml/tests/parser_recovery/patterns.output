@@ -1,0 +1,1080 @@
+==== patterns.impl, line 4: missing ) in a pattern [impl]
+   4 | let (x, y = (1, 2)
+   5 | let z = 3
+---- 1 error
+File "patterns.impl", line 4, characters 10-11:
+4 | let (x, y = (1, 2)
+              ^
+Error: Syntax error: ) expected
+File "patterns.impl", line 4, characters 4-5:
+4 | let (x, y = (1, 2)
+        ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+let (x, y) = (1, 2)
+let z = 3
+---- parsetree
+[
+  structure_item (patterns.impl[4,54+0]..[4,54+18])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[4,54+4]..[4,54+9])
+          Ppat_tuple
+ Closed
+          [
+            None
+            pattern (patterns.impl[4,54+5]..[4,54+6])
+              Ppat_var "x" (patterns.impl[4,54+5]..[4,54+6])
+            None
+            pattern (patterns.impl[4,54+8]..[4,54+9])
+              Ppat_var "y" (patterns.impl[4,54+8]..[4,54+9])
+          ]
+        expression (patterns.impl[4,54+12]..[4,54+18])
+          Pexp_tuple
+          [
+            None
+            expression (patterns.impl[4,54+13]..[4,54+14])
+              Pexp_constant
+              constant (patterns.impl[4,54+13]..[4,54+14])
+                PConst_int (1,None)
+            None
+            expression (patterns.impl[4,54+16]..[4,54+17])
+              Pexp_constant
+              constant (patterns.impl[4,54+16]..[4,54+17])
+                PConst_int (2,None)
+          ]
+    ]
+  structure_item (patterns.impl[5,73+0]..[5,73+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[5,73+4]..[5,73+5])
+          Ppat_var "z" (patterns.impl[5,73+4]..[5,73+5])
+        expression (patterns.impl[5,73+8]..[5,73+9])
+          Pexp_constant
+          constant (patterns.impl[5,73+8]..[5,73+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== patterns.impl, line 8: missing pattern in a tuple [impl]
+   8 | let (x, , y) = (1, 2, 3)
+   9 | let z = 3
+---- 1 error
+File "patterns.impl", line 8, characters 8-9:
+8 | let (x, , y) = (1, 2, 3)
+            ^
+Error: Syntax error: unexpected ',', expected a pattern
+---- as source, with holes as [%hole]
+let (x, [%hole ], y) = (1, 2, 3)
+let z = 3
+---- parsetree
+[
+  structure_item (patterns.impl[8,121+0]..[8,121+24])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[8,121+4]..[8,121+12])
+          Ppat_tuple
+ Closed
+          [
+            None
+            pattern (patterns.impl[8,121+5]..[8,121+6])
+              Ppat_var "x" (patterns.impl[8,121+5]..[8,121+6])
+            None
+            pattern (patterns.impl[8,121+7]..[8,121+7]) ghost
+              Ppat_any
+            None
+            pattern (patterns.impl[8,121+10]..[8,121+11])
+              Ppat_var "y" (patterns.impl[8,121+10]..[8,121+11])
+          ]
+        expression (patterns.impl[8,121+15]..[8,121+24])
+          Pexp_tuple
+          [
+            None
+            expression (patterns.impl[8,121+16]..[8,121+17])
+              Pexp_constant
+              constant (patterns.impl[8,121+16]..[8,121+17])
+                PConst_int (1,None)
+            None
+            expression (patterns.impl[8,121+19]..[8,121+20])
+              Pexp_constant
+              constant (patterns.impl[8,121+19]..[8,121+20])
+                PConst_int (2,None)
+            None
+            expression (patterns.impl[8,121+22]..[8,121+23])
+              Pexp_constant
+              constant (patterns.impl[8,121+22]..[8,121+23])
+                PConst_int (3,None)
+          ]
+    ]
+  structure_item (patterns.impl[9,146+0]..[9,146+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[9,146+4]..[9,146+5])
+          Ppat_var "z" (patterns.impl[9,146+4]..[9,146+5])
+        expression (patterns.impl[9,146+8]..[9,146+9])
+          Pexp_constant
+          constant (patterns.impl[9,146+8]..[9,146+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== patterns.impl, line 12: missing pattern after as [impl]
+  12 | let f = function A as -> 1 | B -> 2
+  13 | let z = 3
+---- 1 error
+File "patterns.impl", line 12, characters 22-24:
+12 | let f = function A as -> 1 | B -> 2
+                           ^^
+Error: Syntax error: unexpected '->', expected an identifier
+---- as source, with holes as [%hole]
+let f = function | A as _ -> 1 | B -> 2
+let z = 3
+---- parsetree
+[
+  structure_item (patterns.impl[12,192+0]..[12,192+35])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[12,192+4]..[12,192+5])
+          Ppat_var "f" (patterns.impl[12,192+4]..[12,192+5])
+        expression (patterns.impl[12,192+8]..[12,192+35])
+          Pexp_function
+          []
+          None
+          Pfunction_cases (patterns.impl[12,192+8]..[12,192+35])
+            [
+              <case>
+                pattern (patterns.impl[12,192+17]..[12,192+21])
+                  Ppat_alias "_" (patterns.impl[12,192+21]..[12,192+21]) ghost
+                  pattern (patterns.impl[12,192+17]..[12,192+18])
+                    Ppat_construct "A" (patterns.impl[12,192+17]..[12,192+18])
+                    None
+                expression (patterns.impl[12,192+25]..[12,192+26])
+                  Pexp_constant
+                  constant (patterns.impl[12,192+25]..[12,192+26])
+                    PConst_int (1,None)
+              <case>
+                pattern (patterns.impl[12,192+29]..[12,192+30])
+                  Ppat_construct "B" (patterns.impl[12,192+29]..[12,192+30])
+                  None
+                expression (patterns.impl[12,192+34]..[12,192+35])
+                  Pexp_constant
+                  constant (patterns.impl[12,192+34]..[12,192+35])
+                    PConst_int (2,None)
+            ]
+    ]
+  structure_item (patterns.impl[13,228+0]..[13,228+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[13,228+4]..[13,228+5])
+          Ppat_var "z" (patterns.impl[13,228+4]..[13,228+5])
+        expression (patterns.impl[13,228+8]..[13,228+9])
+          Pexp_constant
+          constant (patterns.impl[13,228+8]..[13,228+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== patterns.impl, line 16: missing pattern after | in an or-pattern [impl]
+  16 | let f = function A | -> 1 | B -> 2
+  17 | let z = 3
+---- 1 error
+File "patterns.impl", line 16, characters 21-23:
+16 | let f = function A | -> 1 | B -> 2
+                          ^^
+Error: Syntax error: unexpected '->', expected a pattern
+---- as source, with holes as [%hole]
+let f = function | A | [%hole ] -> 1 | B -> 2
+let z = 3
+---- parsetree
+[
+  structure_item (patterns.impl[16,290+0]..[16,290+34])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[16,290+4]..[16,290+5])
+          Ppat_var "f" (patterns.impl[16,290+4]..[16,290+5])
+        expression (patterns.impl[16,290+8]..[16,290+34])
+          Pexp_function
+          []
+          None
+          Pfunction_cases (patterns.impl[16,290+8]..[16,290+34])
+            [
+              <case>
+                pattern (patterns.impl[16,290+17]..[16,290+20])
+                  Ppat_or
+                  pattern (patterns.impl[16,290+17]..[16,290+18])
+                    Ppat_construct "A" (patterns.impl[16,290+17]..[16,290+18])
+                    None
+                  pattern (patterns.impl[16,290+20]..[16,290+20]) ghost
+                    Ppat_any
+                expression (patterns.impl[16,290+24]..[16,290+25])
+                  Pexp_constant
+                  constant (patterns.impl[16,290+24]..[16,290+25])
+                    PConst_int (1,None)
+              <case>
+                pattern (patterns.impl[16,290+28]..[16,290+29])
+                  Ppat_construct "B" (patterns.impl[16,290+28]..[16,290+29])
+                  None
+                expression (patterns.impl[16,290+33]..[16,290+34])
+                  Pexp_constant
+                  constant (patterns.impl[16,290+33]..[16,290+34])
+                    PConst_int (2,None)
+            ]
+    ]
+  structure_item (patterns.impl[17,325+0]..[17,325+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[17,325+4]..[17,325+5])
+          Ppat_var "z" (patterns.impl[17,325+4]..[17,325+5])
+        expression (patterns.impl[17,325+8]..[17,325+9])
+          Pexp_constant
+          constant (patterns.impl[17,325+8]..[17,325+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== patterns.impl, line 20: missing pattern after :: [impl]
+  20 | let f = function x :: -> 1 | [] -> 2
+  21 | let z = 3
+---- 1 error
+File "patterns.impl", line 20, characters 22-24:
+20 | let f = function x :: -> 1 | [] -> 2
+                           ^^
+Error: Syntax error: unexpected '->', expected a pattern
+---- as source, with holes as [%hole]
+let f = function | x::[%hole ] -> 1 | [] -> 2
+let z = 3
+---- parsetree
+[
+  structure_item (patterns.impl[20,371+0]..[20,371+36])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[20,371+4]..[20,371+5])
+          Ppat_var "f" (patterns.impl[20,371+4]..[20,371+5])
+        expression (patterns.impl[20,371+8]..[20,371+36])
+          Pexp_function
+          []
+          None
+          Pfunction_cases (patterns.impl[20,371+8]..[20,371+36])
+            [
+              <case>
+                pattern (patterns.impl[20,371+17]..[20,371+21])
+                  Ppat_construct "::" (patterns.impl[20,371+19]..[20,371+21])
+                  Some
+                    []
+                    pattern (patterns.impl[20,371+17]..[20,371+21]) ghost
+                      Ppat_tuple
+ Closed
+                      [
+                        None
+                        pattern (patterns.impl[20,371+17]..[20,371+18])
+                          Ppat_var "x" (patterns.impl[20,371+17]..[20,371+18])
+                        None
+                        pattern (patterns.impl[20,371+21]..[20,371+21]) ghost
+                          Ppat_any
+                      ]
+                expression (patterns.impl[20,371+25]..[20,371+26])
+                  Pexp_constant
+                  constant (patterns.impl[20,371+25]..[20,371+26])
+                    PConst_int (1,None)
+              <case>
+                pattern (patterns.impl[20,371+29]..[20,371+31])
+                  Ppat_construct "[]" (patterns.impl[20,371+29]..[20,371+31])
+                  None
+                expression (patterns.impl[20,371+35]..[20,371+36])
+                  Pexp_constant
+                  constant (patterns.impl[20,371+35]..[20,371+36])
+                    PConst_int (2,None)
+            ]
+    ]
+  structure_item (patterns.impl[21,408+0]..[21,408+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[21,408+4]..[21,408+5])
+          Ppat_var "z" (patterns.impl[21,408+4]..[21,408+5])
+        expression (patterns.impl[21,408+8]..[21,408+9])
+          Pexp_constant
+          constant (patterns.impl[21,408+8]..[21,408+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== patterns.impl, line 24: a record pattern with a missing = [impl]
+  24 | let f { a ; b = } = a
+  25 | let z = 3
+---- 1 error
+File "patterns.impl", line 24, characters 16-17:
+24 | let f { a ; b = } = a
+                     ^
+Error: Syntax error: unexpected '}', expected a pattern
+---- as source, with holes as [%hole]
+let f { a; b = [%hole ] } = a
+let z = 3
+---- parsetree
+[
+  structure_item (patterns.impl[24,463+0]..[24,463+21])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[24,463+4]..[24,463+5])
+          Ppat_var "f" (patterns.impl[24,463+4]..[24,463+5])
+        expression (patterns.impl[24,463+6]..[24,463+21]) ghost
+          Pexp_function
+          [
+            Pparam_val (patterns.impl[24,463+6]..[24,463+17])
+              Nolabel
+              None
+              pattern (patterns.impl[24,463+6]..[24,463+17])
+                Ppat_record Closed
+                [
+                  "a" (patterns.impl[24,463+8]..[24,463+9]) ghost
+                    pattern (patterns.impl[24,463+8]..[24,463+9])
+                      Ppat_var "a" (patterns.impl[24,463+8]..[24,463+9])
+                  "b" (patterns.impl[24,463+12]..[24,463+13])
+                    pattern (patterns.impl[24,463+15]..[24,463+15]) ghost
+                      Ppat_any
+                ]
+          ]
+          None
+          Pfunction_body
+            expression (patterns.impl[24,463+20]..[24,463+21])
+              Pexp_ident "a" (patterns.impl[24,463+20]..[24,463+21])
+    ]
+  structure_item (patterns.impl[25,485+0]..[25,485+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[25,485+4]..[25,485+5])
+          Ppat_var "z" (patterns.impl[25,485+4]..[25,485+5])
+        expression (patterns.impl[25,485+8]..[25,485+9])
+          Pexp_constant
+          constant (patterns.impl[25,485+8]..[25,485+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== patterns.impl, line 28: a record pattern with a missing } [impl]
+  28 | let f { a; b = 1 = a
+  29 | let z = 3
+---- 1 error
+File "patterns.impl", line 28, characters 17-18:
+28 | let f { a; b = 1 = a
+                      ^
+Error: Syntax error: } expected
+File "patterns.impl", line 28, characters 6-7:
+28 | let f { a; b = 1 = a
+           ^
+  This { might be unmatched
+---- as source, with holes as [%hole]
+let f { a; b = 1 } = a
+let z = 3
+---- parsetree
+[
+  structure_item (patterns.impl[28,540+0]..[28,540+20])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[28,540+4]..[28,540+5])
+          Ppat_var "f" (patterns.impl[28,540+4]..[28,540+5])
+        expression (patterns.impl[28,540+6]..[28,540+20]) ghost
+          Pexp_function
+          [
+            Pparam_val (patterns.impl[28,540+6]..[28,540+16])
+              Nolabel
+              None
+              pattern (patterns.impl[28,540+6]..[28,540+16])
+                Ppat_record Closed
+                [
+                  "a" (patterns.impl[28,540+8]..[28,540+9]) ghost
+                    pattern (patterns.impl[28,540+8]..[28,540+9])
+                      Ppat_var "a" (patterns.impl[28,540+8]..[28,540+9])
+                  "b" (patterns.impl[28,540+11]..[28,540+12])
+                    pattern (patterns.impl[28,540+15]..[28,540+16])
+                      Ppat_constant
+                      constant (patterns.impl[28,540+15]..[28,540+16])
+                        PConst_int (1,None)
+                ]
+          ]
+          None
+          Pfunction_body
+            expression (patterns.impl[28,540+19]..[28,540+20])
+              Pexp_ident "a" (patterns.impl[28,540+19]..[28,540+20])
+    ]
+  structure_item (patterns.impl[29,561+0]..[29,561+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[29,561+4]..[29,561+5])
+          Ppat_var "z" (patterns.impl[29,561+4]..[29,561+5])
+        expression (patterns.impl[29,561+8]..[29,561+9])
+          Pexp_constant
+          constant (patterns.impl[29,561+8]..[29,561+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== patterns.impl, line 32: an expression in a pattern [impl]
+  32 | let f = function x + 1 -> 1 | _ -> 2
+  33 | let z = 3
+---- 1 error
+File "patterns.impl", line 32, characters 19-20:
+32 | let f = function x + 1 -> 1 | _ -> 2
+                        ^
+Error: Syntax error: unexpected '+', expected '->' or 'when'
+---- as source, with holes as [%hole]
+let f = function | x -> 1 | _ -> 2
+let z = 3
+---- parsetree
+[
+  structure_item (patterns.impl[32,609+0]..[32,609+36])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[32,609+4]..[32,609+5])
+          Ppat_var "f" (patterns.impl[32,609+4]..[32,609+5])
+        expression (patterns.impl[32,609+8]..[32,609+36])
+          Pexp_function
+          []
+          None
+          Pfunction_cases (patterns.impl[32,609+8]..[32,609+36])
+            [
+              <case>
+                pattern (patterns.impl[32,609+17]..[32,609+18])
+                  Ppat_var "x" (patterns.impl[32,609+17]..[32,609+18])
+                expression (patterns.impl[32,609+26]..[32,609+27])
+                  Pexp_constant
+                  constant (patterns.impl[32,609+26]..[32,609+27])
+                    PConst_int (1,None)
+              <case>
+                pattern (patterns.impl[32,609+30]..[32,609+31])
+                  Ppat_any
+                expression (patterns.impl[32,609+35]..[32,609+36])
+                  Pexp_constant
+                  constant (patterns.impl[32,609+35]..[32,609+36])
+                    PConst_int (2,None)
+            ]
+    ]
+  structure_item (patterns.impl[33,646+0]..[33,646+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[33,646+4]..[33,646+5])
+          Ppat_var "z" (patterns.impl[33,646+4]..[33,646+5])
+        expression (patterns.impl[33,646+8]..[33,646+9])
+          Pexp_constant
+          constant (patterns.impl[33,646+8]..[33,646+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== patterns.impl, line 36: a lazy pattern without a pattern [impl]
+  36 | let f = function lazy -> 1 | _ -> 2
+  37 | let z = 3
+---- 1 error
+File "patterns.impl", line 36, characters 22-24:
+36 | let f = function lazy -> 1 | _ -> 2
+                           ^^
+Error: Syntax error: unexpected '->', expected a pattern
+---- as source, with holes as [%hole]
+let f = function | (lazy [%hole ]) -> 1 | _ -> 2
+let z = 3
+---- parsetree
+[
+  structure_item (patterns.impl[36,700+0]..[36,700+35])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[36,700+4]..[36,700+5])
+          Ppat_var "f" (patterns.impl[36,700+4]..[36,700+5])
+        expression (patterns.impl[36,700+8]..[36,700+35])
+          Pexp_function
+          []
+          None
+          Pfunction_cases (patterns.impl[36,700+8]..[36,700+35])
+            [
+              <case>
+                pattern (patterns.impl[36,700+17]..[36,700+21])
+                  Ppat_lazy
+                  pattern (patterns.impl[36,700+21]..[36,700+21]) ghost
+                    Ppat_any
+                expression (patterns.impl[36,700+25]..[36,700+26])
+                  Pexp_constant
+                  constant (patterns.impl[36,700+25]..[36,700+26])
+                    PConst_int (1,None)
+              <case>
+                pattern (patterns.impl[36,700+29]..[36,700+30])
+                  Ppat_any
+                expression (patterns.impl[36,700+34]..[36,700+35])
+                  Pexp_constant
+                  constant (patterns.impl[36,700+34]..[36,700+35])
+                    PConst_int (2,None)
+            ]
+    ]
+  structure_item (patterns.impl[37,736+0]..[37,736+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[37,736+4]..[37,736+5])
+          Ppat_var "z" (patterns.impl[37,736+4]..[37,736+5])
+        expression (patterns.impl[37,736+8]..[37,736+9])
+          Pexp_constant
+          constant (patterns.impl[37,736+8]..[37,736+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== patterns.impl, line 40: an exception pattern without a pattern [impl]
+  40 | let f x = match x with exception -> 1 | _ -> 2
+  41 | let z = 3
+---- 1 error
+File "patterns.impl", line 40, characters 33-35:
+40 | let f x = match x with exception -> 1 | _ -> 2
+                                      ^^
+Error: Syntax error: unexpected '->', expected a pattern
+---- as source, with holes as [%hole]
+let f x = match x with | exception [%hole ] -> 1 | _ -> 2
+let z = 3
+---- parsetree
+[
+  structure_item (patterns.impl[40,796+0]..[40,796+46])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[40,796+4]..[40,796+5])
+          Ppat_var "f" (patterns.impl[40,796+4]..[40,796+5])
+        expression (patterns.impl[40,796+6]..[40,796+46]) ghost
+          Pexp_function
+          [
+            Pparam_val (patterns.impl[40,796+6]..[40,796+7])
+              Nolabel
+              None
+              pattern (patterns.impl[40,796+6]..[40,796+7])
+                Ppat_var "x" (patterns.impl[40,796+6]..[40,796+7])
+          ]
+          None
+          Pfunction_body
+            expression (patterns.impl[40,796+10]..[40,796+46])
+              Pexp_match
+              expression (patterns.impl[40,796+16]..[40,796+17])
+                Pexp_ident "x" (patterns.impl[40,796+16]..[40,796+17])
+              [
+                <case>
+                  pattern (patterns.impl[40,796+23]..[40,796+32])
+                    Ppat_exception
+                    pattern (patterns.impl[40,796+32]..[40,796+32]) ghost
+                      Ppat_any
+                  expression (patterns.impl[40,796+36]..[40,796+37])
+                    Pexp_constant
+                    constant (patterns.impl[40,796+36]..[40,796+37])
+                      PConst_int (1,None)
+                <case>
+                  pattern (patterns.impl[40,796+40]..[40,796+41])
+                    Ppat_any
+                  expression (patterns.impl[40,796+45]..[40,796+46])
+                    Pexp_constant
+                    constant (patterns.impl[40,796+45]..[40,796+46])
+                      PConst_int (2,None)
+              ]
+    ]
+  structure_item (patterns.impl[41,843+0]..[41,843+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[41,843+4]..[41,843+5])
+          Ppat_var "z" (patterns.impl[41,843+4]..[41,843+5])
+        expression (patterns.impl[41,843+8]..[41,843+9])
+          Pexp_constant
+          constant (patterns.impl[41,843+8]..[41,843+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== patterns.impl, line 44: a constraint pattern with a broken type [impl]
+  44 | let f (x : ) = x
+  45 | let z = 3
+---- 1 error
+File "patterns.impl", line 44, characters 11-12:
+44 | let f (x : ) = x
+                ^
+Error: Syntax error: unexpected ')', expected a type
+---- as source, with holes as [%hole]
+let f (x : [%hole ]) = x
+let z = 3
+---- parsetree
+[
+  structure_item (patterns.impl[44,904+0]..[44,904+16])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[44,904+4]..[44,904+5])
+          Ppat_var "f" (patterns.impl[44,904+4]..[44,904+5])
+        expression (patterns.impl[44,904+6]..[44,904+16]) ghost
+          Pexp_function
+          [
+            Pparam_val (patterns.impl[44,904+6]..[44,904+12])
+              Nolabel
+              None
+              pattern (patterns.impl[44,904+6]..[44,904+12])
+                Ppat_constraint
+                pattern (patterns.impl[44,904+7]..[44,904+8])
+                  Ppat_var "x" (patterns.impl[44,904+7]..[44,904+8])
+                core_type (patterns.impl[44,904+10]..[44,904+10]) ghost
+                  Ptyp_any
+          ]
+          None
+          Pfunction_body
+            expression (patterns.impl[44,904+15]..[44,904+16])
+              Pexp_ident "x" (patterns.impl[44,904+15]..[44,904+16])
+    ]
+  structure_item (patterns.impl[45,921+0]..[45,921+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[45,921+4]..[45,921+5])
+          Ppat_var "z" (patterns.impl[45,921+4]..[45,921+5])
+        expression (patterns.impl[45,921+8]..[45,921+9])
+          Pexp_constant
+          constant (patterns.impl[45,921+8]..[45,921+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== patterns.impl, line 48: a labelled parameter with a broken default [impl]
+  48 | let f ?(x = ) () = x
+  49 | let z = 3
+---- 1 error
+File "patterns.impl", line 48, characters 12-13:
+48 | let f ?(x = ) () = x
+                 ^
+Error: Syntax error: unexpected ')', expected an expression
+---- as source, with holes as [%hole]
+let f ?(x= [%hole ]) () = x
+let z = 3
+---- parsetree
+[
+  structure_item (patterns.impl[48,985+0]..[48,985+20])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[48,985+4]..[48,985+5])
+          Ppat_var "f" (patterns.impl[48,985+4]..[48,985+5])
+        expression (patterns.impl[48,985+6]..[48,985+20]) ghost
+          Pexp_function
+          [
+            Pparam_val (patterns.impl[48,985+6]..[48,985+13])
+              Optional "x"
+              Some
+                expression (patterns.impl[48,985+11]..[48,985+11]) ghost
+                  Pexp_hole              pattern (patterns.impl[48,985+8]..[48,985+9])
+                Ppat_var "x" (patterns.impl[48,985+8]..[48,985+9])
+            Pparam_val (patterns.impl[48,985+14]..[48,985+16])
+              Nolabel
+              None
+              pattern (patterns.impl[48,985+14]..[48,985+16])
+                Ppat_construct "()" (patterns.impl[48,985+14]..[48,985+16])
+                None
+          ]
+          None
+          Pfunction_body
+            expression (patterns.impl[48,985+19]..[48,985+20])
+              Pexp_ident "x" (patterns.impl[48,985+19]..[48,985+20])
+    ]
+  structure_item (patterns.impl[49,1006+0]..[49,1006+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[49,1006+4]..[49,1006+5])
+          Ppat_var "z" (patterns.impl[49,1006+4]..[49,1006+5])
+        expression (patterns.impl[49,1006+8]..[49,1006+9])
+          Pexp_constant
+          constant (patterns.impl[49,1006+8]..[49,1006+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== patterns.impl, line 52: a labelled parameter with a broken pattern [impl]
+  52 | let f ~x:( , ) = x
+  53 | let z = 3
+---- 1 error
+File "patterns.impl", line 52, characters 11-12:
+52 | let f ~x:( , ) = x
+                ^
+Error: Syntax error: unexpected ',', expected a pattern, an operator or ')'
+---- as source, with holes as [%hole]
+let f ~x:_ = x
+let z = 3
+---- parsetree
+[
+  structure_item (patterns.impl[52,1070+0]..[52,1070+18])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[52,1070+4]..[52,1070+5])
+          Ppat_var "f" (patterns.impl[52,1070+4]..[52,1070+5])
+        expression (patterns.impl[52,1070+6]..[52,1070+18]) ghost
+          Pexp_function
+          [
+            Pparam_val (patterns.impl[52,1070+6]..[52,1070+14])
+              Labelled "x"
+              None
+              pattern (patterns.impl[52,1070+9]..[52,1070+14]) ghost
+                Ppat_any
+          ]
+          None
+          Pfunction_body
+            expression (patterns.impl[52,1070+17]..[52,1070+18])
+              Pexp_ident "x" (patterns.impl[52,1070+17]..[52,1070+18])
+    ]
+  structure_item (patterns.impl[53,1089+0]..[53,1089+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[53,1089+4]..[53,1089+5])
+          Ppat_var "z" (patterns.impl[53,1089+4]..[53,1089+5])
+        expression (patterns.impl[53,1089+8]..[53,1089+9])
+          Pexp_constant
+          constant (patterns.impl[53,1089+8]..[53,1089+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== patterns.impl, line 56: an array pattern with a missing |] [impl]
+  56 | let f [| x; y = x
+  57 | let z = 3
+---- 1 error
+File "patterns.impl", line 56, characters 14-15:
+56 | let f [| x; y = x
+                   ^
+Error: Syntax error: |] expected
+File "patterns.impl", line 56, characters 6-8:
+56 | let f [| x; y = x
+           ^^
+  This [| might be unmatched
+---- as source, with holes as [%hole]
+let f [|x;y|] = x
+let z = 3
+---- parsetree
+[
+  structure_item (patterns.impl[56,1145+0]..[56,1145+17])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[56,1145+4]..[56,1145+5])
+          Ppat_var "f" (patterns.impl[56,1145+4]..[56,1145+5])
+        expression (patterns.impl[56,1145+6]..[56,1145+17]) ghost
+          Pexp_function
+          [
+            Pparam_val (patterns.impl[56,1145+6]..[56,1145+13])
+              Nolabel
+              None
+              pattern (patterns.impl[56,1145+6]..[56,1145+13])
+                Ppat_array Mutable
+                [
+                  pattern (patterns.impl[56,1145+9]..[56,1145+10])
+                    Ppat_var "x" (patterns.impl[56,1145+9]..[56,1145+10])
+                  pattern (patterns.impl[56,1145+12]..[56,1145+13])
+                    Ppat_var "y" (patterns.impl[56,1145+12]..[56,1145+13])
+                ]
+          ]
+          None
+          Pfunction_body
+            expression (patterns.impl[56,1145+16]..[56,1145+17])
+              Pexp_ident "x" (patterns.impl[56,1145+16]..[56,1145+17])
+    ]
+  structure_item (patterns.impl[57,1163+0]..[57,1163+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[57,1163+4]..[57,1163+5])
+          Ppat_var "z" (patterns.impl[57,1163+4]..[57,1163+5])
+        expression (patterns.impl[57,1163+8]..[57,1163+9])
+          Pexp_constant
+          constant (patterns.impl[57,1163+8]..[57,1163+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== patterns.impl, line 60: a range pattern with a missing bound [impl]
+  60 | let f = function 'a' .. -> 1 | _ -> 2
+  61 | let z = 3
+---- 1 error
+File "patterns.impl", line 60, characters 24-26:
+60 | let f = function 'a' .. -> 1 | _ -> 2
+                             ^^
+Error: Syntax error: unexpected '->', expected a constant
+---- as source, with holes as [%hole]
+let f = function | 'a' -> 1 | _ -> 2
+let z = 3
+---- parsetree
+[
+  structure_item (patterns.impl[60,1221+0]..[60,1221+37])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[60,1221+4]..[60,1221+5])
+          Ppat_var "f" (patterns.impl[60,1221+4]..[60,1221+5])
+        expression (patterns.impl[60,1221+8]..[60,1221+37])
+          Pexp_function
+          []
+          None
+          Pfunction_cases (patterns.impl[60,1221+8]..[60,1221+37])
+            [
+              <case>
+                pattern (patterns.impl[60,1221+17]..[60,1221+23])
+                  Ppat_constant
+                  constant (patterns.impl[60,1221+17]..[60,1221+20])
+                    PConst_char 61
+                expression (patterns.impl[60,1221+27]..[60,1221+28])
+                  Pexp_constant
+                  constant (patterns.impl[60,1221+27]..[60,1221+28])
+                    PConst_int (1,None)
+              <case>
+                pattern (patterns.impl[60,1221+31]..[60,1221+32])
+                  Ppat_any
+                expression (patterns.impl[60,1221+36]..[60,1221+37])
+                  Pexp_constant
+                  constant (patterns.impl[60,1221+36]..[60,1221+37])
+                    PConst_int (2,None)
+            ]
+    ]
+  structure_item (patterns.impl[61,1259+0]..[61,1259+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[61,1259+4]..[61,1259+5])
+          Ppat_var "z" (patterns.impl[61,1259+4]..[61,1259+5])
+        expression (patterns.impl[61,1259+8]..[61,1259+9])
+          Pexp_constant
+          constant (patterns.impl[61,1259+8]..[61,1259+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== patterns.impl, line 64: a polymorphic variant pattern with a missing tag [impl]
+  64 | let f = function ` -> 1 | _ -> 2
+  65 | let z = 3
+---- 1 error
+File "patterns.impl", line 64, characters 19-21:
+64 | let f = function ` -> 1 | _ -> 2
+                        ^^
+Error: Syntax error: unexpected '->', expected an identifier
+---- as source, with holes as [%hole]
+let f = function | `_ -> 1 | _ -> 2
+let z = 3
+---- parsetree
+[
+  structure_item (patterns.impl[64,1329+0]..[64,1329+32])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[64,1329+4]..[64,1329+5])
+          Ppat_var "f" (patterns.impl[64,1329+4]..[64,1329+5])
+        expression (patterns.impl[64,1329+8]..[64,1329+32])
+          Pexp_function
+          []
+          None
+          Pfunction_cases (patterns.impl[64,1329+8]..[64,1329+32])
+            [
+              <case>
+                pattern (patterns.impl[64,1329+17]..[64,1329+18])
+                  Ppat_variant "_"
+                  None
+                expression (patterns.impl[64,1329+22]..[64,1329+23])
+                  Pexp_constant
+                  constant (patterns.impl[64,1329+22]..[64,1329+23])
+                    PConst_int (1,None)
+              <case>
+                pattern (patterns.impl[64,1329+26]..[64,1329+27])
+                  Ppat_any
+                expression (patterns.impl[64,1329+31]..[64,1329+32])
+                  Pexp_constant
+                  constant (patterns.impl[64,1329+31]..[64,1329+32])
+                    PConst_int (2,None)
+            ]
+    ]
+  structure_item (patterns.impl[65,1362+0]..[65,1362+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[65,1362+4]..[65,1362+5])
+          Ppat_var "z" (patterns.impl[65,1362+4]..[65,1362+5])
+        expression (patterns.impl[65,1362+8]..[65,1362+9])
+          Pexp_constant
+          constant (patterns.impl[65,1362+8]..[65,1362+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== patterns.impl, line 68: a local open pattern with a missing ) [impl]
+  68 | let f = function M.(A -> 1 | _ -> 2
+  69 | let z = 3
+---- 1 error
+File "patterns.impl", line 68, characters 22-24:
+68 | let f = function M.(A -> 1 | _ -> 2
+                           ^^
+Error: Syntax error: ) expected
+File "patterns.impl", line 68, characters 19-20:
+68 | let f = function M.(A -> 1 | _ -> 2
+                        ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+let f = function | M.(A)  -> 1 | _ -> 2
+let z = 3
+---- parsetree
+[
+  structure_item (patterns.impl[68,1421+0]..[68,1421+35])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[68,1421+4]..[68,1421+5])
+          Ppat_var "f" (patterns.impl[68,1421+4]..[68,1421+5])
+        expression (patterns.impl[68,1421+8]..[68,1421+35])
+          Pexp_function
+          []
+          None
+          Pfunction_cases (patterns.impl[68,1421+8]..[68,1421+35])
+            [
+              <case>
+                pattern (patterns.impl[68,1421+17]..[68,1421+21])
+                  Ppat_open ""M" (patterns.impl[68,1421+17]..[68,1421+18])"
+                  pattern (patterns.impl[68,1421+20]..[68,1421+21])
+                    Ppat_construct "A" (patterns.impl[68,1421+20]..[68,1421+21])
+                    None
+                expression (patterns.impl[68,1421+25]..[68,1421+26])
+                  Pexp_constant
+                  constant (patterns.impl[68,1421+25]..[68,1421+26])
+                    PConst_int (1,None)
+              <case>
+                pattern (patterns.impl[68,1421+29]..[68,1421+30])
+                  Ppat_any
+                expression (patterns.impl[68,1421+34]..[68,1421+35])
+                  Pexp_constant
+                  constant (patterns.impl[68,1421+34]..[68,1421+35])
+                    PConst_int (2,None)
+            ]
+    ]
+  structure_item (patterns.impl[69,1457+0]..[69,1457+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[69,1457+4]..[69,1457+5])
+          Ppat_var "z" (patterns.impl[69,1457+4]..[69,1457+5])
+        expression (patterns.impl[69,1457+8]..[69,1457+9])
+          Pexp_constant
+          constant (patterns.impl[69,1457+8]..[69,1457+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== patterns.impl, line 72: a punned record pattern field with a missing label [impl]
+  72 | let f { M. ; b } = b
+  73 | let z = 3
+---- 1 error
+File "patterns.impl", line 72, characters 11-12:
+72 | let f { M. ; b } = b
+                ^
+Error: Syntax error: unexpected ';', expected a label
+---- as source, with holes as [%hole]
+let f { M._ = [%hole ]; b } = b
+let z = 3
+---- parsetree
+[
+  structure_item (patterns.impl[72,1529+0]..[72,1529+20])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[72,1529+4]..[72,1529+5])
+          Ppat_var "f" (patterns.impl[72,1529+4]..[72,1529+5])
+        expression (patterns.impl[72,1529+6]..[72,1529+20]) ghost
+          Pexp_function
+          [
+            Pparam_val (patterns.impl[72,1529+6]..[72,1529+16])
+              Nolabel
+              None
+              pattern (patterns.impl[72,1529+6]..[72,1529+16])
+                Ppat_record Closed
+                [
+                  "M._" (patterns.impl[72,1529+8]..[72,1529+10]) ghost
+                    pattern (patterns.impl[72,1529+10]..[72,1529+10]) ghost
+                      Ppat_any
+                  "b" (patterns.impl[72,1529+13]..[72,1529+14]) ghost
+                    pattern (patterns.impl[72,1529+13]..[72,1529+14])
+                      Ppat_var "b" (patterns.impl[72,1529+13]..[72,1529+14])
+                ]
+          ]
+          None
+          Pfunction_body
+            expression (patterns.impl[72,1529+19]..[72,1529+20])
+              Pexp_ident "b" (patterns.impl[72,1529+19]..[72,1529+20])
+    ]
+  structure_item (patterns.impl[73,1550+0]..[73,1550+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[73,1550+4]..[73,1550+5])
+          Ppat_var "z" (patterns.impl[73,1550+4]..[73,1550+5])
+        expression (patterns.impl[73,1550+8]..[73,1550+9])
+          Pexp_constant
+          constant (patterns.impl[73,1550+8]..[73,1550+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== patterns.impl, line 76: a parenthesized fun as a parameter [impl]
+  76 | let f (fun _ -> ()) = 1
+  77 | let z = 3
+---- 1 error
+File "patterns.impl", line 76, characters 7-10:
+76 | let f (fun _ -> ()) = 1
+            ^^^
+Error: Syntax error: unexpected keyword fun, expected a pattern, an operator or ')'
+---- as source, with holes as [%hole]
+let f _ = 1
+let z = 3
+---- parsetree
+[
+  structure_item (patterns.impl[76,1606+0]..[76,1606+23])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[76,1606+4]..[76,1606+5])
+          Ppat_var "f" (patterns.impl[76,1606+4]..[76,1606+5])
+        expression (patterns.impl[76,1606+6]..[76,1606+23]) ghost
+          Pexp_function
+          [
+            Pparam_val (patterns.impl[76,1606+6]..[76,1606+19])
+              Nolabel
+              None
+              pattern (patterns.impl[76,1606+6]..[76,1606+19]) ghost
+                Ppat_any
+          ]
+          None
+          Pfunction_body
+            expression (patterns.impl[76,1606+22]..[76,1606+23])
+              Pexp_constant
+              constant (patterns.impl[76,1606+22]..[76,1606+23])
+                PConst_int (1,None)
+    ]
+  structure_item (patterns.impl[77,1630+0]..[77,1630+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (patterns.impl[77,1630+4]..[77,1630+5])
+          Ppat_var "z" (patterns.impl[77,1630+4]..[77,1630+5])
+        expression (patterns.impl[77,1630+8]..[77,1630+9])
+          Pexp_constant
+          constant (patterns.impl[77,1630+8]..[77,1630+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== 19 cases, 0 violations

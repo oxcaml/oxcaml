@@ -1,0 +1,852 @@
+==== ide.impl, line 5: incomplete field access in the middle of a file [impl]
+   5 | let a = 1
+   6 | let x = r.
+   7 | let b = 2
+---- 1 error
+File "ide.impl", line 7, characters 0-3:
+7 | let b = 2
+    ^^^
+Error: Syntax error: unexpected keyword let, expected a field name, '(', '[' or '{'
+---- as source, with holes as [%hole]
+let a = 1
+let x = r._
+let b = 2
+---- parsetree
+[
+  structure_item (ide.impl[5,182+0]..[5,182+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[5,182+4]..[5,182+5])
+          Ppat_var "a" (ide.impl[5,182+4]..[5,182+5])
+        expression (ide.impl[5,182+8]..[5,182+9])
+          Pexp_constant
+          constant (ide.impl[5,182+8]..[5,182+9])
+            PConst_int (1,None)
+    ]
+  structure_item (ide.impl[6,192+0]..[6,192+10])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[6,192+4]..[6,192+5])
+          Ppat_var "x" (ide.impl[6,192+4]..[6,192+5])
+        expression (ide.impl[6,192+8]..[6,192+10])
+          Pexp_field
+          expression (ide.impl[6,192+8]..[6,192+9])
+            Pexp_ident "r" (ide.impl[6,192+8]..[6,192+9])
+          "_" (ide.impl[6,192+10]..[6,192+10]) ghost
+    ]
+  structure_item (ide.impl[7,203+0]..[7,203+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[7,203+4]..[7,203+5])
+          Ppat_var "b" (ide.impl[7,203+4]..[7,203+5])
+        expression (ide.impl[7,203+8]..[7,203+9])
+          Pexp_constant
+          constant (ide.impl[7,203+8]..[7,203+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== ide.impl, line 10: incomplete module path in an application [impl]
+  10 | let x = List.map List. l
+  11 | let b = 2
+---- no errors
+---- as source, with holes as [%hole]
+let x = List.map List.l
+let b = 2
+---- parsetree
+[
+  structure_item (ide.impl[10,265+0]..[10,265+24])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[10,265+4]..[10,265+5])
+          Ppat_var "x" (ide.impl[10,265+4]..[10,265+5])
+        expression (ide.impl[10,265+8]..[10,265+24])
+          Pexp_apply
+          expression (ide.impl[10,265+8]..[10,265+16])
+            Pexp_ident "List.map" (ide.impl[10,265+8]..[10,265+16])
+          [
+            <arg>
+            Nolabel
+              expression (ide.impl[10,265+17]..[10,265+24])
+                Pexp_ident "List.l" (ide.impl[10,265+17]..[10,265+24])
+          ]
+    ]
+  structure_item (ide.impl[11,290+0]..[11,290+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[11,290+4]..[11,290+5])
+          Ppat_var "b" (ide.impl[11,290+4]..[11,290+5])
+        expression (ide.impl[11,290+8]..[11,290+9])
+          Pexp_constant
+          constant (ide.impl[11,290+8]..[11,290+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== ide.impl, line 14: incomplete lambda in an application [impl]
+  14 | let x = List.map (fun x -> ) l
+  15 | let b = 2
+---- 1 error
+File "ide.impl", line 14, characters 27-28:
+14 | let x = List.map (fun x -> ) l
+                                ^
+Error: Syntax error: unexpected ')', expected an expression
+---- as source, with holes as [%hole]
+let x = List.map (fun x -> [%hole ]) l
+let b = 2
+---- parsetree
+[
+  structure_item (ide.impl[14,347+0]..[14,347+30])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[14,347+4]..[14,347+5])
+          Ppat_var "x" (ide.impl[14,347+4]..[14,347+5])
+        expression (ide.impl[14,347+8]..[14,347+30])
+          Pexp_apply
+          expression (ide.impl[14,347+8]..[14,347+16])
+            Pexp_ident "List.map" (ide.impl[14,347+8]..[14,347+16])
+          [
+            <arg>
+            Nolabel
+              expression (ide.impl[14,347+17]..[14,347+28])
+                Pexp_function
+                [
+                  Pparam_val (ide.impl[14,347+22]..[14,347+23])
+                    Nolabel
+                    None
+                    pattern (ide.impl[14,347+22]..[14,347+23])
+                      Ppat_var "x" (ide.impl[14,347+22]..[14,347+23])
+                ]
+                None
+                Pfunction_body
+                  expression (ide.impl[14,347+26]..[14,347+26]) ghost
+                    Pexp_hole            <arg>
+            Nolabel
+              expression (ide.impl[14,347+29]..[14,347+30])
+                Pexp_ident "l" (ide.impl[14,347+29]..[14,347+30])
+          ]
+    ]
+  structure_item (ide.impl[15,378+0]..[15,378+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[15,378+4]..[15,378+5])
+          Ppat_var "b" (ide.impl[15,378+4]..[15,378+5])
+        expression (ide.impl[15,378+8]..[15,378+9])
+          Pexp_constant
+          constant (ide.impl[15,378+8]..[15,378+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== ide.impl, line 18: incomplete record update [impl]
+  18 | let x = { r with a = }
+  19 | let b = 2
+---- 1 error
+File "ide.impl", line 18, characters 21-22:
+18 | let x = { r with a = }
+                          ^
+Error: Syntax error: unexpected '}', expected an expression
+---- as source, with holes as [%hole]
+let x = { r with a = ([%hole ]) }
+let b = 2
+---- parsetree
+[
+  structure_item (ide.impl[18,424+0]..[18,424+22])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[18,424+4]..[18,424+5])
+          Ppat_var "x" (ide.impl[18,424+4]..[18,424+5])
+        expression (ide.impl[18,424+8]..[18,424+22])
+          Pexp_record
+          [
+            "a" (ide.impl[18,424+17]..[18,424+18])
+              expression (ide.impl[18,424+20]..[18,424+20]) ghost
+                Pexp_hole          ]
+          Some
+            expression (ide.impl[18,424+10]..[18,424+11])
+              Pexp_ident "r" (ide.impl[18,424+10]..[18,424+11])
+    ]
+  structure_item (ide.impl[19,447+0]..[19,447+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[19,447+4]..[19,447+5])
+          Ppat_var "b" (ide.impl[19,447+4]..[19,447+5])
+        expression (ide.impl[19,447+8]..[19,447+9])
+          Pexp_constant
+          constant (ide.impl[19,447+8]..[19,447+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== ide.impl, line 22: incomplete match case among complete ones [impl]
+  22 | let f x = match x with
+  23 |   | A -> 1
+  24 |   | B ->
+  25 |   | C -> 3
+  26 | let b = 2
+---- 1 error
+File "ide.impl", line 25, characters 2-3:
+25 |   | C -> 3
+       ^
+Error: Syntax error: unexpected '|', expected an expression
+---- as source, with holes as [%hole]
+let f x = match x with | A -> 1 | B -> [%hole ] | C -> 3
+let b = 2
+---- parsetree
+[
+  structure_item (ide.impl[22,510+0]..[25,553+10])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[22,510+4]..[22,510+5])
+          Ppat_var "f" (ide.impl[22,510+4]..[22,510+5])
+        expression (ide.impl[22,510+6]..[25,553+10]) ghost
+          Pexp_function
+          [
+            Pparam_val (ide.impl[22,510+6]..[22,510+7])
+              Nolabel
+              None
+              pattern (ide.impl[22,510+6]..[22,510+7])
+                Ppat_var "x" (ide.impl[22,510+6]..[22,510+7])
+          ]
+          None
+          Pfunction_body
+            expression (ide.impl[22,510+10]..[25,553+10])
+              Pexp_match
+              expression (ide.impl[22,510+16]..[22,510+17])
+                Pexp_ident "x" (ide.impl[22,510+16]..[22,510+17])
+              [
+                <case>
+                  pattern (ide.impl[23,533+4]..[23,533+5])
+                    Ppat_construct "A" (ide.impl[23,533+4]..[23,533+5])
+                    None
+                  expression (ide.impl[23,533+9]..[23,533+10])
+                    Pexp_constant
+                    constant (ide.impl[23,533+9]..[23,533+10])
+                      PConst_int (1,None)
+                <case>
+                  pattern (ide.impl[24,544+4]..[24,544+5])
+                    Ppat_construct "B" (ide.impl[24,544+4]..[24,544+5])
+                    None
+                  expression (ide.impl[24,544+8]..[24,544+8]) ghost
+                    Pexp_hole                <case>
+                  pattern (ide.impl[25,553+4]..[25,553+5])
+                    Ppat_construct "C" (ide.impl[25,553+4]..[25,553+5])
+                    None
+                  expression (ide.impl[25,553+9]..[25,553+10])
+                    Pexp_constant
+                    constant (ide.impl[25,553+9]..[25,553+10])
+                      PConst_int (3,None)
+              ]
+    ]
+  structure_item (ide.impl[26,564+0]..[26,564+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[26,564+4]..[26,564+5])
+          Ppat_var "b" (ide.impl[26,564+4]..[26,564+5])
+        expression (ide.impl[26,564+8]..[26,564+9])
+          Pexp_constant
+          constant (ide.impl[26,564+8]..[26,564+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== ide.impl, line 29: incomplete let ... in inside a function [impl]
+  29 | let f x =
+  30 |   let y = in
+  31 |   y + x
+  32 | let b = 2
+---- 1 error
+File "ide.impl", line 30, characters 10-12:
+30 |   let y = in
+               ^^
+Error: Syntax error: unexpected keyword in, expected an expression
+---- as source, with holes as [%hole]
+let f x = let y = [%hole ] in y + x
+let b = 2
+---- parsetree
+[
+  structure_item (ide.impl[29,625+0]..[31,648+7])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[29,625+4]..[29,625+5])
+          Ppat_var "f" (ide.impl[29,625+4]..[29,625+5])
+        expression (ide.impl[29,625+6]..[31,648+7]) ghost
+          Pexp_function
+          [
+            Pparam_val (ide.impl[29,625+6]..[29,625+7])
+              Nolabel
+              None
+              pattern (ide.impl[29,625+6]..[29,625+7])
+                Ppat_var "x" (ide.impl[29,625+6]..[29,625+7])
+          ]
+          None
+          Pfunction_body
+            expression (ide.impl[30,635+2]..[31,648+7])
+              Pexp_let Immutable Nonrec
+              [
+                <def>
+                  pattern (ide.impl[30,635+6]..[30,635+7])
+                    Ppat_var "y" (ide.impl[30,635+6]..[30,635+7])
+                  expression (ide.impl[30,635+9]..[30,635+9]) ghost
+                    Pexp_hole              ]
+              expression (ide.impl[31,648+2]..[31,648+7])
+                Pexp_apply
+                expression (ide.impl[31,648+4]..[31,648+5])
+                  Pexp_ident "+" (ide.impl[31,648+4]..[31,648+5])
+                [
+                  <arg>
+                  Nolabel
+                    expression (ide.impl[31,648+2]..[31,648+3])
+                      Pexp_ident "y" (ide.impl[31,648+2]..[31,648+3])
+                  <arg>
+                  Nolabel
+                    expression (ide.impl[31,648+6]..[31,648+7])
+                      Pexp_ident "x" (ide.impl[31,648+6]..[31,648+7])
+                ]
+    ]
+  structure_item (ide.impl[32,656+0]..[32,656+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[32,656+4]..[32,656+5])
+          Ppat_var "b" (ide.impl[32,656+4]..[32,656+5])
+        expression (ide.impl[32,656+8]..[32,656+9])
+          Pexp_constant
+          constant (ide.impl[32,656+8]..[32,656+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== ide.impl, line 35: incomplete if inside a sequence [impl]
+  35 | let f x =
+  36 |   print_string "a";
+  37 |   if x then
+  38 |   print_string "c"
+  39 | let b = 2
+---- no errors
+---- as source, with holes as [%hole]
+let f x = print_string "a"; if x then print_string "c"
+let b = 2
+---- parsetree
+[
+  structure_item (ide.impl[35,709+0]..[38,751+18])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[35,709+4]..[35,709+5])
+          Ppat_var "f" (ide.impl[35,709+4]..[35,709+5])
+        expression (ide.impl[35,709+6]..[38,751+18]) ghost
+          Pexp_function
+          [
+            Pparam_val (ide.impl[35,709+6]..[35,709+7])
+              Nolabel
+              None
+              pattern (ide.impl[35,709+6]..[35,709+7])
+                Ppat_var "x" (ide.impl[35,709+6]..[35,709+7])
+          ]
+          None
+          Pfunction_body
+            expression (ide.impl[36,719+2]..[38,751+18])
+              Pexp_sequence
+              expression (ide.impl[36,719+2]..[36,719+18])
+                Pexp_apply
+                expression (ide.impl[36,719+2]..[36,719+14])
+                  Pexp_ident "print_string" (ide.impl[36,719+2]..[36,719+14])
+                [
+                  <arg>
+                  Nolabel
+                    expression (ide.impl[36,719+15]..[36,719+18])
+                      Pexp_constant
+                      constant (ide.impl[36,719+15]..[36,719+18])
+                        PConst_string("a",(ide.impl[36,719+16]..[36,719+17]),None)
+                ]
+              expression (ide.impl[37,739+2]..[38,751+18])
+                Pexp_ifthenelse
+                expression (ide.impl[37,739+5]..[37,739+6])
+                  Pexp_ident "x" (ide.impl[37,739+5]..[37,739+6])
+                expression (ide.impl[38,751+2]..[38,751+18])
+                  Pexp_apply
+                  expression (ide.impl[38,751+2]..[38,751+14])
+                    Pexp_ident "print_string" (ide.impl[38,751+2]..[38,751+14])
+                  [
+                    <arg>
+                    Nolabel
+                      expression (ide.impl[38,751+15]..[38,751+18])
+                        Pexp_constant
+                        constant (ide.impl[38,751+15]..[38,751+18])
+                          PConst_string("c",(ide.impl[38,751+16]..[38,751+17]),None)
+                  ]
+                None
+    ]
+  structure_item (ide.impl[39,770+0]..[39,770+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[39,770+4]..[39,770+5])
+          Ppat_var "b" (ide.impl[39,770+4]..[39,770+5])
+        expression (ide.impl[39,770+8]..[39,770+9])
+          Pexp_constant
+          constant (ide.impl[39,770+8]..[39,770+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== ide.impl, line 42: incomplete pipeline [impl]
+  42 | let x = l |> List.map f |>
+  43 | let b = 2
+---- 1 error
+File "ide.impl", line 43, characters 0-3:
+43 | let b = 2
+     ^^^
+Error: Syntax error: unexpected keyword let, expected an expression
+---- as source, with holes as [%hole]
+let x = (l |> (List.map f)) |> ([%hole ])
+let b = 2
+---- parsetree
+[
+  structure_item (ide.impl[42,811+0]..[42,811+26])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[42,811+4]..[42,811+5])
+          Ppat_var "x" (ide.impl[42,811+4]..[42,811+5])
+        expression (ide.impl[42,811+8]..[42,811+26])
+          Pexp_apply
+          expression (ide.impl[42,811+24]..[42,811+26])
+            Pexp_ident "|>" (ide.impl[42,811+24]..[42,811+26])
+          [
+            <arg>
+            Nolabel
+              expression (ide.impl[42,811+8]..[42,811+23])
+                Pexp_apply
+                expression (ide.impl[42,811+10]..[42,811+12])
+                  Pexp_ident "|>" (ide.impl[42,811+10]..[42,811+12])
+                [
+                  <arg>
+                  Nolabel
+                    expression (ide.impl[42,811+8]..[42,811+9])
+                      Pexp_ident "l" (ide.impl[42,811+8]..[42,811+9])
+                  <arg>
+                  Nolabel
+                    expression (ide.impl[42,811+13]..[42,811+23])
+                      Pexp_apply
+                      expression (ide.impl[42,811+13]..[42,811+21])
+                        Pexp_ident "List.map" (ide.impl[42,811+13]..[42,811+21])
+                      [
+                        <arg>
+                        Nolabel
+                          expression (ide.impl[42,811+22]..[42,811+23])
+                            Pexp_ident "f" (ide.impl[42,811+22]..[42,811+23])
+                      ]
+                ]
+            <arg>
+            Nolabel
+              expression (ide.impl[42,811+26]..[42,811+26]) ghost
+                Pexp_hole          ]
+    ]
+  structure_item (ide.impl[43,838+0]..[43,838+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[43,838+4]..[43,838+5])
+          Ppat_var "b" (ide.impl[43,838+4]..[43,838+5])
+        expression (ide.impl[43,838+8]..[43,838+9])
+          Pexp_constant
+          constant (ide.impl[43,838+8]..[43,838+9])
+            PConst_int (2,None)
+    ]
+]
+---- the strict parser fails differently:
+File "ide.impl", line 45, characters 0-0:
+Error: Syntax error: unexpected end of input, expected 'in'
+
+==== ide.impl, line 46: incomplete labelled argument [impl]
+  46 | let x = f ~label: ()
+  47 | let b = 2
+---- no errors
+---- as source, with holes as [%hole]
+let x = f ~label:()
+let b = 2
+---- parsetree
+[
+  structure_item (ide.impl[46,888+0]..[46,888+20])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[46,888+4]..[46,888+5])
+          Ppat_var "x" (ide.impl[46,888+4]..[46,888+5])
+        expression (ide.impl[46,888+8]..[46,888+20])
+          Pexp_apply
+          expression (ide.impl[46,888+8]..[46,888+9])
+            Pexp_ident "f" (ide.impl[46,888+8]..[46,888+9])
+          [
+            <arg>
+            Labelled "label"
+              expression (ide.impl[46,888+18]..[46,888+20])
+                Pexp_construct "()" (ide.impl[46,888+18]..[46,888+20])
+                None
+          ]
+    ]
+  structure_item (ide.impl[47,909+0]..[47,909+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[47,909+4]..[47,909+5])
+          Ppat_var "b" (ide.impl[47,909+4]..[47,909+5])
+        expression (ide.impl[47,909+8]..[47,909+9])
+          Pexp_constant
+          constant (ide.impl[47,909+8]..[47,909+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== ide.impl, line 50: incomplete type annotation in a let [impl]
+  50 | let x : = 1
+  51 | let b = 2
+---- 1 error
+File "ide.impl", line 50, characters 8-9:
+50 | let x : = 1
+             ^
+Error: Syntax error: unexpected '=', expected a type
+---- as source, with holes as [%hole]
+let x : [%hole ] = 1
+let b = 2
+---- parsetree
+[
+  structure_item (ide.impl[50,966+0]..[50,966+11])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[50,966+4]..[50,966+5])
+          Ppat_var "x" (ide.impl[50,966+4]..[50,966+5])
+        core_type (ide.impl[50,966+7]..[50,966+7]) ghost
+          Ptyp_any
+        expression (ide.impl[50,966+10]..[50,966+11])
+          Pexp_constant
+          constant (ide.impl[50,966+10]..[50,966+11])
+            PConst_int (1,None)
+    ]
+  structure_item (ide.impl[51,978+0]..[51,978+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[51,978+4]..[51,978+5])
+          Ppat_var "b" (ide.impl[51,978+4]..[51,978+5])
+        expression (ide.impl[51,978+8]..[51,978+9])
+          Pexp_constant
+          constant (ide.impl[51,978+8]..[51,978+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== ide.impl, line 54: incomplete method call [impl]
+  54 | let x = obj#
+  55 | let b = 2
+---- 1 error
+File "ide.impl", line 55, characters 0-3:
+55 | let b = 2
+     ^^^
+Error: Syntax error: unexpected keyword let, expected a method name
+---- as source, with holes as [%hole]
+let x = obj#_
+let b = 2
+---- parsetree
+[
+  structure_item (ide.impl[54,1022+0]..[54,1022+12])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[54,1022+4]..[54,1022+5])
+          Ppat_var "x" (ide.impl[54,1022+4]..[54,1022+5])
+        expression (ide.impl[54,1022+8]..[54,1022+12])
+          Pexp_send "_"
+          expression (ide.impl[54,1022+8]..[54,1022+11])
+            Pexp_ident "obj" (ide.impl[54,1022+8]..[54,1022+11])
+    ]
+  structure_item (ide.impl[55,1035+0]..[55,1035+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[55,1035+4]..[55,1035+5])
+          Ppat_var "b" (ide.impl[55,1035+4]..[55,1035+5])
+        expression (ide.impl[55,1035+8]..[55,1035+9])
+          Pexp_constant
+          constant (ide.impl[55,1035+8]..[55,1035+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== ide.impl, line 58: incomplete local open [impl]
+  58 | let x = M.(
+  59 | let b = 2
+---- 1 error
+File "ide.impl", line 59, characters 0-3:
+59 | let b = 2
+     ^^^
+Error: Syntax error: unexpected keyword let, expected an expression
+File "ide.impl", line 58, characters 10-11:
+58 | let x = M.(
+               ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+let x = let open M in [%hole ]
+let b = 2
+---- parsetree
+[
+  structure_item (ide.impl[58,1078+0]..[58,1078+11])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[58,1078+4]..[58,1078+5])
+          Ppat_var "x" (ide.impl[58,1078+4]..[58,1078+5])
+        expression (ide.impl[58,1078+8]..[58,1078+11])
+          Pexp_open Fresh
+          module_expr (ide.impl[58,1078+8]..[58,1078+9])
+            Pmod_ident "M" (ide.impl[58,1078+8]..[58,1078+9])
+          expression (ide.impl[58,1078+11]..[58,1078+11]) ghost
+            Pexp_hole    ]
+  structure_item (ide.impl[59,1090+0]..[59,1090+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[59,1090+4]..[59,1090+5])
+          Ppat_var "b" (ide.impl[59,1090+4]..[59,1090+5])
+        expression (ide.impl[59,1090+8]..[59,1090+9])
+          Pexp_constant
+          constant (ide.impl[59,1090+8]..[59,1090+9])
+            PConst_int (2,None)
+    ]
+]
+---- the strict parser fails differently:
+File "ide.impl", line 61, characters 0-0:
+Error: Syntax error: unexpected end of input, expected 'in'
+File "ide.impl", line 58, characters 10-11:
+58 | let x = M.(
+               ^
+  This ( might be unmatched
+
+==== ide.impl, line 62: incomplete string [impl]
+  62 | let a = 1
+  63 | let x = "abc
+  64 | let b = 2
+---- 1 error
+File "ide.impl", line 63, characters 8-9:
+63 | let x = "abc
+             ^
+Error: String literal not terminated
+---- as source, with holes as [%hole]
+let a = 1
+let x = [%hole ]
+---- parsetree
+[
+  structure_item (ide.impl[62,1129+0]..[62,1129+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[62,1129+4]..[62,1129+5])
+          Ppat_var "a" (ide.impl[62,1129+4]..[62,1129+5])
+        expression (ide.impl[62,1129+8]..[62,1129+9])
+          Pexp_constant
+          constant (ide.impl[62,1129+8]..[62,1129+9])
+            PConst_int (1,None)
+    ]
+  structure_item (ide.impl[63,1139+0]..[63,1139+7])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[63,1139+4]..[63,1139+5])
+          Ppat_var "x" (ide.impl[63,1139+4]..[63,1139+5])
+        expression (ide.impl[63,1139+7]..[63,1139+7]) ghost
+          Pexp_hole    ]
+]
+
+==== ide.impl, line 67: incomplete comment, then more code [impl]
+  67 | let a = 1
+  68 | (* TODO: finish
+  69 | let b = 2
+---- 1 error
+File "ide.impl", line 68, characters 0-2:
+68 | (* TODO: finish
+     ^^
+Error: Comment not terminated
+---- as source, with holes as [%hole]
+let a = 1
+---- parsetree
+[
+  structure_item (ide.impl[67,1208+0]..[67,1208+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[67,1208+4]..[67,1208+5])
+          Ppat_var "a" (ide.impl[67,1208+4]..[67,1208+5])
+        expression (ide.impl[67,1208+8]..[67,1208+9])
+          Pexp_constant
+          constant (ide.impl[67,1208+8]..[67,1208+9])
+            PConst_int (1,None)
+    ]
+]
+
+==== ide.impl, line 72: incomplete module in the middle of a file [impl]
+  72 | let a = 1
+  73 | module M = struct
+  74 |   let x = 
+  75 | end
+  76 | let b = 2
+---- 1 error
+File "ide.impl", line 75, characters 0-3:
+75 | end
+     ^^^
+Error: Syntax error: unexpected keyword end, expected an expression
+---- as source, with holes as [%hole]
+let a = 1
+module M = struct let x = [%hole ] end
+let b = 2
+---- parsetree
+[
+  structure_item (ide.impl[72,1297+0]..[72,1297+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[72,1297+4]..[72,1297+5])
+          Ppat_var "a" (ide.impl[72,1297+4]..[72,1297+5])
+        expression (ide.impl[72,1297+8]..[72,1297+9])
+          Pexp_constant
+          constant (ide.impl[72,1297+8]..[72,1297+9])
+            PConst_int (1,None)
+    ]
+  structure_item (ide.impl[73,1307+0]..[75,1336+3])
+    Pstr_module
+    "M" (ide.impl[73,1307+7]..[73,1307+8])
+      module_expr (ide.impl[73,1307+11]..[75,1336+3])
+        Pmod_structure
+        [
+          structure_item (ide.impl[74,1325+2]..[74,1325+9])
+            Pstr_value Nonrec
+            [
+              <def>
+                pattern (ide.impl[74,1325+6]..[74,1325+7])
+                  Ppat_var "x" (ide.impl[74,1325+6]..[74,1325+7])
+                expression (ide.impl[74,1325+9]..[74,1325+9]) ghost
+                  Pexp_hole            ]
+        ]
+  structure_item (ide.impl[76,1340+0]..[76,1340+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[76,1340+4]..[76,1340+5])
+          Ppat_var "b" (ide.impl[76,1340+4]..[76,1340+5])
+        expression (ide.impl[76,1340+8]..[76,1340+9])
+          Pexp_constant
+          constant (ide.impl[76,1340+8]..[76,1340+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== ide.impl, line 79: incomplete signature in an interface-like module type [impl]
+  79 | module type S = sig
+  80 |   val x :
+  81 |   val y : int
+  82 | end
+  83 | let b = 2
+---- 1 error
+File "ide.impl", line 81, characters 2-5:
+81 |   val y : int
+       ^^^
+Error: Syntax error: unexpected keyword val, expected a type
+---- as source, with holes as [%hole]
+module type S  = sig val x : [%hole ] val y : int end
+let b = 2
+---- parsetree
+[
+  structure_item (ide.impl[79,1415+0]..[82,1459+3])
+    Pstr_modtype "S" (ide.impl[79,1415+12]..[79,1415+13])
+      module_type (ide.impl[79,1415+16]..[82,1459+3])
+        Pmty_signature
+        [
+          signature_item (ide.impl[80,1435+2]..[80,1435+9])
+            Psig_value
+            value_description "x" (ide.impl[80,1435+6]..[80,1435+7]) (ide.impl[80,1435+2]..[80,1435+9])
+              core_type (ide.impl[80,1435+9]..[80,1435+9]) ghost
+                Ptyp_any
+              []
+          signature_item (ide.impl[81,1445+2]..[81,1445+13])
+            Psig_value
+            value_description "y" (ide.impl[81,1445+6]..[81,1445+7]) (ide.impl[81,1445+2]..[81,1445+13])
+              core_type (ide.impl[81,1445+10]..[81,1445+13])
+                Ptyp_constr "int" (ide.impl[81,1445+10]..[81,1445+13])
+                []
+              []
+        ]
+  structure_item (ide.impl[83,1463+0]..[83,1463+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[83,1463+4]..[83,1463+5])
+          Ppat_var "b" (ide.impl[83,1463+4]..[83,1463+5])
+        expression (ide.impl[83,1463+8]..[83,1463+9])
+          Pexp_constant
+          constant (ide.impl[83,1463+8]..[83,1463+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== ide.impl, line 86: a label without a name [impl]
+  86 | let x = f ~ ()
+  87 | let b = 2
+---- 1 error
+File "ide.impl", line 86, characters 13-14:
+86 | let x = f ~ ()
+                  ^
+Error: Syntax error: unexpected ')', expected a label
+---- as source, with holes as [%hole]
+let x = f ~_:(_ : [%hole ])
+let b = 2
+---- parsetree
+[
+  structure_item (ide.impl[86,1507+0]..[86,1507+14])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[86,1507+4]..[86,1507+5])
+          Ppat_var "x" (ide.impl[86,1507+4]..[86,1507+5])
+        expression (ide.impl[86,1507+8]..[86,1507+14])
+          Pexp_apply
+          expression (ide.impl[86,1507+8]..[86,1507+9])
+            Pexp_ident "f" (ide.impl[86,1507+8]..[86,1507+9])
+          [
+            <arg>
+            Labelled "_"
+              expression (ide.impl[86,1507+12]..[86,1507+14])
+                Pexp_constraint
+                expression (ide.impl[86,1507+13]..[86,1507+13]) ghost
+                  Pexp_ident "_" (ide.impl[86,1507+13]..[86,1507+13]) ghost
+                core_type (ide.impl[86,1507+13]..[86,1507+13]) ghost
+                  Ptyp_any
+          ]
+    ]
+  structure_item (ide.impl[87,1522+0]..[87,1522+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (ide.impl[87,1522+4]..[87,1522+5])
+          Ppat_var "b" (ide.impl[87,1522+4]..[87,1522+5])
+        expression (ide.impl[87,1522+8]..[87,1522+9])
+          Pexp_constant
+          constant (ide.impl[87,1522+8]..[87,1522+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== 17 cases, 0 violations

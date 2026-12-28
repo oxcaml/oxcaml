@@ -1,0 +1,2056 @@
+==== nested.impl, line 6: error in a nested module keeps the other items of both modules [impl]
+   6 | module A = struct
+   7 |   let a = 1
+   8 |   module B = struct
+   9 |     let b = (2
+  10 |     let c = 3
+  11 |   end
+  12 |   let d = 4
+  13 | end
+  14 | let e = 5
+---- 1 error
+File "nested.impl", line 10, characters 4-7:
+10 |     let c = 3
+         ^^^
+Error: Syntax error: ) expected
+File "nested.impl", line 9, characters 12-13:
+9 |     let b = (2
+                ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+module A =
+  struct let a = 1
+         module B = struct let b = 2
+                           let c = 3 end
+         let d = 4 end
+let e = 5
+---- parsetree
+[
+  structure_item (nested.impl[6,258+0]..[13,355+3])
+    Pstr_module
+    "A" (nested.impl[6,258+7]..[6,258+8])
+      module_expr (nested.impl[6,258+11]..[13,355+3])
+        Pmod_structure
+        [
+          structure_item (nested.impl[7,276+2]..[7,276+11])
+            Pstr_value Nonrec
+            [
+              <def>
+                pattern (nested.impl[7,276+6]..[7,276+7])
+                  Ppat_var "a" (nested.impl[7,276+6]..[7,276+7])
+                expression (nested.impl[7,276+10]..[7,276+11])
+                  Pexp_constant
+                  constant (nested.impl[7,276+10]..[7,276+11])
+                    PConst_int (1,None)
+            ]
+          structure_item (nested.impl[8,288+2]..[11,337+5])
+            Pstr_module
+            "B" (nested.impl[8,288+9]..[8,288+10])
+              module_expr (nested.impl[8,288+13]..[11,337+5])
+                Pmod_structure
+                [
+                  structure_item (nested.impl[9,308+4]..[9,308+14])
+                    Pstr_value Nonrec
+                    [
+                      <def>
+                        pattern (nested.impl[9,308+8]..[9,308+9])
+                          Ppat_var "b" (nested.impl[9,308+8]..[9,308+9])
+                        expression (nested.impl[9,308+12]..[9,308+14])
+                          Pexp_constant
+                          constant (nested.impl[9,308+13]..[9,308+14])
+                            PConst_int (2,None)
+                    ]
+                  structure_item (nested.impl[10,323+4]..[10,323+13])
+                    Pstr_value Nonrec
+                    [
+                      <def>
+                        pattern (nested.impl[10,323+8]..[10,323+9])
+                          Ppat_var "c" (nested.impl[10,323+8]..[10,323+9])
+                        expression (nested.impl[10,323+12]..[10,323+13])
+                          Pexp_constant
+                          constant (nested.impl[10,323+12]..[10,323+13])
+                            PConst_int (3,None)
+                    ]
+                ]
+          structure_item (nested.impl[12,343+2]..[12,343+11])
+            Pstr_value Nonrec
+            [
+              <def>
+                pattern (nested.impl[12,343+6]..[12,343+7])
+                  Ppat_var "d" (nested.impl[12,343+6]..[12,343+7])
+                expression (nested.impl[12,343+10]..[12,343+11])
+                  Pexp_constant
+                  constant (nested.impl[12,343+10]..[12,343+11])
+                    PConst_int (4,None)
+            ]
+        ]
+  structure_item (nested.impl[14,359+0]..[14,359+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[14,359+4]..[14,359+5])
+          Ppat_var "e" (nested.impl[14,359+4]..[14,359+5])
+        expression (nested.impl[14,359+8]..[14,359+9])
+          Pexp_constant
+          constant (nested.impl[14,359+8]..[14,359+9])
+            PConst_int (5,None)
+    ]
+]
+
+==== nested.impl, line 17: error in a functor body [impl]
+  17 | module F (X : sig type t end) = struct
+  18 |   type t = X.t
+  19 |   let f (x : t) = x +
+  20 |   let g = 1
+  21 | end
+  22 | module G = F (Int)
+---- 1 error
+File "nested.impl", line 20, characters 2-5:
+20 |   let g = 1
+       ^^^
+Error: Syntax error: unexpected keyword let, expected an expression
+---- as source, with holes as [%hole]
+module F(X:sig type t end) =
+  struct type t = X.t
+         let f (x : t) = x + ([%hole ])
+         let g = 1 end
+module G = (F)(Int)
+---- parsetree
+[
+  structure_item (nested.impl[17,404+0]..[21,492+3])
+    Pstr_module
+    "F" (nested.impl[17,404+7]..[17,404+8])
+      module_expr (nested.impl[17,404+9]..[21,492+3])
+        Pmod_functor "X" (nested.impl[17,404+10]..[17,404+11])
+        module_type (nested.impl[17,404+14]..[17,404+28])
+          Pmty_signature
+          [
+            signature_item (nested.impl[17,404+18]..[17,404+24])
+              Psig_type Rec
+              [
+                type_declaration "t" (nested.impl[17,404+23]..[17,404+24]) (nested.impl[17,404+18]..[17,404+24])
+                  ptype_params =
+                    []
+                  ptype_cstrs =
+                    []
+                  ptype_kind =
+                    Ptype_abstract
+                  ptype_private = Public
+                  ptype_manifest =
+                    None
+                  ptype_jkind_annotation =
+                    None
+              ]
+          ]
+        module_expr (nested.impl[17,404+32]..[21,492+3])
+          Pmod_structure
+          [
+            structure_item (nested.impl[18,443+2]..[18,443+14])
+              Pstr_type Rec
+              [
+                type_declaration "t" (nested.impl[18,443+7]..[18,443+8]) (nested.impl[18,443+2]..[18,443+14])
+                  ptype_params =
+                    []
+                  ptype_cstrs =
+                    []
+                  ptype_kind =
+                    Ptype_abstract
+                  ptype_private = Public
+                  ptype_manifest =
+                    Some
+                      core_type (nested.impl[18,443+11]..[18,443+14])
+                        Ptyp_constr "X.t" (nested.impl[18,443+11]..[18,443+14])
+                        []
+                  ptype_jkind_annotation =
+                    None
+              ]
+            structure_item (nested.impl[19,458+2]..[19,458+21])
+              Pstr_value Nonrec
+              [
+                <def>
+                  pattern (nested.impl[19,458+6]..[19,458+7])
+                    Ppat_var "f" (nested.impl[19,458+6]..[19,458+7])
+                  expression (nested.impl[19,458+8]..[19,458+21]) ghost
+                    Pexp_function
+                    [
+                      Pparam_val (nested.impl[19,458+8]..[19,458+15])
+                        Nolabel
+                        None
+                        pattern (nested.impl[19,458+8]..[19,458+15])
+                          Ppat_constraint
+                          pattern (nested.impl[19,458+9]..[19,458+10])
+                            Ppat_var "x" (nested.impl[19,458+9]..[19,458+10])
+                          core_type (nested.impl[19,458+13]..[19,458+14])
+                            Ptyp_constr "t" (nested.impl[19,458+13]..[19,458+14])
+                            []
+                    ]
+                    None
+                    Pfunction_body
+                      expression (nested.impl[19,458+18]..[19,458+21])
+                        Pexp_apply
+                        expression (nested.impl[19,458+20]..[19,458+21])
+                          Pexp_ident "+" (nested.impl[19,458+20]..[19,458+21])
+                        [
+                          <arg>
+                          Nolabel
+                            expression (nested.impl[19,458+18]..[19,458+19])
+                              Pexp_ident "x" (nested.impl[19,458+18]..[19,458+19])
+                          <arg>
+                          Nolabel
+                            expression (nested.impl[19,458+21]..[19,458+21]) ghost
+                              Pexp_hole                        ]
+              ]
+            structure_item (nested.impl[20,480+2]..[20,480+11])
+              Pstr_value Nonrec
+              [
+                <def>
+                  pattern (nested.impl[20,480+6]..[20,480+7])
+                    Ppat_var "g" (nested.impl[20,480+6]..[20,480+7])
+                  expression (nested.impl[20,480+10]..[20,480+11])
+                    Pexp_constant
+                    constant (nested.impl[20,480+10]..[20,480+11])
+                      PConst_int (1,None)
+              ]
+          ]
+  structure_item (nested.impl[22,496+0]..[22,496+18])
+    Pstr_module
+    "G" (nested.impl[22,496+7]..[22,496+8])
+      module_expr (nested.impl[22,496+11]..[22,496+18])
+        Pmod_apply
+        module_expr (nested.impl[22,496+11]..[22,496+12])
+          Pmod_ident "F" (nested.impl[22,496+11]..[22,496+12])
+        module_expr (nested.impl[22,496+14]..[22,496+17])
+          Pmod_ident "Int" (nested.impl[22,496+14]..[22,496+17])
+]
+---- the strict parser fails differently:
+File "nested.impl", line 21, characters 0-3:
+21 | end
+     ^^^
+Error: Syntax error: unexpected keyword end, expected 'in'
+
+==== nested.impl, line 25: error in a functor parameter [impl]
+  25 | module F (X : sig type t = end) = struct
+  26 |   let f x = x
+  27 | end
+  28 | let y = 1
+---- 1 error
+File "nested.impl", line 25, characters 27-30:
+25 | module F (X : sig type t = end) = struct
+                                ^^^
+Error: Syntax error: unexpected keyword end, expected a type, a constructor, '{' or '..'
+---- as source, with holes as [%hole]
+module F(X:sig type t = [%hole ] end) = struct let f x = x end
+let y = 1
+---- parsetree
+[
+  structure_item (nested.impl[25,555+0]..[27,610+3])
+    Pstr_module
+    "F" (nested.impl[25,555+7]..[25,555+8])
+      module_expr (nested.impl[25,555+9]..[27,610+3])
+        Pmod_functor "X" (nested.impl[25,555+10]..[25,555+11])
+        module_type (nested.impl[25,555+14]..[25,555+30])
+          Pmty_signature
+          [
+            signature_item (nested.impl[25,555+18]..[25,555+26])
+              Psig_type Rec
+              [
+                type_declaration "t" (nested.impl[25,555+23]..[25,555+24]) (nested.impl[25,555+18]..[25,555+26])
+                  ptype_params =
+                    []
+                  ptype_cstrs =
+                    []
+                  ptype_kind =
+                    Ptype_abstract
+                  ptype_private = Public
+                  ptype_manifest =
+                    Some
+                      core_type (nested.impl[25,555+26]..[25,555+26]) ghost
+                        Ptyp_any
+                  ptype_jkind_annotation =
+                    None
+              ]
+          ]
+        module_expr (nested.impl[25,555+34]..[27,610+3])
+          Pmod_structure
+          [
+            structure_item (nested.impl[26,596+2]..[26,596+13])
+              Pstr_value Nonrec
+              [
+                <def>
+                  pattern (nested.impl[26,596+6]..[26,596+7])
+                    Ppat_var "f" (nested.impl[26,596+6]..[26,596+7])
+                  expression (nested.impl[26,596+8]..[26,596+13]) ghost
+                    Pexp_function
+                    [
+                      Pparam_val (nested.impl[26,596+8]..[26,596+9])
+                        Nolabel
+                        None
+                        pattern (nested.impl[26,596+8]..[26,596+9])
+                          Ppat_var "x" (nested.impl[26,596+8]..[26,596+9])
+                    ]
+                    None
+                    Pfunction_body
+                      expression (nested.impl[26,596+12]..[26,596+13])
+                        Pexp_ident "x" (nested.impl[26,596+12]..[26,596+13])
+              ]
+          ]
+  structure_item (nested.impl[28,614+0]..[28,614+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[28,614+4]..[28,614+5])
+          Ppat_var "y" (nested.impl[28,614+4]..[28,614+5])
+        expression (nested.impl[28,614+8]..[28,614+9])
+          Pexp_constant
+          constant (nested.impl[28,614+8]..[28,614+9])
+            PConst_int (1,None)
+    ]
+]
+
+==== nested.impl, line 31: error in a module type inside a signature [impl]
+  31 | module type S = sig
+  32 |   module type T = sig
+  33 |     val x : -> int
+  34 |     val y : int
+  35 |   end
+  36 |   val z : int
+  37 | end
+---- 1 error
+File "nested.impl", line 33, characters 12-14:
+33 |     val x : -> int
+                 ^^
+Error: Syntax error: unexpected '->', expected a type
+---- as source, with holes as [%hole]
+module type S  =
+  sig
+    module type T  = sig val x : [%hole ] -> int val y : int end
+    val z : int
+  end
+---- parsetree
+[
+  structure_item (nested.impl[31,677+0]..[37,774+3])
+    Pstr_modtype "S" (nested.impl[31,677+12]..[31,677+13])
+      module_type (nested.impl[31,677+16]..[37,774+3])
+        Pmty_signature
+        [
+          signature_item (nested.impl[32,697+2]..[35,754+5])
+            Psig_modtype "T" (nested.impl[32,697+14]..[32,697+15])
+              module_type (nested.impl[32,697+18]..[35,754+5])
+                Pmty_signature
+                [
+                  signature_item (nested.impl[33,719+4]..[33,719+18])
+                    Psig_value
+                    value_description "x" (nested.impl[33,719+8]..[33,719+9]) (nested.impl[33,719+4]..[33,719+18])
+                      core_type (nested.impl[33,719+12]..[33,719+18])
+                        Ptyp_arrow
+                        Nolabel
+                        core_type (nested.impl[33,719+11]..[33,719+11]) ghost
+                          Ptyp_any
+                        core_type (nested.impl[33,719+15]..[33,719+18])
+                          Ptyp_constr "int" (nested.impl[33,719+15]..[33,719+18])
+                          []
+                      []
+                  signature_item (nested.impl[34,738+4]..[34,738+15])
+                    Psig_value
+                    value_description "y" (nested.impl[34,738+8]..[34,738+9]) (nested.impl[34,738+4]..[34,738+15])
+                      core_type (nested.impl[34,738+12]..[34,738+15])
+                        Ptyp_constr "int" (nested.impl[34,738+12]..[34,738+15])
+                        []
+                      []
+                ]
+          signature_item (nested.impl[36,760+2]..[36,760+13])
+            Psig_value
+            value_description "z" (nested.impl[36,760+6]..[36,760+7]) (nested.impl[36,760+2]..[36,760+13])
+              core_type (nested.impl[36,760+10]..[36,760+13])
+                Ptyp_constr "int" (nested.impl[36,760+10]..[36,760+13])
+                []
+              []
+        ]
+]
+
+==== nested.impl, line 40: error in one record field keeps the other fields [impl]
+  40 | let r = { a = 1 + ; b = 2; c = 3 }
+  41 | let s = 4
+---- 1 error
+File "nested.impl", line 40, characters 18-19:
+40 | let r = { a = 1 + ; b = 2; c = 3 }
+                       ^
+Error: Syntax error: unexpected ';', expected an expression
+---- as source, with holes as [%hole]
+let r = { a = (1 + ([%hole ])); b = 2; c = 3 }
+let s = 4
+---- parsetree
+[
+  structure_item (nested.impl[40,838+0]..[40,838+34])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[40,838+4]..[40,838+5])
+          Ppat_var "r" (nested.impl[40,838+4]..[40,838+5])
+        expression (nested.impl[40,838+8]..[40,838+34])
+          Pexp_record
+          [
+            "a" (nested.impl[40,838+10]..[40,838+11])
+              expression (nested.impl[40,838+14]..[40,838+17])
+                Pexp_apply
+                expression (nested.impl[40,838+16]..[40,838+17])
+                  Pexp_ident "+" (nested.impl[40,838+16]..[40,838+17])
+                [
+                  <arg>
+                  Nolabel
+                    expression (nested.impl[40,838+14]..[40,838+15])
+                      Pexp_constant
+                      constant (nested.impl[40,838+14]..[40,838+15])
+                        PConst_int (1,None)
+                  <arg>
+                  Nolabel
+                    expression (nested.impl[40,838+17]..[40,838+17]) ghost
+                      Pexp_hole                ]
+            "b" (nested.impl[40,838+20]..[40,838+21])
+              expression (nested.impl[40,838+24]..[40,838+25])
+                Pexp_constant
+                constant (nested.impl[40,838+24]..[40,838+25])
+                  PConst_int (2,None)
+            "c" (nested.impl[40,838+27]..[40,838+28])
+              expression (nested.impl[40,838+31]..[40,838+32])
+                Pexp_constant
+                constant (nested.impl[40,838+31]..[40,838+32])
+                  PConst_int (3,None)
+          ]
+          None
+    ]
+  structure_item (nested.impl[41,873+0]..[41,873+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[41,873+4]..[41,873+5])
+          Ppat_var "s" (nested.impl[41,873+4]..[41,873+5])
+        expression (nested.impl[41,873+8]..[41,873+9])
+          Pexp_constant
+          constant (nested.impl[41,873+8]..[41,873+9])
+            PConst_int (4,None)
+    ]
+]
+
+==== nested.impl, line 44: error in one record field declaration keeps the other fields [impl]
+  44 | type t = { a : int -> ; b : string; mutable c : float }
+  45 | type u = int
+---- 1 error
+File "nested.impl", line 44, characters 22-23:
+44 | type t = { a : int -> ; b : string; mutable c : float }
+                           ^
+Error: Syntax error: unexpected ';', expected a type
+---- as source, with holes as [%hole]
+type t = {
+  a: int -> [%hole ] ;
+  b: string ;
+  mutable c: float }
+type u = int
+---- parsetree
+[
+  structure_item (nested.impl[44,955+0]..[44,955+55])
+    Pstr_type Rec
+    [
+      type_declaration "t" (nested.impl[44,955+5]..[44,955+6]) (nested.impl[44,955+0]..[44,955+55])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_record
+            [
+              (nested.impl[44,955+11]..[44,955+23])
+                Immutable
+                "a" (nested.impl[44,955+11]..[44,955+12])                core_type (nested.impl[44,955+15]..[44,955+21])
+                  Ptyp_arrow
+                  Nolabel
+                  core_type (nested.impl[44,955+15]..[44,955+18])
+                    Ptyp_constr "int" (nested.impl[44,955+15]..[44,955+18])
+                    []
+                  core_type (nested.impl[44,955+21]..[44,955+21]) ghost
+                    Ptyp_any
+              (nested.impl[44,955+24]..[44,955+35])
+                Immutable
+                "b" (nested.impl[44,955+24]..[44,955+25])                core_type (nested.impl[44,955+28]..[44,955+34])
+                  Ptyp_constr "string" (nested.impl[44,955+28]..[44,955+34])
+                  []
+              (nested.impl[44,955+36]..[44,955+53])
+                Mutable
+                "c" (nested.impl[44,955+44]..[44,955+45])                core_type (nested.impl[44,955+48]..[44,955+53])
+                  Ptyp_constr "float" (nested.impl[44,955+48]..[44,955+53])
+                  []
+            ]
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (nested.impl[45,1011+0]..[45,1011+12])
+    Pstr_type Rec
+    [
+      type_declaration "u" (nested.impl[45,1011+5]..[45,1011+6]) (nested.impl[45,1011+0]..[45,1011+12])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (nested.impl[45,1011+9]..[45,1011+12])
+              Ptyp_constr "int" (nested.impl[45,1011+9]..[45,1011+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== nested.impl, line 48: error in one list element [impl]
+  48 | let l = [1; 2 +; 3; 4]
+  49 | let m = 5
+---- 1 error
+File "nested.impl", line 48, characters 15-16:
+48 | let l = [1; 2 +; 3; 4]
+                    ^
+Error: Syntax error: unexpected ';', expected an expression
+---- as source, with holes as [%hole]
+let l = [1; 2 + ([%hole ]); 3; 4]
+let m = 5
+---- parsetree
+[
+  structure_item (nested.impl[48,1061+0]..[48,1061+22])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[48,1061+4]..[48,1061+5])
+          Ppat_var "l" (nested.impl[48,1061+4]..[48,1061+5])
+        expression (nested.impl[48,1061+8]..[48,1061+22])
+          Pexp_construct "::" (nested.impl[48,1061+9]..[48,1061+22]) ghost
+          Some
+            expression (nested.impl[48,1061+9]..[48,1061+22]) ghost
+              Pexp_tuple
+              [
+                None
+                expression (nested.impl[48,1061+9]..[48,1061+10])
+                  Pexp_constant
+                  constant (nested.impl[48,1061+9]..[48,1061+10])
+                    PConst_int (1,None)
+                None
+                expression (nested.impl[48,1061+12]..[48,1061+22]) ghost
+                  Pexp_construct "::" (nested.impl[48,1061+12]..[48,1061+22]) ghost
+                  Some
+                    expression (nested.impl[48,1061+12]..[48,1061+22]) ghost
+                      Pexp_tuple
+                      [
+                        None
+                        expression (nested.impl[48,1061+12]..[48,1061+15])
+                          Pexp_apply
+                          expression (nested.impl[48,1061+14]..[48,1061+15])
+                            Pexp_ident "+" (nested.impl[48,1061+14]..[48,1061+15])
+                          [
+                            <arg>
+                            Nolabel
+                              expression (nested.impl[48,1061+12]..[48,1061+13])
+                                Pexp_constant
+                                constant (nested.impl[48,1061+12]..[48,1061+13])
+                                  PConst_int (2,None)
+                            <arg>
+                            Nolabel
+                              expression (nested.impl[48,1061+15]..[48,1061+15]) ghost
+                                Pexp_hole                          ]
+                        None
+                        expression (nested.impl[48,1061+17]..[48,1061+22]) ghost
+                          Pexp_construct "::" (nested.impl[48,1061+17]..[48,1061+22]) ghost
+                          Some
+                            expression (nested.impl[48,1061+17]..[48,1061+22]) ghost
+                              Pexp_tuple
+                              [
+                                None
+                                expression (nested.impl[48,1061+17]..[48,1061+18])
+                                  Pexp_constant
+                                  constant (nested.impl[48,1061+17]..[48,1061+18])
+                                    PConst_int (3,None)
+                                None
+                                expression (nested.impl[48,1061+20]..[48,1061+22]) ghost
+                                  Pexp_construct "::" (nested.impl[48,1061+20]..[48,1061+22]) ghost
+                                  Some
+                                    expression (nested.impl[48,1061+20]..[48,1061+22]) ghost
+                                      Pexp_tuple
+                                      [
+                                        None
+                                        expression (nested.impl[48,1061+20]..[48,1061+21])
+                                          Pexp_constant
+                                          constant (nested.impl[48,1061+20]..[48,1061+21])
+                                            PConst_int (4,None)
+                                        None
+                                        expression (nested.impl[48,1061+21]..[48,1061+22]) ghost
+                                          Pexp_construct "[]" (nested.impl[48,1061+21]..[48,1061+22]) ghost
+                                          None
+                                      ]
+                              ]
+                      ]
+              ]
+    ]
+  structure_item (nested.impl[49,1084+0]..[49,1084+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[49,1084+4]..[49,1084+5])
+          Ppat_var "m" (nested.impl[49,1084+4]..[49,1084+5])
+        expression (nested.impl[49,1084+8]..[49,1084+9])
+          Pexp_constant
+          constant (nested.impl[49,1084+8]..[49,1084+9])
+            PConst_int (5,None)
+    ]
+]
+
+==== nested.impl, line 52: error in one tuple component [impl]
+  52 | let t = (1, (2 + ), 3)
+  53 | let u = 4
+---- 1 error
+File "nested.impl", line 52, characters 17-18:
+52 | let t = (1, (2 + ), 3)
+                      ^
+Error: Syntax error: unexpected ')', expected an expression
+---- as source, with holes as [%hole]
+let t = (1, (2 + ([%hole ])), 3)
+let u = 4
+---- parsetree
+[
+  structure_item (nested.impl[52,1134+0]..[52,1134+22])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[52,1134+4]..[52,1134+5])
+          Ppat_var "t" (nested.impl[52,1134+4]..[52,1134+5])
+        expression (nested.impl[52,1134+8]..[52,1134+22])
+          Pexp_tuple
+          [
+            None
+            expression (nested.impl[52,1134+9]..[52,1134+10])
+              Pexp_constant
+              constant (nested.impl[52,1134+9]..[52,1134+10])
+                PConst_int (1,None)
+            None
+            expression (nested.impl[52,1134+12]..[52,1134+18])
+              Pexp_apply
+              expression (nested.impl[52,1134+15]..[52,1134+16])
+                Pexp_ident "+" (nested.impl[52,1134+15]..[52,1134+16])
+              [
+                <arg>
+                Nolabel
+                  expression (nested.impl[52,1134+13]..[52,1134+14])
+                    Pexp_constant
+                    constant (nested.impl[52,1134+13]..[52,1134+14])
+                      PConst_int (2,None)
+                <arg>
+                Nolabel
+                  expression (nested.impl[52,1134+16]..[52,1134+16]) ghost
+                    Pexp_hole              ]
+            None
+            expression (nested.impl[52,1134+20]..[52,1134+21])
+              Pexp_constant
+              constant (nested.impl[52,1134+20]..[52,1134+21])
+                PConst_int (3,None)
+          ]
+    ]
+  structure_item (nested.impl[53,1157+0]..[53,1157+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[53,1157+4]..[53,1157+5])
+          Ppat_var "u" (nested.impl[53,1157+4]..[53,1157+5])
+        expression (nested.impl[53,1157+8]..[53,1157+9])
+          Pexp_constant
+          constant (nested.impl[53,1157+8]..[53,1157+9])
+            PConst_int (4,None)
+    ]
+]
+
+==== nested.impl, line 56: error in one match case keeps the other cases [impl]
+  56 | let f x =
+  57 |   match x with
+  58 |   | A -> 1 +
+  59 |   | B -> 2
+  60 |   | C -> 3
+  61 | let g = 4
+---- 1 error
+File "nested.impl", line 59, characters 2-3:
+59 |   | B -> 2
+       ^
+Error: Syntax error: unexpected '|', expected an expression
+---- as source, with holes as [%hole]
+let f x = match x with | A -> 1 + ([%hole ]) | B -> 2 | C -> 3
+let g = 4
+---- parsetree
+[
+  structure_item (nested.impl[56,1224+0]..[60,1273+10])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[56,1224+4]..[56,1224+5])
+          Ppat_var "f" (nested.impl[56,1224+4]..[56,1224+5])
+        expression (nested.impl[56,1224+6]..[60,1273+10]) ghost
+          Pexp_function
+          [
+            Pparam_val (nested.impl[56,1224+6]..[56,1224+7])
+              Nolabel
+              None
+              pattern (nested.impl[56,1224+6]..[56,1224+7])
+                Ppat_var "x" (nested.impl[56,1224+6]..[56,1224+7])
+          ]
+          None
+          Pfunction_body
+            expression (nested.impl[57,1234+2]..[60,1273+10])
+              Pexp_match
+              expression (nested.impl[57,1234+8]..[57,1234+9])
+                Pexp_ident "x" (nested.impl[57,1234+8]..[57,1234+9])
+              [
+                <case>
+                  pattern (nested.impl[58,1249+4]..[58,1249+5])
+                    Ppat_construct "A" (nested.impl[58,1249+4]..[58,1249+5])
+                    None
+                  expression (nested.impl[58,1249+9]..[58,1249+12])
+                    Pexp_apply
+                    expression (nested.impl[58,1249+11]..[58,1249+12])
+                      Pexp_ident "+" (nested.impl[58,1249+11]..[58,1249+12])
+                    [
+                      <arg>
+                      Nolabel
+                        expression (nested.impl[58,1249+9]..[58,1249+10])
+                          Pexp_constant
+                          constant (nested.impl[58,1249+9]..[58,1249+10])
+                            PConst_int (1,None)
+                      <arg>
+                      Nolabel
+                        expression (nested.impl[58,1249+12]..[58,1249+12]) ghost
+                          Pexp_hole                    ]
+                <case>
+                  pattern (nested.impl[59,1262+4]..[59,1262+5])
+                    Ppat_construct "B" (nested.impl[59,1262+4]..[59,1262+5])
+                    None
+                  expression (nested.impl[59,1262+9]..[59,1262+10])
+                    Pexp_constant
+                    constant (nested.impl[59,1262+9]..[59,1262+10])
+                      PConst_int (2,None)
+                <case>
+                  pattern (nested.impl[60,1273+4]..[60,1273+5])
+                    Ppat_construct "C" (nested.impl[60,1273+4]..[60,1273+5])
+                    None
+                  expression (nested.impl[60,1273+9]..[60,1273+10])
+                    Pexp_constant
+                    constant (nested.impl[60,1273+9]..[60,1273+10])
+                      PConst_int (3,None)
+              ]
+    ]
+  structure_item (nested.impl[61,1284+0]..[61,1284+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[61,1284+4]..[61,1284+5])
+          Ppat_var "g" (nested.impl[61,1284+4]..[61,1284+5])
+        expression (nested.impl[61,1284+8]..[61,1284+9])
+          Pexp_constant
+          constant (nested.impl[61,1284+8]..[61,1284+9])
+            PConst_int (4,None)
+    ]
+]
+
+==== nested.impl, line 64: error in a case pattern keeps the other cases [impl]
+  64 | let f x =
+  65 |   match x with
+  66 |   | A (1, ) -> 1
+  67 |   | B -> 2
+  68 |   | C -> 3
+  69 | let g = 4
+---- 1 error
+File "nested.impl", line 66, characters 10-11:
+66 |   | A (1, ) -> 1
+               ^
+Error: Syntax error: unexpected ')', expected a pattern
+---- as source, with holes as [%hole]
+let f x = match x with | A (1, [%hole ]) -> 1 | B -> 2 | C -> 3
+let g = 4
+---- parsetree
+[
+  structure_item (nested.impl[64,1351+0]..[68,1404+10])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[64,1351+4]..[64,1351+5])
+          Ppat_var "f" (nested.impl[64,1351+4]..[64,1351+5])
+        expression (nested.impl[64,1351+6]..[68,1404+10]) ghost
+          Pexp_function
+          [
+            Pparam_val (nested.impl[64,1351+6]..[64,1351+7])
+              Nolabel
+              None
+              pattern (nested.impl[64,1351+6]..[64,1351+7])
+                Ppat_var "x" (nested.impl[64,1351+6]..[64,1351+7])
+          ]
+          None
+          Pfunction_body
+            expression (nested.impl[65,1361+2]..[68,1404+10])
+              Pexp_match
+              expression (nested.impl[65,1361+8]..[65,1361+9])
+                Pexp_ident "x" (nested.impl[65,1361+8]..[65,1361+9])
+              [
+                <case>
+                  pattern (nested.impl[66,1376+4]..[66,1376+11])
+                    Ppat_construct "A" (nested.impl[66,1376+4]..[66,1376+5])
+                    Some
+                      []
+                      pattern (nested.impl[66,1376+6]..[66,1376+11])
+                        Ppat_tuple
+ Closed
+                        [
+                          None
+                          pattern (nested.impl[66,1376+7]..[66,1376+8])
+                            Ppat_constant
+                            constant (nested.impl[66,1376+7]..[66,1376+8])
+                              PConst_int (1,None)
+                          None
+                          pattern (nested.impl[66,1376+9]..[66,1376+9]) ghost
+                            Ppat_any
+                        ]
+                  expression (nested.impl[66,1376+15]..[66,1376+16])
+                    Pexp_constant
+                    constant (nested.impl[66,1376+15]..[66,1376+16])
+                      PConst_int (1,None)
+                <case>
+                  pattern (nested.impl[67,1393+4]..[67,1393+5])
+                    Ppat_construct "B" (nested.impl[67,1393+4]..[67,1393+5])
+                    None
+                  expression (nested.impl[67,1393+9]..[67,1393+10])
+                    Pexp_constant
+                    constant (nested.impl[67,1393+9]..[67,1393+10])
+                      PConst_int (2,None)
+                <case>
+                  pattern (nested.impl[68,1404+4]..[68,1404+5])
+                    Ppat_construct "C" (nested.impl[68,1404+4]..[68,1404+5])
+                    None
+                  expression (nested.impl[68,1404+9]..[68,1404+10])
+                    Pexp_constant
+                    constant (nested.impl[68,1404+9]..[68,1404+10])
+                      PConst_int (3,None)
+              ]
+    ]
+  structure_item (nested.impl[69,1415+0]..[69,1415+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[69,1415+4]..[69,1415+5])
+          Ppat_var "g" (nested.impl[69,1415+4]..[69,1415+5])
+        expression (nested.impl[69,1415+8]..[69,1415+9])
+          Pexp_constant
+          constant (nested.impl[69,1415+8]..[69,1415+9])
+            PConst_int (4,None)
+    ]
+]
+
+==== nested.impl, line 72: error in a when guard [impl]
+  72 | let f x =
+  73 |   match x with
+  74 |   | A y when y > -> 1
+  75 |   | B -> 2
+  76 | let g = 4
+---- 1 error
+File "nested.impl", line 74, characters 17-19:
+74 |   | A y when y > -> 1
+                      ^^
+Error: Syntax error: unexpected '->', expected an expression
+---- as source, with holes as [%hole]
+let f x = match x with | A y when y > ([%hole ]) -> 1 | B -> 2
+let g = 4
+---- parsetree
+[
+  structure_item (nested.impl[72,1458+0]..[75,1505+10])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[72,1458+4]..[72,1458+5])
+          Ppat_var "f" (nested.impl[72,1458+4]..[72,1458+5])
+        expression (nested.impl[72,1458+6]..[75,1505+10]) ghost
+          Pexp_function
+          [
+            Pparam_val (nested.impl[72,1458+6]..[72,1458+7])
+              Nolabel
+              None
+              pattern (nested.impl[72,1458+6]..[72,1458+7])
+                Ppat_var "x" (nested.impl[72,1458+6]..[72,1458+7])
+          ]
+          None
+          Pfunction_body
+            expression (nested.impl[73,1468+2]..[75,1505+10])
+              Pexp_match
+              expression (nested.impl[73,1468+8]..[73,1468+9])
+                Pexp_ident "x" (nested.impl[73,1468+8]..[73,1468+9])
+              [
+                <case>
+                  pattern (nested.impl[74,1483+4]..[74,1483+7])
+                    Ppat_construct "A" (nested.impl[74,1483+4]..[74,1483+5])
+                    Some
+                      []
+                      pattern (nested.impl[74,1483+6]..[74,1483+7])
+                        Ppat_var "y" (nested.impl[74,1483+6]..[74,1483+7])
+                  <when>
+                    expression (nested.impl[74,1483+13]..[74,1483+16])
+                      Pexp_apply
+                      expression (nested.impl[74,1483+15]..[74,1483+16])
+                        Pexp_ident ">" (nested.impl[74,1483+15]..[74,1483+16])
+                      [
+                        <arg>
+                        Nolabel
+                          expression (nested.impl[74,1483+13]..[74,1483+14])
+                            Pexp_ident "y" (nested.impl[74,1483+13]..[74,1483+14])
+                        <arg>
+                        Nolabel
+                          expression (nested.impl[74,1483+16]..[74,1483+16]) ghost
+                            Pexp_hole                      ]
+                  expression (nested.impl[74,1483+20]..[74,1483+21])
+                    Pexp_constant
+                    constant (nested.impl[74,1483+20]..[74,1483+21])
+                      PConst_int (1,None)
+                <case>
+                  pattern (nested.impl[75,1505+4]..[75,1505+5])
+                    Ppat_construct "B" (nested.impl[75,1505+4]..[75,1505+5])
+                    None
+                  expression (nested.impl[75,1505+9]..[75,1505+10])
+                    Pexp_constant
+                    constant (nested.impl[75,1505+9]..[75,1505+10])
+                      PConst_int (2,None)
+              ]
+    ]
+  structure_item (nested.impl[76,1516+0]..[76,1516+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[76,1516+4]..[76,1516+5])
+          Ppat_var "g" (nested.impl[76,1516+4]..[76,1516+5])
+        expression (nested.impl[76,1516+8]..[76,1516+9])
+          Pexp_constant
+          constant (nested.impl[76,1516+8]..[76,1516+9])
+            PConst_int (4,None)
+    ]
+]
+
+==== nested.impl, line 79: error in a nested match [impl]
+  79 | let f x y =
+  80 |   match x with
+  81 |   | A ->
+  82 |     (match y with
+  83 |      | C -> (1
+  84 |      | D -> 2)
+  85 |   | B -> 3
+  86 | let g = 4
+---- 1 error
+File "nested.impl", line 84, characters 5-6:
+84 |      | D -> 2)
+          ^
+Error: Syntax error: unexpected '|', expected ')'
+---- as source, with holes as [%hole]
+let f x y = match x with | A -> (match y with | C -> 1 | D -> 2) | B -> 3
+let g = 4
+---- parsetree
+[
+  structure_item (nested.impl[79,1561+0]..[85,1645+10])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[79,1561+4]..[79,1561+5])
+          Ppat_var "f" (nested.impl[79,1561+4]..[79,1561+5])
+        expression (nested.impl[79,1561+6]..[85,1645+10]) ghost
+          Pexp_function
+          [
+            Pparam_val (nested.impl[79,1561+6]..[79,1561+7])
+              Nolabel
+              None
+              pattern (nested.impl[79,1561+6]..[79,1561+7])
+                Ppat_var "x" (nested.impl[79,1561+6]..[79,1561+7])
+            Pparam_val (nested.impl[79,1561+8]..[79,1561+9])
+              Nolabel
+              None
+              pattern (nested.impl[79,1561+8]..[79,1561+9])
+                Ppat_var "y" (nested.impl[79,1561+8]..[79,1561+9])
+          ]
+          None
+          Pfunction_body
+            expression (nested.impl[80,1573+2]..[85,1645+10])
+              Pexp_match
+              expression (nested.impl[80,1573+8]..[80,1573+9])
+                Pexp_ident "x" (nested.impl[80,1573+8]..[80,1573+9])
+              [
+                <case>
+                  pattern (nested.impl[81,1588+4]..[81,1588+5])
+                    Ppat_construct "A" (nested.impl[81,1588+4]..[81,1588+5])
+                    None
+                  expression (nested.impl[82,1597+4]..[84,1630+14])
+                    Pexp_match
+                    expression (nested.impl[82,1597+11]..[82,1597+12])
+                      Pexp_ident "y" (nested.impl[82,1597+11]..[82,1597+12])
+                    [
+                      <case>
+                        pattern (nested.impl[83,1615+7]..[83,1615+8])
+                          Ppat_construct "C" (nested.impl[83,1615+7]..[83,1615+8])
+                          None
+                        expression (nested.impl[83,1615+12]..[83,1615+14])
+                          Pexp_constant
+                          constant (nested.impl[83,1615+13]..[83,1615+14])
+                            PConst_int (1,None)
+                      <case>
+                        pattern (nested.impl[84,1630+7]..[84,1630+8])
+                          Ppat_construct "D" (nested.impl[84,1630+7]..[84,1630+8])
+                          None
+                        expression (nested.impl[84,1630+12]..[84,1630+13])
+                          Pexp_constant
+                          constant (nested.impl[84,1630+12]..[84,1630+13])
+                            PConst_int (2,None)
+                    ]
+                <case>
+                  pattern (nested.impl[85,1645+4]..[85,1645+5])
+                    Ppat_construct "B" (nested.impl[85,1645+4]..[85,1645+5])
+                    None
+                  expression (nested.impl[85,1645+9]..[85,1645+10])
+                    Pexp_constant
+                    constant (nested.impl[85,1645+9]..[85,1645+10])
+                      PConst_int (3,None)
+              ]
+    ]
+  structure_item (nested.impl[86,1656+0]..[86,1656+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[86,1656+4]..[86,1656+5])
+          Ppat_var "g" (nested.impl[86,1656+4]..[86,1656+5])
+        expression (nested.impl[86,1656+8]..[86,1656+9])
+          Pexp_constant
+          constant (nested.impl[86,1656+8]..[86,1656+9])
+            PConst_int (4,None)
+    ]
+]
+
+==== nested.impl, line 89: error in a function argument keeps the other arguments [impl]
+  89 | let x = f a (b + ) c ~d:(1 +) ~e
+  90 | let y = 4
+---- 2 errors
+File "nested.impl", line 89, characters 17-18:
+89 | let x = f a (b + ) c ~d:(1 +) ~e
+                      ^
+Error: Syntax error: unexpected ')', expected an expression
+File "nested.impl", line 89, characters 28-29:
+89 | let x = f a (b + ) c ~d:(1 +) ~e
+                                 ^
+Error: Syntax error: unexpected ')', expected an expression
+---- as source, with holes as [%hole]
+let x = f a (b + ([%hole ])) c ~d:(1 + ([%hole ])) ~e
+let y = 4
+---- parsetree
+[
+  structure_item (nested.impl[89,1732+0]..[89,1732+32])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[89,1732+4]..[89,1732+5])
+          Ppat_var "x" (nested.impl[89,1732+4]..[89,1732+5])
+        expression (nested.impl[89,1732+8]..[89,1732+32])
+          Pexp_apply
+          expression (nested.impl[89,1732+8]..[89,1732+9])
+            Pexp_ident "f" (nested.impl[89,1732+8]..[89,1732+9])
+          [
+            <arg>
+            Nolabel
+              expression (nested.impl[89,1732+10]..[89,1732+11])
+                Pexp_ident "a" (nested.impl[89,1732+10]..[89,1732+11])
+            <arg>
+            Nolabel
+              expression (nested.impl[89,1732+12]..[89,1732+18])
+                Pexp_apply
+                expression (nested.impl[89,1732+15]..[89,1732+16])
+                  Pexp_ident "+" (nested.impl[89,1732+15]..[89,1732+16])
+                [
+                  <arg>
+                  Nolabel
+                    expression (nested.impl[89,1732+13]..[89,1732+14])
+                      Pexp_ident "b" (nested.impl[89,1732+13]..[89,1732+14])
+                  <arg>
+                  Nolabel
+                    expression (nested.impl[89,1732+16]..[89,1732+16]) ghost
+                      Pexp_hole                ]
+            <arg>
+            Nolabel
+              expression (nested.impl[89,1732+19]..[89,1732+20])
+                Pexp_ident "c" (nested.impl[89,1732+19]..[89,1732+20])
+            <arg>
+            Labelled "d"
+              expression (nested.impl[89,1732+24]..[89,1732+29])
+                Pexp_apply
+                expression (nested.impl[89,1732+27]..[89,1732+28])
+                  Pexp_ident "+" (nested.impl[89,1732+27]..[89,1732+28])
+                [
+                  <arg>
+                  Nolabel
+                    expression (nested.impl[89,1732+25]..[89,1732+26])
+                      Pexp_constant
+                      constant (nested.impl[89,1732+25]..[89,1732+26])
+                        PConst_int (1,None)
+                  <arg>
+                  Nolabel
+                    expression (nested.impl[89,1732+28]..[89,1732+28]) ghost
+                      Pexp_hole                ]
+            <arg>
+            Labelled "e"
+              expression (nested.impl[89,1732+31]..[89,1732+32])
+                Pexp_ident "e" (nested.impl[89,1732+31]..[89,1732+32])
+          ]
+    ]
+  structure_item (nested.impl[90,1765+0]..[90,1765+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[90,1765+4]..[90,1765+5])
+          Ppat_var "y" (nested.impl[90,1765+4]..[90,1765+5])
+        expression (nested.impl[90,1765+8]..[90,1765+9])
+          Pexp_constant
+          constant (nested.impl[90,1765+8]..[90,1765+9])
+            PConst_int (4,None)
+    ]
+]
+
+==== nested.impl, line 93: error in a let binding of a let ... and ... [impl]
+  93 | let x = 1 + and y = 2 and z = 3
+  94 | let w = 4
+---- 1 error
+File "nested.impl", line 93, characters 12-15:
+93 | let x = 1 + and y = 2 and z = 3
+                 ^^^
+Error: Syntax error: unexpected keyword and, expected an expression
+---- as source, with holes as [%hole]
+let x = 1 + ([%hole ])
+and y = 2
+and z = 3
+let w = 4
+---- parsetree
+[
+  structure_item (nested.impl[93,1830+0]..[93,1830+31])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[93,1830+4]..[93,1830+5])
+          Ppat_var "x" (nested.impl[93,1830+4]..[93,1830+5])
+        expression (nested.impl[93,1830+8]..[93,1830+11])
+          Pexp_apply
+          expression (nested.impl[93,1830+10]..[93,1830+11])
+            Pexp_ident "+" (nested.impl[93,1830+10]..[93,1830+11])
+          [
+            <arg>
+            Nolabel
+              expression (nested.impl[93,1830+8]..[93,1830+9])
+                Pexp_constant
+                constant (nested.impl[93,1830+8]..[93,1830+9])
+                  PConst_int (1,None)
+            <arg>
+            Nolabel
+              expression (nested.impl[93,1830+11]..[93,1830+11]) ghost
+                Pexp_hole          ]
+      <def>
+        pattern (nested.impl[93,1830+16]..[93,1830+17])
+          Ppat_var "y" (nested.impl[93,1830+16]..[93,1830+17])
+        expression (nested.impl[93,1830+20]..[93,1830+21])
+          Pexp_constant
+          constant (nested.impl[93,1830+20]..[93,1830+21])
+            PConst_int (2,None)
+      <def>
+        pattern (nested.impl[93,1830+26]..[93,1830+27])
+          Ppat_var "z" (nested.impl[93,1830+26]..[93,1830+27])
+        expression (nested.impl[93,1830+30]..[93,1830+31])
+          Pexp_constant
+          constant (nested.impl[93,1830+30]..[93,1830+31])
+            PConst_int (3,None)
+    ]
+  structure_item (nested.impl[94,1862+0]..[94,1862+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[94,1862+4]..[94,1862+5])
+          Ppat_var "w" (nested.impl[94,1862+4]..[94,1862+5])
+        expression (nested.impl[94,1862+8]..[94,1862+9])
+          Pexp_constant
+          constant (nested.impl[94,1862+8]..[94,1862+9])
+            PConst_int (4,None)
+    ]
+]
+
+==== nested.impl, line 97: error in a method keeps the other methods [impl]
+  97 | class c = object
+  98 |   val x = 1
+  99 |   method m = x +
+ 100 |   method n = 2
+ 101 | end
+ 102 | let y = 3
+---- 1 error
+File "nested.impl", line 100, characters 2-8:
+100 |   method n = 2
+        ^^^^^^
+Error: Syntax error: unexpected keyword method, expected an expression
+---- as source, with holes as [%hole]
+class c = object val x = 1 method m = x + ([%hole ]) method n = 2 end
+let y = 3
+---- parsetree
+[
+  structure_item (nested.impl[97,1925+0]..[101,1986+3])
+    Pstr_class
+    [
+      class_declaration (nested.impl[97,1925+0]..[101,1986+3])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "c" (nested.impl[97,1925+6]..[97,1925+7])
+        pci_expr =
+          class_expr (nested.impl[97,1925+10]..[101,1986+3])
+            Pcl_structure
+            class_structure
+              pattern (nested.impl[97,1925+16]..[97,1925+16]) ghost
+                Ppat_any
+              [
+                class_field (nested.impl[98,1942+2]..[98,1942+11])
+                  Pcf_val Immutable
+                    "x" (nested.impl[98,1942+6]..[98,1942+7])
+                    Concrete Fresh
+                    expression (nested.impl[98,1942+10]..[98,1942+11])
+                      Pexp_constant
+                      constant (nested.impl[98,1942+10]..[98,1942+11])
+                        PConst_int (1,None)
+                class_field (nested.impl[99,1954+2]..[99,1954+16])
+                  Pcf_method Public
+                    "m" (nested.impl[99,1954+9]..[99,1954+10])
+                    Concrete Fresh
+                    expression (nested.impl[99,1954+13]..[99,1954+16]) ghost
+                      Pexp_poly
+                      expression (nested.impl[99,1954+13]..[99,1954+16])
+                        Pexp_apply
+                        expression (nested.impl[99,1954+15]..[99,1954+16])
+                          Pexp_ident "+" (nested.impl[99,1954+15]..[99,1954+16])
+                        [
+                          <arg>
+                          Nolabel
+                            expression (nested.impl[99,1954+13]..[99,1954+14])
+                              Pexp_ident "x" (nested.impl[99,1954+13]..[99,1954+14])
+                          <arg>
+                          Nolabel
+                            expression (nested.impl[99,1954+16]..[99,1954+16]) ghost
+                              Pexp_hole                        ]
+                      None
+                class_field (nested.impl[100,1971+2]..[100,1971+14])
+                  Pcf_method Public
+                    "n" (nested.impl[100,1971+9]..[100,1971+10])
+                    Concrete Fresh
+                    expression (nested.impl[100,1971+13]..[100,1971+14]) ghost
+                      Pexp_poly
+                      expression (nested.impl[100,1971+13]..[100,1971+14])
+                        Pexp_constant
+                        constant (nested.impl[100,1971+13]..[100,1971+14])
+                          PConst_int (2,None)
+                      None
+              ]
+    ]
+  structure_item (nested.impl[102,1990+0]..[102,1990+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[102,1990+4]..[102,1990+5])
+          Ppat_var "y" (nested.impl[102,1990+4]..[102,1990+5])
+        expression (nested.impl[102,1990+8]..[102,1990+9])
+          Pexp_constant
+          constant (nested.impl[102,1990+8]..[102,1990+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== nested.impl, line 105: error in a class type [impl]
+ 105 | class type ct = object
+ 106 |   method m : int ->
+ 107 |   method n : int
+ 108 | end
+ 109 | let y = 3
+---- 1 error
+File "nested.impl", line 107, characters 2-8:
+107 |   method n : int
+        ^^^^^^
+Error: Syntax error: unexpected keyword method, expected a type
+---- as source, with holes as [%hole]
+class type ct = object method  m : int -> [%hole ] method  n : int end
+let y = 3
+---- parsetree
+[
+  structure_item (nested.impl[105,2033+0]..[108,2093+3])
+    Pstr_class_type
+    [
+      class_type_declaration (nested.impl[105,2033+0]..[108,2093+3])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "ct" (nested.impl[105,2033+11]..[105,2033+13])
+        pci_expr =
+          class_type (nested.impl[105,2033+16]..[108,2093+3])
+            Pcty_signature
+            class_signature
+              core_type (nested.impl[105,2033+22]..[105,2033+22]) ghost
+                Ptyp_any
+              [
+                class_type_field (nested.impl[106,2056+2]..[106,2056+19])
+                  Pctf_method "m" Public Concrete
+                    core_type (nested.impl[106,2056+13]..[106,2056+19])
+                      Ptyp_arrow
+                      Nolabel
+                      core_type (nested.impl[106,2056+13]..[106,2056+16])
+                        Ptyp_constr "int" (nested.impl[106,2056+13]..[106,2056+16])
+                        []
+                      core_type (nested.impl[106,2056+19]..[106,2056+19]) ghost
+                        Ptyp_any
+                class_type_field (nested.impl[107,2076+2]..[107,2076+16])
+                  Pctf_method "n" Public Concrete
+                    core_type (nested.impl[107,2076+13]..[107,2076+16])
+                      Ptyp_constr "int" (nested.impl[107,2076+13]..[107,2076+16])
+                      []
+              ]
+    ]
+  structure_item (nested.impl[109,2097+0]..[109,2097+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[109,2097+4]..[109,2097+5])
+          Ppat_var "y" (nested.impl[109,2097+4]..[109,2097+5])
+        expression (nested.impl[109,2097+8]..[109,2097+9])
+          Pexp_constant
+          constant (nested.impl[109,2097+8]..[109,2097+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== nested.impl, line 112: error in an object expression [impl]
+ 112 | let o = object (self)
+ 113 |   method m = (1
+ 114 |   method n = 2
+ 115 | end
+ 116 | let y = 3
+---- 1 error
+File "nested.impl", line 114, characters 2-8:
+114 |   method n = 2
+        ^^^^^^
+Error: Syntax error: ) expected
+File "nested.impl", line 113, characters 13-14:
+113 |   method m = (1
+                   ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+let o = object (self) method m = 1 method n = 2 end
+let y = 3
+---- parsetree
+[
+  structure_item (nested.impl[112,2148+0]..[115,2201+3])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[112,2148+4]..[112,2148+5])
+          Ppat_var "o" (nested.impl[112,2148+4]..[112,2148+5])
+        expression (nested.impl[112,2148+8]..[115,2201+3])
+          Pexp_object
+          class_structure
+            pattern (nested.impl[112,2148+15]..[112,2148+21])
+              Ppat_var "self" (nested.impl[112,2148+16]..[112,2148+20])
+            [
+              class_field (nested.impl[113,2170+2]..[113,2170+15])
+                Pcf_method Public
+                  "m" (nested.impl[113,2170+9]..[113,2170+10])
+                  Concrete Fresh
+                  expression (nested.impl[113,2170+13]..[113,2170+15]) ghost
+                    Pexp_poly
+                    expression (nested.impl[113,2170+13]..[113,2170+15])
+                      Pexp_constant
+                      constant (nested.impl[113,2170+14]..[113,2170+15])
+                        PConst_int (1,None)
+                    None
+              class_field (nested.impl[114,2186+2]..[114,2186+14])
+                Pcf_method Public
+                  "n" (nested.impl[114,2186+9]..[114,2186+10])
+                  Concrete Fresh
+                  expression (nested.impl[114,2186+13]..[114,2186+14]) ghost
+                    Pexp_poly
+                    expression (nested.impl[114,2186+13]..[114,2186+14])
+                      Pexp_constant
+                      constant (nested.impl[114,2186+13]..[114,2186+14])
+                        PConst_int (2,None)
+                    None
+            ]
+    ]
+  structure_item (nested.impl[116,2205+0]..[116,2205+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[116,2205+4]..[116,2205+5])
+          Ppat_var "y" (nested.impl[116,2205+4]..[116,2205+5])
+        expression (nested.impl[116,2205+8]..[116,2205+9])
+          Pexp_constant
+          constant (nested.impl[116,2205+8]..[116,2205+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== nested.impl, line 119: error deep inside nested parentheses [impl]
+ 119 | let x = (((1 + ) * 2) - 3)
+ 120 | let y = 4
+---- 1 error
+File "nested.impl", line 119, characters 15-16:
+119 | let x = (((1 + ) * 2) - 3)
+                     ^
+Error: Syntax error: unexpected ')', expected an expression
+---- as source, with holes as [%hole]
+let x = ((1 + ([%hole ])) * 2) - 3
+let y = 4
+---- parsetree
+[
+  structure_item (nested.impl[119,2263+0]..[119,2263+26])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[119,2263+4]..[119,2263+5])
+          Ppat_var "x" (nested.impl[119,2263+4]..[119,2263+5])
+        expression (nested.impl[119,2263+8]..[119,2263+26])
+          Pexp_apply
+          expression (nested.impl[119,2263+22]..[119,2263+23])
+            Pexp_ident "-" (nested.impl[119,2263+22]..[119,2263+23])
+          [
+            <arg>
+            Nolabel
+              expression (nested.impl[119,2263+9]..[119,2263+21])
+                Pexp_apply
+                expression (nested.impl[119,2263+17]..[119,2263+18])
+                  Pexp_ident "*" (nested.impl[119,2263+17]..[119,2263+18])
+                [
+                  <arg>
+                  Nolabel
+                    expression (nested.impl[119,2263+10]..[119,2263+16])
+                      Pexp_apply
+                      expression (nested.impl[119,2263+13]..[119,2263+14])
+                        Pexp_ident "+" (nested.impl[119,2263+13]..[119,2263+14])
+                      [
+                        <arg>
+                        Nolabel
+                          expression (nested.impl[119,2263+11]..[119,2263+12])
+                            Pexp_constant
+                            constant (nested.impl[119,2263+11]..[119,2263+12])
+                              PConst_int (1,None)
+                        <arg>
+                        Nolabel
+                          expression (nested.impl[119,2263+14]..[119,2263+14]) ghost
+                            Pexp_hole                      ]
+                  <arg>
+                  Nolabel
+                    expression (nested.impl[119,2263+19]..[119,2263+20])
+                      Pexp_constant
+                      constant (nested.impl[119,2263+19]..[119,2263+20])
+                        PConst_int (2,None)
+                ]
+            <arg>
+            Nolabel
+              expression (nested.impl[119,2263+24]..[119,2263+25])
+                Pexp_constant
+                constant (nested.impl[119,2263+24]..[119,2263+25])
+                  PConst_int (3,None)
+          ]
+    ]
+  structure_item (nested.impl[120,2290+0]..[120,2290+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[120,2290+4]..[120,2290+5])
+          Ppat_var "y" (nested.impl[120,2290+4]..[120,2290+5])
+        expression (nested.impl[120,2290+8]..[120,2290+9])
+          Pexp_constant
+          constant (nested.impl[120,2290+8]..[120,2290+9])
+            PConst_int (4,None)
+    ]
+]
+
+==== nested.impl, line 123: error in a local module [impl]
+ 123 | let f () =
+ 124 |   let module M = struct
+ 125 |     let x = (1
+ 126 |     let y = 2
+ 127 |   end in
+ 128 |   M.y
+ 129 | let g = 3
+---- 1 error
+File "nested.impl", line 126, characters 4-7:
+126 |     let y = 2
+          ^^^
+Error: Syntax error: ) expected
+File "nested.impl", line 125, characters 12-13:
+125 |     let x = (1
+                  ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+let f () = let module M = struct let x = 1
+                                 let y = 2 end in M.y
+let g = 3
+---- parsetree
+[
+  structure_item (nested.impl[123,2335+0]..[128,2408+5])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[123,2335+4]..[123,2335+5])
+          Ppat_var "f" (nested.impl[123,2335+4]..[123,2335+5])
+        expression (nested.impl[123,2335+6]..[128,2408+5]) ghost
+          Pexp_function
+          [
+            Pparam_val (nested.impl[123,2335+6]..[123,2335+8])
+              Nolabel
+              None
+              pattern (nested.impl[123,2335+6]..[123,2335+8])
+                Ppat_construct "()" (nested.impl[123,2335+6]..[123,2335+8])
+                None
+          ]
+          None
+          Pfunction_body
+            expression (nested.impl[124,2346+2]..[128,2408+5])
+              Pexp_letmodule "M" (nested.impl[124,2346+13]..[124,2346+14])
+              module_expr (nested.impl[124,2346+17]..[127,2399+5])
+                Pmod_structure
+                [
+                  structure_item (nested.impl[125,2370+4]..[125,2370+14])
+                    Pstr_value Nonrec
+                    [
+                      <def>
+                        pattern (nested.impl[125,2370+8]..[125,2370+9])
+                          Ppat_var "x" (nested.impl[125,2370+8]..[125,2370+9])
+                        expression (nested.impl[125,2370+12]..[125,2370+14])
+                          Pexp_constant
+                          constant (nested.impl[125,2370+13]..[125,2370+14])
+                            PConst_int (1,None)
+                    ]
+                  structure_item (nested.impl[126,2385+4]..[126,2385+13])
+                    Pstr_value Nonrec
+                    [
+                      <def>
+                        pattern (nested.impl[126,2385+8]..[126,2385+9])
+                          Ppat_var "y" (nested.impl[126,2385+8]..[126,2385+9])
+                        expression (nested.impl[126,2385+12]..[126,2385+13])
+                          Pexp_constant
+                          constant (nested.impl[126,2385+12]..[126,2385+13])
+                            PConst_int (2,None)
+                    ]
+                ]
+              expression (nested.impl[128,2408+2]..[128,2408+5])
+                Pexp_ident "M.y" (nested.impl[128,2408+2]..[128,2408+5])
+    ]
+  structure_item (nested.impl[129,2414+0]..[129,2414+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[129,2414+4]..[129,2414+5])
+          Ppat_var "g" (nested.impl[129,2414+4]..[129,2414+5])
+        expression (nested.impl[129,2414+8]..[129,2414+9])
+          Pexp_constant
+          constant (nested.impl[129,2414+8]..[129,2414+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== nested.impl, line 132: error in a first-class module [impl]
+ 132 | let m = (module struct let x = end : S)
+ 133 | let y = 3
+---- 1 error
+File "nested.impl", line 132, characters 31-34:
+132 | let m = (module struct let x = end : S)
+                                     ^^^
+Error: Syntax error: unexpected keyword end, expected an expression
+---- as source, with holes as [%hole]
+let m = (module struct let x = [%hole ] end : S)
+let y = 3
+---- parsetree
+[
+  structure_item (nested.impl[132,2465+0]..[132,2465+39])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[132,2465+4]..[132,2465+5])
+          Ppat_var "m" (nested.impl[132,2465+4]..[132,2465+5])
+        expression (nested.impl[132,2465+8]..[132,2465+39])
+          Pexp_pack
+          module_expr (nested.impl[132,2465+16]..[132,2465+34])
+            Pmod_structure
+            [
+              structure_item (nested.impl[132,2465+23]..[132,2465+30])
+                Pstr_value Nonrec
+                [
+                  <def>
+                    pattern (nested.impl[132,2465+27]..[132,2465+28])
+                      Ppat_var "x" (nested.impl[132,2465+27]..[132,2465+28])
+                    expression (nested.impl[132,2465+30]..[132,2465+30]) ghost
+                      Pexp_hole                ]
+            ]
+          Some
+              package_type "S" (nested.impl[132,2465+37]..[132,2465+38])
+              []
+    ]
+  structure_item (nested.impl[133,2505+0]..[133,2505+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[133,2505+4]..[133,2505+5])
+          Ppat_var "y" (nested.impl[133,2505+4]..[133,2505+5])
+        expression (nested.impl[133,2505+8]..[133,2505+9])
+          Pexp_constant
+          constant (nested.impl[133,2505+8]..[133,2505+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== nested.impl, line 136: error in an if branch keeps the else [impl]
+ 136 | let f x = if x then (1 + ) else 2
+ 137 | let g = 3
+---- 1 error
+File "nested.impl", line 136, characters 25-26:
+136 | let f x = if x then (1 + ) else 2
+                               ^
+Error: Syntax error: unexpected ')', expected an expression
+---- as source, with holes as [%hole]
+let f x = if x then 1 + ([%hole ]) else 2
+let g = 3
+---- parsetree
+[
+  structure_item (nested.impl[136,2563+0]..[136,2563+33])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[136,2563+4]..[136,2563+5])
+          Ppat_var "f" (nested.impl[136,2563+4]..[136,2563+5])
+        expression (nested.impl[136,2563+6]..[136,2563+33]) ghost
+          Pexp_function
+          [
+            Pparam_val (nested.impl[136,2563+6]..[136,2563+7])
+              Nolabel
+              None
+              pattern (nested.impl[136,2563+6]..[136,2563+7])
+                Ppat_var "x" (nested.impl[136,2563+6]..[136,2563+7])
+          ]
+          None
+          Pfunction_body
+            expression (nested.impl[136,2563+10]..[136,2563+33])
+              Pexp_ifthenelse
+              expression (nested.impl[136,2563+13]..[136,2563+14])
+                Pexp_ident "x" (nested.impl[136,2563+13]..[136,2563+14])
+              expression (nested.impl[136,2563+20]..[136,2563+26])
+                Pexp_apply
+                expression (nested.impl[136,2563+23]..[136,2563+24])
+                  Pexp_ident "+" (nested.impl[136,2563+23]..[136,2563+24])
+                [
+                  <arg>
+                  Nolabel
+                    expression (nested.impl[136,2563+21]..[136,2563+22])
+                      Pexp_constant
+                      constant (nested.impl[136,2563+21]..[136,2563+22])
+                        PConst_int (1,None)
+                  <arg>
+                  Nolabel
+                    expression (nested.impl[136,2563+24]..[136,2563+24]) ghost
+                      Pexp_hole                ]
+              Some
+                expression (nested.impl[136,2563+32]..[136,2563+33])
+                  Pexp_constant
+                  constant (nested.impl[136,2563+32]..[136,2563+33])
+                    PConst_int (2,None)
+    ]
+  structure_item (nested.impl[137,2597+0]..[137,2597+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[137,2597+4]..[137,2597+5])
+          Ppat_var "g" (nested.impl[137,2597+4]..[137,2597+5])
+        expression (nested.impl[137,2597+8]..[137,2597+9])
+          Pexp_constant
+          constant (nested.impl[137,2597+8]..[137,2597+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== nested.impl, line 140: error in a sequence keeps the other elements [impl]
+ 140 | let f () =
+ 141 |   print_string "a";
+ 142 |   print_string (;
+ 143 |   print_string "c"
+ 144 | let g = 3
+---- 2 errors
+File "nested.impl", line 142, characters 16-17:
+142 |   print_string (;
+                      ^
+Error: Syntax error: unexpected ';', expected an expression, an operator or ')'
+File "nested.impl", line 142, characters 15-16:
+142 |   print_string (;
+                     ^
+  This ( might be unmatched
+File "nested.impl", line 144, characters 0-3:
+144 | let g = 3
+      ^^^
+Error: Syntax error: ) expected
+File "nested.impl", line 142, characters 15-16:
+142 |   print_string (;
+                     ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+let f () = print_string "a"; print_string (print_string "c")
+let g = 3
+---- parsetree
+[
+  structure_item (nested.impl[140,2663+0]..[143,2712+18])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[140,2663+4]..[140,2663+5])
+          Ppat_var "f" (nested.impl[140,2663+4]..[140,2663+5])
+        expression (nested.impl[140,2663+6]..[143,2712+18]) ghost
+          Pexp_function
+          [
+            Pparam_val (nested.impl[140,2663+6]..[140,2663+8])
+              Nolabel
+              None
+              pattern (nested.impl[140,2663+6]..[140,2663+8])
+                Ppat_construct "()" (nested.impl[140,2663+6]..[140,2663+8])
+                None
+          ]
+          None
+          Pfunction_body
+            expression (nested.impl[141,2674+2]..[143,2712+18])
+              Pexp_sequence
+              expression (nested.impl[141,2674+2]..[141,2674+18])
+                Pexp_apply
+                expression (nested.impl[141,2674+2]..[141,2674+14])
+                  Pexp_ident "print_string" (nested.impl[141,2674+2]..[141,2674+14])
+                [
+                  <arg>
+                  Nolabel
+                    expression (nested.impl[141,2674+15]..[141,2674+18])
+                      Pexp_constant
+                      constant (nested.impl[141,2674+15]..[141,2674+18])
+                        PConst_string("a",(nested.impl[141,2674+16]..[141,2674+17]),None)
+                ]
+              expression (nested.impl[142,2694+2]..[143,2712+18])
+                Pexp_apply
+                expression (nested.impl[142,2694+2]..[142,2694+14])
+                  Pexp_ident "print_string" (nested.impl[142,2694+2]..[142,2694+14])
+                [
+                  <arg>
+                  Nolabel
+                    expression (nested.impl[142,2694+15]..[143,2712+18])
+                      Pexp_apply
+                      expression (nested.impl[143,2712+2]..[143,2712+14])
+                        Pexp_ident "print_string" (nested.impl[143,2712+2]..[143,2712+14])
+                      [
+                        <arg>
+                        Nolabel
+                          expression (nested.impl[143,2712+15]..[143,2712+18])
+                            Pexp_constant
+                            constant (nested.impl[143,2712+15]..[143,2712+18])
+                              PConst_string("c",(nested.impl[143,2712+16]..[143,2712+17]),None)
+                      ]
+                ]
+    ]
+  structure_item (nested.impl[144,2731+0]..[144,2731+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[144,2731+4]..[144,2731+5])
+          Ppat_var "g" (nested.impl[144,2731+4]..[144,2731+5])
+        expression (nested.impl[144,2731+8]..[144,2731+9])
+          Pexp_constant
+          constant (nested.impl[144,2731+8]..[144,2731+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== nested.impl, line 147: error in a variant type keeps the other constructors [impl]
+ 147 | type t =
+ 148 |   | A of int *
+ 149 |   | B of string
+ 150 |   | C
+ 151 | type u = int
+---- 1 error
+File "nested.impl", line 149, characters 2-3:
+149 |   | B of string
+        ^
+Error: Syntax error: unexpected '|', expected a type
+---- as source, with holes as [%hole]
+type t =
+  | A of int * [%hole ] 
+  | B of string 
+  | C 
+type u = int
+---- parsetree
+[
+  structure_item (nested.impl[147,2805+0]..[150,2845+5])
+    Pstr_type Rec
+    [
+      type_declaration "t" (nested.impl[147,2805+5]..[147,2805+6]) (nested.impl[147,2805+0]..[150,2845+5])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_variant
+            [
+              (nested.impl[148,2814+2]..[148,2814+14])
+                "A" (nested.impl[148,2814+4]..[148,2814+5])
+                [
+                  (nested.impl[148,2814+9]..[148,2814+12])
+                    core_type (nested.impl[148,2814+9]..[148,2814+12])
+                      Ptyp_constr "int" (nested.impl[148,2814+9]..[148,2814+12])
+                      []
+                  (nested.impl[148,2814+14]..[148,2814+14])
+                    core_type (nested.impl[148,2814+14]..[148,2814+14]) ghost
+                      Ptyp_any
+                ]
+                None
+              (nested.impl[149,2829+2]..[149,2829+15])
+                "B" (nested.impl[149,2829+4]..[149,2829+5])
+                [
+                  (nested.impl[149,2829+9]..[149,2829+15])
+                    core_type (nested.impl[149,2829+9]..[149,2829+15])
+                      Ptyp_constr "string" (nested.impl[149,2829+9]..[149,2829+15])
+                      []
+                ]
+                None
+              (nested.impl[150,2845+2]..[150,2845+5])
+                "C" (nested.impl[150,2845+4]..[150,2845+5])
+                []
+                None
+            ]
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (nested.impl[151,2851+0]..[151,2851+12])
+    Pstr_type Rec
+    [
+      type_declaration "u" (nested.impl[151,2851+5]..[151,2851+6]) (nested.impl[151,2851+0]..[151,2851+12])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (nested.impl[151,2851+9]..[151,2851+12])
+              Ptyp_constr "int" (nested.impl[151,2851+9]..[151,2851+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== nested.impl, line 154: error in a polymorphic variant type [impl]
+ 154 | type t = [ `A of int | `B of | `C ]
+ 155 | type u = int
+---- 1 error
+File "nested.impl", line 154, characters 29-30:
+154 | type t = [ `A of int | `B of | `C ]
+                                   ^
+Error: Syntax error: unexpected '|', expected a type
+---- as source, with holes as [%hole]
+type t = [ `A of int  | `B of [%hole ]  | `C ]
+type u = int
+---- parsetree
+[
+  structure_item (nested.impl[154,2911+0]..[154,2911+35])
+    Pstr_type Rec
+    [
+      type_declaration "t" (nested.impl[154,2911+5]..[154,2911+6]) (nested.impl[154,2911+0]..[154,2911+35])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (nested.impl[154,2911+9]..[154,2911+35])
+              Ptyp_variant closed=Closed
+              [
+                Rtag "A" false
+                  [
+                    core_type (nested.impl[154,2911+17]..[154,2911+20])
+                      Ptyp_constr "int" (nested.impl[154,2911+17]..[154,2911+20])
+                      []
+                  ]
+                Rtag "B" false
+                  [
+                    core_type (nested.impl[154,2911+28]..[154,2911+28]) ghost
+                      Ptyp_any
+                  ]
+                Rtag "C" true
+                  []
+              ]
+              None
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (nested.impl[155,2947+0]..[155,2947+12])
+    Pstr_type Rec
+    [
+      type_declaration "u" (nested.impl[155,2947+5]..[155,2947+6]) (nested.impl[155,2947+0]..[155,2947+12])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (nested.impl[155,2947+9]..[155,2947+12])
+              Ptyp_constr "int" (nested.impl[155,2947+9]..[155,2947+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== nested.impl, line 158: error in an object type [impl]
+ 158 | type t = < m : int ; n : ; o : string >
+ 159 | type u = int
+---- 1 error
+File "nested.impl", line 158, characters 25-26:
+158 | type t = < m : int ; n : ; o : string >
+                               ^
+Error: Syntax error: unexpected ';', expected a type
+---- as source, with holes as [%hole]
+type t = < m: int  ;n: [%hole ]  ;o: string   > 
+type u = int
+---- parsetree
+[
+  structure_item (nested.impl[158,2995+0]..[158,2995+39])
+    Pstr_type Rec
+    [
+      type_declaration "t" (nested.impl[158,2995+5]..[158,2995+6]) (nested.impl[158,2995+0]..[158,2995+39])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (nested.impl[158,2995+9]..[158,2995+39])
+              Ptyp_object Closed
+                method m
+                  core_type (nested.impl[158,2995+15]..[158,2995+18])
+                    Ptyp_constr "int" (nested.impl[158,2995+15]..[158,2995+18])
+                    []
+                method n
+                  core_type (nested.impl[158,2995+24]..[158,2995+24]) ghost
+                    Ptyp_any
+                method o
+                  core_type (nested.impl[158,2995+31]..[158,2995+37])
+                    Ptyp_constr "string" (nested.impl[158,2995+31]..[158,2995+37])
+                    []
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (nested.impl[159,3035+0]..[159,3035+12])
+    Pstr_type Rec
+    [
+      type_declaration "u" (nested.impl[159,3035+5]..[159,3035+6]) (nested.impl[159,3035+0]..[159,3035+12])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (nested.impl[159,3035+9]..[159,3035+12])
+              Ptyp_constr "int" (nested.impl[159,3035+9]..[159,3035+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== nested.impl, line 162: a begin without a body before then [impl]
+ 162 | let f x = if x begin then 1 else 2
+ 163 | let g = 3
+---- 1 error
+File "nested.impl", line 162, characters 21-25:
+162 | let f x = if x begin then 1 else 2
+                           ^^^^
+Error: Syntax error: unexpected keyword then, expected an expression
+File "nested.impl", line 162, characters 15-20:
+162 | let f x = if x begin then 1 else 2
+                     ^^^^^
+  This begin might be unmatched
+---- as source, with holes as [%hole]
+let f x = if x (_) then 1 else 2
+let g = 3
+---- parsetree
+[
+  structure_item (nested.impl[162,3094+0]..[162,3094+34])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[162,3094+4]..[162,3094+5])
+          Ppat_var "f" (nested.impl[162,3094+4]..[162,3094+5])
+        expression (nested.impl[162,3094+6]..[162,3094+34]) ghost
+          Pexp_function
+          [
+            Pparam_val (nested.impl[162,3094+6]..[162,3094+7])
+              Nolabel
+              None
+              pattern (nested.impl[162,3094+6]..[162,3094+7])
+                Ppat_var "x" (nested.impl[162,3094+6]..[162,3094+7])
+          ]
+          None
+          Pfunction_body
+            expression (nested.impl[162,3094+10]..[162,3094+34])
+              Pexp_ifthenelse
+              expression (nested.impl[162,3094+13]..[162,3094+20])
+                Pexp_apply
+                expression (nested.impl[162,3094+13]..[162,3094+14])
+                  Pexp_ident "x" (nested.impl[162,3094+13]..[162,3094+14])
+                [
+                  <arg>
+                  Nolabel
+                    expression (nested.impl[162,3094+15]..[162,3094+20]) ghost
+                      Pexp_hole                ]
+              expression (nested.impl[162,3094+26]..[162,3094+27])
+                Pexp_constant
+                constant (nested.impl[162,3094+26]..[162,3094+27])
+                  PConst_int (1,None)
+              Some
+                expression (nested.impl[162,3094+33]..[162,3094+34])
+                  Pexp_constant
+                  constant (nested.impl[162,3094+33]..[162,3094+34])
+                    PConst_int (2,None)
+    ]
+  structure_item (nested.impl[163,3129+0]..[163,3129+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (nested.impl[163,3129+4]..[163,3129+5])
+          Ppat_var "g" (nested.impl[163,3129+4]..[163,3129+5])
+        expression (nested.impl[163,3129+8]..[163,3129+9])
+          Pexp_constant
+          constant (nested.impl[163,3129+8]..[163,3129+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== 26 cases, 0 violations

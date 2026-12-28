@@ -1,0 +1,325 @@
+; Tests of the recovering entry points of the parser (Parse.Recovering).
+;
+; recover.exe runs them on the test cases of each input file, and prints the
+; errors, the recovered parsetree and the violations of the properties that
+; harness.ml checks (marked "!!!"). The extension of an input file gives the
+; default entry point (see recover.ml).
+;
+; fuzz.exe checks the same properties on random mutants of some files of the
+; tree, on random sequences of tokens for every entry point, and on deeply
+; nested constructs.
+
+(executables
+ (names recover fuzz)
+ (modules recover fuzz harness)
+ (libraries ocamlcommon unix))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   closers.output.corrected
+   (run ./recover.exe %{dep:closers.impl}))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{context_name} "main"))
+ (deps closers.output closers.output.corrected)
+ (action
+  (diff closers.output closers.output.corrected)))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   keywords.output.corrected
+   (run ./recover.exe %{dep:keywords.impl}))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{context_name} "main"))
+ (deps keywords.output keywords.output.corrected)
+ (action
+  (diff keywords.output keywords.output.corrected)))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   items.output.corrected
+   (run ./recover.exe %{dep:items.impl}))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{context_name} "main"))
+ (deps items.output items.output.corrected)
+ (action
+  (diff items.output items.output.corrected)))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   nested.output.corrected
+   (run ./recover.exe %{dep:nested.impl}))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{context_name} "main"))
+ (deps nested.output nested.output.corrected)
+ (action
+  (diff nested.output nested.output.corrected)))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   truncated.output.corrected
+   (run ./recover.exe %{dep:truncated.impl}))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{context_name} "main"))
+ (deps truncated.output truncated.output.corrected)
+ (action
+  (diff truncated.output truncated.output.corrected)))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   lexer.output.corrected
+   (run ./recover.exe %{dep:lexer.impl}))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{context_name} "main"))
+ (deps lexer.output lexer.output.corrected)
+ (action
+  (diff lexer.output lexer.output.corrected)))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   garbage.output.corrected
+   (run ./recover.exe %{dep:garbage.impl}))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{context_name} "main"))
+ (deps garbage.output garbage.output.corrected)
+ (action
+  (diff garbage.output garbage.output.corrected)))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   types.output.corrected
+   (run ./recover.exe %{dep:types.impl}))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{context_name} "main"))
+ (deps types.output types.output.corrected)
+ (action
+  (diff types.output types.output.corrected)))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   patterns.output.corrected
+   (run ./recover.exe %{dep:patterns.impl}))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{context_name} "main"))
+ (deps patterns.output patterns.output.corrected)
+ (action
+  (diff patterns.output patterns.output.corrected)))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   classes.output.corrected
+   (run ./recover.exe %{dep:classes.impl}))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{context_name} "main"))
+ (deps classes.output classes.output.corrected)
+ (action
+  (diff classes.output classes.output.corrected)))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   oxcaml.output.corrected
+   (run ./recover.exe %{dep:oxcaml.impl}))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{context_name} "main"))
+ (deps oxcaml.output oxcaml.output.corrected)
+ (action
+  (diff oxcaml.output oxcaml.output.corrected)))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   semantic.output.corrected
+   (run ./recover.exe %{dep:semantic.impl}))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{context_name} "main"))
+ (deps semantic.output semantic.output.corrected)
+ (action
+  (diff semantic.output semantic.output.corrected)))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   ide.output.corrected
+   (run ./recover.exe %{dep:ide.impl}))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{context_name} "main"))
+ (deps ide.output ide.output.corrected)
+ (action
+  (diff ide.output ide.output.corrected)))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   valid.output.corrected
+   (run ./recover.exe %{dep:valid.impl}))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{context_name} "main"))
+ (deps valid.output valid.output.corrected)
+ (action
+  (diff valid.output valid.output.corrected)))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   interface.output.corrected
+   (run ./recover.exe %{dep:interface.intf}))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{context_name} "main"))
+ (deps interface.output interface.output.corrected)
+ (action
+  (diff interface.output interface.output.corrected)))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   toplevel.output.corrected
+   (run ./recover.exe %{dep:toplevel.top}))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{context_name} "main"))
+ (deps toplevel.output toplevel.output.corrected)
+ (action
+  (diff toplevel.output toplevel.output.corrected)))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   use_file.output.corrected
+   (run ./recover.exe %{dep:use_file.use}))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{context_name} "main"))
+ (deps use_file.output use_file.output.corrected)
+ (action
+  (diff use_file.output use_file.output.corrected)))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   entries.output.corrected
+   (run ./recover.exe %{dep:entries.expr}))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{context_name} "main"))
+ (deps entries.output entries.output.corrected)
+ (action
+  (diff entries.output entries.output.corrected)))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   fuzz.output.corrected
+   (run
+    ./fuzz.exe
+    -mutants
+    30
+    %{dep:../../../testsuite/tests/parsetree/source.ml}
+    %{dep:../../../testsuite/tests/parsetree/source_jane_street.ml}
+    %{dep:../../../parsing/parsetree.mli}))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{context_name} "main"))
+ (deps fuzz.output fuzz.output.corrected)
+ (action
+  (diff fuzz.output fuzz.output.corrected)))

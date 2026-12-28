@@ -1,0 +1,133 @@
+Missing, extra and mismatched closing brackets. The definitions that follow
+the error must be kept.
+
+(*** missing ) in an application ***)
+let x = f (a b
+let y = 2
+
+(*** missing ) before in ***)
+let x =
+  let y = (1 + 2 in
+  y * 2
+let z = 3
+
+(*** missing ) at the end of the file ***)
+let x = (1, 2
+
+(*** missing ] in a list ***)
+let l = [1; 2; 3
+let m = [4]
+
+(*** missing |] in an array ***)
+let a = [| 1; 2
+let b = 0
+
+(*** missing } in a record ***)
+let r = { a = 1; b = 2
+let s = { r with a = 3 }
+
+(*** missing end of begin ***)
+let f () =
+  begin
+    print_string "a";
+    print_string "b"
+let g () = ()
+
+(*** missing end of struct, before another module ***)
+module A = struct
+  let x = 1
+  let y = 2
+module B = struct
+  let z = 3
+end
+
+(*** missing end of struct, at the end of the file ***)
+module A = struct
+  let x = 1
+  type t = int
+
+(*** missing end of sig ***)
+module type S = sig
+  val x : int
+  type t
+module M = struct end
+
+(*** missing done ***)
+let f () =
+  for i = 1 to 10 do
+    print_int i
+let g () = ()
+
+(*** missing done of while, then in ***)
+let f () =
+  let r = ref 0 in
+  while !r < 10 do
+    incr r
+  in
+  !r
+
+(*** extra ) after a definition ***)
+let x = f a)
+let y = 2
+
+(*** extra ] and } ***)
+let x = [1; 2]]
+let y = { a = 1 }}
+let z = 3
+
+(*** extra end at top level ***)
+let x = 1
+end
+let y = 2
+
+(*** extra done ***)
+let x = 1 done
+let y = 2
+
+(*** mismatched ( ] ***)
+let x = (1 + 2]
+let y = 3
+
+(*** mismatched [ ) ***)
+let x = [1; 2)
+let y = 3
+
+(*** mismatched begin ) ***)
+let x = begin 1 + 2 )
+let y = 3
+
+(*** struct closed by ) ***)
+module M = struct let x = 1 )
+let y = 3
+
+(*** nested: inner ( missing its ), outer ] present ***)
+let x = [ f (a; b ]
+let y = 3
+
+(*** nested: inner [ closed, outer ( missing ***)
+let x = (f [a; b]
+let y = 3
+
+(*** unclosed {< ***)
+let o = object method m = {< x = 1 end
+let y = 3
+
+(*** unclosed attribute payload ***)
+let x = 1 [@attr "payload"
+let y = 3
+
+(*** unclosed extension ***)
+let x = [%ext 1 + 2
+let y = 3
+
+(*** unclosed item extension ***)
+[%%ext let x = 1
+let y = 3
+
+(*** many unclosed ( ***)
+let x = ((((1 + 2
+let y = 3
+
+(*** unclosed ( across a let at column 0 ***)
+let x = (
+let y = 3

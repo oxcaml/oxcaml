@@ -1,0 +1,29 @@
+Errors that the grammar reports from semantic actions (not_expecting,
+expecting, invalid package types...). Parsing goes on after them.
+
+(*** let mutable at structure level, then more definitions ***)
+let mutable x = 1
+let mutable y = 2
+let z = 3
+
+(*** a package type with a non-type constraint ***)
+let f (m : (module S with module M = N)) = m
+let y = 2
+
+(*** a package type with a parameterized type constraint ***)
+let f (m : (module S with type 'a t = 'a)) = m
+let y = 2
+
+(*** a string assignment ***)
+let f s = s.[0] <- 'a'
+let y = 2
+
+(*** a variable reserved for a local type ***)
+let f : type a. a -> 'a = fun x -> x
+let y = 2
+
+(*** two semantic errors and a syntax error ***)
+let mutable x = 1
+let f (m : (module S with type 'a t = 'a)) = m
+let g = (1
+let z = 3

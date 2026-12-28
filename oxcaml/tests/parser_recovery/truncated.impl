@@ -1,0 +1,140 @@
+Files that end in the middle of a construct, as when typing in an editor.
+Each case is a whole file. The error must be at the end of the input, and
+what precedes must be kept.
+
+(*** after let ***)
+let x = 1
+let
+
+(*** after let x ***)
+let x = 1
+let y
+
+(*** after = ***)
+let x = 1
+let y =
+
+(*** after an operator ***)
+let x = 1 +
+
+(*** after a dot ***)
+let x = List.
+
+(*** after a field dot ***)
+let x = r.
+
+(*** after a module path dot in a type ***)
+type t = Stdlib.
+
+(*** after fun ***)
+let f = fun
+
+(*** after fun x ***)
+let f = fun x
+
+(*** after fun x -> ***)
+let f = fun x ->
+
+(*** after match ***)
+let f x = match
+
+(*** after match x with ***)
+let f x = match x with
+
+(*** after a case bar ***)
+let f x = match x with |
+
+(*** after a case pattern ***)
+let f x = match x with | A
+
+(*** after if ***)
+let f x = if
+
+(*** after then ***)
+let f x = if x then
+
+(*** after else ***)
+let f x = if x then 1 else
+
+(*** after let ... in ***)
+let f x = let y = x in
+
+(*** after type t ***)
+type t
+
+(*** after type t = ***)
+type t =
+
+(*** after type t = | ***)
+type t = |
+
+(*** after a record field ***)
+type t = { a : int;
+
+(*** after module M = ***)
+module M =
+
+(*** after module M = struct ***)
+module M = struct
+
+(*** after module M : ***)
+module M :
+
+(*** after module type S = sig val x : ***)
+module type S = sig val x :
+
+(*** after open ***)
+open
+
+(*** after a functor arrow ***)
+module F = functor (X : S) ->
+
+(*** after class c = object ***)
+class c = object
+
+(*** after a method ***)
+class c = object method m =
+
+(*** after [ ***)
+let l = [
+
+(*** after [1; ***)
+let l = [1;
+
+(*** after { ***)
+let r = {
+
+(*** after { a = ***)
+let r = { a =
+
+(*** after a label ~ ***)
+let x = f ~
+
+(*** after a type annotation colon ***)
+let x : 
+
+(*** after a type arrow ***)
+let x : int ->
+
+(*** after an attribute opening ***)
+let x = 1 [@
+
+(*** after exception ***)
+exception
+
+(*** after external f : int ***)
+external f : int
+
+(*** after a quote in a type ***)
+type 'a t = 'a -> '
+
+(*** empty file ***)
+
+(*** only a comment ***)
+(* nothing here *)
+
+(*** only a docstring ***)
+(** Documentation of nothing *)
+
+(*** after begin ***)
+let () = begin

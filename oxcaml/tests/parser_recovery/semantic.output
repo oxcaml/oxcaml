@@ -1,0 +1,358 @@
+==== semantic.impl, line 5: let mutable at structure level, then more definitions [impl]
+   5 | let mutable x = 1
+   6 | let mutable y = 2
+   7 | let z = 3
+---- 2 errors
+File "semantic.impl", line 5, characters 0-17:
+5 | let mutable x = 1
+    ^^^^^^^^^^^^^^^^^
+Error: Syntax error: Mutable let bindings are not allowed at the structure level.
+File "semantic.impl", line 6, characters 0-17:
+6 | let mutable y = 2
+    ^^^^^^^^^^^^^^^^^
+Error: Syntax error: Mutable let bindings are not allowed at the structure level.
+---- as source, with holes as [%hole]
+let x = 1
+let y = 2
+let z = 3
+---- parsetree
+[
+  structure_item (semantic.impl[5,201+0]..[5,201+17])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (semantic.impl[5,201+12]..[5,201+13])
+          Ppat_var "x" (semantic.impl[5,201+12]..[5,201+13])
+        expression (semantic.impl[5,201+16]..[5,201+17])
+          Pexp_constant
+          constant (semantic.impl[5,201+16]..[5,201+17])
+            PConst_int (1,None)
+    ]
+  structure_item (semantic.impl[6,219+0]..[6,219+17])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (semantic.impl[6,219+12]..[6,219+13])
+          Ppat_var "y" (semantic.impl[6,219+12]..[6,219+13])
+        expression (semantic.impl[6,219+16]..[6,219+17])
+          Pexp_constant
+          constant (semantic.impl[6,219+16]..[6,219+17])
+            PConst_int (2,None)
+    ]
+  structure_item (semantic.impl[7,237+0]..[7,237+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (semantic.impl[7,237+4]..[7,237+5])
+          Ppat_var "z" (semantic.impl[7,237+4]..[7,237+5])
+        expression (semantic.impl[7,237+8]..[7,237+9])
+          Pexp_constant
+          constant (semantic.impl[7,237+8]..[7,237+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== semantic.impl, line 10: a package type with a non-type constraint [impl]
+  10 | let f (m : (module S with module M = N)) = m
+  11 | let y = 2
+---- 1 error
+File "semantic.impl", line 10, characters 19-38:
+10 | let f (m : (module S with module M = N)) = m
+                        ^^^^^^^^^^^^^^^^^^^
+Error: Syntax error: invalid package type: only with type t = constraints are supported
+---- as source, with holes as [%hole]
+let f (m : (module _)) = m
+let y = 2
+---- parsetree
+[
+  structure_item (semantic.impl[10,300+0]..[10,300+44])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (semantic.impl[10,300+4]..[10,300+5])
+          Ppat_var "f" (semantic.impl[10,300+4]..[10,300+5])
+        expression (semantic.impl[10,300+6]..[10,300+44]) ghost
+          Pexp_function
+          [
+            Pparam_val (semantic.impl[10,300+6]..[10,300+40])
+              Nolabel
+              None
+              pattern (semantic.impl[10,300+6]..[10,300+40])
+                Ppat_constraint
+                pattern (semantic.impl[10,300+7]..[10,300+8])
+                  Ppat_var "m" (semantic.impl[10,300+7]..[10,300+8])
+                core_type (semantic.impl[10,300+11]..[10,300+39])
+                  Ptyp_package
+                    package_type "_" (semantic.impl[10,300+39]..[10,300+39]) ghost
+                    []
+          ]
+          None
+          Pfunction_body
+            expression (semantic.impl[10,300+43]..[10,300+44])
+              Pexp_ident "m" (semantic.impl[10,300+43]..[10,300+44])
+    ]
+  structure_item (semantic.impl[11,345+0]..[11,345+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (semantic.impl[11,345+4]..[11,345+5])
+          Ppat_var "y" (semantic.impl[11,345+4]..[11,345+5])
+        expression (semantic.impl[11,345+8]..[11,345+9])
+          Pexp_constant
+          constant (semantic.impl[11,345+8]..[11,345+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== semantic.impl, line 14: a package type with a parameterized type constraint [impl]
+  14 | let f (m : (module S with type 'a t = 'a)) = m
+  15 | let y = 2
+---- 1 error
+File "semantic.impl", line 14, characters 26-40:
+14 | let f (m : (module S with type 'a t = 'a)) = m
+                               ^^^^^^^^^^^^^^
+Error: Syntax error: invalid package type: parametrized types are not supported
+---- as source, with holes as [%hole]
+let f (m : (module _)) = m
+let y = 2
+---- parsetree
+[
+  structure_item (semantic.impl[14,418+0]..[14,418+46])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (semantic.impl[14,418+4]..[14,418+5])
+          Ppat_var "f" (semantic.impl[14,418+4]..[14,418+5])
+        expression (semantic.impl[14,418+6]..[14,418+46]) ghost
+          Pexp_function
+          [
+            Pparam_val (semantic.impl[14,418+6]..[14,418+42])
+              Nolabel
+              None
+              pattern (semantic.impl[14,418+6]..[14,418+42])
+                Ppat_constraint
+                pattern (semantic.impl[14,418+7]..[14,418+8])
+                  Ppat_var "m" (semantic.impl[14,418+7]..[14,418+8])
+                core_type (semantic.impl[14,418+11]..[14,418+41])
+                  Ptyp_package
+                    package_type "_" (semantic.impl[14,418+41]..[14,418+41]) ghost
+                    []
+          ]
+          None
+          Pfunction_body
+            expression (semantic.impl[14,418+45]..[14,418+46])
+              Pexp_ident "m" (semantic.impl[14,418+45]..[14,418+46])
+    ]
+  structure_item (semantic.impl[15,465+0]..[15,465+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (semantic.impl[15,465+4]..[15,465+5])
+          Ppat_var "y" (semantic.impl[15,465+4]..[15,465+5])
+        expression (semantic.impl[15,465+8]..[15,465+9])
+          Pexp_constant
+          constant (semantic.impl[15,465+8]..[15,465+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== semantic.impl, line 18: a string assignment [impl]
+  18 | let f s = s.[0] <- 'a'
+  19 | let y = 2
+---- 1 error
+File "semantic.impl", line 18, characters 10-22:
+18 | let f s = s.[0] <- 'a'
+               ^^^^^^^^^^^^
+Error: Syntax error: strings are immutable, there is no assignment syntax for
+       them.
+Hint: Mutable sequences of bytes are available in the Bytes module.
+Hint: Did you mean to use Bytes.set?
+---- as source, with holes as [%hole]
+let f s = _
+let y = 2
+---- parsetree
+[
+  structure_item (semantic.impl[18,506+0]..[18,506+22])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (semantic.impl[18,506+4]..[18,506+5])
+          Ppat_var "f" (semantic.impl[18,506+4]..[18,506+5])
+        expression (semantic.impl[18,506+6]..[18,506+22]) ghost
+          Pexp_function
+          [
+            Pparam_val (semantic.impl[18,506+6]..[18,506+7])
+              Nolabel
+              None
+              pattern (semantic.impl[18,506+6]..[18,506+7])
+                Ppat_var "s" (semantic.impl[18,506+6]..[18,506+7])
+          ]
+          None
+          Pfunction_body
+            expression (semantic.impl[18,506+10]..[18,506+22]) ghost
+              Pexp_hole    ]
+  structure_item (semantic.impl[19,529+0]..[19,529+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (semantic.impl[19,529+4]..[19,529+5])
+          Ppat_var "y" (semantic.impl[19,529+4]..[19,529+5])
+        expression (semantic.impl[19,529+8]..[19,529+9])
+          Pexp_constant
+          constant (semantic.impl[19,529+8]..[19,529+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== semantic.impl, line 22: a variable reserved for a local type [impl]
+  22 | let f : type a. a -> 'a = fun x -> x
+  23 | let y = 2
+---- 1 error
+File "semantic.impl", line 22, characters 21-23:
+22 | let f : type a. a -> 'a = fun x -> x
+                          ^^
+Error: In this scoped type, variable 'a is reserved for the local type a.
+---- as source, with holes as [%hole]
+let (f : 'a . a -> 'a) = fun x -> x
+let y = 2
+---- parsetree
+[
+  structure_item (semantic.impl[22,587+0]..[22,587+36])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (semantic.impl[22,587+4]..[22,587+23]) ghost
+          Ppat_constraint
+          pattern (semantic.impl[22,587+4]..[22,587+5])
+            Ppat_var "f" (semantic.impl[22,587+4]..[22,587+5])
+          core_type (semantic.impl[22,587+16]..[22,587+23]) ghost
+            Ptyp_poly
+            [
+              var: a
+            ]
+            core_type (semantic.impl[22,587+16]..[22,587+23])
+              Ptyp_arrow
+              Nolabel
+              core_type (semantic.impl[22,587+16]..[22,587+17])
+                Ptyp_constr "a" (semantic.impl[22,587+16]..[22,587+17])
+                []
+              core_type (semantic.impl[22,587+21]..[22,587+23])
+                Ptyp_var a
+        expression (semantic.impl[22,587+26]..[22,587+36])
+          Pexp_function
+          [
+            Pparam_val (semantic.impl[22,587+30]..[22,587+31])
+              Nolabel
+              None
+              pattern (semantic.impl[22,587+30]..[22,587+31])
+                Ppat_var "x" (semantic.impl[22,587+30]..[22,587+31])
+          ]
+          None
+          Pfunction_body
+            expression (semantic.impl[22,587+35]..[22,587+36])
+              Pexp_ident "x" (semantic.impl[22,587+35]..[22,587+36])
+    ]
+  structure_item (semantic.impl[23,624+0]..[23,624+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (semantic.impl[23,624+4]..[23,624+5])
+          Ppat_var "y" (semantic.impl[23,624+4]..[23,624+5])
+        expression (semantic.impl[23,624+8]..[23,624+9])
+          Pexp_constant
+          constant (semantic.impl[23,624+8]..[23,624+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== semantic.impl, line 26: two semantic errors and a syntax error [impl]
+  26 | let mutable x = 1
+  27 | let f (m : (module S with type 'a t = 'a)) = m
+  28 | let g = (1
+  29 | let z = 3
+---- 3 errors
+File "semantic.impl", line 26, characters 0-17:
+26 | let mutable x = 1
+     ^^^^^^^^^^^^^^^^^
+Error: Syntax error: Mutable let bindings are not allowed at the structure level.
+File "semantic.impl", line 27, characters 26-40:
+27 | let f (m : (module S with type 'a t = 'a)) = m
+                               ^^^^^^^^^^^^^^
+Error: Syntax error: invalid package type: parametrized types are not supported
+File "semantic.impl", line 29, characters 0-3:
+29 | let z = 3
+     ^^^
+Error: Syntax error: ) expected
+File "semantic.impl", line 28, characters 8-9:
+28 | let g = (1
+             ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+let x = 1
+let f (m : (module _)) = m
+let g = 1
+let z = 3
+---- parsetree
+[
+  structure_item (semantic.impl[26,684+0]..[26,684+17])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (semantic.impl[26,684+12]..[26,684+13])
+          Ppat_var "x" (semantic.impl[26,684+12]..[26,684+13])
+        expression (semantic.impl[26,684+16]..[26,684+17])
+          Pexp_constant
+          constant (semantic.impl[26,684+16]..[26,684+17])
+            PConst_int (1,None)
+    ]
+  structure_item (semantic.impl[27,702+0]..[27,702+46])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (semantic.impl[27,702+4]..[27,702+5])
+          Ppat_var "f" (semantic.impl[27,702+4]..[27,702+5])
+        expression (semantic.impl[27,702+6]..[27,702+46]) ghost
+          Pexp_function
+          [
+            Pparam_val (semantic.impl[27,702+6]..[27,702+42])
+              Nolabel
+              None
+              pattern (semantic.impl[27,702+6]..[27,702+42])
+                Ppat_constraint
+                pattern (semantic.impl[27,702+7]..[27,702+8])
+                  Ppat_var "m" (semantic.impl[27,702+7]..[27,702+8])
+                core_type (semantic.impl[27,702+11]..[27,702+41])
+                  Ptyp_package
+                    package_type "_" (semantic.impl[27,702+41]..[27,702+41]) ghost
+                    []
+          ]
+          None
+          Pfunction_body
+            expression (semantic.impl[27,702+45]..[27,702+46])
+              Pexp_ident "m" (semantic.impl[27,702+45]..[27,702+46])
+    ]
+  structure_item (semantic.impl[28,749+0]..[28,749+10])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (semantic.impl[28,749+4]..[28,749+5])
+          Ppat_var "g" (semantic.impl[28,749+4]..[28,749+5])
+        expression (semantic.impl[28,749+8]..[28,749+10])
+          Pexp_constant
+          constant (semantic.impl[28,749+9]..[28,749+10])
+            PConst_int (1,None)
+    ]
+  structure_item (semantic.impl[29,760+0]..[29,760+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (semantic.impl[29,760+4]..[29,760+5])
+          Ppat_var "z" (semantic.impl[29,760+4]..[29,760+5])
+        expression (semantic.impl[29,760+8]..[29,760+9])
+          Pexp_constant
+          constant (semantic.impl[29,760+8]..[29,760+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== 6 cases, 0 violations

@@ -1,0 +1,66 @@
+Inputs that are mostly or entirely garbage. The parser must terminate,
+report useful errors (not one per token), and keep any valid definition.
+
+(*** only closing brackets ***)
+) ] } end done |] >}
+
+(*** only operators ***)
++ - * / :: @ ^ || && < >
+
+(*** only keywords ***)
+then else in with of to do done when as
+
+(*** only separators ***)
+; , ;; ; ,, | ||
+
+(*** many ;; ***)
+;; ;; ;; ;;
+let x = 1
+;; ;;
+
+(*** a valid definition surrounded by garbage ***)
+) ) )
+let x = 1
+] ] ]
+
+(*** a sentence in English ***)
+This is not OCaml, but it has to be parsed anyway.
+let x = 1
+
+(*** C code ***)
+int main(void) { printf("hello\n"); return 0; }
+let x = 1
+
+(*** JSON ***)
+{ "a": [1, 2, {"b": null}], "c": true }
+let x = 1
+
+(*** Haskell-like ***)
+main :: IO ()
+main = do
+  putStrLn "hello"
+let x = 1
+
+(*** a lone opening bracket ***)
+(
+
+(*** opening brackets ***)
+( [ { begin struct sig object [| {<
+
+(*** alternating brackets ***)
+( ] ( ] ( ] [ ) [ ) { end
+
+(*** keywords that open constructs ***)
+let match if fun function try while for module type class
+
+(*** repeated let ***)
+let let let let let x = 1
+let y = 2
+
+(*** repeated = ***)
+let x = = = = 1
+let y = 2
+
+(*** a definition with attributes everywhere ***)
+let [@a] x [@b] = [@c] 1 [@d] [@@e]
+let y = 2

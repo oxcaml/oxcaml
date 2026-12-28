@@ -1,0 +1,1099 @@
+==== oxcaml.impl, line 5: missing mode after @ [impl]
+   5 | let f (x @ ) = x
+   6 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 5, characters 11-12:
+5 | let f (x @ ) = x
+               ^
+Error: Syntax error: unexpected ')', expected a mode
+---- as source, with holes as [%hole]
+let f x = x
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[5,187+0]..[5,187+16])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[5,187+4]..[5,187+5])
+          Ppat_var "f" (oxcaml.impl[5,187+4]..[5,187+5])
+        expression (oxcaml.impl[5,187+6]..[5,187+16]) ghost
+          Pexp_function
+          [
+            Pparam_val (oxcaml.impl[5,187+6]..[5,187+12])
+              Nolabel
+              None
+              pattern (oxcaml.impl[5,187+7]..[5,187+8])
+                Ppat_var "x" (oxcaml.impl[5,187+7]..[5,187+8])
+          ]
+          None
+          Pfunction_body
+            expression (oxcaml.impl[5,187+15]..[5,187+16])
+              Pexp_ident "x" (oxcaml.impl[5,187+15]..[5,187+16])
+    ]
+  structure_item (oxcaml.impl[6,204+0]..[6,204+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[6,204+4]..[6,204+5])
+          Ppat_var "y" (oxcaml.impl[6,204+4]..[6,204+5])
+        expression (oxcaml.impl[6,204+8]..[6,204+9])
+          Pexp_constant
+          constant (oxcaml.impl[6,204+8]..[6,204+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== oxcaml.impl, line 9: missing mode after @ in a type [impl]
+   9 | external f : int @ -> int = "f"
+  10 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 9, characters 19-21:
+9 | external f : int @ -> int = "f"
+                       ^^
+Error: Syntax error: unexpected '->', expected a mode
+---- as source, with holes as [%hole]
+external f : int -> int = "f"
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[9,256+0]..[9,256+31])
+    Pstr_primitive
+    value_description "f" (oxcaml.impl[9,256+9]..[9,256+10]) (oxcaml.impl[9,256+0]..[9,256+31])
+      core_type (oxcaml.impl[9,256+13]..[9,256+25])
+        Ptyp_arrow
+        Nolabel
+        core_type (oxcaml.impl[9,256+13]..[9,256+16])
+          Ptyp_constr "int" (oxcaml.impl[9,256+13]..[9,256+16])
+          []
+        core_type (oxcaml.impl[9,256+22]..[9,256+25])
+          Ptyp_constr "int" (oxcaml.impl[9,256+22]..[9,256+25])
+          []
+      [
+        "f"
+      ]
+  structure_item (oxcaml.impl[10,288+0]..[10,288+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[10,288+4]..[10,288+5])
+          Ppat_var "y" (oxcaml.impl[10,288+4]..[10,288+5])
+        expression (oxcaml.impl[10,288+8]..[10,288+9])
+          Pexp_constant
+          constant (oxcaml.impl[10,288+8]..[10,288+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== oxcaml.impl, line 13: missing modality after @@ [impl]
+  13 | type t = { a : int @@ ; b : int }
+  14 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 13, characters 22-23:
+13 | type t = { a : int @@ ; b : int }
+                           ^
+Error: Syntax error: unexpected ';', expected a modality
+---- as source, with holes as [%hole]
+type t = {
+  a: int ;
+  b: int }
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[13,335+0]..[13,335+33])
+    Pstr_type Rec
+    [
+      type_declaration "t" (oxcaml.impl[13,335+5]..[13,335+6]) (oxcaml.impl[13,335+0]..[13,335+33])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_record
+            [
+              (oxcaml.impl[13,335+11]..[13,335+23])
+                Immutable
+                "a" (oxcaml.impl[13,335+11]..[13,335+12])                core_type (oxcaml.impl[13,335+15]..[13,335+18])
+                  Ptyp_constr "int" (oxcaml.impl[13,335+15]..[13,335+18])
+                  []
+              (oxcaml.impl[13,335+24]..[13,335+31])
+                Immutable
+                "b" (oxcaml.impl[13,335+24]..[13,335+25])                core_type (oxcaml.impl[13,335+28]..[13,335+31])
+                  Ptyp_constr "int" (oxcaml.impl[13,335+28]..[13,335+31])
+                  []
+            ]
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (oxcaml.impl[14,369+0]..[14,369+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[14,369+4]..[14,369+5])
+          Ppat_var "y" (oxcaml.impl[14,369+4]..[14,369+5])
+        expression (oxcaml.impl[14,369+8]..[14,369+9])
+          Pexp_constant
+          constant (oxcaml.impl[14,369+8]..[14,369+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== oxcaml.impl, line 17: missing kind after : in a type parameter [impl]
+  17 | type ('a : ) t = 'a
+  18 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 17, characters 11-12:
+17 | type ('a : ) t = 'a
+                ^
+Error: Syntax error: unexpected ')', expected a kind
+---- as source, with holes as [%hole]
+type ('a : _) t = 'a
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[17,431+0]..[17,431+19])
+    Pstr_type Rec
+    [
+      type_declaration "t" (oxcaml.impl[17,431+13]..[17,431+14]) (oxcaml.impl[17,431+0]..[17,431+19])
+        ptype_params =
+          [
+            core_type (oxcaml.impl[17,431+6]..[17,431+10])
+              Ptyp_var a
+                  jkind (oxcaml.impl[17,431+10]..[17,431+10]) ghost
+                  Pjk_default
+          ]
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (oxcaml.impl[17,431+17]..[17,431+19])
+              Ptyp_var a
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (oxcaml.impl[18,451+0]..[18,451+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[18,451+4]..[18,451+5])
+          Ppat_var "y" (oxcaml.impl[18,451+4]..[18,451+5])
+        expression (oxcaml.impl[18,451+8]..[18,451+9])
+          Pexp_constant
+          constant (oxcaml.impl[18,451+8]..[18,451+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== oxcaml.impl, line 21: broken kind abbreviation [impl]
+  21 | kind_ k =
+  22 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 22, characters 0-3:
+22 | let y = 2
+     ^^^
+Error: Syntax error: unexpected keyword let, expected a kind
+---- as source, with holes as [%hole]
+kind_ k = _
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[21,497+0]..[21,497+9])
+    Pstr_kind
+    jkind_declaration "k" (oxcaml.impl[21,497+6]..[21,497+7]) (oxcaml.impl[21,497+0]..[21,497+9])
+      pjkind_manifest =
+        Some
+          jkind (oxcaml.impl[21,497+9]..[21,497+9]) ghost
+          Pjk_default
+  structure_item (oxcaml.impl[22,507+0]..[22,507+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[22,507+4]..[22,507+5])
+          Ppat_var "y" (oxcaml.impl[22,507+4]..[22,507+5])
+        expression (oxcaml.impl[22,507+8]..[22,507+9])
+          Pexp_constant
+          constant (oxcaml.impl[22,507+8]..[22,507+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== oxcaml.impl, line 25: broken kind with mod [impl]
+  25 | type t : value mod = int
+  26 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 25, characters 19-20:
+25 | type t : value mod = int
+                        ^
+Error: Syntax error: unexpected '=', expected a mode
+---- as source, with holes as [%hole]
+type t : value mod _ = int
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[25,549+0]..[25,549+24])
+    Pstr_type Rec
+    [
+      type_declaration "t" (oxcaml.impl[25,549+5]..[25,549+6]) (oxcaml.impl[25,549+0]..[25,549+24])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (oxcaml.impl[25,549+21]..[25,549+24])
+              Ptyp_constr "int" (oxcaml.impl[25,549+21]..[25,549+24])
+              []
+        ptype_jkind_annotation =
+          Some
+            jkind (oxcaml.impl[25,549+9]..[25,549+18])
+            Pjk_mod
+              jkind (oxcaml.impl[25,549+9]..[25,549+14])
+              Pjk_abbreviation "value" (oxcaml.impl[25,549+9]..[25,549+14])
+              mode "_" (oxcaml.impl[25,549+18]..[25,549+18]) ghost
+    ]
+  structure_item (oxcaml.impl[26,574+0]..[26,574+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[26,574+4]..[26,574+5])
+          Ppat_var "y" (oxcaml.impl[26,574+4]..[26,574+5])
+        expression (oxcaml.impl[26,574+8]..[26,574+9])
+          Pexp_constant
+          constant (oxcaml.impl[26,574+8]..[26,574+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== oxcaml.impl, line 29: unclosed unboxed tuple [impl]
+  29 | let x = #(1, 2
+  30 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 30, characters 0-3:
+30 | let y = 2
+     ^^^
+Error: Syntax error: ) expected
+File "oxcaml.impl", line 29, characters 8-10:
+29 | let x = #(1, 2
+             ^^
+  This #( might be unmatched
+---- as source, with holes as [%hole]
+let x = #(1, 2)
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[29,618+0]..[29,618+14])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[29,618+4]..[29,618+5])
+          Ppat_var "x" (oxcaml.impl[29,618+4]..[29,618+5])
+        expression (oxcaml.impl[29,618+8]..[29,618+14])
+          Pexp_unboxed_tuple
+          [
+            None
+            expression (oxcaml.impl[29,618+10]..[29,618+11])
+              Pexp_constant
+              constant (oxcaml.impl[29,618+10]..[29,618+11])
+                PConst_int (1,None)
+            None
+            expression (oxcaml.impl[29,618+13]..[29,618+14])
+              Pexp_constant
+              constant (oxcaml.impl[29,618+13]..[29,618+14])
+                PConst_int (2,None)
+          ]
+    ]
+  structure_item (oxcaml.impl[30,633+0]..[30,633+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[30,633+4]..[30,633+5])
+          Ppat_var "y" (oxcaml.impl[30,633+4]..[30,633+5])
+        expression (oxcaml.impl[30,633+8]..[30,633+9])
+          Pexp_constant
+          constant (oxcaml.impl[30,633+8]..[30,633+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== oxcaml.impl, line 33: unclosed unboxed record [impl]
+  33 | let x = #{ a = 1
+  34 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 34, characters 0-3:
+34 | let y = 2
+     ^^^
+Error: Syntax error: } expected
+File "oxcaml.impl", line 33, characters 8-10:
+33 | let x = #{ a = 1
+             ^^
+  This #{ might be unmatched
+---- as source, with holes as [%hole]
+let x = #{ a = 1 }
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[33,678+0]..[33,678+16])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[33,678+4]..[33,678+5])
+          Ppat_var "x" (oxcaml.impl[33,678+4]..[33,678+5])
+        expression (oxcaml.impl[33,678+8]..[33,678+16])
+          Pexp_record_unboxed_product
+          [
+            "a" (oxcaml.impl[33,678+11]..[33,678+12])
+              expression (oxcaml.impl[33,678+15]..[33,678+16])
+                Pexp_constant
+                constant (oxcaml.impl[33,678+15]..[33,678+16])
+                  PConst_int (1,None)
+          ]
+          None
+    ]
+  structure_item (oxcaml.impl[34,695+0]..[34,695+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[34,695+4]..[34,695+5])
+          Ppat_var "y" (oxcaml.impl[34,695+4]..[34,695+5])
+        expression (oxcaml.impl[34,695+8]..[34,695+9])
+          Pexp_constant
+          constant (oxcaml.impl[34,695+8]..[34,695+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== oxcaml.impl, line 37: unclosed unboxed tuple type [impl]
+  37 | type t = #(int * string
+  38 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 38, characters 0-3:
+38 | let y = 2
+     ^^^
+Error: Syntax error: ) expected
+File "oxcaml.impl", line 37, characters 9-11:
+37 | type t = #(int * string
+              ^^
+  This #( might be unmatched
+---- as source, with holes as [%hole]
+type t = #(int * string)
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[37,744+0]..[37,744+23])
+    Pstr_type Rec
+    [
+      type_declaration "t" (oxcaml.impl[37,744+5]..[37,744+6]) (oxcaml.impl[37,744+0]..[37,744+23])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (oxcaml.impl[37,744+9]..[37,744+23])
+              Ptyp_unboxed_tuple
+              [
+                None
+                core_type (oxcaml.impl[37,744+11]..[37,744+14])
+                  Ptyp_constr "int" (oxcaml.impl[37,744+11]..[37,744+14])
+                  []
+                None
+                core_type (oxcaml.impl[37,744+17]..[37,744+23])
+                  Ptyp_constr "string" (oxcaml.impl[37,744+17]..[37,744+23])
+                  []
+              ]
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (oxcaml.impl[38,768+0]..[38,768+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[38,768+4]..[38,768+5])
+          Ppat_var "y" (oxcaml.impl[38,768+4]..[38,768+5])
+        expression (oxcaml.impl[38,768+8]..[38,768+9])
+          Pexp_constant
+          constant (oxcaml.impl[38,768+8]..[38,768+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== oxcaml.impl, line 41: comprehension without a for clause [impl]
+  41 | let l = [ x for ]
+  42 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 41, characters 16-17:
+41 | let l = [ x for ]
+                     ^
+Error: Syntax error: unexpected ']', expected a pattern
+---- as source, with holes as [%hole]
+let l = [x for [%hole ] in [%hole ]]
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[41,824+0]..[41,824+17])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[41,824+4]..[41,824+5])
+          Ppat_var "l" (oxcaml.impl[41,824+4]..[41,824+5])
+        expression (oxcaml.impl[41,824+8]..[41,824+17])
+          Pexp_comprehension
+          Pcomp_list_comprehension
+          [
+            Pcomp_for
+            [
+              pattern (oxcaml.impl[41,824+15]..[41,824+15]) ghost
+                Ppat_any
+                Pcomp_in
+                expression (oxcaml.impl[41,824+15]..[41,824+15]) ghost
+                  Pexp_hole            ]
+          ]
+          expression (oxcaml.impl[41,824+10]..[41,824+11])
+            Pexp_ident "x" (oxcaml.impl[41,824+10]..[41,824+11])
+    ]
+  structure_item (oxcaml.impl[42,842+0]..[42,842+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[42,842+4]..[42,842+5])
+          Ppat_var "y" (oxcaml.impl[42,842+4]..[42,842+5])
+        expression (oxcaml.impl[42,842+8]..[42,842+9])
+          Pexp_constant
+          constant (oxcaml.impl[42,842+8]..[42,842+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== oxcaml.impl, line 45: comprehension with a broken range [impl]
+  45 | let l = [ x for x = 1 to ]
+  46 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 45, characters 25-26:
+45 | let l = [ x for x = 1 to ]
+                              ^
+Error: Syntax error: unexpected ']', expected an expression
+---- as source, with holes as [%hole]
+let l = [x for x = 1 to [%hole ]]
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[45,897+0]..[45,897+26])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[45,897+4]..[45,897+5])
+          Ppat_var "l" (oxcaml.impl[45,897+4]..[45,897+5])
+        expression (oxcaml.impl[45,897+8]..[45,897+26])
+          Pexp_comprehension
+          Pcomp_list_comprehension
+          [
+            Pcomp_for
+            [
+              pattern (oxcaml.impl[45,897+16]..[45,897+17])
+                Ppat_var "x" (oxcaml.impl[45,897+16]..[45,897+17])
+                Pcomp_range Up
+                expression (oxcaml.impl[45,897+20]..[45,897+21])
+                  Pexp_constant
+                  constant (oxcaml.impl[45,897+20]..[45,897+21])
+                    PConst_int (1,None)
+                expression (oxcaml.impl[45,897+24]..[45,897+24]) ghost
+                  Pexp_hole            ]
+          ]
+          expression (oxcaml.impl[45,897+10]..[45,897+11])
+            Pexp_ident "x" (oxcaml.impl[45,897+10]..[45,897+11])
+    ]
+  structure_item (oxcaml.impl[46,924+0]..[46,924+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[46,924+4]..[46,924+5])
+          Ppat_var "y" (oxcaml.impl[46,924+4]..[46,924+5])
+        expression (oxcaml.impl[46,924+8]..[46,924+9])
+          Pexp_constant
+          constant (oxcaml.impl[46,924+8]..[46,924+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== oxcaml.impl, line 49: comprehension with a broken when [impl]
+  49 | let l = [| x for x in a when |]
+  50 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 49, characters 29-31:
+49 | let l = [| x for x in a when |]
+                                  ^^
+Error: Syntax error: unexpected '|]', expected an expression
+---- as source, with holes as [%hole]
+let l = [|x for x in a when [%hole ]|]
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[49,978+0]..[49,978+31])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[49,978+4]..[49,978+5])
+          Ppat_var "l" (oxcaml.impl[49,978+4]..[49,978+5])
+        expression (oxcaml.impl[49,978+8]..[49,978+31])
+          Pexp_comprehension
+          Pcomp_array_comprehension Mutable
+          [
+            Pcomp_for
+            [
+              pattern (oxcaml.impl[49,978+17]..[49,978+18])
+                Ppat_var "x" (oxcaml.impl[49,978+17]..[49,978+18])
+                Pcomp_in
+                expression (oxcaml.impl[49,978+22]..[49,978+23])
+                  Pexp_ident "a" (oxcaml.impl[49,978+22]..[49,978+23])
+            ]
+            Pcomp_when
+            expression (oxcaml.impl[49,978+28]..[49,978+28]) ghost
+              Pexp_hole          ]
+          expression (oxcaml.impl[49,978+11]..[49,978+12])
+            Pexp_ident "x" (oxcaml.impl[49,978+11]..[49,978+12])
+    ]
+  structure_item (oxcaml.impl[50,1010+0]..[50,1010+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[50,1010+4]..[50,1010+5])
+          Ppat_var "y" (oxcaml.impl[50,1010+4]..[50,1010+5])
+        expression (oxcaml.impl[50,1010+8]..[50,1010+9])
+          Pexp_constant
+          constant (oxcaml.impl[50,1010+8]..[50,1010+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== oxcaml.impl, line 53: labeled tuple with a missing component [impl]
+  53 | let t = ~x:1, ~y:
+  54 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 54, characters 0-3:
+54 | let y = 2
+     ^^^
+Error: Syntax error: unexpected keyword let, expected an expression
+---- as source, with holes as [%hole]
+let t = (~x:1, ~y:([%hole ]))
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[53,1070+0]..[53,1070+17])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[53,1070+4]..[53,1070+5])
+          Ppat_var "t" (oxcaml.impl[53,1070+4]..[53,1070+5])
+        expression (oxcaml.impl[53,1070+8]..[53,1070+17])
+          Pexp_tuple
+          [
+            Some
+              "x"
+            expression (oxcaml.impl[53,1070+11]..[53,1070+12])
+              Pexp_constant
+              constant (oxcaml.impl[53,1070+11]..[53,1070+12])
+                PConst_int (1,None)
+            Some
+              "y"
+            expression (oxcaml.impl[53,1070+17]..[53,1070+17]) ghost
+              Pexp_hole          ]
+    ]
+  structure_item (oxcaml.impl[54,1088+0]..[54,1088+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[54,1088+4]..[54,1088+5])
+          Ppat_var "y" (oxcaml.impl[54,1088+4]..[54,1088+5])
+        expression (oxcaml.impl[54,1088+8]..[54,1088+9])
+          Pexp_constant
+          constant (oxcaml.impl[54,1088+8]..[54,1088+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== oxcaml.impl, line 57: labeled tuple pattern with a missing component [impl]
+  57 | let (~x, ~y: ) = t
+  58 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 57, characters 13-14:
+57 | let (~x, ~y: ) = t
+                  ^
+Error: Syntax error: unexpected ')', expected a pattern
+---- as source, with holes as [%hole]
+let (~x, ~y:[%hole ]) = t
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[57,1156+0]..[57,1156+18])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[57,1156+4]..[57,1156+14])
+          Ppat_tuple
+ Closed
+          [
+            Some
+              "x"
+            pattern (oxcaml.impl[57,1156+6]..[57,1156+7])
+              Ppat_var "x" (oxcaml.impl[57,1156+6]..[57,1156+7])
+            Some
+              "y"
+            pattern (oxcaml.impl[57,1156+12]..[57,1156+12]) ghost
+              Ppat_any
+          ]
+        expression (oxcaml.impl[57,1156+17]..[57,1156+18])
+          Pexp_ident "t" (oxcaml.impl[57,1156+17]..[57,1156+18])
+    ]
+  structure_item (oxcaml.impl[58,1175+0]..[58,1175+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[58,1175+4]..[58,1175+5])
+          Ppat_var "y" (oxcaml.impl[58,1175+4]..[58,1175+5])
+        expression (oxcaml.impl[58,1175+8]..[58,1175+9])
+          Pexp_constant
+          constant (oxcaml.impl[58,1175+8]..[58,1175+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== oxcaml.impl, line 61: local_ without an expression [impl]
+  61 | let f () = local_
+  62 | let y = 2
+---- no errors
+---- as source, with holes as [%hole]
+let f () = local_
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[61,1225+0]..[61,1225+17])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[61,1225+4]..[61,1225+5])
+          Ppat_var "f" (oxcaml.impl[61,1225+4]..[61,1225+5])
+        expression (oxcaml.impl[61,1225+6]..[61,1225+17]) ghost
+          Pexp_function
+          [
+            Pparam_val (oxcaml.impl[61,1225+6]..[61,1225+8])
+              Nolabel
+              None
+              pattern (oxcaml.impl[61,1225+6]..[61,1225+8])
+                Ppat_construct "()" (oxcaml.impl[61,1225+6]..[61,1225+8])
+                None
+          ]
+          None
+          Pfunction_body
+            expression (oxcaml.impl[61,1225+11]..[61,1225+17])
+              Pexp_ident "local_" (oxcaml.impl[61,1225+11]..[61,1225+17])
+    ]
+  structure_item (oxcaml.impl[62,1243+0]..[62,1243+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[62,1243+4]..[62,1243+5])
+          Ppat_var "y" (oxcaml.impl[62,1243+4]..[62,1243+5])
+        expression (oxcaml.impl[62,1243+8]..[62,1243+9])
+          Pexp_constant
+          constant (oxcaml.impl[62,1243+8]..[62,1243+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== oxcaml.impl, line 65: exclave_ without an expression [impl]
+  65 | let f () = exclave_
+  66 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 66, characters 0-3:
+66 | let y = 2
+     ^^^
+Error: Syntax error: unexpected keyword let, expected an expression
+---- as source, with holes as [%hole]
+let f () = exclave_ [%hole ]
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[65,1295+0]..[65,1295+19])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[65,1295+4]..[65,1295+5])
+          Ppat_var "f" (oxcaml.impl[65,1295+4]..[65,1295+5])
+        expression (oxcaml.impl[65,1295+6]..[65,1295+19]) ghost
+          Pexp_function
+          [
+            Pparam_val (oxcaml.impl[65,1295+6]..[65,1295+8])
+              Nolabel
+              None
+              pattern (oxcaml.impl[65,1295+6]..[65,1295+8])
+                Ppat_construct "()" (oxcaml.impl[65,1295+6]..[65,1295+8])
+                None
+          ]
+          None
+          Pfunction_body
+            expression (oxcaml.impl[65,1295+11]..[65,1295+19]) ghost
+              Pexp_apply
+              expression (_none_[0,0+-1]..[0,0+-1]) ghost
+                Pexp_extension "extension.exclave"
+                []
+              [
+                <arg>
+                Nolabel
+                  expression (oxcaml.impl[65,1295+19]..[65,1295+19]) ghost
+                    Pexp_hole              ]
+    ]
+  structure_item (oxcaml.impl[66,1315+0]..[66,1315+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[66,1315+4]..[66,1315+5])
+          Ppat_var "y" (oxcaml.impl[66,1315+4]..[66,1315+5])
+        expression (oxcaml.impl[66,1315+8]..[66,1315+9])
+          Pexp_constant
+          constant (oxcaml.impl[66,1315+8]..[66,1315+9])
+            PConst_int (2,None)
+    ]
+]
+---- the strict parser fails differently:
+File "oxcaml.impl", line 68, characters 0-0:
+Error: Syntax error: unexpected end of input, expected 'in'
+
+==== oxcaml.impl, line 69: stack_ without an expression [impl]
+  69 | let f () = stack_
+  70 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 70, characters 0-3:
+70 | let y = 2
+     ^^^
+Error: Syntax error: unexpected keyword let, expected an expression
+---- as source, with holes as [%hole]
+let f () = stack_ ([%hole ])
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[69,1365+0]..[69,1365+17])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[69,1365+4]..[69,1365+5])
+          Ppat_var "f" (oxcaml.impl[69,1365+4]..[69,1365+5])
+        expression (oxcaml.impl[69,1365+6]..[69,1365+17]) ghost
+          Pexp_function
+          [
+            Pparam_val (oxcaml.impl[69,1365+6]..[69,1365+8])
+              Nolabel
+              None
+              pattern (oxcaml.impl[69,1365+6]..[69,1365+8])
+                Ppat_construct "()" (oxcaml.impl[69,1365+6]..[69,1365+8])
+                None
+          ]
+          None
+          Pfunction_body
+            expression (oxcaml.impl[69,1365+11]..[69,1365+17])
+              Pexp_stack
+              expression (oxcaml.impl[69,1365+17]..[69,1365+17]) ghost
+                Pexp_hole    ]
+  structure_item (oxcaml.impl[70,1383+0]..[70,1383+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[70,1383+4]..[70,1383+5])
+          Ppat_var "y" (oxcaml.impl[70,1383+4]..[70,1383+5])
+        expression (oxcaml.impl[70,1383+8]..[70,1383+9])
+          Pexp_constant
+          constant (oxcaml.impl[70,1383+8]..[70,1383+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== oxcaml.impl, line 73: let mutable at structure level [impl]
+  73 | let mutable x = 1
+  74 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 73, characters 0-17:
+73 | let mutable x = 1
+     ^^^^^^^^^^^^^^^^^
+Error: Syntax error: Mutable let bindings are not allowed at the structure level.
+---- as source, with holes as [%hole]
+let x = 1
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[73,1435+0]..[73,1435+17])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[73,1435+12]..[73,1435+13])
+          Ppat_var "x" (oxcaml.impl[73,1435+12]..[73,1435+13])
+        expression (oxcaml.impl[73,1435+16]..[73,1435+17])
+          Pexp_constant
+          constant (oxcaml.impl[73,1435+16]..[73,1435+17])
+            PConst_int (1,None)
+    ]
+  structure_item (oxcaml.impl[74,1453+0]..[74,1453+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[74,1453+4]..[74,1453+5])
+          Ppat_var "y" (oxcaml.impl[74,1453+4]..[74,1453+5])
+        expression (oxcaml.impl[74,1453+8]..[74,1453+9])
+          Pexp_constant
+          constant (oxcaml.impl[74,1453+8]..[74,1453+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== oxcaml.impl, line 77: let mutable with a function binding [impl]
+  77 | let f () = let mutable g x = x in g 1
+  78 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 77, characters 11-30:
+77 | let f () = let mutable g x = x in g 1
+                ^^^^^^^^^^^^^^^^^^^
+Error: Syntax error: Mutable let is not allowed with function bindings.
+Hint: If you really want a mutable function variable, use the de-sugared syntax:
+  let mutable f = fun x -> ..
+---- as source, with holes as [%hole]
+let f () = let g x = x in g 1
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[77,1510+0]..[77,1510+37])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[77,1510+4]..[77,1510+5])
+          Ppat_var "f" (oxcaml.impl[77,1510+4]..[77,1510+5])
+        expression (oxcaml.impl[77,1510+6]..[77,1510+37]) ghost
+          Pexp_function
+          [
+            Pparam_val (oxcaml.impl[77,1510+6]..[77,1510+8])
+              Nolabel
+              None
+              pattern (oxcaml.impl[77,1510+6]..[77,1510+8])
+                Ppat_construct "()" (oxcaml.impl[77,1510+6]..[77,1510+8])
+                None
+          ]
+          None
+          Pfunction_body
+            expression (oxcaml.impl[77,1510+11]..[77,1510+37])
+              Pexp_let Immutable Nonrec
+              [
+                <def>
+                  pattern (oxcaml.impl[77,1510+23]..[77,1510+24])
+                    Ppat_var "g" (oxcaml.impl[77,1510+23]..[77,1510+24])
+                  expression (oxcaml.impl[77,1510+25]..[77,1510+30]) ghost
+                    Pexp_function
+                    [
+                      Pparam_val (oxcaml.impl[77,1510+25]..[77,1510+26])
+                        Nolabel
+                        None
+                        pattern (oxcaml.impl[77,1510+25]..[77,1510+26])
+                          Ppat_var "x" (oxcaml.impl[77,1510+25]..[77,1510+26])
+                    ]
+                    None
+                    Pfunction_body
+                      expression (oxcaml.impl[77,1510+29]..[77,1510+30])
+                        Pexp_ident "x" (oxcaml.impl[77,1510+29]..[77,1510+30])
+              ]
+              expression (oxcaml.impl[77,1510+34]..[77,1510+37])
+                Pexp_apply
+                expression (oxcaml.impl[77,1510+34]..[77,1510+35])
+                  Pexp_ident "g" (oxcaml.impl[77,1510+34]..[77,1510+35])
+                [
+                  <arg>
+                  Nolabel
+                    expression (oxcaml.impl[77,1510+36]..[77,1510+37])
+                      Pexp_constant
+                      constant (oxcaml.impl[77,1510+36]..[77,1510+37])
+                        PConst_int (1,None)
+                ]
+    ]
+  structure_item (oxcaml.impl[78,1548+0]..[78,1548+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[78,1548+4]..[78,1548+5])
+          Ppat_var "y" (oxcaml.impl[78,1548+4]..[78,1548+5])
+        expression (oxcaml.impl[78,1548+8]..[78,1548+9])
+          Pexp_constant
+          constant (oxcaml.impl[78,1548+8]..[78,1548+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== oxcaml.impl, line 81: a broken block index [impl]
+  81 | let x = a.idx_imm(
+  82 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 82, characters 0-3:
+82 | let y = 2
+     ^^^
+Error: Syntax error: unexpected keyword let, expected an expression
+File "oxcaml.impl", line 81, characters 17-18:
+81 | let x = a.idx_imm(
+                      ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+let x = a.idx_imm (_)
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[81,1590+0]..[81,1590+18])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[81,1590+4]..[81,1590+5])
+          Ppat_var "x" (oxcaml.impl[81,1590+4]..[81,1590+5])
+        expression (oxcaml.impl[81,1590+8]..[81,1590+18])
+          Pexp_apply
+          expression (oxcaml.impl[81,1590+8]..[81,1590+17])
+            Pexp_field
+            expression (oxcaml.impl[81,1590+8]..[81,1590+9])
+              Pexp_ident "a" (oxcaml.impl[81,1590+8]..[81,1590+9])
+            "idx_imm" (oxcaml.impl[81,1590+10]..[81,1590+17])
+          [
+            <arg>
+            Nolabel
+              expression (oxcaml.impl[81,1590+17]..[81,1590+18]) ghost
+                Pexp_hole          ]
+    ]
+  structure_item (oxcaml.impl[82,1609+0]..[82,1609+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[82,1609+4]..[82,1609+5])
+          Ppat_var "y" (oxcaml.impl[82,1609+4]..[82,1609+5])
+        expression (oxcaml.impl[82,1609+8]..[82,1609+9])
+          Pexp_constant
+          constant (oxcaml.impl[82,1609+8]..[82,1609+9])
+            PConst_int (2,None)
+    ]
+]
+---- the strict parser fails differently:
+File "oxcaml.impl", line 84, characters 0-0:
+Error: Syntax error: unexpected end of input, expected 'in'
+File "oxcaml.impl", line 81, characters 17-18:
+81 | let x = a.idx_imm(
+                      ^
+  This ( might be unmatched
+
+==== oxcaml.impl, line 85: unboxed float literal without digits [impl]
+  85 | let x = #. 
+  86 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 85, characters 8-10:
+85 | let x = #. 
+             ^^
+Error: Syntax error: unexpected operator #., expected an expression
+---- as source, with holes as [%hole]
+let x = [%hole ]
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[85,1667+0]..[85,1667+10])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[85,1667+4]..[85,1667+5])
+          Ppat_var "x" (oxcaml.impl[85,1667+4]..[85,1667+5])
+        expression (oxcaml.impl[85,1667+10]..[85,1667+10]) ghost
+          Pexp_hole    ]
+  structure_item (oxcaml.impl[86,1679+0]..[86,1679+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[86,1679+4]..[86,1679+5])
+          Ppat_var "y" (oxcaml.impl[86,1679+4]..[86,1679+5])
+        expression (oxcaml.impl[86,1679+8]..[86,1679+9])
+          Pexp_constant
+          constant (oxcaml.impl[86,1679+8]..[86,1679+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== oxcaml.impl, line 89: a broken zero_alloc attribute [impl]
+  89 | let[@zero_alloc f x = x
+  90 | let y = 2
+---- 1 error
+File "oxcaml.impl", line 90, characters 0-3:
+90 | let y = 2
+     ^^^
+Error: Syntax error: ] expected
+File "oxcaml.impl", line 89, characters 3-5:
+89 | let[@zero_alloc f x = x
+        ^^
+  This [@ might be unmatched
+---- as source, with holes as [%hole]
+let [%hole ] = [%hole ][@@zero_alloc (f x) = x]
+let y = 2
+---- parsetree
+[
+  structure_item (oxcaml.impl[89,1730+0]..[89,1730+23])
+    Pstr_value Nonrec
+    [
+      <def>
+          attribute "zero_alloc"
+            [
+              structure_item (oxcaml.impl[89,1730+16]..[89,1730+23])
+                Pstr_eval
+                expression (oxcaml.impl[89,1730+16]..[89,1730+23])
+                  Pexp_apply
+                  expression (oxcaml.impl[89,1730+20]..[89,1730+21])
+                    Pexp_ident "=" (oxcaml.impl[89,1730+20]..[89,1730+21])
+                  [
+                    <arg>
+                    Nolabel
+                      expression (oxcaml.impl[89,1730+16]..[89,1730+19])
+                        Pexp_apply
+                        expression (oxcaml.impl[89,1730+16]..[89,1730+17])
+                          Pexp_ident "f" (oxcaml.impl[89,1730+16]..[89,1730+17])
+                        [
+                          <arg>
+                          Nolabel
+                            expression (oxcaml.impl[89,1730+18]..[89,1730+19])
+                              Pexp_ident "x" (oxcaml.impl[89,1730+18]..[89,1730+19])
+                        ]
+                    <arg>
+                    Nolabel
+                      expression (oxcaml.impl[89,1730+22]..[89,1730+23])
+                        Pexp_ident "x" (oxcaml.impl[89,1730+22]..[89,1730+23])
+                  ]
+            ]
+        pattern (oxcaml.impl[89,1730+23]..[89,1730+23]) ghost
+          Ppat_any
+        expression (oxcaml.impl[89,1730+23]..[89,1730+23]) ghost
+          Pexp_hole    ]
+  structure_item (oxcaml.impl[90,1754+0]..[90,1754+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (oxcaml.impl[90,1754+4]..[90,1754+5])
+          Ppat_var "y" (oxcaml.impl[90,1754+4]..[90,1754+5])
+        expression (oxcaml.impl[90,1754+8]..[90,1754+9])
+          Pexp_constant
+          constant (oxcaml.impl[90,1754+8]..[90,1754+9])
+            PConst_int (2,None)
+    ]
+]
+---- the strict parser fails differently:
+File "oxcaml.impl", line 91, characters 0-0:
+Error: Syntax error: ] expected
+File "oxcaml.impl", line 89, characters 3-5:
+89 | let[@zero_alloc f x = x
+        ^^
+  This [@ might be unmatched
+
+==== 22 cases, 0 violations

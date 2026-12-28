@@ -1,0 +1,787 @@
+==== lexer.impl, line 4: illegal character between definitions [impl]
+   4 | let x = 1
+   5 | let y = 2 § 3
+   6 | let z = 3
+---- 1 error
+File "lexer.impl", line 5, characters 10-12:
+5 | let y = 2 § 3
+              ^^
+Error: Invalid character U+00A7 in identifier
+---- as source, with holes as [%hole]
+let x = 1
+let y = 2 3
+let z = 3
+---- parsetree
+[
+  structure_item (lexer.impl[4,114+0]..[4,114+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[4,114+4]..[4,114+5])
+          Ppat_var "x" (lexer.impl[4,114+4]..[4,114+5])
+        expression (lexer.impl[4,114+8]..[4,114+9])
+          Pexp_constant
+          constant (lexer.impl[4,114+8]..[4,114+9])
+            PConst_int (1,None)
+    ]
+  structure_item (lexer.impl[5,124+0]..[5,124+14])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[5,124+4]..[5,124+5])
+          Ppat_var "y" (lexer.impl[5,124+4]..[5,124+5])
+        expression (lexer.impl[5,124+8]..[5,124+14])
+          Pexp_apply
+          expression (lexer.impl[5,124+8]..[5,124+9])
+            Pexp_constant
+            constant (lexer.impl[5,124+8]..[5,124+9])
+              PConst_int (2,None)
+          [
+            <arg>
+            Nolabel
+              expression (lexer.impl[5,124+13]..[5,124+14])
+                Pexp_constant
+                constant (lexer.impl[5,124+13]..[5,124+14])
+                  PConst_int (3,None)
+          ]
+    ]
+  structure_item (lexer.impl[6,139+0]..[6,139+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[6,139+4]..[6,139+5])
+          Ppat_var "z" (lexer.impl[6,139+4]..[6,139+5])
+        expression (lexer.impl[6,139+8]..[6,139+9])
+          Pexp_constant
+          constant (lexer.impl[6,139+8]..[6,139+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== lexer.impl, line 9: illegal character inside an expression [impl]
+   9 | let x = 1 + ¤ 2
+  10 | let y = 3
+---- 1 error
+File "lexer.impl", line 9, characters 12-14:
+9 | let x = 1 + ¤ 2
+                ^^
+Error: Invalid character U+00A4 in identifier
+---- as source, with holes as [%hole]
+let x = 1 + 2
+let y = 3
+---- parsetree
+[
+  structure_item (lexer.impl[9,199+0]..[9,199+16])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[9,199+4]..[9,199+5])
+          Ppat_var "x" (lexer.impl[9,199+4]..[9,199+5])
+        expression (lexer.impl[9,199+8]..[9,199+16])
+          Pexp_apply
+          expression (lexer.impl[9,199+10]..[9,199+11])
+            Pexp_ident "+" (lexer.impl[9,199+10]..[9,199+11])
+          [
+            <arg>
+            Nolabel
+              expression (lexer.impl[9,199+8]..[9,199+9])
+                Pexp_constant
+                constant (lexer.impl[9,199+8]..[9,199+9])
+                  PConst_int (1,None)
+            <arg>
+            Nolabel
+              expression (lexer.impl[9,199+15]..[9,199+16])
+                Pexp_constant
+                constant (lexer.impl[9,199+15]..[9,199+16])
+                  PConst_int (2,None)
+          ]
+    ]
+  structure_item (lexer.impl[10,216+0]..[10,216+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[10,216+4]..[10,216+5])
+          Ppat_var "y" (lexer.impl[10,216+4]..[10,216+5])
+        expression (lexer.impl[10,216+8]..[10,216+9])
+          Pexp_constant
+          constant (lexer.impl[10,216+8]..[10,216+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== lexer.impl, line 13: control character [impl]
+  13 | let x = 1
+  14 | let y = 2  3
+  15 | let z = 3
+---- 1 error
+File "lexer.impl", line 14, characters 10-11:
+14 | let y = 2  3
+               ^
+Error: Illegal character (\001)
+---- as source, with holes as [%hole]
+let x = 1
+let y = 2 3
+let z = 3
+---- parsetree
+[
+  structure_item (lexer.impl[13,255+0]..[13,255+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[13,255+4]..[13,255+5])
+          Ppat_var "x" (lexer.impl[13,255+4]..[13,255+5])
+        expression (lexer.impl[13,255+8]..[13,255+9])
+          Pexp_constant
+          constant (lexer.impl[13,255+8]..[13,255+9])
+            PConst_int (1,None)
+    ]
+  structure_item (lexer.impl[14,265+0]..[14,265+13])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[14,265+4]..[14,265+5])
+          Ppat_var "y" (lexer.impl[14,265+4]..[14,265+5])
+        expression (lexer.impl[14,265+8]..[14,265+13])
+          Pexp_apply
+          expression (lexer.impl[14,265+8]..[14,265+9])
+            Pexp_constant
+            constant (lexer.impl[14,265+8]..[14,265+9])
+              PConst_int (2,None)
+          [
+            <arg>
+            Nolabel
+              expression (lexer.impl[14,265+12]..[14,265+13])
+                Pexp_constant
+                constant (lexer.impl[14,265+12]..[14,265+13])
+                  PConst_int (3,None)
+          ]
+    ]
+  structure_item (lexer.impl[15,279+0]..[15,279+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[15,279+4]..[15,279+5])
+          Ppat_var "z" (lexer.impl[15,279+4]..[15,279+5])
+        expression (lexer.impl[15,279+8]..[15,279+9])
+          Pexp_constant
+          constant (lexer.impl[15,279+8]..[15,279+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== lexer.impl, line 18: several illegal characters in a row [impl]
+  18 | let x = ¤¤¤ 1
+  19 | let y = 2
+---- 1 error
+File "lexer.impl", line 18, characters 8-14:
+18 | let x = ¤¤¤ 1
+             ^^^^^^
+Error: Invalid character U+00A4 in identifier
+---- as source, with holes as [%hole]
+let x = 1
+let y = 2
+---- parsetree
+[
+  structure_item (lexer.impl[18,336+0]..[18,336+16])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[18,336+4]..[18,336+5])
+          Ppat_var "x" (lexer.impl[18,336+4]..[18,336+5])
+        expression (lexer.impl[18,336+15]..[18,336+16])
+          Pexp_constant
+          constant (lexer.impl[18,336+15]..[18,336+16])
+            PConst_int (1,None)
+    ]
+  structure_item (lexer.impl[19,353+0]..[19,353+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[19,353+4]..[19,353+5])
+          Ppat_var "y" (lexer.impl[19,353+4]..[19,353+5])
+        expression (lexer.impl[19,353+8]..[19,353+9])
+          Pexp_constant
+          constant (lexer.impl[19,353+8]..[19,353+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== lexer.impl, line 22: illegal escape in a string [impl]
+  22 | let s = "a\qb"
+  23 | let y = 2
+---- no errors
+---- as source, with holes as [%hole]
+let s = "a\\qb"
+let y = 2
+---- parsetree
+[
+  structure_item (lexer.impl[22,401+0]..[22,401+14])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[22,401+4]..[22,401+5])
+          Ppat_var "s" (lexer.impl[22,401+4]..[22,401+5])
+        expression (lexer.impl[22,401+8]..[22,401+14])
+          Pexp_constant
+          constant (lexer.impl[22,401+8]..[22,401+14])
+            PConst_string("a\\qb",(lexer.impl[22,401+9]..[22,401+13]),None)
+    ]
+  structure_item (lexer.impl[23,416+0]..[23,416+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[23,416+4]..[23,416+5])
+          Ppat_var "y" (lexer.impl[23,416+4]..[23,416+5])
+        expression (lexer.impl[23,416+8]..[23,416+9])
+          Pexp_constant
+          constant (lexer.impl[23,416+8]..[23,416+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== lexer.impl, line 26: illegal escape in a character [impl]
+  26 | let c = '\q'
+  27 | let y = 2
+---- 1 error
+File "lexer.impl", line 26, characters 8-11:
+26 | let c = '\q'
+             ^^^
+Error: Illegal backslash escape in string or character (\q)
+---- as source, with holes as [%hole]
+let c = [%hole ]
+let y = 2
+---- parsetree
+[
+  structure_item (lexer.impl[26,467+0]..[26,467+12])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[26,467+4]..[26,467+5])
+          Ppat_var "c" (lexer.impl[26,467+4]..[26,467+5])
+        expression (lexer.impl[26,467+12]..[26,467+12]) ghost
+          Pexp_hole    ]
+  structure_item (lexer.impl[27,480+0]..[27,480+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[27,480+4]..[27,480+5])
+          Ppat_var "y" (lexer.impl[27,480+4]..[27,480+5])
+        expression (lexer.impl[27,480+8]..[27,480+9])
+          Pexp_constant
+          constant (lexer.impl[27,480+8]..[27,480+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== lexer.impl, line 30: unterminated string [impl]
+  30 | let x = 1
+  31 | let s = "abc
+  32 | let y = 2
+---- 1 error
+File "lexer.impl", line 31, characters 8-9:
+31 | let s = "abc
+             ^
+Error: String literal not terminated
+---- as source, with holes as [%hole]
+let x = 1
+let s = [%hole ]
+---- parsetree
+[
+  structure_item (lexer.impl[30,521+0]..[30,521+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[30,521+4]..[30,521+5])
+          Ppat_var "x" (lexer.impl[30,521+4]..[30,521+5])
+        expression (lexer.impl[30,521+8]..[30,521+9])
+          Pexp_constant
+          constant (lexer.impl[30,521+8]..[30,521+9])
+            PConst_int (1,None)
+    ]
+  structure_item (lexer.impl[31,531+0]..[31,531+7])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[31,531+4]..[31,531+5])
+          Ppat_var "s" (lexer.impl[31,531+4]..[31,531+5])
+        expression (lexer.impl[31,531+7]..[31,531+7]) ghost
+          Pexp_hole    ]
+]
+
+==== lexer.impl, line 35: unterminated comment [impl]
+  35 | let x = 1
+  36 | (* comment
+  37 | let y = 2
+---- 1 error
+File "lexer.impl", line 36, characters 0-2:
+36 | (* comment
+     ^^
+Error: Comment not terminated
+---- as source, with holes as [%hole]
+let x = 1
+---- parsetree
+[
+  structure_item (lexer.impl[35,586+0]..[35,586+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[35,586+4]..[35,586+5])
+          Ppat_var "x" (lexer.impl[35,586+4]..[35,586+5])
+        expression (lexer.impl[35,586+8]..[35,586+9])
+          Pexp_constant
+          constant (lexer.impl[35,586+8]..[35,586+9])
+            PConst_int (1,None)
+    ]
+]
+
+==== lexer.impl, line 40: unterminated nested comment [impl]
+  40 | let x = 1
+  41 | (* outer (* inner *)
+  42 | let y = 2
+---- 1 error
+File "lexer.impl", line 41, characters 0-2:
+41 | (* outer (* inner *)
+     ^^
+Error: Comment not terminated
+---- as source, with holes as [%hole]
+let x = 1
+---- parsetree
+[
+  structure_item (lexer.impl[40,656+0]..[40,656+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[40,656+4]..[40,656+5])
+          Ppat_var "x" (lexer.impl[40,656+4]..[40,656+5])
+        expression (lexer.impl[40,656+8]..[40,656+9])
+          Pexp_constant
+          constant (lexer.impl[40,656+8]..[40,656+9])
+            PConst_int (1,None)
+    ]
+]
+
+==== lexer.impl, line 45: unterminated string in a comment [impl]
+  45 | let x = 1
+  46 | (* "abc *)
+  47 | let y = 2
+---- 1 error
+File "lexer.impl", line 46, characters 0-2:
+46 | (* "abc *)
+     ^^
+Error: This comment contains an unterminated string literal
+File "lexer.impl", line 46, characters 3-4:
+46 | (* "abc *)
+        ^
+  String literal begins here
+---- as source, with holes as [%hole]
+let x = 1
+---- parsetree
+[
+  structure_item (lexer.impl[45,741+0]..[45,741+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[45,741+4]..[45,741+5])
+          Ppat_var "x" (lexer.impl[45,741+4]..[45,741+5])
+        expression (lexer.impl[45,741+8]..[45,741+9])
+          Pexp_constant
+          constant (lexer.impl[45,741+8]..[45,741+9])
+            PConst_int (1,None)
+    ]
+]
+
+==== lexer.impl, line 50: unterminated quoted string [impl]
+  50 | let x = 1
+  51 | let s = {|abc
+  52 | let y = 2
+---- 1 error
+File "lexer.impl", line 51, characters 8-10:
+51 | let s = {|abc
+             ^^
+Error: String literal not terminated
+---- as source, with holes as [%hole]
+let x = 1
+let s = [%hole ]
+---- parsetree
+[
+  structure_item (lexer.impl[50,810+0]..[50,810+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[50,810+4]..[50,810+5])
+          Ppat_var "x" (lexer.impl[50,810+4]..[50,810+5])
+        expression (lexer.impl[50,810+8]..[50,810+9])
+          Pexp_constant
+          constant (lexer.impl[50,810+8]..[50,810+9])
+            PConst_int (1,None)
+    ]
+  structure_item (lexer.impl[51,820+0]..[51,820+7])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[51,820+4]..[51,820+5])
+          Ppat_var "s" (lexer.impl[51,820+4]..[51,820+5])
+        expression (lexer.impl[51,820+7]..[51,820+7]) ghost
+          Pexp_hole    ]
+]
+
+==== lexer.impl, line 55: unterminated quoted extension [impl]
+  55 | let x = 1
+  56 | let s = {%ext|abc
+  57 | let y = 2
+---- 1 error
+File "lexer.impl", line 56, characters 8-14:
+56 | let s = {%ext|abc
+             ^^^^^^
+Error: String literal not terminated
+---- as source, with holes as [%hole]
+let x = 1
+let s = [%hole ]
+---- parsetree
+[
+  structure_item (lexer.impl[55,885+0]..[55,885+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[55,885+4]..[55,885+5])
+          Ppat_var "x" (lexer.impl[55,885+4]..[55,885+5])
+        expression (lexer.impl[55,885+8]..[55,885+9])
+          Pexp_constant
+          constant (lexer.impl[55,885+8]..[55,885+9])
+            PConst_int (1,None)
+    ]
+  structure_item (lexer.impl[56,895+0]..[56,895+7])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[56,895+4]..[56,895+5])
+          Ppat_var "s" (lexer.impl[56,895+4]..[56,895+5])
+        expression (lexer.impl[56,895+7]..[56,895+7]) ghost
+          Pexp_hole    ]
+]
+
+==== lexer.impl, line 60: invalid integer literal [impl]
+  60 | let x = 1x
+  61 | let y = 2
+---- no errors
+---- as source, with holes as [%hole]
+let x = 1x
+let y = 2
+---- parsetree
+[
+  structure_item (lexer.impl[60,958+0]..[60,958+10])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[60,958+4]..[60,958+5])
+          Ppat_var "x" (lexer.impl[60,958+4]..[60,958+5])
+        expression (lexer.impl[60,958+8]..[60,958+10])
+          Pexp_constant
+          constant (lexer.impl[60,958+8]..[60,958+10])
+            PConst_int (1,Some x)
+    ]
+  structure_item (lexer.impl[61,969+0]..[61,969+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[61,969+4]..[61,969+5])
+          Ppat_var "y" (lexer.impl[61,969+4]..[61,969+5])
+        expression (lexer.impl[61,969+8]..[61,969+9])
+          Pexp_constant
+          constant (lexer.impl[61,969+8]..[61,969+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== lexer.impl, line 64: invalid float literal suffix [impl]
+  64 | let x = 1.5z
+  65 | let y = 2
+---- no errors
+---- as source, with holes as [%hole]
+let x = 1.5z
+let y = 2
+---- parsetree
+[
+  structure_item (lexer.impl[64,1019+0]..[64,1019+12])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[64,1019+4]..[64,1019+5])
+          Ppat_var "x" (lexer.impl[64,1019+4]..[64,1019+5])
+        expression (lexer.impl[64,1019+8]..[64,1019+12])
+          Pexp_constant
+          constant (lexer.impl[64,1019+8]..[64,1019+12])
+            PConst_float (1.5,Some z)
+    ]
+  structure_item (lexer.impl[65,1032+0]..[65,1032+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[65,1032+4]..[65,1032+5])
+          Ppat_var "y" (lexer.impl[65,1032+4]..[65,1032+5])
+        expression (lexer.impl[65,1032+8]..[65,1032+9])
+          Pexp_constant
+          constant (lexer.impl[65,1032+8]..[65,1032+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== lexer.impl, line 68: unboxed integer literal without a width suffix [impl]
+  68 | let x = #1
+  69 | let y = 2
+---- 1 error
+File "lexer.impl", line 68, characters 8-10:
+68 | let x = #1
+             ^^
+Error: Syntax error: Unboxed integer literals require width suffixes.
+---- as source, with holes as [%hole]
+let x = 1
+let y = 2
+---- parsetree
+[
+  structure_item (lexer.impl[68,1100+0]..[68,1100+10])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[68,1100+4]..[68,1100+5])
+          Ppat_var "x" (lexer.impl[68,1100+4]..[68,1100+5])
+        expression (lexer.impl[68,1100+8]..[68,1100+10])
+          Pexp_constant
+          constant (lexer.impl[68,1100+8]..[68,1100+10])
+            PConst_int (1,None)
+    ]
+  structure_item (lexer.impl[69,1111+0]..[69,1111+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[69,1111+4]..[69,1111+5])
+          Ppat_var "y" (lexer.impl[69,1111+4]..[69,1111+5])
+        expression (lexer.impl[69,1111+8]..[69,1111+9])
+          Pexp_constant
+          constant (lexer.impl[69,1111+8]..[69,1111+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== lexer.impl, line 72: invalid character literal [impl]
+  72 | let c = 'ab'
+  73 | let y = 2
+---- 1 error
+File "lexer.impl", line 72, characters 8-9:
+72 | let c = 'ab'
+             ^
+Error: Syntax error: unexpected `'`, expected an expression
+---- as source, with holes as [%hole]
+let c = ab'
+let y = 2
+---- parsetree
+[
+  structure_item (lexer.impl[72,1158+0]..[72,1158+12])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[72,1158+4]..[72,1158+5])
+          Ppat_var "c" (lexer.impl[72,1158+4]..[72,1158+5])
+        expression (lexer.impl[72,1158+9]..[72,1158+12])
+          Pexp_ident "ab'" (lexer.impl[72,1158+9]..[72,1158+12])
+    ]
+  structure_item (lexer.impl[73,1171+0]..[73,1171+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[73,1171+4]..[73,1171+5])
+          Ppat_var "y" (lexer.impl[73,1171+4]..[73,1171+5])
+        expression (lexer.impl[73,1171+8]..[73,1171+9])
+          Pexp_constant
+          constant (lexer.impl[73,1171+8]..[73,1171+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== lexer.impl, line 76: a lone backslash [impl]
+  76 | let x = \ 1
+  77 | let y = 2
+---- 1 error
+File "lexer.impl", line 76, characters 8-9:
+76 | let x = \ 1
+             ^
+Error: Illegal character (\\)
+---- as source, with holes as [%hole]
+let x = 1
+let y = 2
+---- parsetree
+[
+  structure_item (lexer.impl[76,1209+0]..[76,1209+11])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[76,1209+4]..[76,1209+5])
+          Ppat_var "x" (lexer.impl[76,1209+4]..[76,1209+5])
+        expression (lexer.impl[76,1209+10]..[76,1209+11])
+          Pexp_constant
+          constant (lexer.impl[76,1209+10]..[76,1209+11])
+            PConst_int (1,None)
+    ]
+  structure_item (lexer.impl[77,1221+0]..[77,1221+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[77,1221+4]..[77,1221+5])
+          Ppat_var "y" (lexer.impl[77,1221+4]..[77,1221+5])
+        expression (lexer.impl[77,1221+8]..[77,1221+9])
+          Pexp_constant
+          constant (lexer.impl[77,1221+8]..[77,1221+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== lexer.impl, line 80: a lone quote [impl]
+  80 | let x = ' 1
+  81 | let y = 2
+---- 1 error
+File "lexer.impl", line 80, characters 8-9:
+80 | let x = ' 1
+             ^
+Error: Syntax error: unexpected `'`, expected an expression
+---- as source, with holes as [%hole]
+let x = 1
+let y = 2
+---- parsetree
+[
+  structure_item (lexer.impl[80,1255+0]..[80,1255+11])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[80,1255+4]..[80,1255+5])
+          Ppat_var "x" (lexer.impl[80,1255+4]..[80,1255+5])
+        expression (lexer.impl[80,1255+10]..[80,1255+11])
+          Pexp_constant
+          constant (lexer.impl[80,1255+10]..[80,1255+11])
+            PConst_int (1,None)
+    ]
+  structure_item (lexer.impl[81,1267+0]..[81,1267+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[81,1267+4]..[81,1267+5])
+          Ppat_var "y" (lexer.impl[81,1267+4]..[81,1267+5])
+        expression (lexer.impl[81,1267+8]..[81,1267+9])
+          Pexp_constant
+          constant (lexer.impl[81,1267+8]..[81,1267+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== lexer.impl, line 84: an unknown escape in a quoted string id [impl]
+  84 | let s = {a b|x|a b}
+  85 | let y = 2
+---- 1 error
+File "lexer.impl", line 84, characters 11-12:
+84 | let s = {a b|x|a b}
+                ^
+Error: Syntax error: unexpected identifier b, expected '=', ';', '}', ':', ':>' or 'with'
+---- as source, with holes as [%hole]
+let s = { a }
+let y = 2
+---- parsetree
+[
+  structure_item (lexer.impl[84,1328+0]..[84,1328+19])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[84,1328+4]..[84,1328+5])
+          Ppat_var "s" (lexer.impl[84,1328+4]..[84,1328+5])
+        expression (lexer.impl[84,1328+8]..[84,1328+19])
+          Pexp_record
+          [
+            "a" (lexer.impl[84,1328+9]..[84,1328+10]) ghost
+              expression (lexer.impl[84,1328+9]..[84,1328+10])
+                Pexp_ident "a" (lexer.impl[84,1328+9]..[84,1328+10])
+          ]
+          None
+    ]
+  structure_item (lexer.impl[85,1348+0]..[85,1348+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[85,1348+4]..[85,1348+5])
+          Ppat_var "y" (lexer.impl[85,1348+4]..[85,1348+5])
+        expression (lexer.impl[85,1348+8]..[85,1348+9])
+          Pexp_constant
+          constant (lexer.impl[85,1348+8]..[85,1348+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== lexer.impl, line 88: a lexer error at the very end [impl]
+  88 | let x = 1
+  89 | let y = "
+---- 1 error
+File "lexer.impl", line 89, characters 8-9:
+89 | let y = "
+             ^
+Error: String literal not terminated
+---- as source, with holes as [%hole]
+let x = 1
+let y = [%hole ]
+---- parsetree
+[
+  structure_item (lexer.impl[88,1399+0]..[88,1399+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[88,1399+4]..[88,1399+5])
+          Ppat_var "x" (lexer.impl[88,1399+4]..[88,1399+5])
+        expression (lexer.impl[88,1399+8]..[88,1399+9])
+          Pexp_constant
+          constant (lexer.impl[88,1399+8]..[88,1399+9])
+            PConst_int (1,None)
+    ]
+  structure_item (lexer.impl[89,1409+0]..[89,1409+7])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[89,1409+4]..[89,1409+5])
+          Ppat_var "y" (lexer.impl[89,1409+4]..[89,1409+5])
+        expression (lexer.impl[89,1409+7]..[89,1409+7]) ghost
+          Pexp_hole    ]
+]
+
+==== lexer.impl, line 92: a token split by the lexer (float#) right after an error [impl]
+  92 | open float#
+---- 1 error
+File "lexer.impl", line 92, characters 5-10:
+92 | open float#
+          ^^^^^
+Error: Syntax error: unexpected identifier float, expected a module expression
+---- as source, with holes as [%hole]
+open [%hole ]
+---- parsetree
+[
+  structure_item (lexer.impl[92,1487+0]..[92,1487+4])
+    Pstr_open Fresh
+    module_expr (lexer.impl[92,1487+4]..[92,1487+4]) ghost
+      Pmod_hole
+]
+
+==== lexer.impl, line 95: the previous case must not leak into this one [impl]
+  95 | let x = 1
+---- no errors
+---- as source, with holes as [%hole]
+let x = 1
+---- parsetree
+[
+  structure_item (lexer.impl[95,1556+0]..[95,1556+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (lexer.impl[95,1556+4]..[95,1556+5])
+          Ppat_var "x" (lexer.impl[95,1556+4]..[95,1556+5])
+        expression (lexer.impl[95,1556+8]..[95,1556+9])
+          Pexp_constant
+          constant (lexer.impl[95,1556+8]..[95,1556+9])
+            PConst_int (1,None)
+    ]
+]
+
+==== 22 cases, 0 violations

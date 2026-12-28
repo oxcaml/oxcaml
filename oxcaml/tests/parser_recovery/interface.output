@@ -1,0 +1,702 @@
+==== interface.intf, line 4: val without a type [intf]
+   4 | val x
+   5 | val y : int
+---- 1 error
+File "interface.intf", line 5, characters 0-3:
+5 | val y : int
+    ^^^
+Error: Syntax error: unexpected keyword val, expected ':'
+---- as source, with holes as [%hole]
+val x : [%hole ]
+val y : int
+---- parsetree
+[
+  signature_item (interface.intf[4,81+0]..[4,81+5])
+    Psig_value
+    value_description "x" (interface.intf[4,81+4]..[4,81+5]) (interface.intf[4,81+0]..[4,81+5])
+      core_type (interface.intf[4,81+5]..[4,81+5]) ghost
+        Ptyp_any
+      []
+  signature_item (interface.intf[5,87+0]..[5,87+11])
+    Psig_value
+    value_description "y" (interface.intf[5,87+4]..[5,87+5]) (interface.intf[5,87+0]..[5,87+11])
+      core_type (interface.intf[5,87+8]..[5,87+11])
+        Ptyp_constr "int" (interface.intf[5,87+8]..[5,87+11])
+        []
+      []
+]
+
+==== interface.intf, line 8: val without : [intf]
+   8 | val x int
+   9 | val y : int
+---- 1 error
+File "interface.intf", line 8, characters 6-9:
+8 | val x int
+          ^^^
+Error: Syntax error: unexpected identifier int, expected ':'
+---- as source, with holes as [%hole]
+val x : int
+val y : int
+---- parsetree
+[
+  signature_item (interface.intf[8,124+0]..[8,124+9])
+    Psig_value
+    value_description "x" (interface.intf[8,124+4]..[8,124+5]) (interface.intf[8,124+0]..[8,124+9])
+      core_type (interface.intf[8,124+6]..[8,124+9])
+        Ptyp_constr "int" (interface.intf[8,124+6]..[8,124+9])
+        []
+      []
+  signature_item (interface.intf[9,134+0]..[9,134+11])
+    Psig_value
+    value_description "y" (interface.intf[9,134+4]..[9,134+5]) (interface.intf[9,134+0]..[9,134+11])
+      core_type (interface.intf[9,134+8]..[9,134+11])
+        Ptyp_constr "int" (interface.intf[9,134+8]..[9,134+11])
+        []
+      []
+]
+
+==== interface.intf, line 12: val with a broken type [intf]
+  12 | val f : int -> -> int
+  13 | val g : int
+---- 1 error
+File "interface.intf", line 12, characters 15-17:
+12 | val f : int -> -> int
+                    ^^
+Error: Syntax error: unexpected '->', expected a type
+---- as source, with holes as [%hole]
+val f : int -> [%hole ] -> int
+val g : int
+---- parsetree
+[
+  signature_item (interface.intf[12,180+0]..[12,180+21])
+    Psig_value
+    value_description "f" (interface.intf[12,180+4]..[12,180+5]) (interface.intf[12,180+0]..[12,180+21])
+      core_type (interface.intf[12,180+8]..[12,180+21])
+        Ptyp_arrow
+        Nolabel
+        core_type (interface.intf[12,180+8]..[12,180+11])
+          Ptyp_constr "int" (interface.intf[12,180+8]..[12,180+11])
+          []
+        core_type (interface.intf[12,180+15]..[12,180+21])
+          Ptyp_arrow
+          Nolabel
+          core_type (interface.intf[12,180+14]..[12,180+14]) ghost
+            Ptyp_any
+          core_type (interface.intf[12,180+18]..[12,180+21])
+            Ptyp_constr "int" (interface.intf[12,180+18]..[12,180+21])
+            []
+      []
+  signature_item (interface.intf[13,202+0]..[13,202+11])
+    Psig_value
+    value_description "g" (interface.intf[13,202+4]..[13,202+5]) (interface.intf[13,202+0]..[13,202+11])
+      core_type (interface.intf[13,202+8]..[13,202+11])
+        Ptyp_constr "int" (interface.intf[13,202+8]..[13,202+11])
+        []
+      []
+]
+
+==== interface.intf, line 16: val with an expression [intf]
+  16 | val x = 1
+  17 | val y : int
+---- 1 error
+File "interface.intf", line 16, characters 6-7:
+16 | val x = 1
+           ^
+Error: Syntax error: unexpected '=', expected ':'
+---- as source, with holes as [%hole]
+val x : [%hole ]
+val y : int
+---- parsetree
+[
+  signature_item (interface.intf[16,248+0]..[16,248+5])
+    Psig_value
+    value_description "x" (interface.intf[16,248+4]..[16,248+5]) (interface.intf[16,248+0]..[16,248+5])
+      core_type (interface.intf[16,248+5]..[16,248+5]) ghost
+        Ptyp_any
+      []
+  signature_item (interface.intf[17,258+0]..[17,258+11])
+    Psig_value
+    value_description "y" (interface.intf[17,258+4]..[17,258+5]) (interface.intf[17,258+0]..[17,258+11])
+      core_type (interface.intf[17,258+8]..[17,258+11])
+        Ptyp_constr "int" (interface.intf[17,258+8]..[17,258+11])
+        []
+      []
+]
+
+==== interface.intf, line 20: let in an interface [intf]
+  20 | let x = 1
+  21 | val y : int
+---- 1 error
+File "interface.intf", line 20, characters 0-3:
+20 | let x = 1
+     ^^^
+Error: Syntax error: unexpected keyword let, expected a specification
+---- as source, with holes as [%hole]
+val y : int
+---- parsetree
+[
+  signature_item (interface.intf[21,311+0]..[21,311+11])
+    Psig_value
+    value_description "y" (interface.intf[21,311+4]..[21,311+5]) (interface.intf[21,311+0]..[21,311+11])
+      core_type (interface.intf[21,311+8]..[21,311+11])
+        Ptyp_constr "int" (interface.intf[21,311+8]..[21,311+11])
+        []
+      []
+]
+
+==== interface.intf, line 24: missing end of a nested sig [intf]
+  24 | module M : sig
+  25 |   val x : int
+  26 | module N : sig val y : int end
+  27 | val z : int
+---- 1 error
+File "interface.intf", line 26, characters 0-6:
+26 | module N : sig val y : int end
+     ^^^^^^
+Error: Syntax error: end expected
+File "interface.intf", line 24, characters 11-14:
+24 | module M : sig
+                ^^^
+  This sig might be unmatched
+---- as source, with holes as [%hole]
+module M : sig val x : int end
+module N : sig val y : int end
+val z : int
+---- parsetree
+[
+  signature_item (interface.intf[24,362+0]..[25,377+13])
+    Psig_module "M" (interface.intf[24,362+7]..[24,362+8])
+    module_type (interface.intf[24,362+11]..[25,377+13])
+      Pmty_signature
+      [
+        signature_item (interface.intf[25,377+2]..[25,377+13])
+          Psig_value
+          value_description "x" (interface.intf[25,377+6]..[25,377+7]) (interface.intf[25,377+2]..[25,377+13])
+            core_type (interface.intf[25,377+10]..[25,377+13])
+              Ptyp_constr "int" (interface.intf[25,377+10]..[25,377+13])
+              []
+            []
+      ]
+  signature_item (interface.intf[26,391+0]..[26,391+30])
+    Psig_module "N" (interface.intf[26,391+7]..[26,391+8])
+    module_type (interface.intf[26,391+11]..[26,391+30])
+      Pmty_signature
+      [
+        signature_item (interface.intf[26,391+15]..[26,391+26])
+          Psig_value
+          value_description "y" (interface.intf[26,391+19]..[26,391+20]) (interface.intf[26,391+15]..[26,391+26])
+            core_type (interface.intf[26,391+23]..[26,391+26])
+              Ptyp_constr "int" (interface.intf[26,391+23]..[26,391+26])
+              []
+            []
+      ]
+  signature_item (interface.intf[27,422+0]..[27,422+11])
+    Psig_value
+    value_description "z" (interface.intf[27,422+4]..[27,422+5]) (interface.intf[27,422+0]..[27,422+11])
+      core_type (interface.intf[27,422+8]..[27,422+11])
+        Ptyp_constr "int" (interface.intf[27,422+8]..[27,422+11])
+        []
+      []
+]
+---- the strict parser fails differently:
+File "interface.intf", line 29, characters 0-0:
+Error: Syntax error: end expected
+File "interface.intf", line 24, characters 11-14:
+24 | module M : sig
+                ^^^
+  This sig might be unmatched
+
+==== interface.intf, line 30: error in a module type keeps the other specifications [intf]
+  30 | module type S = sig
+  31 |   type t
+  32 |   val f : t -> 
+  33 |   val g : t
+  34 | end
+  35 | val z : int
+---- 1 error
+File "interface.intf", line 33, characters 2-5:
+33 |   val g : t
+       ^^^
+Error: Syntax error: unexpected keyword val, expected a type
+---- as source, with holes as [%hole]
+module type S  = sig type t val f : t -> [%hole ] val g : t end
+val z : int
+---- parsetree
+[
+  signature_item (interface.intf[30,499+0]..[34,556+3])
+    Psig_modtype "S" (interface.intf[30,499+12]..[30,499+13])
+      module_type (interface.intf[30,499+16]..[34,556+3])
+        Pmty_signature
+        [
+          signature_item (interface.intf[31,519+2]..[31,519+8])
+            Psig_type Rec
+            [
+              type_declaration "t" (interface.intf[31,519+7]..[31,519+8]) (interface.intf[31,519+2]..[31,519+8])
+                ptype_params =
+                  []
+                ptype_cstrs =
+                  []
+                ptype_kind =
+                  Ptype_abstract
+                ptype_private = Public
+                ptype_manifest =
+                  None
+                ptype_jkind_annotation =
+                  None
+            ]
+          signature_item (interface.intf[32,528+2]..[32,528+14])
+            Psig_value
+            value_description "f" (interface.intf[32,528+6]..[32,528+7]) (interface.intf[32,528+2]..[32,528+14])
+              core_type (interface.intf[32,528+10]..[32,528+14])
+                Ptyp_arrow
+                Nolabel
+                core_type (interface.intf[32,528+10]..[32,528+11])
+                  Ptyp_constr "t" (interface.intf[32,528+10]..[32,528+11])
+                  []
+                core_type (interface.intf[32,528+14]..[32,528+14]) ghost
+                  Ptyp_any
+              []
+          signature_item (interface.intf[33,544+2]..[33,544+11])
+            Psig_value
+            value_description "g" (interface.intf[33,544+6]..[33,544+7]) (interface.intf[33,544+2]..[33,544+11])
+              core_type (interface.intf[33,544+10]..[33,544+11])
+                Ptyp_constr "t" (interface.intf[33,544+10]..[33,544+11])
+                []
+              []
+        ]
+  signature_item (interface.intf[35,560+0]..[35,560+11])
+    Psig_value
+    value_description "z" (interface.intf[35,560+4]..[35,560+5]) (interface.intf[35,560+0]..[35,560+11])
+      core_type (interface.intf[35,560+8]..[35,560+11])
+        Ptyp_constr "int" (interface.intf[35,560+8]..[35,560+11])
+        []
+      []
+]
+
+==== interface.intf, line 38: type with a broken definition [intf]
+  38 | type t = A of | B
+  39 | type u
+---- 1 error
+File "interface.intf", line 38, characters 14-15:
+38 | type t = A of | B
+                   ^
+Error: Syntax error: unexpected '|', expected a type or '{'
+---- as source, with holes as [%hole]
+type t =
+  | A of [%hole ] 
+  | B 
+type u
+---- parsetree
+[
+  signature_item (interface.intf[38,613+0]..[38,613+17])
+    Psig_type Rec
+    [
+      type_declaration "t" (interface.intf[38,613+5]..[38,613+6]) (interface.intf[38,613+0]..[38,613+17])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_variant
+            [
+              (interface.intf[38,613+9]..[38,613+13])
+                "A" (interface.intf[38,613+9]..[38,613+10])
+                [
+                  (interface.intf[38,613+13]..[38,613+13])
+                    core_type (interface.intf[38,613+13]..[38,613+13]) ghost
+                      Ptyp_any
+                ]
+                None
+              (interface.intf[38,613+14]..[38,613+17])
+                "B" (interface.intf[38,613+16]..[38,613+17])
+                []
+                None
+            ]
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+  signature_item (interface.intf[39,631+0]..[39,631+6])
+    Psig_type Rec
+    [
+      type_declaration "u" (interface.intf[39,631+5]..[39,631+6]) (interface.intf[39,631+0]..[39,631+6])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== interface.intf, line 42: stray tokens between specifications [intf]
+  42 | val x : int
+  43 | ) ) )
+  44 | val y : int
+---- 1 error
+File "interface.intf", line 43, characters 0-1:
+43 | ) ) )
+     ^
+Error: Syntax error: unexpected ')', expected a specification
+---- as source, with holes as [%hole]
+val x : int
+val y : int
+---- parsetree
+[
+  signature_item (interface.intf[42,685+0]..[42,685+11])
+    Psig_value
+    value_description "x" (interface.intf[42,685+4]..[42,685+5]) (interface.intf[42,685+0]..[42,685+11])
+      core_type (interface.intf[42,685+8]..[42,685+11])
+        Ptyp_constr "int" (interface.intf[42,685+8]..[42,685+11])
+        []
+      []
+  signature_item (interface.intf[44,703+0]..[44,703+11])
+    Psig_value
+    value_description "y" (interface.intf[44,703+4]..[44,703+5]) (interface.intf[44,703+0]..[44,703+11])
+      core_type (interface.intf[44,703+8]..[44,703+11])
+        Ptyp_constr "int" (interface.intf[44,703+8]..[44,703+11])
+        []
+      []
+]
+
+==== interface.intf, line 47: a struct in an interface [intf]
+  47 | module M = struct let x = 1 end
+  48 | val y : int
+---- 1 error
+File "interface.intf", line 47, characters 11-17:
+47 | module M = struct let x = 1 end
+                ^^^^^^
+Error: Syntax error: unexpected keyword struct, expected a module path
+---- as source, with holes as [%hole]
+module M : [%hole ]
+val y : int
+---- parsetree
+[
+  signature_item (interface.intf[47,751+0]..[47,751+31])
+    Psig_module "M" (interface.intf[47,751+7]..[47,751+8])
+    module_type (interface.intf[47,751+31]..[47,751+31]) ghost
+      Pmty_signature
+      []
+  signature_item (interface.intf[48,783+0]..[48,783+11])
+    Psig_value
+    value_description "y" (interface.intf[48,783+4]..[48,783+5]) (interface.intf[48,783+0]..[48,783+11])
+      core_type (interface.intf[48,783+8]..[48,783+11])
+        Ptyp_constr "int" (interface.intf[48,783+8]..[48,783+11])
+        []
+      []
+]
+
+==== interface.intf, line 51: module alias without a path [intf]
+  51 | module M =
+  52 | val y : int
+---- 1 error
+File "interface.intf", line 52, characters 0-3:
+52 | val y : int
+     ^^^
+Error: Syntax error: unexpected keyword val, expected a module path
+---- as source, with holes as [%hole]
+module M : [%hole ]
+val y : int
+---- parsetree
+[
+  signature_item (interface.intf[51,834+0]..[51,834+10])
+    Psig_module "M" (interface.intf[51,834+7]..[51,834+8])
+    module_type (interface.intf[51,834+10]..[51,834+10]) ghost
+      Pmty_signature
+      []
+  signature_item (interface.intf[52,845+0]..[52,845+11])
+    Psig_value
+    value_description "y" (interface.intf[52,845+4]..[52,845+5]) (interface.intf[52,845+0]..[52,845+11])
+      core_type (interface.intf[52,845+8]..[52,845+11])
+        Ptyp_constr "int" (interface.intf[52,845+8]..[52,845+11])
+        []
+      []
+]
+
+==== interface.intf, line 55: external without a primitive [intf]
+  55 | external f : int -> int =
+  56 | val y : int
+---- 1 error
+File "interface.intf", line 56, characters 0-3:
+56 | val y : int
+     ^^^
+Error: Syntax error: unexpected keyword val, expected a string
+---- as source, with holes as [%hole]
+val f : int -> int
+val y : int
+---- parsetree
+[
+  signature_item (interface.intf[55,897+0]..[55,897+25])
+    Psig_value
+    value_description "f" (interface.intf[55,897+9]..[55,897+10]) (interface.intf[55,897+0]..[55,897+25])
+      core_type (interface.intf[55,897+13]..[55,897+23])
+        Ptyp_arrow
+        Nolabel
+        core_type (interface.intf[55,897+13]..[55,897+16])
+          Ptyp_constr "int" (interface.intf[55,897+13]..[55,897+16])
+          []
+        core_type (interface.intf[55,897+20]..[55,897+23])
+          Ptyp_constr "int" (interface.intf[55,897+20]..[55,897+23])
+          []
+      []
+  signature_item (interface.intf[56,923+0]..[56,923+11])
+    Psig_value
+    value_description "y" (interface.intf[56,923+4]..[56,923+5]) (interface.intf[56,923+0]..[56,923+11])
+      core_type (interface.intf[56,923+8]..[56,923+11])
+        Ptyp_constr "int" (interface.intf[56,923+8]..[56,923+11])
+        []
+      []
+]
+
+==== interface.intf, line 59: truncated: val x : [intf]
+  59 | val x :
+---- 1 error
+File "interface.intf", line 61, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a type
+---- as source, with holes as [%hole]
+val x : [%hole ]
+---- parsetree
+[
+  signature_item (interface.intf[59,965+0]..[59,965+7])
+    Psig_value
+    value_description "x" (interface.intf[59,965+4]..[59,965+5]) (interface.intf[59,965+0]..[59,965+7])
+      core_type (interface.intf[59,965+7]..[59,965+7]) ghost
+        Ptyp_any
+      []
+]
+
+==== interface.intf, line 62: truncated: module M : sig [intf]
+  62 | module M : sig
+---- 1 error
+File "interface.intf", line 64, characters 0-0:
+Error: Syntax error: end expected
+File "interface.intf", line 62, characters 11-14:
+62 | module M : sig
+                ^^^
+  This sig might be unmatched
+---- as source, with holes as [%hole]
+module M : sig  end
+---- parsetree
+[
+  signature_item (interface.intf[62,1010+0]..[62,1010+14])
+    Psig_module "M" (interface.intf[62,1010+7]..[62,1010+8])
+    module_type (interface.intf[62,1010+11]..[62,1010+14])
+      Pmty_signature
+      []
+]
+
+==== interface.intf, line 65: include without a module type [intf]
+  65 | include
+  66 | val y : int
+---- 1 error
+File "interface.intf", line 66, characters 0-3:
+66 | val y : int
+     ^^^
+Error: Syntax error: unexpected keyword val, expected a module type
+---- as source, with holes as [%hole]
+include [%hole ]
+val y : int
+---- parsetree
+[
+  signature_item (interface.intf[65,1066+0]..[65,1066+7])
+    Psig_include
+    Structure
+    module_type (interface.intf[65,1066+7]..[65,1066+7]) ghost
+      Pmty_signature
+      []
+  signature_item (interface.intf[66,1074+0]..[66,1074+11])
+    Psig_value
+    value_description "y" (interface.intf[66,1074+4]..[66,1074+5]) (interface.intf[66,1074+0]..[66,1074+11])
+      core_type (interface.intf[66,1074+8]..[66,1074+11])
+        Ptyp_constr "int" (interface.intf[66,1074+8]..[66,1074+11])
+        []
+      []
+]
+
+==== interface.intf, line 69: functor type with a broken parameter [intf]
+  69 | module F : functor (X : ) -> sig end
+  70 | val y : int
+---- 1 error
+File "interface.intf", line 69, characters 24-25:
+69 | module F : functor (X : ) -> sig end
+                             ^
+Error: Syntax error: unexpected ')', expected a module type
+---- as source, with holes as [%hole]
+module F : (X : [%hole ]) -> sig  end
+val y : int
+---- parsetree
+[
+  signature_item (interface.intf[69,1134+0]..[69,1134+36])
+    Psig_module "F" (interface.intf[69,1134+7]..[69,1134+8])
+    module_type (interface.intf[69,1134+19]..[69,1134+36])
+      Pmty_functor "X" (interface.intf[69,1134+20]..[69,1134+21])
+      module_type (interface.intf[69,1134+23]..[69,1134+23]) ghost
+        Pmty_signature
+        []
+      module_type (interface.intf[69,1134+29]..[69,1134+36])
+        Pmty_signature
+        []
+  signature_item (interface.intf[70,1171+0]..[70,1171+11])
+    Psig_value
+    value_description "y" (interface.intf[70,1171+4]..[70,1171+5]) (interface.intf[70,1171+0]..[70,1171+11])
+      core_type (interface.intf[70,1171+8]..[70,1171+11])
+        Ptyp_constr "int" (interface.intf[70,1171+8]..[70,1171+11])
+        []
+      []
+]
+
+==== interface.intf, line 73: class description with a broken type [intf]
+  73 | class c : object method m : end
+  74 | val y : int
+---- 1 error
+File "interface.intf", line 73, characters 28-31:
+73 | class c : object method m : end
+                                 ^^^
+Error: Syntax error: unexpected keyword end, expected a type
+---- as source, with holes as [%hole]
+class c : object method  m : [%hole ] end
+val y : int
+---- parsetree
+[
+  signature_item (interface.intf[73,1231+0]..[73,1231+31])
+    Psig_class
+    [
+      class_description (interface.intf[73,1231+0]..[73,1231+31])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "c" (interface.intf[73,1231+6]..[73,1231+7])
+        pci_expr =
+          class_type (interface.intf[73,1231+10]..[73,1231+31])
+            Pcty_signature
+            class_signature
+              core_type (interface.intf[73,1231+16]..[73,1231+16]) ghost
+                Ptyp_any
+              [
+                class_type_field (interface.intf[73,1231+17]..[73,1231+27])
+                  Pctf_method "m" Public Concrete
+                    core_type (interface.intf[73,1231+27]..[73,1231+27]) ghost
+                      Ptyp_any
+              ]
+    ]
+  signature_item (interface.intf[74,1263+0]..[74,1263+11])
+    Psig_value
+    value_description "y" (interface.intf[74,1263+4]..[74,1263+5]) (interface.intf[74,1263+0]..[74,1263+11])
+      core_type (interface.intf[74,1263+8]..[74,1263+11])
+        Ptyp_constr "int" (interface.intf[74,1263+8]..[74,1263+11])
+        []
+      []
+]
+
+==== interface.intf, line 77: module type of without a module [intf]
+  77 | module M : module type of
+  78 | val y : int
+---- 1 error
+File "interface.intf", line 78, characters 0-3:
+78 | val y : int
+     ^^^
+Error: Syntax error: unexpected keyword val, expected a module expression
+---- as source, with holes as [%hole]
+module M : module type of [%hole ]
+val y : int
+---- parsetree
+[
+  signature_item (interface.intf[77,1318+0]..[77,1318+25])
+    Psig_module "M" (interface.intf[77,1318+7]..[77,1318+8])
+    module_type (interface.intf[77,1318+11]..[77,1318+25])
+      Pmty_typeof
+      module_expr (interface.intf[77,1318+25]..[77,1318+25]) ghost
+        Pmod_hole
+  signature_item (interface.intf[78,1344+0]..[78,1344+11])
+    Psig_value
+    value_description "y" (interface.intf[78,1344+4]..[78,1344+5]) (interface.intf[78,1344+0]..[78,1344+11])
+      core_type (interface.intf[78,1344+8]..[78,1344+11])
+        Ptyp_constr "int" (interface.intf[78,1344+8]..[78,1344+11])
+        []
+      []
+]
+
+==== interface.intf, line 81: a val operator with a broken name [intf]
+  81 | val ( (A | B) ) : t
+  82 | val y : int
+---- 1 error
+File "interface.intf", line 81, characters 6-7:
+81 | val ( (A | B) ) : t
+           ^
+Error: Syntax error: unexpected '(', expected an operator
+---- as source, with holes as [%hole]
+val _ : t
+val y : int
+---- parsetree
+[
+  signature_item (interface.intf[81,1401+0]..[81,1401+19])
+    Psig_value
+    value_description "_" (interface.intf[81,1401+4]..[81,1401+15]) ghost (interface.intf[81,1401+0]..[81,1401+19])
+      core_type (interface.intf[81,1401+18]..[81,1401+19])
+        Ptyp_constr "t" (interface.intf[81,1401+18]..[81,1401+19])
+        []
+      []
+  signature_item (interface.intf[82,1421+0]..[82,1421+11])
+    Psig_value
+    value_description "y" (interface.intf[82,1421+4]..[82,1421+5]) (interface.intf[82,1421+0]..[82,1421+11])
+      core_type (interface.intf[82,1421+8]..[82,1421+11])
+        Ptyp_constr "int" (interface.intf[82,1421+8]..[82,1421+11])
+        []
+      []
+]
+
+==== interface.intf, line 85: a with type constraint with a keyword as name [intf]
+  85 | include S with type M.and = int
+  86 | val y : int
+---- 1 error
+File "interface.intf", line 85, characters 22-25:
+85 | include S with type M.and = int
+                           ^^^
+Error: Syntax error: unexpected keyword and, expected a label
+---- as source, with holes as [%hole]
+include S with type  M._ =  int
+val y : int
+---- parsetree
+[
+  signature_item (interface.intf[85,1490+0]..[85,1490+31])
+    Psig_include
+    Structure
+    module_type (interface.intf[85,1490+8]..[85,1490+31])
+      Pmty_with
+      module_type (interface.intf[85,1490+8]..[85,1490+9])
+        Pmty_ident "S" (interface.intf[85,1490+8]..[85,1490+9])
+      [
+        Pwith_type "M._" (interface.intf[85,1490+20]..[85,1490+22])
+          type_declaration "_" (interface.intf[85,1490+20]..[85,1490+22]) ghost (interface.intf[85,1490+15]..[85,1490+31])
+            ptype_params =
+              []
+            ptype_cstrs =
+              []
+            ptype_kind =
+              Ptype_abstract
+            ptype_private = Public
+            ptype_manifest =
+              Some
+                core_type (interface.intf[85,1490+28]..[85,1490+31])
+                  Ptyp_constr "int" (interface.intf[85,1490+28]..[85,1490+31])
+                  []
+            ptype_jkind_annotation =
+              None
+      ]
+  signature_item (interface.intf[86,1522+0]..[86,1522+11])
+    Psig_value
+    value_description "y" (interface.intf[86,1522+4]..[86,1522+5]) (interface.intf[86,1522+0]..[86,1522+11])
+      core_type (interface.intf[86,1522+8]..[86,1522+11])
+        Ptyp_constr "int" (interface.intf[86,1522+8]..[86,1522+11])
+        []
+      []
+]
+
+==== 20 cases, 0 violations

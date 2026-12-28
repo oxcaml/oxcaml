@@ -1,0 +1,103 @@
+Toplevel phrases, read one at a time from the same buffer, as the toplevel
+does (Parse.Recovering.toplevel_phrase until End_of_file). An error must not
+affect the next phrase, and no token after ;; must be read.
+
+(*** an error in the first phrase, the second is fine ***)
+let x = 1 + ;;
+let y = 2;;
+
+(*** a valid phrase, then a broken one, then a valid one ***)
+let x = 1;;
+let y = (2;;
+let z = 3;;
+
+(*** an expression phrase with an error ***)
+print_int (1 + );;
+print_int 2;;
+
+(*** a phrase without ;; at the end ***)
+let x = 1;;
+let y = 2
+
+(*** a broken phrase without ;; at the end ***)
+let x = 1;;
+let y = (2
+
+(*** several definitions in one phrase, one broken ***)
+let x = 1
+let y = (2
+let z = 3;;
+let w = 4;;
+
+(*** directives ***)
+#use "file.ml";;
+#directory;;
+#load 1 2;;
+let x = 1;;
+
+(*** a directive without ;; then a definition ***)
+#show x
+let y = 1;;
+
+(*** only ;; ***)
+;;
+
+(*** empty phrases ***)
+;; ;; let x = 1;; ;;
+
+(*** a lexer error in a phrase ***)
+let x = "abc\q";;
+let y = 2;;
+
+(*** an unterminated comment swallows the rest ***)
+let x = 1;;
+(* let y = 2;;
+let z = 3;;
+
+(*** an unclosed struct across ;; ***)
+module M = struct let x = 1;;
+let y = 2;;
+
+(*** resumption after bad phrases ***)
+let a = 1;;
+let b = (2;;
+let c = 3 +;;
+let d = "x\q" ^ ¤ "y";;
+let e = 5;;
+#show e;;
+let f = 6 6 6 ) ;;
+let g = 7;;
+
+(*** toplevel: resumption after bad phrases, as the toplevel does (strict parser, then skipping to ;;) ***)
+let a = 1;;
+let b = (2;;
+let c = 3 +;;
+let d = "x\q" ^ ¤ "y";;
+let e = 5;;
+#show e;;
+let f = 6 6 6 ) ;;
+let g = 7;;
+
+(*** use: resumption after bad phrases, as #use does ***)
+let a = 1;;
+let b = (2;;
+let c = 3 +;;
+let d = "x\q" ^ ¤ "y";;
+let e = 5;;
+#show e;;
+let f = 6 6 6 ) ;;
+let g = 7;;
+
+(*** resumption after a lexer error that ends the input ***)
+let a = 1;;
+let b = 'ab';;
+let c = 3;;
+let d = "unterminated;;
+let e = 5;;
+
+(*** toplevel: resumption after a lexer error that ends the input ***)
+let a = 1;;
+let b = 'ab';;
+let c = 3;;
+let d = "unterminated;;
+let e = 5;;

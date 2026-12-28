@@ -1,0 +1,94 @@
+Errors in type declarations and type expressions.
+
+(*** missing type after -> ***)
+let f : int -> = fun x -> x
+let y = 2
+
+(*** missing type in a tuple type ***)
+type t = int * * string
+type u = int
+
+(*** missing type argument ***)
+type t = ( , int) result
+type u = int
+
+(*** unclosed type parameter list ***)
+type ('a, 'b t = 'a * 'b
+type u = int
+
+(*** missing constructor name after | ***)
+type t = A | | B
+type u = int
+
+(*** lowercase constructor ***)
+type t = a | B
+type u = int
+
+(*** missing field type ***)
+type t = { a : ; b : int }
+type u = int
+
+(*** missing field name ***)
+type t = { : int; b : int }
+type u = int
+
+(*** GADT constructor with a broken result ***)
+type _ t = A : int -> | B : bool t
+type u = int
+
+(*** type constraint with a missing = ***)
+type 'a t = 'a list constraint 'a int
+type u = int
+
+(*** private with nothing after ***)
+type t = private
+type u = int
+
+(*** type with and and a broken second type ***)
+type t = A and u = and v = B
+type w = int
+
+(*** broken type extension ***)
+type t += | A of
+type u = int
+
+(*** a quote without a name ***)
+type 'a t = ' -> int
+type u = int
+
+(*** a polymorphic type with a missing dot ***)
+let f : 'a 'a -> 'a = fun x -> x
+let y = 2
+
+(*** a broken package type ***)
+let f (m : (module S with type t = )) = m
+let y = 2
+
+(*** a broken object type ***)
+let f (o : < m : int; ; .. >) = o
+let y = 2
+
+(*** a broken polymorphic variant type ***)
+let f (x : [< `A | `B > ]) = x
+let f (x : [ `A of ]) = x
+let y = 2
+
+(*** a broken labelled arrow ***)
+let f : x: -> int = fun ~x -> x
+let y = 2
+
+(*** a type annotation on an expression with a broken type ***)
+let x = (1 : int -> )
+let y = 2
+
+(*** a coercion with a broken type ***)
+let x = (o :> )
+let y = 2
+
+(*** a missing type parameter ***)
+type (_, ) t
+type u = int
+
+(*** an empty type parameter list ***)
+type ( = A
+type u = int

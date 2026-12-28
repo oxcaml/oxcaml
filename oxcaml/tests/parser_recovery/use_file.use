@@ -1,0 +1,24 @@
+Files of toplevel phrases (Parse.Recovering.use_file), as for #use.
+
+(*** an error in an expression phrase ***)
+let x = 1;;
+print_int (x + );;
+let y = 2;;
+
+(*** a missing ;; between an expression and a definition ***)
+print_int 1
+let x = 2;;
+
+(*** directives and errors ***)
+#directory "foo";;
+let x = (1;;
+#use "bar.ml";;
+let y = 2;;
+
+(*** a broken directive ***)
+#use let;;
+let y = 2;;
+
+(*** an expression without ;; at the start ***)
+1 +
+let x = 2;;

@@ -1,0 +1,1542 @@
+==== items.impl, line 5: valid: a stray identifier between definitions is an argument [impl]
+   5 | let x = 1
+   6 | garbage
+   7 | let y = 2
+---- no errors
+---- as source, with holes as [%hole]
+let x = 1 garbage
+let y = 2
+---- parsetree
+[
+  structure_item (items.impl[5,183+0]..[6,193+7])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[5,183+4]..[5,183+5])
+          Ppat_var "x" (items.impl[5,183+4]..[5,183+5])
+        expression (items.impl[5,183+8]..[6,193+7])
+          Pexp_apply
+          expression (items.impl[5,183+8]..[5,183+9])
+            Pexp_constant
+            constant (items.impl[5,183+8]..[5,183+9])
+              PConst_int (1,None)
+          [
+            <arg>
+            Nolabel
+              expression (items.impl[6,193+0]..[6,193+7])
+                Pexp_ident "garbage" (items.impl[6,193+0]..[6,193+7])
+          ]
+    ]
+  structure_item (items.impl[7,201+0]..[7,201+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[7,201+4]..[7,201+5])
+          Ppat_var "y" (items.impl[7,201+4]..[7,201+5])
+        expression (items.impl[7,201+8]..[7,201+9])
+          Pexp_constant
+          constant (items.impl[7,201+8]..[7,201+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== items.impl, line 10: stray operator between definitions [impl]
+  10 | let x = 1
+  11 | + * /
+  12 | let y = 2
+---- 1 error
+File "items.impl", line 11, characters 2-3:
+11 | + * /
+       ^
+Error: Syntax error: unexpected '*', expected an expression
+---- as source, with holes as [%hole]
+let x = 1 + ([%hole ])
+let y = 2
+---- parsetree
+[
+  structure_item (items.impl[10,257+0]..[11,267+5])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[10,257+4]..[10,257+5])
+          Ppat_var "x" (items.impl[10,257+4]..[10,257+5])
+        expression (items.impl[10,257+8]..[11,267+5])
+          Pexp_apply
+          expression (items.impl[11,267+0]..[11,267+1])
+            Pexp_ident "+" (items.impl[11,267+0]..[11,267+1])
+          [
+            <arg>
+            Nolabel
+              expression (items.impl[10,257+8]..[10,257+9])
+                Pexp_constant
+                constant (items.impl[10,257+8]..[10,257+9])
+                  PConst_int (1,None)
+            <arg>
+            Nolabel
+              expression (items.impl[11,267+5]..[11,267+5]) ghost
+                Pexp_hole          ]
+    ]
+  structure_item (items.impl[12,273+0]..[12,273+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[12,273+4]..[12,273+5])
+          Ppat_var "y" (items.impl[12,273+4]..[12,273+5])
+        expression (items.impl[12,273+8]..[12,273+9])
+          Pexp_constant
+          constant (items.impl[12,273+8]..[12,273+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== items.impl, line 15: stray keyword then between definitions [impl]
+  15 | let x = 1
+  16 | then
+  17 | let y = 2
+---- 1 error
+File "items.impl", line 16, characters 0-4:
+16 | then
+     ^^^^
+Error: Syntax error: unexpected keyword then, expected a definition
+---- as source, with holes as [%hole]
+let x = 1
+let y = 2
+---- parsetree
+[
+  structure_item (items.impl[15,333+0]..[15,333+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[15,333+4]..[15,333+5])
+          Ppat_var "x" (items.impl[15,333+4]..[15,333+5])
+        expression (items.impl[15,333+8]..[15,333+9])
+          Pexp_constant
+          constant (items.impl[15,333+8]..[15,333+9])
+            PConst_int (1,None)
+    ]
+  structure_item (items.impl[17,348+0]..[17,348+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[17,348+4]..[17,348+5])
+          Ppat_var "y" (items.impl[17,348+4]..[17,348+5])
+        expression (items.impl[17,348+8]..[17,348+9])
+          Pexp_constant
+          constant (items.impl[17,348+8]..[17,348+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== items.impl, line 20: stray in between definitions [impl]
+  20 | let x = 1
+  21 | in
+  22 | let y = 2
+---- 1 error
+File "items.impl", line 22, characters 0-3:
+22 | let y = 2
+     ^^^
+Error: Syntax error: unexpected keyword let, expected an expression
+---- as source, with holes as [%hole]
+;;let x = 1 in [%hole ]
+let y = 2
+---- parsetree
+[
+  structure_item (items.impl[20,398+0]..[21,408+2])
+    Pstr_eval
+    expression (items.impl[20,398+0]..[21,408+2])
+      Pexp_let Immutable Nonrec
+      [
+        <def>
+          pattern (items.impl[20,398+4]..[20,398+5])
+            Ppat_var "x" (items.impl[20,398+4]..[20,398+5])
+          expression (items.impl[20,398+8]..[20,398+9])
+            Pexp_constant
+            constant (items.impl[20,398+8]..[20,398+9])
+              PConst_int (1,None)
+      ]
+      expression (items.impl[21,408+2]..[21,408+2]) ghost
+        Pexp_hole  structure_item (items.impl[22,411+0]..[22,411+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[22,411+4]..[22,411+5])
+          Ppat_var "y" (items.impl[22,411+4]..[22,411+5])
+        expression (items.impl[22,411+8]..[22,411+9])
+          Pexp_constant
+          constant (items.impl[22,411+8]..[22,411+9])
+            PConst_int (2,None)
+    ]
+]
+---- the strict parser fails differently:
+File "items.impl", line 24, characters 0-0:
+Error: Syntax error: unexpected end of input, expected 'in'
+
+==== items.impl, line 25: stray -> and | [impl]
+  25 | type t = A
+  26 | -> | |
+  27 | type u = B
+---- 1 error
+File "items.impl", line 26, characters 0-2:
+26 | -> | |
+     ^^
+Error: Syntax error: unexpected '->', expected a definition
+---- as source, with holes as [%hole]
+type t =
+  | A 
+type u =
+  | B 
+---- parsetree
+[
+  structure_item (items.impl[25,447+0]..[25,447+10])
+    Pstr_type Rec
+    [
+      type_declaration "t" (items.impl[25,447+5]..[25,447+6]) (items.impl[25,447+0]..[25,447+10])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_variant
+            [
+              (items.impl[25,447+9]..[25,447+10])
+                "A" (items.impl[25,447+9]..[25,447+10])
+                []
+                None
+            ]
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (items.impl[27,465+0]..[27,465+10])
+    Pstr_type Rec
+    [
+      type_declaration "u" (items.impl[27,465+5]..[27,465+6]) (items.impl[27,465+0]..[27,465+10])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_variant
+            [
+              (items.impl[27,465+9]..[27,465+10])
+                "B" (items.impl[27,465+9]..[27,465+10])
+                []
+                None
+            ]
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== items.impl, line 30: stray = after a type [impl]
+  30 | type t = int = = string
+  31 | type u = B
+---- 1 error
+File "items.impl", line 30, characters 15-16:
+30 | type t = int = = string
+                    ^
+Error: Syntax error: unexpected '=', expected a constructor, '{' or '..'
+---- as source, with holes as [%hole]
+type t = int
+type u =
+  | B 
+---- parsetree
+[
+  structure_item (items.impl[30,508+0]..[30,508+14])
+    Pstr_type Rec
+    [
+      type_declaration "t" (items.impl[30,508+5]..[30,508+6]) (items.impl[30,508+0]..[30,508+14])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (items.impl[30,508+9]..[30,508+12])
+              Ptyp_constr "int" (items.impl[30,508+9]..[30,508+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (items.impl[31,532+0]..[31,532+10])
+    Pstr_type Rec
+    [
+      type_declaration "u" (items.impl[31,532+5]..[31,532+6]) (items.impl[31,532+0]..[31,532+10])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_variant
+            [
+              (items.impl[31,532+9]..[31,532+10])
+                "B" (items.impl[31,532+9]..[31,532+10])
+                []
+                None
+            ]
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== items.impl, line 34: several errors, several definitions [impl]
+  34 | let a = 1 +
+  35 | let b = (2
+  36 | let c = 3 in
+  37 | let d = [4
+  38 | let e = 5
+---- 4 errors
+File "items.impl", line 35, characters 0-3:
+35 | let b = (2
+     ^^^
+Error: Syntax error: unexpected keyword let, expected an expression
+File "items.impl", line 36, characters 0-3:
+36 | let c = 3 in
+     ^^^
+Error: Syntax error: ) expected
+File "items.impl", line 35, characters 8-9:
+35 | let b = (2
+             ^
+  This ( might be unmatched
+File "items.impl", line 36, characters 10-12:
+36 | let c = 3 in
+               ^^
+Error: Syntax error: unexpected keyword in, expected a definition
+Hint: A definition has no 'in'. An expression can only be at the beginning of a structure or after ';;'.
+File "items.impl", line 38, characters 0-3:
+38 | let e = 5
+     ^^^
+Error: Syntax error: ] expected
+File "items.impl", line 37, characters 8-9:
+37 | let d = [4
+             ^
+  This [ might be unmatched
+---- as source, with holes as [%hole]
+let a = 1 + ([%hole ])
+let b = 2
+let c = 3
+let d = [4]
+let e = 5
+---- parsetree
+[
+  structure_item (items.impl[34,590+0]..[34,590+11])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[34,590+4]..[34,590+5])
+          Ppat_var "a" (items.impl[34,590+4]..[34,590+5])
+        expression (items.impl[34,590+8]..[34,590+11])
+          Pexp_apply
+          expression (items.impl[34,590+10]..[34,590+11])
+            Pexp_ident "+" (items.impl[34,590+10]..[34,590+11])
+          [
+            <arg>
+            Nolabel
+              expression (items.impl[34,590+8]..[34,590+9])
+                Pexp_constant
+                constant (items.impl[34,590+8]..[34,590+9])
+                  PConst_int (1,None)
+            <arg>
+            Nolabel
+              expression (items.impl[34,590+11]..[34,590+11]) ghost
+                Pexp_hole          ]
+    ]
+  structure_item (items.impl[35,602+0]..[35,602+10])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[35,602+4]..[35,602+5])
+          Ppat_var "b" (items.impl[35,602+4]..[35,602+5])
+        expression (items.impl[35,602+8]..[35,602+10])
+          Pexp_constant
+          constant (items.impl[35,602+9]..[35,602+10])
+            PConst_int (2,None)
+    ]
+  structure_item (items.impl[36,613+0]..[36,613+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[36,613+4]..[36,613+5])
+          Ppat_var "c" (items.impl[36,613+4]..[36,613+5])
+        expression (items.impl[36,613+8]..[36,613+9])
+          Pexp_constant
+          constant (items.impl[36,613+8]..[36,613+9])
+            PConst_int (3,None)
+    ]
+  structure_item (items.impl[37,626+0]..[37,626+10])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[37,626+4]..[37,626+5])
+          Ppat_var "d" (items.impl[37,626+4]..[37,626+5])
+        expression (items.impl[37,626+8]..[37,626+10])
+          Pexp_construct "::" (items.impl[37,626+9]..[37,626+10]) ghost
+          Some
+            expression (items.impl[37,626+9]..[37,626+10]) ghost
+              Pexp_tuple
+              [
+                None
+                expression (items.impl[37,626+9]..[37,626+10])
+                  Pexp_constant
+                  constant (items.impl[37,626+9]..[37,626+10])
+                    PConst_int (4,None)
+                None
+                expression (items.impl[37,626+10]..[37,626+10]) ghost
+                  Pexp_construct "[]" (items.impl[37,626+10]..[37,626+10]) ghost
+                  None
+              ]
+    ]
+  structure_item (items.impl[38,637+0]..[38,637+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[38,637+4]..[38,637+5])
+          Ppat_var "e" (items.impl[38,637+4]..[38,637+5])
+        expression (items.impl[38,637+8]..[38,637+9])
+          Pexp_constant
+          constant (items.impl[38,637+8]..[38,637+9])
+            PConst_int (5,None)
+    ]
+]
+---- the strict parser fails differently:
+File "items.impl", line 36, characters 0-3:
+36 | let c = 3 in
+     ^^^
+Error: Syntax error: ) expected
+File "items.impl", line 35, characters 8-9:
+35 | let b = (2
+             ^
+  This ( might be unmatched
+
+==== items.impl, line 41: error in the first definition only [impl]
+  41 | let a = if then 1
+  42 | let b = 2
+  43 | let c = 3
+  44 | let d = 4
+---- 1 error
+File "items.impl", line 41, characters 11-15:
+41 | let a = if then 1
+                ^^^^
+Error: Syntax error: unexpected keyword then, expected an expression
+---- as source, with holes as [%hole]
+let a = if [%hole ] then 1
+let b = 2
+let c = 3
+let d = 4
+---- parsetree
+[
+  structure_item (items.impl[41,693+0]..[41,693+17])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[41,693+4]..[41,693+5])
+          Ppat_var "a" (items.impl[41,693+4]..[41,693+5])
+        expression (items.impl[41,693+8]..[41,693+17])
+          Pexp_ifthenelse
+          expression (items.impl[41,693+10]..[41,693+10]) ghost
+            Pexp_hole          expression (items.impl[41,693+16]..[41,693+17])
+            Pexp_constant
+            constant (items.impl[41,693+16]..[41,693+17])
+              PConst_int (1,None)
+          None
+    ]
+  structure_item (items.impl[42,711+0]..[42,711+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[42,711+4]..[42,711+5])
+          Ppat_var "b" (items.impl[42,711+4]..[42,711+5])
+        expression (items.impl[42,711+8]..[42,711+9])
+          Pexp_constant
+          constant (items.impl[42,711+8]..[42,711+9])
+            PConst_int (2,None)
+    ]
+  structure_item (items.impl[43,721+0]..[43,721+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[43,721+4]..[43,721+5])
+          Ppat_var "c" (items.impl[43,721+4]..[43,721+5])
+        expression (items.impl[43,721+8]..[43,721+9])
+          Pexp_constant
+          constant (items.impl[43,721+8]..[43,721+9])
+            PConst_int (3,None)
+    ]
+  structure_item (items.impl[44,731+0]..[44,731+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[44,731+4]..[44,731+5])
+          Ppat_var "d" (items.impl[44,731+4]..[44,731+5])
+        expression (items.impl[44,731+8]..[44,731+9])
+          Pexp_constant
+          constant (items.impl[44,731+8]..[44,731+9])
+            PConst_int (4,None)
+    ]
+]
+
+==== items.impl, line 47: valid: a type definition after an expression [impl]
+  47 | let x = f a
+  48 |   type t = int
+  49 | let y = 2
+---- no errors
+---- as source, with holes as [%hole]
+let x = f a
+type t = int
+let y = 2
+---- parsetree
+[
+  structure_item (items.impl[47,797+0]..[47,797+11])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[47,797+4]..[47,797+5])
+          Ppat_var "x" (items.impl[47,797+4]..[47,797+5])
+        expression (items.impl[47,797+8]..[47,797+11])
+          Pexp_apply
+          expression (items.impl[47,797+8]..[47,797+9])
+            Pexp_ident "f" (items.impl[47,797+8]..[47,797+9])
+          [
+            <arg>
+            Nolabel
+              expression (items.impl[47,797+10]..[47,797+11])
+                Pexp_ident "a" (items.impl[47,797+10]..[47,797+11])
+          ]
+    ]
+  structure_item (items.impl[48,809+2]..[48,809+14])
+    Pstr_type Rec
+    [
+      type_declaration "t" (items.impl[48,809+7]..[48,809+8]) (items.impl[48,809+2]..[48,809+14])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (items.impl[48,809+11]..[48,809+14])
+              Ptyp_constr "int" (items.impl[48,809+11]..[48,809+14])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (items.impl[49,824+0]..[49,824+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[49,824+4]..[49,824+5])
+          Ppat_var "y" (items.impl[49,824+4]..[49,824+5])
+        expression (items.impl[49,824+8]..[49,824+9])
+          Pexp_constant
+          constant (items.impl[49,824+8]..[49,824+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== items.impl, line 52: external without a primitive name [impl]
+  52 | external f : int -> int
+  53 | let y = 2
+---- 1 error
+File "items.impl", line 53, characters 0-3:
+53 | let y = 2
+     ^^^
+Error: Syntax error: unexpected keyword let, expected '='
+---- as source, with holes as [%hole]
+external f : int -> int
+let y = 2
+---- parsetree
+[
+  structure_item (items.impl[52,879+0]..[52,879+23])
+    Pstr_primitive
+    value_description "f" (items.impl[52,879+9]..[52,879+10]) (items.impl[52,879+0]..[52,879+23])
+      core_type (items.impl[52,879+13]..[52,879+23])
+        Ptyp_arrow
+        Nolabel
+        core_type (items.impl[52,879+13]..[52,879+16])
+          Ptyp_constr "int" (items.impl[52,879+13]..[52,879+16])
+          []
+        core_type (items.impl[52,879+20]..[52,879+23])
+          Ptyp_constr "int" (items.impl[52,879+20]..[52,879+23])
+          []
+      []
+  structure_item (items.impl[53,903+0]..[53,903+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[53,903+4]..[53,903+5])
+          Ppat_var "y" (items.impl[53,903+4]..[53,903+5])
+        expression (items.impl[53,903+8]..[53,903+9])
+          Pexp_constant
+          constant (items.impl[53,903+8]..[53,903+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== items.impl, line 56: external without a type [impl]
+  56 | external f = "f"
+  57 | let y = 2
+---- 1 error
+File "items.impl", line 56, characters 11-12:
+56 | external f = "f"
+                ^
+Error: Syntax error: unexpected '=', expected ':'
+---- as source, with holes as [%hole]
+external f : [%hole ] = "f"
+let y = 2
+---- parsetree
+[
+  structure_item (items.impl[56,948+0]..[56,948+16])
+    Pstr_primitive
+    value_description "f" (items.impl[56,948+9]..[56,948+10]) (items.impl[56,948+0]..[56,948+16])
+      core_type (items.impl[56,948+10]..[56,948+10]) ghost
+        Ptyp_any
+      [
+        "f"
+      ]
+  structure_item (items.impl[57,965+0]..[57,965+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[57,965+4]..[57,965+5])
+          Ppat_var "y" (items.impl[57,965+4]..[57,965+5])
+        expression (items.impl[57,965+8]..[57,965+9])
+          Pexp_constant
+          constant (items.impl[57,965+8]..[57,965+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== items.impl, line 60: valid: val in a structure (an OxCaml extension) [impl]
+  60 | let x = 1
+  61 | val y : int
+  62 | let z = 3
+---- no errors
+---- as source, with holes as [%hole]
+let x = 1
+external y : int
+let z = 3
+---- parsetree
+[
+  structure_item (items.impl[60,1034+0]..[60,1034+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[60,1034+4]..[60,1034+5])
+          Ppat_var "x" (items.impl[60,1034+4]..[60,1034+5])
+        expression (items.impl[60,1034+8]..[60,1034+9])
+          Pexp_constant
+          constant (items.impl[60,1034+8]..[60,1034+9])
+            PConst_int (1,None)
+    ]
+  structure_item (items.impl[61,1044+0]..[61,1044+11])
+    Pstr_primitive
+    value_description "y" (items.impl[61,1044+4]..[61,1044+5]) (items.impl[61,1044+0]..[61,1044+11])
+      core_type (items.impl[61,1044+8]..[61,1044+11])
+        Ptyp_constr "int" (items.impl[61,1044+8]..[61,1044+11])
+        []
+      []
+  structure_item (items.impl[62,1056+0]..[62,1056+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[62,1056+4]..[62,1056+5])
+          Ppat_var "z" (items.impl[62,1056+4]..[62,1056+5])
+        expression (items.impl[62,1056+8]..[62,1056+9])
+          Pexp_constant
+          constant (items.impl[62,1056+8]..[62,1056+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== items.impl, line 65: let without a pattern [impl]
+  65 | let = 1
+  66 | let y = 2
+---- 1 error
+File "items.impl", line 65, characters 4-5:
+65 | let = 1
+         ^
+Error: Syntax error: unexpected '=', expected a pattern
+---- as source, with holes as [%hole]
+let [%hole ] = 1
+let y = 2
+---- parsetree
+[
+  structure_item (items.impl[65,1099+0]..[65,1099+7])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[65,1099+3]..[65,1099+3]) ghost
+          Ppat_any
+        expression (items.impl[65,1099+6]..[65,1099+7])
+          Pexp_constant
+          constant (items.impl[65,1099+6]..[65,1099+7])
+            PConst_int (1,None)
+    ]
+  structure_item (items.impl[66,1107+0]..[66,1107+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[66,1107+4]..[66,1107+5])
+          Ppat_var "y" (items.impl[66,1107+4]..[66,1107+5])
+        expression (items.impl[66,1107+8]..[66,1107+9])
+          Pexp_constant
+          constant (items.impl[66,1107+8]..[66,1107+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== items.impl, line 69: let with a keyword as name [impl]
+  69 | let type = 1
+  70 | let y = 2
+---- 1 error
+File "items.impl", line 69, characters 4-8:
+69 | let type = 1
+         ^^^^
+Error: Syntax error: unexpected keyword type, expected a pattern
+---- as source, with holes as [%hole]
+let [%hole ] = 1
+let y = 2
+---- parsetree
+[
+  structure_item (items.impl[69,1155+0]..[69,1155+12])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[69,1155+3]..[69,1155+3]) ghost
+          Ppat_any
+        expression (items.impl[69,1155+11]..[69,1155+12])
+          Pexp_constant
+          constant (items.impl[69,1155+11]..[69,1155+12])
+            PConst_int (1,None)
+    ]
+  structure_item (items.impl[70,1168+0]..[70,1168+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[70,1168+4]..[70,1168+5])
+          Ppat_var "y" (items.impl[70,1168+4]..[70,1168+5])
+        expression (items.impl[70,1168+8]..[70,1168+9])
+          Pexp_constant
+          constant (items.impl[70,1168+8]..[70,1168+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== items.impl, line 73: let with only a name [impl]
+  73 | let x
+  74 | let y = 2
+---- 1 error
+File "items.impl", line 74, characters 0-3:
+74 | let y = 2
+     ^^^
+Error: Syntax error: unexpected keyword let, expected '='
+Hint: A let binding without '=' is only allowed with an extension node, as in 'let%ext x in'.
+---- as source, with holes as [%hole]
+let x = [%hole ]
+let y = 2
+---- parsetree
+[
+  structure_item (items.impl[73,1210+0]..[73,1210+5])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[73,1210+4]..[73,1210+5])
+          Ppat_var "x" (items.impl[73,1210+4]..[73,1210+5])
+        expression (items.impl[73,1210+5]..[73,1210+5]) ghost
+          Pexp_hole    ]
+  structure_item (items.impl[74,1216+0]..[74,1216+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[74,1216+4]..[74,1216+5])
+          Ppat_var "y" (items.impl[74,1216+4]..[74,1216+5])
+        expression (items.impl[74,1216+8]..[74,1216+9])
+          Pexp_constant
+          constant (items.impl[74,1216+8]..[74,1216+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== items.impl, line 77: open without a module [impl]
+  77 | open
+  78 | let y = 2
+---- 1 error
+File "items.impl", line 78, characters 0-3:
+78 | let y = 2
+     ^^^
+Error: Syntax error: unexpected keyword let, expected a module expression
+---- as source, with holes as [%hole]
+open [%hole ]
+let y = 2
+---- parsetree
+[
+  structure_item (items.impl[77,1259+0]..[77,1259+4])
+    Pstr_open Fresh
+    module_expr (items.impl[77,1259+4]..[77,1259+4]) ghost
+      Pmod_hole
+  structure_item (items.impl[78,1264+0]..[78,1264+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[78,1264+4]..[78,1264+5])
+          Ppat_var "y" (items.impl[78,1264+4]..[78,1264+5])
+        expression (items.impl[78,1264+8]..[78,1264+9])
+          Pexp_constant
+          constant (items.impl[78,1264+8]..[78,1264+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== items.impl, line 81: open with a lowercase name [impl]
+  81 | open list
+  82 | let y = 2
+---- 1 error
+File "items.impl", line 81, characters 5-9:
+81 | open list
+          ^^^^
+Error: Syntax error: unexpected identifier list, expected a module expression
+---- as source, with holes as [%hole]
+open [%hole ]
+let y = 2
+---- parsetree
+[
+  structure_item (items.impl[81,1312+0]..[81,1312+4])
+    Pstr_open Fresh
+    module_expr (items.impl[81,1312+4]..[81,1312+4]) ghost
+      Pmod_hole
+  structure_item (items.impl[82,1322+0]..[82,1322+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[82,1322+4]..[82,1322+5])
+          Ppat_var "y" (items.impl[82,1322+4]..[82,1322+5])
+        expression (items.impl[82,1322+8]..[82,1322+9])
+          Pexp_constant
+          constant (items.impl[82,1322+8]..[82,1322+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== items.impl, line 85: include without a module [impl]
+  85 | include
+  86 | let y = 2
+---- 1 error
+File "items.impl", line 86, characters 0-3:
+86 | let y = 2
+     ^^^
+Error: Syntax error: unexpected keyword let, expected a module expression
+---- as source, with holes as [%hole]
+include [%hole ]
+let y = 2
+---- parsetree
+[
+  structure_item (items.impl[85,1368+0]..[85,1368+7])
+    Pstr_include    Structure
+    module_expr (items.impl[85,1368+7]..[85,1368+7]) ghost
+      Pmod_hole
+  structure_item (items.impl[86,1376+0]..[86,1376+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[86,1376+4]..[86,1376+5])
+          Ppat_var "y" (items.impl[86,1376+4]..[86,1376+5])
+        expression (items.impl[86,1376+8]..[86,1376+9])
+          Pexp_constant
+          constant (items.impl[86,1376+8]..[86,1376+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== items.impl, line 89: exception without a name [impl]
+  89 | exception
+  90 | let y = 2
+---- 1 error
+File "items.impl", line 90, characters 0-3:
+90 | let y = 2
+     ^^^
+Error: Syntax error: unexpected keyword let, expected a constructor
+---- as source, with holes as [%hole]
+exception _ 
+let y = 2
+---- parsetree
+[
+  structure_item (items.impl[89,1422+0]..[89,1422+9])
+    Pstr_exception
+    type_exception
+      ptyext_constructor =
+        extension_constructor (items.impl[89,1422+0]..[89,1422+9])
+          pext_name = "_"
+          pext_kind =
+            Pext_decl
+              []
+              []
+              None
+  structure_item (items.impl[90,1432+0]..[90,1432+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[90,1432+4]..[90,1432+5])
+          Ppat_var "y" (items.impl[90,1432+4]..[90,1432+5])
+        expression (items.impl[90,1432+8]..[90,1432+9])
+          Pexp_constant
+          constant (items.impl[90,1432+8]..[90,1432+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== items.impl, line 93: exception with a lowercase name [impl]
+  93 | exception e of int
+  94 | let y = 2
+---- 1 error
+File "items.impl", line 93, characters 10-11:
+93 | exception e of int
+               ^
+Error: Syntax error: unexpected identifier e, expected a constructor
+---- as source, with holes as [%hole]
+exception _ 
+let y = 2
+---- parsetree
+[
+  structure_item (items.impl[93,1485+0]..[93,1485+9])
+    Pstr_exception
+    type_exception
+      ptyext_constructor =
+        extension_constructor (items.impl[93,1485+0]..[93,1485+9])
+          pext_name = "_"
+          pext_kind =
+            Pext_decl
+              []
+              []
+              None
+  structure_item (items.impl[94,1504+0]..[94,1504+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[94,1504+4]..[94,1504+5])
+          Ppat_var "y" (items.impl[94,1504+4]..[94,1504+5])
+        expression (items.impl[94,1504+8]..[94,1504+9])
+          Pexp_constant
+          constant (items.impl[94,1504+8]..[94,1504+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== items.impl, line 97: type without a name [impl]
+  97 | type = int
+  98 | type u = A
+---- 1 error
+File "items.impl", line 97, characters 5-6:
+97 | type = int
+          ^
+Error: Syntax error: unexpected '=', expected a type name
+---- as source, with holes as [%hole]
+type _ = int
+type u =
+  | A 
+---- parsetree
+[
+  structure_item (items.impl[97,1545+0]..[97,1545+10])
+    Pstr_type Rec
+    [
+      type_declaration "_" (items.impl[97,1545+4]..[97,1545+4]) ghost (items.impl[97,1545+0]..[97,1545+10])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (items.impl[97,1545+7]..[97,1545+10])
+              Ptyp_constr "int" (items.impl[97,1545+7]..[97,1545+10])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (items.impl[98,1556+0]..[98,1556+10])
+    Pstr_type Rec
+    [
+      type_declaration "u" (items.impl[98,1556+5]..[98,1556+6]) (items.impl[98,1556+0]..[98,1556+10])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_variant
+            [
+              (items.impl[98,1556+9]..[98,1556+10])
+                "A" (items.impl[98,1556+9]..[98,1556+10])
+                []
+                None
+            ]
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== items.impl, line 101: module without a name [impl]
+ 101 | module = struct end
+ 102 | module N = struct end
+---- 1 error
+File "items.impl", line 101, characters 7-8:
+101 | module = struct end
+             ^
+Error: Syntax error: unexpected '=', expected a module name
+---- as source, with holes as [%hole]
+module _ = struct  end
+module N = struct  end
+---- parsetree
+[
+  structure_item (items.impl[101,1600+0]..[101,1600+19])
+    Pstr_module
+    "_" (items.impl[101,1600+6]..[101,1600+6]) ghost
+      module_expr (items.impl[101,1600+9]..[101,1600+19])
+        Pmod_structure
+        []
+  structure_item (items.impl[102,1620+0]..[102,1620+21])
+    Pstr_module
+    "N" (items.impl[102,1620+7]..[102,1620+8])
+      module_expr (items.impl[102,1620+11]..[102,1620+21])
+        Pmod_structure
+        []
+]
+
+==== items.impl, line 105: module with a lowercase name [impl]
+ 105 | module m = struct end
+ 106 | module N = struct end
+---- 1 error
+File "items.impl", line 105, characters 7-8:
+105 | module m = struct end
+             ^
+Error: Syntax error: unexpected identifier m, expected a module name
+---- as source, with holes as [%hole]
+module _ = struct  end
+module N = struct  end
+---- parsetree
+[
+  structure_item (items.impl[105,1682+0]..[105,1682+21])
+    Pstr_module
+    "_" (items.impl[105,1682+6]..[105,1682+6]) ghost
+      module_expr (items.impl[105,1682+11]..[105,1682+21])
+        Pmod_structure
+        []
+  structure_item (items.impl[106,1704+0]..[106,1704+21])
+    Pstr_module
+    "N" (items.impl[106,1704+7]..[106,1704+8])
+      module_expr (items.impl[106,1704+11]..[106,1704+21])
+        Pmod_structure
+        []
+]
+
+==== items.impl, line 109: valid: an expression on the next line continues the application [impl]
+ 109 | let x = 1
+ 110 | print_int x
+ 111 | let y = 2
+---- no errors
+---- as source, with holes as [%hole]
+let x = 1 print_int x
+let y = 2
+---- parsetree
+[
+  structure_item (items.impl[109,1801+0]..[110,1811+11])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[109,1801+4]..[109,1801+5])
+          Ppat_var "x" (items.impl[109,1801+4]..[109,1801+5])
+        expression (items.impl[109,1801+8]..[110,1811+11])
+          Pexp_apply
+          expression (items.impl[109,1801+8]..[109,1801+9])
+            Pexp_constant
+            constant (items.impl[109,1801+8]..[109,1801+9])
+              PConst_int (1,None)
+          [
+            <arg>
+            Nolabel
+              expression (items.impl[110,1811+0]..[110,1811+9])
+                Pexp_ident "print_int" (items.impl[110,1811+0]..[110,1811+9])
+            <arg>
+            Nolabel
+              expression (items.impl[110,1811+10]..[110,1811+11])
+                Pexp_ident "x" (items.impl[110,1811+10]..[110,1811+11])
+          ]
+    ]
+  structure_item (items.impl[111,1823+0]..[111,1823+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[111,1823+4]..[111,1823+5])
+          Ppat_var "y" (items.impl[111,1823+4]..[111,1823+5])
+        expression (items.impl[111,1823+8]..[111,1823+9])
+          Pexp_constant
+          constant (items.impl[111,1823+8]..[111,1823+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== items.impl, line 114: an expression item, then an error [impl]
+ 114 | ;; print_int 1 +
+ 115 | let y = 2
+---- 1 error
+File "items.impl", line 115, characters 0-3:
+115 | let y = 2
+      ^^^
+Error: Syntax error: unexpected keyword let, expected an expression
+---- as source, with holes as [%hole]
+;;(print_int 1) + ([%hole ])
+let y = 2
+---- parsetree
+[
+  structure_item (items.impl[114,1878+3]..[114,1878+16])
+    Pstr_eval
+    expression (items.impl[114,1878+3]..[114,1878+16])
+      Pexp_apply
+      expression (items.impl[114,1878+15]..[114,1878+16])
+        Pexp_ident "+" (items.impl[114,1878+15]..[114,1878+16])
+      [
+        <arg>
+        Nolabel
+          expression (items.impl[114,1878+3]..[114,1878+14])
+            Pexp_apply
+            expression (items.impl[114,1878+3]..[114,1878+12])
+              Pexp_ident "print_int" (items.impl[114,1878+3]..[114,1878+12])
+            [
+              <arg>
+              Nolabel
+                expression (items.impl[114,1878+13]..[114,1878+14])
+                  Pexp_constant
+                  constant (items.impl[114,1878+13]..[114,1878+14])
+                    PConst_int (1,None)
+            ]
+        <arg>
+        Nolabel
+          expression (items.impl[114,1878+16]..[114,1878+16]) ghost
+            Pexp_hole      ]
+  structure_item (items.impl[115,1895+0]..[115,1895+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[115,1895+4]..[115,1895+5])
+          Ppat_var "y" (items.impl[115,1895+4]..[115,1895+5])
+        expression (items.impl[115,1895+8]..[115,1895+9])
+          Pexp_constant
+          constant (items.impl[115,1895+8]..[115,1895+9])
+            PConst_int (2,None)
+    ]
+]
+---- the strict parser fails differently:
+File "items.impl", line 117, characters 0-0:
+Error: Syntax error: unexpected end of input, expected 'in'
+
+==== items.impl, line 118: let at column 0 inside a function, no in [impl]
+ 118 | let f x =
+ 119 |   let y = x in
+ 120 |   let z = y
+ 121 | let g x = x
+---- 1 error
+File "items.impl", line 121, characters 0-3:
+121 | let g x = x
+      ^^^
+Error: Syntax error: unexpected keyword let, expected 'in'
+---- as source, with holes as [%hole]
+let f x = let y = x in let z = y in [%hole ]
+let g x = x
+---- parsetree
+[
+  structure_item (items.impl[118,1957+0]..[120,1982+11])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[118,1957+4]..[118,1957+5])
+          Ppat_var "f" (items.impl[118,1957+4]..[118,1957+5])
+        expression (items.impl[118,1957+6]..[120,1982+11]) ghost
+          Pexp_function
+          [
+            Pparam_val (items.impl[118,1957+6]..[118,1957+7])
+              Nolabel
+              None
+              pattern (items.impl[118,1957+6]..[118,1957+7])
+                Ppat_var "x" (items.impl[118,1957+6]..[118,1957+7])
+          ]
+          None
+          Pfunction_body
+            expression (items.impl[119,1967+2]..[120,1982+11])
+              Pexp_let Immutable Nonrec
+              [
+                <def>
+                  pattern (items.impl[119,1967+6]..[119,1967+7])
+                    Ppat_var "y" (items.impl[119,1967+6]..[119,1967+7])
+                  expression (items.impl[119,1967+10]..[119,1967+11])
+                    Pexp_ident "x" (items.impl[119,1967+10]..[119,1967+11])
+              ]
+              expression (items.impl[120,1982+2]..[120,1982+11])
+                Pexp_let Immutable Nonrec
+                [
+                  <def>
+                    pattern (items.impl[120,1982+6]..[120,1982+7])
+                      Ppat_var "z" (items.impl[120,1982+6]..[120,1982+7])
+                    expression (items.impl[120,1982+10]..[120,1982+11])
+                      Pexp_ident "y" (items.impl[120,1982+10]..[120,1982+11])
+                ]
+                expression (items.impl[120,1982+11]..[120,1982+11]) ghost
+                  Pexp_hole    ]
+  structure_item (items.impl[121,1994+0]..[121,1994+11])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[121,1994+4]..[121,1994+5])
+          Ppat_var "g" (items.impl[121,1994+4]..[121,1994+5])
+        expression (items.impl[121,1994+6]..[121,1994+11]) ghost
+          Pexp_function
+          [
+            Pparam_val (items.impl[121,1994+6]..[121,1994+7])
+              Nolabel
+              None
+              pattern (items.impl[121,1994+6]..[121,1994+7])
+                Ppat_var "x" (items.impl[121,1994+6]..[121,1994+7])
+          ]
+          None
+          Pfunction_body
+            expression (items.impl[121,1994+10]..[121,1994+11])
+              Pexp_ident "x" (items.impl[121,1994+10]..[121,1994+11])
+    ]
+]
+
+==== items.impl, line 124: let indented less than the definition, no in [impl]
+ 124 | module M = struct
+ 125 |   let f x =
+ 126 |     let y = x
+ 127 |   let g = 1
+ 128 | end
+---- 1 error
+File "items.impl", line 127, characters 2-5:
+127 |   let g = 1
+        ^^^
+Error: Syntax error: unexpected keyword let, expected 'in'
+---- as source, with holes as [%hole]
+module M = struct let f x = let y = x in [%hole ]
+                  let g = 1 end
+---- parsetree
+[
+  structure_item (items.impl[124,2062+0]..[128,2118+3])
+    Pstr_module
+    "M" (items.impl[124,2062+7]..[124,2062+8])
+      module_expr (items.impl[124,2062+11]..[128,2118+3])
+        Pmod_structure
+        [
+          structure_item (items.impl[125,2080+2]..[126,2092+13])
+            Pstr_value Nonrec
+            [
+              <def>
+                pattern (items.impl[125,2080+6]..[125,2080+7])
+                  Ppat_var "f" (items.impl[125,2080+6]..[125,2080+7])
+                expression (items.impl[125,2080+8]..[126,2092+13]) ghost
+                  Pexp_function
+                  [
+                    Pparam_val (items.impl[125,2080+8]..[125,2080+9])
+                      Nolabel
+                      None
+                      pattern (items.impl[125,2080+8]..[125,2080+9])
+                        Ppat_var "x" (items.impl[125,2080+8]..[125,2080+9])
+                  ]
+                  None
+                  Pfunction_body
+                    expression (items.impl[126,2092+4]..[126,2092+13])
+                      Pexp_let Immutable Nonrec
+                      [
+                        <def>
+                          pattern (items.impl[126,2092+8]..[126,2092+9])
+                            Ppat_var "y" (items.impl[126,2092+8]..[126,2092+9])
+                          expression (items.impl[126,2092+12]..[126,2092+13])
+                            Pexp_ident "x" (items.impl[126,2092+12]..[126,2092+13])
+                      ]
+                      expression (items.impl[126,2092+13]..[126,2092+13]) ghost
+                        Pexp_hole            ]
+          structure_item (items.impl[127,2106+2]..[127,2106+11])
+            Pstr_value Nonrec
+            [
+              <def>
+                pattern (items.impl[127,2106+6]..[127,2106+7])
+                  Ppat_var "g" (items.impl[127,2106+6]..[127,2106+7])
+                expression (items.impl[127,2106+10]..[127,2106+11])
+                  Pexp_constant
+                  constant (items.impl[127,2106+10]..[127,2106+11])
+                    PConst_int (1,None)
+            ]
+        ]
+]
+
+==== items.impl, line 131: valid: let ... in at column 0 is not a definition [impl]
+ 131 | let f x =
+ 132 | let y = x in
+ 133 | y + 1
+ 134 | let g = 2
+---- no errors
+---- as source, with holes as [%hole]
+let f x = let y = x in y + 1
+let g = 2
+---- parsetree
+[
+  structure_item (items.impl[131,2183+0]..[133,2206+5])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[131,2183+4]..[131,2183+5])
+          Ppat_var "f" (items.impl[131,2183+4]..[131,2183+5])
+        expression (items.impl[131,2183+6]..[133,2206+5]) ghost
+          Pexp_function
+          [
+            Pparam_val (items.impl[131,2183+6]..[131,2183+7])
+              Nolabel
+              None
+              pattern (items.impl[131,2183+6]..[131,2183+7])
+                Ppat_var "x" (items.impl[131,2183+6]..[131,2183+7])
+          ]
+          None
+          Pfunction_body
+            expression (items.impl[132,2193+0]..[133,2206+5])
+              Pexp_let Immutable Nonrec
+              [
+                <def>
+                  pattern (items.impl[132,2193+4]..[132,2193+5])
+                    Ppat_var "y" (items.impl[132,2193+4]..[132,2193+5])
+                  expression (items.impl[132,2193+8]..[132,2193+9])
+                    Pexp_ident "x" (items.impl[132,2193+8]..[132,2193+9])
+              ]
+              expression (items.impl[133,2206+0]..[133,2206+5])
+                Pexp_apply
+                expression (items.impl[133,2206+2]..[133,2206+3])
+                  Pexp_ident "+" (items.impl[133,2206+2]..[133,2206+3])
+                [
+                  <arg>
+                  Nolabel
+                    expression (items.impl[133,2206+0]..[133,2206+1])
+                      Pexp_ident "y" (items.impl[133,2206+0]..[133,2206+1])
+                  <arg>
+                  Nolabel
+                    expression (items.impl[133,2206+4]..[133,2206+5])
+                      Pexp_constant
+                      constant (items.impl[133,2206+4]..[133,2206+5])
+                        PConst_int (1,None)
+                ]
+    ]
+  structure_item (items.impl[134,2212+0]..[134,2212+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[134,2212+4]..[134,2212+5])
+          Ppat_var "g" (items.impl[134,2212+4]..[134,2212+5])
+        expression (items.impl[134,2212+8]..[134,2212+9])
+          Pexp_constant
+          constant (items.impl[134,2212+8]..[134,2212+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== items.impl, line 137: a broken definition between valid definitions with documentation [impl]
+ 137 | (** Doc of x *)
+ 138 | let x = 1
+ 139 | 
+ 140 | (** Doc of y *)
+ 141 | let y = (2
+ 142 | 
+ 143 | (** Doc of z *)
+ 144 | let z = 3
+---- 1 error
+File "items.impl", line 144, characters 0-3:
+144 | let z = 3
+      ^^^
+Error: Syntax error: ) expected
+File "items.impl", line 141, characters 8-9:
+141 | let y = (2
+              ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+let x = 1[@@ocaml.doc " Doc of x "]
+let y = 2[@@ocaml.doc " Doc of y "]
+let z = 3[@@ocaml.doc " Doc of z "]
+---- parsetree
+[
+  structure_item (items.impl[138,2314+0]..[138,2314+9])
+    Pstr_value Nonrec
+    [
+      <def>
+          attribute "ocaml.doc"
+            [
+              structure_item (items.impl[137,2298+0]..[137,2298+15])
+                Pstr_eval
+                expression (items.impl[137,2298+0]..[137,2298+15])
+                  Pexp_constant
+                  constant (items.impl[137,2298+0]..[137,2298+15])
+                    PConst_string(" Doc of x ",(items.impl[137,2298+0]..[137,2298+15]),None)
+            ]
+        pattern (items.impl[138,2314+4]..[138,2314+5])
+          Ppat_var "x" (items.impl[138,2314+4]..[138,2314+5])
+        expression (items.impl[138,2314+8]..[138,2314+9])
+          Pexp_constant
+          constant (items.impl[138,2314+8]..[138,2314+9])
+            PConst_int (1,None)
+    ]
+  structure_item (items.impl[141,2341+0]..[141,2341+10])
+    Pstr_value Nonrec
+    [
+      <def>
+          attribute "ocaml.doc"
+            [
+              structure_item (items.impl[140,2325+0]..[140,2325+15])
+                Pstr_eval
+                expression (items.impl[140,2325+0]..[140,2325+15])
+                  Pexp_constant
+                  constant (items.impl[140,2325+0]..[140,2325+15])
+                    PConst_string(" Doc of y ",(items.impl[140,2325+0]..[140,2325+15]),None)
+            ]
+        pattern (items.impl[141,2341+4]..[141,2341+5])
+          Ppat_var "y" (items.impl[141,2341+4]..[141,2341+5])
+        expression (items.impl[141,2341+8]..[141,2341+10])
+          Pexp_constant
+          constant (items.impl[141,2341+9]..[141,2341+10])
+            PConst_int (2,None)
+    ]
+  structure_item (items.impl[144,2369+0]..[144,2369+9])
+    Pstr_value Nonrec
+    [
+      <def>
+          attribute "ocaml.doc"
+            [
+              structure_item (items.impl[143,2353+0]..[143,2353+15])
+                Pstr_eval
+                expression (items.impl[143,2353+0]..[143,2353+15])
+                  Pexp_constant
+                  constant (items.impl[143,2353+0]..[143,2353+15])
+                    PConst_string(" Doc of z ",(items.impl[143,2353+0]..[143,2353+15]),None)
+            ]
+        pattern (items.impl[144,2369+4]..[144,2369+5])
+          Ppat_var "z" (items.impl[144,2369+4]..[144,2369+5])
+        expression (items.impl[144,2369+8]..[144,2369+9])
+          Pexp_constant
+          constant (items.impl[144,2369+8]..[144,2369+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== items.impl, line 147: attributes after a broken item [impl]
+ 147 | let x = 1 + [@@inline]
+ 148 | let y = 2 [@@inline]
+---- 1 error
+File "items.impl", line 147, characters 12-15:
+147 | let x = 1 + [@@inline]
+                  ^^^
+Error: Syntax error: unexpected '[@@', expected an expression
+---- as source, with holes as [%hole]
+let x = 1 + ([%hole ])
+let y = 2[@@inline ]
+---- parsetree
+[
+  structure_item (items.impl[147,2421+0]..[147,2421+22])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[147,2421+4]..[147,2421+5])
+          Ppat_var "x" (items.impl[147,2421+4]..[147,2421+5])
+        expression (items.impl[147,2421+8]..[147,2421+22])
+          Pexp_apply
+          expression (items.impl[147,2421+10]..[147,2421+11])
+            Pexp_ident "+" (items.impl[147,2421+10]..[147,2421+11])
+          [
+            <arg>
+            Nolabel
+              expression (items.impl[147,2421+8]..[147,2421+9])
+                Pexp_constant
+                constant (items.impl[147,2421+8]..[147,2421+9])
+                  PConst_int (1,None)
+            <arg>
+            Nolabel
+              expression (items.impl[147,2421+22]..[147,2421+22]) ghost
+                Pexp_hole          ]
+    ]
+  structure_item (items.impl[148,2444+0]..[148,2444+20])
+    Pstr_value Nonrec
+    [
+      <def>
+          attribute "inline"
+            []
+        pattern (items.impl[148,2444+4]..[148,2444+5])
+          Ppat_var "y" (items.impl[148,2444+4]..[148,2444+5])
+        expression (items.impl[148,2444+8]..[148,2444+9])
+          Pexp_constant
+          constant (items.impl[148,2444+8]..[148,2444+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== items.impl, line 151: floating attribute after an error [impl]
+ 151 | let x = (1
+ 152 | [@@@warning "-8"]
+ 153 | let y = 2
+---- 1 error
+File "items.impl", line 152, characters 0-4:
+152 | [@@@warning "-8"]
+      ^^^^
+Error: Syntax error: ) expected
+File "items.impl", line 151, characters 8-9:
+151 | let x = (1
+              ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+let x = 1
+[@@@warning "-8"]
+let y = 2
+---- parsetree
+[
+  structure_item (items.impl[151,2510+0]..[151,2510+10])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[151,2510+4]..[151,2510+5])
+          Ppat_var "x" (items.impl[151,2510+4]..[151,2510+5])
+        expression (items.impl[151,2510+8]..[151,2510+10])
+          Pexp_constant
+          constant (items.impl[151,2510+9]..[151,2510+10])
+            PConst_int (1,None)
+    ]
+  structure_item (items.impl[152,2521+0]..[152,2521+17])
+    Pstr_attribute "warning"
+    [
+      structure_item (items.impl[152,2521+12]..[152,2521+16])
+        Pstr_eval
+        expression (items.impl[152,2521+12]..[152,2521+16])
+          Pexp_constant
+          constant (items.impl[152,2521+12]..[152,2521+16])
+            PConst_string("-8",(items.impl[152,2521+13]..[152,2521+15]),None)
+    ]
+  structure_item (items.impl[153,2539+0]..[153,2539+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (items.impl[153,2539+4]..[153,2539+5])
+          Ppat_var "y" (items.impl[153,2539+4]..[153,2539+5])
+        expression (items.impl[153,2539+8]..[153,2539+9])
+          Pexp_constant
+          constant (items.impl[153,2539+8]..[153,2539+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== 31 cases, 0 violations

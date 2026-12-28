@@ -1,0 +1,90 @@
+Errors in OxCaml-specific syntax: modes and modalities, kinds, unboxed types
+and literals, comprehensions, labeled tuples, local and exclave, let mutable.
+
+(*** missing mode after @ ***)
+let f (x @ ) = x
+let y = 2
+
+(*** missing mode after @ in a type ***)
+external f : int @ -> int = "f"
+let y = 2
+
+(*** missing modality after @@ ***)
+type t = { a : int @@ ; b : int }
+let y = 2
+
+(*** missing kind after : in a type parameter ***)
+type ('a : ) t = 'a
+let y = 2
+
+(*** broken kind abbreviation ***)
+kind_ k =
+let y = 2
+
+(*** broken kind with mod ***)
+type t : value mod = int
+let y = 2
+
+(*** unclosed unboxed tuple ***)
+let x = #(1, 2
+let y = 2
+
+(*** unclosed unboxed record ***)
+let x = #{ a = 1
+let y = 2
+
+(*** unclosed unboxed tuple type ***)
+type t = #(int * string
+let y = 2
+
+(*** comprehension without a for clause ***)
+let l = [ x for ]
+let y = 2
+
+(*** comprehension with a broken range ***)
+let l = [ x for x = 1 to ]
+let y = 2
+
+(*** comprehension with a broken when ***)
+let l = [| x for x in a when |]
+let y = 2
+
+(*** labeled tuple with a missing component ***)
+let t = ~x:1, ~y:
+let y = 2
+
+(*** labeled tuple pattern with a missing component ***)
+let (~x, ~y: ) = t
+let y = 2
+
+(*** local_ without an expression ***)
+let f () = local_
+let y = 2
+
+(*** exclave_ without an expression ***)
+let f () = exclave_
+let y = 2
+
+(*** stack_ without an expression ***)
+let f () = stack_
+let y = 2
+
+(*** let mutable at structure level ***)
+let mutable x = 1
+let y = 2
+
+(*** let mutable with a function binding ***)
+let f () = let mutable g x = x in g 1
+let y = 2
+
+(*** a broken block index ***)
+let x = a.idx_imm(
+let y = 2
+
+(*** unboxed float literal without digits ***)
+let x = #. 
+let y = 2
+
+(*** a broken zero_alloc attribute ***)
+let[@zero_alloc f x = x
+let y = 2

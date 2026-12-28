@@ -1,0 +1,2041 @@
+==== keywords.impl, line 5: missing in, followed by a definition [impl]
+   5 | let f x =
+   6 |   let y = x + 1
+   7 |   y * 2
+   8 | let g = 3
+---- 1 error
+File "keywords.impl", line 8, characters 0-3:
+8 | let g = 3
+    ^^^
+Error: Syntax error: unexpected keyword let, expected 'in'
+---- as source, with holes as [%hole]
+let f x = let y = x + ((1 y) * 2) in [%hole ]
+let g = 3
+---- parsetree
+[
+  structure_item (keywords.impl[5,191+0]..[7,217+7])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[5,191+4]..[5,191+5])
+          Ppat_var "f" (keywords.impl[5,191+4]..[5,191+5])
+        expression (keywords.impl[5,191+6]..[7,217+7]) ghost
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[5,191+6]..[5,191+7])
+              Nolabel
+              None
+              pattern (keywords.impl[5,191+6]..[5,191+7])
+                Ppat_var "x" (keywords.impl[5,191+6]..[5,191+7])
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[6,201+2]..[7,217+7])
+              Pexp_let Immutable Nonrec
+              [
+                <def>
+                  pattern (keywords.impl[6,201+6]..[6,201+7])
+                    Ppat_var "y" (keywords.impl[6,201+6]..[6,201+7])
+                  expression (keywords.impl[6,201+10]..[7,217+7])
+                    Pexp_apply
+                    expression (keywords.impl[6,201+12]..[6,201+13])
+                      Pexp_ident "+" (keywords.impl[6,201+12]..[6,201+13])
+                    [
+                      <arg>
+                      Nolabel
+                        expression (keywords.impl[6,201+10]..[6,201+11])
+                          Pexp_ident "x" (keywords.impl[6,201+10]..[6,201+11])
+                      <arg>
+                      Nolabel
+                        expression (keywords.impl[6,201+14]..[7,217+7])
+                          Pexp_apply
+                          expression (keywords.impl[7,217+4]..[7,217+5])
+                            Pexp_ident "*" (keywords.impl[7,217+4]..[7,217+5])
+                          [
+                            <arg>
+                            Nolabel
+                              expression (keywords.impl[6,201+14]..[7,217+3])
+                                Pexp_apply
+                                expression (keywords.impl[6,201+14]..[6,201+15])
+                                  Pexp_constant
+                                  constant (keywords.impl[6,201+14]..[6,201+15])
+                                    PConst_int (1,None)
+                                [
+                                  <arg>
+                                  Nolabel
+                                    expression (keywords.impl[7,217+2]..[7,217+3])
+                                      Pexp_ident "y" (keywords.impl[7,217+2]..[7,217+3])
+                                ]
+                            <arg>
+                            Nolabel
+                              expression (keywords.impl[7,217+6]..[7,217+7])
+                                Pexp_constant
+                                constant (keywords.impl[7,217+6]..[7,217+7])
+                                  PConst_int (2,None)
+                          ]
+                    ]
+              ]
+              expression (keywords.impl[7,217+7]..[7,217+7]) ghost
+                Pexp_hole    ]
+  structure_item (keywords.impl[8,225+0]..[8,225+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[8,225+4]..[8,225+5])
+          Ppat_var "g" (keywords.impl[8,225+4]..[8,225+5])
+        expression (keywords.impl[8,225+8]..[8,225+9])
+          Pexp_constant
+          constant (keywords.impl[8,225+8]..[8,225+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== keywords.impl, line 11: missing in, next line starts a let at column 0 [impl]
+  11 | let f x =
+  12 |   let y = x + 1
+  13 | let g = 3
+---- 1 error
+File "keywords.impl", line 13, characters 0-3:
+13 | let g = 3
+     ^^^
+Error: Syntax error: unexpected keyword let, expected 'in'
+---- as source, with holes as [%hole]
+let f x = let y = x + 1 in [%hole ]
+let g = 3
+---- parsetree
+[
+  structure_item (keywords.impl[11,293+0]..[12,303+15])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[11,293+4]..[11,293+5])
+          Ppat_var "f" (keywords.impl[11,293+4]..[11,293+5])
+        expression (keywords.impl[11,293+6]..[12,303+15]) ghost
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[11,293+6]..[11,293+7])
+              Nolabel
+              None
+              pattern (keywords.impl[11,293+6]..[11,293+7])
+                Ppat_var "x" (keywords.impl[11,293+6]..[11,293+7])
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[12,303+2]..[12,303+15])
+              Pexp_let Immutable Nonrec
+              [
+                <def>
+                  pattern (keywords.impl[12,303+6]..[12,303+7])
+                    Ppat_var "y" (keywords.impl[12,303+6]..[12,303+7])
+                  expression (keywords.impl[12,303+10]..[12,303+15])
+                    Pexp_apply
+                    expression (keywords.impl[12,303+12]..[12,303+13])
+                      Pexp_ident "+" (keywords.impl[12,303+12]..[12,303+13])
+                    [
+                      <arg>
+                      Nolabel
+                        expression (keywords.impl[12,303+10]..[12,303+11])
+                          Pexp_ident "x" (keywords.impl[12,303+10]..[12,303+11])
+                      <arg>
+                      Nolabel
+                        expression (keywords.impl[12,303+14]..[12,303+15])
+                          Pexp_constant
+                          constant (keywords.impl[12,303+14]..[12,303+15])
+                            PConst_int (1,None)
+                    ]
+              ]
+              expression (keywords.impl[12,303+15]..[12,303+15]) ghost
+                Pexp_hole    ]
+  structure_item (keywords.impl[13,319+0]..[13,319+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[13,319+4]..[13,319+5])
+          Ppat_var "g" (keywords.impl[13,319+4]..[13,319+5])
+        expression (keywords.impl[13,319+8]..[13,319+9])
+          Pexp_constant
+          constant (keywords.impl[13,319+8]..[13,319+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== keywords.impl, line 16: missing in, in a nested let [impl]
+  16 | let f x =
+  17 |   let y =
+  18 |     let z = x
+  19 |     z + 1
+  20 |   in
+  21 |   y
+---- 1 error
+File "keywords.impl", line 23, characters 0-0:
+Error: Syntax error: unexpected end of input, expected 'in'
+---- as source, with holes as [%hole]
+let f x = let y = let z = (x z) + 1 in y in [%hole ]
+---- parsetree
+[
+  structure_item (keywords.impl[16,368+0]..[21,417+3])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[16,368+4]..[16,368+5])
+          Ppat_var "f" (keywords.impl[16,368+4]..[16,368+5])
+        expression (keywords.impl[16,368+6]..[21,417+3]) ghost
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[16,368+6]..[16,368+7])
+              Nolabel
+              None
+              pattern (keywords.impl[16,368+6]..[16,368+7])
+                Ppat_var "x" (keywords.impl[16,368+6]..[16,368+7])
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[17,378+2]..[21,417+3])
+              Pexp_let Immutable Nonrec
+              [
+                <def>
+                  pattern (keywords.impl[17,378+6]..[17,378+7])
+                    Ppat_var "y" (keywords.impl[17,378+6]..[17,378+7])
+                  expression (keywords.impl[18,388+4]..[21,417+3])
+                    Pexp_let Immutable Nonrec
+                    [
+                      <def>
+                        pattern (keywords.impl[18,388+8]..[18,388+9])
+                          Ppat_var "z" (keywords.impl[18,388+8]..[18,388+9])
+                        expression (keywords.impl[18,388+12]..[19,402+9])
+                          Pexp_apply
+                          expression (keywords.impl[19,402+6]..[19,402+7])
+                            Pexp_ident "+" (keywords.impl[19,402+6]..[19,402+7])
+                          [
+                            <arg>
+                            Nolabel
+                              expression (keywords.impl[18,388+12]..[19,402+5])
+                                Pexp_apply
+                                expression (keywords.impl[18,388+12]..[18,388+13])
+                                  Pexp_ident "x" (keywords.impl[18,388+12]..[18,388+13])
+                                [
+                                  <arg>
+                                  Nolabel
+                                    expression (keywords.impl[19,402+4]..[19,402+5])
+                                      Pexp_ident "z" (keywords.impl[19,402+4]..[19,402+5])
+                                ]
+                            <arg>
+                            Nolabel
+                              expression (keywords.impl[19,402+8]..[19,402+9])
+                                Pexp_constant
+                                constant (keywords.impl[19,402+8]..[19,402+9])
+                                  PConst_int (1,None)
+                          ]
+                    ]
+                    expression (keywords.impl[21,417+2]..[21,417+3])
+                      Pexp_ident "y" (keywords.impl[21,417+2]..[21,417+3])
+              ]
+              expression (keywords.impl[21,417+3]..[21,417+3]) ghost
+                Pexp_hole    ]
+]
+
+==== keywords.impl, line 24: missing in after a let open [impl]
+  24 | let f x =
+  25 |   let open List
+  26 |   length x
+---- 1 error
+File "keywords.impl", line 26, characters 2-8:
+26 |   length x
+       ^^^^^^
+Error: Syntax error: unexpected identifier length, expected 'in'
+---- as source, with holes as [%hole]
+let f x = let open List in length x
+---- parsetree
+[
+  structure_item (keywords.impl[24,460+0]..[26,486+10])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[24,460+4]..[24,460+5])
+          Ppat_var "f" (keywords.impl[24,460+4]..[24,460+5])
+        expression (keywords.impl[24,460+6]..[26,486+10]) ghost
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[24,460+6]..[24,460+7])
+              Nolabel
+              None
+              pattern (keywords.impl[24,460+6]..[24,460+7])
+                Ppat_var "x" (keywords.impl[24,460+6]..[24,460+7])
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[25,470+2]..[26,486+10])
+              Pexp_open Fresh
+              module_expr (keywords.impl[25,470+11]..[25,470+15])
+                Pmod_ident "List" (keywords.impl[25,470+11]..[25,470+15])
+              expression (keywords.impl[26,486+2]..[26,486+10])
+                Pexp_apply
+                expression (keywords.impl[26,486+2]..[26,486+8])
+                  Pexp_ident "length" (keywords.impl[26,486+2]..[26,486+8])
+                [
+                  <arg>
+                  Nolabel
+                    expression (keywords.impl[26,486+9]..[26,486+10])
+                      Pexp_ident "x" (keywords.impl[26,486+9]..[26,486+10])
+                ]
+    ]
+]
+
+==== keywords.impl, line 29: missing in after let module [impl]
+  29 | let f x =
+  30 |   let module M = Map.Make (String)
+  31 |   M.empty
+---- 1 error
+File "keywords.impl", line 31, characters 2-3:
+31 |   M.empty
+       ^
+Error: Syntax error: unexpected identifier M, expected 'in'
+---- as source, with holes as [%hole]
+let f x = let module M = (Map.Make)(String) in M.empty
+---- parsetree
+[
+  structure_item (keywords.impl[29,536+0]..[31,581+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[29,536+4]..[29,536+5])
+          Ppat_var "f" (keywords.impl[29,536+4]..[29,536+5])
+        expression (keywords.impl[29,536+6]..[31,581+9]) ghost
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[29,536+6]..[29,536+7])
+              Nolabel
+              None
+              pattern (keywords.impl[29,536+6]..[29,536+7])
+                Ppat_var "x" (keywords.impl[29,536+6]..[29,536+7])
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[30,546+2]..[31,581+9])
+              Pexp_letmodule "M" (keywords.impl[30,546+13]..[30,546+14])
+              module_expr (keywords.impl[30,546+17]..[30,546+34])
+                Pmod_apply
+                module_expr (keywords.impl[30,546+17]..[30,546+25])
+                  Pmod_ident "Map.Make" (keywords.impl[30,546+17]..[30,546+25])
+                module_expr (keywords.impl[30,546+27]..[30,546+33])
+                  Pmod_ident "String" (keywords.impl[30,546+27]..[30,546+33])
+              expression (keywords.impl[31,581+2]..[31,581+9])
+                Pexp_ident "M.empty" (keywords.impl[31,581+2]..[31,581+9])
+    ]
+]
+
+==== keywords.impl, line 34: missing then [impl]
+  34 | let f x = if x > 0 1 else 2
+  35 | let g = 3
+---- 1 error
+File "keywords.impl", line 34, characters 21-25:
+34 | let f x = if x > 0 1 else 2
+                          ^^^^
+Error: Syntax error: unexpected keyword else, expected 'then'
+---- as source, with holes as [%hole]
+let f x = if x > (0 1) then [%hole ] else 2
+let g = 3
+---- parsetree
+[
+  structure_item (keywords.impl[34,615+0]..[34,615+27])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[34,615+4]..[34,615+5])
+          Ppat_var "f" (keywords.impl[34,615+4]..[34,615+5])
+        expression (keywords.impl[34,615+6]..[34,615+27]) ghost
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[34,615+6]..[34,615+7])
+              Nolabel
+              None
+              pattern (keywords.impl[34,615+6]..[34,615+7])
+                Ppat_var "x" (keywords.impl[34,615+6]..[34,615+7])
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[34,615+10]..[34,615+27])
+              Pexp_ifthenelse
+              expression (keywords.impl[34,615+13]..[34,615+20])
+                Pexp_apply
+                expression (keywords.impl[34,615+15]..[34,615+16])
+                  Pexp_ident ">" (keywords.impl[34,615+15]..[34,615+16])
+                [
+                  <arg>
+                  Nolabel
+                    expression (keywords.impl[34,615+13]..[34,615+14])
+                      Pexp_ident "x" (keywords.impl[34,615+13]..[34,615+14])
+                  <arg>
+                  Nolabel
+                    expression (keywords.impl[34,615+17]..[34,615+20])
+                      Pexp_apply
+                      expression (keywords.impl[34,615+17]..[34,615+18])
+                        Pexp_constant
+                        constant (keywords.impl[34,615+17]..[34,615+18])
+                          PConst_int (0,None)
+                      [
+                        <arg>
+                        Nolabel
+                          expression (keywords.impl[34,615+19]..[34,615+20])
+                            Pexp_constant
+                            constant (keywords.impl[34,615+19]..[34,615+20])
+                              PConst_int (1,None)
+                      ]
+                ]
+              expression (keywords.impl[34,615+20]..[34,615+20]) ghost
+                Pexp_hole              Some
+                expression (keywords.impl[34,615+26]..[34,615+27])
+                  Pexp_constant
+                  constant (keywords.impl[34,615+26]..[34,615+27])
+                    PConst_int (2,None)
+    ]
+  structure_item (keywords.impl[35,643+0]..[35,643+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[35,643+4]..[35,643+5])
+          Ppat_var "g" (keywords.impl[35,643+4]..[35,643+5])
+        expression (keywords.impl[35,643+8]..[35,643+9])
+          Pexp_constant
+          constant (keywords.impl[35,643+8]..[35,643+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== keywords.impl, line 38: missing then, newline [impl]
+  38 | let f x =
+  39 |   if x > 0
+  40 |     print_string "positive"
+  41 |   else print_string "other"
+  42 | let g = 3
+---- 1 error
+File "keywords.impl", line 41, characters 2-6:
+41 |   else print_string "other"
+       ^^^^
+Error: Syntax error: unexpected keyword else, expected 'then'
+---- as source, with holes as [%hole]
+let f x =
+  if x > (0 print_string "positive") then [%hole ] else print_string "other"
+let g = 3
+---- parsetree
+[
+  structure_item (keywords.impl[38,686+0]..[41,735+27])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[38,686+4]..[38,686+5])
+          Ppat_var "f" (keywords.impl[38,686+4]..[38,686+5])
+        expression (keywords.impl[38,686+6]..[41,735+27]) ghost
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[38,686+6]..[38,686+7])
+              Nolabel
+              None
+              pattern (keywords.impl[38,686+6]..[38,686+7])
+                Ppat_var "x" (keywords.impl[38,686+6]..[38,686+7])
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[39,696+2]..[41,735+27])
+              Pexp_ifthenelse
+              expression (keywords.impl[39,696+5]..[40,707+27])
+                Pexp_apply
+                expression (keywords.impl[39,696+7]..[39,696+8])
+                  Pexp_ident ">" (keywords.impl[39,696+7]..[39,696+8])
+                [
+                  <arg>
+                  Nolabel
+                    expression (keywords.impl[39,696+5]..[39,696+6])
+                      Pexp_ident "x" (keywords.impl[39,696+5]..[39,696+6])
+                  <arg>
+                  Nolabel
+                    expression (keywords.impl[39,696+9]..[40,707+27])
+                      Pexp_apply
+                      expression (keywords.impl[39,696+9]..[39,696+10])
+                        Pexp_constant
+                        constant (keywords.impl[39,696+9]..[39,696+10])
+                          PConst_int (0,None)
+                      [
+                        <arg>
+                        Nolabel
+                          expression (keywords.impl[40,707+4]..[40,707+16])
+                            Pexp_ident "print_string" (keywords.impl[40,707+4]..[40,707+16])
+                        <arg>
+                        Nolabel
+                          expression (keywords.impl[40,707+17]..[40,707+27])
+                            Pexp_constant
+                            constant (keywords.impl[40,707+17]..[40,707+27])
+                              PConst_string("positive",(keywords.impl[40,707+18]..[40,707+26]),None)
+                      ]
+                ]
+              expression (keywords.impl[40,707+27]..[40,707+27]) ghost
+                Pexp_hole              Some
+                expression (keywords.impl[41,735+7]..[41,735+27])
+                  Pexp_apply
+                  expression (keywords.impl[41,735+7]..[41,735+19])
+                    Pexp_ident "print_string" (keywords.impl[41,735+7]..[41,735+19])
+                  [
+                    <arg>
+                    Nolabel
+                      expression (keywords.impl[41,735+20]..[41,735+27])
+                        Pexp_constant
+                        constant (keywords.impl[41,735+20]..[41,735+27])
+                          PConst_string("other",(keywords.impl[41,735+21]..[41,735+26]),None)
+                  ]
+    ]
+  structure_item (keywords.impl[42,763+0]..[42,763+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[42,763+4]..[42,763+5])
+          Ppat_var "g" (keywords.impl[42,763+4]..[42,763+5])
+        expression (keywords.impl[42,763+8]..[42,763+9])
+          Pexp_constant
+          constant (keywords.impl[42,763+8]..[42,763+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== keywords.impl, line 45: missing else branch [impl]
+  45 | let f x = if x then 1 else
+  46 | let g = 3
+---- 1 error
+File "keywords.impl", line 46, characters 0-3:
+46 | let g = 3
+     ^^^
+Error: Syntax error: unexpected keyword let, expected an expression
+---- as source, with holes as [%hole]
+let f x = if x then 1 else [%hole ]
+let g = 3
+---- parsetree
+[
+  structure_item (keywords.impl[45,804+0]..[45,804+26])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[45,804+4]..[45,804+5])
+          Ppat_var "f" (keywords.impl[45,804+4]..[45,804+5])
+        expression (keywords.impl[45,804+6]..[45,804+26]) ghost
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[45,804+6]..[45,804+7])
+              Nolabel
+              None
+              pattern (keywords.impl[45,804+6]..[45,804+7])
+                Ppat_var "x" (keywords.impl[45,804+6]..[45,804+7])
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[45,804+10]..[45,804+26])
+              Pexp_ifthenelse
+              expression (keywords.impl[45,804+13]..[45,804+14])
+                Pexp_ident "x" (keywords.impl[45,804+13]..[45,804+14])
+              expression (keywords.impl[45,804+20]..[45,804+21])
+                Pexp_constant
+                constant (keywords.impl[45,804+20]..[45,804+21])
+                  PConst_int (1,None)
+              Some
+                expression (keywords.impl[45,804+26]..[45,804+26]) ghost
+                  Pexp_hole    ]
+  structure_item (keywords.impl[46,831+0]..[46,831+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[46,831+4]..[46,831+5])
+          Ppat_var "g" (keywords.impl[46,831+4]..[46,831+5])
+        expression (keywords.impl[46,831+8]..[46,831+9])
+          Pexp_constant
+          constant (keywords.impl[46,831+8]..[46,831+9])
+            PConst_int (3,None)
+    ]
+]
+---- the strict parser fails differently:
+File "keywords.impl", line 48, characters 0-0:
+Error: Syntax error: unexpected end of input, expected 'in'
+
+==== keywords.impl, line 49: missing -> in a match case [impl]
+  49 | let f = function
+  50 |   | A -> 1
+  51 |   | B print_string "b"
+  52 |   | C -> 3
+  53 | let g = 4
+---- 1 error
+File "keywords.impl", line 51, characters 19-22:
+51 |   | B print_string "b"
+                        ^^^
+Error: Syntax error: unexpected string "...", expected '->' or 'when'
+---- as source, with holes as [%hole]
+let f = function | A -> 1 | B print_string -> [%hole ] | C -> 3
+let g = 4
+---- parsetree
+[
+  structure_item (keywords.impl[49,879+0]..[52,930+10])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[49,879+4]..[49,879+5])
+          Ppat_var "f" (keywords.impl[49,879+4]..[49,879+5])
+        expression (keywords.impl[49,879+8]..[52,930+10])
+          Pexp_function
+          []
+          None
+          Pfunction_cases (keywords.impl[49,879+8]..[52,930+10])
+            [
+              <case>
+                pattern (keywords.impl[50,896+4]..[50,896+5])
+                  Ppat_construct "A" (keywords.impl[50,896+4]..[50,896+5])
+                  None
+                expression (keywords.impl[50,896+9]..[50,896+10])
+                  Pexp_constant
+                  constant (keywords.impl[50,896+9]..[50,896+10])
+                    PConst_int (1,None)
+              <case>
+                pattern (keywords.impl[51,907+4]..[51,907+18])
+                  Ppat_construct "B" (keywords.impl[51,907+4]..[51,907+5])
+                  Some
+                    []
+                    pattern (keywords.impl[51,907+6]..[51,907+18])
+                      Ppat_var "print_string" (keywords.impl[51,907+6]..[51,907+18])
+                expression (keywords.impl[51,907+22]..[51,907+22]) ghost
+                  Pexp_hole              <case>
+                pattern (keywords.impl[52,930+4]..[52,930+5])
+                  Ppat_construct "C" (keywords.impl[52,930+4]..[52,930+5])
+                  None
+                expression (keywords.impl[52,930+9]..[52,930+10])
+                  Pexp_constant
+                  constant (keywords.impl[52,930+9]..[52,930+10])
+                    PConst_int (3,None)
+            ]
+    ]
+  structure_item (keywords.impl[53,941+0]..[53,941+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[53,941+4]..[53,941+5])
+          Ppat_var "g" (keywords.impl[53,941+4]..[53,941+5])
+        expression (keywords.impl[53,941+8]..[53,941+9])
+          Pexp_constant
+          constant (keywords.impl[53,941+8]..[53,941+9])
+            PConst_int (4,None)
+    ]
+]
+
+==== keywords.impl, line 56: missing -> in a match case, then a when [impl]
+  56 | let f x = match x with
+  57 |   | A y when y > 0 y
+  58 |   | _ -> 0
+  59 | let g = 4
+---- 1 error
+File "keywords.impl", line 58, characters 2-3:
+58 |   | _ -> 0
+       ^
+Error: Syntax error: unexpected '|', expected '->'
+---- as source, with holes as [%hole]
+let f x = match x with | A y when y > (0 y) -> [%hole ] | _ -> 0
+let g = 4
+---- parsetree
+[
+  structure_item (keywords.impl[56,1002+0]..[58,1046+10])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[56,1002+4]..[56,1002+5])
+          Ppat_var "f" (keywords.impl[56,1002+4]..[56,1002+5])
+        expression (keywords.impl[56,1002+6]..[58,1046+10]) ghost
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[56,1002+6]..[56,1002+7])
+              Nolabel
+              None
+              pattern (keywords.impl[56,1002+6]..[56,1002+7])
+                Ppat_var "x" (keywords.impl[56,1002+6]..[56,1002+7])
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[56,1002+10]..[58,1046+10])
+              Pexp_match
+              expression (keywords.impl[56,1002+16]..[56,1002+17])
+                Pexp_ident "x" (keywords.impl[56,1002+16]..[56,1002+17])
+              [
+                <case>
+                  pattern (keywords.impl[57,1025+4]..[57,1025+7])
+                    Ppat_construct "A" (keywords.impl[57,1025+4]..[57,1025+5])
+                    Some
+                      []
+                      pattern (keywords.impl[57,1025+6]..[57,1025+7])
+                        Ppat_var "y" (keywords.impl[57,1025+6]..[57,1025+7])
+                  <when>
+                    expression (keywords.impl[57,1025+13]..[57,1025+20])
+                      Pexp_apply
+                      expression (keywords.impl[57,1025+15]..[57,1025+16])
+                        Pexp_ident ">" (keywords.impl[57,1025+15]..[57,1025+16])
+                      [
+                        <arg>
+                        Nolabel
+                          expression (keywords.impl[57,1025+13]..[57,1025+14])
+                            Pexp_ident "y" (keywords.impl[57,1025+13]..[57,1025+14])
+                        <arg>
+                        Nolabel
+                          expression (keywords.impl[57,1025+17]..[57,1025+20])
+                            Pexp_apply
+                            expression (keywords.impl[57,1025+17]..[57,1025+18])
+                              Pexp_constant
+                              constant (keywords.impl[57,1025+17]..[57,1025+18])
+                                PConst_int (0,None)
+                            [
+                              <arg>
+                              Nolabel
+                                expression (keywords.impl[57,1025+19]..[57,1025+20])
+                                  Pexp_ident "y" (keywords.impl[57,1025+19]..[57,1025+20])
+                            ]
+                      ]
+                  expression (keywords.impl[57,1025+20]..[57,1025+20]) ghost
+                    Pexp_hole                <case>
+                  pattern (keywords.impl[58,1046+4]..[58,1046+5])
+                    Ppat_any
+                  expression (keywords.impl[58,1046+9]..[58,1046+10])
+                    Pexp_constant
+                    constant (keywords.impl[58,1046+9]..[58,1046+10])
+                      PConst_int (0,None)
+              ]
+    ]
+  structure_item (keywords.impl[59,1057+0]..[59,1057+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[59,1057+4]..[59,1057+5])
+          Ppat_var "g" (keywords.impl[59,1057+4]..[59,1057+5])
+        expression (keywords.impl[59,1057+8]..[59,1057+9])
+          Pexp_constant
+          constant (keywords.impl[59,1057+8]..[59,1057+9])
+            PConst_int (4,None)
+    ]
+]
+
+==== keywords.impl, line 62: missing case expression [impl]
+  62 | let f x = match x with
+  63 |   | A ->
+  64 |   | B -> 2
+  65 | let g = 4
+---- 1 error
+File "keywords.impl", line 64, characters 2-3:
+64 |   | B -> 2
+       ^
+Error: Syntax error: unexpected '|', expected an expression
+---- as source, with holes as [%hole]
+let f x = match x with | A -> [%hole ] | B -> 2
+let g = 4
+---- parsetree
+[
+  structure_item (keywords.impl[62,1102+0]..[64,1134+10])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[62,1102+4]..[62,1102+5])
+          Ppat_var "f" (keywords.impl[62,1102+4]..[62,1102+5])
+        expression (keywords.impl[62,1102+6]..[64,1134+10]) ghost
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[62,1102+6]..[62,1102+7])
+              Nolabel
+              None
+              pattern (keywords.impl[62,1102+6]..[62,1102+7])
+                Ppat_var "x" (keywords.impl[62,1102+6]..[62,1102+7])
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[62,1102+10]..[64,1134+10])
+              Pexp_match
+              expression (keywords.impl[62,1102+16]..[62,1102+17])
+                Pexp_ident "x" (keywords.impl[62,1102+16]..[62,1102+17])
+              [
+                <case>
+                  pattern (keywords.impl[63,1125+4]..[63,1125+5])
+                    Ppat_construct "A" (keywords.impl[63,1125+4]..[63,1125+5])
+                    None
+                  expression (keywords.impl[63,1125+8]..[63,1125+8]) ghost
+                    Pexp_hole                <case>
+                  pattern (keywords.impl[64,1134+4]..[64,1134+5])
+                    Ppat_construct "B" (keywords.impl[64,1134+4]..[64,1134+5])
+                    None
+                  expression (keywords.impl[64,1134+9]..[64,1134+10])
+                    Pexp_constant
+                    constant (keywords.impl[64,1134+9]..[64,1134+10])
+                      PConst_int (2,None)
+              ]
+    ]
+  structure_item (keywords.impl[65,1145+0]..[65,1145+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[65,1145+4]..[65,1145+5])
+          Ppat_var "g" (keywords.impl[65,1145+4]..[65,1145+5])
+        expression (keywords.impl[65,1145+8]..[65,1145+9])
+          Pexp_constant
+          constant (keywords.impl[65,1145+8]..[65,1145+9])
+            PConst_int (4,None)
+    ]
+]
+
+==== keywords.impl, line 68: missing with in match [impl]
+  68 | let f x = match x
+  69 |   | A -> 1
+  70 |   | B -> 2
+  71 | let g = 4
+---- 1 error
+File "keywords.impl", line 69, characters 2-3:
+69 |   | A -> 1
+       ^
+Error: Syntax error: unexpected '|', expected 'with'
+---- as source, with holes as [%hole]
+let f x = match x with | A -> 1 | B -> 2
+let g = 4
+---- parsetree
+[
+  structure_item (keywords.impl[68,1188+0]..[70,1217+10])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[68,1188+4]..[68,1188+5])
+          Ppat_var "f" (keywords.impl[68,1188+4]..[68,1188+5])
+        expression (keywords.impl[68,1188+6]..[70,1217+10]) ghost
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[68,1188+6]..[68,1188+7])
+              Nolabel
+              None
+              pattern (keywords.impl[68,1188+6]..[68,1188+7])
+                Ppat_var "x" (keywords.impl[68,1188+6]..[68,1188+7])
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[68,1188+10]..[70,1217+10])
+              Pexp_match
+              expression (keywords.impl[68,1188+16]..[68,1188+17])
+                Pexp_ident "x" (keywords.impl[68,1188+16]..[68,1188+17])
+              [
+                <case>
+                  pattern (keywords.impl[69,1206+4]..[69,1206+5])
+                    Ppat_construct "A" (keywords.impl[69,1206+4]..[69,1206+5])
+                    None
+                  expression (keywords.impl[69,1206+9]..[69,1206+10])
+                    Pexp_constant
+                    constant (keywords.impl[69,1206+9]..[69,1206+10])
+                      PConst_int (1,None)
+                <case>
+                  pattern (keywords.impl[70,1217+4]..[70,1217+5])
+                    Ppat_construct "B" (keywords.impl[70,1217+4]..[70,1217+5])
+                    None
+                  expression (keywords.impl[70,1217+9]..[70,1217+10])
+                    Pexp_constant
+                    constant (keywords.impl[70,1217+9]..[70,1217+10])
+                      PConst_int (2,None)
+              ]
+    ]
+  structure_item (keywords.impl[71,1228+0]..[71,1228+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[71,1228+4]..[71,1228+5])
+          Ppat_var "g" (keywords.impl[71,1228+4]..[71,1228+5])
+        expression (keywords.impl[71,1228+8]..[71,1228+9])
+          Pexp_constant
+          constant (keywords.impl[71,1228+8]..[71,1228+9])
+            PConst_int (4,None)
+    ]
+]
+
+==== keywords.impl, line 74: missing with in try [impl]
+  74 | let f x = try g x
+  75 |   | Not_found -> 0
+  76 | let g = 4
+---- 1 error
+File "keywords.impl", line 75, characters 2-3:
+75 |   | Not_found -> 0
+       ^
+Error: Syntax error: unexpected '|', expected 'with'
+---- as source, with holes as [%hole]
+let f x = try g x with | Not_found -> 0
+let g = 4
+---- parsetree
+[
+  structure_item (keywords.impl[74,1269+0]..[75,1287+18])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[74,1269+4]..[74,1269+5])
+          Ppat_var "f" (keywords.impl[74,1269+4]..[74,1269+5])
+        expression (keywords.impl[74,1269+6]..[75,1287+18]) ghost
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[74,1269+6]..[74,1269+7])
+              Nolabel
+              None
+              pattern (keywords.impl[74,1269+6]..[74,1269+7])
+                Ppat_var "x" (keywords.impl[74,1269+6]..[74,1269+7])
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[74,1269+10]..[75,1287+18])
+              Pexp_try
+              expression (keywords.impl[74,1269+14]..[74,1269+17])
+                Pexp_apply
+                expression (keywords.impl[74,1269+14]..[74,1269+15])
+                  Pexp_ident "g" (keywords.impl[74,1269+14]..[74,1269+15])
+                [
+                  <arg>
+                  Nolabel
+                    expression (keywords.impl[74,1269+16]..[74,1269+17])
+                      Pexp_ident "x" (keywords.impl[74,1269+16]..[74,1269+17])
+                ]
+              [
+                <case>
+                  pattern (keywords.impl[75,1287+4]..[75,1287+13])
+                    Ppat_construct "Not_found" (keywords.impl[75,1287+4]..[75,1287+13])
+                    None
+                  expression (keywords.impl[75,1287+17]..[75,1287+18])
+                    Pexp_constant
+                    constant (keywords.impl[75,1287+17]..[75,1287+18])
+                      PConst_int (0,None)
+              ]
+    ]
+  structure_item (keywords.impl[76,1306+0]..[76,1306+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[76,1306+4]..[76,1306+5])
+          Ppat_var "g" (keywords.impl[76,1306+4]..[76,1306+5])
+        expression (keywords.impl[76,1306+8]..[76,1306+9])
+          Pexp_constant
+          constant (keywords.impl[76,1306+8]..[76,1306+9])
+            PConst_int (4,None)
+    ]
+]
+
+==== keywords.impl, line 79: missing -> in fun [impl]
+  79 | let f = fun x x + 1
+  80 | let g = List.map (fun x x) l
+  81 | let h = 4
+---- 2 errors
+File "keywords.impl", line 80, characters 0-3:
+80 | let g = List.map (fun x x) l
+     ^^^
+Error: Syntax error: unexpected keyword let, expected a parameter, ':' or '->'
+File "keywords.impl", line 80, characters 25-26:
+80 | let g = List.map (fun x x) l
+                              ^
+Error: Syntax error: unexpected ')', expected a parameter, ':' or '->'
+---- as source, with holes as [%hole]
+let f x x 1 = [%hole ]
+let g = List.map (fun x x -> [%hole ]) l
+let h = 4
+---- parsetree
+[
+  structure_item (keywords.impl[79,1345+0]..[79,1345+19])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[79,1345+4]..[79,1345+5])
+          Ppat_var "f" (keywords.impl[79,1345+4]..[79,1345+5])
+        expression (keywords.impl[79,1345+8]..[79,1345+19])
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[79,1345+12]..[79,1345+13])
+              Nolabel
+              None
+              pattern (keywords.impl[79,1345+12]..[79,1345+13])
+                Ppat_var "x" (keywords.impl[79,1345+12]..[79,1345+13])
+            Pparam_val (keywords.impl[79,1345+14]..[79,1345+15])
+              Nolabel
+              None
+              pattern (keywords.impl[79,1345+14]..[79,1345+15])
+                Ppat_var "x" (keywords.impl[79,1345+14]..[79,1345+15])
+            Pparam_val (keywords.impl[79,1345+16]..[79,1345+19])
+              Nolabel
+              None
+              pattern (keywords.impl[79,1345+16]..[79,1345+19])
+                Ppat_constant
+                constant (keywords.impl[79,1345+16]..[79,1345+19])
+                  PConst_int (1,None)
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[79,1345+19]..[79,1345+19]) ghost
+              Pexp_hole    ]
+  structure_item (keywords.impl[80,1365+0]..[80,1365+28])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[80,1365+4]..[80,1365+5])
+          Ppat_var "g" (keywords.impl[80,1365+4]..[80,1365+5])
+        expression (keywords.impl[80,1365+8]..[80,1365+28])
+          Pexp_apply
+          expression (keywords.impl[80,1365+8]..[80,1365+16])
+            Pexp_ident "List.map" (keywords.impl[80,1365+8]..[80,1365+16])
+          [
+            <arg>
+            Nolabel
+              expression (keywords.impl[80,1365+17]..[80,1365+26])
+                Pexp_function
+                [
+                  Pparam_val (keywords.impl[80,1365+22]..[80,1365+23])
+                    Nolabel
+                    None
+                    pattern (keywords.impl[80,1365+22]..[80,1365+23])
+                      Ppat_var "x" (keywords.impl[80,1365+22]..[80,1365+23])
+                  Pparam_val (keywords.impl[80,1365+24]..[80,1365+25])
+                    Nolabel
+                    None
+                    pattern (keywords.impl[80,1365+24]..[80,1365+25])
+                      Ppat_var "x" (keywords.impl[80,1365+24]..[80,1365+25])
+                ]
+                None
+                Pfunction_body
+                  expression (keywords.impl[80,1365+25]..[80,1365+25]) ghost
+                    Pexp_hole            <arg>
+            Nolabel
+              expression (keywords.impl[80,1365+27]..[80,1365+28])
+                Pexp_ident "l" (keywords.impl[80,1365+27]..[80,1365+28])
+          ]
+    ]
+  structure_item (keywords.impl[81,1394+0]..[81,1394+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[81,1394+4]..[81,1394+5])
+          Ppat_var "h" (keywords.impl[81,1394+4]..[81,1394+5])
+        expression (keywords.impl[81,1394+8]..[81,1394+9])
+          Pexp_constant
+          constant (keywords.impl[81,1394+8]..[81,1394+9])
+            PConst_int (4,None)
+    ]
+]
+
+==== keywords.impl, line 84: missing do in for [impl]
+  84 | let f () = for i = 1 to 3 print_int i done
+  85 | let g = 4
+---- 1 error
+File "keywords.impl", line 84, characters 38-42:
+84 | let f () = for i = 1 to 3 print_int i done
+                                           ^^^^
+Error: Syntax error: unexpected keyword done, expected 'do'
+---- as source, with holes as [%hole]
+let f () = for i = 1 to 3 print_int i do [%hole ] done
+let g = 4
+---- parsetree
+[
+  structure_item (keywords.impl[84,1433+0]..[84,1433+42])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[84,1433+4]..[84,1433+5])
+          Ppat_var "f" (keywords.impl[84,1433+4]..[84,1433+5])
+        expression (keywords.impl[84,1433+6]..[84,1433+42]) ghost
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[84,1433+6]..[84,1433+8])
+              Nolabel
+              None
+              pattern (keywords.impl[84,1433+6]..[84,1433+8])
+                Ppat_construct "()" (keywords.impl[84,1433+6]..[84,1433+8])
+                None
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[84,1433+11]..[84,1433+42])
+              Pexp_for Up
+              pattern (keywords.impl[84,1433+15]..[84,1433+16])
+                Ppat_var "i" (keywords.impl[84,1433+15]..[84,1433+16])
+              expression (keywords.impl[84,1433+19]..[84,1433+20])
+                Pexp_constant
+                constant (keywords.impl[84,1433+19]..[84,1433+20])
+                  PConst_int (1,None)
+              expression (keywords.impl[84,1433+24]..[84,1433+37])
+                Pexp_apply
+                expression (keywords.impl[84,1433+24]..[84,1433+25])
+                  Pexp_constant
+                  constant (keywords.impl[84,1433+24]..[84,1433+25])
+                    PConst_int (3,None)
+                [
+                  <arg>
+                  Nolabel
+                    expression (keywords.impl[84,1433+26]..[84,1433+35])
+                      Pexp_ident "print_int" (keywords.impl[84,1433+26]..[84,1433+35])
+                  <arg>
+                  Nolabel
+                    expression (keywords.impl[84,1433+36]..[84,1433+37])
+                      Pexp_ident "i" (keywords.impl[84,1433+36]..[84,1433+37])
+                ]
+              expression (keywords.impl[84,1433+37]..[84,1433+37]) ghost
+                Pexp_hole    ]
+  structure_item (keywords.impl[85,1476+0]..[85,1476+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[85,1476+4]..[85,1476+5])
+          Ppat_var "g" (keywords.impl[85,1476+4]..[85,1476+5])
+        expression (keywords.impl[85,1476+8]..[85,1476+9])
+          Pexp_constant
+          constant (keywords.impl[85,1476+8]..[85,1476+9])
+            PConst_int (4,None)
+    ]
+]
+
+==== keywords.impl, line 88: missing to in for [impl]
+  88 | let f () = for i = 1 3 do print_int i done
+  89 | let g = 4
+---- 1 error
+File "keywords.impl", line 88, characters 23-25:
+88 | let f () = for i = 1 3 do print_int i done
+                            ^^
+Error: Syntax error: unexpected keyword do, expected 'to' or 'downto'
+---- as source, with holes as [%hole]
+let f () = for i = 1 3 to [%hole ] do print_int i done
+let g = 4
+---- parsetree
+[
+  structure_item (keywords.impl[88,1515+0]..[88,1515+42])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[88,1515+4]..[88,1515+5])
+          Ppat_var "f" (keywords.impl[88,1515+4]..[88,1515+5])
+        expression (keywords.impl[88,1515+6]..[88,1515+42]) ghost
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[88,1515+6]..[88,1515+8])
+              Nolabel
+              None
+              pattern (keywords.impl[88,1515+6]..[88,1515+8])
+                Ppat_construct "()" (keywords.impl[88,1515+6]..[88,1515+8])
+                None
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[88,1515+11]..[88,1515+42])
+              Pexp_for Up
+              pattern (keywords.impl[88,1515+15]..[88,1515+16])
+                Ppat_var "i" (keywords.impl[88,1515+15]..[88,1515+16])
+              expression (keywords.impl[88,1515+19]..[88,1515+22])
+                Pexp_apply
+                expression (keywords.impl[88,1515+19]..[88,1515+20])
+                  Pexp_constant
+                  constant (keywords.impl[88,1515+19]..[88,1515+20])
+                    PConst_int (1,None)
+                [
+                  <arg>
+                  Nolabel
+                    expression (keywords.impl[88,1515+21]..[88,1515+22])
+                      Pexp_constant
+                      constant (keywords.impl[88,1515+21]..[88,1515+22])
+                        PConst_int (3,None)
+                ]
+              expression (keywords.impl[88,1515+22]..[88,1515+22]) ghost
+                Pexp_hole              expression (keywords.impl[88,1515+26]..[88,1515+37])
+                Pexp_apply
+                expression (keywords.impl[88,1515+26]..[88,1515+35])
+                  Pexp_ident "print_int" (keywords.impl[88,1515+26]..[88,1515+35])
+                [
+                  <arg>
+                  Nolabel
+                    expression (keywords.impl[88,1515+36]..[88,1515+37])
+                      Pexp_ident "i" (keywords.impl[88,1515+36]..[88,1515+37])
+                ]
+    ]
+  structure_item (keywords.impl[89,1558+0]..[89,1558+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[89,1558+4]..[89,1558+5])
+          Ppat_var "g" (keywords.impl[89,1558+4]..[89,1558+5])
+        expression (keywords.impl[89,1558+8]..[89,1558+9])
+          Pexp_constant
+          constant (keywords.impl[89,1558+8]..[89,1558+9])
+            PConst_int (4,None)
+    ]
+]
+
+==== keywords.impl, line 92: missing do and done in while [impl]
+  92 | let f () = while true print_int 1
+  93 | let g = 4
+---- 1 error
+File "keywords.impl", line 92, characters 32-33:
+92 | let f () = while true print_int 1
+                                     ^
+Error: Syntax error: unexpected integer 1, expected 'do'
+---- as source, with holes as [%hole]
+let f () = while true print_int do 1 done
+let g = 4
+---- parsetree
+[
+  structure_item (keywords.impl[92,1608+0]..[92,1608+33])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[92,1608+4]..[92,1608+5])
+          Ppat_var "f" (keywords.impl[92,1608+4]..[92,1608+5])
+        expression (keywords.impl[92,1608+6]..[92,1608+33]) ghost
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[92,1608+6]..[92,1608+8])
+              Nolabel
+              None
+              pattern (keywords.impl[92,1608+6]..[92,1608+8])
+                Ppat_construct "()" (keywords.impl[92,1608+6]..[92,1608+8])
+                None
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[92,1608+11]..[92,1608+33])
+              Pexp_while
+              expression (keywords.impl[92,1608+17]..[92,1608+31])
+                Pexp_construct "true" (keywords.impl[92,1608+17]..[92,1608+21])
+                Some
+                  expression (keywords.impl[92,1608+22]..[92,1608+31])
+                    Pexp_ident "print_int" (keywords.impl[92,1608+22]..[92,1608+31])
+              expression (keywords.impl[92,1608+32]..[92,1608+33])
+                Pexp_constant
+                constant (keywords.impl[92,1608+32]..[92,1608+33])
+                  PConst_int (1,None)
+    ]
+  structure_item (keywords.impl[93,1642+0]..[93,1642+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[93,1642+4]..[93,1642+5])
+          Ppat_var "g" (keywords.impl[93,1642+4]..[93,1642+5])
+        expression (keywords.impl[93,1642+8]..[93,1642+9])
+          Pexp_constant
+          constant (keywords.impl[93,1642+8]..[93,1642+9])
+            PConst_int (4,None)
+    ]
+]
+
+==== keywords.impl, line 96: missing = in let [impl]
+  96 | let x 1
+  97 | let y = 2
+---- 1 error
+File "keywords.impl", line 97, characters 0-3:
+97 | let y = 2
+     ^^^
+Error: Syntax error: unexpected keyword let, expected a parameter, ':' or '='
+---- as source, with holes as [%hole]
+let x 1 = [%hole ]
+let y = 2
+---- parsetree
+[
+  structure_item (keywords.impl[96,1680+0]..[96,1680+7])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[96,1680+4]..[96,1680+5])
+          Ppat_var "x" (keywords.impl[96,1680+4]..[96,1680+5])
+        expression (keywords.impl[96,1680+6]..[96,1680+7]) ghost
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[96,1680+6]..[96,1680+7])
+              Nolabel
+              None
+              pattern (keywords.impl[96,1680+6]..[96,1680+7])
+                Ppat_constant
+                constant (keywords.impl[96,1680+6]..[96,1680+7])
+                  PConst_int (1,None)
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[96,1680+7]..[96,1680+7]) ghost
+              Pexp_hole    ]
+  structure_item (keywords.impl[97,1688+0]..[97,1688+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[97,1688+4]..[97,1688+5])
+          Ppat_var "y" (keywords.impl[97,1688+4]..[97,1688+5])
+        expression (keywords.impl[97,1688+8]..[97,1688+9])
+          Pexp_constant
+          constant (keywords.impl[97,1688+8]..[97,1688+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== keywords.impl, line 100: missing = in let with parameters [impl]
+ 100 | let f x y x + y
+ 101 | let g = 2
+---- 2 errors
+File "keywords.impl", line 100, characters 14-15:
+100 | let f x y x + y
+                    ^
+Error: Syntax error: unexpected identifier y, expected a number
+File "keywords.impl", line 101, characters 0-3:
+101 | let g = 2
+      ^^^
+Error: Syntax error: unexpected keyword let, expected a parameter, ':' or '='
+---- as source, with holes as [%hole]
+let f x y x 0 y = [%hole ]
+let g = 2
+---- parsetree
+[
+  structure_item (keywords.impl[100,1742+0]..[100,1742+15])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[100,1742+4]..[100,1742+5])
+          Ppat_var "f" (keywords.impl[100,1742+4]..[100,1742+5])
+        expression (keywords.impl[100,1742+6]..[100,1742+15]) ghost
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[100,1742+6]..[100,1742+7])
+              Nolabel
+              None
+              pattern (keywords.impl[100,1742+6]..[100,1742+7])
+                Ppat_var "x" (keywords.impl[100,1742+6]..[100,1742+7])
+            Pparam_val (keywords.impl[100,1742+8]..[100,1742+9])
+              Nolabel
+              None
+              pattern (keywords.impl[100,1742+8]..[100,1742+9])
+                Ppat_var "y" (keywords.impl[100,1742+8]..[100,1742+9])
+            Pparam_val (keywords.impl[100,1742+10]..[100,1742+11])
+              Nolabel
+              None
+              pattern (keywords.impl[100,1742+10]..[100,1742+11])
+                Ppat_var "x" (keywords.impl[100,1742+10]..[100,1742+11])
+            Pparam_val (keywords.impl[100,1742+12]..[100,1742+13])
+              Nolabel
+              None
+              pattern (keywords.impl[100,1742+12]..[100,1742+13])
+                Ppat_constant
+                constant (keywords.impl[100,1742+13]..[100,1742+13]) ghost
+                  PConst_int (0,None)
+            Pparam_val (keywords.impl[100,1742+14]..[100,1742+15])
+              Nolabel
+              None
+              pattern (keywords.impl[100,1742+14]..[100,1742+15])
+                Ppat_var "y" (keywords.impl[100,1742+14]..[100,1742+15])
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[100,1742+15]..[100,1742+15]) ghost
+              Pexp_hole    ]
+  structure_item (keywords.impl[101,1758+0]..[101,1758+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[101,1758+4]..[101,1758+5])
+          Ppat_var "g" (keywords.impl[101,1758+4]..[101,1758+5])
+        expression (keywords.impl[101,1758+8]..[101,1758+9])
+          Pexp_constant
+          constant (keywords.impl[101,1758+8]..[101,1758+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== keywords.impl, line 104: missing = in type [impl]
+ 104 | type t int
+ 105 | type u = A
+---- 1 error
+File "keywords.impl", line 104, characters 7-10:
+104 | type t int
+             ^^^
+Error: Syntax error: unexpected identifier int, expected '='
+---- as source, with holes as [%hole]
+type t
+type u =
+  | A 
+---- parsetree
+[
+  structure_item (keywords.impl[104,1797+0]..[104,1797+6])
+    Pstr_type Rec
+    [
+      type_declaration "t" (keywords.impl[104,1797+5]..[104,1797+6]) (keywords.impl[104,1797+0]..[104,1797+6])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (keywords.impl[105,1808+0]..[105,1808+10])
+    Pstr_type Rec
+    [
+      type_declaration "u" (keywords.impl[105,1808+5]..[105,1808+6]) (keywords.impl[105,1808+0]..[105,1808+10])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_variant
+            [
+              (keywords.impl[105,1808+9]..[105,1808+10])
+                "A" (keywords.impl[105,1808+9]..[105,1808+10])
+                []
+                None
+            ]
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== keywords.impl, line 108: missing of in a constructor [impl]
+ 108 | type t = A int | B
+ 109 | type u = C
+---- 1 error
+File "keywords.impl", line 108, characters 11-14:
+108 | type t = A int | B
+                 ^^^
+Error: Syntax error: unexpected identifier int, expected a definition
+---- as source, with holes as [%hole]
+type t =
+  | A 
+type u =
+  | C 
+---- parsetree
+[
+  structure_item (keywords.impl[108,1858+0]..[108,1858+10])
+    Pstr_type Rec
+    [
+      type_declaration "t" (keywords.impl[108,1858+5]..[108,1858+6]) (keywords.impl[108,1858+0]..[108,1858+10])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_variant
+            [
+              (keywords.impl[108,1858+9]..[108,1858+10])
+                "A" (keywords.impl[108,1858+9]..[108,1858+10])
+                []
+                None
+            ]
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (keywords.impl[109,1877+0]..[109,1877+10])
+    Pstr_type Rec
+    [
+      type_declaration "u" (keywords.impl[109,1877+5]..[109,1877+6]) (keywords.impl[109,1877+0]..[109,1877+10])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_variant
+            [
+              (keywords.impl[109,1877+9]..[109,1877+10])
+                "C" (keywords.impl[109,1877+9]..[109,1877+10])
+                []
+                None
+            ]
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== keywords.impl, line 112: missing : in a record field declaration [impl]
+ 112 | type t = { a int; b : string }
+ 113 | type u = int
+---- 1 error
+File "keywords.impl", line 112, characters 13-16:
+112 | type t = { a int; b : string }
+                   ^^^
+Error: Syntax error: unexpected identifier int, expected ':'
+---- as source, with holes as [%hole]
+type t = {
+  a: int ;
+  b: string }
+type u = int
+---- parsetree
+[
+  structure_item (keywords.impl[112,1939+0]..[112,1939+30])
+    Pstr_type Rec
+    [
+      type_declaration "t" (keywords.impl[112,1939+5]..[112,1939+6]) (keywords.impl[112,1939+0]..[112,1939+30])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_record
+            [
+              (keywords.impl[112,1939+11]..[112,1939+17])
+                Immutable
+                "a" (keywords.impl[112,1939+11]..[112,1939+12])                core_type (keywords.impl[112,1939+13]..[112,1939+16])
+                  Ptyp_constr "int" (keywords.impl[112,1939+13]..[112,1939+16])
+                  []
+              (keywords.impl[112,1939+18]..[112,1939+28])
+                Immutable
+                "b" (keywords.impl[112,1939+18]..[112,1939+19])                core_type (keywords.impl[112,1939+22]..[112,1939+28])
+                  Ptyp_constr "string" (keywords.impl[112,1939+22]..[112,1939+28])
+                  []
+            ]
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+  structure_item (keywords.impl[113,1970+0]..[113,1970+12])
+    Pstr_type Rec
+    [
+      type_declaration "u" (keywords.impl[113,1970+5]..[113,1970+6]) (keywords.impl[113,1970+0]..[113,1970+12])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (keywords.impl[113,1970+9]..[113,1970+12])
+              Ptyp_constr "int" (keywords.impl[113,1970+9]..[113,1970+12])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== keywords.impl, line 116: missing = in a record expression [impl]
+ 116 | let r = { a 1; b = 2 }
+ 117 | let y = 3
+---- 1 error
+File "keywords.impl", line 116, characters 12-13:
+116 | let r = { a 1; b = 2 }
+                  ^
+Error: Syntax error: unexpected integer 1, expected '=', ';', '}', ':', ':>' or 'with'
+---- as source, with holes as [%hole]
+let r = { a; b = 2 }
+let y = 3
+---- parsetree
+[
+  structure_item (keywords.impl[116,2027+0]..[116,2027+22])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[116,2027+4]..[116,2027+5])
+          Ppat_var "r" (keywords.impl[116,2027+4]..[116,2027+5])
+        expression (keywords.impl[116,2027+8]..[116,2027+22])
+          Pexp_record
+          [
+            "a" (keywords.impl[116,2027+10]..[116,2027+11]) ghost
+              expression (keywords.impl[116,2027+10]..[116,2027+11])
+                Pexp_ident "a" (keywords.impl[116,2027+10]..[116,2027+11])
+            "b" (keywords.impl[116,2027+15]..[116,2027+16])
+              expression (keywords.impl[116,2027+19]..[116,2027+20])
+                Pexp_constant
+                constant (keywords.impl[116,2027+19]..[116,2027+20])
+                  PConst_int (2,None)
+          ]
+          None
+    ]
+  structure_item (keywords.impl[117,2050+0]..[117,2050+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[117,2050+4]..[117,2050+5])
+          Ppat_var "y" (keywords.impl[117,2050+4]..[117,2050+5])
+        expression (keywords.impl[117,2050+8]..[117,2050+9])
+          Pexp_constant
+          constant (keywords.impl[117,2050+8]..[117,2050+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== keywords.impl, line 120: valid: a missing ; between record fields makes an application [impl]
+ 120 | let r = { a = 1 b = 2 }
+ 121 | let y = 3
+---- no errors
+---- as source, with holes as [%hole]
+let r = { a = ((1 b) = 2) }
+let y = 3
+---- parsetree
+[
+  structure_item (keywords.impl[120,2133+0]..[120,2133+23])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[120,2133+4]..[120,2133+5])
+          Ppat_var "r" (keywords.impl[120,2133+4]..[120,2133+5])
+        expression (keywords.impl[120,2133+8]..[120,2133+23])
+          Pexp_record
+          [
+            "a" (keywords.impl[120,2133+10]..[120,2133+11])
+              expression (keywords.impl[120,2133+14]..[120,2133+21])
+                Pexp_apply
+                expression (keywords.impl[120,2133+18]..[120,2133+19])
+                  Pexp_ident "=" (keywords.impl[120,2133+18]..[120,2133+19])
+                [
+                  <arg>
+                  Nolabel
+                    expression (keywords.impl[120,2133+14]..[120,2133+17])
+                      Pexp_apply
+                      expression (keywords.impl[120,2133+14]..[120,2133+15])
+                        Pexp_constant
+                        constant (keywords.impl[120,2133+14]..[120,2133+15])
+                          PConst_int (1,None)
+                      [
+                        <arg>
+                        Nolabel
+                          expression (keywords.impl[120,2133+16]..[120,2133+17])
+                            Pexp_ident "b" (keywords.impl[120,2133+16]..[120,2133+17])
+                      ]
+                  <arg>
+                  Nolabel
+                    expression (keywords.impl[120,2133+20]..[120,2133+21])
+                      Pexp_constant
+                      constant (keywords.impl[120,2133+20]..[120,2133+21])
+                        PConst_int (2,None)
+                ]
+          ]
+          None
+    ]
+  structure_item (keywords.impl[121,2157+0]..[121,2157+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[121,2157+4]..[121,2157+5])
+          Ppat_var "y" (keywords.impl[121,2157+4]..[121,2157+5])
+        expression (keywords.impl[121,2157+8]..[121,2157+9])
+          Pexp_constant
+          constant (keywords.impl[121,2157+8]..[121,2157+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== keywords.impl, line 124: missing struct [impl]
+ 124 | module M =
+ 125 |   let x = 1
+ 126 | end
+ 127 | let y = 2
+---- 2 errors
+File "keywords.impl", line 125, characters 2-5:
+125 |   let x = 1
+        ^^^
+Error: Syntax error: unexpected keyword let, expected a module expression
+File "keywords.impl", line 126, characters 0-3:
+126 | end
+      ^^^
+Error: Syntax error: unexpected keyword end, expected a definition
+---- as source, with holes as [%hole]
+module M = [%hole ]
+let x = 1
+let y = 2
+---- parsetree
+[
+  structure_item (keywords.impl[124,2193+0]..[124,2193+10])
+    Pstr_module
+    "M" (keywords.impl[124,2193+7]..[124,2193+8])
+      module_expr (keywords.impl[124,2193+10]..[124,2193+10]) ghost
+        Pmod_hole
+  structure_item (keywords.impl[125,2204+2]..[125,2204+11])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[125,2204+6]..[125,2204+7])
+          Ppat_var "x" (keywords.impl[125,2204+6]..[125,2204+7])
+        expression (keywords.impl[125,2204+10]..[125,2204+11])
+          Pexp_constant
+          constant (keywords.impl[125,2204+10]..[125,2204+11])
+            PConst_int (1,None)
+    ]
+  structure_item (keywords.impl[127,2220+0]..[127,2220+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[127,2220+4]..[127,2220+5])
+          Ppat_var "y" (keywords.impl[127,2220+4]..[127,2220+5])
+        expression (keywords.impl[127,2220+8]..[127,2220+9])
+          Pexp_constant
+          constant (keywords.impl[127,2220+8]..[127,2220+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== keywords.impl, line 130: missing = in module binding [impl]
+ 130 | module M struct let x = 1 end
+ 131 | let y = 2
+---- 1 error
+File "keywords.impl", line 130, characters 9-15:
+130 | module M struct let x = 1 end
+               ^^^^^^
+Error: Syntax error: unexpected keyword struct, expected '=' or ':'
+---- as source, with holes as [%hole]
+module M = struct let x = 1 end
+let y = 2
+---- parsetree
+[
+  structure_item (keywords.impl[130,2269+0]..[130,2269+29])
+    Pstr_module
+    "M" (keywords.impl[130,2269+7]..[130,2269+8])
+      module_expr (keywords.impl[130,2269+9]..[130,2269+29])
+        Pmod_structure
+        [
+          structure_item (keywords.impl[130,2269+16]..[130,2269+25])
+            Pstr_value Nonrec
+            [
+              <def>
+                pattern (keywords.impl[130,2269+20]..[130,2269+21])
+                  Ppat_var "x" (keywords.impl[130,2269+20]..[130,2269+21])
+                expression (keywords.impl[130,2269+24]..[130,2269+25])
+                  Pexp_constant
+                  constant (keywords.impl[130,2269+24]..[130,2269+25])
+                    PConst_int (1,None)
+            ]
+        ]
+  structure_item (keywords.impl[131,2299+0]..[131,2299+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[131,2299+4]..[131,2299+5])
+          Ppat_var "y" (keywords.impl[131,2299+4]..[131,2299+5])
+        expression (keywords.impl[131,2299+8]..[131,2299+9])
+          Pexp_constant
+          constant (keywords.impl[131,2299+8]..[131,2299+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== keywords.impl, line 134: missing : in val (impl, inside a sig) [impl]
+ 134 | module type S = sig
+ 135 |   val x int
+ 136 |   val y : string
+ 137 | end
+---- 1 error
+File "keywords.impl", line 135, characters 8-11:
+135 |   val x int
+              ^^^
+Error: Syntax error: unexpected identifier int, expected ':'
+---- as source, with holes as [%hole]
+module type S  = sig val x : int val y : string end
+---- parsetree
+[
+  structure_item (keywords.impl[134,2358+0]..[137,2407+3])
+    Pstr_modtype "S" (keywords.impl[134,2358+12]..[134,2358+13])
+      module_type (keywords.impl[134,2358+16]..[137,2407+3])
+        Pmty_signature
+        [
+          signature_item (keywords.impl[135,2378+2]..[135,2378+11])
+            Psig_value
+            value_description "x" (keywords.impl[135,2378+6]..[135,2378+7]) (keywords.impl[135,2378+2]..[135,2378+11])
+              core_type (keywords.impl[135,2378+8]..[135,2378+11])
+                Ptyp_constr "int" (keywords.impl[135,2378+8]..[135,2378+11])
+                []
+              []
+          signature_item (keywords.impl[136,2390+2]..[136,2390+16])
+            Psig_value
+            value_description "y" (keywords.impl[136,2390+6]..[136,2390+7]) (keywords.impl[136,2390+2]..[136,2390+16])
+              core_type (keywords.impl[136,2390+10]..[136,2390+16])
+                Ptyp_constr "string" (keywords.impl[136,2390+10]..[136,2390+16])
+                []
+              []
+        ]
+]
+
+==== keywords.impl, line 140: valid: a missing and after let rec makes an application [impl]
+ 140 | let rec f x = g x
+ 141 |     g x = f x
+ 142 | let h = 1
+---- no errors
+---- as source, with holes as [%hole]
+let rec f x = (g x g x) = (f x)
+let h = 1
+---- parsetree
+[
+  structure_item (keywords.impl[140,2478+0]..[141,2496+13])
+    Pstr_value Rec
+    [
+      <def>
+        pattern (keywords.impl[140,2478+8]..[140,2478+9])
+          Ppat_var "f" (keywords.impl[140,2478+8]..[140,2478+9])
+        expression (keywords.impl[140,2478+10]..[141,2496+13]) ghost
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[140,2478+10]..[140,2478+11])
+              Nolabel
+              None
+              pattern (keywords.impl[140,2478+10]..[140,2478+11])
+                Ppat_var "x" (keywords.impl[140,2478+10]..[140,2478+11])
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[140,2478+14]..[141,2496+13])
+              Pexp_apply
+              expression (keywords.impl[141,2496+8]..[141,2496+9])
+                Pexp_ident "=" (keywords.impl[141,2496+8]..[141,2496+9])
+              [
+                <arg>
+                Nolabel
+                  expression (keywords.impl[140,2478+14]..[141,2496+7])
+                    Pexp_apply
+                    expression (keywords.impl[140,2478+14]..[140,2478+15])
+                      Pexp_ident "g" (keywords.impl[140,2478+14]..[140,2478+15])
+                    [
+                      <arg>
+                      Nolabel
+                        expression (keywords.impl[140,2478+16]..[140,2478+17])
+                          Pexp_ident "x" (keywords.impl[140,2478+16]..[140,2478+17])
+                      <arg>
+                      Nolabel
+                        expression (keywords.impl[141,2496+4]..[141,2496+5])
+                          Pexp_ident "g" (keywords.impl[141,2496+4]..[141,2496+5])
+                      <arg>
+                      Nolabel
+                        expression (keywords.impl[141,2496+6]..[141,2496+7])
+                          Pexp_ident "x" (keywords.impl[141,2496+6]..[141,2496+7])
+                    ]
+                <arg>
+                Nolabel
+                  expression (keywords.impl[141,2496+10]..[141,2496+13])
+                    Pexp_apply
+                    expression (keywords.impl[141,2496+10]..[141,2496+11])
+                      Pexp_ident "f" (keywords.impl[141,2496+10]..[141,2496+11])
+                    [
+                      <arg>
+                      Nolabel
+                        expression (keywords.impl[141,2496+12]..[141,2496+13])
+                          Pexp_ident "x" (keywords.impl[141,2496+12]..[141,2496+13])
+                    ]
+              ]
+    ]
+  structure_item (keywords.impl[142,2510+0]..[142,2510+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[142,2510+4]..[142,2510+5])
+          Ppat_var "h" (keywords.impl[142,2510+4]..[142,2510+5])
+        expression (keywords.impl[142,2510+8]..[142,2510+9])
+          Pexp_constant
+          constant (keywords.impl[142,2510+8]..[142,2510+9])
+            PConst_int (1,None)
+    ]
+]
+
+==== keywords.impl, line 145: missing operand [impl]
+ 145 | let x = 1 +
+ 146 | let y = 2
+---- 1 error
+File "keywords.impl", line 146, characters 0-3:
+146 | let y = 2
+      ^^^
+Error: Syntax error: unexpected keyword let, expected an expression
+---- as source, with holes as [%hole]
+let x = 1 + ([%hole ])
+let y = 2
+---- parsetree
+[
+  structure_item (keywords.impl[145,2547+0]..[145,2547+11])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[145,2547+4]..[145,2547+5])
+          Ppat_var "x" (keywords.impl[145,2547+4]..[145,2547+5])
+        expression (keywords.impl[145,2547+8]..[145,2547+11])
+          Pexp_apply
+          expression (keywords.impl[145,2547+10]..[145,2547+11])
+            Pexp_ident "+" (keywords.impl[145,2547+10]..[145,2547+11])
+          [
+            <arg>
+            Nolabel
+              expression (keywords.impl[145,2547+8]..[145,2547+9])
+                Pexp_constant
+                constant (keywords.impl[145,2547+8]..[145,2547+9])
+                  PConst_int (1,None)
+            <arg>
+            Nolabel
+              expression (keywords.impl[145,2547+11]..[145,2547+11]) ghost
+                Pexp_hole          ]
+    ]
+  structure_item (keywords.impl[146,2559+0]..[146,2559+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[146,2559+4]..[146,2559+5])
+          Ppat_var "y" (keywords.impl[146,2559+4]..[146,2559+5])
+        expression (keywords.impl[146,2559+8]..[146,2559+9])
+          Pexp_constant
+          constant (keywords.impl[146,2559+8]..[146,2559+9])
+            PConst_int (2,None)
+    ]
+]
+---- the strict parser fails differently:
+File "keywords.impl", line 148, characters 0-0:
+Error: Syntax error: unexpected end of input, expected 'in'
+
+==== keywords.impl, line 149: missing operand before in [impl]
+ 149 | let x =
+ 150 |   let y = 1 * in
+ 151 |   y
+ 152 | let z = 2
+---- 1 error
+File "keywords.impl", line 150, characters 14-16:
+150 |   let y = 1 * in
+                    ^^
+Error: Syntax error: unexpected keyword in, expected an expression
+---- as source, with holes as [%hole]
+let x = let y = 1 * ([%hole ]) in y
+let z = 2
+---- parsetree
+[
+  structure_item (keywords.impl[149,2606+0]..[151,2631+3])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[149,2606+4]..[149,2606+5])
+          Ppat_var "x" (keywords.impl[149,2606+4]..[149,2606+5])
+        expression (keywords.impl[150,2614+2]..[151,2631+3])
+          Pexp_let Immutable Nonrec
+          [
+            <def>
+              pattern (keywords.impl[150,2614+6]..[150,2614+7])
+                Ppat_var "y" (keywords.impl[150,2614+6]..[150,2614+7])
+              expression (keywords.impl[150,2614+10]..[150,2614+13])
+                Pexp_apply
+                expression (keywords.impl[150,2614+12]..[150,2614+13])
+                  Pexp_ident "*" (keywords.impl[150,2614+12]..[150,2614+13])
+                [
+                  <arg>
+                  Nolabel
+                    expression (keywords.impl[150,2614+10]..[150,2614+11])
+                      Pexp_constant
+                      constant (keywords.impl[150,2614+10]..[150,2614+11])
+                        PConst_int (1,None)
+                  <arg>
+                  Nolabel
+                    expression (keywords.impl[150,2614+13]..[150,2614+13]) ghost
+                      Pexp_hole                ]
+          ]
+          expression (keywords.impl[151,2631+2]..[151,2631+3])
+            Pexp_ident "y" (keywords.impl[151,2631+2]..[151,2631+3])
+    ]
+  structure_item (keywords.impl[152,2635+0]..[152,2635+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[152,2635+4]..[152,2635+5])
+          Ppat_var "z" (keywords.impl[152,2635+4]..[152,2635+5])
+        expression (keywords.impl[152,2635+8]..[152,2635+9])
+          Pexp_constant
+          constant (keywords.impl[152,2635+8]..[152,2635+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== keywords.impl, line 155: missing expression after ; [impl]
+ 155 | let f () = a; b;
+ 156 | let g = 2
+---- 1 error
+File "keywords.impl", line 156, characters 0-3:
+156 | let g = 2
+      ^^^
+Error: Syntax error: unexpected keyword let
+File "keywords.impl", line 155, characters 15-16:
+155 | let f () = a; b;
+                     ^
+  Hint: This ';' may be superfluous: the 'let' that follows has no matching 'in'.
+---- as source, with holes as [%hole]
+let f () = a; b
+let g = 2
+---- parsetree
+[
+  structure_item (keywords.impl[155,2683+0]..[155,2683+16])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[155,2683+4]..[155,2683+5])
+          Ppat_var "f" (keywords.impl[155,2683+4]..[155,2683+5])
+        expression (keywords.impl[155,2683+6]..[155,2683+16]) ghost
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[155,2683+6]..[155,2683+8])
+              Nolabel
+              None
+              pattern (keywords.impl[155,2683+6]..[155,2683+8])
+                Ppat_construct "()" (keywords.impl[155,2683+6]..[155,2683+8])
+                None
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[155,2683+11]..[155,2683+16])
+              Pexp_sequence
+              expression (keywords.impl[155,2683+11]..[155,2683+12])
+                Pexp_ident "a" (keywords.impl[155,2683+11]..[155,2683+12])
+              expression (keywords.impl[155,2683+14]..[155,2683+15])
+                Pexp_ident "b" (keywords.impl[155,2683+14]..[155,2683+15])
+    ]
+  structure_item (keywords.impl[156,2700+0]..[156,2700+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[156,2700+4]..[156,2700+5])
+          Ppat_var "g" (keywords.impl[156,2700+4]..[156,2700+5])
+        expression (keywords.impl[156,2700+8]..[156,2700+9])
+          Pexp_constant
+          constant (keywords.impl[156,2700+8]..[156,2700+9])
+            PConst_int (2,None)
+    ]
+]
+---- the strict parser fails differently:
+File "keywords.impl", line 158, characters 0-0:
+Error: Syntax error: unexpected end of input, expected 'in'
+
+==== keywords.impl, line 159: missing expression between ;; [impl]
+ 159 | let f () = a; ; b
+ 160 | let g = 2
+---- 1 error
+File "keywords.impl", line 159, characters 14-15:
+159 | let f () = a; ; b
+                    ^
+Error: Syntax error: unexpected ';', expected a definition
+---- as source, with holes as [%hole]
+let f () = a
+let g = 2
+---- parsetree
+[
+  structure_item (keywords.impl[159,2751+0]..[159,2751+13])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[159,2751+4]..[159,2751+5])
+          Ppat_var "f" (keywords.impl[159,2751+4]..[159,2751+5])
+        expression (keywords.impl[159,2751+6]..[159,2751+13]) ghost
+          Pexp_function
+          [
+            Pparam_val (keywords.impl[159,2751+6]..[159,2751+8])
+              Nolabel
+              None
+              pattern (keywords.impl[159,2751+6]..[159,2751+8])
+                Ppat_construct "()" (keywords.impl[159,2751+6]..[159,2751+8])
+                None
+          ]
+          None
+          Pfunction_body
+            expression (keywords.impl[159,2751+11]..[159,2751+12])
+              Pexp_ident "a" (keywords.impl[159,2751+11]..[159,2751+12])
+    ]
+  structure_item (keywords.impl[160,2769+0]..[160,2769+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (keywords.impl[160,2769+4]..[160,2769+5])
+          Ppat_var "g" (keywords.impl[160,2769+4]..[160,2769+5])
+        expression (keywords.impl[160,2769+8]..[160,2769+9])
+          Pexp_constant
+          constant (keywords.impl[160,2769+8]..[160,2769+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== 32 cases, 0 violations

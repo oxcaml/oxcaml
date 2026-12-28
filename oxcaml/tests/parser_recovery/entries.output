@@ -1,0 +1,637 @@
+==== entries.expr, line 6: missing operand [expr]
+   6 | 1 +
+---- 1 error
+File "entries.expr", line 8, characters 0-0:
+Error: Syntax error: unexpected end of input, expected an expression
+---- as source, with holes as [%hole]
+1 + ([%hole ])
+---- parsetree
+expression (entries.expr[6,232+0]..[6,232+3])
+  Pexp_apply
+  expression (entries.expr[6,232+2]..[6,232+3])
+    Pexp_ident "+" (entries.expr[6,232+2]..[6,232+3])
+  [
+    <arg>
+    Nolabel
+      expression (entries.expr[6,232+0]..[6,232+1])
+        Pexp_constant
+        constant (entries.expr[6,232+0]..[6,232+1])
+          PConst_int (1,None)
+    <arg>
+    Nolabel
+      expression (entries.expr[6,232+3]..[6,232+3]) ghost
+        Pexp_hole  ]
+
+==== entries.expr, line 9: trailing garbage after an expression [expr]
+   9 | f x )
+---- 1 error
+File "entries.expr", line 9, characters 4-5:
+9 | f x )
+        ^
+Error: Syntax error: unexpected ')', expected the end of the input
+---- as source, with holes as [%hole]
+f x
+---- parsetree
+expression (entries.expr[9,284+0]..[9,284+3])
+  Pexp_apply
+  expression (entries.expr[9,284+0]..[9,284+1])
+    Pexp_ident "f" (entries.expr[9,284+0]..[9,284+1])
+  [
+    <arg>
+    Nolabel
+      expression (entries.expr[9,284+2]..[9,284+3])
+        Pexp_ident "x" (entries.expr[9,284+2]..[9,284+3])
+  ]
+
+==== entries.expr, line 12: trailing ;; after an expression [expr]
+  12 | f x ;;
+---- 1 error
+File "entries.expr", line 12, characters 4-6:
+12 | f x ;;
+         ^^
+Error: Syntax error: unexpected ';;', expected the end of the input
+---- as source, with holes as [%hole]
+f x
+---- parsetree
+expression (entries.expr[12,333+0]..[12,333+3])
+  Pexp_apply
+  expression (entries.expr[12,333+0]..[12,333+1])
+    Pexp_ident "f" (entries.expr[12,333+0]..[12,333+1])
+  [
+    <arg>
+    Nolabel
+      expression (entries.expr[12,333+2]..[12,333+3])
+        Pexp_ident "x" (entries.expr[12,333+2]..[12,333+3])
+  ]
+
+==== entries.expr, line 15: a definition where an expression is expected [expr]
+  15 | let x = 1
+---- 1 error
+File "entries.expr", line 17, characters 0-0:
+Error: Syntax error: unexpected end of input, expected 'in'
+---- as source, with holes as [%hole]
+let x = 1 in [%hole ]
+---- parsetree
+expression (entries.expr[15,396+0]..[15,396+9])
+  Pexp_let Immutable Nonrec
+  [
+    <def>
+      pattern (entries.expr[15,396+4]..[15,396+5])
+        Ppat_var "x" (entries.expr[15,396+4]..[15,396+5])
+      expression (entries.expr[15,396+8]..[15,396+9])
+        Pexp_constant
+        constant (entries.expr[15,396+8]..[15,396+9])
+          PConst_int (1,None)
+  ]
+  expression (entries.expr[15,396+9]..[15,396+9]) ghost
+    Pexp_hole
+
+==== entries.expr, line 18: an expression with an error in the middle [expr]
+  18 | f (a + ) b
+---- 1 error
+File "entries.expr", line 18, characters 7-8:
+18 | f (a + ) b
+            ^
+Error: Syntax error: unexpected ')', expected an expression
+---- as source, with holes as [%hole]
+f (a + ([%hole ])) b
+---- parsetree
+expression (entries.expr[18,459+0]..[18,459+10])
+  Pexp_apply
+  expression (entries.expr[18,459+0]..[18,459+1])
+    Pexp_ident "f" (entries.expr[18,459+0]..[18,459+1])
+  [
+    <arg>
+    Nolabel
+      expression (entries.expr[18,459+2]..[18,459+8])
+        Pexp_apply
+        expression (entries.expr[18,459+5]..[18,459+6])
+          Pexp_ident "+" (entries.expr[18,459+5]..[18,459+6])
+        [
+          <arg>
+          Nolabel
+            expression (entries.expr[18,459+3]..[18,459+4])
+              Pexp_ident "a" (entries.expr[18,459+3]..[18,459+4])
+          <arg>
+          Nolabel
+            expression (entries.expr[18,459+6]..[18,459+6]) ghost
+              Pexp_hole        ]
+    <arg>
+    Nolabel
+      expression (entries.expr[18,459+9]..[18,459+10])
+        Pexp_ident "b" (entries.expr[18,459+9]..[18,459+10])
+  ]
+
+==== entries.expr, line 21: an empty expression [expr]
+---- 1 error
+File "entries.expr", line 22, characters 0-0:
+Error: Syntax error: unexpected end of input, expected an expression
+---- as source, with holes as [%hole]
+[%hole ]
+---- parsetree
+expression (entries.expr[21,501+0]..[21,501+0]) ghost
+  Pexp_hole
+
+==== entries.expr, line 23: missing ) [pat]
+  23 | (x, y
+---- 1 error
+File "entries.expr", line 25, characters 0-0:
+Error: Syntax error: ) expected
+File "entries.expr", line 23, characters 0-1:
+23 | (x, y
+     ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+(x, y)
+---- parsetree
+pattern (entries.expr[23,527+0]..[23,527+5])
+  Ppat_tuple
+ Closed
+  [
+    None
+    pattern (entries.expr[23,527+1]..[23,527+2])
+      Ppat_var "x" (entries.expr[23,527+1]..[23,527+2])
+    None
+    pattern (entries.expr[23,527+4]..[23,527+5])
+      Ppat_var "y" (entries.expr[23,527+4]..[23,527+5])
+  ]
+
+==== entries.expr, line 26: trailing garbage [pat]
+  26 | Some x -> y
+---- 1 error
+File "entries.expr", line 26, characters 7-9:
+26 | Some x -> y
+            ^^
+Error: Syntax error: unexpected '->', expected the end of the input
+---- as source, with holes as [%hole]
+Some
+x
+---- parsetree
+pattern (entries.expr[26,566+0]..[26,566+6])
+  Ppat_construct "Some" (entries.expr[26,566+0]..[26,566+4])
+  Some
+    []
+    pattern (entries.expr[26,566+5]..[26,566+6])
+      Ppat_var "x" (entries.expr[26,566+5]..[26,566+6])
+
+==== entries.expr, line 29: a pattern with an expression [pat]
+  29 | x + 1
+---- 1 error
+File "entries.expr", line 29, characters 2-3:
+29 | x + 1
+       ^
+Error: Syntax error: unexpected '+', expected the end of the input
+---- as source, with holes as [%hole]
+x
+---- parsetree
+pattern (entries.expr[29,623+0]..[29,623+1])
+  Ppat_var "x" (entries.expr[29,623+0]..[29,623+1])
+
+==== entries.expr, line 32: an or-pattern with a missing alternative [pat]
+  32 | A | | B
+---- 1 error
+File "entries.expr", line 32, characters 4-5:
+32 | A | | B
+         ^
+Error: Syntax error: unexpected '|', expected a pattern
+---- as source, with holes as [%hole]
+A | [%hole ] | B
+---- parsetree
+pattern (entries.expr[32,686+0]..[32,686+7])
+  Ppat_or
+  pattern (entries.expr[32,686+0]..[32,686+3])
+    Ppat_or
+    pattern (entries.expr[32,686+0]..[32,686+1])
+      Ppat_construct "A" (entries.expr[32,686+0]..[32,686+1])
+      None
+    pattern (entries.expr[32,686+3]..[32,686+3]) ghost
+      Ppat_any
+  pattern (entries.expr[32,686+6]..[32,686+7])
+    Ppat_construct "B" (entries.expr[32,686+6]..[32,686+7])
+    None
+
+==== entries.expr, line 35: missing result type [type]
+  35 | int ->
+---- 1 error
+File "entries.expr", line 37, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a type
+---- as source, with holes as [%hole]
+int -> [%hole ]
+---- parsetree
+core_type (entries.expr[35,731+0]..[35,731+6])
+  Ptyp_arrow
+  Nolabel
+  core_type (entries.expr[35,731+0]..[35,731+3])
+    Ptyp_constr "int" (entries.expr[35,731+0]..[35,731+3])
+    []
+  core_type (entries.expr[35,731+6]..[35,731+6]) ghost
+    Ptyp_any
+
+==== entries.expr, line 38: trailing garbage [type]
+  38 | int list )
+---- 1 error
+File "entries.expr", line 38, characters 9-10:
+38 | int list )
+              ^
+Error: Syntax error: unexpected ')', expected the end of the input
+---- as source, with holes as [%hole]
+int list
+---- parsetree
+core_type (entries.expr[38,772+0]..[38,772+8])
+  Ptyp_constr "list" (entries.expr[38,772+4]..[38,772+8])
+  [
+    core_type (entries.expr[38,772+0]..[38,772+3])
+      Ptyp_constr "int" (entries.expr[38,772+0]..[38,772+3])
+      []
+  ]
+
+==== entries.expr, line 41: broken tuple [type]
+  41 | int * * string
+---- 1 error
+File "entries.expr", line 41, characters 6-7:
+41 | int * * string
+           ^
+Error: Syntax error: unexpected '*', expected a type
+---- as source, with holes as [%hole]
+(int * string)
+---- parsetree
+core_type (entries.expr[41,813+0]..[41,813+14])
+  Ptyp_tuple
+  [
+    None
+    core_type (entries.expr[41,813+0]..[41,813+3])
+      Ptyp_constr "int" (entries.expr[41,813+0]..[41,813+3])
+      []
+    None
+    core_type (entries.expr[41,813+8]..[41,813+14])
+      Ptyp_constr "string" (entries.expr[41,813+8]..[41,813+14])
+      []
+  ]
+
+==== entries.expr, line 44: unclosed polymorphic variant [type]
+  44 | [ `A | `B
+---- 1 error
+File "entries.expr", line 46, characters 0-0:
+Error: Syntax error: ] expected
+File "entries.expr", line 44, characters 0-1:
+44 | [ `A | `B
+     ^
+  This [ might be unmatched
+---- as source, with holes as [%hole]
+[ `A  | `B ]
+---- parsetree
+core_type (entries.expr[44,874+0]..[44,874+9])
+  Ptyp_variant closed=Closed
+  [
+    Rtag "A" true
+      []
+    Rtag "B" true
+      []
+  ]
+  None
+
+==== entries.expr, line 47: empty [type]
+---- 1 error
+File "entries.expr", line 48, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a type
+---- as source, with holes as [%hole]
+[%hole ]
+---- parsetree
+core_type (entries.expr[47,907+0]..[47,907+0]) ghost
+  Ptyp_any
+
+==== entries.expr, line 49: missing end [mty]
+  49 | sig val x : int
+---- 1 error
+File "entries.expr", line 51, characters 0-0:
+Error: Syntax error: end expected
+File "entries.expr", line 49, characters 0-3:
+49 | sig val x : int
+     ^^^
+  This sig might be unmatched
+---- as source, with holes as [%hole]
+sig val x : int end
+---- parsetree
+[
+  structure_item (_none_[0,0+-1]..[0,0+-1]) ghost
+    Pstr_modtype "T" (_none_[0,0+-1]..[0,0+-1]) ghost
+      module_type (entries.expr[49,935+0]..[49,935+15])
+        Pmty_signature
+        [
+          signature_item (entries.expr[49,935+4]..[49,935+15])
+            Psig_value
+            value_description "x" (entries.expr[49,935+8]..[49,935+9]) (entries.expr[49,935+4]..[49,935+15])
+              core_type (entries.expr[49,935+12]..[49,935+15])
+                Ptyp_constr "int" (entries.expr[49,935+12]..[49,935+15])
+                []
+              []
+        ]
+]
+
+==== entries.expr, line 52: broken with constraint [mty]
+  52 | S with type t =
+---- 1 error
+File "entries.expr", line 54, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a type
+---- as source, with holes as [%hole]
+S with type  t =  [%hole ]
+---- parsetree
+[
+  structure_item (_none_[0,0+-1]..[0,0+-1]) ghost
+    Pstr_modtype "T" (_none_[0,0+-1]..[0,0+-1]) ghost
+      module_type (entries.expr[52,990+0]..[52,990+15])
+        Pmty_with
+        module_type (entries.expr[52,990+0]..[52,990+1])
+          Pmty_ident "S" (entries.expr[52,990+0]..[52,990+1])
+        [
+          Pwith_type "t" (entries.expr[52,990+12]..[52,990+13])
+            type_declaration "t" (entries.expr[52,990+12]..[52,990+13]) (entries.expr[52,990+7]..[52,990+15])
+              ptype_params =
+                []
+              ptype_cstrs =
+                []
+              ptype_kind =
+                Ptype_abstract
+              ptype_private = Public
+              ptype_manifest =
+                Some
+                  core_type (entries.expr[52,990+15]..[52,990+15]) ghost
+                    Ptyp_any
+              ptype_jkind_annotation =
+                None
+        ]
+]
+
+==== entries.expr, line 55: functor type without a result [mty]
+  55 | functor (X : S) ->
+---- 1 error
+File "entries.expr", line 57, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a module type
+---- as source, with holes as [%hole]
+(X : S) -> [%hole ]
+---- parsetree
+[
+  structure_item (_none_[0,0+-1]..[0,0+-1]) ghost
+    Pstr_modtype "T" (_none_[0,0+-1]..[0,0+-1]) ghost
+      module_type (entries.expr[55,1052+8]..[55,1052+18])
+        Pmty_functor "X" (entries.expr[55,1052+9]..[55,1052+10])
+        module_type (entries.expr[55,1052+13]..[55,1052+14])
+          Pmty_ident "S" (entries.expr[55,1052+13]..[55,1052+14])
+        module_type (entries.expr[55,1052+18]..[55,1052+18]) ghost
+          Pmty_signature
+          []
+]
+
+==== entries.expr, line 58: missing end [mexp]
+  58 | struct let x = 1
+---- 1 error
+File "entries.expr", line 60, characters 0-0:
+Error: Syntax error: end expected
+File "entries.expr", line 58, characters 0-6:
+58 | struct let x = 1
+     ^^^^^^
+  This struct might be unmatched
+---- as source, with holes as [%hole]
+struct let x = 1 end
+---- parsetree
+[
+  structure_item (_none_[0,0+-1]..[0,0+-1]) ghost
+    Pstr_module
+    "M" (_none_[0,0+-1]..[0,0+-1]) ghost
+      module_expr (entries.expr[58,1100+0]..[58,1100+16])
+        Pmod_structure
+        [
+          structure_item (entries.expr[58,1100+7]..[58,1100+16])
+            Pstr_value Nonrec
+            [
+              <def>
+                pattern (entries.expr[58,1100+11]..[58,1100+12])
+                  Ppat_var "x" (entries.expr[58,1100+11]..[58,1100+12])
+                expression (entries.expr[58,1100+15]..[58,1100+16])
+                  Pexp_constant
+                  constant (entries.expr[58,1100+15]..[58,1100+16])
+                    PConst_int (1,None)
+            ]
+        ]
+]
+
+==== entries.expr, line 61: broken functor application [mexp]
+  61 | F (X
+---- 1 error
+File "entries.expr", line 63, characters 0-0:
+Error: Syntax error: ) expected
+File "entries.expr", line 61, characters 2-3:
+61 | F (X
+       ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+(F)(X)
+---- parsetree
+[
+  structure_item (_none_[0,0+-1]..[0,0+-1]) ghost
+    Pstr_module
+    "M" (_none_[0,0+-1]..[0,0+-1]) ghost
+      module_expr (entries.expr[61,1161+0]..[61,1161+4])
+        Pmod_apply
+        module_expr (entries.expr[61,1161+0]..[61,1161+1])
+          Pmod_ident "F" (entries.expr[61,1161+0]..[61,1161+1])
+        module_expr (entries.expr[61,1161+3]..[61,1161+4])
+          Pmod_ident "X" (entries.expr[61,1161+3]..[61,1161+4])
+]
+
+==== entries.expr, line 64: trailing garbage [mexp]
+  64 | M.N )
+---- 1 error
+File "entries.expr", line 64, characters 4-5:
+64 | M.N )
+         ^
+Error: Syntax error: unexpected ')', expected the end of the input
+---- as source, with holes as [%hole]
+M.N
+---- parsetree
+[
+  structure_item (_none_[0,0+-1]..[0,0+-1]) ghost
+    Pstr_module
+    "M" (_none_[0,0+-1]..[0,0+-1]) ghost
+      module_expr (entries.expr[64,1200+0]..[64,1200+3])
+        Pmod_ident "M.N" (entries.expr[64,1200+0]..[64,1200+3])
+]
+
+==== entries.expr, line 67: trailing dot [longident]
+  67 | M.N.
+---- 1 error
+File "entries.expr", line 69, characters 0-0:
+Error: Syntax error: unexpected end of input, expected an identifier
+---- as source, with holes as [%hole]
+M.N._
+---- parsetree
+M.N._
+
+==== entries.expr, line 70: lowercase module [longident]
+  70 | m.x
+---- 1 error
+File "entries.expr", line 70, characters 1-2:
+70 | m.x
+      ^
+Error: Syntax error: unexpected '.', expected '.', '(' or the end of the input
+---- as source, with holes as [%hole]
+m
+---- parsetree
+m
+
+==== entries.expr, line 73: empty [longident]
+---- 1 error
+File "entries.expr", line 74, characters 0-0:
+Error: Syntax error: unexpected end of input, expected an identifier
+---- as source, with holes as [%hole]
+_
+---- parsetree
+_
+
+==== entries.expr, line 75: an operator [val_ident]
+  75 | M.( + )
+---- no errors
+---- as source, with holes as [%hole]
+M.(+)
+---- parsetree
+M.(+)
+
+==== entries.expr, line 78: a constructor [val_ident]
+  78 | M.A
+---- 1 error
+File "entries.expr", line 80, characters 0-0:
+Error: Syntax error: unexpected end of input, expected '.'
+---- as source, with holes as [%hole]
+M.A
+---- parsetree
+M.A
+
+==== entries.expr, line 81: unclosed operator [val_ident]
+  81 | M.( +
+---- 1 error
+File "entries.expr", line 83, characters 0-0:
+Error: Syntax error: ) expected
+File "entries.expr", line 81, characters 2-3:
+81 | M.( +
+       ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+M.(+)
+---- parsetree
+M.(+)
+
+==== entries.expr, line 84: a value [constr_ident]
+  84 | M.x
+---- 1 error
+File "entries.expr", line 84, characters 2-3:
+84 | M.x
+       ^
+Error: Syntax error: unexpected identifier x, expected a constructor
+---- as source, with holes as [%hole]
+M._
+---- parsetree
+M._
+
+==== entries.expr, line 87: trailing garbage [constr_ident]
+  87 | M.A B
+---- 1 error
+File "entries.expr", line 87, characters 4-5:
+87 | M.A B
+         ^
+Error: Syntax error: unexpected identifier B, expected '.' or the end of the input
+---- as source, with holes as [%hole]
+M.A
+---- parsetree
+M.A
+
+==== entries.expr, line 90: unclosed application [extended_module_path]
+  90 | F(X
+---- 1 error
+File "entries.expr", line 92, characters 0-0:
+Error: Syntax error: ) expected
+File "entries.expr", line 90, characters 1-2:
+90 | F(X
+      ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+F(X)
+---- parsetree
+F(X)
+
+==== entries.expr, line 93: lowercase [extended_module_path]
+  93 | F(X).y
+---- 1 error
+File "entries.expr", line 93, characters 5-6:
+93 | F(X).y
+          ^
+Error: Syntax error: unexpected identifier y, expected a module name
+---- as source, with holes as [%hole]
+F(X)
+---- parsetree
+F(X)
+
+==== entries.expr, line 96: an application [simple_module_path]
+  96 | F(X)
+---- 1 error
+File "entries.expr", line 96, characters 1-2:
+96 | F(X)
+      ^
+Error: Syntax error: unexpected '(', expected '.' or the end of the input
+---- as source, with holes as [%hole]
+F
+---- parsetree
+F
+
+==== entries.expr, line 99: trailing dot [type_ident]
+  99 | M.
+---- 1 error
+File "entries.expr", line 101, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a module type name
+---- as source, with holes as [%hole]
+M._
+---- parsetree
+M._
+
+==== entries.expr, line 102: application path [type_ident]
+ 102 | F(X).t
+---- no errors
+---- as source, with holes as [%hole]
+F(X).t
+---- parsetree
+F(X).t
+
+==== entries.expr, line 105: bad instance [unprefixed_compilation_unit]
+ 105 | F[P:
+---- 1 error
+File "entries.expr", line 107, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a module name
+File "entries.expr", line 105, characters 1-2:
+105 | F[P:
+       ^
+  This [ might be unmatched
+---- as source, with holes as [%hole]
+F[P:_]
+---- parsetree
+F[P:_]
+
+==== entries.expr, line 108: dotted [unprefixed_compilation_unit]
+ 108 | Pack.A
+---- 1 error
+File "entries.expr", line 108, characters 4-5:
+108 | Pack.A
+          ^
+Error: Syntax error: unexpected '.', expected '[' or the end of the input
+---- as source, with holes as [%hole]
+Pack
+---- parsetree
+Pack
+
+==== entries.expr, line 111: valid [unprefixed_compilation_unit]
+ 111 | F[P:A][Q:B]
+---- no errors
+---- as source, with holes as [%hole]
+F[P:A][Q:B]
+---- parsetree
+F[P:A][Q:B]
+
+==== 37 cases, 0 violations
