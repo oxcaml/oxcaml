@@ -3353,6 +3353,8 @@ block_access:
       { Pexp_apply($1, [Nolabel,$2]) }
   | op(BANG {"!"}) simple_expr
       { Pexp_apply($1, [Nolabel,$2]) }
+  /* [!^] is a valid prefix op, but it gets lexed as a dedicated token to
+     support dereference patterns */
   | op(BANGCARET {"!^"}) simple_expr
       { Pexp_apply($1, [Nolabel,$2]) }
   | LBRACELESS object_expr_content GREATERRBRACE
@@ -5512,6 +5514,8 @@ operator:
 ;
 %inline infix_operator:
   | op = INFIXOP0 { op }
+  /* [&^] is a valid infix op, but it gets lexed as a dedicated token to
+     support address patterns */
   | AMPERCARET    {"&^"}
   /* Still support the two symbols as infix operators */
   | AT            {"@"}
