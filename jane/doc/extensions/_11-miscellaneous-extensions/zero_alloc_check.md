@@ -275,7 +275,7 @@ end
 
 ### Partial
 
-While OxCaml types represent functions as _curried_ (e.g. `'a -> 'b -> 'c`),
+While OxCaml types represent functions as *curried* (e.g. `'a -> 'b -> 'c`),
 OxCaml values remember how many arguments a function can be passed at once (e.g.
 `fun x y -> ...` is often more efficient than `fun x -> fun y -> ...`). For this
 reason, partial application -- that is, applying a function to fewer arguments
@@ -283,22 +283,18 @@ than the `arity` specified above -- will often have to find a place to store
 these arguments while waiting for the full set of arguments to arrive. By
 default, these arguments are stored on the heap until a function has been fully
 applied, so partial applications of a `zero_alloc` function are not in general
-non-allocating. However, in many cases, we would like to know that partial
-applications will not allocate: for example, if a function
-`f : 'a -> 'b -> 'c -> 'd` is intended for use as a "factory" that takes `'a`s
-and `'b`s and produces reusable `'c -> 'd` closures, then downstream consumers
-of `f` ought to be able to check that `f` will not trigger garbage collection.
+non-allocating.
 
 Annotating a function `[@zero_alloc partial]` enforces that all applications of
-`f` _up to and including_ `arity` will not allocate. The backend can verify that
-_callers_ of `[@zero_alloc partial]` functions will not allocate under the same
-conditions, so this feature is not only helpful for function authors but also
-helpful for removing unnecessary `[@zero_alloc assume]`s in downstream code.
+`f` *up to and including* `arity` will not allocate. The backend can verify that
+callers of `[@zero_alloc partial]` functions will not allocate under the same
+conditions, so this feature is helpful not only for function authors but also
+for removing unnecessary `[@zero_alloc assume]`s in downstream code.
 
 The most common way to satisfy `[@zero_alloc partial]` is to change e.g.
-`'a -> 'b -> 'c` to `'a -> ('b -> 'c) @ local`. However, this does not always do
-the trick on its own, since `@ local` means that values _may_ but not _must_ be
-allocated on the stack. For example, this is correctly rejected:
+`'a -> 'b -> ... -> 'z` to `'a -> ('b -> ... -> 'z) @ local`. However, this does
+not always do the trick on its own, since `@ local` means that values *may* but
+not *must* be allocated on the stack. For example, this is correctly rejected:
 ```ocaml
 module Local_but_allocates_on_heap : sig
   val stack_allowed : int -> (int -> int) @ local [@@zero_alloc partial]
@@ -308,7 +304,7 @@ end = struct
   let heap_required = stack_allowed 42
 end
 ```
-Since each OCaml function corresponds to exactly one compiled function, the one
+Since `stack_allocated` corresponds to a single compiled function, the
 implementation of `stack_allowed` needs to place its result on the *heap* to
 satisfy `heap_required`, whereas on its own it could have used the stack.
 
