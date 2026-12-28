@@ -154,6 +154,31 @@ let compare_input ctx (E e) ~config ~phrases input =
     | Some r when not phrases -> check_recovering ~config e r ctx.subject input
     | Some _ | None -> None
   in
+  (* Accepted differences, reported as information. *)
+  let accepted_info =
+    match f, m.outcome, s.outcome with
+    | Some f, Accept mt, Accept st
+      when phrases
+           && toplevel_lexer_error_pattern (Obj.obj mt.tree) (Obj.obj st.tree)
+      ->
+      Some
+        { f with
+          kind =
+            "the toplevel resumes after a lexer error that follows a syntax \
+             error (accepted: the subject reads ahead after errors)";
+          key = "toplevel resumption"
+        }
+    | Some f, Crash Misc.Fatal_error, Reject (Syntaxerr.Error _) ->
+      Some
+        { f with
+          kind =
+            "menhir crashes with Misc.Fatal_error where the subject reports a \
+             syntax error (accepted)";
+          key = "menhir crashes"
+        }
+    | _ -> None
+  in
+  let f = match accepted_info with Some _ -> None | None -> f in
   let info =
     match dist, m.outcome, s.outcome with
     | Some d, Reject em, Reject es when d <> 0 ->
@@ -171,7 +196,10 @@ let compare_input ctx (E e) ~config ~phrases input =
         }
     | _ -> None
   in
-  m, List.filter_map Fun.id [f; r], Option.to_list info, dist
+  ( m,
+    List.filter_map Fun.id [f; r],
+    List.filter_map Fun.id [info; accepted_info],
+    dist )
 
 let test ctx ~source ?(phrases = false) entry config input =
   let m, failures, infos, dist =
@@ -583,8 +611,8 @@ let print_report ctx =
   if Report.failures ctx.info > 0
   then begin
     Format.printf
-      "@.######## Differences of error positions (information, not failures): \
-       %d in %d clusters@."
+      "@.######## Information, not failures (differences of error positions, \
+       accepted differences): %d in %d clusters@."
       (Report.failures ctx.info)
       (Hashtbl.length ctx.info.clusters);
     Report.print Format.std_formatter ~recheck:(recheck ctx) ~budget:!budget

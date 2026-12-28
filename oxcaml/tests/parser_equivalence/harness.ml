@@ -547,6 +547,33 @@ let run_toplevel ~config (driver : Lexing.lexbuf -> Parsetree.toplevel_phrase)
   drain_lexer ();
   { outcome; consumed = 0; tokens = [] }
 
+(* Whether two toplevel readings differ only as the reading ahead of the
+   hand-written parser after a syntax error allows: Menhir's reading raises a
+   lexer error met while skipping to [;;] after the syntax error, and resumes
+   reading after it, while the subject skips to the [;;]. *)
+let toplevel_lexer_error_pattern (m : step list) (s : step list) =
+  let same x y = try x = y with Invalid_argument _ -> false in
+  let resume = function Phrase (_, p) | Failed (_, p) -> p in
+  let rec align found m s =
+    match m, s with
+    | [], [] -> found
+    | Failed ("Lexer.Error", _) :: _, Failed ("Syntaxerr.Error", p) :: s' -> (
+      let rec drop = function
+        | [] -> None
+        | x :: rest ->
+          let q = resume x in
+          if q = p
+          then Some rest
+          else if q.Lexing.pos_cnum > p.Lexing.pos_cnum
+          then None
+          else drop rest
+      in
+      match drop m with Some m' -> align true m' s' | None -> false)
+    | x :: m', y :: s' when same x y -> align found m' s'
+    | _ -> false
+  in
+  align false m s
+
 (* Describing outcomes and differences. *)
 
 let exn_name exn =
@@ -907,6 +934,30 @@ let lr_context (a : Automaton.t) e (tokens : Tok.located list) i =
   in
   try go (Lr.start a (entry_name e)) 0 terms with _ -> "?"
 
+(* The distance, in tokens, between the errors of two runs that both reject:
+   between the start of the location of each error, or for errors without a
+   location (Menhir's [Parsing.Parse_error]), the last token read. Counting the
+   tokens read instead would penalise a parser that reads ahead after an error
+   to choose its message. *)
+let error_distance ~(menhir : run) ~(subject : run) em es =
+  let tokens =
+    if List.length subject.tokens > List.length menhir.tokens
+    then subject.tokens
+    else menhir.tokens
+  in
+  let index_of_pos (p : Lexing.position) =
+    List.length
+      (List.filter
+         (fun (t : Tok.located) -> t.startp.pos_cnum < p.pos_cnum)
+         tokens)
+  in
+  let index exn (r : run) =
+    match error_location exn with
+    | Some loc -> index_of_pos loc.loc_start
+    | None -> r.consumed - 1
+  in
+  index es subject - index em menhir
+
 (* Compare the run of a subject with the run of Menhir. Returns a failure, and
    for double rejections, the distance between the two errors in tokens. *)
 let compare_runs (a : Automaton.t) ~name e ~(menhir : run) ~(subject : run) =
@@ -946,7 +997,7 @@ let compare_runs (a : Automaton.t) ~name e ~(menhir : run) ~(subject : run) =
            "The strict entry points must raise Syntaxerr.Error; %s raised %s \
             (menhir: %s)"
            name (Printexc.to_string es) (describe_exn em))
-    else None, Some (subject.consumed - menhir.consumed)
+    else None, Some (error_distance ~menhir ~subject em es)
   | Accept _, (Reject _ | Eof) ->
     let i = subject.consumed - 1 in
     mismatch "menhir accepts, subject rejects"
