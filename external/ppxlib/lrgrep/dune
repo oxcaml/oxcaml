@@ -11,13 +11,13 @@
   (copy %{ocaml_where}/compiler-libs/parser.cmly %{target})))
 
 ; In the main context of the OxCaml compiler's own build, the grammar it
-; generates, which is only installed afterwards.
+; generates, which is only installed afterwards (as parser.cmly).
 (rule
  (target parser.cmly)
  (enabled_if
   (= %{context_name} main))
  (action
-  (copy %{workspace_root}/parser.cmly %{target})))
+  (copy %{workspace_root}/menhir_parser.cmly %{target})))
 
 (rule
  (target parse_errors.ml)
@@ -32,6 +32,9 @@
 (library
  (name oxcaml_private_lrgrep)
  (public_name ppxlib.private.lrgrep)
- (libraries compiler-libs.common oxcaml_private_lrgrep_runtime)
+ (libraries
+  compiler-libs.common
+  compiler-libs.menhir-parser
+  oxcaml_private_lrgrep_runtime)
  (flags
   (:standard -open Oxcaml_private_lrgrep_runtime)))

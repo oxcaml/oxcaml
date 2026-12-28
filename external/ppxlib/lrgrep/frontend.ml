@@ -1,5 +1,5 @@
 module Lexer_raw = Lexer
-module Parser_raw = Parser
+module Parser_raw = Menhir_parser
 
 module Syntax_error = struct
   type t =
@@ -78,21 +78,21 @@ let parse
     Error { msg = "Syntax error"; loc = Location.curr lexbuf }
 ;;
 
-let use_file lexbuf = parse lexbuf ~f:Parser.Incremental.use_file
-let toplevel_phrase lexbuf = parse lexbuf ~f:Parser.Incremental.toplevel_phrase
-let parse_val_longident lexbuf = parse lexbuf ~f:Parser.Incremental.parse_val_longident
-let parse_pattern lexbuf = parse lexbuf ~f:Parser.Incremental.parse_pattern
-let parse_mty_longident lexbuf = parse lexbuf ~f:Parser.Incremental.parse_mty_longident
-let parse_module_type lexbuf = parse lexbuf ~f:Parser.Incremental.parse_module_type
-let parse_module_expr lexbuf = parse lexbuf ~f:Parser.Incremental.parse_module_expr
-let parse_mod_longident lexbuf = parse lexbuf ~f:Parser.Incremental.parse_mod_longident
-let parse_mod_ext_longident lexbuf = parse lexbuf ~f:Parser.Incremental.parse_mod_ext_longident
-let parse_expression lexbuf = parse lexbuf ~f:Parser.Incremental.parse_expression
-let parse_core_type lexbuf = parse lexbuf ~f:Parser.Incremental.parse_core_type
-let parse_constr_longident lexbuf = parse lexbuf ~f:Parser.Incremental.parse_constr_longident
-let parse_any_longident lexbuf = parse lexbuf ~f:Parser.Incremental.parse_any_longident
-let interface lexbuf = parse lexbuf ~f:Parser.Incremental.interface
-let implementation lexbuf = parse lexbuf ~f:Parser.Incremental.implementation
+let use_file lexbuf = parse lexbuf ~f:Parser_raw.Incremental.use_file
+let toplevel_phrase lexbuf = parse lexbuf ~f:Parser_raw.Incremental.toplevel_phrase
+let parse_val_longident lexbuf = parse lexbuf ~f:Parser_raw.Incremental.parse_val_longident
+let parse_pattern lexbuf = parse lexbuf ~f:Parser_raw.Incremental.parse_pattern
+let parse_mty_longident lexbuf = parse lexbuf ~f:Parser_raw.Incremental.parse_mty_longident
+let parse_module_type lexbuf = parse lexbuf ~f:Parser_raw.Incremental.parse_module_type
+let parse_module_expr lexbuf = parse lexbuf ~f:Parser_raw.Incremental.parse_module_expr
+let parse_mod_longident lexbuf = parse lexbuf ~f:Parser_raw.Incremental.parse_mod_longident
+let parse_mod_ext_longident lexbuf = parse lexbuf ~f:Parser_raw.Incremental.parse_mod_ext_longident
+let parse_expression lexbuf = parse lexbuf ~f:Parser_raw.Incremental.parse_expression
+let parse_core_type lexbuf = parse lexbuf ~f:Parser_raw.Incremental.parse_core_type
+let parse_constr_longident lexbuf = parse lexbuf ~f:Parser_raw.Incremental.parse_constr_longident
+let parse_any_longident lexbuf = parse lexbuf ~f:Parser_raw.Incremental.parse_any_longident
+let interface lexbuf = parse lexbuf ~f:Parser_raw.Incremental.interface
+let implementation lexbuf = parse lexbuf ~f:Parser_raw.Incremental.implementation
 
 let parse_file ~path lexbuf =
   if Filename.check_suffix path ".ml"
