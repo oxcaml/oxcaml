@@ -128,6 +128,8 @@ module Layout : sig
 
   val is_surely_addressable_flat : Sort.Flat.t t -> bool
 
+  val strip_head_addressable_flat : Sort.Flat.t t -> Sort.Flat.t t
+
   val implied_externality : Sort.t t -> Jkind_axis.Externality.t
 
   module Debug_printers : sig
@@ -368,28 +370,14 @@ module Builtin : sig
   val immediate_or_null :
     why:History.immediate_or_null_creation_reason -> 'd Types.jkind
 
-  (** Build a jkind of unboxed products, from a list of types with their
-      layouts. Errors if zero inputs are given.
-
-      Precondition: both input lists are the same length.
-
-      This returns an [jkind_l] simply as a matter of convenience; it can be
-      generalized if need be.
-
-      The resulting jkind has quality [Best], because all the components of the
-      product are represented in the with-bounds. *)
-  val product :
-    why:History.product_creation_reason ->
-    (Types.type_expr * Mode.Modality.Const.t) list ->
-    Sort.t Layout.t list ->
-    Types.jkind_l
-
-  (** Build a jkind of unboxed products, given only an arity. This jkind will
-      not mode-cross (and has kind [Not_best] accordingly), even though unboxed
-      products generally should. This is useful when creating an initial jkind
-      in Typedecl. *)
+  (** Build a jkind of unboxed products of [any], given only operators applied
+      to each component. This jkind will not mode-cross (and has kind [Not_best]
+      accordingly), even though unboxed products generally should. This is
+      useful when creating an initial jkind in Typedecl. *)
   val product_of_any :
-    why:History.product_creation_reason -> int -> Types.jkind_l
+    why:History.product_creation_reason ->
+    Jkind_types.Kind_operator.t list ->
+    Types.jkind_l
 end
 
 (** Forcibly change the mod- and with-bounds of a [t] based on the mod- and
@@ -501,8 +489,109 @@ val of_type_decl_overapproximate_unknown :
   Parsetree.type_declaration ->
   Types.jkind_l option
 
+module Unboxed_field_transformation : sig
+  (** The kind of an unboxed container is built from the kinds of its unboxed
+      contents (which get stored inline), transformed based on the modalities
+      and [mutable] labels on its fields (to strengthen or weaken mode crossing,
+      respectively), and made addressable where the container does so.
+
+      An [Unboxed_field_transformation.t] represents such a kind transformation
+      as data. *)
+  type t
+
+  (** The identity transformation, for immutable fields without modalities. *)
+  val id : t
+
+  (** Constructs the transformation for a field declared with the given
+      mutability and modality, representing the transformation of [t]'s kind
+      into [r]'s in the following example:
+      {[
+        type r = #{ <<mutability>> x : t @@ <<modality>> }
+      ]}
+      [operator] is the kind operator that [r] implicitly uses to store [t]:
+      [Addressable] unless [x] is marked [inherit]. *)
+  val of_field :
+    mutability:Types.mutability ->
+    modality:Mode.Modality.Const.t ->
+    operator:Jkind_types.Kind_operator.t ->
+    t
+
+  (** The transformation for a component of an unboxed tuple, which is made
+      addressable. *)
+  val of_tuple_component : t
+
+  (** Constructs the transformation for an immutable field declared with the
+      given modality. *)
+  val of_modality : Mode.Modality.Const.t -> t
+
+  (** Constructs the transformation for an field with the given label. *)
+  val of_label : Types.label_declaration -> t
+
+  (** [nest ~outer ~inner] composes transformations, for fields reached through
+      nested unboxed containers. *)
+  val nest : outer:t -> inner:t -> t
+
+  (** Executes [t]'s transformation on the kind of some unboxed contents to turn
+      it into (its contribution to) the kind of its unboxed container. *)
+  val apply_l : t -> (allowed * 'r) Types.jkind -> Types.jkind_l
+
+  (** Given a transformation [t], an outer kind operator [op] and a kind [k],
+      try to produce some [op'] and [k'] such that, for any kind [c], the
+      constraint [op(apply_l t c) < k] can be reduced to [op'(c) < k'] (where
+      the latter implies the former).
+
+      [t]'s kind operator is not undone on [k], because the right adjoint of
+      [addressable] can only be applied incompletely (see [apply_operator_r]).
+
+      Fails if [k] requires more mode crossing than [t]'s mutability allows. *)
+  val apply_r_except_op :
+    t ->
+    outer_operator:Jkind_types.Kind_operator.t ->
+    ('l * allowed) Types.jkind ->
+    (Jkind_types.Kind_operator.t * Types.jkind_r, unit) result
+
+  (** Translates a violation from checking some unboxed contents against
+      [apply_r_except_op t ~outer_operator jk] into a violation of their unboxed
+      container against [jk]. Returns [None] if the violation is not a
+      [Not_a_subjkind]. *)
+  val unapply_violation :
+    context:jkind_context ->
+    Env.t ->
+    t ->
+    history:Types.jkind_history ->
+    ('l * allowed) Types.jkind ->
+    Violation.t ->
+    Violation.t option
+end
+
+(** Build a jkind of unboxed products, from a list of types, their layouts, and
+    how they are transformed when placed in an unboxed container. Errors if zero
+    inputs are given.
+
+    Precondition: both input lists are the same length.
+
+    This returns an [jkind_l] simply as a matter of convenience; it can be
+    generalized if need be.
+
+    The resulting jkind has quality [Best], because all the components of the
+    product are represented in the with-bounds. *)
+val product_of_fields :
+  why:History.product_creation_reason ->
+  (Types.type_expr * Unboxed_field_transformation.t) list ->
+  Sort.t Layout.t list ->
+  Types.jkind_l
+
 (** Choose an appropriate jkind for a boxed record type *)
 val for_boxed_record : Types.label_declaration list -> Types.jkind_l
+
+(** Choose an appropriate jkind for an [@@unboxed] record type. *)
+val for_at_at_unboxed_record :
+  get_ty_base:
+    (Types.type_expr ->
+    Jkind_types.Sort.t Jkind_types.Layout.t Types.jkind_base) ->
+  lbl:Types.label_declaration ->
+  ld_type:Types.type_expr ->
+  Types.jkind_l
 
 (** Choose an appropriate jkind for an unboxed record type. *)
 val for_unboxed_record :
@@ -547,6 +636,27 @@ val for_or_null_variant :
   payload_jkind:Types.jkind_l ->
   (Types.jkind_l, unit) result
 
+(** Choose an appropriate jkind for an unboxed variant type. [decl_params],
+    [type_apply], and [get_free_vars] have the same meaning as in
+    [for_boxed_variant]. [get_ty_base] fetches the base of the jkind for a given
+    type in an environment.
+
+    The [Types.constructor_declaration] is the only constructor of the variant.
+*)
+val for_unboxed_variant :
+  decl_params:Types.type_expr list ->
+  type_apply:
+    (Types.type_expr list ->
+    Types.type_expr ->
+    Types.type_expr list ->
+    Types.type_expr) ->
+  get_free_vars:(Types.type_expr list -> Btype.TypeSet.t) ->
+  get_ty_base:
+    (Types.type_expr ->
+    Jkind_types.Sort.t Jkind_types.Layout.t Types.jkind_base) ->
+  Types.constructor_declaration ->
+  Types.jkind_l
+
 (** Choose an appropriate jkind for a boxed tuple type. *)
 val for_boxed_tuple : (string option * Types.type_expr) list -> Types.jkind_l
 
@@ -562,8 +672,9 @@ val for_object : Types.jkind_l
 (** The jkind for values that are not floats. *)
 val for_non_float : why:History.value_creation_reason -> 'd Types.jkind
 
-(** The jkind for an abbreviation declaration. This implements the design in
-    rule FIND_ABBREV in kind-inference.md, where we consider a definition
+(** The jkind for an abbreviation declaration (including unboxed singletons).
+    This implements the design in rule FIND_ABBREV in kind-inference.md, where
+    we consider a definition
 
     {[
       type ... = rhs
@@ -578,10 +689,13 @@ val for_non_float : why:History.value_creation_reason -> 'd Types.jkind
       end = struct
         type 'a t = 'a
       end
-    ]} *)
+    ]}
+
+    For unboxed singletons, we further transform this kind using the given
+    transformation, as it may have modalities or a [mutable] label. *)
 val for_abbreviation :
   type_jkind_purely:(Types.type_expr -> Types.jkind_l) ->
-  modality:Mode.Modality.Const.t ->
+  Unboxed_field_transformation.t ->
   Types.type_expr ->
   Types.jkind_l
 
@@ -627,7 +741,16 @@ val default_to_scannable : 'd Types.jkind -> unit
     has an effect when called within {!Sort.generalize_with}. *)
 val generalize : current_level:int -> 'd Types.jkind -> unit
 
-val update_level : int -> 'd Types.jkind -> (unit, Sort.level_error) result
+(** Updates the levels of sort variables in the jkind.
+
+    This function only succeeds if the kind can be expanded so that an abstract
+    kind does not escape its scope. If no expansion is needed, [None] is
+    returned, otherwise the expanded kind is returned. *)
+val update_level :
+  Env.t ->
+  int ->
+  'd Types.jkind ->
+  ('d Types.jkind option, Sort.level_error) result
 
 (** Returns the sort corresponding to the jkind. Call only on representable
     jkinds - raises on Any. *)
@@ -693,6 +816,28 @@ val apply_modality_l :
 val apply_modality_r :
   Mode.Modality.Const.t -> ('l * allowed) Types.jkind -> Types.jkind_r
 
+(** Given the kind [k] of a type, the kind of that type made addressable (or
+    left as is, for [Id]). *)
+val apply_operator_l :
+  Jkind_types.Kind_operator.t -> (allowed * 'r) Types.jkind -> Types.jkind_l
+
+(** Try to apply the right adjoint of a kind operator [op]. I.e.:
+
+    Given some kind [k], try to produce some kind [k'] such that constraints
+    like [apply_operator_l op l < k] can be reduced to [l < k'] (where the
+    latter implies the former).
+
+    For [op = Addressable], this is incomplete (see the comment in the
+    implementation). *)
+val apply_operator_r :
+  Env.t ->
+  Jkind_types.Kind_operator.t ->
+  ('l * allowed) Types.jkind ->
+  (Types.jkind_r, unit) result
+
+(** Whether the kind is known to be addressable. *)
+val is_surely_addressable : Env.t -> 'd Types.jkind -> bool
+
 (** Given a kind [k], returns the kind of [(_ : k) or_null]. Fails if [or_null]
     cannot be applied to types of kind [k]. *)
 val apply_or_null_l : Env.t -> Types.jkind_l -> (Types.jkind_l, unit) result
@@ -704,16 +849,24 @@ val apply_or_null_l : Env.t -> Types.jkind_l -> (Types.jkind_l, unit) result
     Fails if no [or_null] type could have kind [k]. *)
 val apply_or_null_r : Env.t -> Types.jkind_r -> (Types.jkind_r, unit) result
 
-(** Given a jkind [k], produce a list of jkinds [ks] such that [k] is equivalent
-    to [Product ks]. In practice, [k] is the kind of, or required kind of, a
-    tuple/record being inspected in [Ctype.constrain_type_jkind].
+(** Given the kind [k1] of a tuple or record and its required kind [k2], try to
+    split both into products of [num_components] components, such that [k1 < k2]
+    can be checked by comparing the components pointwise.
 
-    Because there are no product jkinds, the resulting jkinds are higher in the
-    jkind lattice than they might need to be. (This decomposes the layout but
-    just reuses the non-layout parts of the original jkind.)
+    May fill sort variables. May fail if [k1] is not below [k2] or the kinds
+    can't be split into components.
 
-    Never does any mutation. *)
-val decompose_product : Env.t -> 'd Types.jkind -> 'd Types.jkind list option
+    Because there are no true product jkinds, the resulting jkinds are higher in
+    the jkind lattice than they might need to be. (This decomposes the layout
+    but just reuses the non-layout parts of the original jkind.) *)
+val decompose_products_for_sub :
+  Env.t ->
+  num_components:int ->
+  (allowed * 'r) Types.jkind ->
+  ('l * allowed) Types.jkind ->
+  ( (allowed * 'r) Types.jkind list * ('l * allowed) Types.jkind list,
+    unit )
+  result
 
 (** Get an annotation (that a user might write) for this [t]. *)
 val get_annotation : 'd Types.jkind -> Parsetree.jkind_annotation option
@@ -948,6 +1101,12 @@ val is_obviously_max : ('l * allowed) Types.jkind -> bool
     Is conservative and does not do any expansion. *)
 val mod_bounds_are_obviously_max : 'd Types.jkind -> bool
 
+(** Checks whether [sub] is a subjkind of [super]. Never does any mutation. Is
+    conservative: it does not do any expansion, and only compares constant
+    layouts. *)
+val is_obviously_sub :
+  (allowed * 'r) Types.jkind -> ('l * allowed) Types.jkind -> bool
+
 (** Fully expands the jkind's base - useful to avoid expanding twice for clients
     that both want to inspect the mod bounds and apply other functions to the
     jkind that would expand it. Also lowers the resulting externality bound to
@@ -955,7 +1114,7 @@ val mod_bounds_are_obviously_max : 'd Types.jkind -> bool
 val fully_expand_aliases : Env.t -> 'd Types.jkind -> 'd Types.jkind
 
 (** Checks to see whether a jkind has layout any. Never does any mutation. *)
-val has_layout_any : Env.t -> ('l * allowed) Types.jkind -> bool
+val has_layout_any : Env.t -> 'd Types.jkind -> bool
 
 (** Checks whether a jkind is [value]. This really should require a [jkind_lr],
     but it works on any [jkind], because it's used in printing and is somewhat
@@ -975,8 +1134,8 @@ end
 
 (* For Merlin *)
 
-module Error : sig
-  type t
+type error
 
-  exception User_error of Location.t * t
+module Error : sig
+  type exn += private In_context of Location.t * error
 end

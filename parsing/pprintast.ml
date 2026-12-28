@@ -70,6 +70,7 @@ let view_fixity_of_exp = function
   | _ -> `Normal
 
 let is_infix  = function `Infix _ -> true | _  -> false
+let is_infix_operator s = is_infix (fixity_of_string s)
 let is_mixfix = function `Mixfix _ -> true | _ -> false
 let is_kwdop = function `Letop _ | `Andop _ -> true | _ -> false
 
@@ -398,6 +399,9 @@ let constant f const = constant_desc f const.pconst_desc
 let mutable_flag f = function
   | Immutable -> ()
   | Mutable -> pp f "mutable@;"
+let inherit_flag f = function
+  | Not_inherited -> ()
+  | Inherited -> pp f "inherit@;"
 let virtual_flag f  = function
   | Concrete -> ()
   | Virtual -> pp f "virtual@;"
@@ -559,6 +563,10 @@ and jkind_annotation ?(nested = false) ctxt f k = match k.pjka_desc with
     Misc.pp_parens_if nested (fun f ts ->
       pp f "@[%a@]" (list (jkind_annotation ~nested:true ctxt) ~sep:"@ & ") ts
     ) f ts
+  | Pjk_inherit t ->
+    Misc.pp_parens_if nested (fun f t ->
+      pp f "%a inherit" (jkind_annotation ~nested:true ctxt) t
+    ) f t
 
 and tyvar_jkind tyvar f (str, jkind) =
   match jkind with
@@ -778,6 +786,8 @@ and pattern ctxt f x =
   else match x.ppat_desc with
     | Ppat_alias (p, s) ->
         pp f "@[<2>%a@;as@;%a@]" (pattern ctxt) p ident_of_name s.txt
+    | Ppat_alias_deref (p, s) ->
+        pp f "@[<2>%a@;as deref_@;%a@]" (pattern ctxt) p ident_of_name s.txt
     | _ -> pattern_or ctxt f x
 
 and pattern_or ctxt f x =
@@ -881,6 +891,8 @@ and simple_pattern ctxt (f:Format.formatter) (x:pattern) : unit =
     | Ppat_addr (mut, p) ->
         let kw = match mut with Mutable -> "addr_" | Immutable -> "addr_imm_" in
         pp f "@[<2>(%s@;%a)@]" kw (simple_pattern ctxt) p
+    | Ppat_deref p ->
+        pp f "@[<2>(deref_@;%a)@]" (simple_pattern ctxt) p
     | Ppat_lazy p ->
         pp f "@[<2>(lazy@;%a)@]" (simple_pattern ctxt) p
     | Ppat_exception p ->
@@ -1588,6 +1600,25 @@ and jkind_def ctxt f jd =
     (jkind_declaration ctxt) jd
     (item_attributes ctxt) jd.pjkind_attributes
 
+(* Each clause of a law is parsed as an [expr] (not a [seq_expr]), so
+   sequences and [let]s are parenthesized the same way as under [;]. *)
+and law_clause ctxt f e = expression (under_semi ctxt) f e
+
+and law_def ctxt f ld =
+  let law_param f (name, ty) =
+    match ty with
+    | None -> pp f "@;%a" ident_of_name name.txt
+    | Some ty -> pp f "@;(%a :@ %a)" ident_of_name name.txt (core_type ctxt) ty
+  in
+  let clause = law_clause ctxt in
+  let assumption f e = pp f "%a implies_@ " clause e in
+  pp f "@[<2>law_?@ %a%a :@ %a%a@]%a"
+    ident_of_name ld.plaw_name.txt
+    (list law_param ~sep:"") ld.plaw_params
+    (list assumption ~sep:"") ld.plaw_assumptions
+    clause ld.plaw_conclusion
+    (item_attributes ctxt) ld.plaw_attributes
+
 and module_type_with_optional_modes ctxt f (mty, mm) =
   match mm with
   | [] -> module_type ctxt f mty
@@ -1788,6 +1819,8 @@ and signature_item ctxt f x : unit =
       item_attributes ctxt f a
   | Psig_jkind kd ->
       jkind_def ctxt f kd
+  | Psig_law ld ->
+      law_def ctxt f ld
 
 and module_expr ctxt f x =
   if x.pmod_attributes <> [] then
@@ -2144,6 +2177,8 @@ and structure_item ctxt f x =
       item_attributes ctxt f a
   | Pstr_jkind jd ->
       jkind_def ctxt f jd
+  | Pstr_law ld ->
+      law_def ctxt f ld
 
 (* Don't just use [core_type] because we do not want parens around params
    with jkind annotations *)
@@ -2202,7 +2237,8 @@ and type_def_list ctxt f (rf, exported, l) =
 
 and record_declaration ctxt f ~unboxed lbls =
   let type_record_field f pld =
-    pp f "@[<2>%a%a:@;%a%a@;%a@]"
+    pp f "@[<2>%a%a%a:@;%a%a@;%a@]"
+      inherit_flag pld.pld_inherit
       mutable_flag pld.pld_mutable
       ident_of_name pld.pld_name.txt
       (core_type ctxt) pld.pld_type

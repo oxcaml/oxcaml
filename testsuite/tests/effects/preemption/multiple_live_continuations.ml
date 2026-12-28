@@ -38,9 +38,14 @@ let () =
           effc = fun (type a) (e : a t) ->
             match e with
             | Preemption -> Some (fun (k : (a, _) continuation) ->
-              conts := k :: !conts;
-              done_ := true;
-              collect (remaining - 1))
+              (* The fiber can be preempted before its loop starts, while its
+                 thread-local state is being set up. *)
+              if !v = 0 then continue k ()
+              else begin
+                conts := k :: !conts;
+                done_ := true;
+                collect (remaining - 1)
+              end)
             | _ -> None }
     end
   in

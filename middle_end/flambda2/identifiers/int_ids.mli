@@ -139,6 +139,14 @@ module Variable : sig
   val import : importer -> t -> t
 
   val import_and_rename : importer -> t -> t
+
+  type stamp_state
+
+  val export_stamp_state : unit -> stamp_state
+
+  val restore_stamp_state : stamp_state -> unit
+
+  val merge_stamp_state : stamp_state -> stamp_state -> stamp_state
 end
 
 module Symbol : sig
@@ -170,6 +178,8 @@ module Symbol : sig
   val import : importer -> t -> t
 
   val external_symbols_compilation_unit : unit -> Compilation_unit.t
+
+  val as_compilation_unit_and_name : t -> (Compilation_unit.t * string) option
 end
 
 module Name : sig
@@ -277,6 +287,16 @@ module Code_id : sig
       was given. *)
   val name : t -> string
 
+  (** The mangling path of the function in the structured scheme, without
+      stamps. *)
+  val mangling_path : t -> Compilation_unit.t Structured_mangling.path
+
+  (** The path naming the function as the callee of a partial application: its
+      mangling path, except that the wrapper of a partial application stands for
+      its own callee. *)
+  val partial_application_callee :
+    t -> Compilation_unit.t Structured_mangling.path
+
   (* The [rename] function, in addition to changing the stamp of the code ID,
      changes the compilation unit to the current one. *)
   val rename : t -> t
@@ -286,6 +306,14 @@ module Code_id : sig
   val export : Set.t -> importer
 
   val import : importer -> t -> t
+
+  type stamp_state
+
+  val export_stamp_state : unit -> stamp_state
+
+  val restore_stamp_state : stamp_state -> unit
+
+  val merge_stamp_state : stamp_state -> stamp_state -> stamp_state
 end
 
 module Code_id_or_symbol : sig

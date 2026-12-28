@@ -323,3 +323,11 @@ function caml_get_ext_ptr_bytecode(_idx) {
 function caml_set_ext_ptr_bytecode(_idx, _v) {
   return caml_unimplemented_ext_ptr();
 }
+
+//Provides: caml_set_pinned_ptr_bytecode (mutable, mutable)
+//Requires: caml_failwith
+//Version: >= 5.2
+//If: oxcaml
+function caml_set_pinned_ptr_bytecode(_idx, _v) {
+  caml_failwith("Pinned ptrs are unimplemented on bytecode");
+}

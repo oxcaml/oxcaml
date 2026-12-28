@@ -11,3 +11,8 @@ rejected: _CamlU3FooFu11G2g_funcsub
 rejected: _CamlU3FooFu11G2A_funcsub
 rejected: __camlFoo__bar_0
 rejected: __camlFoo__bar_0
+refused: --c-implementation --stamps
+refused: --c-implementation --specialization-site
+refused: --c-implementation --format structured
+refused: --stamps --c-implementation --format flat1
+accepted: --c-implementation --format auto -> Foo.bar

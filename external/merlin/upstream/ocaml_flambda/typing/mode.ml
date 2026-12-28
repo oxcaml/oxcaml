@@ -50,12 +50,6 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
         callee, Argument_to_parameter (Comonadic, { parameter; argument = pp })
       | Argument_to_parameter (Monadic, { parameter; argument }) ->
         argument, Parameter_to_argument (Monadic, { parameter; callee = pp })
-      | Functor_to_parameter loc ->
-        (loc, Functor), Parameter_to_functor (fst pp)
-      | Parameter_to_functor loc ->
-        (loc, Functor_parameter), Functor_to_parameter (fst pp)
-      | Functor_to_application loc ->
-        (loc, Functor), Application_to_functor (fst pp)
       | Unknown -> (Location.none, Unknown), Unknown
       | Allocation_r loc -> pp, Allocation loc
       | Allocation loc -> pp, Allocation_l loc
@@ -82,12 +76,6 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
         callee, Argument_to_parameter (Monadic, { parameter; argument = pp })
       | Argument_to_parameter (Comonadic, { parameter; argument }) ->
         argument, Parameter_to_argument (Comonadic, { parameter; callee = pp })
-      | Functor_to_parameter loc ->
-        (loc, Functor), Parameter_to_functor (fst pp)
-      | Parameter_to_functor loc ->
-        (loc, Functor_parameter), Functor_to_parameter (fst pp)
-      | Application_to_functor loc ->
-        (loc, Module), Functor_to_application (fst pp)
       | Unknown -> (Location.none, Unknown), Unknown
       | Allocation_l loc -> pp, Allocation loc
       | Allocation loc -> pp, Allocation_r loc
@@ -111,9 +99,6 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
         | Close_over (Monadic, x) -> Close_over (Monadic, x)
         | Close_over (Comonadic, x) -> Close_over (Comonadic, x)
         | Crossing -> Crossing
-        | Functor_to_parameter p -> Functor_to_parameter p
-        | Parameter_to_functor p -> Parameter_to_functor p
-        | Application_to_functor loc -> Application_to_functor loc
         | Parameter_to_argument (Monadic, x) ->
           Parameter_to_argument (Monadic, x)
         | Argument_to_parameter (Comonadic, x) ->
@@ -133,13 +118,10 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
         | Is_closed_by (Monadic, x) -> Is_closed_by (Monadic, x)
         | Is_closed_by (Comonadic, x) -> Is_closed_by (Comonadic, x)
         | Crossing -> Crossing
-        | Functor_to_parameter p -> Functor_to_parameter p
-        | Parameter_to_functor p -> Parameter_to_functor p
         | Parameter_to_argument (Comonadic, x) ->
           Parameter_to_argument (Comonadic, x)
         | Argument_to_parameter (Monadic, x) ->
           Argument_to_parameter (Monadic, x)
-        | Functor_to_application loc -> Functor_to_application loc
         | Allocation_r loc -> Allocation_r loc
         | Allocation loc -> Allocation loc
         | Contains_r (Comonadic, x) -> Contains_r (Comonadic, x)
@@ -157,8 +139,6 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
         | Is_closed_by (Monadic, x) -> Is_closed_by (Monadic, x)
         | Is_closed_by (Comonadic, x) -> Is_closed_by (Comonadic, x)
         | Crossing -> Crossing
-        | Functor_to_parameter p -> Functor_to_parameter p
-        | Parameter_to_functor p -> Parameter_to_functor p
         | Parameter_to_argument (Comonadic, x) ->
           Parameter_to_argument (Comonadic, x)
         | Parameter_to_argument (Monadic, x) ->
@@ -167,8 +147,6 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
           Argument_to_parameter (Comonadic, x)
         | Argument_to_parameter (Monadic, x) ->
           Argument_to_parameter (Monadic, x)
-        | Functor_to_application loc -> Functor_to_application loc
-        | Application_to_functor loc -> Application_to_functor loc
         | Allocation_r loc -> Allocation_r loc
         | Allocation_l loc -> Allocation_l loc
         | Allocation loc -> Allocation loc
@@ -197,10 +175,6 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
           Argument_to_parameter (Comonadic, x)
         | Argument_to_parameter (Monadic, x) ->
           Argument_to_parameter (Monadic, x)
-        | Functor_to_parameter p -> Functor_to_parameter p
-        | Parameter_to_functor p -> Parameter_to_functor p
-        | Functor_to_application loc -> Functor_to_application loc
-        | Application_to_functor loc -> Application_to_functor loc
         | Allocation_l loc -> Allocation_l loc
         | Allocation_r loc -> Allocation_r loc
         | Allocation loc -> Allocation loc
@@ -240,6 +214,7 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
         | Spliced Monadic -> Spliced Monadic
         | Spliced Comonadic -> Spliced Comonadic
         | Lpoly_inst -> Lpoly_inst
+        | Template_inst -> Template_inst
         | Contained_by c -> Contained_by c
         | Annotation annotation -> Annotation annotation
 
@@ -291,6 +266,7 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
         | Escape_region x -> Escape_region x
         | Quoted_computation -> Quoted_computation
         | Lpoly_inst -> Lpoly_inst
+        | Template_inst -> Template_inst
         | Spliced Monadic -> Spliced Monadic
         | Spliced Comonadic -> Spliced Comonadic
         | Contained_by c -> Contained_by c
@@ -320,6 +296,7 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
         | Borrowed (loc, Comonadic) -> Borrowed (loc, Comonadic)
         | Escape_region x -> Escape_region x
         | Lpoly_inst -> Lpoly_inst
+        | Template_inst -> Template_inst
         | Quoted_computation -> Quoted_computation
         | Spliced Monadic -> Spliced Monadic
         | Spliced Comonadic -> Spliced Comonadic
@@ -2011,6 +1988,148 @@ module Lattices_mono = struct
       | Comonadic_with_regionality, Comonadic_with_regionality -> Id
       | Comonadic_with_locality, Comonadic_with_locality -> Id
 
+    (** Pointwise join of two left-allowed morphisms with the same source and
+        target. Locality morphisms have an order, so the join will always be one
+        of them. *)
+    let join_morph : type a b.
+        (a, b, left_only) t -> (a, b, left_only) t -> (a, b, left_only) t =
+     fun m1 m2 ->
+      match m1, m2 with
+      | Local_to_regional, Local_to_regional -> Local_to_regional
+      | Local_to_regional, Locality_as_regionality -> Locality_as_regionality
+      | Locality_as_regionality, Local_to_regional -> Locality_as_regionality
+      | Locality_as_regionality, Locality_as_regionality ->
+        Locality_as_regionality
+      | Regional_to_local, Regional_to_local -> Regional_to_local
+      | Local_to_regional_regionality, Local_to_regional_regionality ->
+        Local_to_regional_regionality
+      | Local_to_regional_regionality, Regional_to_local_regionality ->
+        Regional_to_local_regionality
+      | Regional_to_local_regionality, Local_to_regional_regionality ->
+        Regional_to_local_regionality
+      | Regional_to_local_regionality, Regional_to_local_regionality ->
+        Regional_to_local_regionality
+
+    (** Pointwise meet of two right-allowed morphisms with the same source and
+        target. Locality morphisms have an order, so the meet will always be one
+        of them. *)
+    let meet_morph : type a b.
+        (a, b, right_only) t -> (a, b, right_only) t -> (a, b, right_only) t =
+     fun m1 m2 ->
+      match m1, m2 with
+      | Locality_as_regionality, Locality_as_regionality ->
+        Locality_as_regionality
+      | Regional_to_local, Regional_to_local -> Regional_to_local
+      | Regional_to_local, Regional_to_global -> Regional_to_global
+      | Regional_to_global, Regional_to_local -> Regional_to_global
+      | Regional_to_global, Regional_to_global -> Regional_to_global
+      | Regional_to_local_regionality, Regional_to_local_regionality ->
+        Regional_to_local_regionality
+      | Regional_to_local_regionality, Regional_to_global_regionality ->
+        Regional_to_global_regionality
+      | Regional_to_global_regionality, Regional_to_local_regionality ->
+        Regional_to_global_regionality
+      | Regional_to_global_regionality, Regional_to_global_regionality ->
+        Regional_to_global_regionality
+
+    (** Normal form of [meet c (m x)] on an areality object. *)
+    type ('a, 'b, 'd) meet_const_result =
+      | Meet_const_min : ('a, 'b, 'd) meet_const_result
+      | Meet_const_id : ('a, 'a, 'd) meet_const_result
+      | Meet_const_morph : ('a, 'b, 'd) t -> ('a, 'b, 'd) meet_const_result
+
+    (** Absorbs the constant [c] into [m]: [Global] gives the constant [min],
+        [Local] is neutral and [Regional] is [Local_to_regional_regionality]. *)
+    let meet_const : type a b.
+        b areality ->
+        b ->
+        (a, b, left_only) meet_const_result ->
+        (a, b, left_only) meet_const_result =
+     fun dst c m ->
+      match dst, c, m with
+      | Locality, Locality.Global, _ -> Meet_const_min
+      | Locality, Locality.Local, _ -> m
+      | Regionality, Regionality.Global, _ -> Meet_const_min
+      | Regionality, Regionality.Local, _ -> m
+      | Regionality, Regionality.Regional, Meet_const_min -> Meet_const_min
+      | Regionality, Regionality.Regional, Meet_const_id ->
+        Meet_const_morph Local_to_regional_regionality
+      | Regionality, Regionality.Regional, Meet_const_morph m ->
+        begin match compose Local_to_regional_regionality m with
+        | Id -> Meet_const_id
+        | Morph m -> Meet_const_morph m
+        end
+
+    (** Pointwise join of two normal forms. *)
+    let join_meet_const : type a b.
+        (a, b, left_only) meet_const_result ->
+        (a, b, left_only) meet_const_result ->
+        (a, b, left_only) meet_const_result =
+     fun m1 m2 ->
+      match m1, m2 with
+      | Meet_const_min, m -> m
+      | m, Meet_const_min -> m
+      | Meet_const_id, Meet_const_id -> Meet_const_id
+      | Meet_const_id, Meet_const_morph Local_to_regional_regionality ->
+        Meet_const_id
+      | Meet_const_id, Meet_const_morph Regional_to_local_regionality ->
+        Meet_const_morph Regional_to_local_regionality
+      | Meet_const_morph Local_to_regional_regionality, Meet_const_id ->
+        Meet_const_id
+      | Meet_const_morph Regional_to_local_regionality, Meet_const_id ->
+        Meet_const_morph Regional_to_local_regionality
+      | Meet_const_morph m1, Meet_const_morph m2 ->
+        Meet_const_morph (join_morph m1 m2)
+
+    (** Normal form of [m (imply c x)] on an areality object. *)
+    type ('a, 'b, 'd) imply_const_result =
+      | Imply_const_max : ('a, 'b, 'd) imply_const_result
+      | Imply_const_id : ('a, 'a, 'd) imply_const_result
+      | Imply_const_morph : ('a, 'b, 'd) t -> ('a, 'b, 'd) imply_const_result
+
+    (** Absorbs the constant [c] into [m]: [Global] gives the constant [max],
+        [Local] is neutral and [Regional] is [Regional_to_local_regionality]. *)
+    let imply_const : type a b.
+        a areality ->
+        a ->
+        (a, b, right_only) imply_const_result ->
+        (a, b, right_only) imply_const_result =
+     fun src c m ->
+      match src, c, m with
+      | Locality, Locality.Global, _ -> Imply_const_max
+      | Locality, Locality.Local, _ -> m
+      | Regionality, Regionality.Global, _ -> Imply_const_max
+      | Regionality, Regionality.Local, _ -> m
+      | Regionality, Regionality.Regional, Imply_const_max -> Imply_const_max
+      | Regionality, Regionality.Regional, Imply_const_id ->
+        Imply_const_morph Regional_to_local_regionality
+      | Regionality, Regionality.Regional, Imply_const_morph m ->
+        begin match compose m Regional_to_local_regionality with
+        | Id -> Imply_const_id
+        | Morph m -> Imply_const_morph m
+        end
+
+    (** Pointwise meet of two normal forms. *)
+    let meet_imply_const : type a b.
+        (a, b, right_only) imply_const_result ->
+        (a, b, right_only) imply_const_result ->
+        (a, b, right_only) imply_const_result =
+     fun m1 m2 ->
+      match m1, m2 with
+      | Imply_const_max, m -> m
+      | m, Imply_const_max -> m
+      | Imply_const_id, Imply_const_id -> Imply_const_id
+      | Imply_const_id, Imply_const_morph Regional_to_local_regionality ->
+        Imply_const_id
+      | Imply_const_id, Imply_const_morph Regional_to_global_regionality ->
+        Imply_const_morph Regional_to_global_regionality
+      | Imply_const_morph Regional_to_local_regionality, Imply_const_id ->
+        Imply_const_id
+      | Imply_const_morph Regional_to_global_regionality, Imply_const_id ->
+        Imply_const_morph Regional_to_global_regionality
+      | Imply_const_morph m1, Imply_const_morph m2 ->
+        Imply_const_morph (meet_morph m1 m2)
+
     type ('b, 'd) to_ = To : ('a, 'b, 'd) t -> ('b, 'd) to_ [@@unboxed]
 
     let left_to : type b. b areality -> (b, left_only) to_ list = function
@@ -3487,6 +3606,306 @@ module Lattices_mono = struct
         compose dst (Meet_const c) m
     [@@warning "-4"]
 
+    let meet_const_of : type a b. (a, b, left_only) t -> b option = function
+      | Id -> None
+      | Core _ -> None
+      | Meet_const c -> Some c
+      | Meet_const_core (c, _) -> Some c
+
+    (** [meet c1 (m x)] joined with [meet c2 (m x)] is [meet (join c1 c2) (m x)]
+        by distributivity. *)
+    let join_same_core : type a b.
+        b obj ->
+        (a, b, left_only) Core_morph.t ->
+        (a, b, left_only) t ->
+        (a, b, left_only) t ->
+        (a, b, left_only) t =
+     fun dst m m1 m2 ->
+      match meet_const_of m1, meet_const_of m2 with
+      | None, _ | _, None -> Core m
+      | Some c1, Some c2 -> Meet_const_core (join dst c1 c2, m)
+
+    (** Join of two morphisms between areality objects. The constants are
+        absorbed into [Locality_morph] normal forms, which determine the result.
+    *)
+    let join_areality : type a b.
+        b obj ->
+        (a, b, left_only) Locality_morph.t ->
+        (a, b, left_only) Locality_morph.meet_const_result ->
+        (a, b, left_only) t ->
+        (a, b, left_only) Locality_morph.meet_const_result ->
+        (a, b, left_only) t ->
+        (a, b, left_only) t =
+     fun dst lm r1 m1 r2 m2 ->
+      let areality = to_areality dst in
+      let meet_const r m =
+        match meet_const_of m with
+        | None -> r
+        | Some c -> Locality_morph.meet_const areality c r
+      in
+      match
+        Locality_morph.join_meet_const (meet_const r1 m1) (meet_const r2 m2)
+      with
+      | Meet_const_min -> Meet_const_core (min dst, Locality_restricted lm)
+      | Meet_const_id -> Id
+      | Meet_const_morph lm -> Core (Locality_restricted lm)
+
+    (** Join of two morphisms between comonadic objects with [Locality_full]
+        cores: normal forms on the areality axis, joined constants elsewhere. *)
+    let join_areality_full : type a b.
+        b comonadic_with obj ->
+        (a, b, left_only) Locality_morph.t ->
+        (a, b, left_only) Locality_morph.meet_const_result ->
+        (a comonadic_with, b comonadic_with, left_only) t ->
+        (a, b, left_only) Locality_morph.meet_const_result ->
+        (a comonadic_with, b comonadic_with, left_only) t ->
+        (a comonadic_with, b comonadic_with, left_only) t =
+     fun dst lm r1 m1 r2 m2 ->
+      let areality = comonadic_obj_areality dst in
+      let c1 = meet_const_of m1 in
+      let c2 = meet_const_of m2 in
+      let meet_const r = function
+        | None -> r
+        | Some c -> Locality_morph.meet_const areality (Axis.proj Areality c) r
+      in
+      let c =
+        match c1, c2 with
+        | None, _ | _, None -> None
+        | Some c1, Some c2 -> Some (join dst c1 c2)
+      in
+      let r =
+        Locality_morph.join_meet_const (meet_const r1 c1) (meet_const r2 c2)
+      in
+      match r, c with
+      | Meet_const_min, Some c -> Meet_const_core (c, Locality_full lm)
+      | Meet_const_min, None ->
+        let c = max_with dst Areality (min (proj_obj Areality dst)) in
+        Meet_const_core (c, Locality_full lm)
+      | Meet_const_id, Some c -> Meet_const c
+      | Meet_const_id, None -> Id
+      | Meet_const_morph lm, Some c -> Meet_const_core (c, Locality_full lm)
+      | Meet_const_morph lm, None -> Core (Locality_full lm)
+
+    (** Join of two morphisms with cores [c1] and [c2]. Outside of areality, a
+        left-allowed core is determined by its source and target. *)
+    let join_core : type a b.
+        b obj ->
+        (a, b, left_only) Core_morph.t ->
+        (a, b, left_only) Core_morph.t ->
+        (a, b, left_only) t ->
+        (a, b, left_only) t ->
+        (a, b, left_only) t =
+     fun dst c1 c2 m1 m2 ->
+      match c1, c2 with
+      | Locality_restricted lm1, Locality_restricted lm2 ->
+        join_areality dst lm1 (Meet_const_morph lm1) m1 (Meet_const_morph lm2)
+          m2
+      | Locality_full lm1, Locality_full lm2 ->
+        join_areality_full dst lm1 (Meet_const_morph lm1) m1
+          (Meet_const_morph lm2) m2
+      | Uniqueness_op_to_linearity, Uniqueness_op_to_linearity
+      | Linearity_to_uniqueness_op, Linearity_to_uniqueness_op
+      | Contention_op_to_portability, Contention_op_to_portability
+      | Portability_to_contention_op, Portability_to_contention_op
+      | Visibility_op_to_statefulness, Visibility_op_to_statefulness
+      | Statefulness_to_visibility_op, Statefulness_to_visibility_op
+      | Monadic_op_to_comonadic_min, Monadic_op_to_comonadic_min
+      | Comonadic_to_monadic_op_min _, Comonadic_to_monadic_op_min _ ->
+        join_same_core dst c1 m1 m2
+      | _, _ -> .
+    [@@warning "-4"]
+
+    (** Join of a core-free morphism with one whose core is [c]. Only areality
+        has left-allowed endomorphisms. *)
+    let join_id_core : type a.
+        a obj ->
+        (a, a, left_only) Core_morph.t ->
+        (a, a, left_only) t ->
+        (a, a, left_only) t ->
+        (a, a, left_only) t =
+     fun dst c m_id m_core ->
+      match c with
+      | Locality_restricted lm ->
+        join_areality dst lm Meet_const_id m_id (Meet_const_morph lm) m_core
+      | Locality_full lm ->
+        join_areality_full dst lm Meet_const_id m_id (Meet_const_morph lm)
+          m_core
+
+    (** Pointwise join of two left-only simple morphisms. *)
+    let join_morph : type a b.
+        b obj ->
+        (a, b, left_only) t ->
+        (a, b, left_only) t ->
+        (a, b, left_only) t =
+     fun dst m1 m2 ->
+      match m1, m2 with
+      | Id, Id -> Id
+      | Id, Meet_const _ -> Id
+      | Meet_const _, Id -> Id
+      | Meet_const c1, Meet_const c2 -> Meet_const (join dst c1 c2)
+      | Core c1, Core c2 -> join_core dst c1 c2 m1 m2
+      | Core c1, Meet_const_core (_, c2) -> join_core dst c1 c2 m1 m2
+      | Meet_const_core (_, c1), Core c2 -> join_core dst c1 c2 m1 m2
+      | Meet_const_core (_, c1), Meet_const_core (_, c2) ->
+        join_core dst c1 c2 m1 m2
+      | Id, Core c -> join_id_core dst c m1 m2
+      | Id, Meet_const_core (_, c) -> join_id_core dst c m1 m2
+      | Meet_const _, Core c -> join_id_core dst c m1 m2
+      | Meet_const _, Meet_const_core (_, c) -> join_id_core dst c m1 m2
+      | Core c, Id -> join_id_core dst c m2 m1
+      | Meet_const_core (_, c), Id -> join_id_core dst c m2 m1
+      | Core c, Meet_const _ -> join_id_core dst c m2 m1
+      | Meet_const_core (_, c), Meet_const _ -> join_id_core dst c m2 m1
+
+    let imply_const_of : type a b. (a, b, right_only) t -> a option = function
+      | Id -> None
+      | Core _ -> None
+      | Imply_const c -> Some c
+      | Core_imply_const (_, c) -> Some c
+
+    (** [m (imply c1 x)] met with [m (imply c2 x)] is
+        [m (imply (join c1 c2) x)], since right-allowed cores preserve meets. *)
+    let meet_same_core : type a b.
+        (a, b, right_only) Core_morph.t ->
+        (a, b, right_only) t ->
+        (a, b, right_only) t ->
+        (a, b, right_only) t =
+     fun m m1 m2 ->
+      match imply_const_of m1, imply_const_of m2 with
+      | None, _ | _, None -> Core m
+      | Some c1, Some c2 -> Core_imply_const (m, join (Core_morph.src m) c1 c2)
+
+    (** Meet of two morphisms between areality objects; see [join_areality]. The
+        constants live in the source. *)
+    let meet_areality : type a b.
+        (a, b, right_only) Locality_morph.t ->
+        (a, b, right_only) Locality_morph.imply_const_result ->
+        (a, b, right_only) t ->
+        (a, b, right_only) Locality_morph.imply_const_result ->
+        (a, b, right_only) t ->
+        (a, b, right_only) t =
+     fun lm r1 m1 r2 m2 ->
+      let areality = comonadic_obj_areality (Locality_morph.src_full lm) in
+      let imply_const r m =
+        match imply_const_of m with
+        | None -> r
+        | Some c -> Locality_morph.imply_const areality c r
+      in
+      match
+        Locality_morph.meet_imply_const (imply_const r1 m1) (imply_const r2 m2)
+      with
+      | Imply_const_max ->
+        let src = Locality_morph.src_restricted lm in
+        Core_imply_const (Locality_restricted lm, min src)
+      | Imply_const_id -> Id
+      | Imply_const_morph lm -> Core (Locality_restricted lm)
+
+    (** Meet of two morphisms between comonadic objects with [Locality_full]
+        cores; see [join_areality_full]. *)
+    let meet_areality_full : type a b.
+        b comonadic_with obj ->
+        (a, b, right_only) Locality_morph.t ->
+        (a, b, right_only) Locality_morph.imply_const_result ->
+        (a comonadic_with, b comonadic_with, right_only) t ->
+        (a, b, right_only) Locality_morph.imply_const_result ->
+        (a comonadic_with, b comonadic_with, right_only) t ->
+        (a comonadic_with, b comonadic_with, right_only) t =
+     fun dst lm r1 m1 r2 m2 ->
+      let src = src dst m1 in
+      let areality = comonadic_obj_areality src in
+      let c1 = imply_const_of m1 in
+      let c2 = imply_const_of m2 in
+      let imply_const r = function
+        | None -> r
+        | Some c -> Locality_morph.imply_const areality (Axis.proj Areality c) r
+      in
+      let c =
+        match c1, c2 with
+        | None, _ | _, None -> None
+        | Some c1, Some c2 -> Some (join src c1 c2)
+      in
+      let r =
+        Locality_morph.meet_imply_const (imply_const r1 c1) (imply_const r2 c2)
+      in
+      match r, c with
+      | Imply_const_max, Some c -> Core_imply_const (Locality_full lm, c)
+      | Imply_const_max, None ->
+        let c = max_with src Areality (min (proj_obj Areality src)) in
+        Core_imply_const (Locality_full lm, c)
+      | Imply_const_id, Some c -> Imply_const c
+      | Imply_const_id, None -> Id
+      | Imply_const_morph lm, Some c -> Core_imply_const (Locality_full lm, c)
+      | Imply_const_morph lm, None -> Core (Locality_full lm)
+
+    (** Meet of two morphisms with cores [c1] and [c2]; see [join_core]. *)
+    let meet_core : type a b.
+        b obj ->
+        (a, b, right_only) Core_morph.t ->
+        (a, b, right_only) Core_morph.t ->
+        (a, b, right_only) t ->
+        (a, b, right_only) t ->
+        (a, b, right_only) t =
+     fun dst c1 c2 m1 m2 ->
+      match c1, c2 with
+      | Locality_restricted lm1, Locality_restricted lm2 ->
+        meet_areality lm1 (Imply_const_morph lm1) m1 (Imply_const_morph lm2) m2
+      | Locality_full lm1, Locality_full lm2 ->
+        meet_areality_full dst lm1 (Imply_const_morph lm1) m1
+          (Imply_const_morph lm2) m2
+      | Uniqueness_op_to_linearity, Uniqueness_op_to_linearity
+      | Linearity_to_uniqueness_op, Linearity_to_uniqueness_op
+      | Contention_op_to_portability, Contention_op_to_portability
+      | Portability_to_contention_op, Portability_to_contention_op
+      | Visibility_op_to_statefulness, Visibility_op_to_statefulness
+      | Statefulness_to_visibility_op, Statefulness_to_visibility_op
+      | Monadic_op_to_comonadic_max, Monadic_op_to_comonadic_max
+      | Comonadic_to_monadic_op_max _, Comonadic_to_monadic_op_max _ ->
+        meet_same_core c1 m1 m2
+      | _, _ -> .
+    [@@warning "-4"]
+
+    (** Meet of a core-free morphism with one whose core is [c]; see
+        [join_id_core]. *)
+    let meet_id_core : type a.
+        a obj ->
+        (a, a, right_only) Core_morph.t ->
+        (a, a, right_only) t ->
+        (a, a, right_only) t ->
+        (a, a, right_only) t =
+     fun dst c m_id m_core ->
+      match c with
+      | Locality_restricted lm ->
+        meet_areality lm Imply_const_id m_id (Imply_const_morph lm) m_core
+      | Locality_full lm ->
+        meet_areality_full dst lm Imply_const_id m_id (Imply_const_morph lm)
+          m_core
+
+    (** Pointwise meet of two right-only simple morphisms. *)
+    let meet_morph : type a b.
+        b obj ->
+        (a, b, right_only) t ->
+        (a, b, right_only) t ->
+        (a, b, right_only) t =
+     fun dst m1 m2 ->
+      match m1, m2 with
+      | Id, Id -> Id
+      | Id, Imply_const _ -> Id
+      | Imply_const _, Id -> Id
+      | Imply_const c1, Imply_const c2 -> Imply_const (join dst c1 c2)
+      | Core c1, Core c2 -> meet_core dst c1 c2 m1 m2
+      | Core c1, Core_imply_const (c2, _) -> meet_core dst c1 c2 m1 m2
+      | Core_imply_const (c1, _), Core c2 -> meet_core dst c1 c2 m1 m2
+      | Core_imply_const (c1, _), Core_imply_const (c2, _) ->
+        meet_core dst c1 c2 m1 m2
+      | Id, Core c -> meet_id_core dst c m1 m2
+      | Id, Core_imply_const (c, _) -> meet_id_core dst c m1 m2
+      | Imply_const _, Core c -> meet_id_core dst c m1 m2
+      | Imply_const _, Core_imply_const (c, _) -> meet_id_core dst c m1 m2
+      | Core c, Id -> meet_id_core dst c m2 m1
+      | Core_imply_const (c, _), Id -> meet_id_core dst c m2 m1
+      | Core c, Imply_const _ -> meet_id_core dst c m2 m1
+      | Core_imply_const (c, _), Imply_const _ -> meet_id_core dst c m2 m1
+
     let ( let* ) xs f = List.concat_map f xs
 
     let ( let+ ) xs f = List.map f xs
@@ -4105,63 +4524,116 @@ module Lattices_mono = struct
     | _, _ -> .
   [@@warning "-4"]
 
+  (** Pointwise join of two left-allowed morphisms. Shapes and axes must agree:
+      no two axes of an object share a target, so mixed pairs cannot arise. *)
+  let join_morph : type a b r0 r1.
+      b obj ->
+      (a, b, allowed * r0) morph ->
+      (a, b, allowed * r1) morph ->
+      (a, b, left_only) morph =
+   fun dst m0 m1 ->
+    match disallow_right m0, disallow_right m1 with
+    | Const_min _, m1 -> m1
+    | m0, Const_min _ -> m0
+    | Simple m0, Simple m1 -> Simple (Simple_morph.join_morph dst m0 m1)
+    | Simple_proj (m0, ax0, obj0), Simple_proj (m1, ax1, _) ->
+      begin match Axis.equal ax0 ax1 with
+      | Misc.Is_eq -> Simple_proj (Simple_morph.join_morph dst m0 m1, ax0, obj0)
+      | Misc.Is_not_eq ->
+        Misc.fatal_error "Lattices_mono.join_morph: projections of two axes"
+      end
+    | Min_with_simple (ax0, m0), Min_with_simple (ax1, m1) ->
+      begin match Axis.equal ax0 ax1 with
+      | Misc.Is_eq ->
+        Min_with_simple (ax0, Simple_morph.join_morph (proj_obj ax0 dst) m0 m1)
+      | Misc.Is_not_eq ->
+        Misc.fatal_error "Lattices_mono.join_morph: injections into two axes"
+      end
+    | Simple _, (Simple_proj _ | Min_with_simple _)
+    | Simple_proj _, (Simple _ | Min_with_simple _)
+    | Min_with_simple _, (Simple _ | Simple_proj _) ->
+      Misc.fatal_error "Lattices_mono.join_morph: morphisms of different shapes"
+
+  (** Pointwise meet of two right-allowed morphisms; see [join_morph]. *)
+  let meet_morph : type a b l0 l1.
+      b obj ->
+      (a, b, l0 * allowed) morph ->
+      (a, b, l1 * allowed) morph ->
+      (a, b, right_only) morph =
+   fun dst m0 m1 ->
+    match disallow_left m0, disallow_left m1 with
+    | Const_max _, m1 -> m1
+    | m0, Const_max _ -> m0
+    | Simple m0, Simple m1 -> Simple (Simple_morph.meet_morph dst m0 m1)
+    | Simple_proj (m0, ax0, obj0), Simple_proj (m1, ax1, _) ->
+      begin match Axis.equal ax0 ax1 with
+      | Misc.Is_eq -> Simple_proj (Simple_morph.meet_morph dst m0 m1, ax0, obj0)
+      | Misc.Is_not_eq ->
+        Misc.fatal_error "Lattices_mono.meet_morph: projections of two axes"
+      end
+    | Max_with_simple (ax0, m0), Max_with_simple (ax1, m1) ->
+      begin match Axis.equal ax0 ax1 with
+      | Misc.Is_eq ->
+        Max_with_simple (ax0, Simple_morph.meet_morph (proj_obj ax0 dst) m0 m1)
+      | Misc.Is_not_eq ->
+        Misc.fatal_error "Lattices_mono.meet_morph: injections into two axes"
+      end
+    | Simple _, (Simple_proj _ | Max_with_simple _)
+    | Simple_proj _, (Simple _ | Max_with_simple _)
+    | Max_with_simple _, (Simple _ | Simple_proj _) ->
+      Misc.fatal_error "Lattices_mono.meet_morph: morphisms of different shapes"
+
   let ( let* ) xs f = List.concat_map f xs
 
   let ( let+ ) xs f = List.map f xs
 
-  type 'b to_ = To : ('a, 'b, neither) morph -> 'b to_ [@@unboxed]
+  type ('b, 'd) to_ = To : ('a, 'b, 'd) morph -> ('b, 'd) to_ [@@unboxed]
 
-  let left_to : type b. full:bool -> b obj -> b to_ list =
+  let left_to : type b. full:bool -> b obj -> (b, left_only) to_ list =
    fun ~full dst ->
     let simple_morphs = Simple_morph.left_to ~full dst in
     let simple =
-      List.map
-        (fun (Simple_morph.To m) -> To (disallow_left (Simple m)))
-        simple_morphs
+      List.map (fun (Simple_morph.To m) -> To (Simple m)) simple_morphs
     in
     let projections =
       let* (Simple_morph.To m) = simple_morphs in
       let src = Simple_morph.src dst m in
       let+ (Axis.To (src, ax)) = Axis.to_ src in
-      To (disallow_left (Simple_proj (m, ax, src)))
+      To (Simple_proj (m, ax, src))
     in
     let min_with =
       let* (Axis.From ax) = Axis.from dst in
       let projected = proj_obj ax dst in
       let+ (Simple_morph.To m) = Simple_morph.left_to ~full projected in
-      To (disallow_left (Min_with_simple (ax, m)))
+      To (Min_with_simple (ax, m))
     in
-    let const_min =
-      List.map (fun (Obj src) -> To (disallow_left (Const_min src))) all_objs
-    in
+    let const_min = List.map (fun (Obj src) -> To (Const_min src)) all_objs in
     simple @ projections @ min_with @ const_min
 
-  let right_to : type b. full:bool -> b obj -> b to_ list =
+  let right_to : type b. full:bool -> b obj -> (b, right_only) to_ list =
    fun ~full dst ->
     let simple_morphs = Simple_morph.right_to ~full dst in
     let simple =
-      List.map
-        (fun (Simple_morph.To m) -> To (disallow_right (Simple m)))
-        simple_morphs
+      List.map (fun (Simple_morph.To m) -> To (Simple m)) simple_morphs
     in
     let projections =
       let* (Simple_morph.To m) = simple_morphs in
       let projected = Simple_morph.src dst m in
       let+ (Axis.To (src, ax)) = Axis.to_ projected in
-      To (disallow_right (Simple_proj (m, ax, src)))
+      To (Simple_proj (m, ax, src))
     in
     let max_with =
       let* (Axis.From ax) = Axis.from dst in
       let projected = proj_obj ax dst in
       let+ (Simple_morph.To m) = Simple_morph.right_to ~full projected in
-      To (disallow_right (Max_with_simple (ax, m)))
+      To (Max_with_simple (ax, m))
     in
-    let const_max =
-      List.map (fun (Obj src) -> To (disallow_right (Const_max src))) all_objs
-    in
+    let const_max = List.map (fun (Obj src) -> To (Const_max src)) all_objs in
     simple @ projections @ max_with @ const_max
 
-  let generate_morphs_to ~full dst = left_to ~full dst @ right_to ~full dst
+  let generate_morphs_to ~full dst =
+    List.map (fun (To m) -> To (disallow_left m)) (left_to ~full dst)
+    @ List.map (fun (To m) -> To (disallow_right m)) (right_to ~full dst)
 
   type 'a covered =
     { full_coverage : 'a;
@@ -4205,7 +4677,7 @@ module Lattices_mono = struct
   let morphs_to_comonadic_with_regionality =
     morphs_to_obj Comonadic_with_regionality
 
-  let morphs_to : type b. full:bool -> b obj -> b to_ list =
+  let morphs_to : type b. full:bool -> b obj -> (b, neither) to_ list =
    fun ~full -> function
     | Locality -> force_by_coverage ~full morphs_to_locality
     | Regionality -> force_by_coverage ~full morphs_to_regionality
@@ -4353,6 +4825,17 @@ module For_testing = struct
 
   let ( let+ ) xs f = List.map f xs
 
+  type ('a, 'b, 'd) pointwise_check_failed =
+    { source : 'a obj;
+      target : 'b obj;
+      f : ('a, 'b, 'd) morph;
+      g : ('a, 'b, 'd) morph;
+      result : ('a, 'b, 'd) morph;
+      input : 'a;
+      expected : 'b;
+      actual : 'b
+    }
+
   type error =
     | Composition_check_failed :
         { source : 'a obj;
@@ -4366,14 +4849,14 @@ module For_testing = struct
           actual : 'c
         }
         -> error
+    | Join_check_failed : ('a, 'b, left_only) pointwise_check_failed -> error
+    | Meet_check_failed : ('a, 'b, right_only) pointwise_check_failed -> error
 
-  let print_error ppf
-      (Composition_check_failed
-         { source; middle; target; f; g; result; input; expected; actual }) =
+  let print_pointwise_check_failed ppf name
+      { source; target; f; g; result; input; expected; actual } =
     Fmt.fprintf ppf
-      "@[<v>Lattices_mono compose check failed:@,\
+      "@[<v>Lattices_mono %s check failed:@,\
        source: %a@,\
-       middle: %a@,\
        target: %a@,\
        f: %a@,\
        g: %a@,\
@@ -4381,9 +4864,31 @@ module For_testing = struct
        input: %a@,\
        expected: %a@,\
        actual: %a@]"
-      print_obj source print_obj middle print_obj target (print_morph target) f
-      (print_morph middle) g (print_morph target) result (print source) input
+      name print_obj source print_obj target (print_morph target) f
+      (print_morph target) g (print_morph target) result (print source) input
       (print target) expected (print target) actual
+
+  let print_error ppf = function
+    | Composition_check_failed
+        { source; middle; target; f; g; result; input; expected; actual } ->
+      Fmt.fprintf ppf
+        "@[<v>Lattices_mono compose check failed:@,\
+         source: %a@,\
+         middle: %a@,\
+         target: %a@,\
+         f: %a@,\
+         g: %a@,\
+         result: %a@,\
+         input: %a@,\
+         expected: %a@,\
+         actual: %a@]"
+        print_obj source print_obj middle print_obj target (print_morph target)
+        f (print_morph middle) g (print_morph target) result (print source)
+        input (print target) expected (print target) actual
+    | Join_check_failed failure ->
+      print_pointwise_check_failed ppf "join" failure
+    | Meet_check_failed failure ->
+      print_pointwise_check_failed ppf "meet" failure
 
   let check_compose : type a b c.
       full:bool ->
@@ -4395,9 +4900,7 @@ module For_testing = struct
       (unit, error) result =
    fun ~full src mid dst f g ->
     let result = compose dst f g in
-    let rec check_inputs = function
-      | [] -> Ok ()
-      | input :: inputs ->
+    Misc.Stdlib.List.iter_until_error (get_elements ~full src) ~f:(fun input ->
         let expected = apply dst f (apply mid g input) in
         let actual = apply dst result input in
         if not (equal dst expected actual)
@@ -4414,9 +4917,7 @@ module For_testing = struct
                  expected;
                  actual
                })
-        else check_inputs inputs
-    in
-    check_inputs (get_elements ~full src)
+        else Ok ())
 
   let check_composition_jobs ~full () =
     let* (Obj dst) = all_objs in
@@ -4424,22 +4925,98 @@ module For_testing = struct
     let mid = src dst f in
     let morphs_to_mid = morphs_to ~full mid in
     fun () ->
-      let rec check_morphs = function
-        | [] -> Ok ()
-        | To g :: morphs ->
-          let src = src mid g in
-          begin match check_compose ~full src mid dst f g with
-          | Ok () -> check_morphs morphs
-          | Error _ as error -> error
-          end
-      in
-      check_morphs morphs_to_mid
+      Misc.Stdlib.List.iter_until_error morphs_to_mid ~f:(fun (To g) ->
+          check_compose ~full (src mid g) mid dst f g)
+
+  (** A pointwise operation on morphisms, together with the lattice operation it
+      must agree with and the morphisms it is checked on. *)
+  type ('a, 'b, 'd) binary_morph_op =
+    'b obj -> ('a, 'b, 'd) morph -> ('a, 'b, 'd) morph -> ('a, 'b, 'd) morph
+
+  type 'd pointwise_op =
+    { morphs_to : 'b. full:bool -> 'b obj -> ('b, 'd) to_ list;
+      op : 'b. 'b obj -> 'b -> 'b -> 'b;
+      op_morph : 'a 'b. ('a, 'b, 'd) binary_morph_op;
+      failed : 'a 'b. ('a, 'b, 'd) pointwise_check_failed -> error
+    }
+
+  let join_op =
+    { morphs_to = left_to;
+      op = join;
+      op_morph = join_morph;
+      failed = (fun failure -> Join_check_failed failure)
+    }
+
+  let meet_op =
+    { morphs_to = right_to;
+      op = meet;
+      op_morph = meet_morph;
+      failed = (fun failure -> Meet_check_failed failure)
+    }
+
+  let check_pointwise : type a b d.
+      full:bool ->
+      d pointwise_op ->
+      a obj ->
+      b obj ->
+      (a, b, d) morph ->
+      (a, b, d) morph ->
+      (unit, error) result =
+   fun ~full { op; op_morph; failed; morphs_to = _ } src dst f g ->
+    let result = op_morph dst f g in
+    Misc.Stdlib.List.iter_until_error (get_elements ~full src) ~f:(fun input ->
+        let expected = op dst (apply dst f input) (apply dst g input) in
+        let actual = apply dst result input in
+        if not (equal dst expected actual)
+        then
+          Error
+            (failed
+               { source = src;
+                 target = dst;
+                 f;
+                 g;
+                 result;
+                 input;
+                 expected;
+                 actual
+               })
+        else Ok ())
+
+  let morphs_from_to : type a b d.
+      a obj -> b obj -> (b, d) to_ list -> (a, b, d) morph list =
+   fun src_obj dst morphs ->
+    List.filter_map
+      (fun (To f) : (a, b, d) morph option ->
+        match equal_obj src_obj (src dst f) with
+        | Misc.Is_eq -> Some f
+        | Misc.Is_not_eq -> None)
+      morphs
+
+  (** One job per morphism [f]: checks [op_morph f g] against the pointwise [op]
+      for every [g] with the same source and target. *)
+  let check_pointwise_jobs : type d.
+      full:bool -> d pointwise_op -> (unit -> (unit, error) result) list =
+   fun ~full pointwise_op ->
+    let* (Obj dst) = all_objs in
+    let morphs_to_dst = pointwise_op.morphs_to ~full dst in
+    let* (Obj src) = all_objs in
+    let morphs = morphs_from_to src dst morphs_to_dst in
+    let+ f = morphs in
+    fun () ->
+      Misc.Stdlib.List.iter_until_error morphs ~f:(fun g ->
+          check_pointwise ~full pointwise_op src dst f g)
+
+  let check_join_jobs ~full () = check_pointwise_jobs ~full join_op
+
+  let check_meet_jobs ~full () = check_pointwise_jobs ~full meet_op
 end
 
 module C = Lattices_mono
 module S = Solver_mono (Hint_for_solver) (C)
 
 let erase_hints () = S.erase_hints ()
+
+let forget_vars () = S.forget_vars ()
 
 let reset_persistent_id () = S.reset_persistent_id ()
 
@@ -4733,8 +5310,7 @@ module Report = struct
     | Parameter -> Some (print_article_noun Consonant "parameter")
     | Return -> Some (print_article_noun Consonant "function return")
     | Functor -> Some (print_article_noun Consonant "functor")
-    | Functor_parameter ->
-      Some (print_article_noun Consonant "functor parameter")
+    | Functor_return -> Some (print_article_noun Consonant "functor return")
     | Lazy -> Some (print_article_noun Consonant "lazy expression")
     | Quote -> Some (print_article_noun Consonant "quoted expression")
     | Expression -> Some (print_article_noun Vowel "expression")
@@ -4792,6 +5368,12 @@ module Report = struct
     | Application -> Fmt.dprintf "function applications"
     | Try_with -> Fmt.dprintf "try-with clauses"
     | Generative_functor -> Fmt.dprintf "generative functors"
+    | Generative_functor_application ->
+      Fmt.dprintf "generative functor applications"
+    | Non_template_functor -> Fmt.dprintf "non-template functors"
+    | Non_template_functor_application ->
+      Fmt.dprintf "non-template functor applications"
+    | Recursive_module -> Fmt.dprintf "recursive modules"
 
   let print_legacy = function
     | Toplevel -> print_article_noun Consonant "top-level clause"
@@ -4890,6 +5472,8 @@ module Report = struct
           | Address moda ->
             Fmt.dprintf "is an address that points to%a %t" maybe_modality moda
               print_pp
+          | Derived_address ->
+            Fmt.dprintf "has an address derived from it that is %t" print_pp
           | Constructor (s, moda) ->
             Fmt.dprintf "contains (via constructor %a)%a %t"
               Misc.Style.inline_code s maybe_modality moda print_pp
@@ -4918,6 +5502,10 @@ module Report = struct
         container
     | Address moda ->
       Fmt.dprintf "is the value%a at the address at %a" maybe_modality moda
+        (Location.Doc.loc ~capitalize_first:false)
+        container
+    | Derived_address ->
+      Fmt.dprintf "is an address derived from the value at %a"
         (Location.Doc.loc ~capitalize_first:false)
         container
     | Constructor (s, moda) ->
@@ -4989,7 +5577,7 @@ module Report = struct
     | Module_allocated_on_heap ->
       (match pp_desc with
       | Ident { category = Module; _ }
-      | Functor | Functor_parameter | Module | Structure
+      | Functor | Module | Structure
       | Structure_item (Module, _) ->
         (* if we already said it's a module, we don't need to emphasize it again. *)
         Fmt.pp_print_string ppf "modules always need"
@@ -5019,6 +5607,8 @@ module Report = struct
     | Lpoly_inst ->
       Fmt.pp_print_string ppf
         "it is layout-polymorphic and being instantiated here"
+    | Template_inst ->
+      Fmt.pp_print_string ppf "it is a template functor instantiated here"
     | Spliced _ -> Fmt.fprintf ppf "it is spliced"
     | Contained_by c ->
       let print_mod ppf Modality = Fmt.fprintf ppf " (with some modality)" in
@@ -5069,32 +5659,6 @@ module Report = struct
               (print_pp ~definite:true ~capitalize:false),
             pp ))
     | Crossing -> Some (Fmt.dprintf "crosses with something", pp)
-    | Functor_to_parameter loc ->
-      let funct_pp = loc, Functor in
-      print_pinpoint funct_pp
-      |> Option.map (fun print_pp ->
-          ( Fmt.dprintf "shares the staticity of %t"
-              (print_pp ~definite:true ~capitalize:false),
-            funct_pp ))
-    | Parameter_to_functor loc ->
-      let param_pp = loc, Functor_parameter in
-      print_pinpoint param_pp
-      |> Option.map (fun print_pp ->
-          ( Fmt.dprintf "shares the staticity of %t"
-              (print_pp ~definite:true ~capitalize:false),
-            param_pp ))
-    | Functor_to_application loc ->
-      Some
-        ( Fmt.dprintf "is an application of the functor at %a"
-            (Location.Doc.loc ~capitalize_first:false)
-            loc,
-          (loc, Functor) )
-    | Application_to_functor loc ->
-      Some
-        ( Fmt.dprintf "is applied at %a"
-            (Location.Doc.loc ~capitalize_first:false)
-            loc,
-          (loc, Module) )
     | Allocation_r alloc -> Some (print_allocation_r alloc, pp)
     | Allocation_l alloc -> Some (print_allocation_l alloc, pp)
     | Contains_l (_, contains) -> print_contains ~fixpoint contains
@@ -5223,8 +5787,7 @@ module Report = struct
     let fixpoint = equal_mode src obj a b in
     match hint with
     | Unknown | Close_over _ | Is_closed_by _ | Contains_l _ | Contains_r _
-    | Is_contained_by _ | Functor_to_parameter _ | Parameter_to_functor _
-    | Functor_to_application _ | Application_to_functor _ ->
+    | Is_contained_by _ ->
       (* These morphisms should never be skipped *)
       ~is_skip:false, ~fixpoint
     | Parameter_to_argument _ | Argument_to_parameter _ ->
@@ -5738,29 +6301,25 @@ module Comonadic_gen (Obj : Obj) = struct
 
   let to_of_const_exn m = S.to_of_const_exn obj m
 
-  let unhint = S.Unhint.unhint
+  let apply_hint hint m = S.apply obj ~hint C.id m
 
-  let hint ?hint = S.Unhint.hint obj ?hint
-
-  let wrap ?hint:h f m = m |> unhint |> f |> hint ?hint:h
-
-  let apply_hint hint m = wrap ~hint Fun.id m
-
-  let meet_const_unhint c m =
+  let meet_const_morph c =
     (* [meet_const max] is the identity *)
     if C.le obj (C.max obj) c
-    then m
-    else S.Unhint.apply obj (Simple (Meet_const c)) m
+    then C.id
+    else C.Simple (C.Simple_morph.Meet_const c)
 
-  let meet_const ?hint c m = wrap ?hint (meet_const_unhint c) (disallow_right m)
+  let meet_const ?hint c m =
+    S.apply obj ?hint (meet_const_morph c) (disallow_right m)
 
-  let imply_const_unhint c m =
+  let imply_const_morph c =
     (* [imply_const max] is the identity *)
     if C.le obj (C.max obj) c
-    then m
-    else S.Unhint.apply obj (Simple (Imply_const c)) m
+    then C.id
+    else C.Simple (C.Simple_morph.Imply_const c)
 
-  let imply_const c m = m |> disallow_left |> wrap (imply_const_unhint c)
+  let imply_const ?hint c m =
+    S.apply obj ?hint (imply_const_morph c) (disallow_left m)
 
   let desc a = S.desc obj a
 
@@ -5948,31 +6507,27 @@ module Monadic_gen (Obj : Obj) = struct
 
   let to_of_const_exn m = S.to_of_const_exn obj m
 
-  let unhint = S.Unhint.unhint
+  let apply_hint hint m = S.apply obj ~hint C.id m
 
-  let hint ?hint = S.Unhint.hint obj ?hint
-
-  let wrap ?hint:h f m = m |> unhint |> f |> hint ?hint:h
-
-  let apply_hint hint m = wrap ~hint Fun.id m
-
-  let join_const_unhint c m =
+  let join_const_morph c =
     (* The underlying object is the opposite lattice, so this is a meet, and
        [meet_const max] is the identity *)
     if C.le obj (C.max obj) c
-    then m
-    else S.Unhint.apply Obj.obj (Simple (Meet_const c)) m
+    then C.id
+    else C.Simple (C.Simple_morph.Meet_const c)
 
-  let join_const ?hint c m = wrap ?hint (join_const_unhint c) (disallow_left m)
+  let join_const ?hint c m =
+    S.apply obj ?hint (join_const_morph c) (disallow_left m)
 
-  let subtract_const_unhint c m =
+  let subtract_const_morph c =
     (* The underlying object is the opposite lattice, so this is an imply, and
        [imply_const max] is the identity *)
     if C.le obj (C.max obj) c
-    then m
-    else S.Unhint.apply obj (Simple (Imply_const c)) m
+    then C.id
+    else C.Simple (C.Simple_morph.Imply_const c)
 
-  let subtract_const c m = m |> disallow_right |> wrap (subtract_const_unhint c)
+  let subtract_const ?hint c m =
+    S.apply obj ?hint (subtract_const_morph c) (disallow_right m)
 
   let desc a = S.desc obj a
 
@@ -5980,6 +6535,10 @@ module Monadic_gen (Obj : Obj) = struct
     let get_floor m = S.get_ceil obj m
 
     let get_ceil m = S.get_floor obj m
+
+    let get_loose_floor m = S.get_loose_ceil obj m
+
+    let get_loose_ceil m = S.get_loose_floor obj m
 
     let check_const m =
       let floor = get_floor m in
@@ -6727,16 +7286,6 @@ module Mode_with (Areality : Areality) = struct
     let comonadic = Comonadic.to_of_const_exn comonadic in
     let monadic = Monadic.to_of_const_exn monadic in
     { comonadic; monadic }
-
-  let unhint { monadic; comonadic } =
-    let comonadic = Comonadic.unhint comonadic in
-    let monadic = Monadic.unhint monadic in
-    { monadic; comonadic }
-
-  let hint ?monadic ?comonadic t =
-    let comonadic = Comonadic.hint ?hint:comonadic t.comonadic in
-    let monadic = Monadic.hint ?hint:monadic t.monadic in
-    { monadic; comonadic }
 
   module Const = struct
     (* CR-soon zqian: make a functor [Mode.With_regionality.Const.Make] to generalize over any type
@@ -7706,6 +8255,14 @@ module Mode_with (Areality : Areality) = struct
       let comonadic = Comonadic.Guts.get_ceil comonadic in
       merge { monadic; comonadic }
 
+    let sub_loose m1 m2 =
+      Comonadic.Const.le
+        (Comonadic.Guts.get_loose_ceil m1.comonadic)
+        (Comonadic.Guts.get_loose_floor m2.comonadic)
+      && Monadic.Const.le
+           (Monadic.Guts.get_loose_ceil m1.monadic)
+           (Monadic.Guts.get_loose_floor m2.monadic)
+
     let in_bounds c { monadic; comonadic } =
       let c = split c in
       let monadic = Monadic.Guts.in_bounds c.monadic monadic in
@@ -8631,15 +9188,15 @@ module Crossing = struct
     let modality m (Modality t) = Modality (Modality.Const.concat ~then_:t m)
 
     let apply_left (Modality (Join_const c)) m =
-      Mode.subtract_const_unhint c
-        (Mode.unhint (Mode.join [Mode.of_const c; m]))
+      (* [subtract_const c] is the left adjoint of [join_const c], and
+         [subtract_const c (join_const c m) = subtract_const c m] *)
+      Mode.subtract_const ~hint:Crossing c m
 
-    let apply_right_unhint (Modality (Join_const c)) m =
+    let apply_right (Modality (Join_const c)) m =
       (* On the image of join, identity is its right adjoint *)
-      Mode.join_const_unhint c m
+      Mode.join_const ~hint:Crossing c m
 
-    let apply_right_with_locality t m =
-      Monadic.hint ~hint:Crossing (apply_right_unhint t (S.Unhint.unhint m))
+    let apply_right_with_locality = apply_right
 
     let proj (type a) (ax : a Mode.Axis.t) (Modality (Join_const c)) : a Atom.t
         =
@@ -8668,14 +9225,6 @@ module Crossing = struct
     let print ppf (Modality m) =
       Fmt.fprintf ppf "Modality %a" Modality.Const.print m
   end
-
-  let comonadic_locality_as_regionality comonadic =
-    S.Unhint.apply With_regionality.Comonadic.Obj.obj
-      (Simple (Core (Locality_full Locality_as_regionality))) comonadic
-
-  let comonadic_regional_to_local comonadic =
-    S.Unhint.apply With_locality.Comonadic.Obj.obj
-      (Simple (Core (Locality_full Regional_to_local))) comonadic
 
   module Comonadic = struct
     module Modality = Modality.Comonadic
@@ -8740,17 +9289,48 @@ module Crossing = struct
 
     let modality m (Modality t) = Modality (Modality.Const.concat ~then_:t m)
 
-    let apply_left_unhint (Modality (Meet_const c)) m =
+    let apply_left (Modality (Meet_const c)) m =
       (* On the image of meet, identity is its left adjoint *)
-      Mode.meet_const_unhint c m
-
-    let apply_left_with_locality t m =
-      With_locality.Comonadic.hint ~hint:Crossing
-        (comonadic_locality_as_regionality (S.Unhint.unhint m)
-        |> apply_left_unhint t |> comonadic_regional_to_local)
+      Mode.meet_const ~hint:Crossing c m
 
     let apply_right (Modality (Meet_const c)) m =
-      Mode.imply_const_unhint c (Mode.unhint (Mode.meet [Mode.of_const c; m]))
+      (* [imply_const c] is the right adjoint of [meet_const c], and
+         [imply_const c (meet_const c m) = imply_const c m] *)
+      Mode.imply_const ~hint:Crossing c m
+
+    (* Our mode crossing is for [With_regionality] modes, but can be extended
+       to [With_locality] modes via [locality_as_regionality], defined as
+       follows:
+
+       Given a mode crossing [f] for [With_regionality], and we are to check
+       [With_locality] submoding [m1 <= m2], we will instead check
+       [f (locality_as_regionality m1) <= f (locality_as_regionality m2)].
+
+       By adjunction tricks, this is equivalent to
+       - [ m1 <= regional_to_global ∘ fr ∘ f ∘ locality_as_regionality m2 ]
+       - [ regional_to_local ∘ fl ∘ f ∘ locality_as_regionality m1 <= m2 ]
+       where [regional_to_global] is the right adjoint of
+       [locality_as_regionality], and [regional_to_local] the left adjoint.
+
+       The morphisms are composed before being applied, so that the whole
+       composition is explained by a single [Crossing] hint. *)
+
+    let via_regionality locality_adjoint f m =
+      let obj = With_locality.Comonadic.Obj.obj in
+      let morph =
+        C.compose obj locality_adjoint
+          (C.compose Mode.Obj.obj f
+             (C.Simple (Core (Locality_full Locality_as_regionality))))
+      in
+      S.apply obj ~hint:Crossing morph m
+
+    let apply_left_with_locality (Modality (Meet_const c)) m =
+      via_regionality (C.Simple (Core (Locality_full Regional_to_local)))
+        (Mode.meet_const_morph c) m
+
+    let apply_right_with_locality (Modality (Meet_const c)) m =
+      via_regionality (C.Simple (Core (Locality_full Regional_to_global)))
+        (Mode.imply_const_morph c) m
 
     let le (Modality (Meet_const c1)) (Modality (Meet_const c2)) =
       Mode.Const.le c1 c2
@@ -8865,81 +9445,32 @@ module Crossing = struct
     let comonadic = Comonadic.modality m.comonadic comonadic in
     { monadic; comonadic }
 
-  let apply_left_unhint t { monadic; comonadic } =
-    let monadic = Monadic.apply_left t.monadic monadic in
-    let comonadic =
-      Comonadic.apply_left_unhint t.comonadic (S.Unhint.unhint comonadic)
-    in
-    { monadic; comonadic }
-
   let apply_left t m =
-    With_regionality.hint ~monadic:Crossing ~comonadic:Crossing
-      (apply_left_unhint t (With_regionality.disallow_right m))
-
-  let apply_right_unhint t { monadic; comonadic } =
-    let monadic =
-      Monadic.apply_right_unhint t.monadic (S.Unhint.unhint monadic)
-    in
-    let comonadic = Comonadic.apply_right t.comonadic comonadic in
+    let { monadic; comonadic } = With_regionality.disallow_right m in
+    let monadic = Monadic.apply_left t.monadic monadic in
+    let comonadic = Comonadic.apply_left t.comonadic comonadic in
     { monadic; comonadic }
 
   let apply_right t m =
-    With_regionality.hint ~monadic:Crossing ~comonadic:Crossing
-      (apply_right_unhint t (With_regionality.disallow_left m))
+    let { monadic; comonadic } = With_regionality.disallow_left m in
+    let monadic = Monadic.apply_right t.monadic monadic in
+    let comonadic = Comonadic.apply_right t.comonadic comonadic in
+    { monadic; comonadic }
 
-  (* Our mode crossing is for [With_regionality] modes, but can be extended to
-     [With_locality] modes via [with_locality_as_regionality], defined as
-     follows:
+  let apply_left_with_locality t { monadic; comonadic } =
+    let monadic = Monadic.apply_left t.monadic monadic in
+    let comonadic = Comonadic.apply_left_with_locality t.comonadic comonadic in
+    { monadic; comonadic }
 
-     Given a mode crossing [f] for [With_regionality], and we are to check
-     [With_locality] submoding [m1 <= m2], we will instead check
-     [f (with_locality_as_regionality m1) <=
-      f (with_locality_as_regionality m2)].
+  let apply_right_with_locality t { monadic; comonadic } =
+    let monadic = Monadic.apply_right t.monadic monadic in
+    let comonadic = Comonadic.apply_right_with_locality t.comonadic comonadic in
+    { monadic; comonadic }
 
-     By adjunction tricks, this is equivalent to
-     - [ m1 <= regional_to_global ∘ fr ∘ f ∘ with_locality_as_regionality m2 ]
-     - [ regional_to_local ∘ fl ∘ f ∘ with_locality_as_regionality m1 <= m2 ]
-     where [regional_to_global] is the right adjoint of
-     [with_locality_as_regionality], and [regional_to_local] the left
-     adjoint. *)
-
-  let with_regionality_to_locality_r2l_unhint m =
-    let { comonadic; monadic } = m in
-    let comonadic =
-      S.Unhint.apply With_locality.Comonadic.Obj.obj
-        (Simple (Core (Locality_full Regional_to_local))) comonadic
-    in
-    { comonadic; monadic }
-
-  let with_regionality_to_locality_r2g_unhint m =
-    let { comonadic; monadic } = m in
-    let comonadic =
-      S.Unhint.apply With_locality.Comonadic.Obj.obj
-        (Simple (Core (Locality_full Regional_to_global))) comonadic
-    in
-    { comonadic; monadic }
-
-  let apply_left_with_locality t m =
-    m |> with_locality_as_regionality |> apply_left_unhint t
-    |> with_regionality_to_locality_r2l_unhint
-    |> With_locality.hint ~comonadic:Crossing ~monadic:Crossing
-
-  let apply_right_with_locality t m =
-    m |> with_locality_as_regionality |> apply_right_unhint t
-    |> with_regionality_to_locality_r2g_unhint
-    |> With_locality.hint ~comonadic:Crossing ~monadic:Crossing
-
-  let apply_left_right_with_locality t m =
-    let { monadic; comonadic } = With_locality.unhint m in
-    let monadic = Monadic.apply_right_unhint t.monadic monadic in
-    let comonadic =
-      comonadic |> comonadic_locality_as_regionality
-      |> Comonadic.apply_left_unhint t.comonadic
-      |> comonadic_regional_to_local
-      (* the left adjoint of [locality_as_regionality]*)
-    in
-    With_locality.hint ~monadic:Crossing ~comonadic:Crossing
-      { monadic; comonadic }
+  let apply_left_right_with_locality t { monadic; comonadic } =
+    let monadic = Monadic.apply_right t.monadic monadic in
+    let comonadic = Comonadic.apply_left_with_locality t.comonadic comonadic in
+    { monadic; comonadic }
 
   let le t1 t2 =
     Monadic.le t1.monadic t2.monadic && Comonadic.le t1.comonadic t2.comonadic

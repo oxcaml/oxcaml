@@ -48,6 +48,8 @@ let fdo_annotation { fdo_annotation; _ } = fdo_annotation
 
 let with_fdo_annotation t fdo_annotation = { t with fdo_annotation }
 
+let map_fdo_annotation t ~f = { t with fdo_annotation = f t.fdo_annotation }
+
 let sum_likelihoods annots = Likelihood.sum_list (List.map likelihood annots)
 
 (* The merged branch is taken whenever one of the given branches would be, so
@@ -61,3 +63,13 @@ let join_point annots =
    counters: they are counted on the edges below it, and counting them here too
    would count them twice (see [Fdo_annotation]). *)
 let fork_point annots = from_likelihood (sum_likelihoods annots)
+
+let likelihood_printing_scale annots =
+  Likelihood.printing_scale (List.map likelihood annots)
+
+let print scale ppf { likelihood; fdo_annotation } =
+  if Likelihood.worth_printing scale likelihood
+  then Format.fprintf ppf "@ likelihood(%a)" (Likelihood.print scale) likelihood;
+  if not (Fdo_annotation.is_empty fdo_annotation)
+  then
+    Format.fprintf ppf "@ fdo_annotation%a" Fdo_annotation.print fdo_annotation

@@ -44,6 +44,8 @@ AC_DEFUN([OCAML_CC_VENDOR], [
   AC_REQUIRE([AC_PROG_CC])
   AC_REQUIRE([AC_PROG_CPP])
   AC_MSG_CHECKING([C compiler vendor])
+  dnl The outputs here must be kept in sync with the comment in utils/config.mli
+  dnl for c_compiler_vendor
   AC_PREPROC_IFELSE(
     [AC_LANG_SOURCE([
 #if defined(_MSC_VER)
@@ -261,6 +263,43 @@ camlConftest__entry:
     AC_MSG_RESULT([no])])
 
   OCAML_CC_RESTORE_VARIABLES
+])
+
+dnl OCAML_AS_HAS_ARM64_EXTENSION(EXTENSION, DIRECTIVE, INSTRUCTION,
+dnl   ACTION-IF-SUPPORTED)
+dnl Check that the assembler accepts INSTRUCTION after DIRECTIVE, which is how
+dnl the arm64 backend enables EXTENSION (see Arch.Extension). An unsupported
+dnl extension is skipped with --with-arm64-extensions=native and an error
+dnl otherwise.
+AC_DEFUN([OCAML_AS_HAS_ARM64_EXTENSION], [
+  AC_MSG_CHECKING([whether the assembler supports $1])
+  OCAML_CC_SAVE_VARIABLES
+
+  # Modify C-compiler variables to use the assembler
+  CC="$AS"
+  CFLAGS="-o conftest.$ac_objext"
+  CPPFLAGS=""
+  ac_ext="S"
+  ac_compile='$CC $CFLAGS $CPPFLAGS conftest.$ac_ext >&5'
+
+  AC_COMPILE_IFELSE(
+    [AC_LANG_SOURCE([
+        $2
+        .text
+        $3
+    ])],
+    [as_has_arm64_extension=true],
+    [as_has_arm64_extension=false])
+
+  OCAML_CC_RESTORE_VARIABLES
+
+  AS_IF([$as_has_arm64_extension],
+    [AC_MSG_RESULT([yes])
+    $4],
+    [AC_MSG_RESULT([no])
+    AS_IF([test x"$with_arm64_extensions" = "xnative"],
+      [AC_MSG_WARN([not using $1, which the assembler does not support])],
+      [AC_MSG_ERROR([the assembler does not support $1])])])
 ])
 
 AC_DEFUN([OCAML_MMAP_SUPPORTS_MAP_STACK], [
@@ -751,6 +790,19 @@ int main() { return 0; }
         AC_MSG_RESULT([no])])])
 
   CFLAGS="$saved_CFLAGS"
+])
+
+# GNU ar records the mtime, uid, gid and mode of each member unless it was
+# configured with --enable-deterministic-archives or is given the D modifier.
+AC_DEFUN([OCAML_AR_SUPPORTS_DETERMINISTIC_ARCHIVES], [
+  AC_CACHE_CHECK([whether $AR supports the D modifier],
+    [ocaml_cv_prog_ar_deterministic],
+    [ocaml_cv_prog_ar_deterministic=no
+    AC_COMPILE_IFELSE([AC_LANG_PROGRAM],
+      [rm -f conftest.a
+      AS_IF([$AR rcD conftest.a conftest.$ac_objext >&AS_MESSAGE_LOG_FD 2>&1],
+        [ocaml_cv_prog_ar_deterministic=yes])
+      rm -f conftest.a])])
 ])
 
 AC_DEFUN([OCAML_OBJCOPY_COMPRESSION_SUPPORT], [

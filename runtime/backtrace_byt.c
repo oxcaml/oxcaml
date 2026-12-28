@@ -250,6 +250,7 @@ value caml_remove_debug_info(code_t start)
 int caml_alloc_backtrace_buffer (void)
 {
   CAMLassert(Caml_state->backtrace_pos == 0);
+  CAMLassert(Caml_state->backtrace_buffer == NULL);
   Caml_state->backtrace_buffer =
     caml_stat_alloc_noexc(BACKTRACE_BUFFER_SIZE * sizeof(code_t));
   if (Caml_state->backtrace_buffer == NULL) return -1;
@@ -419,15 +420,16 @@ CAMLprim value caml_get_continuation_callstack (value cont, value max_frames)
   struct stack_info *stack;
   value *sp;
 
-  stack = Ptr_val(caml_continuation_take_noexc(cont));
-  if (stack == NULL) caml_raise_continuation_already_resumed();
+  struct stack_info *last = Ptr_val(caml_continuation_take_noexc(cont));
+  if (last == NULL) caml_raise_continuation_already_resumed();
+  stack = Stack_of_embedded_cont(cont);
   {
     CAMLnoalloc; /* GC must not see the stack outside the cont */
     sp = stack->sp;
     slots = get_callstack(sp, Long_val(sp[0]),
                           stack, Long_val(max_frames),
                           &backtrace, &trace_size);
-    caml_continuation_replace(cont, stack);
+    caml_continuation_replace(cont, last);
   }
 
   return alloc_callstack(backtrace, slots);
@@ -448,12 +450,12 @@ static void read_main_debug_info(struct debug_info *di)
   CAMLassert(di->already_read == 0);
   di->already_read = 1;
 
-  /* At the moment, bytecode programs built with --output-complete-exe
+  /* At the moment, bytecode programs built with -output-complete-exe
      do not contain any debug info.
 
      See  https://github.com/ocaml/ocaml/issues/9344 for details.
   */
-  if (caml_params->cds_file == NULL && caml_byte_program_mode == COMPLETE_EXE)
+  if (caml_params->cds_file == NULL && caml_byte_program_mode == EMBEDDED)
     CAMLreturn0;
 
   if (caml_params->cds_file != NULL) {

@@ -118,7 +118,12 @@ val of_cmm_codegen_option : Cmm.codegen_option list -> codegen_option list
 (* CR-someday xclerc: we should probably make `t` abstract and make each and
    every modifiction through accessors; that would help enforce invariants. *)
 
-(** Control Flow Graph of a function. *)
+(** Control-flow graph of a function.
+
+    Invariant: every block is reachable from [entry_label] through normal or
+    exceptional edges (so there are no dead trap handlers). A pass may assume
+    this on entry and must re-establish it before returning; a pass may violate
+    it temporarily ([Cfg_simplify.run] restores it). *)
 type t =
   { blocks : basic_block Label.Tbl.t;  (** Map from labels to blocks *)
     fun_name : string;  (** Function name, used for printing messages *)
@@ -208,6 +213,10 @@ val get_block : t -> Label.t -> basic_block option
 val get_block_exn : t -> Label.t -> basic_block
 
 val iter_blocks_dfs : t -> f:(Label.t -> basic_block -> unit) -> unit
+
+(** Visits each block reachable from the entry once, in depth-first postorder,
+    following normal and exceptional edges. *)
+val iter_blocks_dfs_postorder : t -> f:(Label.t -> basic_block -> unit) -> unit
 
 val iter_blocks : t -> f:(Label.t -> basic_block -> unit) -> unit
 

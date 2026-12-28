@@ -150,7 +150,10 @@ let prepare_rewrite_context result all_sets_of_closures =
    impossible).
 
    - the usages, if provided, correspond to a **subset** of the possible usages
-   computed by the reaper of any possible source for that value. *)
+   **computed by the reaper** of any possible source for that value. In
+   particular, if a possible source has [any_usage], it can be included, even if
+   it is not among the [sources] computed by the reaper of that usage. This is
+   crucial for correctness of [join_metadata] below. *)
 
 type rewrite_metadata =
   | No_source
@@ -702,12 +705,13 @@ module Rewriter = struct
           Function_slot.print current_function_slot
       | Some (source, _) -> source
     in
-    let[@local] for_known_sources sources =
+    let[@local] for_known_sources ~include_any_usage sources =
       let must_be_erased set_of_closures =
         let candidate_source =
           get_source_of_current_function_slot set_of_closures
         in
         Code_id_or_name.Map.mem candidate_source sources
+        || (include_any_usage && PTA.any_usage context.db candidate_source)
       in
       List.filter must_be_erased candidates, Must_be_local
     in
@@ -764,9 +768,14 @@ module Rewriter = struct
         for_any_source_with_usages (Some (Usages s))
       else
         let possible_sources = inter_many usages_sources in
-        for_known_sources possible_sources
+        (* If a source has [any_usage], it is considered to be compatible with
+           [Many_sources_usages (Usages s)], even if it not a source of some
+           values of [s]. If this happens, we must make sure to include it in
+           the result. *)
+        for_known_sources ~include_any_usage:true possible_sources
     | Single_source source ->
-      for_known_sources (Code_id_or_name.Map.singleton source ())
+      for_known_sources ~include_any_usage:false
+        (Code_id_or_name.Map.singleton source ())
 
   let get_set_of_closures_changed_representation context set_of_closures =
     if
@@ -801,13 +810,13 @@ module Rewriter = struct
       in
       List.iter
         (function
-          | UA.Closure_representation (vs, fs, _) ->
+          | UA.Changed_representation.Closure_representation (vs, fs, _) ->
             if vs != value_slots_reprs || fs != function_slots_reprs
             then
               Misc.fatal_errorf
                 "In set of closures, all closures do not have the same \
                  representation changes."
-          | UA.Block_representation _ ->
+          | UA.Changed_representation.Block_representation _ ->
             Misc.fatal_errorf
               "Changed representation of a closure with [Block_representation]")
         changed_representation;
@@ -857,10 +866,28 @@ module Rewriter = struct
         match
           Flambda2_types.meet_single_closures_entry typing_env flambda_type
         with
-        | Invalid ->
+        | Invalid -> (
           (* Not a closure. For now, we can never change the representation of
-             this, so no rewrite is necessary. *)
-          Rule.identity
+             this. However, if it is a boxed number whose contents is never
+             read, we replace the whole boxed number by poison, so make sure to
+             erase the type here. *)
+          match
+            Flambda2_types.prove_is_a_boxed_or_tagged_number typing_env
+              flambda_type
+          with
+          | Unknown ->
+            (* CR-someday ncourant: like with [meet_single_closure_entry] (see
+               comment below), this relies on the fact that there are no types
+               which are "boxed number or something else". *)
+            Rule.identity
+          | Proved Tagged_immediate -> Rule.identity
+          | Proved (Boxed (_alloc_mode, kind, _type)) -> (
+            let r = follow_field context usages (Field.boxed_number kind) in
+            match r with
+            | At_least_one_source_no_usages -> forget_type ()
+            | No_source | Single_source _ | Many_sources_any_usage
+            | Many_sources_usages _ ->
+              Rule.identity))
         | Need_meet ->
           (* Multiple closures are possible. We are never able to use this
              information currently; convert to Unknown. Note that this case
@@ -869,6 +896,17 @@ module Rewriter = struct
         | Known_result
             (current_function_slot, alloc_mode, closures_entry, _function_type)
           ->
+          (* CR-someday ncourant: this relies on the fact that if a given type
+             is a closure, it can't be something else as well, for instance,
+             we don't have types which say "this is a block or a closure". *)
+          (* If the original type was nullable, preserve it. CR ncourant: if we
+             were [Single_source], maybe we could erase nullability because we
+             knew the result was never null? *)
+          let maybe_null expr =
+            match Flambda2_types.prove_is_null typing_env flambda_type with
+            | Proved false -> expr
+            | Proved true | Unknown -> Expr.nullable expr
+          in
           let value_slot_types =
             Flambda2_types.Closures_entry.value_slot_types closures_entry
           in
@@ -1142,7 +1180,7 @@ module Rewriter = struct
                   ~at_least_these_function_slots ~at_least_these_closure_types
                   ~at_least_these_value_slots alloc_mode
               in
-              Rule.rewrite (Pattern.closure !all_patterns) expr
+              Rule.rewrite (Pattern.closure !all_patterns) (maybe_null expr)
           end
           else if
             List.compare_length_with local_sets_of_closures 1 > 0
@@ -1247,9 +1285,10 @@ module Rewriter = struct
               Function_slot.Map.find current_function_slot function_slots_reprs
             in
             Rule.rewrite pat
-              (Expr.exactly_this_closure new_function_slot
-                 ~all_function_slots_in_set ~all_closure_types_in_set
-                 ~all_value_slots_in_set alloc_mode)))
+              (maybe_null
+                 (Expr.exactly_this_closure new_function_slot
+                    ~all_function_slots_in_set ~all_closure_types_in_set
+                    ~all_value_slots_in_set alloc_mode))))
 
   let block_slot ?tag:_ (context, t) index _typing_env flambda_type =
     let r =
@@ -1257,13 +1296,25 @@ module Rewriter = struct
       let field = Field.block (Target_ocaml_int.to_int index) field_kind in
       follow_field context t field
     in
-    context, r
+    match r with
+    | At_least_one_source_no_usages -> Or_unknown.Unknown
+    | No_source | Single_source _ | Many_sources_any_usage
+    | Many_sources_usages _ ->
+      Or_unknown.Known (context, r)
 
   let array_slot (context, _t) _index _typing_env _flambda_type =
     (* Array primitives are opaque. Thus, anything put inside the array when it
        was created has been treated as escaping, thus giving a
        [Many_sources_any_usage] context. *)
-    context, Many_sources_any_usage
+    Or_unknown.Known (context, Many_sources_any_usage)
+
+  let boxed_number (context, t) kind _typing_env _flambda_type =
+    let r = follow_field context t (Field.boxed_number kind) in
+    match r with
+    | At_least_one_source_no_usages -> Or_unknown.Unknown
+    | No_source | Single_source _ | Many_sources_any_usage
+    | Many_sources_usages _ ->
+      Or_unknown.Known (context, r)
 
   let set_of_closures _t _function_slot _typing_env _closures_entry =
     Misc.fatal_error
@@ -1359,14 +1410,16 @@ let rewrite_result_types context ~old_typing_env ~my_closure:func_my_closure
             ~var:(fun v field_source field_use ->
               let metadata =
                 match field_source, field_use with
-                | No_source, _ -> No_source
-                | One source, _ -> Single_source source
-                | Many, Unknown -> Many_sources_any_usage
+                | No_source, _ -> Or_unknown.Unknown
+                | One source, _ ->
+                  Or_unknown.Known (context, Single_source source)
+                | Many, Unknown ->
+                  Or_unknown.Known (context, Many_sources_any_usage)
                 | Many, Known flow_to ->
                   let usages = PTA.get_direct_usages db flow_to in
-                  Many_sources_usages usages
+                  Or_unknown.Known (context, Many_sources_usages usages)
               in
-              Variable.name v, (context, metadata))
+              Variable.name v, metadata)
             fields unboxed_fields allocation_point
         in
         let all_vars =
@@ -1386,8 +1439,23 @@ let rewrite_result_types context ~old_typing_env ~my_closure:func_my_closure
       match to_keep with
       | PTA.Delete -> (Flambda2_types.Rewriter.Pattern.any, kind), []
       | PTA.Keep ->
-        let metadata = context, metadata_for_name context var in
+        let metadata = metadata_for_name context var in
         let v = Flambda2_types.Rewriter.Var.create () in
+        let metadata =
+          let[@local] forget_type () = Or_unknown.Unknown in
+          match metadata with
+          | _ when Lazy.force forget_all_types -> forget_type ()
+          | At_least_one_source_no_usages -> forget_type ()
+          | Many_sources_usages (Usages m) when Code_id_or_name.Map.is_empty m
+            ->
+            forget_type ()
+          | No_source ->
+            (* No source, just forget the type to be safe. *)
+            forget_type ()
+          | Many_sources_usages (Usages _)
+          | Many_sources_any_usage | Single_source _ ->
+            Or_unknown.Known (context, metadata)
+        in
         let pat = Flambda2_types.Rewriter.Pattern.var v (name, metadata) in
         (pat, kind), [v]
   in

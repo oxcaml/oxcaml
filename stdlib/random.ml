@@ -43,7 +43,7 @@ module State = struct
 
   let mk i1 i2 i3 i4 =
     let s = create () in
-    set s i1 i2 i3 i4; s
+    set (borrow_ s) i1 i2 i3 i4; s
 
   let serialization_prefix =
     "lxm1:"
@@ -91,7 +91,7 @@ module State = struct
     Array1.blit src dst
 
   let copy s =
-    let s' = create() in assign s' s; s'
+    let s' = create() in assign (borrow_ s') s; s'
 
   (* The seed is an array of integers.  It can be just one integer,
      but it can also be 12 or more bytes.  To hide the difference,
@@ -114,7 +114,7 @@ module State = struct
           (String.get_int64_le d2 8)
 
   let make seed =
-    let s = create() in reinit s seed; s
+    let s = create() in reinit (borrow_ s) seed; s
 
   let make_self_init () =
     make (random_seed ())

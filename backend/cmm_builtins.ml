@@ -63,9 +63,9 @@ let if_operation_supported_bi bi op ~f =
 let if_expr_supported expr =
   match Proc.expression_supported expr with true -> Some expr | false -> None
 
-let int_of_value arg dbg = Cop (Creinterpret_cast Int_of_value, [arg], dbg)
+let int64_of_value arg dbg = Cop (Creinterpret_cast Int64_of_value, [arg], dbg)
 
-let value_of_int arg dbg = Cop (Creinterpret_cast Value_of_int, [arg], dbg)
+let value_of_int64 arg dbg = Cop (Creinterpret_cast Value_of_int64, [arg], dbg)
 
 let shift ~bits make_op arg count dbg =
   assert (size_int = 8);
@@ -149,12 +149,18 @@ let bigstring_prefetch ~is_write locality args dbg =
       bind "index" arg2 (fun idx ->
           bind "ba" arg1 (fun ba ->
               bind "ba_data"
-                (Cop (mk_load_mut Word_int, [field_address ba 1 dbg], dbg))
+                (Cop
+                   ( mk_load_mut Word_out_of_heap_data_pointer,
+                     [field_address ba 1 dbg],
+                     dbg ))
                 (fun ba_data ->
                   (* pointer to element "idx" of "ba" of type (char,
                      int8_unsigned_elt, c_layout) Bigarray.Array1.t is simply
                      offset "idx" from "ba_data" *)
-                  return_unit dbg (Cop (op, [add_int ba_data idx dbg], dbg))))))
+                  let addr =
+                    add_int_ptr ~ptr_out_of_heap:true ba_data idx dbg
+                  in
+                  return_unit dbg (Cop (op, [addr], dbg))))))
 
 let prefetch ~is_write locality arg dbg =
   let op = Cprefetch { is_write; locality } in
@@ -165,7 +171,8 @@ let prefetch_offset ~is_write locality (arg1, arg2) dbg =
   (* [arg2], the index, is already untagged. *)
   let op = Cprefetch { is_write; locality } in
   if_operation_supported op ~f:(fun () ->
-      return_unit dbg (Cop (op, [add_int arg1 arg2 dbg], dbg)))
+      let addr = add_int_ptr ~ptr_out_of_heap:false arg1 arg2 dbg in
+      return_unit dbg (Cop (op, [addr], dbg)))
 
 let ext_pointer_prefetch ~is_write locality arg dbg =
   prefetch ~is_write locality (int_as_pointer arg dbg) dbg
@@ -190,9 +197,13 @@ let bigstring_cas size (arg1, arg2, arg3, arg4) dbg =
                   bind "bs" arg1 (fun bs ->
                       bind "bs_data"
                         (Cop
-                           (mk_load_mut Word_int, [field_address bs 1 dbg], dbg))
+                           ( mk_load_mut Word_out_of_heap_data_pointer,
+                             [field_address bs 1 dbg],
+                             dbg ))
                         (fun bs_data ->
-                          bind "dst" (add_int bs_data idx dbg) (fun dst ->
+                          bind "dst"
+                            (add_int_ptr ~ptr_out_of_heap:true bs_data idx dbg)
+                            (fun dst ->
                               tag_int
                                 (Cop (op, [compare_with; set_to; dst], dbg))
                                 dbg)))))))
@@ -219,10 +230,14 @@ let bigstring_atomic_add size (arg1, arg2, arg3) dbg =
           bind "idx" arg2 (fun idx ->
               bind "bs" arg1 (fun bs ->
                   bind "bs_data"
-                    (Cop (mk_load_mut Word_int, [field_address bs 1 dbg], dbg))
+                    (Cop
+                       ( mk_load_mut Word_out_of_heap_data_pointer,
+                         [field_address bs 1 dbg],
+                         dbg ))
                     (fun bs_data ->
-                      bind "dst" (add_int bs_data idx dbg) (fun dst ->
-                          Cop (op, [src; dst], dbg)))))))
+                      bind "dst"
+                        (add_int_ptr ~ptr_out_of_heap:true bs_data idx dbg)
+                        (fun dst -> Cop (op, [src; dst], dbg)))))))
 
 let bigstring_atomic_sub size (arg1, arg2, arg3) dbg =
   bigstring_atomic_add size (arg1, arg2, neg_int arg3 dbg) dbg
@@ -285,8 +300,7 @@ let int64_of_int32 i =
   then bad_immediate "Int32 constant not in range [0x0,0xffffffff]: 0x%x" i;
   Int64.of_int i |> Int64.logand 0xffffffffL
 
-let int64_of_float32 f =
-  Int32.bits_of_float f |> Int64.of_int32 |> Int64.logand 0xffffffffL
+let int64_of_float32 bits = Int64.of_int32 bits |> Int64.logand 0xffffffffL
 
 let pack_int32s i0 i1 = Int64.(logor (shift_left i1 32) i0)
 
@@ -857,17 +871,17 @@ let transl_builtin name args dbg typ_res =
   | "caml_int64_float_of_bits_unboxed" ->
     Some (Cop (Creinterpret_cast Float_of_int64, args, dbg))
   | "caml_int64_of_float_unboxed" ->
-    Some (Cop (Cstatic_cast (Int_of_float Float64), args, dbg))
+    Some (Cop (Cstatic_cast (Int64_of_float Float64), args, dbg))
   | "caml_int64_to_float_unboxed" ->
-    Some (Cop (Cstatic_cast (Float_of_int Float64), args, dbg))
+    Some (Cop (Cstatic_cast (Float_of_int64 Float64), args, dbg))
   | "caml_float32_of_bits" ->
     Some (Cop (Creinterpret_cast Float32_of_int32, args, dbg))
   | "caml_float32_to_bits" ->
     Some (Cop (Creinterpret_cast Int32_of_float32, args, dbg))
   | "caml_float32_to_int64" ->
-    Some (Cop (Cstatic_cast (Int_of_float Float32), args, dbg))
+    Some (Cop (Cstatic_cast (Int64_of_float Float32), args, dbg))
   | "caml_float32_of_int64" ->
-    Some (Cop (Cstatic_cast (Float_of_int Float32), args, dbg))
+    Some (Cop (Cstatic_cast (Float_of_int64 Float32), args, dbg))
   | "caml_int_clz_tagged_to_untagged" ->
     if_operation_supported Cclz ~f:(fun () -> Cop (Cclz, args, dbg))
   | "caml_int_clz_untagged_to_untagged" ->
@@ -1008,9 +1022,9 @@ let transl_builtin name args dbg typ_res =
   | "caml_ext_pointer_as_native_pointer" ->
     Some (int_as_pointer (one_arg name args) dbg)
   | "caml_native_pointer_of_value" ->
-    Some (int_of_value (one_arg name args) dbg)
+    Some (int64_of_value (one_arg name args) dbg)
   | "caml_native_pointer_to_value" ->
-    Some (value_of_int (one_arg name args) dbg)
+    Some (value_of_int64 (one_arg name args) dbg)
   | "caml_native_pointer_load_immediate"
   | "caml_native_pointer_load_unboxed_nativeint" ->
     Some (Cop (mk_load_mut Word_int, args, dbg))
@@ -1168,63 +1182,63 @@ let transl_builtin name args dbg typ_res =
   (* Atomics *)
   | "caml_native_pointer_fetch_and_add_nativeint_unboxed"
   | "caml_native_pointer_fetch_and_add_int_untagged" ->
-    native_pointer_atomic_add Word (two_args name args) dbg
+    native_pointer_atomic_add Word_int (two_args name args) dbg
   | "caml_native_pointer_fetch_and_add_int64_unboxed" when size_int = 8 ->
     native_pointer_atomic_add Sixtyfour (two_args name args) dbg
   | "caml_native_pointer_fetch_and_add_int32_unboxed" ->
     native_pointer_atomic_add Thirtytwo (two_args name args) dbg
   | "caml_ext_pointer_fetch_and_add_nativeint_unboxed"
   | "caml_ext_pointer_fetch_and_add_int_untagged" ->
-    ext_pointer_atomic_add Word (two_args name args) dbg
+    ext_pointer_atomic_add Word_int (two_args name args) dbg
   | "caml_ext_pointer_fetch_and_add_int64_unboxed" when size_int = 8 ->
     ext_pointer_atomic_add Sixtyfour (two_args name args) dbg
   | "caml_ext_pointer_fetch_and_add_int32_unboxed" ->
     ext_pointer_atomic_add Thirtytwo (two_args name args) dbg
   | "caml_bigstring_fetch_and_add_nativeint_unboxed"
   | "caml_bigstring_fetch_and_add_int_untagged" ->
-    bigstring_atomic_add Word (three_args name args) dbg
+    bigstring_atomic_add Word_int (three_args name args) dbg
   | "caml_bigstring_fetch_and_add_int64_unboxed" when size_int = 8 ->
     bigstring_atomic_add Sixtyfour (three_args name args) dbg
   | "caml_bigstring_fetch_and_add_int32_unboxed" ->
     bigstring_atomic_add Thirtytwo (three_args name args) dbg
   | "caml_native_pointer_fetch_and_sub_nativeint_unboxed"
   | "caml_native_pointer_fetch_and_sub_int_untagged" ->
-    native_pointer_atomic_sub Word (two_args name args) dbg
+    native_pointer_atomic_sub Word_int (two_args name args) dbg
   | "caml_native_pointer_fetch_and_sub_int64_unboxed" when size_int = 8 ->
     native_pointer_atomic_sub Sixtyfour (two_args name args) dbg
   | "caml_native_pointer_fetch_and_sub_int32_unboxed" ->
     native_pointer_atomic_sub Thirtytwo (two_args name args) dbg
   | "caml_ext_pointer_fetch_and_sub_nativeint_unboxed"
   | "caml_ext_pointer_fetch_and_sub_int_untagged" ->
-    ext_pointer_atomic_sub Word (two_args name args) dbg
+    ext_pointer_atomic_sub Word_int (two_args name args) dbg
   | "caml_ext_pointer_fetch_and_sub_int64_unboxed" when size_int = 8 ->
     ext_pointer_atomic_sub Sixtyfour (two_args name args) dbg
   | "caml_ext_pointer_fetch_and_sub_int32_unboxed" ->
     ext_pointer_atomic_sub Thirtytwo (two_args name args) dbg
   | "caml_bigstring_fetch_and_sub_nativeint_unboxed"
   | "caml_bigstring_fetch_and_sub_int_untagged" ->
-    bigstring_atomic_sub Word (three_args name args) dbg
+    bigstring_atomic_sub Word_int (three_args name args) dbg
   | "caml_bigstring_fetch_and_sub_int64_unboxed" when size_int = 8 ->
     bigstring_atomic_sub Sixtyfour (three_args name args) dbg
   | "caml_bigstring_fetch_and_sub_int32_unboxed" ->
     bigstring_atomic_sub Thirtytwo (three_args name args) dbg
   | "caml_native_pointer_compare_and_swap_int_untagged"
   | "caml_native_pointer_compare_and_swap_nativeint_unboxed" ->
-    native_pointer_cas Word (three_args name args) dbg
+    native_pointer_cas Word_int (three_args name args) dbg
   | "caml_native_pointer_compare_and_swap_int64_unboxed" when size_int = 8 ->
     native_pointer_cas Sixtyfour (three_args name args) dbg
   | "caml_native_pointer_compare_and_swap_int32_unboxed" ->
     native_pointer_cas Thirtytwo (three_args name args) dbg
   | "caml_ext_pointer_compare_and_swap_int_untagged"
   | "caml_ext_pointer_compare_and_swap_nativeint_unboxed" ->
-    ext_pointer_cas Word (three_args name args) dbg
+    ext_pointer_cas Word_int (three_args name args) dbg
   | "caml_ext_pointer_compare_and_swap_int64_unboxed" when size_int = 8 ->
     ext_pointer_cas Sixtyfour (three_args name args) dbg
   | "caml_ext_pointer_compare_and_swap_int32_unboxed" ->
     ext_pointer_cas Thirtytwo (three_args name args) dbg
   | "caml_bigstring_compare_and_swap_int_untagged"
   | "caml_bigstring_compare_and_swap_nativeint_unboxed" ->
-    bigstring_cas Word (four_args name args) dbg
+    bigstring_cas Word_int (four_args name args) dbg
   | "caml_bigstring_compare_and_swap_int64_unboxed" when size_int = 8 ->
     bigstring_cas Sixtyfour (four_args name args) dbg
   | "caml_bigstring_compare_and_swap_int32_unboxed" ->

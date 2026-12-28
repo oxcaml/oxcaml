@@ -38,15 +38,17 @@ val product_edge_case : ('a : any separable). #('a * 'a) array -> int = <fun>
 
    The [value_maybe_null] printing below is an artifact of the toplevel; in a
    compilation unit, it gets type checked against [any] before any of it is
-   translated. This defaulting is harmless, however, since [%floatarray_length]
-   does not get specialized based on ['a]. See [Note regarding jkind checks on
-   external declarations] in [typedecl.ml] for primitives where ['a] matters. *)
+   translated.
+
+   [%floatarray_length] is specialized based on ['a], so it must be
+   [@layout_poly] to be declared over ['a : any]. See [Note regarding jkind
+   checks on external declarations] in [typedecl.ml]. *)
 external weird_flarr_len : ('a : any separable). 'a array -> int
-  = "%floatarray_length"
+  = "%floatarray_length" [@@layout_poly]
 let weird_flarr_len' x = weird_flarr_len x
 [%%expect{|
 external weird_flarr_len : ('a : any separable). 'a array -> int
-  = "%floatarray_length"
+  = "%floatarray_length" [@@layout_poly]
 val weird_flarr_len' : ('a : value_maybe_null). 'a array -> int = <fun>
 |}]
 

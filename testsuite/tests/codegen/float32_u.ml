@@ -7,7 +7,7 @@
 
  only-default-codegen;
  flags = " -O3 -I ocamlopt.opt";
- flags += " -experimental-optimizations";
+ flags += " -test-optimizations";
  flags += " -g -gdwarf-inlined-frames";
  expect.opt;
 *)
@@ -127,5 +127,40 @@ lt:
   movslq %eax, %rax
   neg   %rax
   leaq  1(%rax,%rax), %rax
+  ret
+|}]
+
+let to_bits x = Float32_u.to_bits x
+[%%expect_asm X86_64{|
+to_bits:
+  vmovd %xmm0, %eax
+  movslq %eax, %rax
+  ret
+|}]
+
+let of_bits x = Float32_u.of_bits x
+[%%expect_asm X86_64{|
+of_bits:
+  vmovd %eax, %xmm0
+  ret
+|}]
+
+(* The bit casts are constant-folded by the simplifier. *)
+let to_bits_const () = Float32_u.to_bits (-#2.0s)
+[%%expect_asm X86_64{|
+to_bits_const:
+  movq  $-1073741824, %rax
+  ret
+|}]
+
+let float32_bits_roundtrip x = Float32_u.of_bits (Float32_u.to_bits x)
+[%%expect_asm X86_64{|
+float32_bits_roundtrip:
+  ret
+|}]
+
+let int32_bits_roundtrip x = Float32_u.to_bits (Float32_u.of_bits x)
+[%%expect_asm X86_64{|
+int32_bits_roundtrip:
   ret
 |}]

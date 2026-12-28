@@ -575,3 +575,103 @@ is:
            (value_slot_types
             ((value_slot_components_by_index {([0m[38;5;43;1m(vs/0 ∷ [0m[38;5;37;1m𝕍[0m[38;5;43;1m)[0m (Val ([0m[38;5;160;1m=[0m [0m[38;5;111;1mx/31N[0m)))})))))})))))
    
+
+JOIN INVERSE RELATION NOT IN ALL ENVS
+
+First:
+((defined_symbols { }) (code_age_relation {})
+ (levels
+  ((scope 2) (defined_vars {([0m[38;5;111;1ma/35N[0m :: [0m[38;5;37;1m𝕍[0m Normal) ([0m[38;5;111;1mtag/36N[0m :: [0m[38;5;37;1mℕ𝕚[0m Normal)}))
+  ((defined_vars { a/35N tag/36N })
+   (equations
+    ([0m[38;5;111;1ma/35N[0m :
+      (Val!
+       (Variant
+        (get_tag tag/36N)
+        (blocks (alloc_mode Heap)
+         (known
+          {(tag_0 => (Known 1), ((Val ([0m[38;5;160;1m=[0m [0m[38;5;70;1m0[0m)))
+            (equations ([0m[38;5;111;1mu/33N[0m : (Val ([0m[38;5;160;1m=[0m [0m[38;5;70;1m0[0m)))))
+           (tag_1 => (Known 1), ((Val ([0m[38;5;160;1m=[0m [0m[38;5;70;1m1[0m)))
+            (equations ([0m[38;5;111;1mu/33N[0m : (Val ([0m[38;5;160;1m=[0m [0m[38;5;70;1m1[0m)))))}))))
+     [0m[38;5;111;1my/34N[0m :
+      (Val!
+       (Variant
+        (blocks (alloc_mode Heap)
+         (known {(tag_0 => (Known 1), ((Val ([0m[38;5;160;1m=[0m [0m[38;5;111;1ma/35N[0m))))}))))
+     [0m[38;5;111;1mtag/36N[0m : (Naked_immediate { 0 1 } (%get_tag [0m[38;5;111;1ma/35N[0m))
+     [0m[38;5;111;1mu/33N[0m : (Val! (Variant (tagged_imms (Naked_immediate { 0 1 }))))))))
+  ((scope 1) (defined_vars {([0m[38;5;111;1my/34N[0m :: [0m[38;5;37;1m𝕍[0m Normal) ([0m[38;5;111;1mu/33N[0m :: [0m[38;5;37;1m𝕍[0m Normal)}))
+  ((defined_vars { y/34N u/33N }) (equations ()))))
+ (aliases
+  ((canonical_elements {}) (aliases_of_canonical_names {})
+   (aliases_of_consts {}))))
+Second:
+((defined_symbols { }) (code_age_relation {})
+ (levels
+  ((scope 2) (defined_vars {([0m[38;5;111;1ma/41N[0m :: [0m[38;5;37;1m𝕍[0m Normal) ([0m[38;5;111;1mtag/42N[0m :: [0m[38;5;37;1mℕ𝕚[0m Normal)}))
+  ((defined_vars { a/41N tag/42N })
+   (equations
+    ([0m[38;5;111;1my/34N[0m :
+      (Val!
+       (Variant
+        (blocks (alloc_mode Heap)
+         (known {(tag_0 => (Known 1), ((Val ([0m[38;5;160;1m=[0m [0m[38;5;111;1ma/41N[0m))))}))))
+     [0m[38;5;111;1ma/41N[0m :
+      (Val!
+       (Variant
+        (get_tag tag/42N)
+        (blocks (alloc_mode Heap)
+         (known
+          {(tag_2 => (Known 1), ((Val ([0m[38;5;160;1m=[0m [0m[38;5;70;1m2[0m)))
+            (equations ([0m[38;5;111;1mu/33N[0m : (Val ([0m[38;5;160;1m=[0m [0m[38;5;70;1m2[0m)))))
+           (tag_3 => (Known 1), ((Val ([0m[38;5;160;1m=[0m [0m[38;5;70;1m3[0m)))
+            (equations ([0m[38;5;111;1mu/33N[0m : (Val ([0m[38;5;160;1m=[0m [0m[38;5;70;1m3[0m)))))}))))
+     [0m[38;5;111;1mtag/42N[0m : (Naked_immediate { 2 3 } (%get_tag [0m[38;5;111;1ma/41N[0m))
+     [0m[38;5;111;1mu/33N[0m : (Val! (Variant (tagged_imms (Naked_immediate { 2 3 }))))))))
+  ((scope 1) (defined_vars {([0m[38;5;111;1my/34N[0m :: [0m[38;5;37;1m𝕍[0m Normal) ([0m[38;5;111;1mu/33N[0m :: [0m[38;5;37;1m𝕍[0m Normal)}))
+  ((defined_vars { y/34N u/33N }) (equations ()))))
+ (aliases
+  ((canonical_elements {}) (aliases_of_canonical_names {})
+   (aliases_of_consts {}))))
+Third:
+((defined_symbols { }) (code_age_relation {})
+ (levels ((scope 2) ((equations ([0m[38;5;111;1my/34N[0m : (Val ([0m[38;5;160;1m=[0m [0m[38;5;70;1m0[0m)))))))
+  ((scope 1) (defined_vars {([0m[38;5;111;1my/34N[0m :: [0m[38;5;37;1m𝕍[0m Normal) ([0m[38;5;111;1mu/33N[0m :: [0m[38;5;37;1m𝕍[0m Normal)}))
+  ((defined_vars { y/34N u/33N }) (equations ()))))
+ (aliases
+  ((canonical_elements {([0m[38;5;111;1my/34N[0m ([0m[38;5;70;1m0[0m [0m[38;5;243;1m(coercion [0m[38;5;243;1mid[0m[38;5;243;1m)[0m))})
+   (aliases_of_canonical_names {})
+   (aliases_of_consts {([0m[38;5;70;1m0[0m {(Normal {([0m[38;5;111;1my/34N[0m [0m[38;5;243;1mid[0m)})})}))))
+Res:
+((defined_symbols { }) (code_age_relation {})
+ (levels
+  ((scope 2) (defined_vars {([0m[38;5;111;1mjoin_var/47N[0m :: [0m[38;5;37;1mℕ𝕚[0m In_types)}))
+  ((defined_vars { join_var/47N })
+   (equations
+    ([0m[38;5;111;1my/34N[0m :
+      (Val!
+       (Variant
+        (is_int join_var/47N)
+        (tagged_imms (Naked_immediate ([0m[38;5;160;1m=[0m [0m[38;5;70;1m#0[0m)))
+        (blocks (alloc_mode Heap)
+         (known
+          {(tag_0 => (Known 1),
+            ((Val!
+              (Variant
+               (blocks (alloc_mode Heap)
+                (known
+                 {(tag_0 => (Known 1), ((Val ([0m[38;5;160;1m=[0m [0m[38;5;70;1m0[0m)))
+                   (equations ([0m[38;5;111;1mu/33N[0m : (Val ([0m[38;5;160;1m=[0m [0m[38;5;70;1m0[0m)))))
+                  (tag_1 => (Known 1), ((Val ([0m[38;5;160;1m=[0m [0m[38;5;70;1m1[0m)))
+                   (equations ([0m[38;5;111;1mu/33N[0m : (Val ([0m[38;5;160;1m=[0m [0m[38;5;70;1m1[0m)))))
+                  (tag_2 => (Known 1), ((Val ([0m[38;5;160;1m=[0m [0m[38;5;70;1m2[0m)))
+                   (equations ([0m[38;5;111;1mu/33N[0m : (Val ([0m[38;5;160;1m=[0m [0m[38;5;70;1m2[0m)))))
+                  (tag_3 => (Known 1), ((Val ([0m[38;5;160;1m=[0m [0m[38;5;70;1m3[0m)))
+                   (equations ([0m[38;5;111;1mu/33N[0m : (Val ([0m[38;5;160;1m=[0m [0m[38;5;70;1m3[0m)))))}))))))}))))
+     [0m[38;5;111;1mjoin_var/47N[0m : (Naked_immediate { 0 1 } (%is_int [0m[38;5;111;1my/34N[0m))))))
+  ((scope 1) (defined_vars {([0m[38;5;111;1my/34N[0m :: [0m[38;5;37;1m𝕍[0m Normal) ([0m[38;5;111;1mu/33N[0m :: [0m[38;5;37;1m𝕍[0m Normal)}))
+  ((defined_vars { y/34N u/33N }) (equations ()))))
+ (aliases
+  ((canonical_elements {}) (aliases_of_canonical_names {})
+   (aliases_of_consts {}))))

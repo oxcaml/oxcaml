@@ -155,9 +155,10 @@ let builtin_attrs =
   ; "regalloc"
   ; "regalloc_param"
   ; "implicit_kind"
-  ; "flatten_floats"
   ; "represent_as_float_array"
   ; "immediate_all_void_constructor"
+  ; "rec"
+  ; "static"
   ]
 
 let builtin_attrs =
@@ -476,6 +477,17 @@ let has_attribute nm attrs =
        else false)
     attrs
 
+let attribute_location nm attrs =
+  List.find_map
+    (fun a ->
+       if attr_equals_builtin a nm
+       then (mark_used a.attr_name; Some a.attr_name.loc)
+       else None)
+    attrs
+
+let static_attribute_of_str str =
+  attribute_location "static" (attrs_of_str str)
+
 type attr_action = Mark_used_only | Return
 let select_attributes actions attrs =
   List.filter (fun a ->
@@ -551,7 +563,12 @@ let has_unboxed attrs = has_attribute "unboxed" attrs
 let has_boxed attrs = has_attribute "boxed" attrs
 let _has_atomic attrs = has_attribute "atomic" attrs
 
-let has_flatten_floats attrs = has_attribute "flatten_floats" attrs
+let eta_expansion_attribute : Parsetree.attribute =
+  { attr_name = Location.mknoloc "ocaml.eta_expansion";
+    attr_payload = PStr [];
+    attr_loc = Location.none }
+
+let has_eta_expansion_attribute attrs = has_attribute "eta_expansion" attrs
 
 let has_represent_as_float_array attrs =
   has_attribute "represent_as_float_array" attrs

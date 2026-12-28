@@ -588,9 +588,20 @@ let simplify_lets lam ~restrict_to_upstream_dwarf ~gdwarf_may_alter_codegen =
    tail call later on. *)
 
   let mklet str kind v duid e1 e2 =
-    match e2 with
-    | Lvar w when optimize && Ident.same v w -> e1
-    | _ -> Llet (str, kind,v,duid,e1,e2)
+    match e1, e2, Compilation_unit.name_mangling_scheme_for_current_unit () with
+    | Lfunction _, Lvar w, Structured when optimize && Ident.same v w ->
+        (* In the structured name-mangling scheme, [let f = fun ... in f]
+           keeps its binding: the middle end names the function after the
+           variable it is bound to (see the [Llet] of an [Lfunction] in
+           [Lambda_to_flambda]), and an anonymous function would only get a
+           generic name. The binding also lets [split_default_wrapper] below,
+           which only recognizes let-bound functions, treat a function with
+           optional arguments defined this way like any other named one: its
+           default-filling wrapper is inlined at known call sites, at the
+           cost of one more call through an unknown closure. *)
+        Llet (str, kind, v, duid, e1, e2)
+    | _, Lvar w, (Structured | Flat) when optimize && Ident.same v w -> e1
+    | _, _, (Structured | Flat) -> Llet (str, kind, v, duid, e1, e2)
   in
 
   let mkmutlet kind v duid e1 e2 =
@@ -658,7 +669,7 @@ let simplify_lets lam ~restrict_to_upstream_dwarf ~gdwarf_may_alter_codegen =
       in
       begin match kind_ref with
         | All_value -> try_convert_mutlet Lambda.layout_value_field
-        | Shape [| Lambda.Value field_kind |] ->
+        | Shape [| Pvalue field_kind |] ->
             try_convert_mutlet (Pvalue field_kind)
         | Shape _ ->
             (* Non-value layout - this plausibly could also be optimised *)
@@ -942,10 +953,23 @@ let split_default_wrapper ~id:fun_id ~debug_uid:fun_duid ~kind ~params ~return
         in
         let body = Lambda.rename subst body in
         let body = if add_region then Lregion (body, return) else body in
+        (* The body is a compiler-generated variant of the function: in the
+           structured name-mangling scheme, the [inner] marker names it in
+           mangled symbols. *)
+        let inner_loc =
+          match Compilation_unit.name_mangling_scheme_for_current_unit () with
+          | Structured ->
+            Debuginfo.Scoped_location.map_scopes
+              (fun scopes ->
+                Debuginfo.Scoped_location.enter_compiler_generated ~scopes
+                  "inner")
+              loc
+          | Flat -> loc
+        in
         let inner_fun =
           lfunction' ~kind:(Curried {nlocal=0})
             ~params:new_ids
-            ~return ~body ~attr ~loc ~mode ~ret_mode
+            ~return ~body ~attr ~loc:inner_loc ~mode ~ret_mode
         in
         (wrapper_body, { id = inner_id;
                          debug_uid = inner_id_duid;
@@ -998,6 +1022,36 @@ module LamTbl = Hashtbl.Make(struct
     let equal = (==)
     let hash = Hashtbl.hash
   end)
+
+(* The layout of the result of a term, when the term is annotated with it. *)
+let annotated_result_layout ~recurse = function
+  | Lapply { ap_result_layout = layout; _ }
+  | Lswitch (_, _, _, layout)
+  | Lstringswitch (_, _, _, _, layout)
+  | Lstaticcatch (_, _, _, _, layout)
+  | Ltrywith (_, _, _, _, layout)
+  | Lifthenelse (_, _, _, layout)
+  | Lsend (_, _, _, _, _, _, _, layout, _)
+  | Lregion (_, layout) ->
+      Some layout
+  | Llet (_, _, _, _, _, body)
+  | Lmutlet (_, _, _, _, body)
+  | Lletrec (_, body)
+  | Lsequence (_, body)
+  | Levent (body, _)
+  | Lifused (_, body)
+  | Lexclave body ->
+      recurse body
+  | Lprim (prim, _, _) ->
+      (* [Lambda.primitive_result_layout] is not available in bytecode, where
+         layouts are not used anyway. *)
+      if Clflags.target_is_native () || Clflags.is_flambda2 ()
+      then Some (Lambda.primitive_result_layout prim)
+      else None
+  | Lvar _ | Lmutvar _ | Lconst _ | Lfunction _ | Lstaticraise _
+  | Lwhile _ | Lfor _ | Lassign _ | Lkindtemplate _ | Lkindinstantiate _
+  | Ltemplate _ | Linstantiate _ ->
+      None
 
 let simplify_local_functions lam =
   let slots = Hashtbl.create 16 in
@@ -1144,6 +1198,15 @@ let simplify_local_functions lam =
     current_region_scope := old_tail_scope
   in
   tail lam;
+  let layouts = LamTbl.create 16 in
+  let rec result_layout lam =
+    match LamTbl.find_opt layouts lam with
+    | Some result -> result
+    | None ->
+        let result = annotated_result_layout ~recurse:result_layout lam in
+        LamTbl.add layouts lam result;
+        result
+  in
   let rec rewrite lam0 =
     let lam =
       match lam0 with
@@ -1164,6 +1227,12 @@ let simplify_local_functions lam =
       List.map
         (fun (p: lparam) -> (p.name, p.debug_uid, p.layout)) lf.params
     in
+    (* The catch returns whatever [lam0] returns: the result of [lf]'s body,
+       or that of any other tail branch of [lam0]. Its layout must therefore
+       be that of [lam0], which can be less precise than [lf.return]. *)
+    let layout lf =
+      Option.value (result_layout lam0) ~default:lf.return
+    in
     List.fold_right
       (fun (st, lf, exclave) lam ->
          let body = rewrite lf.body in
@@ -1173,7 +1242,7 @@ let simplify_local_functions lam =
            | Exclave -> Lexclave body, Same_region
            | Within_exclave -> body, Popped_region
          in
-         Lstaticcatch (lam, (st, new_params lf), body, r, lf.return)
+         Lstaticcatch (lam, (st, new_params lf), body, r, layout lf)
       )
       (LamTbl.find_all static lam0)
       lam

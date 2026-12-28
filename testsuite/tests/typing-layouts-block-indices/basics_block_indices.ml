@@ -87,6 +87,16 @@ val a : unit -> (t1, string) idx_mut = <fun>
 val b : unit -> (t1, int) idx_imm = <fun>
 |}]
 
+(* Disambiguate by an expected idx_atomic type *)
+type at1 = { mutable at : string [@atomic] }
+type at2 = { mutable at : string [@atomic] }
+let at1 () : (at1, _) idx_atomic = (.at)
+[%%expect{|
+type at1 = { mutable at : string [@atomic]; }
+type at2 = { mutable at : string [@atomic]; }
+val at1 : unit -> (at1, string) idx_atomic = <fun>
+|}]
+
 (* Block access disambiguates the unboxed access *)
 type u = #{ x : int }
 type u2 = #{ x : string }
@@ -184,52 +194,6 @@ Line 1, characters 15-17:
 Error: Block indices do not support float records.
 |}]
 
-(* Mixed float record *)
-type t_float64 : float64
-type t = { f : float; t_float64 : t_float64; fu : float#; fr : fr  }
-[@@flatten_floats]
-let bad_f () = (.f)
-[%%expect{|
-type t_float64 : float64
-type t = { f : float; t_float64 : t_float64; fu : float#; fr : fr; }
-Line 4, characters 17-18:
-4 | let bad_f () = (.f)
-                     ^
-Error: Block indices do not support [@@flatten_floats] records.
-|}]
-
-let bad_fu () = (.fu)
-[%%expect{|
-Line 1, characters 18-20:
-1 | let bad_fu () = (.fu)
-                      ^^
-Error: Block indices do not support [@@flatten_floats] records.
-|}]
-
-let bad_t_float64 () = (.t_float64)
-[%%expect{|
-Line 1, characters 25-34:
-1 | let bad_t_float64 () = (.t_float64)
-                             ^^^^^^^^^
-Error: Block indices do not support [@@flatten_floats] records.
-|}]
-
-let bad_fr_f () = (.fr.#f)
-[%%expect{|
-Line 1, characters 20-22:
-1 | let bad_fr_f () = (.fr.#f)
-                        ^^
-Error: Block indices do not support [@@flatten_floats] records.
-|}]
-
-let bad_fr () = (.fr)
-[%%expect{|
-Line 1, characters 18-20:
-1 | let bad_fr () = (.fr)
-                      ^^
-Error: Block indices do not support [@@flatten_floats] records.
-|}]
-
 type t = { f : float# } [@@represent_as_float_array]
 let bad_f () = (.f)
 [%%expect{|
@@ -238,23 +202,6 @@ Line 2, characters 17-18:
 2 | let bad_f () = (.f)
                      ^
 Error: Block indices do not support [@@represent_as_float_array] records.
-|}]
-
-type t = { f : float; f' : float# } [@@flatten_floats]
-let bad_f () = (.f)
-[%%expect{|
-type t = { f : float; f' : float#; }
-Line 2, characters 17-18:
-2 | let bad_f () = (.f)
-                     ^
-Error: Block indices do not support [@@flatten_floats] records.
-|}]
-let bad_f' () = (.f')
-[%%expect{|
-Line 1, characters 18-20:
-1 | let bad_f' () = (.f')
-                      ^^
-Error: Block indices do not support [@@flatten_floats] records.
 |}]
 
 (***************)
@@ -373,7 +320,7 @@ Line 1, characters 0-37:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 2nd type parameter was expected to be covariant,
-       but it is injective invariant.
+       but it is invariant.
 |}]
 
 (**********)
@@ -549,7 +496,7 @@ Line 1, characters 31-37:
 1 | let invalidImm2 = (.idx_atomic((.imm)))
                                    ^^^^^^
 Error: This expression has type "(t, int) idx_imm"
-       but an expression was expected of type "('a, 'b) idx_atomic"
+       but an expression was expected of type "(t, 'a) idx_atomic"
 |}]
 
 let invalidMut1 = (.idx_imm((.mut)))
@@ -572,7 +519,7 @@ Line 1, characters 31-37:
 1 | let invalidMut2 = (.idx_atomic((.mut)))
                                    ^^^^^^
 Error: This expression has type "(t, int) idx_mut"
-       but an expression was expected of type "('a, 'b) idx_atomic"
+       but an expression was expected of type "(t, 'a) idx_atomic"
 |}]
 
 let invalidAtomic1 = (.idx_imm((.atomic)))

@@ -31,28 +31,34 @@ module Uid = Shape.Uid
 type constant =
     Const_int of int
   | Const_char of char
-  | Const_untagged_char of int
-    (* The payload is between -128 and 127, inclusive. [int] is used
-       instead of [char] since untagged chars have layout
-       [bits8], which are expected to be sign-extended, and [char] is
-       zero-extended. *)
+  | Const_untagged_char of Numbers.Int8.t
+    (** [Int8.t] is used instead of [char] since untagged chars have layout
+        [bits8], which are expected to be sign-extended, and [char] is
+        zero-extended. *)
   | Const_string of string * Location.t * string option
   | Const_float of string
   | Const_float32 of string
   | Const_unboxed_float of string
   | Const_unboxed_float32 of string
-  | Const_int8 of int
-  | Const_int16 of int
+  | Const_int8 of Numbers.Int8.t
+  | Const_int16 of Numbers.Int16.t
   | Const_int32 of int32
   | Const_int64 of int64
-  (* CR mshinwell: This should use [Targetint.t] not [nativeint] *)
-  | Const_nativeint of nativeint
+  | Const_nativeint of Targetint.t
   | Const_untagged_int of int
-  | Const_untagged_int8 of int
-  | Const_untagged_int16 of int
+  | Const_untagged_int8 of Numbers.Int8.t
+  | Const_untagged_int16 of Numbers.Int16.t
   | Const_unboxed_int32 of int32
   | Const_unboxed_int64 of int64
-  | Const_unboxed_nativeint of nativeint
+  | Const_unboxed_nativeint of Targetint.t
+  | Const_untagged_uint8 of Numbers.Int8.t
+  | Const_untagged_uint16 of Numbers.Int16.t
+  | Const_unboxed_uint32 of int32
+  | Const_unboxed_uint64 of int64
+  | Const_unboxed_unativeint of Targetint.t
+    (** Signedness only matters for parsing, typing, and error messages. It
+        should not affect code generation, so we give unsigned constants signed
+        payloads to avoid writing bugs that cause miscompilations. *)
 
 (* Value expressions for the core language *)
 
@@ -359,6 +365,17 @@ and 'k pattern_desc =
       value pattern_desc
         (** addr_ P        (flag = Mutable)
             addr_imm_ P    (flag = Immutable) *)
+  | Tpat_deref : {
+      pattern: value general_pattern option;
+      id: Ident.t;
+      name: string loc;
+      uid: Uid.t;
+      sort: Jkind_types.Sort.t;
+      mode: Mode.With_regionality.l;
+      type_expr: Types.type_expr;
+    } -> value pattern_desc
+        (** deref_ x         (pattern = None)
+            P as deref_ x    (pattern = Some P) *)
   | Tpat_lazy : value general_pattern -> value pattern_desc
         (** lazy P *)
   (* computation patterns *)
@@ -841,10 +858,14 @@ and function_cases =
 and ident_kind =
   | Id_value
   | Id_prim of
-      Mode.Locality.l option * Jkind.Sort.t option * Mode.Yielding.l
+      prim_instance_modes * Jkind.Sort.t option * Mode.Yielding.l
       (** The [Mode.Yielding.l] is the join of the yielding modes of the
           primitive's parameters, for when the primitive is closed over rather
           than directly applied. *)
+
+and prim_instance_modes =
+  { args : Mode.Locality.l option list;
+    res : Mode.Locality.l option }
 
 and block_access =
   | Baccess_field of
@@ -1021,40 +1042,19 @@ and functor_parameter =
   | Named of Ident.t option * string option loc * module_type *
              Mode.With_locality.Const.t modes
 
-
-(* Note [Staticity of functors]
-
-   There are two kinds of functors, whose machine representations are
-   constructed and consumed differently, making them incompatible:
-   1. regular functors, which take [dynamic] parameters;
-   2. template functors, which take [static] parameters.
-
-   This incompatibility must be reflected in the type system. Differentiating
-   them by the parameter's staticity alone is not sufficient, since the generic
-   mode weakening rule would allow (1) to be used as (2).
-
-   Our workaround is as follows. Upon functor definition, we equate the
-   staticity of the functor and its parameter, giving
-   [module F : (functor (M @ m) -> ...) @ m].
-
-   Upon application of [F : (functor (M @ m0) -> ...) @ m1], where [m0 <= m] and
-   [m1 >= m] due to weakening, we restore the original [m] by requiring
-   [m1 <= m0], which forces [m0 = m1 = m]. *)
-
 and module_expr_desc =
     Tmod_ident of Path.t * Longident.t loc
   | Tmod_structure of structure
-  | Tmod_functor of functor_parameter * module_expr * Mode.Staticity.r
-    (** The [Mode.Staticity.r] specifies which kind of functor is constructed;
-        see Note [Staticity of functors]. *)
+  | Tmod_functor of functor_parameter * module_expr * Mode.Staticity.Const.t
+  (** [Mode.Staticity.Const.t] is [Static] for template functors. *)
   | Tmod_apply of
       module_expr * module_expr * module_coercion * Mode.Yielding.l
-      * Mode.Staticity.r
+      * Mode.Staticity.Const.t
         (** The [Mode.Yielding.l] is the join of the yielding modes of the
             functor and its argument: if it is [Unyielding], applying the
-            functor can never perform a free effect. The [Mode.Staticity.r]
-            specifies which kind of functor is applied; see Note [Staticity of
-            functors]. *)
+            functor can never perform a free effect.
+            [Mode.Staticity.Const.t] is [Static] for template instantiations and
+            [Dynamic] for ordinary applications. *)
   | Tmod_apply_unit of module_expr * Mode.Yielding.l
   | Tmod_constraint of
       module_expr * Types.module_type * module_type_constraint * module_coercion
@@ -1092,6 +1092,7 @@ and structure_item_desc =
   | Tstr_include of include_declaration
   | Tstr_attribute of attribute
   | Tstr_jkind of jkind_declaration
+  | Tstr_law of law_declaration
 
 and module_binding =
     {
@@ -1120,13 +1121,20 @@ and module_coercion =
       { input_repr : Types.module_representation
       ; output_repr : Types.module_representation
       ; pos_cc_list : (int * module_coercion) list
+      ; output_names : string list
+      (* The names of the runtime components of the signature coerced to, in
+         the order of [pos_cc_list], or [] when unknown; they name the
+         wrapper functions that the coercions create. *)
       ; id_pos_list : (Ident.t * int * module_coercion) list
       (* [pos] (the [int]s in [pos_cc_list] and [id_pos_list]) is an index into
          the list of fields in the input module *)
       }
-  | Tcoerce_functor of module_coercion * module_coercion * Mode.Yielding.l
+  | Tcoerce_functor of
+      module_coercion * module_coercion * Mode.Yielding.l
+      * Mode.Staticity.Const.t
   (** The [Mode.Yielding.l] is the yielding of an application of the coerced
-      functor *)
+      functor. The [Mode.Staticity.Const.t] describes whether the functor being
+      coerced is a template functor [Static] or a normal functor [Dynamic]. *)
   | Tcoerce_primitive of primitive_coercion
   (** External declaration coerced to a regular value.
       {[
@@ -1174,7 +1182,7 @@ and primitive_coercion =
   {
     pc_desc: Primitive.description;
     pc_type: Types.type_expr;
-    pc_poly_mode: Mode.Locality.l option;
+    pc_poly_mode: prim_instance_modes;
     pc_poly_sort: Jkind.Sort.t option;
     pc_yielding: Mode.Yielding.l;
     (** As the [Mode.Yielding.l] in [Id_prim]. *)
@@ -1182,6 +1190,9 @@ and primitive_coercion =
     pc_kindtemplate: kindtemplate_coercion;
     pc_env: Env.t;
     pc_loc : Location.t;
+    pc_name : string;
+    (** The name of the value that the coerced primitive implements, as
+        declared in the signature; it names the wrapper function. *)
   }
 
 and kindtemplate_coercion =
@@ -1226,6 +1237,7 @@ and signature_item_desc =
   | Tsig_class_type of class_type_declaration list
   | Tsig_attribute of attribute
   | Tsig_jkind of jkind_declaration
+  | Tsig_law of law_declaration
 
 and module_declaration =
     {
@@ -1281,12 +1293,14 @@ and 'repr include_kind =
       { input_coercion : (Ident.t * module_coercion) list
       ; input_repr : 'repr
       ; yielding : Mode.Yielding.l
+      ; staticity : Mode.Staticity.Const.t
       }
       (* S1 -> S2 *)
   | Tincl_gen_functor of
       { input_coercion : (Ident.t * module_coercion) list
       ; input_repr : 'repr
       ; yielding : Mode.Yielding.l
+      ; staticity : Mode.Staticity.Const.t
       }
       (* S1 -> () -> S2 *)
       (* In both functor cases, the [Mode.Yielding.l] is the join of the
@@ -1431,6 +1445,7 @@ and label_declaration =
      ld_id: Ident.t;
      ld_name: string loc;
      ld_uid: Uid.t;
+     ld_inherit: inherit_flag;
      ld_mutable: Types.mutability;
      ld_modalities: modalities;
      ld_type: core_type;
@@ -1562,6 +1577,95 @@ and jkind_declaration =
     jkind_loc: Location.t
    }
 
+and law_declaration =
+  { law_id: Ident.t;
+    law_name: string loc;
+    law_law: Types.law_declaration;
+    law_params: law_param list;
+    law_assumptions: spec_expression list;
+    law_conclusion: spec_expression;
+    law_attributes: attribute list;
+    law_loc: Location.t
+   }
+
+and law_param =
+  { lp_id: Ident.t;
+    lp_name: string loc;
+    lp_type: core_type
+   }
+
+(** Spectree expressions are a strict subset of the typedtree expressions,
+    constructed via [Translspec.spectree]. Since not all typedtree expressions
+    are valid spectree expressions, the AST below aims to be as minimal as
+    possible for the supported subset. This ensures that any consumers of
+    spectree do not have to consider expressions that are not constructible.
+    The only exceptions (i.e., expressions that are in principle part of the
+    AST but rejected by [Translspec.spectree]) are:
+
+    - certain primitives rejected by [Translspec.check_primitive] *)
+and spec_expression =
+  { stexp_desc: spec_expression_desc;
+    stexp_loc: Location.t;
+    stexp_extra: (spec_extra * Location.t) list;
+    stexp_type: Types.type_expr;
+    stexp_env: Env.t;
+  }
+
+and spec_expression_desc =
+  | Stexp_var of
+      { id: Ident.t;
+        name_loc: Location.t;
+        sort: Jkind.sort;
+        ident: spec_ident;
+      }
+        (** A parameter of the law, with the location of its name. *)
+  | Stexp_global of
+      { path: Path.unapplied;
+        lid: Longident.t loc;
+        sort: Jkind.sort;
+        ident: spec_ident;
+      }
+  | Stexp_primitive of
+      { path: Path.unapplied;
+        lid: Longident.t loc;
+        prim: Primitive.description;
+        modes: prim_instance_modes;
+        sort: Jkind.sort option;
+        yielding: Mode.Yielding.l;
+        ident: spec_ident;
+      }
+        (** [modes], [sort] and [yielding] as in [Id_prim]. *)
+  | Stexp_constant of Spec.constant
+  | Stexp_apply of
+      { funct: spec_expression;
+        args: (Spec.arg_label * spec_expression * Jkind.sort) list;
+        ret_mode: return_mode;
+        yielding: Mode.Yielding.l;
+      }
+
+(** The fields of [Texp_ident] other than the path, the name and the kind *)
+and spec_ident =
+  { sid_unique_use: unique_use;
+    sid_staticity: Mode.Staticity.r;
+    sid_mode: Mode.With_regionality.l;
+    sid_desc: spec_value_description;
+  }
+
+(** [Types.value_description] without its kind *)
+and spec_value_description =
+  { sval_type: Types.type_expr;
+    sval_modalities: Mode.Modality.t;
+    sval_lpoly: Types.Lpoly.t;
+    sval_loc: Location.t;
+    sval_zero_alloc: Zero_alloc.t;
+    sval_attributes: attributes;
+    sval_uid: Shape.Uid.t;
+  }
+
+and spec_extra =
+  | Stexp_constraint of core_type
+  | Stexp_inspected_type of [ `exp ] type_inspection
+
 type argument_interface = {
   ai_signature: Types.signature;
   ai_coercion_from_primary: module_coercion;
@@ -1577,6 +1681,7 @@ type implementation = {
   signature: Types.signature;
   argument_interface: argument_interface option;
   shape: Shape.t;
+  laws: Laws_data.t;  (** The laws to test. *)
 }
 (** A typechecked implementation including its module structure, its exported
     signature, and a coercion of the module against that signature.
@@ -1606,6 +1711,7 @@ type item_declaration =
   | Class of class_declaration
   | Class_type of class_type_declaration
   | Jkind of jkind_declaration
+  | Law of law_declaration
 (** [item_declaration] groups together items that correspond to the syntactic
     category of "declarations" which include types, values, modules, etc.
     declarations in signatures and their definitions in implementations. *)

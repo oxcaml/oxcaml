@@ -130,12 +130,12 @@ end
          : (consts (0))
             (non_consts ([0: ?, value<(consts (0)) (non_consts ([0: ?, *]))>]))
          (if param
-           (makeblock 0 (?,value<
-                            (consts (0))
-                             (non_consts ([0: ?,
-                                           value<
-                                            (consts (0))
-                                             (non_consts ([0: ?, *]))>]))>)
+           (makeblock 0
+             (?,
+              value<
+               (consts (0))
+                (non_consts ([0: ?,
+                              value<(consts (0)) (non_consts ([0: ?, *]))>]))>)
              (apply[yielding] f (field_imm 0 param))
              (apply[yielding] map f (field_imm 1 param)))
            0)))
@@ -154,13 +154,14 @@ end
                                      value<
                                       (consts (0)) (non_consts ([0: ?, *]))>]))
                     (if (%int_notequal i 0)
-                      (makeblock 0 (?,value<
-                                       (consts (0))
-                                        (non_consts ([0: ?,
-                                                      value<
-                                                       (consts (0))
-                                                        (non_consts (
-                                                        [0: ?, *]))>]))>)
+                      (makeblock 0
+                        (?,
+                         value<
+                          (consts (0))
+                           (non_consts ([0: ?,
+                                         value<
+                                          (consts (0))
+                                           (non_consts ([0: ?, *]))>]))>)
                         (apply[yielding] f i)
                         (apply[yielding] loop (%int_sub i 1)))
                       0)))

@@ -183,6 +183,7 @@ let split_direct_over_application apply ~callee's_code_id
       ~callsite_counter:None ~inlined:(Apply.inlined apply)
       ~inlining_state:(Apply.inlining_state apply)
       ~probe:(Apply.probe apply) ~position:(Apply.position apply)
+      ~yielding:(Apply.yielding apply)
       ~relative_history:(Apply.relative_history apply)
   in
   let perform_over_application_free_names =
@@ -261,7 +262,7 @@ let split_direct_over_application apply ~callee's_code_id
           ~free_names_of_handler:(Known handler_expr_free_names)
           ~is_exn_handler:false ~is_cold:false
       in
-      Let_cont.create_non_liftable after_over_application handler
+      Let_cont.create_non_recursive after_over_application handler
         ~body:(Expr.create_apply perform_over_application)
         ~free_names_of_body:(Known perform_over_application_free_names)
   in
@@ -307,10 +308,11 @@ let split_direct_over_application apply ~callee's_code_id
       ~inlined:(Apply.inlined apply)
       ~inlining_state:(Apply.inlining_state apply)
       ~probe:(Apply.probe apply) ~position:(Apply.position apply)
+      ~yielding:(Apply.yielding apply)
       ~relative_history:(Apply.relative_history apply)
   in
   let both_applications =
-    Let_cont.create_non_liftable after_full_application
+    Let_cont.create_non_recursive after_full_application
       after_full_application_handler
       ~body:(Expr.create_apply full_apply)
       ~free_names_of_body:(Known (Apply.free_names full_apply))
@@ -481,3 +483,102 @@ let add_symbol_projection dacc ~projected_from projection ~projection_bound_to
         let var = Bound_var.var projection_bound_to in
         DA.map_denv dacc ~f:(fun denv -> DE.add_symbol_projection denv var proj))
       ~var:(fun _ ~coercion:_ -> dacc)
+
+let is_lifted_constant_used uacc body lifted_constant =
+  let bound = LC.bound_static lifted_constant in
+  let is_in_free_names =
+    Name_occurrences.inter_domain_is_non_empty
+      (Name_occurrences.with_only_names_and_code_ids_promoting_newer_version_of
+         (RE.free_names body))
+      (Bound_static.free_names bound)
+  in
+  let speculative_toplevel, keep_code_id, code_ids_live =
+    match UA.reachable_code_ids uacc with
+    | Unknown ->
+      (* The reachable code ids are unknown. When we place lifted constants,
+         this only happens during speculative inlining at toplevel. In that case
+         the Flow analysis does not say which code ids are live. So a piece of
+         code is placed only when it occurs in the free names of the body (see
+         [is_in_free_names] above). An occurrence as the [newer_version_of] of
+         another piece of code counts.
+
+         The Flow analysis does follow the dependencies of code, including
+         [newer_version_of]. So the names that a placed piece of code depends on
+         are in the required names.
+
+         CR gbury: this may result in under-estimating the cost of inlining at
+         top-level because the increase in code size due to newly lifted
+         constants will be under-estimated. *)
+      true, false, false
+    | Known { live_code_ids; ancestors_of_live_code_ids } ->
+      (* We use ancestors of live code ids (which is a superset of live code
+         ids) here so that even for code ids that we will delete, we include a
+         binding, explicitly marking those code ids are deleted (rather than not
+         having any binding for those). *)
+      let disjoint_from_kept_code_ids =
+        Code_id.Set.disjoint
+          (Bound_static.code_being_defined bound)
+          live_code_ids
+      in
+      let disjoint_from_ancestors =
+        Code_id.Set.disjoint
+          (Bound_static.code_being_defined bound)
+          ancestors_of_live_code_ids
+      in
+      false, not disjoint_from_kept_code_ids, not disjoint_from_ancestors
+  in
+  let symbols_live =
+    not
+      (Name.Set.disjoint
+         (Name.set_of_symbol_set (Bound_static.symbols_being_defined bound))
+         (UA.required_names uacc))
+  in
+  (* Invariant check
+
+     Note: During speculation at toplevel, the data flow analysis does not
+     compute which code ids are reachable. So we cannot check that the free
+     names and the data flow result agree. *)
+  (* CR mshinwell: We could do this check during speculation at toplevel for
+     the lifted constants that bind at least one symbol. The data flow analysis
+     follows the dependencies of code. So if such a constant occurs in the free
+     names, one of its symbols should be required. To enable the check, replace
+     [not speculative_toplevel] below with [(not speculative_toplevel) ||
+     Bound_static.binds_symbols bound]. *)
+  if
+    Flambda_features.check_light_invariants ()
+    && is_in_free_names
+    && (not (symbols_live || keep_code_id || code_ids_live))
+    && not speculative_toplevel
+  then
+    Misc.fatal_errorf
+      "Data flow analysis result (required_name + reachable code ids) should \
+       be a superset of name_occurrences/free names.@\n\
+       symbols_live: %b / keep_code_id: %b / code_ids_live: %b@\n\
+       %a"
+      symbols_live keep_code_id code_ids_live Lifted_constant.print
+      lifted_constant;
+  is_in_free_names || symbols_live || code_ids_live
+
+let rec place_lifted_constants_if_used ~uacc ~body = function
+  | [] -> body, uacc
+  | lifted_constant :: other_lifted_constants ->
+    let body, uacc =
+      if is_lifted_constant_used uacc body lifted_constant
+      then EB.create_let_symbols uacc lifted_constant ~body
+      else body, uacc
+    in
+    place_lifted_constants_if_used ~uacc ~body other_lifted_constants
+
+let place_required_lifted_constants ~bound_names body uacc =
+  (* Determine which lifted constants need to be placed based on the names being
+     bound. *)
+  let uacc, lifted_constants_to_place =
+    UA.pop_lifted_constants_for_placement ~bound_names uacc
+  in
+  place_lifted_constants_if_used ~uacc ~body lifted_constants_to_place
+
+let place_all_remaining_lifted_constants expr uacc =
+  let uacc, lifted_constants_to_place =
+    UA.pop_all_remaining_lifted_constants_to_place uacc
+  in
+  place_lifted_constants_if_used ~uacc ~body:expr lifted_constants_to_place

@@ -145,6 +145,10 @@ val cfi_def_cfa_offset : bytes:int -> unit
     frame address. *)
 val cfi_offset : reg:int -> offset:int -> unit
 
+(** Note that the previous value of [reg] is saved at [offset] from the current
+    value of the register that the frame address is computed from. *)
+val cfi_rel_offset : reg:int -> offset:int -> unit
+
 (** Mark the beginning of a function, for CFI purposes. *)
 val cfi_startproc : unit -> unit
 
@@ -218,6 +222,14 @@ val protected : Asm_symbol.t -> unit
 (** Mark a symbol as "private extern" (see assembler documentation for details).
 *)
 val private_extern : Asm_symbol.t -> unit
+
+(** Set the architecture the assembler accepts, e.g. [arch "armv8.4-a"]. This
+    disables any extensions enabled before it. *)
+val arch : string -> unit
+
+(** Enable an optional instruction-set extension in the assembler, e.g.
+    [arch_extension "cssc"]. *)
+val arch_extension : string -> unit
 
 (** Mark an already encoded symbol as external. *)
 val extrn : Asm_symbol.t -> unit
@@ -460,10 +472,16 @@ module Directive : sig
         { str : string;
           comment : string option
         }
+    | Arch of string
+    | Arch_extension of string
     | Cfi_adjust_cfa_offset of int
     | Cfi_def_cfa_offset of int
     | Cfi_endproc
     | Cfi_offset of
+        { reg : int;
+          offset : int
+        }
+    | Cfi_rel_offset of
         { reg : int;
           offset : int
         }

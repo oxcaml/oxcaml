@@ -43,6 +43,7 @@ type mapper =
       mapper -> Parsetree.jkind_annotation -> Parsetree.jkind_annotation;
     jkind_declaration:
       mapper -> jkind_declaration -> jkind_declaration;
+    law_declaration: mapper -> law_declaration -> law_declaration;
     location: mapper -> Location.t -> Location.t;
     modalities: mapper -> modalities -> modalities;
     (* CR-someday lstevenson: If we ever want to inspect the [mode_modes] field,
@@ -64,6 +65,7 @@ type mapper =
     open_description: mapper -> open_description -> open_description;
     signature: mapper -> signature -> signature;
     signature_item: mapper -> signature_item -> signature_item;
+    spec_expression: mapper -> spec_expression -> spec_expression;
     structure: mapper -> structure -> structure;
     structure_item: mapper -> structure_item -> structure_item;
     typ: mapper -> core_type -> core_type;
@@ -156,18 +158,18 @@ let module_substitution sub x =
 
 let include_kind sub = function
   | Tincl_structure -> Tincl_structure
-  | Tincl_functor { input_coercion; input_repr; yielding } ->
+  | Tincl_functor { input_coercion; input_repr; yielding; staticity } ->
       let input_coercion =
         List.map
           (fun (nm, cc) -> (nm, sub.module_coercion sub cc)) input_coercion
       in
-      Tincl_functor { input_coercion; input_repr; yielding }
-  | Tincl_gen_functor { input_coercion; input_repr; yielding } ->
+      Tincl_functor { input_coercion; input_repr; yielding; staticity }
+  | Tincl_gen_functor { input_coercion; input_repr; yielding; staticity } ->
       let input_coercion =
         List.map
           (fun (nm, cc) -> (nm, sub.module_coercion sub cc)) input_coercion
       in
-      Tincl_gen_functor { input_coercion; input_repr; yielding }
+      Tincl_gen_functor { input_coercion; input_repr; yielding; staticity }
 
 let str_include_infos sub x =
   let incl_loc = sub.location sub x.incl_loc in
@@ -214,6 +216,7 @@ let structure_item sub {str_loc; str_desc; str_env} =
     | Tstr_open od -> Tstr_open (sub.open_declaration sub od)
     | Tstr_attribute attr -> Tstr_attribute (sub.attribute sub attr)
     | Tstr_jkind d -> Tstr_jkind (sub.jkind_declaration sub d)
+    | Tstr_law d -> Tstr_law (sub.law_declaration sub d)
   in
   {str_desc; str_env; str_loc}
 
@@ -331,6 +334,54 @@ let[@warning "+9"] jkind_declaration sub
   {jkind_id; jkind_name; jkind_jkind; jkind_annotation; jkind_attributes;
    jkind_loc}
 
+let spec_extra sub = function
+  | Stexp_constraint cty -> Stexp_constraint (sub.typ sub cty)
+  | Stexp_inspected_type _ as e -> e
+
+let spec_expression sub
+      {stexp_desc; stexp_loc; stexp_extra; stexp_type; stexp_env} =
+  let stexp_desc =
+    match stexp_desc with
+    | Stexp_var r -> Stexp_var { r with name_loc = sub.location sub r.name_loc }
+    | Stexp_global r -> Stexp_global { r with lid = map_loc_lid sub r.lid }
+    | Stexp_primitive r ->
+        Stexp_primitive { r with lid = map_loc_lid sub r.lid }
+    | Stexp_constant _ as d -> d
+    | Stexp_apply {funct; args; ret_mode; yielding} ->
+        let funct = sub.spec_expression sub funct in
+        let args =
+          List.map
+            (fun (lbl, e, sort) -> (lbl, sub.spec_expression sub e, sort))
+            args
+        in
+        Stexp_apply {funct; args; ret_mode; yielding}
+  in
+  let stexp_extra =
+    List.map
+      (fun (extra, loc) -> (spec_extra sub extra, sub.location sub loc))
+      stexp_extra
+  in
+  {stexp_desc; stexp_loc = sub.location sub stexp_loc; stexp_extra; stexp_type;
+   stexp_env = sub.env sub stexp_env}
+
+let[@warning "+9"] law_declaration sub
+     {law_id; law_name; law_law; law_params; law_assumptions; law_conclusion;
+      law_attributes; law_loc} =
+  let law_name = map_loc sub law_name in
+  let law_params =
+    List.map
+      (fun {lp_id; lp_name; lp_type} ->
+         {lp_id; lp_name = map_loc sub lp_name;
+          lp_type = sub.typ sub lp_type})
+      law_params
+  in
+  let law_assumptions = List.map (sub.spec_expression sub) law_assumptions in
+  let law_conclusion = sub.spec_expression sub law_conclusion in
+  let law_attributes = sub.attributes sub law_attributes in
+  let law_loc = sub.location sub law_loc in
+  {law_id; law_name; law_law; law_params; law_assumptions; law_conclusion;
+   law_attributes; law_loc}
+
 let pat_extra sub = function
   | Tpat_unpack as d -> d
   | Tpat_type (path,lid) -> Tpat_type (path, map_loc_lid sub lid)
@@ -391,6 +442,9 @@ let pat
     | Tpat_fun_layout { id; name; uid; sort; mode; lpoly } ->
         Tpat_fun_layout { id; name = map_loc sub name; uid; sort; mode; lpoly }
     | Tpat_addr (mut, arg_sort, p) -> Tpat_addr (mut, arg_sort, sub.pat sub p)
+    | Tpat_deref d ->
+        Tpat_deref { d with pattern = Option.map (sub.pat sub) d.pattern;
+                            name = map_loc sub d.name }
     | Tpat_lazy p -> Tpat_lazy (sub.pat sub p)
     | Tpat_value p ->
        (as_computation_pattern (sub.pat sub (p :> pattern))).pat_desc
@@ -825,6 +879,7 @@ let signature_item sub x =
     | Tsig_open od -> Tsig_open (sub.open_description sub od)
     | Tsig_attribute attr -> Tsig_attribute (sub.attribute sub attr)
     | Tsig_jkind jd -> Tsig_jkind (sub.jkind_declaration sub jd)
+    | Tsig_law ld -> Tsig_law (sub.law_declaration sub ld)
   in
   {sig_loc; sig_desc; sig_env}
 
@@ -884,12 +939,14 @@ let open_declaration sub od =
 
 let module_coercion sub = function
   | Tcoerce_none -> Tcoerce_none
-  | Tcoerce_functor (c1,c2,yielding) ->
+  | Tcoerce_functor (c1,c2,yielding,staticity) ->
       Tcoerce_functor
-        (sub.module_coercion sub c1, sub.module_coercion sub c2, yielding)
+        (sub.module_coercion sub c1, sub.module_coercion sub c2, yielding,
+          staticity)
   | Tcoerce_alias (env, p, c1) ->
       Tcoerce_alias (sub.env sub env, p, sub.module_coercion sub c1)
-  | Tcoerce_structure { input_repr; output_repr; pos_cc_list; id_pos_list } ->
+  | Tcoerce_structure
+      { input_repr; output_repr; pos_cc_list; output_names; id_pos_list } ->
       let pos_cc_list =
         List.map
           (fun (i,c) -> i, sub.module_coercion sub c) pos_cc_list
@@ -897,7 +954,8 @@ let module_coercion sub = function
       let id_pos_list =
         List.map (fun (id,i,c) -> id, i, sub.module_coercion sub c) id_pos_list
       in
-      Tcoerce_structure { input_repr; output_repr; pos_cc_list; id_pos_list }
+      Tcoerce_structure
+        { input_repr; output_repr; pos_cc_list; output_names; id_pos_list }
   | Tcoerce_primitive pc ->
       Tcoerce_primitive {pc with pc_loc = sub.location sub pc.pc_loc;
                                  pc_env = sub.env sub pc.pc_env}
@@ -1214,6 +1272,7 @@ let default =
     extension_constructor;
     jkind_annotation;
     jkind_declaration;
+    law_declaration;
     location;
     modalities;
     modes;
@@ -1232,6 +1291,7 @@ let default =
     open_description;
     signature;
     signature_item;
+    spec_expression;
     structure;
     structure_item;
     typ;

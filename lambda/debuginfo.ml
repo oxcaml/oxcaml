@@ -28,6 +28,7 @@ module Scoped_location = struct
     | Sc_method_definition
     | Sc_partial_or_eta_wrapper
     | Sc_lazy
+    | Sc_compiler_generated
 
   let equal_scope_item si1 si2 =
     match si1, si2 with
@@ -37,17 +38,33 @@ module Scoped_location = struct
     | Sc_class_definition, Sc_class_definition
     | Sc_method_definition, Sc_method_definition
     | Sc_partial_or_eta_wrapper, Sc_partial_or_eta_wrapper
-    | Sc_lazy, Sc_lazy -> true
+    | Sc_lazy, Sc_lazy
+    | Sc_compiler_generated, Sc_compiler_generated -> true
     | (Sc_anonymous_function | Sc_value_definition | Sc_module_definition
       | Sc_class_definition | Sc_method_definition | Sc_partial_or_eta_wrapper
-      | Sc_lazy), _ -> false
+      | Sc_lazy | Sc_compiler_generated), _ -> false
+
+  type anonymous_counters =
+    { next_function : int ref;
+      next_module : int ref;
+      next_lazy : int ref;
+    }
 
   type scopes =
     | Empty
     | Cons of {item: scope_item; str: string; str_fun: string; name : string; prev: scopes;
                assume_zero_alloc: ZA.Assume_info.t;
                mangling_item:
-                 Compilation_unit.t Structured_mangling.path_item option}
+                 Compilation_unit.t Structured_mangling.path_item option;
+               anonymous_counters: anonymous_counters;
+               (* The numbers of anonymous functions, modules and lazy
+                  expressions entered so far directly under this scope, which
+                  are the ordinals the next ones receive in their
+                  [mangling_item]. Counting each kind separately keeps the
+                  ordinals of one kind stable when an item of another kind is
+                  added. Shared by the copies of the scope that
+                  [update_assume_zero_alloc] makes. *)
+              }
 
   let str = function
     | Empty -> ""
@@ -57,9 +74,27 @@ module Scoped_location = struct
     | Empty -> "(fun)"
     | Cons r -> r.str_fun
 
+  let no_anonymous_items () =
+    { next_function = ref 0; next_module = ref 0; next_lazy = ref 0 }
+
   let cons scopes item str name mangling_item ~assume_zero_alloc =
     Cons {item; str; str_fun = str ^ ".(fun)"; name; prev = scopes;
-          assume_zero_alloc; mangling_item}
+          assume_zero_alloc; mangling_item;
+          anonymous_counters = no_anonymous_items ()}
+
+  (* Allocates the ordinal of the next anonymous item of the kind selected by
+     [counter] directly under [scopes]. *)
+  let next_anonymous scopes counter =
+    match scopes with
+    | Empty ->
+      (* There is no enclosing scope to count in. The stamps appended to the
+         mangling path keep such symbols unique nonetheless. *)
+      0
+    | Cons { anonymous_counters; _ } ->
+      let counter = counter anonymous_counters in
+      let n = !counter in
+      incr counter;
+      n
 
   let empty_scopes = Empty
 
@@ -80,26 +115,24 @@ module Scoped_location = struct
     | Empty -> s
     | Cons {str; _} -> str ^ sep ^ s
 
-  let enter_anonymous_function ~scopes ~assume_zero_alloc ~loc =
+  let enter_anonymous_function ~scopes ~assume_zero_alloc =
     let str = str_fun scopes in
-    let (file, line, col) = Location.get_pos_info loc.loc_start in
-    let file = Filename.basename file in
     let mangling_item : _ Structured_mangling.path_item option =
-      Some (Anonymous_function (line, col, Some file))
+      Some
+        (Anonymous_function (next_anonymous scopes (fun c -> c.next_function)))
     in
     Cons {item = Sc_anonymous_function; str; str_fun = str; name = ""; prev = scopes;
-          assume_zero_alloc; mangling_item }
+          assume_zero_alloc; mangling_item;
+          anonymous_counters = no_anonymous_items () }
 
-  let enter_anonymous_module ~scopes ~loc =
+  let enter_anonymous_module ~scopes =
     let str = str scopes in
-    let (file, line, col) = Location.get_pos_info loc.loc_start in
-    let file = Filename.basename file in
     let mangling_item : _ Structured_mangling.path_item option =
-      Some (Anonymous_module (line, col, Some file))
+      Some (Anonymous_module (next_anonymous scopes (fun c -> c.next_module)))
     in
     Cons {item = Sc_module_definition; str; str_fun = str ^ ".(fun)"; name = "";
           prev = scopes; assume_zero_alloc = ZA.Assume_info.none;
-          mangling_item }
+          mangling_item; anonymous_counters = no_anonymous_items () }
 
   let enter_value_definition ~scopes ~assume_zero_alloc id =
     cons scopes Sc_value_definition (dot scopes (Ident.name id)) (Ident.name id)
@@ -128,18 +161,51 @@ module Scoped_location = struct
       | Cons {item = Sc_class_definition; _} -> dot ~sep:"#" scopes s
       | _ -> dot scopes s
     in
+    (* Translclass binds the method's function as [method_<name>]; the
+       mangling item matches, so the binder's name identifies the function. *)
     cons scopes Sc_method_definition str s
-      ~assume_zero_alloc:ZA.Assume_info.none (Some (Function s))
+      ~assume_zero_alloc:ZA.Assume_info.none
+      (Some (Function ("method_" ^ s)))
 
-  let enter_lazy ~scopes = cons scopes Sc_lazy (str scopes) ""
-                             ~assume_zero_alloc:ZA.Assume_info.none None
+  let enter_lazy ~scopes =
+    cons scopes Sc_lazy (str scopes) "" ~assume_zero_alloc:ZA.Assume_info.none
+      (Some (Lazy (next_anonymous scopes (fun c -> c.next_lazy))))
 
-  let enter_partial_or_eta_wrapper ~scopes ~loc =
-    let (file, line, col) = Location.get_pos_info loc.loc_start in
-    let file = Filename.basename file in
-    cons scopes Sc_partial_or_eta_wrapper (dot ~no_parens:() scopes "(partial)")
-      "" ~assume_zero_alloc:ZA.Assume_info.none
-      (Some (Partial_function (line, col, Some file)))
+  (* The wrapper closures of partial applications and of eta-expansions share
+     a scope item; only the former get a mangling item. *)
+  let enter_wrapper ?(assume_zero_alloc = ZA.Assume_info.none) ~scopes ~str
+      mangling_item =
+    cons scopes Sc_partial_or_eta_wrapper str "" ~assume_zero_alloc
+      mangling_item
+
+  let partial_str scopes = dot ~no_parens:() scopes "(partial)"
+
+  (* The closure created by a partial application compiled by the frontend.
+     [callee] is the mangling path of the function being applied, empty when
+     it is unknown. *)
+  let enter_partial_application ~scopes ~callee =
+    enter_wrapper ~scopes ~str:(partial_str scopes) (Some (Partial callee))
+
+  (* The eta-expansion of a primitive used as a first-class value. This is not
+     a partial application, so it gets no mangling item: the wrapper is the
+     value the enclosing binding defines. *)
+  let enter_eta_wrapper ~scopes =
+    enter_wrapper ~scopes ~str:(partial_str scopes) None
+
+  (* The closure created by a partial application compiled by the middle end,
+     whose scopes are those of the application site. [str], which names
+     functions in DWARF and assembly output, is left as it is, except that a
+     wrapper without any enclosing scope is named like the frontend's. The
+     site's zero_alloc assumption is kept too: the zero_alloc checker consults
+     the wrapper's debug info for the allocation of its closure, so a
+     [[@zero_alloc assume]] on the application still covers it. *)
+  let add_partial_application_item ~scopes callee =
+    let str, assume_zero_alloc =
+      match scopes with
+      | Empty -> partial_str scopes, ZA.Assume_info.none
+      | Cons { str; assume_zero_alloc; _ } -> str, assume_zero_alloc
+    in
+    enter_wrapper ~scopes ~str ~assume_zero_alloc (Some (Partial callee))
 
   let update_assume_zero_alloc ~scopes ~assume_zero_alloc =
     match scopes with
@@ -157,6 +223,17 @@ module Scoped_location = struct
     match scopes with
     | Empty -> ZA.Assume_info.none
     | Cons { assume_zero_alloc; _ } -> assume_zero_alloc
+
+  (* A function the compiler derives from the function defined by [scopes]:
+     see [Structured_mangling.marker_payload]. The string form, which names
+     functions in DWARF and assembly output, is left as it is, and so is the
+     zero_alloc assumption, which the derived function's body inherits. Its
+     own scope item tells consumers such as FDO that the function is not
+     anonymous: it stands for the function it derives from. *)
+  let enter_compiler_generated ~scopes marker =
+    cons scopes Sc_compiler_generated (str scopes) ""
+      ~assume_zero_alloc:(get_assume_zero_alloc ~scopes)
+      (Some (Function (Structured_mangling.marker_payload marker)))
 
   let string_of_scopes ~include_zero_alloc = function
     | Empty -> "<unknown>"
@@ -217,7 +294,7 @@ module Scoped_location = struct
   let map_scopes f t =
     match t with
     | Loc_unknown -> Loc_unknown
-    | Loc_known { loc; scopes } -> Loc_known { loc; scopes = f ~scopes ~loc }
+    | Loc_known { loc; scopes } -> Loc_known { loc; scopes = f scopes }
 end
 
 type item = {
@@ -540,51 +617,26 @@ let rec path_of_debug_info_scopes acc (scopes : Scoped_location.scopes) =
   | Cons { prev; mangling_item = Some mangling_item; _ } ->
     path_of_debug_info_scopes (mangling_item :: acc) prev
 
-let to_structured_mangling_path ~name dbg :
+let to_structured_mangling_path dbg :
     Compilation_unit.t Structured_mangling.path =
-  (* An anonymous function or module is precisely located by its own position
-     information, so the scopes enclosing it (its ancestors, up to the
-     compilation unit) are redundant. [located_by_child] becomes true once we
-     have passed such an item; while it is set we drop every enclosing item
-     except compilation units, which keep it and reset the flag. (There is no
-     need to worry about the inlining marker, since it is inserted later by
-     [mangle_ident].) *)
-  let rec collapse_anonymous ~located_by_child
-      (path : Compilation_unit.t Structured_mangling.path) =
-    match path with
-    | [] -> []
-    | (Compilation_unit _ as cu) :: path ->
-      cu :: collapse_anonymous ~located_by_child:false path
-    | _ :: path when located_by_child ->
-      collapse_anonymous ~located_by_child path
-    | ((Anonymous_function _ | Anonymous_module _) as item) :: path ->
-      item :: collapse_anonymous ~located_by_child:true path
-    | item :: path -> item :: collapse_anonymous ~located_by_child:false path
-  in
-  (* Drop the suffix of partial applications and the innermost named function
-     (if any), then end the path with [name], the name the middle end gave the
-     function. We append it even after an innermost anonymous function (which
-     is kept for its position). *)
-  let rec drop_partials_and_adjust_function_name ~name
-      (path : Compilation_unit.t Structured_mangling.path)
-      =
-    match path with
-    | Partial_function _ :: path ->
-      drop_partials_and_adjust_function_name ~name path
-    | Function _ :: path -> Structured_mangling.Function name :: path
-    | path -> Structured_mangling.Function name :: path
-  in
-  let path_from_debug =
-    match to_items dbg with
-    | [] -> []
-    | item :: _ ->
-      (* CR sspies: The list of debuginfo items can contain more than one item
-         in case of inlining (see [merge]). For the moment, we use the first
-         item. In the future, it would be good to track the original source of
-         the function. See #5099. *)
-      path_of_debug_info_scopes [] item.dinfo_scopes
-  in
-  List.rev path_from_debug
-  |> collapse_anonymous ~located_by_child:false
-  |> drop_partials_and_adjust_function_name ~name
-  |> List.rev
+  match to_items dbg with
+  | [] -> []
+  | item :: _ ->
+    (* CR sspies: The list of debuginfo items can contain more than one item
+       in case of inlining (see [merge]). For the moment, we use the first
+       item. In the future, it would be good to track the original source of
+       the function. See #5099. *)
+    path_of_debug_info_scopes [] item.dinfo_scopes
+
+let add_partial_application_item ~callee t =
+  match t.dbg with
+  | [] ->
+    (* Without location information there is no scope to record the callee in;
+       the wrapper is then named like any other function. *)
+    t
+  | item :: items ->
+    let dinfo_scopes =
+      Scoped_location.add_partial_application_item ~scopes:item.dinfo_scopes
+        callee
+    in
+    { t with dbg = { item with dinfo_scopes } :: items }

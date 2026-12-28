@@ -107,6 +107,7 @@ STDLIB_MODULE_BASENAMES = \
   moreLabels \
   stdLabels \
   dynamic \
+  camlinternalEffect \
   effect \
   camlinternalComprehension \
   camlinternalQuote \

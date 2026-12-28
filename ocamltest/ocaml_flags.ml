@@ -31,11 +31,17 @@ let runtime_variant_flags () = match Ocaml_files.runtime_variant() with
   | Ocaml_files.Debug -> " -runtime-variant d"
   | Ocaml_files.Instrumented -> " -runtime-variant i"
 
+let target_flags = function
+  | Ocaml_backends.Native | Ocaml_backends.Bytecode -> ""
+  | Ocaml_backends.Jsir_js -> "-target js_of_ocaml"
+  | Ocaml_backends.Jsir_wasm -> "-target wasm_of_ocaml"
+
 let runtime_flags env backend c_files =
   let runtime_library_flags = "-I " ^
     Ocaml_directories.runtime in
   let rt_flags = match backend with
     | Ocaml_backends.Native -> runtime_variant_flags ()
+    | Ocaml_backends.Jsir_js | Ocaml_backends.Jsir_wasm -> ""
     | Ocaml_backends.Bytecode ->
       begin
         if c_files then begin (* custom mode *)
@@ -54,7 +60,7 @@ let runtime_flags env backend c_files =
 let toplevel_default_flags =
   "-noinit -no-version -noprompt \
    -alert -unsafe_multidomain \
-   -alert -do_not_spawn_domains \
+   -alert -use_multicore \
    -alert -unsafe_effects"
 
 let ocamlobjinfo_default_flags = "-null-crc"

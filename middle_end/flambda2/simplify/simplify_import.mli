@@ -60,6 +60,7 @@ module SC = Static_const
 module SE = Simplified_expr
 module SPR = Simplify_primitive_result
 module T = Flambda2_types
+module TA = Flambda2_types.Typing_acc
 module TE = Flambda2_types.Typing_env
 module TEE = Flambda2_types.Typing_env_extension
 module UA = Upwards_acc

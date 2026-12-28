@@ -125,7 +125,7 @@ let make_block ~dbg kind alloc_mode args =
   match (kind : P.Block_kind.t) with
   | Values (tag, _) ->
     let tag = Tag.Scannable.to_int tag in
-    C.make_alloc ~mode dbg ~tag args
+    C.make_alloc ~strict_init:false ~mode dbg ~tag args
   | Naked_floats ->
     let tag = Tag.to_int Tag.double_array_tag in
     C.make_float_alloc ~mode dbg ~tag args
@@ -135,7 +135,8 @@ let make_block ~dbg kind alloc_mode args =
       List.map C.memory_chunk_of_kind (mixed_block_kinds shape)
     in
     let tag = Tag.Scannable.to_int tag in
-    C.make_mixed_alloc ~mode dbg ~tag ~value_prefix_size args args_memory_chunks
+    C.make_mixed_alloc ~strict_init:false ~mode dbg ~tag ~value_prefix_size args
+      args_memory_chunks
 
 let memory_chunk_of_flat_suffix_element :
     K.flat_suffix_element -> Cmm.memory_chunk = function
@@ -238,14 +239,15 @@ let make_non_scannable_unboxed_product_array ~dbg kind mode args =
         mem_chunks_per_non_unarized_element.(index))
       args
   in
-  C.make_mixed_alloc ~mode dbg ~tag:0 ~value_prefix_size:0 args mem_chunks
+  C.make_mixed_alloc ~strict_init:false ~mode dbg ~tag:0 ~value_prefix_size:0
+    args mem_chunks
 
 let make_array ~dbg kind alloc_mode args =
   check_alloc_fields args;
   let mode = C.alloc_mode_for_allocations_to_cmm alloc_mode in
   match (kind : P.Array_kind.t) with
   | Immediates | Gc_ignorable_values | Values ->
-    C.make_alloc ~mode dbg ~tag:0 args
+    C.make_alloc ~strict_init:false ~mode dbg ~tag:0 args
   | Naked_floats ->
     C.make_float_alloc ~mode dbg ~tag:(Tag.to_int Tag.double_array_tag) args
   | Naked_float32s -> C.allocate_unboxed_float32_array ~elements:args mode dbg
@@ -262,7 +264,7 @@ let make_array ~dbg kind alloc_mode args =
   | Naked_masks -> C.allocate_unboxed_mask_array ~elements:args mode dbg
   | Unboxed_product _ ->
     if P.Array_kind.must_be_gc_scannable kind
-    then C.make_alloc ~mode dbg ~tag:0 args
+    then C.make_alloc ~strict_init:false ~mode dbg ~tag:0 args
     else make_non_scannable_unboxed_product_array ~dbg kind mode args
 
 let array_length ~dbg arr (kind : P.Array_kind.t) =
@@ -277,20 +279,44 @@ let array_length ~dbg arr (kind : P.Array_kind.t) =
   | Unboxed_product
       ( [Naked_vec128s; Naked_vec128s]
       | [Naked_vec128s; Naked_vec128s; Naked_vec128s; Naked_vec128s] ) ->
+    (* As described below, [Array_length] in [Flambda_primitive] is a
+       unarized-array-length operation for unboxed products. *)
     C.unboxed_vec128_array_length arr dbg
   | Naked_vec256s -> C.unboxed_vec256_array_length arr dbg
   | Naked_vec512s -> C.unboxed_vec512_array_length arr dbg
   | Naked_masks -> C.unboxed_mask_array_length arr dbg
-  | Immediates | Gc_ignorable_values | Values | Naked_floats | Unboxed_product _
-    ->
+  | Immediates | Gc_ignorable_values | Values | Naked_floats ->
     (* [Paddrarray] may be a lie sometimes, but we know for certain that the bit
-       width of floats is equal to the machine word width (see flambda2.ml).
-
-       For unboxed products, note that [Array_length] in [Flambda_primitive] is
+       width of floats is equal to the machine word width (see flambda2.ml). *)
+    assert (C.wordsize_shift = C.numfloat_shift);
+    C.addr_array_length arr dbg
+  | Unboxed_product _ ->
+    (* For unboxed products, note that [Array_length] in [Flambda_primitive] is
        a unarized-array-length operation, that arrays of unboxed products are
        represented by mixed blocks with tag zero (not custom blocks), and that
        arrays of unboxed products are not packed in any way (e.g. int32_u
-       elements occupy 64 bits). *)
+       elements occupy 64 bits). Each unarized component must occupy a single
+       machine word (multi-word vector products other than the special-cased
+       vec128 ones above are not supported). *)
+    let element_takes_one_word element_kind =
+      match Flambda_kind.With_subkind.kind element_kind with
+      | Value
+      | Naked_number
+          ( Naked_immediate | Naked_float32 | Naked_float | Naked_int8
+          | Naked_int16 | Naked_int32 | Naked_int64 | Naked_nativeint
+          | Naked_mask ) ->
+        true
+      | Region | Rec_info
+      | Naked_number (Naked_vec128 | Naked_vec256 | Naked_vec512) ->
+        false
+    in
+    if
+      not
+        (List.for_all element_takes_one_word (P.Array_kind.element_kinds kind))
+    then
+      Misc.fatal_errorf
+        "Unsupported unboxed product array kind in [array_length]:@ %a"
+        P.Array_kind.print kind;
     assert (C.wordsize_shift = C.numfloat_shift);
     C.addr_array_length arr dbg
 
@@ -746,7 +772,9 @@ let string_like_load ~dbg kind width ~str ~index =
     string_like_load_aux ~ptr_out_of_heap:false ~dbg width ~str ~index
   | Bigstring ->
     let ba_data_addr = C.field_address str 1 dbg in
-    let ba_data = C.load ~dbg Word_int Mutable ~addr:ba_data_addr in
+    let ba_data =
+      C.load ~dbg Word_out_of_heap_data_pointer Mutable ~addr:ba_data_addr
+    in
     C.bind "ba_data" ba_data (fun str ->
         string_like_load_aux ~ptr_out_of_heap:true ~dbg width ~str ~index)
 
@@ -783,7 +811,7 @@ let bytes_or_bigstring_set ~dbg kind width ~bytes ~index ~new_value =
         ~new_value
     | Bigstring ->
       let addr = C.field_address bytes 1 dbg in
-      let ba_data = C.load ~dbg Word_int Mutable ~addr in
+      let ba_data = C.load ~dbg Word_out_of_heap_data_pointer Mutable ~addr in
       C.bind "ba_data" ba_data (fun bytes ->
           bytes_or_bigstring_set_aux ~ptr_out_of_heap:true ~dbg width ~bytes
             ~index ~new_value)
@@ -1166,6 +1194,7 @@ let nullary_primitive _env res dbg prim =
   | Dls_get -> None, res, C.dls_get ~dbg
   | Tls_get -> None, res, C.tls_get ~dbg
   | Domain_index -> None, res, C.domain_index ~dbg
+  | Thread_self_id -> None, res, C.thread_self_id ~dbg
   | Poll -> None, res, C.poll ~dbg
   | Cpu_relax -> None, res, C.cpu_relax ~dbg
 
@@ -1221,7 +1250,8 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
   | Num_conv { src; dst } ->
     let extra, expr = arithmetic_conversion dbg src dst arg in
     extra, res, expr
-  | Boolean_not -> None, res, C.mk_not dbg arg
+  | Boolean_not Tagged_bool -> None, res, C.mk_not dbg arg
+  | Boolean_not Naked_bool -> None, res, C.mk_not_untagged dbg arg
   | Reinterpret_64_bit_word reinterpret ->
     let cmm =
       match reinterpret with
@@ -1229,6 +1259,13 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
       | Unboxed_int64_as_tagged_int63 -> C.or_int (C.int 1 ~dbg) arg dbg
       | Unboxed_int64_as_unboxed_float64 -> C.int64_as_float ~dbg arg
       | Unboxed_float64_as_unboxed_int64 -> C.float_as_int64 ~dbg arg
+    in
+    None, res, cmm
+  | Reinterpret_32_bit_word reinterpret ->
+    let cmm =
+      match reinterpret with
+      | Unboxed_int32_as_unboxed_float32 -> C.int32_as_float32 ~dbg arg
+      | Unboxed_float32_as_unboxed_int32 -> C.float32_as_int32 ~dbg arg
     in
     None, res, cmm
   | Reinterpret_boxed_vector -> None, res, arg
@@ -1295,15 +1332,16 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
        and the fact that they will be forbidden entirely in OCaml 5. *)
     ( None,
       res,
-      C.ite
-        (C.or_int
-           (C.and_int arg (C.int 1 ~dbg) dbg)
-           (C.eq arg (C.int 0 ~dbg) ~dbg)
-           dbg)
-        ~dbg ~then_:(C.int 0 ~dbg) ~then_dbg:dbg
-        ~then_annots:Branch_annotations.default
-        ~else_:(C.eq (C.get_tag arg dbg) (C.int Obj.double_tag ~dbg) ~dbg)
-        ~else_dbg:dbg ~else_annots:Branch_annotations.default )
+      C.bind "arg" arg (fun arg ->
+          C.ite
+            (C.or_int
+               (C.and_int arg (C.int 1 ~dbg) dbg)
+               (C.eq arg (C.int 0 ~dbg) ~dbg)
+               dbg)
+            ~dbg ~then_:(C.int 0 ~dbg) ~then_dbg:dbg
+            ~then_annots:Branch_annotations.default
+            ~else_:(C.eq (C.get_tag arg dbg) (C.int Obj.double_tag ~dbg) ~dbg)
+            ~else_dbg:dbg ~else_annots:Branch_annotations.default) )
   | Is_flat_float_array ->
     None, res, C.eq ~dbg (C.get_tag arg dbg) (C.floatarray_tag dbg)
   | End_region { ghost = false } | End_try_region { ghost = false } ->
@@ -1320,7 +1358,7 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
   | Make_lazy { lazy_tag; alloc_region = _ } ->
     (* CR alloc_regions: propagate alloc_regions to CMM. *)
     let tag = Tag.to_int (P.Lazy_block_tag.to_tag lazy_tag) in
-    None, res, C.make_alloc ~mode:Heap dbg ~tag [arg]
+    None, res, C.make_alloc ~strict_init:true ~mode:Heap dbg ~tag [arg]
 
 let binary_primitive env dbg f (_x_simple : Simple.t option)
     (_y_simple : Simple.t option) (x : Cmm.expression) (y : Cmm.expression) =
@@ -1359,7 +1397,7 @@ let binary_primitive env dbg f (_x_simple : Simple.t option)
     C.store ~dbg memory_chunk Assignment ~addr:x ~new_value:y
     |> C.return_unit dbg
   | Read_offset (kind, mut) ->
-    let addr = C.add_int x y dbg in
+    let addr = C.add_int_ptr ~ptr_out_of_heap:false x y dbg in
     let memory_chunk = C.memory_chunk_of_kind kind in
     C.load ~dbg memory_chunk mut ~addr
 
@@ -1397,17 +1435,19 @@ let ternary_primitive _env dbg f (_x_simple : Simple.t option)
       x
       (atomic_offset offset_units y)
       ~new_value:z
-  | Write_offset (write_offset_kind, kind, mode) ->
+  | Write_offset (write_offset_kind, kind) ->
     let memory_chunk = C.memory_chunk_of_kind kind in
     let store =
       if KS.must_be_gc_scannable kind
       then
         (* x = base, y = byte offset, z = new value *)
-        let write_into_block =
+        let write_into_heap x =
+          let addr = C.add_int_ptr ~ptr_out_of_heap:false x y dbg in
+          C.caml_modify ~dbg addr z
+        in
+        let write_into_block x (mode : Alloc_mode.For_assignments.t) =
           match mode with
-          | Heap ->
-            let addr = C.add_int x y dbg in
-            C.caml_modify ~dbg addr z
+          | Heap -> write_into_heap x
           | Local ->
             (* divide to convert offset from bytes to field number *)
             C.caml_modify_local ~dbg x
@@ -1418,16 +1458,21 @@ let ternary_primitive _env dbg f (_x_simple : Simple.t option)
            NULL, in which case byte_offset is a pointer we store to directly.
            See comment under [Write_offset] in [flambda_primitive.mli]. *)
         match write_offset_kind with
-        | Into_block -> write_into_block
-        | Into_block_or_off_heap ->
-          let base_is_null = C.eq ~dbg x (C.nativeint ~dbg 0n) in
-          C.ite ~dbg base_is_null
-            ~then_:(C.store ~dbg memory_chunk Assignment ~addr:y ~new_value:z)
-            ~else_:write_into_block ~then_dbg:dbg ~else_dbg:dbg
-            ~then_annots:Branch_annotations.default
-            ~else_annots:Branch_annotations.default
+        | Into_block mode -> write_into_block x mode
+        | Into_heap -> write_into_heap x
+        | Into_block_or_off_heap mode ->
+          (* The base is used both in the test and in one of the arms, so it is
+             bound. *)
+          C.bind "base" x (fun x ->
+              let base_is_null = C.eq ~dbg x (C.nativeint ~dbg 0n) in
+              C.ite ~dbg base_is_null
+                ~then_:
+                  (C.store ~dbg memory_chunk Assignment ~addr:y ~new_value:z)
+                ~else_:(write_into_block x mode) ~then_dbg:dbg ~else_dbg:dbg
+                ~then_annots:Branch_annotations.default
+                ~else_annots:Branch_annotations.default)
       else
-        let addr = C.add_int x y dbg in
+        let addr = C.add_int_ptr ~ptr_out_of_heap:false x y dbg in
         C.store ~dbg memory_chunk Assignment ~addr ~new_value:z
     in
     C.return_unit dbg store
@@ -1444,9 +1489,9 @@ let quaternary_primitive _env dbg f (_x_simple : Simple.t option)
       x
       (atomic_offset offset_units y)
       ~old_value:z ~new_value:w
-  | Atomic_compare_exchange { offset_units; atomic_kind = _; args_kind; mode }
-    ->
-    C.atomic_compare_exchange ~dbg (imm_or_ptr args_kind)
+  | Atomic_compare_exchange { offset_units; atomic_kind; args_kind; mode } ->
+    C.atomic_compare_exchange ~dbg ~atomic_kind:(imm_or_ptr atomic_kind)
+      ~args_kind:(imm_or_ptr args_kind)
       ~mode:(Alloc_mode.For_assignments.to_lambda mode)
       x
       (atomic_offset offset_units y)
@@ -1522,9 +1567,8 @@ let trans_prim : To_cmm_env.t To_cmm_env.trans_prim =
   }
 
 let consider_inlining_effectful_expressions p =
-  (* By default we are very conservative about the inlining of effectful
-     expressions into the arguments of primitives. We consider inlining in the
-     following cases:
+  (* Effectful expressions are not inlined into the arguments of primitives,
+     except in the following case:
 
      - in the case where the primitive compiles directly to an allocation.
      Unlike for most primitives, inlining of the arguments gives a real benefit
@@ -1539,15 +1583,15 @@ let consider_inlining_effectful_expressions p =
      that the Cmm translation for such primitive both respects right-to-left
      evaluation order and does not duplicate any arguments. *)
   match[@ocaml.warning "-4"] (p : P.t) with
-  | Variadic ((Make_block _ | Make_array _), _) -> Some true
+  | Variadic ((Make_block _ | Make_array _), _) -> true
   | Nullary _ | Unary _ | Binary _ | Ternary _ | Quaternary _ | Variadic _ ->
-    None
+    false
 
 let prim_simple env res dbg p =
   let consider_inlining_effectful_expressions =
     consider_inlining_effectful_expressions p
   in
-  let arg = arg ?consider_inlining_effectful_expressions ~dbg in
+  let arg = arg ~consider_inlining_effectful_expressions ~dbg in
   (* Somewhat counter-intuitively, the left-to-right translation below (e.g. [x]
      before [y] in the [Binary] case) correctly matches right-to-left evaluation
      order---ensuring maximal inlining---since [arg_list] translates the first
@@ -1616,7 +1660,7 @@ let prim_simple env res dbg p =
     Env.simple expr free_vars, None, env, res, effs
   | Variadic (variadic, l) ->
     let args, free_vars, env, res, effs =
-      arg_list ?consider_inlining_effectful_expressions ~dbg env res l
+      arg_list ~consider_inlining_effectful_expressions ~dbg env res l
     in
     let expr = variadic_primitive env dbg variadic args in
     Env.simple expr free_vars, None, env, res, effs
@@ -1625,7 +1669,7 @@ let prim_complex env res dbg p =
   let consider_inlining_effectful_expressions =
     consider_inlining_effectful_expressions p
   in
-  let arg = arg ?consider_inlining_effectful_expressions ~dbg in
+  let arg = arg ~consider_inlining_effectful_expressions ~dbg in
   (* see comment in [prim_simple] *)
   let prim', args, effs, env, res =
     match (p : P.t) with
@@ -1660,7 +1704,7 @@ let prim_complex env res dbg p =
     | Variadic (variadic, l) ->
       let prim' = P.Without_args.Variadic variadic in
       let args, env, res, effs =
-        arg_list' ?consider_inlining_effectful_expressions ~dbg env res l
+        arg_list' ~consider_inlining_effectful_expressions ~dbg env res l
       in
       prim', args, effs, env, res
   in

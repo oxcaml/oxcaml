@@ -18,13 +18,13 @@
 
 (** This function is guaranteed to return an alias type. *)
 val simplify_simple :
-  Downwards_acc.t ->
+  Typing_env.t ->
   Simple.t ->
   min_name_mode:Name_mode.t ->
   Flambda2_types.t * Simple.t
 
 val simplify_simple_if_in_scope :
-  Downwards_acc.t ->
+  Typing_env.t ->
   Simple.t ->
   min_name_mode:Name_mode.t ->
   Flambda2_types.t option
@@ -34,5 +34,4 @@ type simplify_simples_result = private
     simple_tys : Flambda2_types.t list
   }
 
-val simplify_simples :
-  Downwards_acc.t -> Simple.t list -> simplify_simples_result
+val simplify_simples : Typing_env.t -> Simple.t list -> simplify_simples_result

@@ -26,7 +26,7 @@
 #define Max_unboxed_vec256_array_wosize    (Max_array_wosize / Words_per_vec256)
 #define Max_unboxed_vec512_array_wosize    (Max_array_wosize / Words_per_vec512)
 
-CAMLprim value caml_simd_bytecode_not_supported(void) {
+CAMLprim value caml_simd_bytecode_not_supported(value unit) {
   caml_fatal_error("SIMD is not supported in bytecode mode.");
 }
 

@@ -38,8 +38,7 @@ let make_inlined_body ~callee ~called_code_id ~unroll_to ~params ~args
           Coercion.change_depth ~from:rec_info ~to_:(Rec_info_expr.var my_depth)
         in
         let callee =
-          Simple.apply_coercion_exn callee
-            coercion_from_callee_to_unrolled_callee
+          Simple.apply_coercion callee coercion_from_callee_to_unrolled_callee
         in
         Some callee, unrolled_rec_info)
   in
@@ -143,6 +142,11 @@ let inline dacc ~apply ~unroll_to ~was_inline_always function_decl =
   | Maybe_alloc_stack _, Not_alloc_stack (* This is allowed by subtyping *)
   | Maybe_alloc_stack _, Maybe_alloc_stack
   | Not_alloc_stack _, Not_alloc_stack ->
+    (* CR-someday yusumez: The body of a function inlined at a call without an
+       FDO counter (e.g. the second application of a split over-application, or
+       the call from the wrapper of a function with an unboxed calling
+       convention to that function) gets no inlining context, so its counts are
+       merged with those of the callee's out-of-line code. *)
     let denv =
       DE.enter_inlined_apply ~called_code:code ~apply ~was_inline_always denv
     in

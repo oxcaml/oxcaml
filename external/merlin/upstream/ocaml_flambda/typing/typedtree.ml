@@ -23,23 +23,28 @@ open Mode
 type constant =
     Const_int of int
   | Const_char of char
-  | Const_untagged_char of int
+  | Const_untagged_char of Numbers.Int8.t
   | Const_string of string * Location.t * string option
   | Const_float of string
   | Const_float32 of string
   | Const_unboxed_float of string
   | Const_unboxed_float32 of string
-  | Const_int8 of int
-  | Const_int16 of int
+  | Const_int8 of Numbers.Int8.t
+  | Const_int16 of Numbers.Int16.t
   | Const_int32 of int32
   | Const_int64 of int64
-  | Const_nativeint of nativeint
+  | Const_nativeint of Targetint.t
   | Const_untagged_int of int
-  | Const_untagged_int8 of int
-  | Const_untagged_int16 of int
+  | Const_untagged_int8 of Numbers.Int8.t
+  | Const_untagged_int16 of Numbers.Int16.t
   | Const_unboxed_int32 of int32
   | Const_unboxed_int64 of int64
-  | Const_unboxed_nativeint of nativeint
+  | Const_unboxed_nativeint of Targetint.t
+  | Const_untagged_uint8 of Numbers.Int8.t
+  | Const_untagged_uint16 of Numbers.Int16.t
+  | Const_unboxed_uint32 of int32
+  | Const_unboxed_uint64 of int64
+  | Const_unboxed_unativeint of Targetint.t
 
 module Uid = Shape.Uid
 
@@ -269,6 +274,15 @@ and 'k pattern_desc =
       mutability * Jkind.sort * value general_pattern list -> value pattern_desc
   | Tpat_addr :
       mutability * Jkind.sort * value general_pattern -> value pattern_desc
+  | Tpat_deref : {
+      pattern: value general_pattern option;
+      id: Ident.t;
+      name: string loc;
+      uid: Uid.t;
+      sort: Jkind_types.Sort.t;
+      mode: Mode.With_regionality.l;
+      type_expr: Types.type_expr;
+    } -> value pattern_desc
   | Tpat_lazy : value general_pattern -> value pattern_desc
   (* computation patterns *)
   | Tpat_value : tpat_value_argument -> computation pattern_desc
@@ -458,7 +472,11 @@ and expression_desc =
 and ident_kind =
   | Id_value
   | Id_prim of
-      Mode.Locality.l option * Jkind.Sort.t option * Mode.Yielding.l
+      prim_instance_modes * Jkind.Sort.t option * Mode.Yielding.l
+
+and prim_instance_modes =
+  { args : Mode.Locality.l option list;
+    res : Mode.Locality.l option }
 
 and meth =
   | Tmeth_name of string
@@ -668,10 +686,10 @@ and functor_parameter =
 and module_expr_desc =
     Tmod_ident of Path.t * Longident.t loc
   | Tmod_structure of structure
-  | Tmod_functor of functor_parameter * module_expr * Mode.Staticity.r
+  | Tmod_functor of functor_parameter * module_expr * Mode.Staticity.Const.t
   | Tmod_apply of
       module_expr * module_expr * module_coercion * Mode.Yielding.l
-      * Mode.Staticity.r
+      * Mode.Staticity.Const.t
   | Tmod_apply_unit of module_expr * Mode.Yielding.l
   | Tmod_constraint of
       module_expr * Types.module_type * module_type_constraint * module_coercion
@@ -705,6 +723,7 @@ and structure_item_desc =
   | Tstr_include of include_declaration
   | Tstr_attribute of attribute
   | Tstr_jkind of jkind_declaration
+  | Tstr_law of law_declaration
 
 and module_binding =
     {
@@ -733,9 +752,15 @@ and module_coercion =
       { input_repr : Types.module_representation
       ; output_repr : Types.module_representation
       ; pos_cc_list : (int * module_coercion) list
+      ; output_names : string list
+      (* The names of the runtime components of the signature coerced to, in
+         the order of [pos_cc_list], or [] when unknown; they name the
+         wrapper functions that the coercions create. *)
       ; id_pos_list : (Ident.t * int * module_coercion) list
       }
-  | Tcoerce_functor of module_coercion * module_coercion * Mode.Yielding.l
+  | Tcoerce_functor of
+      module_coercion * module_coercion * Mode.Yielding.l
+      * Mode.Staticity.Const.t
   | Tcoerce_primitive of primitive_coercion
   | Tcoerce_alias of Env.t * Path.t * module_coercion
   | Tcoerce_kindtemplate of kindtemplate_coercion
@@ -764,13 +789,16 @@ and primitive_coercion =
   {
     pc_desc: Primitive.description;
     pc_type: type_expr;
-    pc_poly_mode: Mode.Locality.l option;
+    pc_poly_mode: prim_instance_modes;
     pc_poly_sort: Jkind.Sort.t option;
     pc_yielding: Mode.Yielding.l;
     pc_zero_alloc_check: Zero_alloc.check option;
     pc_kindtemplate: kindtemplate_coercion;
     pc_env: Env.t;
     pc_loc : Location.t;
+    pc_name : string;
+    (** The name of the value that the coerced primitive implements, as
+        declared in the signature; it names the wrapper function. *)
   }
 
 and kindtemplate_coercion =
@@ -809,6 +837,7 @@ and signature_item_desc =
   | Tsig_class_type of class_type_declaration list
   | Tsig_attribute of attribute
   | Tsig_jkind of jkind_declaration
+  | Tsig_law of law_declaration
 
 and module_declaration =
     {
@@ -864,11 +893,13 @@ and 'repr include_kind =
       { input_coercion : (Ident.t * module_coercion) list
       ; input_repr : 'repr
       ; yielding : Mode.Yielding.l
+      ; staticity : Mode.Staticity.Const.t
       }
   | Tincl_gen_functor of
       { input_coercion : (Ident.t * module_coercion) list
       ; input_repr : 'repr
       ; yielding : Mode.Yielding.l
+      ; staticity : Mode.Staticity.Const.t
       }
 
 and ('a, 'repr) include_infos =
@@ -996,6 +1027,7 @@ and label_declaration =
      ld_id: Ident.t;
      ld_name: string loc;
      ld_uid: Uid.t;
+     ld_inherit: inherit_flag;
      ld_mutable: mutability;
      ld_modalities: modalities;
      ld_type: core_type;
@@ -1126,6 +1158,82 @@ and jkind_declaration =
     jkind_loc: Location.t
    }
 
+and law_declaration =
+  { law_id: Ident.t;
+    law_name: string loc;
+    law_law: Types.law_declaration;
+    law_params: law_param list;
+    law_assumptions: spec_expression list;
+    law_conclusion: spec_expression;
+    law_attributes: attribute list;
+    law_loc: Location.t
+   }
+
+and law_param =
+  { lp_id: Ident.t;
+    lp_name: string loc;
+    lp_type: core_type
+   }
+
+and spec_expression =
+  { stexp_desc: spec_expression_desc;
+    stexp_loc: Location.t;
+    stexp_extra: (spec_extra * Location.t) list;
+    stexp_type: Types.type_expr;
+    stexp_env: Env.t;
+  }
+
+and spec_expression_desc =
+  | Stexp_var of
+      { id: Ident.t;
+        name_loc: Location.t;
+        sort: Jkind.sort;
+        ident: spec_ident;
+      }
+  | Stexp_global of
+      { path: Path.unapplied;
+        lid: Longident.t loc;
+        sort: Jkind.sort;
+        ident: spec_ident;
+      }
+  | Stexp_primitive of
+      { path: Path.unapplied;
+        lid: Longident.t loc;
+        prim: Primitive.description;
+        modes: prim_instance_modes;
+        sort: Jkind.sort option;
+        yielding: Mode.Yielding.l;
+        ident: spec_ident;
+      }
+  | Stexp_constant of Spec.constant
+  | Stexp_apply of
+      { funct: spec_expression;
+        args: (Spec.arg_label * spec_expression * Jkind.sort) list;
+        ret_mode: return_mode;
+        yielding: Mode.Yielding.l;
+      }
+
+and spec_ident =
+  { sid_unique_use: unique_use;
+    sid_staticity: Mode.Staticity.r;
+    sid_mode: Mode.With_regionality.l;
+    sid_desc: spec_value_description;
+  }
+
+and spec_value_description =
+  { sval_type: Types.type_expr;
+    sval_modalities: Mode.Modality.t;
+    sval_lpoly: Types.Lpoly.t;
+    sval_loc: Location.t;
+    sval_zero_alloc: Zero_alloc.t;
+    sval_attributes: attributes;
+    sval_uid: Shape.Uid.t;
+  }
+
+and spec_extra =
+  | Stexp_constraint of core_type
+  | Stexp_inspected_type of [ `exp ] type_inspection
+
 type argument_interface = {
   ai_signature: Types.signature;
   ai_coercion_from_primary: module_coercion;
@@ -1137,6 +1245,7 @@ type implementation = {
   signature: Types.signature;
   argument_interface: argument_interface option;
   shape: Shape.t;
+  laws: Laws_data.t;
 }
 
 type item_declaration =
@@ -1153,6 +1262,7 @@ type item_declaration =
   | Class of class_declaration
   | Class_type of class_type_declaration
   | Jkind of jkind_declaration
+  | Law of law_declaration
 
 (* Auxiliary functions over the a.s.t. *)
 
@@ -1187,6 +1297,7 @@ let rec classify_pattern_desc : type k . k pattern_desc -> k pattern_category =
   | Tpat_record_unboxed_product _ -> Value
   | Tpat_array _ -> Value
   | Tpat_addr _ -> Value
+  | Tpat_deref _ -> Value
   | Tpat_lazy _ -> Value
   | Tpat_any -> Value
   | Tpat_var _ -> Value
@@ -1223,6 +1334,7 @@ let shallow_iter_pattern_desc
       List.iter (fun (_, _, pat) -> f.f pat) lbl_pat_list
   | Tpat_array (_, _, patl) -> List.iter f.f patl
   | Tpat_addr (_, _, p) | Tpat_lazy p -> f.f p
+  | Tpat_deref { pattern; _ } -> Option.iter f.f pattern
   | Tpat_any
   | Tpat_var _
   | Tpat_constant _
@@ -1259,6 +1371,7 @@ let shallow_map_pattern_desc
       Tpat_array (am, arg_sort, List.map f.f pats)
   | Tpat_addr (mut, arg_sort, p1) -> Tpat_addr (mut, arg_sort, f.f p1)
   | Tpat_lazy p1 -> Tpat_lazy (f.f p1)
+  | Tpat_deref d -> Tpat_deref { d with pattern = Option.map f.f d.pattern }
   | Tpat_variant (x1, Some p1, x2) ->
       Tpat_variant (x1, Some (f.f p1), x2)
   | Tpat_var _
@@ -1323,6 +1436,9 @@ let rec iter_bound_idents
   | Tpat_alias { pattern = p; id; name = s; uid; sort; type_expr = ty; _ } ->
       iter_bound_idents f p;
       f (id, s, ty, sort, uid)
+  | Tpat_deref { pattern = p; id; name = s; uid; sort; type_expr = ty; _ } ->
+      Option.iter (iter_bound_idents f) p;
+      f (id, s, ty, sort, uid)
   | Tpat_or(p1, _, _) ->
       (* Invariant : both arguments bind the same variables *)
       iter_bound_idents f p1
@@ -1359,8 +1475,8 @@ let iter_pattern_full ~of_sort ~of_const_sort:_ ~both_sides_of_or f pat =
     type k . 'sort full_bound_ident_action -> k general_pattern -> _ =
     fun f pat ->
       match pat.pat_desc with
-      (* [Tpat_var] and [Tpat_alias] are the only cases that directly
-         bind an ident *)
+      (* [Tpat_var], [Tpat_fun_layout], [Tpat_alias] and [Tpat_deref] are the
+         only cases that directly bind an ident *)
       | Tpat_var { id; name = s; uid; sort; mode } ->
           f id s pat.pat_type uid mode (of_sort sort)
       | Tpat_fun_layout { id; name = s; uid; sort; mode; _ } ->
@@ -1368,6 +1484,10 @@ let iter_pattern_full ~of_sort ~of_const_sort:_ ~both_sides_of_or f pat =
       | Tpat_alias { pattern = p; id; name = s; uid; sort; mode;
                      type_expr = ty } ->
           loop f p;
+          f id s ty uid mode (of_sort sort)
+      | Tpat_deref { pattern = p; id; name = s; uid; sort; mode;
+                     type_expr = ty } ->
+          Option.iter (loop f) p;
           f id s ty uid mode (of_sort sort)
       | Tpat_or (p1, p2, _) ->
         if both_sides_of_or then (loop f p1; loop f p2)
@@ -1387,7 +1507,8 @@ let iter_pattern_full ~of_sort ~of_const_sort:_ ~both_sides_of_or f pat =
         List.iter (fun (_, pat, _) -> loop f pat) patl
       | Tpat_array (_, _, patl) ->
         List.iter (loop f) patl
-      | Tpat_addr (_, _, p) | Tpat_lazy p | Tpat_exception p -> loop f p
+      | Tpat_addr (_, _, p) | Tpat_lazy p
+      | Tpat_exception p -> loop f p
       | Tpat_any | Tpat_constant _ | Tpat_unboxed_unit | Tpat_unboxed_bool _ ->
         ()
   in
@@ -1502,6 +1623,18 @@ let rec alpha_pat
       with
       | Not_found -> new_p
       end
+  | Tpat_deref d ->
+      let new_p = Option.map (alpha_pat env) d.pattern in
+      begin try
+        {p with pat_desc =
+           Tpat_deref { d with pattern = new_p; id = alpha_var env d.id }}
+      with
+      | Not_found ->
+          begin match new_p with
+          | None -> {p with pat_desc = Tpat_any}
+          | Some new_p -> new_p
+          end
+      end
   | d ->
      let pat_desc =
        shallow_map_pattern_desc { f = fun p -> alpha_pat env p } d in
@@ -1574,6 +1707,7 @@ let loc_of_decl ~uid =
   | Class cd -> cd.ci_id_name
   | Class_type ctd -> ctd.ci_id_name
   | Jkind jd -> jd.jkind_name
+  | Law ld -> ld.law_name
 
 let min_mode_with_locks = (Mode.With_regionality.(disallow_right legacy), None)
 

@@ -1,0 +1,2 @@
+**** Vectorize selected computation: 2 groups, 4 scalar instructions, 2 vector instructions, cost = -2 (Test_simd_mem_vectorized.copy_pairs_after_load)
+**** Vectorize selected computation: 3 groups, 6 scalar instructions, 3 vector instructions, cost = -3 (Test_simd_mem_vectorized.copy_pairs_around_store)

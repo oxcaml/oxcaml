@@ -5,16 +5,6 @@
 
 (* Test printing of values in the bytecode and native toplevels *)
 
-(* All-float *)
-type t = { flt : float; uflt : float# } [@@flatten_floats]
-
-let t = { flt = 4.0; uflt = #5.0 }
-
-[%%expect {|
-type t = { flt : float; uflt : float#; }
-val t : t = {flt = 4.; uflt = <abstr>}
-|}];;
-
 (* Non-empty value prefix *)
 type t = { uflt : float#; str : string }
 

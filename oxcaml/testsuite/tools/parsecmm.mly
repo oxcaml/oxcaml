@@ -74,6 +74,9 @@ let access_array base numelt size =
 %token BYTE
 %token CASE
 %token CATCH
+%token STATIC_BLOCK
+%token CODE_POINTER
+%token OUT_OF_HEAP_DATA_POINTER
 %token COLON
 %token DATA
 %token DIVF
@@ -175,9 +178,9 @@ phrase:
   | EOF         { raise End_of_file }
 ;
 fundecl:
-    LPAREN FUNCTION fun_name LPAREN params RPAREN sequence RPAREN
+    LPAREN FUNCTION fun_name LPAREN params RPAREN return_type sequence RPAREN
       { List.iter (fun (id, ty) -> unbind_ident id) $5;
-        {fun_name = $3; fun_args = $5; fun_body = $7;
+        {fun_name = $3; fun_args = $5; fun_body = $8;
          fun_codegen_options =
            if Config.flambda then [
              Reduce_code_size;
@@ -186,13 +189,15 @@ fundecl:
            else [ Reduce_code_size ];
          fun_poll = Lambda.Default_poll;
          fun_dbg = debuginfo ();
-         (* CR yusumez: Adding return types to the parser might require a lot
-            of changes, so we assume this for now. *)
-         fun_ret_type = Cmm.typ_val } }
+         fun_ret_type = $7 } }
+;
+return_type:
+    COLON machtype              { $2 }
+  |                             { typ_val }
 ;
 fun_name:
-    STRING              { Cmm.global_symbol $1 }
-  | IDENT               { Cmm.global_symbol $1 }
+    STRING              { Cmm.global_symbol ~ty:typ_code_pointer $1 }
+  | IDENT               { Cmm.global_symbol ~ty:typ_code_pointer $1 }
 params:
     oneparam params     { $1 :: $2 }
   | /**/                { [] }
@@ -208,6 +213,9 @@ component:
     VAL                         { Val }
   | ADDR                        { Addr }
   | INT                         { Int }
+  | STATIC_BLOCK                { Static_block }
+  | CODE_POINTER                { Code_pointer }
+  | OUT_OF_HEAP_DATA_POINTER    { Out_of_heap_data_pointer }
   | FLOAT                       { Float }
 ;
 componentlist:
@@ -220,7 +228,11 @@ traps:
 expr:
     INTCONST    { Cconst_int ($1, debuginfo ()) }
   | FLOATCONST  { Cconst_float (float_of_string $1, debuginfo ()) }
-  | STRING      { Cconst_symbol (Cmm.global_symbol $1, debuginfo ()) }
+  | STRING      { Cconst_symbol
+                    (Cmm.global_symbol ~ty:typ_out_of_heap_data_pointer $1,
+                     debuginfo ()) }
+  | STRING COLON machtype
+                { Cconst_symbol (Cmm.global_symbol ~ty:$3 $1, debuginfo ()) }
   | IDENT       { Cvar(find_ident $1) }
   | LBRACKET RBRACKET { Ctuple [] }
   | LPAREN LET letdef sequence RPAREN { make_letdef $3 $4 }
@@ -228,7 +240,8 @@ expr:
                 { Cop(Capply {
                         result_type = $6;
                         region = Lambda.Rc_normal;
-                        callees = None
+                        callees = None;
+                        returns = true
                       },
                       $4 :: List.rev $5, debuginfo ?loc:$3 ()) }
   | LPAREN EXTCALL STRING exprlist machtype RPAREN
@@ -378,6 +391,9 @@ chunk:
   | UNSIGNED INT32              { Thirtytwo_unsigned }
   | SIGNED INT32                { Thirtytwo_signed }
   | INT                         { Word_int }
+  | STATIC_BLOCK                { Word_static_block }
+  | CODE_POINTER                { Word_code_pointer }
+  | OUT_OF_HEAP_DATA_POINTER    { Word_out_of_heap_data_pointer }
   | ADDR                        { Word_val }
   | FLOAT32                     { Single { reg = Float64 } }
   | FLOAT64                     { Double }
@@ -388,10 +404,10 @@ unaryop:
     LOAD chunk                  { Cload {memory_chunk=$2;
                                          mutability=Asttypes.Mutable;
                                          is_atomic=false} }
-  | FLOATOFINT                  { Cstatic_cast (Float_of_int Float64) }
-  | INTOFFLOAT                  { Cstatic_cast (Int_of_float Float64) }
-  | VALUEOFINT                  { Creinterpret_cast Value_of_int }
-  | INTOFVALUE                  { Creinterpret_cast Int_of_value }
+  | FLOATOFINT                  { Cstatic_cast (Float_of_int64 Float64) }
+  | INTOFFLOAT                  { Cstatic_cast (Int64_of_float Float64) }
+  | VALUEOFINT                  { Creinterpret_cast Value_of_int64 }
+  | INTOFVALUE                  { Creinterpret_cast Int64_of_value }
   | RAISE                       { Craise $1 }
   | ABSF                        { Cabsf Float64 }
 ;
@@ -462,13 +478,19 @@ datalist:
   | /**/                        { [] }
 ;
 dataitem:
-    STRING COLON                { Cdefine_symbol (Cmm.global_symbol $1) }
+    STRING COLON                { Cdefine_symbol
+                                    (Cmm.global_symbol
+                                       ~ty:typ_out_of_heap_data_pointer $1) }
   | BYTE INTCONST               { Cint8 $2 }
   | HALF INTCONST               { Cint16 $2 }
   | INT INTCONST                { Cint(Nativeint.of_int $2) }
   | FLOAT FLOATCONST            { Cdouble (float_of_string $2) }
-  | ADDR STRING                 { Csymbol_address (Cmm.global_symbol $2) }
-  | VAL STRING                 { Csymbol_address (Cmm.global_symbol $2) }
+  | ADDR STRING                 { Csymbol_address
+                                    (Cmm.global_symbol
+                                       ~ty:typ_out_of_heap_data_pointer $2) }
+  | VAL STRING                  { Csymbol_address
+                                    (Cmm.global_symbol
+                                       ~ty:typ_out_of_heap_data_pointer $2) }
   | KSTRING STRING              { Cstring $2 }
   | SKIP INTCONST               { Cskip $2 }
   | ALIGN INTCONST              { Calign $2 }

@@ -77,7 +77,9 @@ let simplify_named0 dacc (bound_pattern : Bound_pattern.t) (named : Named.t)
   | Simple simple ->
     let bound_var = Bound_pattern.must_be_singleton bound_pattern in
     let min_name_mode = Bound_var.name_mode bound_var in
-    let ty, new_simple = S.simplify_simple dacc simple ~min_name_mode in
+    let ty, new_simple =
+      S.simplify_simple (DA.typing_env dacc) simple ~min_name_mode
+    in
     let dacc = DA.add_variable dacc bound_var ty in
     let defining_expr =
       if simple == new_simple
@@ -104,7 +106,9 @@ let simplify_named0 dacc (bound_pattern : Bound_pattern.t) (named : Named.t)
            keep the simplification. *)
         Named.create_prim
           (P.map_args
-             (fun simple -> snd (S.simplify_simple dacc simple ~min_name_mode))
+             (fun simple ->
+               snd
+                 (S.simplify_simple (DA.typing_env dacc) simple ~min_name_mode))
              prim)
           dbg
       in
@@ -216,10 +220,7 @@ let simplify_named0 dacc (bound_pattern : Bound_pattern.t) (named : Named.t)
         (Rebuilt_static_const.Group.to_list static_consts)
         ~init:(dacc, []) ~f:create_lifted_constant
     in
-    let dacc =
-      DA.add_to_lifted_constant_accumulator dacc
-        (LCS.singleton (LC.concat lifted_constants))
-    in
+    let dacc = DA.add_to_lifted_constant_accumulator dacc lifted_constants in
     (* We don't need to return any bindings; [Simplify_expr.simplify_let] will
        create the "let symbol" binding when it sees the lifted constant. *)
     ok (Simplify_named_result.create_empty dacc)
@@ -229,7 +230,8 @@ let simplify_named0 dacc (bound_pattern : Bound_pattern.t) (named : Named.t)
        though. *)
     let bound_var = Bound_pattern.must_be_singleton bound_pattern in
     let new_rec_info_expr =
-      Simplify_rec_info_expr.simplify_rec_info_expr dacc rec_info_expr
+      Simplify_rec_info_expr.simplify_rec_info_expr (DA.typing_env dacc)
+        rec_info_expr
     in
     let ty = T.this_rec_info new_rec_info_expr in
     let dacc = DA.add_variable dacc bound_var ty in
@@ -249,7 +251,7 @@ let simplify_named0 dacc (bound_pattern : Bound_pattern.t) (named : Named.t)
               original_defining_expr = Some named
             }))
 
-let removed_operations ~min_name_mode ~(original : Named.t) dacc
+let removed_operations ~min_name_mode ~(original : Named.t) tenv
     (result : _ Or_invalid.t) =
   let zero = Removed_operations.zero in
   match result with
@@ -293,10 +295,10 @@ let removed_operations ~min_name_mode ~(original : Named.t) dacc
                 Flambda_primitive.compare_primitive_application
                   ~compare_simple:(fun original_simple rewritten_simple ->
                     let _, original_simple =
-                      S.simplify_simple dacc original_simple ~min_name_mode
+                      S.simplify_simple tenv original_simple ~min_name_mode
                     in
                     let _, rewritten_simple =
-                      S.simplify_simple dacc rewritten_simple ~min_name_mode
+                      S.simplify_simple tenv rewritten_simple ~min_name_mode
                     in
                     Simple.compare original_simple rewritten_simple)
                   original_prim rewritten_prim
@@ -321,7 +323,9 @@ let simplify_named dacc bound_pattern named ~simplify_function_body :
   | Simplified result ->
     let min_name_mode = Bound_pattern.name_mode bound_pattern in
     Simplified
-      (result, removed_operations ~min_name_mode ~original:named dacc result)
+      ( result,
+        removed_operations ~min_name_mode ~original:named (DA.typing_env dacc)
+          result )
   | exception Misc.Fatal_error ->
     let bt = Printexc.get_raw_backtrace () in
     Format.eprintf

@@ -126,6 +126,7 @@ typedef enum {
     EV_EMPTY_MINOR,
     EV_MINOR_EPHE_CLEAN,
     EV_MINOR_DEPENDENT,
+    EV_STW_GLOBAL_BARRIER,
 } ev_runtime_phase;
 
 typedef enum {
@@ -163,6 +164,15 @@ typedef enum {
     EV_C_STACK_FREED,
     EV_C_STACK_IDLED,
     EV_C_STACK_WOKEN,
+    EV_C_MAJOR_SLICE_SWEEP_WORK,
+    EV_C_MAJOR_SLICE_MARK_WORK,
+    EV_C_MAJOR_SLICE_EPHE_MARK_WORK,
+    EV_C_MAJOR_SLICE_EPHE_SWEEP_WORK,
+
+    /* Local allocation arenas */
+    EV_C_LOCAL_ARENA_CREATED,
+    EV_C_LOCAL_ARENA_FREED,
+    EV_C_LOCAL_ARENA_TRIMMED,
 } ev_runtime_counter;
 
 typedef enum {

@@ -130,7 +130,7 @@ and direction_flag = Asttypes.direction_flag = Upto | Downto
 (* Order matters, used in polymorphic comparison *)
 and private_flag = Asttypes.private_flag = Private | Public
 and mutable_flag = Asttypes.mutable_flag = Immutable | Mutable
-and atomic_flag = Asttypes.atomic_flag = Nonatomic | Atomic
+and inherit_flag = Asttypes.inherit_flag = Not_inherited | Inherited
 and access_flag = Asttypes.access_flag = Immutable_access | Mutable_access | Atomic_access
 and virtual_flag = Asttypes.virtual_flag = Virtual | Concrete
 and override_flag = Asttypes.override_flag = Override | Fresh
@@ -447,6 +447,9 @@ and pattern_desc = Parsetree.pattern_desc =
           - [addr_ P]     when [flag] is [Mutable]
           - [addr_imm_ P] when [flag] is [Immutable]
        *)
+  | Ppat_deref of pattern  (** Pattern [deref_ P] *)
+  | Ppat_alias_deref of pattern * string loc
+      (** Pattern [P as deref_ x] *)
   | Ppat_lazy of pattern  (** Pattern [lazy P] *)
   | Ppat_unpack of string option loc
       (** [Ppat_unpack(s)] represents:
@@ -719,12 +722,14 @@ and type_constraint = Parsetree.type_constraint =
 and function_constraint = Parsetree.function_constraint =
   { mode_annotations : modes;
     (** The mode annotation placed on a function let-binding, e.g.
-       [let local_ f x : int -> int = ...].
-       The [local_] syntax is parsed into two nodes: the field here, and [pvb_modes].
+       [let (f @ local) x : int -> int = ...].
+       The [@ local] syntax is parsed into two nodes: the field here, and [pvb_modes].
        This field only affects the interpretation of [ret_type_constraint], while the
        latter is translated in [typecore] to [Pexp_constraint] to contrain the mode of the
        function.
-
+       (* TODO: This field is not failthful representation of the
+       user syntax, and complicates [pprintast]. It should be removed and their
+       functionality should be moved to [pvb_modes]. *)
     *)
     ret_mode_annotations : modes;
     (** The mode annotation placed on a function's body, e.g.
@@ -749,7 +754,13 @@ and unboxed_access = Parsetree.unboxed_access =
       (** [.#foo] *)
 
 and comprehension_iterator = Parsetree.comprehension_iterator =
+  (* TODO: It's weird to use an inline record argument here. It's the only
+     parsetree node that has one, and it hits relatively sharp corners of ppx_traverse.
 
+     E.g. if one used [lift] to implement e.g. [sexp_of], they
+     would end up with (Pcomp_range ((start .) (stop .) (direction .))) rather
+     than (Pcomp_range (start .) (stop .) (direction .)).
+  *)
   | Pcomp_range of
       { start : expression;
         stop : expression;
@@ -846,6 +857,7 @@ and type_kind = Parsetree.type_kind =
 
 and label_declaration = Parsetree.label_declaration = {
   pld_name : string loc;
+  pld_inherit : inherit_flag;
   pld_mutable : mutable_flag;
   pld_modalities : modalities;
   pld_type : core_type;
@@ -855,7 +867,9 @@ and label_declaration = Parsetree.label_declaration = {
 (** - [{ ...; l: T; ... }] when {{!label_declaration.pld_mutable} [pld_mutable]}
       is {{!Asttypes.mutable_flag.Immutable} [Immutable]},
     - [{ ...; mutable l: T; ... }] when {{!label_declaration.pld_mutable}
-      [pld_mutable]} is {{!Asttypes.mutable_flag.Mutable} [Mutable]}.
+      [pld_mutable]} is {{!Asttypes.mutable_flag.Mutable} [Mutable]},
+    - [#{ inherit l: T }] when {{!label_declaration.pld_inherit} [pld_inherit]}
+      is {{!Asttypes.inherit_flag.Inherited} [Inherited]}.
 
     Note: [T] can be a {{!core_type_desc.Ptyp_poly} [Ptyp_poly]}. *)
 
@@ -961,6 +975,18 @@ and extension_constructor_kind = Parsetree.extension_constructor_kind =
       pjkind_attributes : attributes;
       pjkind_loc : location
     }
+
+  and law_declaration = Parsetree.law_declaration =
+    {
+      plaw_name : string loc;
+      plaw_params : (string loc * core_type option) list;
+      plaw_assumptions : expression list;
+      plaw_conclusion : expression;
+      plaw_attributes : attributes;
+      plaw_loc : location
+    }
+  (** [law_? name p1 ... pn : A1 implies_ ... implies_ Ak implies_ C], where
+      each parameter [pi] is [x] or [(x : T)] *)
 
 (** {1 Class language} *)
 (** {2 Type expressions for the class language} *)
@@ -1198,6 +1224,8 @@ and signature_item_desc = Parsetree.signature_item_desc =
   | Psig_extension of extension * attributes  (** [\[%%id\]] *)
   | Psig_jkind of jkind_declaration
       (** [kind_abbrev_ name = k] *)
+  | Psig_law of law_declaration
+      (** [law_? name x (y : T) : A implies_ C] *)
 
 and module_declaration = Parsetree.module_declaration = {
   pmd_name : string option loc;
@@ -1356,6 +1384,8 @@ and structure_item_desc = Parsetree.structure_item_desc =
   | Pstr_extension of extension * attributes  (** [\[%%id\]] *)
   | Pstr_jkind of jkind_declaration
       (** [kind_abbrev_ name = k] *)
+  | Pstr_law of law_declaration
+      (** [law_? name x (y : T) : A implies_ C] *)
 
 and value_constraint = Parsetree.value_constraint =
   | Pvc_constraint of {
@@ -1394,6 +1424,7 @@ and jkind_annotation_desc = Parsetree.jkind_annotation_desc =
   | Pjk_with of jkind_annotation * core_type * modalities
   | Pjk_kind_of of core_type
   | Pjk_product of jkind_annotation list
+  | Pjk_inherit of jkind_annotation
 
 and jkind_annotation = Parsetree.jkind_annotation =
   { pjka_loc : location
@@ -1505,7 +1536,7 @@ class virtual map =
     method direction_flag : direction_flag -> direction_flag= fun x -> x
     method private_flag : private_flag -> private_flag= fun x -> x
     method mutable_flag : mutable_flag -> mutable_flag= fun x -> x
-    method atomic_flag : atomic_flag -> atomic_flag= fun x -> x
+    method inherit_flag : inherit_flag -> inherit_flag= fun x -> x
     method access_flag : access_flag -> access_flag= fun x -> x
     method virtual_flag : virtual_flag -> virtual_flag= fun x -> x
     method override_flag : override_flag -> override_flag= fun x -> x
@@ -1747,6 +1778,10 @@ class virtual map =
         | Ppat_addr (a, b) ->
             let a = self#mutable_flag a in
             let b = self#pattern b in Ppat_addr (a, b)
+        | Ppat_deref a -> let a = self#pattern a in Ppat_deref a
+        | Ppat_alias_deref (a, b) ->
+            let a = self#pattern a in
+            let b = self#loc self#string b in Ppat_alias_deref (a, b)
         | Ppat_lazy a -> let a = self#pattern a in Ppat_lazy a
         | Ppat_unpack a ->
             let a = self#loc (self#option self#string) a in Ppat_unpack a
@@ -2098,10 +2133,11 @@ class virtual map =
         | Ptype_open -> Ptype_open
     method label_declaration : label_declaration -> label_declaration=
       fun
-        { pld_name; pld_mutable; pld_modalities; pld_type; pld_loc;
+        { pld_name; pld_inherit; pld_mutable; pld_modalities; pld_type; pld_loc;
           pld_attributes }
         ->
         let pld_name = self#loc self#string pld_name in
+        let pld_inherit = self#inherit_flag pld_inherit in
         let pld_mutable = self#mutable_flag pld_mutable in
         let pld_modalities = self#modalities pld_modalities in
         let pld_type = self#core_type pld_type in
@@ -2109,6 +2145,7 @@ class virtual map =
         let pld_attributes = self#attributes pld_attributes in
         {
           pld_name;
+          pld_inherit;
           pld_mutable;
           pld_modalities;
           pld_type;
@@ -2210,6 +2247,23 @@ class virtual map =
         let pjkind_attributes = self#attributes pjkind_attributes in
         let pjkind_loc = self#location pjkind_loc in
         { pjkind_name; pjkind_manifest; pjkind_attributes; pjkind_loc }
+    method law_declaration : law_declaration -> law_declaration=
+      fun
+        { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
+          plaw_attributes; plaw_loc } ->
+        let plaw_name = self#loc self#string plaw_name in
+        let plaw_params =
+          self#list
+            (fun (a, b) ->
+               let a = self#loc self#string a in
+               let b = self#option self#core_type b in (a, b))
+            plaw_params in
+        let plaw_assumptions = self#list self#expression plaw_assumptions in
+        let plaw_conclusion = self#expression plaw_conclusion in
+        let plaw_attributes = self#attributes plaw_attributes in
+        let plaw_loc = self#location plaw_loc in
+        { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
+          plaw_attributes; plaw_loc }
     method class_type : class_type -> class_type=
       fun { pcty_desc; pcty_loc; pcty_attributes } ->
         let pcty_desc = self#class_type_desc pcty_desc in
@@ -2464,6 +2518,7 @@ class virtual map =
             let a = self#extension a in
             let b = self#attributes b in Psig_extension (a, b)
         | Psig_jkind a -> let a = self#jkind_declaration a in Psig_jkind a
+        | Psig_law a -> let a = self#law_declaration a in Psig_law a
     method module_declaration : module_declaration -> module_declaration=
       fun { pmd_name; pmd_type; pmd_modalities; pmd_attributes; pmd_loc } ->
         let pmd_name = self#loc (self#option self#string) pmd_name in
@@ -2614,6 +2669,7 @@ class virtual map =
             let a = self#extension a in
             let b = self#attributes b in Pstr_extension (a, b)
         | Pstr_jkind a -> let a = self#jkind_declaration a in Pstr_jkind a
+        | Pstr_law a -> let a = self#law_declaration a in Pstr_law a
     method value_constraint : value_constraint -> value_constraint=
       fun x ->
         match x with
@@ -2674,6 +2730,7 @@ class virtual map =
         | Pjk_kind_of a -> let a = self#core_type a in Pjk_kind_of a
         | Pjk_product a ->
             let a = self#list self#jkind_annotation a in Pjk_product a
+        | Pjk_inherit a -> let a = self#jkind_annotation a in Pjk_inherit a
     method jkind_annotation : jkind_annotation -> jkind_annotation=
       fun { pjka_loc; pjka_desc } ->
         let pjka_loc = self#location pjka_loc in
@@ -2771,7 +2828,7 @@ class virtual iter =
     method direction_flag : direction_flag -> unit= fun _ -> ()
     method private_flag : private_flag -> unit= fun _ -> ()
     method mutable_flag : mutable_flag -> unit= fun _ -> ()
-    method atomic_flag : atomic_flag -> unit= fun _ -> ()
+    method inherit_flag : inherit_flag -> unit= fun _ -> ()
     method access_flag : access_flag -> unit= fun _ -> ()
     method virtual_flag : virtual_flag -> unit= fun _ -> ()
     method override_flag : override_flag -> unit= fun _ -> ()
@@ -2937,6 +2994,8 @@ class virtual iter =
             (self#pattern a; self#option self#core_type b; self#modes c)
         | Ppat_type a -> self#longident_loc a
         | Ppat_addr (a, b) -> (self#mutable_flag a; self#pattern b)
+        | Ppat_deref a -> self#pattern a
+        | Ppat_alias_deref (a, b) -> (self#pattern a; self#loc self#string b)
         | Ppat_lazy a -> self#pattern a
         | Ppat_unpack a -> self#loc (self#option self#string) a
         | Ppat_exception a -> self#pattern a
@@ -3169,10 +3228,11 @@ class virtual iter =
         | Ptype_open -> ()
     method label_declaration : label_declaration -> unit=
       fun
-        { pld_name; pld_mutable; pld_modalities; pld_type; pld_loc;
+        { pld_name; pld_inherit; pld_mutable; pld_modalities; pld_type; pld_loc;
           pld_attributes }
         ->
         self#loc self#string pld_name;
+        self#inherit_flag pld_inherit;
         self#mutable_flag pld_mutable;
         self#modalities pld_modalities;
         self#core_type pld_type;
@@ -3243,6 +3303,18 @@ class virtual iter =
         self#option self#jkind_annotation pjkind_manifest;
         self#attributes pjkind_attributes;
         self#location pjkind_loc
+    method law_declaration : law_declaration -> unit=
+      fun
+        { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
+          plaw_attributes; plaw_loc } ->
+        self#loc self#string plaw_name;
+        self#list
+          (fun (a, b) -> self#loc self#string a; self#option self#core_type b)
+          plaw_params;
+        self#list self#expression plaw_assumptions;
+        self#expression plaw_conclusion;
+        self#attributes plaw_attributes;
+        self#location plaw_loc
     method class_type : class_type -> unit=
       fun { pcty_desc; pcty_loc; pcty_attributes } ->
         self#class_type_desc pcty_desc;
@@ -3427,6 +3499,7 @@ class virtual iter =
         | Psig_attribute a -> self#attribute a
         | Psig_extension (a, b) -> (self#extension a; self#attributes b)
         | Psig_jkind a -> self#jkind_declaration a
+        | Psig_law a -> self#law_declaration a
     method module_declaration : module_declaration -> unit=
       fun { pmd_name; pmd_type; pmd_modalities; pmd_attributes; pmd_loc } ->
         self#loc (self#option self#string) pmd_name;
@@ -3533,6 +3606,7 @@ class virtual iter =
         | Pstr_attribute a -> self#attribute a
         | Pstr_extension (a, b) -> (self#extension a; self#attributes b)
         | Pstr_jkind a -> self#jkind_declaration a
+        | Pstr_law a -> self#law_declaration a
     method value_constraint : value_constraint -> unit=
       fun x ->
         match x with
@@ -3571,6 +3645,7 @@ class virtual iter =
             (self#jkind_annotation a; self#core_type b; self#modalities c)
         | Pjk_kind_of a -> self#core_type a
         | Pjk_product a -> self#list self#jkind_annotation a
+        | Pjk_inherit a -> self#jkind_annotation a
     method jkind_annotation : jkind_annotation -> unit=
       fun { pjka_loc; pjka_desc } ->
         self#location pjka_loc; self#jkind_annotation_desc pjka_desc
@@ -3674,7 +3749,7 @@ class virtual ['acc] fold =
     method direction_flag : direction_flag -> 'acc -> 'acc= fun _ acc -> acc
     method private_flag : private_flag -> 'acc -> 'acc= fun _ acc -> acc
     method mutable_flag : mutable_flag -> 'acc -> 'acc= fun _ acc -> acc
-    method atomic_flag : atomic_flag -> 'acc -> 'acc= fun _ acc -> acc
+    method inherit_flag : inherit_flag -> 'acc -> 'acc= fun _ acc -> acc
     method access_flag : access_flag -> 'acc -> 'acc= fun _ acc -> acc
     method virtual_flag : virtual_flag -> 'acc -> 'acc= fun _ acc -> acc
     method override_flag : override_flag -> 'acc -> 'acc= fun _ acc -> acc
@@ -3903,6 +3978,10 @@ class virtual ['acc] fold =
         | Ppat_addr (a, b) ->
             let acc = self#mutable_flag a acc in
             let acc = self#pattern b acc in acc
+        | Ppat_deref a -> self#pattern a acc
+        | Ppat_alias_deref (a, b) ->
+            let acc = self#pattern a acc in
+            let acc = self#loc self#string b acc in acc
         | Ppat_lazy a -> self#pattern a acc
         | Ppat_unpack a -> self#loc (self#option self#string) a acc
         | Ppat_exception a -> self#pattern a acc
@@ -4207,10 +4286,11 @@ class virtual ['acc] fold =
         | Ptype_open -> acc
     method label_declaration : label_declaration -> 'acc -> 'acc=
       fun
-        { pld_name; pld_mutable; pld_modalities; pld_type; pld_loc;
+        { pld_name; pld_inherit; pld_mutable; pld_modalities; pld_type; pld_loc;
           pld_attributes }
         acc ->
         let acc = self#loc self#string pld_name acc in
+        let acc = self#inherit_flag pld_inherit acc in
         let acc = self#mutable_flag pld_mutable acc in
         let acc = self#modalities pld_modalities acc in
         let acc = self#core_type pld_type acc in
@@ -4292,6 +4372,21 @@ class virtual ['acc] fold =
         let acc = self#option self#jkind_annotation pjkind_manifest acc in
         let acc = self#attributes pjkind_attributes acc in
         let acc = self#location pjkind_loc acc in acc
+    method law_declaration : law_declaration -> 'acc -> 'acc=
+      fun
+        { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
+          plaw_attributes; plaw_loc } acc ->
+        let acc = self#loc self#string plaw_name acc in
+        let acc =
+          self#list
+            (fun (a, b) acc ->
+               let acc = self#loc self#string a acc in
+               let acc = self#option self#core_type b acc in acc)
+            plaw_params acc in
+        let acc = self#list self#expression plaw_assumptions acc in
+        let acc = self#expression plaw_conclusion acc in
+        let acc = self#attributes plaw_attributes acc in
+        let acc = self#location plaw_loc acc in acc
     method class_type : class_type -> 'acc -> 'acc=
       fun { pcty_desc; pcty_loc; pcty_attributes } acc ->
         let acc = self#class_type_desc pcty_desc acc in
@@ -4512,6 +4607,7 @@ class virtual ['acc] fold =
             let acc = self#extension a acc in
             let acc = self#attributes b acc in acc
         | Psig_jkind a -> self#jkind_declaration a acc
+        | Psig_law a -> self#law_declaration a acc
     method module_declaration : module_declaration -> 'acc -> 'acc=
       fun { pmd_name; pmd_type; pmd_modalities; pmd_attributes; pmd_loc } acc
         ->
@@ -4650,6 +4746,7 @@ class virtual ['acc] fold =
             let acc = self#extension a acc in
             let acc = self#attributes b acc in acc
         | Pstr_jkind a -> self#jkind_declaration a acc
+        | Pstr_law a -> self#law_declaration a acc
     method value_constraint : value_constraint -> 'acc -> 'acc=
       fun x acc ->
         match x with
@@ -4695,6 +4792,7 @@ class virtual ['acc] fold =
             let acc = self#modalities c acc in acc
         | Pjk_kind_of a -> self#core_type a acc
         | Pjk_product a -> self#list self#jkind_annotation a acc
+        | Pjk_inherit a -> self#jkind_annotation a acc
     method jkind_annotation : jkind_annotation -> 'acc -> 'acc=
       fun { pjka_loc; pjka_desc } acc ->
         let acc = self#location pjka_loc acc in
@@ -4821,7 +4919,7 @@ class virtual ['acc] fold_map =
       fun x acc -> (x, acc)
     method mutable_flag : mutable_flag -> 'acc -> (mutable_flag * 'acc)=
       fun x acc -> (x, acc)
-    method atomic_flag : atomic_flag -> 'acc -> (atomic_flag * 'acc)=
+    method inherit_flag : inherit_flag -> 'acc -> (inherit_flag * 'acc)=
       fun x acc -> (x, acc)
     method access_flag : access_flag -> 'acc -> (access_flag * 'acc)=
       fun x acc -> (x, acc)
@@ -5117,6 +5215,12 @@ class virtual ['acc] fold_map =
         | Ppat_addr (a, b) ->
             let (a, acc) = self#mutable_flag a acc in
             let (b, acc) = self#pattern b acc in ((Ppat_addr (a, b)), acc)
+        | Ppat_deref a ->
+            let (a, acc) = self#pattern a acc in ((Ppat_deref a), acc)
+        | Ppat_alias_deref (a, b) ->
+            let (a, acc) = self#pattern a acc in
+            let (b, acc) = self#loc self#string b acc in
+            ((Ppat_alias_deref (a, b)), acc)
         | Ppat_lazy a ->
             let (a, acc) = self#pattern a acc in ((Ppat_lazy a), acc)
         | Ppat_unpack a ->
@@ -5549,10 +5653,11 @@ class virtual ['acc] fold_map =
     method label_declaration :
       label_declaration -> 'acc -> (label_declaration * 'acc)=
       fun
-        { pld_name; pld_mutable; pld_modalities; pld_type; pld_loc;
+        { pld_name; pld_inherit; pld_mutable; pld_modalities; pld_type; pld_loc;
           pld_attributes }
         acc ->
         let (pld_name, acc) = self#loc self#string pld_name acc in
+        let (pld_inherit, acc) = self#inherit_flag pld_inherit acc in
         let (pld_mutable, acc) = self#mutable_flag pld_mutable acc in
         let (pld_modalities, acc) = self#modalities pld_modalities acc in
         let (pld_type, acc) = self#core_type pld_type acc in
@@ -5560,6 +5665,7 @@ class virtual ['acc] fold_map =
         let (pld_attributes, acc) = self#attributes pld_attributes acc in
         ({
            pld_name;
+           pld_inherit;
            pld_mutable;
            pld_modalities;
            pld_type;
@@ -5673,6 +5779,26 @@ class virtual ['acc] fold_map =
         let (pjkind_attributes, acc) = self#attributes pjkind_attributes acc in
         let (pjkind_loc, acc) = self#location pjkind_loc acc in
         ({ pjkind_name; pjkind_manifest; pjkind_attributes; pjkind_loc },
+          acc)
+    method law_declaration :
+      law_declaration -> 'acc -> (law_declaration * 'acc)=
+      fun
+        { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
+          plaw_attributes; plaw_loc } acc ->
+        let (plaw_name, acc) = self#loc self#string plaw_name acc in
+        let (plaw_params, acc) =
+          self#list
+            (fun (a, b) acc ->
+               let (a, acc) = self#loc self#string a acc in
+               let (b, acc) = self#option self#core_type b acc in
+               ((a, b), acc)) plaw_params acc in
+        let (plaw_assumptions, acc) =
+          self#list self#expression plaw_assumptions acc in
+        let (plaw_conclusion, acc) = self#expression plaw_conclusion acc in
+        let (plaw_attributes, acc) = self#attributes plaw_attributes acc in
+        let (plaw_loc, acc) = self#location plaw_loc acc in
+        ({ plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
+          plaw_attributes; plaw_loc },
           acc)
     method class_type : class_type -> 'acc -> (class_type * 'acc)=
       fun { pcty_desc; pcty_loc; pcty_attributes } acc ->
@@ -6002,6 +6128,9 @@ class virtual ['acc] fold_map =
         | Psig_jkind a ->
             let (a, acc) = self#jkind_declaration a acc in
             ((Psig_jkind a), acc)
+        | Psig_law a ->
+            let (a, acc) = self#law_declaration a acc in
+            ((Psig_law a), acc)
     method module_declaration :
       module_declaration -> 'acc -> (module_declaration * 'acc)=
       fun { pmd_name; pmd_type; pmd_modalities; pmd_attributes; pmd_loc } acc
@@ -6208,6 +6337,9 @@ class virtual ['acc] fold_map =
         | Pstr_jkind a ->
             let (a, acc) = self#jkind_declaration a acc in
             ((Pstr_jkind a), acc)
+        | Pstr_law a ->
+            let (a, acc) = self#law_declaration a acc in
+            ((Pstr_law a), acc)
     method value_constraint :
       value_constraint -> 'acc -> (value_constraint * 'acc)=
       fun x acc ->
@@ -6276,6 +6408,8 @@ class virtual ['acc] fold_map =
         | Pjk_product a ->
             let (a, acc) = self#list self#jkind_annotation a acc in
             ((Pjk_product a), acc)
+        | Pjk_inherit a ->
+            let (a, acc) = self#jkind_annotation a acc in ((Pjk_inherit a), acc)
     method jkind_annotation :
       jkind_annotation -> 'acc -> (jkind_annotation * 'acc)=
       fun { pjka_loc; pjka_desc } acc ->
@@ -6409,7 +6543,8 @@ class virtual ['ctx] map_with_context =
       fun _ctx x -> x
     method mutable_flag : 'ctx -> mutable_flag -> mutable_flag=
       fun _ctx x -> x
-    method atomic_flag : 'ctx -> atomic_flag -> atomic_flag= fun _ctx x -> x
+    method inherit_flag : 'ctx -> inherit_flag -> inherit_flag=
+      fun _ctx x -> x
     method access_flag : 'ctx -> access_flag -> access_flag= fun _ctx x -> x
     method virtual_flag : 'ctx -> virtual_flag -> virtual_flag=
       fun _ctx x -> x
@@ -6663,6 +6798,10 @@ class virtual ['ctx] map_with_context =
         | Ppat_addr (a, b) ->
             let a = self#mutable_flag ctx a in
             let b = self#pattern ctx b in Ppat_addr (a, b)
+        | Ppat_deref a -> let a = self#pattern ctx a in Ppat_deref a
+        | Ppat_alias_deref (a, b) ->
+            let a = self#pattern ctx a in
+            let b = self#loc self#string ctx b in Ppat_alias_deref (a, b)
         | Ppat_lazy a -> let a = self#pattern ctx a in Ppat_lazy a
         | Ppat_unpack a ->
             let a = self#loc (self#option self#string) ctx a in Ppat_unpack a
@@ -7031,10 +7170,11 @@ class virtual ['ctx] map_with_context =
     method label_declaration :
       'ctx -> label_declaration -> label_declaration=
       fun ctx
-        { pld_name; pld_mutable; pld_modalities; pld_type; pld_loc;
+        { pld_name; pld_inherit; pld_mutable; pld_modalities; pld_type; pld_loc;
           pld_attributes }
         ->
         let pld_name = self#loc self#string ctx pld_name in
+        let pld_inherit = self#inherit_flag ctx pld_inherit in
         let pld_mutable = self#mutable_flag ctx pld_mutable in
         let pld_modalities = self#modalities ctx pld_modalities in
         let pld_type = self#core_type ctx pld_type in
@@ -7042,6 +7182,7 @@ class virtual ['ctx] map_with_context =
         let pld_attributes = self#attributes ctx pld_attributes in
         {
           pld_name;
+          pld_inherit;
           pld_mutable;
           pld_modalities;
           pld_type;
@@ -7147,6 +7288,24 @@ class virtual ['ctx] map_with_context =
         let pjkind_attributes = self#attributes ctx pjkind_attributes in
         let pjkind_loc = self#location ctx pjkind_loc in
         { pjkind_name; pjkind_manifest; pjkind_attributes; pjkind_loc }
+    method law_declaration : 'ctx -> law_declaration -> law_declaration=
+      fun ctx
+        { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
+          plaw_attributes; plaw_loc } ->
+        let plaw_name = self#loc self#string ctx plaw_name in
+        let plaw_params =
+          self#list
+            (fun ctx (a, b) ->
+               let a = self#loc self#string ctx a in
+               let b = self#option self#core_type ctx b in (a, b)) ctx
+            plaw_params in
+        let plaw_assumptions =
+          self#list self#expression ctx plaw_assumptions in
+        let plaw_conclusion = self#expression ctx plaw_conclusion in
+        let plaw_attributes = self#attributes ctx plaw_attributes in
+        let plaw_loc = self#location ctx plaw_loc in
+        { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
+          plaw_attributes; plaw_loc }
     method class_type : 'ctx -> class_type -> class_type=
       fun ctx { pcty_desc; pcty_loc; pcty_attributes } ->
         let pcty_desc = self#class_type_desc ctx pcty_desc in
@@ -7417,6 +7576,8 @@ class virtual ['ctx] map_with_context =
             let b = self#attributes ctx b in Psig_extension (a, b)
         | Psig_jkind a ->
             let a = self#jkind_declaration ctx a in Psig_jkind a
+        | Psig_law a ->
+            let a = self#law_declaration ctx a in Psig_law a
     method module_declaration :
       'ctx -> module_declaration -> module_declaration=
       fun ctx { pmd_name; pmd_type; pmd_modalities; pmd_attributes; pmd_loc }
@@ -7581,6 +7742,8 @@ class virtual ['ctx] map_with_context =
             let b = self#attributes ctx b in Pstr_extension (a, b)
         | Pstr_jkind a ->
             let a = self#jkind_declaration ctx a in Pstr_jkind a
+        | Pstr_law a ->
+            let a = self#law_declaration ctx a in Pstr_law a
     method value_constraint : 'ctx -> value_constraint -> value_constraint=
       fun ctx x ->
         match x with
@@ -7643,6 +7806,8 @@ class virtual ['ctx] map_with_context =
         | Pjk_kind_of a -> let a = self#core_type ctx a in Pjk_kind_of a
         | Pjk_product a ->
             let a = self#list self#jkind_annotation ctx a in Pjk_product a
+        | Pjk_inherit a ->
+            let a = self#jkind_annotation ctx a in Pjk_inherit a
     method jkind_annotation : 'ctx -> jkind_annotation -> jkind_annotation=
       fun ctx { pjka_loc; pjka_desc } ->
         let pjka_loc = self#location ctx pjka_loc in
@@ -7789,11 +7954,11 @@ class virtual ['res] lift =
         match x with
         | Immutable -> self#constr "Immutable" []
         | Mutable -> self#constr "Mutable" []
-    method atomic_flag : atomic_flag -> 'res=
+    method inherit_flag : inherit_flag -> 'res=
       fun x ->
         match x with
-        | Nonatomic -> self#constr "Nonatomic" []
-        | Atomic -> self#constr "Atomic" []
+        | Not_inherited -> self#constr "Not_inherited" []
+        | Inherited -> self#constr "Inherited" []
     method access_flag : access_flag -> 'res=
       fun x ->
         match x with
@@ -8107,6 +8272,12 @@ class virtual ['res] lift =
         | Ppat_addr (a, b) ->
             let a = self#mutable_flag a in
             let b = self#pattern b in self#constr "Ppat_addr" [a; b]
+        | Ppat_deref a ->
+            let a = self#pattern a in self#constr "Ppat_deref" [a]
+        | Ppat_alias_deref (a, b) ->
+            let a = self#pattern a in
+            let b = self#loc self#string b in
+            self#constr "Ppat_alias_deref" [a; b]
         | Ppat_lazy a ->
             let a = self#pattern a in self#constr "Ppat_lazy" [a]
         | Ppat_unpack a ->
@@ -8515,10 +8686,11 @@ class virtual ['res] lift =
         | Ptype_open -> self#constr "Ptype_open" []
     method label_declaration : label_declaration -> 'res=
       fun
-        { pld_name; pld_mutable; pld_modalities; pld_type; pld_loc;
+        { pld_name; pld_inherit; pld_mutable; pld_modalities; pld_type; pld_loc;
           pld_attributes }
         ->
         let pld_name = self#loc self#string pld_name in
+        let pld_inherit = self#inherit_flag pld_inherit in
         let pld_mutable = self#mutable_flag pld_mutable in
         let pld_modalities = self#modalities pld_modalities in
         let pld_type = self#core_type pld_type in
@@ -8526,6 +8698,7 @@ class virtual ['res] lift =
         let pld_attributes = self#attributes pld_attributes in
         self#record
           [("pld_name", pld_name);
+          ("pld_inherit", pld_inherit);
           ("pld_mutable", pld_mutable);
           ("pld_modalities", pld_modalities);
           ("pld_type", pld_type);
@@ -8645,6 +8818,28 @@ class virtual ['res] lift =
           ("pjkind_manifest", pjkind_manifest);
           ("pjkind_attributes", pjkind_attributes);
           ("pjkind_loc", pjkind_loc)]
+    method law_declaration : law_declaration -> 'res=
+      fun
+        { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
+          plaw_attributes; plaw_loc } ->
+        let plaw_name = self#loc self#string plaw_name in
+        let plaw_params =
+          self#list
+            (fun (a, b) ->
+               let a = self#loc self#string a in
+               let b = self#option self#core_type b in self#tuple [a; b])
+            plaw_params in
+        let plaw_assumptions = self#list self#expression plaw_assumptions in
+        let plaw_conclusion = self#expression plaw_conclusion in
+        let plaw_attributes = self#attributes plaw_attributes in
+        let plaw_loc = self#location plaw_loc in
+        self#record
+          [("plaw_name", plaw_name);
+          ("plaw_params", plaw_params);
+          ("plaw_assumptions", plaw_assumptions);
+          ("plaw_conclusion", plaw_conclusion);
+          ("plaw_attributes", plaw_attributes);
+          ("plaw_loc", plaw_loc)]
     method class_type : class_type -> 'res=
       fun { pcty_desc; pcty_loc; pcty_attributes } ->
         let pcty_desc = self#class_type_desc pcty_desc in
@@ -8957,6 +9152,8 @@ class virtual ['res] lift =
             let b = self#attributes b in self#constr "Psig_extension" [a; b]
         | Psig_jkind a ->
             let a = self#jkind_declaration a in self#constr "Psig_jkind" [a]
+        | Psig_law a ->
+            let a = self#law_declaration a in self#constr "Psig_law" [a]
     method module_declaration : module_declaration -> 'res=
       fun { pmd_name; pmd_type; pmd_modalities; pmd_attributes; pmd_loc } ->
         let pmd_name = self#loc (self#option self#string) pmd_name in
@@ -9155,6 +9352,8 @@ class virtual ['res] lift =
             let b = self#attributes b in self#constr "Pstr_extension" [a; b]
         | Pstr_jkind a ->
             let a = self#jkind_declaration a in self#constr "Pstr_jkind" [a]
+        | Pstr_law a ->
+            let a = self#law_declaration a in self#constr "Pstr_law" [a]
     method value_constraint : value_constraint -> 'res=
       fun x ->
         match x with
@@ -9225,6 +9424,8 @@ class virtual ['res] lift =
         | Pjk_product a ->
             let a = self#list self#jkind_annotation a in
             self#constr "Pjk_product" [a]
+        | Pjk_inherit a ->
+            let a = self#jkind_annotation a in self#constr "Pjk_inherit" [a]
     method jkind_annotation : jkind_annotation -> 'res=
       fun { pjka_loc; pjka_desc } ->
         let pjka_loc = self#location pjka_loc in
@@ -9402,7 +9603,7 @@ class virtual ['ctx,'res] lift_map_with_context =
       fun ctx x -> (x, (self#other ctx x))
     method mutable_flag : 'ctx -> mutable_flag -> (mutable_flag * 'res)=
       fun ctx x -> (x, (self#other ctx x))
-    method atomic_flag : 'ctx -> atomic_flag -> (atomic_flag * 'res)=
+    method inherit_flag : 'ctx -> inherit_flag -> (inherit_flag * 'res)=
       fun ctx x -> (x, (self#other ctx x))
     method access_flag : 'ctx -> access_flag -> (access_flag * 'res)=
       fun ctx x -> (x, (self#other ctx x))
@@ -9852,6 +10053,16 @@ class virtual ['ctx,'res] lift_map_with_context =
             let b = self#pattern ctx b in
             ((Ppat_addr ((Stdlib.fst a), (Stdlib.fst b))),
               (self#constr ctx "Ppat_addr" [Stdlib.snd a; Stdlib.snd b]))
+        | Ppat_deref a ->
+            let a = self#pattern ctx a in
+            ((Ppat_deref (Stdlib.fst a)),
+              (self#constr ctx "Ppat_deref" [Stdlib.snd a]))
+        | Ppat_alias_deref (a, b) ->
+            let a = self#pattern ctx a in
+            let b = self#loc self#string ctx b in
+            ((Ppat_alias_deref ((Stdlib.fst a), (Stdlib.fst b))),
+              (self#constr ctx "Ppat_alias_deref"
+                 [Stdlib.snd a; Stdlib.snd b]))
         | Ppat_lazy a ->
             let a = self#pattern ctx a in
             ((Ppat_lazy (Stdlib.fst a)),
@@ -10506,10 +10717,11 @@ class virtual ['ctx,'res] lift_map_with_context =
     method label_declaration :
       'ctx -> label_declaration -> (label_declaration * 'res)=
       fun ctx
-        { pld_name; pld_mutable; pld_modalities; pld_type; pld_loc;
+        { pld_name; pld_inherit; pld_mutable; pld_modalities; pld_type; pld_loc;
           pld_attributes }
         ->
         let pld_name = self#loc self#string ctx pld_name in
+        let pld_inherit = self#inherit_flag ctx pld_inherit in
         let pld_mutable = self#mutable_flag ctx pld_mutable in
         let pld_modalities = self#modalities ctx pld_modalities in
         let pld_type = self#core_type ctx pld_type in
@@ -10517,6 +10729,7 @@ class virtual ['ctx,'res] lift_map_with_context =
         let pld_attributes = self#attributes ctx pld_attributes in
         ({
            pld_name = (Stdlib.fst pld_name);
+           pld_inherit = (Stdlib.fst pld_inherit);
            pld_mutable = (Stdlib.fst pld_mutable);
            pld_modalities = (Stdlib.fst pld_modalities);
            pld_type = (Stdlib.fst pld_type);
@@ -10525,6 +10738,7 @@ class virtual ['ctx,'res] lift_map_with_context =
          },
           (self#record ctx
              [("pld_name", (Stdlib.snd pld_name));
+             ("pld_inherit", (Stdlib.snd pld_inherit));
              ("pld_mutable", (Stdlib.snd pld_mutable));
              ("pld_modalities", (Stdlib.snd pld_modalities));
              ("pld_type", (Stdlib.snd pld_type));
@@ -10704,6 +10918,40 @@ class virtual ['ctx,'res] lift_map_with_context =
              ("pjkind_manifest", (Stdlib.snd pjkind_manifest));
              ("pjkind_attributes", (Stdlib.snd pjkind_attributes));
              ("pjkind_loc", (Stdlib.snd pjkind_loc))]))
+    method law_declaration :
+      'ctx -> law_declaration -> (law_declaration * 'res)=
+      fun ctx
+        { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
+          plaw_attributes; plaw_loc } ->
+        let plaw_name = self#loc self#string ctx plaw_name in
+        let plaw_params =
+          self#list
+            (fun ctx (a, b) ->
+               let a = self#loc self#string ctx a in
+               let b = self#option self#core_type ctx b in
+               (((Stdlib.fst a), (Stdlib.fst b)),
+                 (self#tuple ctx [Stdlib.snd a; Stdlib.snd b]))) ctx
+            plaw_params in
+        let plaw_assumptions =
+          self#list self#expression ctx plaw_assumptions in
+        let plaw_conclusion = self#expression ctx plaw_conclusion in
+        let plaw_attributes = self#attributes ctx plaw_attributes in
+        let plaw_loc = self#location ctx plaw_loc in
+        ({
+           plaw_name = (Stdlib.fst plaw_name);
+           plaw_params = (Stdlib.fst plaw_params);
+           plaw_assumptions = (Stdlib.fst plaw_assumptions);
+           plaw_conclusion = (Stdlib.fst plaw_conclusion);
+           plaw_attributes = (Stdlib.fst plaw_attributes);
+           plaw_loc = (Stdlib.fst plaw_loc)
+         },
+          (self#record ctx
+             [("plaw_name", (Stdlib.snd plaw_name));
+             ("plaw_params", (Stdlib.snd plaw_params));
+             ("plaw_assumptions", (Stdlib.snd plaw_assumptions));
+             ("plaw_conclusion", (Stdlib.snd plaw_conclusion));
+             ("plaw_attributes", (Stdlib.snd plaw_attributes));
+             ("plaw_loc", (Stdlib.snd plaw_loc))]))
     method class_type : 'ctx -> class_type -> (class_type * 'res)=
       fun ctx { pcty_desc; pcty_loc; pcty_attributes } ->
         let pcty_desc = self#class_type_desc ctx pcty_desc in
@@ -11213,6 +11461,10 @@ class virtual ['ctx,'res] lift_map_with_context =
             let a = self#jkind_declaration ctx a in
             ((Psig_jkind (Stdlib.fst a)),
               (self#constr ctx "Psig_jkind" [Stdlib.snd a]))
+        | Psig_law a ->
+            let a = self#law_declaration ctx a in
+            ((Psig_law (Stdlib.fst a)),
+              (self#constr ctx "Psig_law" [Stdlib.snd a]))
     method module_declaration :
       'ctx -> module_declaration -> (module_declaration * 'res)=
       fun ctx { pmd_name; pmd_type; pmd_modalities; pmd_attributes; pmd_loc }
@@ -11536,6 +11788,10 @@ class virtual ['ctx,'res] lift_map_with_context =
             let a = self#jkind_declaration ctx a in
             ((Pstr_jkind (Stdlib.fst a)),
               (self#constr ctx "Pstr_jkind" [Stdlib.snd a]))
+        | Pstr_law a ->
+            let a = self#law_declaration ctx a in
+            ((Pstr_law (Stdlib.fst a)),
+              (self#constr ctx "Pstr_law" [Stdlib.snd a]))
     method value_constraint :
       'ctx -> value_constraint -> (value_constraint * 'res)=
       fun ctx x ->
@@ -11649,6 +11905,10 @@ class virtual ['ctx,'res] lift_map_with_context =
             let a = self#list self#jkind_annotation ctx a in
             ((Pjk_product (Stdlib.fst a)),
               (self#constr ctx "Pjk_product" [Stdlib.snd a]))
+        | Pjk_inherit a ->
+            let a = self#jkind_annotation ctx a in
+            ((Pjk_inherit (Stdlib.fst a)),
+              (self#constr ctx "Pjk_inherit" [Stdlib.snd a]))
     method jkind_annotation :
       'ctx -> jkind_annotation -> (jkind_annotation * 'res)=
       fun ctx { pjka_loc; pjka_desc } ->

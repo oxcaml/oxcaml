@@ -39,9 +39,9 @@ let _ =
   in
   Compenv.warnings_for_discarded_params := true;
   Compenv.set_extra_params (Some Oxcaml_args.Extra_params.read_param);
+  Clflags.Opt_flag_handler.set Oxcaml_flags.opt_flag_handler;
   Compenv.readenv Format.err_formatter Before_args;
   Clflags.add_arguments __LOC__ (Arch.command_line_options @ Options.list);
-  Clflags.Opt_flag_handler.set Oxcaml_flags.opt_flag_handler;
   Compenv.parse_arguments (ref Sys.argv) defer_file "fexprc";
   Location.read_clflags_from_env ();
   !file_action ()

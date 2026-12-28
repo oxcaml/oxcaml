@@ -149,15 +149,13 @@ DOMAIN_STATE(intnat, backtrace_pos)
 DOMAIN_STATE(intnat, raising_async_exn)
 /* Set when an async exn is raised, cleared when caught */
 
-DOMAIN_STATE(intnat, backtrace_active)
-
 DOMAIN_STATE(backtrace_slot*, backtrace_buffer)
 
 DOMAIN_STATE(value, backtrace_last_exn)
 
 DOMAIN_STATE(intnat, compare_unordered)
 
-DOMAIN_STATE(uintnat, oo_next_id_local)
+DOMAIN_STATE(value, unique_id_counter_chunk)
 
 DOMAIN_STATE(uintnat, requested_major_slice)
 DOMAIN_STATE(uintnat, requested_global_major_slice)
@@ -166,12 +164,9 @@ DOMAIN_STATE(uintnat, requested_minor_gc)
 
 DOMAIN_STATE(atomic_bool, requested_tick)
 
-DOMAIN_STATE(value, preemption)
-/* Pending preemption. one of:
-   - Val_unit     if there is no pending preemption
-   - Val_long(1)  a preemption is pending, and should be set up at the next GC
-   - continuation a preemption is scheduled for the end of the current gc
- */
+DOMAIN_STATE(uintnat, preemption_pending)
+/* Non-zero when a tick handler has requested preemption of the current
+   fiber. Cleared by [caml_preempt]. */
 
 DOMAIN_STATE(int, parser_trace)
 /* See parsing.c */
@@ -191,6 +186,11 @@ DOMAIN_STATE(value, dls_state)
 
 DOMAIN_STATE(value, tls_state)
 /* Caches the [tls_state] of the nearest enclosing preemptable fiber. */
+
+DOMAIN_STATE(value, thread_id)
+/* The id of the thread running on this domain, as a tagged integer.
+   Unique across all domains and threads. Equal to [Thread.id (Thread.self ())]
+   when systhreads is in use. */
 
 /* How much external memory is currenty held by the minor heap. */
 DOMAIN_STATE(uintnat, minor_dependent_bsz)

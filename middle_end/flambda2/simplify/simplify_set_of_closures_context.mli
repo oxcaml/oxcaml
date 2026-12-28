@@ -41,6 +41,8 @@ val dacc_inside_functions : t -> DA.t
 
 val dacc_prior_to_sets : t -> DA.t
 
+val for_resimplification : t -> t
+
 (* This map only contains entries for functions where we definitely have the
    code (not just the metadata). *)
 val old_to_new_code_ids_all_sets : t -> Code_id.t Code_id.Map.t

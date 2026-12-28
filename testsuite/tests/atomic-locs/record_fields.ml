@@ -189,7 +189,7 @@ end : sig
   type t = { mutable x : int [@atomic] }
 end)
 [%%expect{|
-(apply (field_imm 1 (global Toploop!)) "Ok/408" (makeblock 0))
+(apply (field_imm 1 (global Toploop!)) "Ok/406" (makeblock 0))
 module Ok : sig type t = { mutable x : int [@atomic]; } end
 |}];;
 
@@ -213,7 +213,7 @@ let mixed_project (t: int64_u t) = t.f
 (let
   (mixed_project =
      (function {nlocal = 0} t : int
-       (atomic_load_mixed_field 1  (bits64,value<int>) t)))
+       (atomic_load_mixed_field 1 (int64,value<int>) t)))
   (apply (field_imm 1 (global Toploop!)) "mixed_project" mixed_project))
 val mixed_project : int64_u t -> int = <fun>
 |}];;
@@ -230,7 +230,7 @@ let mixed_set (t: int64_u t) = t.f <- 42
 (let
   (mixed_set =
      (function {nlocal = 0} t : int
-       (atomic_set_mixed_field 1  (bits64,value<int>) t 42)))
+       (atomic_set_mixed_field 1 (int64,value<int>) t 42)))
   (apply (field_imm 1 (global Toploop!)) "mixed_set" mixed_set))
 val mixed_set : int64_u t -> unit = <fun>
 |}];;
@@ -258,7 +258,7 @@ module Inline_record = struct
   let test : t -> int = fun (A r) -> r.x
 end
 [%%expect{|
-(apply (field_imm 1 (global Toploop!)) "Inline_record/452"
+(apply (field_imm 1 (global Toploop!)) "Inline_record/450"
   (let
     (test =
        (function {nlocal = 0} param : int (atomic_load_field_imm param 0)))
@@ -280,7 +280,7 @@ module Extension_with_inline_record = struct
   let () = assert (test (A { x = 42 }) = 42)
 end
 [%%expect{|
-(apply (field_imm 1 (global Toploop!)) "Extension_with_inline_record/464"
+(apply (field_imm 1 (global Toploop!)) "Extension_with_inline_record/460"
   (let
     (A =
        (makeblock_unique 248 "Extension_with_inline_record.A"
@@ -320,7 +320,7 @@ let mixed_project (t: int64_u t) = match t with A r -> r.f
 (let
   (mixed_project =
      (function {nlocal = 0} t : int
-       (atomic_load_mixed_field 1  (bits64,value<int>) t)))
+       (atomic_load_mixed_field 1 (int64,value<int>) t)))
   (apply (field_imm 1 (global Toploop!)) "mixed_project" mixed_project))
 val mixed_project : int64_u t -> int = <fun>
 |}];;
@@ -337,7 +337,7 @@ let mixed_set (t: int64_u t) = match t with A r -> r.f <- 42
 (let
   (mixed_set =
      (function {nlocal = 0} t : int
-       (atomic_set_mixed_field 1  (bits64,value<int>) t 42)))
+       (atomic_set_mixed_field 1 (int64,value<int>) t 42)))
   (apply (field_imm 1 (global Toploop!)) "mixed_set" mixed_set))
 val mixed_set : int64_u t -> unit = <fun>
 |}];;
@@ -457,7 +457,7 @@ Warning 214 [atomic-float-record-boxed]: This record contains atomic float field
   which prevents the float record optimization.
   The fields of this record will be boxed instead of being
   represented as a flat float array.
-(apply (field_imm 1 (global Toploop!)) "Float_records/574"
+(apply (field_imm 1 (global Toploop!)) "Float_records/569"
   (let
     (mk_flat =
        (function {nlocal = 0} x[value<float>] y[value<float>]
@@ -677,7 +677,7 @@ Line 5, characters 14-19:
 Warning 9 [missing-record-field-pattern]: the following labels are not bound
   in this record pattern: "y".
   Either bind these labels explicitly or add "; _" to the pattern.
-(apply (field_imm 1 (global Toploop!)) "Pattern_matching_wildcard/667"
+(apply (field_imm 1 (global Toploop!)) "Pattern_matching_wildcard/658"
   (let
     (warning = (function {nlocal = 0} param : int (field_int 0 param))
      allowed = (function {nlocal = 0} param : int (field_int 0 param))
@@ -718,7 +718,7 @@ module Functional_update_ok = struct
   let allowed t = { t with y = 42 }
 end
 [%%expect{|
-(apply (field_imm 1 (global Toploop!)) "Functional_update_ok/687"
+(apply (field_imm 1 (global Toploop!)) "Functional_update_ok/676"
   (let
     (allowed =
        (function {nlocal = 0} t
@@ -738,7 +738,7 @@ module Functional_update_copy_ok = struct
   let allowed t = { t with y = t.y }
 end
 [%%expect{|
-(apply (field_imm 1 (global Toploop!)) "Functional_update_copy_ok/699"
+(apply (field_imm 1 (global Toploop!)) "Functional_update_copy_ok/686"
   (let
     (allowed =
        (function {nlocal = 0} t
@@ -772,7 +772,7 @@ module Functional_update_multi_ok = struct
   let allowed t = { t with y = 42; z = 67 } (* no implicit atomic loads *)
 end
 [%%expect{|
-(apply (field_imm 1 (global Toploop!)) "Functional_update_multi_ok/719"
+(apply (field_imm 1 (global Toploop!)) "Functional_update_multi_ok/704"
   (let
     (allowed =
        (function {nlocal = 0} t
@@ -796,7 +796,7 @@ module Functional_update_multi_copy_ok = struct
   let allowed t = { t with y = t.y; z = t.z } (* no implicit atomic loads *)
 end
 [%%expect{|
-(apply (field_imm 1 (global Toploop!)) "Functional_update_multi_copy_ok/734"
+(apply (field_imm 1 (global Toploop!)) "Functional_update_multi_copy_ok/716"
   (let
     (allowed =
        (function {nlocal = 0} t
@@ -825,7 +825,7 @@ end
 
 let project (t : Mixed_blocks.t) = t.field
 [%%expect{|
-(apply (field_imm 1 (global Toploop!)) "Mixed_blocks/745" (makeblock 0))
+(apply (field_imm 1 (global Toploop!)) "Mixed_blocks/724" (makeblock 0))
 module Mixed_blocks :
   sig
     type t = { padding : #(int * int * int); mutable field : int [@atomic]; }
@@ -833,9 +833,9 @@ module Mixed_blocks :
 (let
   (project =
      (function {nlocal = 0} t : int
-       (atomic_load_mixed_field 1  (product  (value_or_null<int>,value_or_null<
-                                                                  int>,
-         value_or_null<int>),value<int>) t)))
+       (atomic_load_mixed_field 1 (#(value_or_null<int>,value_or_null<int>,
+                                    value_or_null<int>),value<int>)
+         t)))
   (apply (field_imm 1 (global Toploop!)) "project" project))
 val project : Mixed_blocks.t -> int = <fun>
 |}]
@@ -845,9 +845,9 @@ let set (t: Mixed_blocks.t) = t.field <- 42
 (let
   (set =
      (function {nlocal = 0} t : int
-       (atomic_set_mixed_field 1  (product  (value_or_null<int>,value_or_null<
-                                                                 int>,
-         value_or_null<int>),value<int>) t 42)))
+       (atomic_set_mixed_field 1 (#(value_or_null<int>,value_or_null<int>,
+                                   value_or_null<int>),value<int>)
+         t 42)))
   (apply (field_imm 1 (global Toploop!)) "set" set))
 val set : Mixed_blocks.t -> unit = <fun>
 |}]
@@ -869,7 +869,7 @@ end
 
 let project (t : Mixed_blocks_2.t) = t.field
 [%%expect{|
-(apply (field_imm 1 (global Toploop!)) "Mixed_blocks_2/759" (makeblock 0))
+(apply (field_imm 1 (global Toploop!)) "Mixed_blocks_2/738" (makeblock 0))
 module Mixed_blocks_2 :
   sig
     type t = { mutable field : int [@atomic]; padding : #(int * int * int); }
@@ -877,8 +877,10 @@ module Mixed_blocks_2 :
 (let
   (project =
      (function {nlocal = 0} t : int
-       (atomic_load_mixed_field 0  (value<int>,product  (value_or_null<int>,
-         value_or_null<int>,value_or_null<int>)) t)))
+       (atomic_load_mixed_field 0 (value<int>,
+                                   #(value_or_null<int>,value_or_null<int>,
+                                    value_or_null<int>))
+         t)))
   (apply (field_imm 1 (global Toploop!)) "project" project))
 val project : Mixed_blocks_2.t -> int = <fun>
 |}]
@@ -888,8 +890,10 @@ let set (t: Mixed_blocks_2.t) = t.field <- 42
 (let
   (set =
      (function {nlocal = 0} t : int
-       (atomic_set_mixed_field 0  (value<int>,product  (value_or_null<int>,
-         value_or_null<int>,value_or_null<int>)) t 42)))
+       (atomic_set_mixed_field 0 (value<int>,
+                                  #(value_or_null<int>,value_or_null<int>,
+                                   value_or_null<int>))
+         t 42)))
   (apply (field_imm 1 (global Toploop!)) "set" set))
 val set : Mixed_blocks_2.t -> unit = <fun>
 |}]
@@ -915,7 +919,7 @@ module Mixed_blocks_rec = struct
 end
 
 [%%expect{|
-(apply (field_imm 1 (global Toploop!)) "Mixed_blocks_rec/776" (makeblock 0))
+(apply (field_imm 1 (global Toploop!)) "Mixed_blocks_rec/755" (makeblock 0))
 module Mixed_blocks_rec :
   sig
     type t = { padding : u; mutable field : int [@atomic]; }
@@ -928,8 +932,7 @@ let project (t : Mixed_blocks_rec.t) = t.field
 (let
   (project =
      (function {nlocal = 0} t : int
-       (atomic_load_mixed_field 1  (product  (untagged_immediate,float64),
-         value<int>) t)))
+       (atomic_load_mixed_field 1 (#(int,float),value<int>) t)))
   (apply (field_imm 1 (global Toploop!)) "project" project))
 val project : Mixed_blocks_rec.t -> int = <fun>
 |}]
@@ -938,8 +941,7 @@ let set (t: Mixed_blocks_rec.t) = t.field <- 42
 (let
   (set =
      (function {nlocal = 0} t : int
-       (atomic_set_mixed_field 1  (product  (untagged_immediate,float64),
-         value<int>) t 42)))
+       (atomic_set_mixed_field 1 (#(int,float),value<int>) t 42)))
   (apply (field_imm 1 (global Toploop!)) "set" set))
 val set : Mixed_blocks_rec.t -> unit = <fun>
 |}]
@@ -1023,11 +1025,11 @@ module Atomic_float_with_float_hash = struct
 end
 
 [%%expect{|
-(apply (field_imm 1 (global Toploop!)) "Atomic_float_with_float_hash/810"
+(apply (field_imm 1 (global Toploop!)) "Atomic_float_with_float_hash/789"
   (let
     (disallowed =
        (function {nlocal = 0} t : float
-         (atomic_load_mixed_field 0  (*,float64) t)))
+         (atomic_load_mixed_field 0 (*,float) t)))
     (makeblock 0 disallowed)))
 module Atomic_float_with_float_hash :
   sig
@@ -1044,11 +1046,11 @@ module Inline_record_atomic_in_mixed = struct
 end
 
 [%%expect{|
-(apply (field_imm 1 (global Toploop!)) "Inline_record_atomic_in_mixed/823"
+(apply (field_imm 1 (global Toploop!)) "Inline_record_atomic_in_mixed/800"
   (let
     (disallowed =
        (function {nlocal = 0} t : int
-         (atomic_load_mixed_field 0  (value<int>,untagged_immediate) t)))
+         (atomic_load_mixed_field 0 (value<int>,int) t)))
     (makeblock 0 disallowed)))
 module Inline_record_atomic_in_mixed :
   sig

@@ -24,30 +24,39 @@ module Scoped_location : sig
     | Sc_method_definition
     | Sc_partial_or_eta_wrapper
     | Sc_lazy
+    | Sc_compiler_generated
+        (** A function the compiler derives from the enclosing one: see
+            [enter_compiler_generated]. *)
 
   val equal_scope_item : scope_item -> scope_item -> bool
+
+  (* The ordinals for the next anonymous function, module and lazy expression
+     directly under a scope. They are only ever advanced by the [enter_*]
+     functions below. *)
+  type anonymous_counters
 
   type scopes = private
     | Empty
     | Cons of {item: scope_item; str: string; str_fun: string; name : string; prev: scopes;
                assume_zero_alloc: ZA.Assume_info.t;
                mangling_item:
-                 Compilation_unit.t Structured_mangling.path_item option}
+                 Compilation_unit.t Structured_mangling.path_item option;
+               anonymous_counters: anonymous_counters;
+              }
 
   val string_of_scopes : include_zero_alloc:bool -> scopes -> string
 
   val compilation_unit : scopes -> Compilation_unit.t option
 
   val empty_scopes : scopes
+  (* Anonymous functions, modules and lazy expressions are each numbered among
+     the items of the same kind directly under the same enclosing scope, in the
+     order in which they are entered. *)
   val enter_anonymous_function :
     scopes:scopes ->
     assume_zero_alloc:ZA.Assume_info.t ->
-    loc:Location.t ->
     scopes
-  val enter_anonymous_module :
-    scopes:scopes ->
-    loc:Location.t ->
-    scopes
+  val enter_anonymous_module : scopes:scopes -> scopes
   val enter_value_definition :
     scopes:scopes -> assume_zero_alloc:ZA.Assume_info.t -> Ident.t -> scopes
   val enter_compilation_unit : scopes:scopes -> Compilation_unit.t -> scopes
@@ -55,7 +64,25 @@ module Scoped_location : sig
   val enter_class_definition : scopes:scopes -> Ident.t -> scopes
   val enter_method_definition : scopes:scopes -> Asttypes.label -> scopes
   val enter_lazy : scopes:scopes -> scopes
-  val enter_partial_or_eta_wrapper : scopes:scopes -> loc:Location.t -> scopes
+  (* The closure created by a partial application of the function with
+     mangling path [callee] (empty when the callee is unknown). *)
+  val enter_partial_application :
+    scopes:scopes ->
+    callee:Compilation_unit.t Structured_mangling.path ->
+    scopes
+  (* The eta-expansion of a primitive used as a value; unlike a partial
+     application, it does not appear in mangled names. *)
+  val enter_eta_wrapper : scopes:scopes -> scopes
+  (* Like [enter_partial_application], for the wrappers the middle end creates
+     at an application site: the callee is given by its mangling path, and the
+     scopes' string form is left unchanged. *)
+  val add_partial_application_item :
+    scopes:scopes -> Compilation_unit.t Structured_mangling.path -> scopes
+  (* A function the compiler derives from the function defined by [scopes],
+     e.g. the body of a function with optional arguments; the marker (e.g.
+     ["inner"]) names it in mangled symbols, see
+     [Structured_mangling.marker_payload]. *)
+  val enter_compiler_generated : scopes:scopes -> string -> scopes
   val update_assume_zero_alloc :
     scopes:scopes -> assume_zero_alloc:ZA.Assume_info.t -> scopes
   val get_assume_zero_alloc : scopes:scopes -> ZA.Assume_info.t
@@ -70,7 +97,7 @@ module Scoped_location : sig
   val to_location : t -> Location.t
   val string_of_scoped_location : include_zero_alloc:bool -> t -> string
 
-  val map_scopes : (scopes:scopes -> loc:Location.t -> scopes) -> t -> t
+  val map_scopes : (scopes -> scopes) -> t -> t
 end
 
 type item = private {
@@ -141,11 +168,18 @@ val merge : into:t -> t -> t
 
 val assume_zero_alloc : t -> ZA.Assume_info.t
 
-(** [to_structured_mangling_path] converts the debug info into a mangling path.
-    In all cases, the [name] is used to populate the last element of the path.
-*)
+(** [to_structured_mangling_path dbg] converts the scopes recorded in the debug
+    info of a function into a mangling path, outermost first. The middle end
+    appends the items identifying the function itself (see [Code_id.create]). *)
 val to_structured_mangling_path :
-  name:string -> t -> Compilation_unit.t Structured_mangling.path
+  t -> Compilation_unit.t Structured_mangling.path
+
+(** [add_partial_application_item ~callee dbg] marks the function whose debug
+    info [dbg] is as the wrapper created by a partial application of the
+    function with mangling path [callee]: see
+    [Scoped_location.add_partial_application_item]. *)
+val add_partial_application_item :
+  callee:Compilation_unit.t Structured_mangling.path -> t -> t
 
 module Dbg : sig
   type t

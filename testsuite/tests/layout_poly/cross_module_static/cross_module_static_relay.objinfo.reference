@@ -22,7 +22,7 @@ Static data:
     Cross_module_static_relay/relay_id/0;
   ]
   (Cross_module_static_relay/relay_id/0
-    (closure []
+    (closure { } []
       (ktemplate layout_2
         (function {nlocal = 0} x/318[$layout_2] : $layout_2
           (region
@@ -31,3 +31,4 @@ Static data:
                 (field_imm 0 (global static Cross_module_static_lib!))
                 $layout_2)
               x/318))))))
+Requires caml_standard_library_nat: no

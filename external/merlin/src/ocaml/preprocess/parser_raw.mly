@@ -102,15 +102,28 @@ let push_loc x acc =
   then acc
   else x :: acc
 
+(* Mirrors [p***_loc_stack] but with attributes. Contrary to the former,
+   attributes survive the translation to the typedtree, and can be used by
+   merlin. *)
+let push_loc_attr x acc =
+  if x.Location.loc_ghost
+  then acc
+  else
+    let name = mkloc "merlin.loc_stack" x in
+    { attr_name = name; attr_loc = x; attr_payload = PStr [] } :: acc
+
 let reloc_pat ~loc x =
   { x with ppat_loc = make_loc loc;
-           ppat_loc_stack = push_loc x.ppat_loc x.ppat_loc_stack }
+           ppat_loc_stack = push_loc x.ppat_loc x.ppat_loc_stack;
+           ppat_attributes = push_loc_attr x.ppat_loc x.ppat_attributes }
 let reloc_exp ~loc x =
   { x with pexp_loc = make_loc loc;
-           pexp_loc_stack = push_loc x.pexp_loc x.pexp_loc_stack }
-let _reloc_typ ~loc x =
+           pexp_loc_stack = push_loc x.pexp_loc x.pexp_loc_stack;
+           pexp_attributes = push_loc_attr x.pexp_loc x.pexp_attributes }
+let reloc_typ ~loc x =
   { x with ptyp_loc = make_loc loc;
-           ptyp_loc_stack = push_loc x.ptyp_loc x.ptyp_loc_stack }
+           ptyp_loc_stack = push_loc x.ptyp_loc x.ptyp_loc_stack;
+           ptyp_attributes = push_loc_attr x.ptyp_loc x.ptyp_attributes }
 
 let mkexpvar ~loc (name : string) =
   mkexp ~loc (Pexp_ident(mkrhs (Lident name) loc))
@@ -1120,6 +1133,7 @@ let merloc startpos ?endpos x =
 %token DOTDOT [@symbol ".."]
 %token DOTHASH [@symbol ".#"]
 %token DOWNTO [@symbol "downto"]
+%token DEREF [@symbol "deref_"]
 %token EFFECT [@symbol "effect"]
 %token ELSE [@symbol "else"]
 %token END [@symbol "end"]
@@ -1135,7 +1149,6 @@ let merloc startpos ?endpos x =
 %token FUN [@symbol "fun"]
 %token FUNCTION [@symbol "function"]
 %token FUNCTOR [@symbol "functor"]
-%token GLOBAL [@symbol "global_"]
 %token GREATER [@symbol ">"]
 %token GREATERRBRACE [@symbol ">}"]
 %token GREATERRBRACKET [@symbol ">]"]
@@ -1146,6 +1159,7 @@ let merloc startpos ?endpos x =
 %token IF [@symbol "if"]
 %token IN [@symbol "in"]
 %token INCLUDE [@symbol "include"]
+%token IMPLIES [@symbol "implies_"]
 %token <string> INFIXOP0 [@cost 2] [@recovery "_"][@printer Printf.sprintf "INFIXOP0(%S)"]
 %token AT [@symbol "@"]    (* mode expression *)
 %token ATAT [@symbol "@@"]   (* mode expression *)
@@ -1162,6 +1176,7 @@ let merloc startpos ?endpos x =
 %token <string * char option> HASH_INT [@cost 1] [@recovery ("0",None)] [@printer string_of_INT]
 %token KIND [@symbol "kind_"]
 %token KIND_OF [@symbol "kind_of_"]
+%token LAW [@symbol "law_"]
 %token <string> LABEL [@cost 2] [@recovery "_"][@printer Printf.sprintf "LABEL(%S)"] [@symbol "label"]
 %token LAZY [@symbol "lazy"]
 %token LBRACE [@symbol "{"]
@@ -1178,7 +1193,6 @@ let merloc startpos ?endpos x =
 %token LESSMINUS [@symbol "<-"] [@cost 2]
 %token LET [@symbol "let"]
 %token <string> LIDENT [@cost 2] [@recovery "_"][@printer Printf.sprintf "LIDENT(%S)"]
-%token LOCAL [@symbol "local_"]
 %token LPAREN [@symbol ")"]
 %token LBRACKETAT [@symbol "[@"]
 %token LBRACKETATAT [@symbol "[@@"]
@@ -1313,6 +1327,7 @@ The precedences must be listed from low to high.
 %left     PERCENT INFIXOP3 MOD STAR     /* expr (e OP e OP e) */
 %right    INFIXOP4                      /* expr (e OP e OP e) */
 %nonassoc prec_unboxed_product_kind
+%nonassoc INHERIT  /* jkind (k1 & k2 inherit): [inherit] binds to [k2] */
 %nonassoc prec_unary_minus prec_unary_plus /* unary - */
 %nonassoc prec_constant_constructor     /* cf. simple_expr (C versus C x) */
 %nonassoc prec_constr_appl              /* above AS BAR COLONCOLON COMMA */
@@ -1988,7 +2003,9 @@ structure [@recovery []]:
     | floating_attribute
         { Pstr_attribute $1 }
     | jkind_decl
-        { Pstr_jkind $1 })
+        { Pstr_jkind $1 }
+    | law_declaration
+        { Pstr_law $1 })
   | wrap_mkstr_ext(
       primitive_declaration
         { pstr_primitive $1 }
@@ -2283,6 +2300,8 @@ signature_item:
         { Psig_attribute $1 }
      | jkind_decl
         { Psig_jkind $1 }
+     | law_declaration
+        { Psig_law $1 }
     )
     { $1 }
   | wrap_mksig_ext(
@@ -2874,10 +2893,10 @@ fun_seq_expr:
   | fun_expr    %prec below_SEMI  { $1 }
   | fun_expr SEMI                 { $1 }
   | mkexp(fun_expr SEMI seq_expr
-    { Pexp_sequence($1, $3) })
+    { Pexp_sequence($1, (merloc $endpos($2) $3)) })
     { $1 }
   | fun_expr SEMI PERCENT attr_id seq_expr
-    { mkexp_attrs ~loc:$sloc (Pexp_sequence ($1, $5)) (Some $4, []) }
+    { mkexp_attrs ~loc:$sloc (Pexp_sequence ($1, (merloc $endpos($4) $5))) (Some $4, []) }
 ;
 seq_expr:
   | or_function(fun_seq_expr) { $1 }
@@ -2925,13 +2944,11 @@ optional_poly_type_and_modes:
 ;
 
 label_let_pattern:
-    modes0 = optional_mode_expr_legacy x = label_var
-    cty_modes1 = optional_poly_type_and_modes
+    x = label_var
+    cty_modes = optional_poly_type_and_modes
       { let lab, pat = x in
-        let cty, modes1 = cty_modes1 in
-        let modes = modes0 @ modes1 in
-        let loc = $startpos(modes0), $endpos(cty_modes1) in
-        let pat = mkpat_with_modes ~loc ~pat ~cty ~modes in
+        let cty, modes = cty_modes in
+        let pat = mkpat_with_modes ~loc:$sloc ~pat ~cty ~modes in
         lab, pat
       }
 ;
@@ -2940,13 +2957,11 @@ label_let_pattern:
       { ($1.Location.txt, mkpat ~loc:$sloc (Ppat_var $1)) }
 ;
 let_pattern [@recovery default_pattern_and_mode ()]:
-    modes0 = optional_mode_expr_legacy pat = pattern
-    cty_modes1 = optional_poly_type_and_modes
+    pat = pattern
+    cty_modes = optional_poly_type_and_modes
     {
-      let cty, modes1 = cty_modes1 in
-      let modes = modes0 @ modes1 in
-      let loc = $startpos(modes0), $endpos(cty_modes1) in
-      mkpat_with_modes ~loc ~pat ~cty ~modes
+      let cty, modes = cty_modes in
+      mkpat_with_modes ~loc:$sloc ~pat ~cty ~modes
     }
 ;
 
@@ -2957,13 +2972,6 @@ simple_pattern_extend_modes_or_poly:
     { $2 }
 
 pattern_with_modes_or_poly:
-    modes0 = mode_expr_legacy pat = pattern cty_modes1 = optional_poly_type_and_modes
-      {
-        let cty, modes1 = cty_modes1 in
-        let modes = modes0 @ modes1 in
-        let loc = $startpos(modes0), $endpos(cty_modes1) in
-        mkpat_with_modes ~loc ~pat ~cty:cty ~modes
-      }
   | pat = pattern COLON cty_modes = poly_type_with_modes
       {
         let cty, modes = cty_modes in
@@ -3033,11 +3041,12 @@ fun_:
       { $1 }
   | let_bindings(ext) IN seq_expr
       { expr_of_let_bindings ~loc:$sloc $1 (merloc $endpos($2) $3) }
-  | pbop_op = mkrhs(LETOP) bindings = letop_bindings IN body = seq_expr
+  | pbop_op = mkrhs(LETOP) bindings = letop_bindings _in = IN body = seq_expr
       { let (pbop_pat, pbop_exp, rev_ands) = bindings in
         let ands = List.rev rev_ands in
         let pbop_loc = make_loc $sloc in
         let let_ = {pbop_op; pbop_pat; pbop_exp; pbop_loc} in
+        let body = merloc $endpos(_in) body in
         mkexp ~loc:$sloc (Pexp_letop{ let_; ands; body}) }
   | fun_expr COLONCOLON expr
       { mkexp_cons ~loc:$sloc $loc($2)
@@ -3052,8 +3061,6 @@ fun_:
     { mk_indexop_expr user_indexing_operators ~loc:$sloc $1 }
   | fun_expr attribute
       { Exp.attr $1 $2 }
-  | mode=mode_legacy exp=seq_expr
-     { mkexp_constraint ~loc:$sloc ~exp ~cty:None ~modes:[mode] }
   | EXCLAVE seq_expr
      { mkexp_exclave ~loc:$sloc ~kwd_loc:($loc($1)) $2 }
 ;
@@ -3140,7 +3147,7 @@ spliceable_expr:
   /* END AVOID */
   | LPAREN seq_expr opt_type_constraint_with_modes RPAREN
       { let (t, m) = $3 in
-        mkexp_opt_type_constraint_with_modes ~ghost:true ~loc:$sloc ~modes:m $2
+        mkexp_opt_type_constraint_with_modes ~loc:$sloc ~modes:m $2
           t }
   | mkrhs(val_longident)
       { mkexp ~loc:$sloc (Pexp_ident ($1)) }
@@ -3159,7 +3166,7 @@ spliceable_expr:
   *)
   | LPAREN seq_expr opt_type_constraint_with_modes RPAREN
       { let (t, m) = $3 in
-        mkexp_opt_type_constraint_with_modes ~ghost:true ~loc:$sloc ~modes:m $2
+        mkexp_opt_type_constraint_with_modes ~loc:$sloc ~modes:m $2
           t }
   | indexop_expr(DOT, seq_expr, { None })
       { mk_indexop_expr builtin_indexing_operators ~loc:$sloc $1 }
@@ -3188,7 +3195,7 @@ spliceable_expr:
 ;
 %inline simple_expr_attrs:
   | BEGIN ext = ext attrs = attributes e = seq_expr END
-      { e.pexp_desc, (ext, attrs @ e.pexp_attributes) }
+      { e.pexp_desc, (ext, attrs @ push_loc_attr e.pexp_loc e.pexp_attributes) }
   | BEGIN ext_attributes END
       { Pexp_construct (mkloc (Lident "()") (make_loc $sloc), None), $2 }
   (*
@@ -3485,8 +3492,8 @@ labeled_simple_expr:
 %inline empty_list: { [] }
 
 %inline let_ident_with_modes:
-    optional_mode_expr_legacy let_ident
-      { ($2, $1) }
+    let_ident
+      { ($1, []) }
   | LPAREN let_ident at_mode_expr RPAREN
       { ($2, $3) }
 
@@ -3912,6 +3919,10 @@ pattern_no_exn:
   | mkpat(
       self AS mkrhs(val_ident)
         { Ppat_alias($1, $3) }
+    | self AS DEREF mkrhs(val_ident)
+        { Ppat_alias_deref($1, $4) }
+    | self AS DEREF error
+        { expecting $loc($4) "identifier"; assert false }
     | self AS error
         { expecting $loc($3) "identifier"; assert false }
     | labeled_tuple_pattern(self)
@@ -4010,6 +4021,8 @@ pattern_gen:
     ) { $1 }
   | addr_pattern_keyword ext_attributes simple_pattern
       { mkpat_attrs ~loc:$sloc (Ppat_addr ($1, $3)) $2}
+  | DEREF ext_attributes simple_pattern
+      { mkpat_attrs ~loc:$sloc (Ppat_deref $3) $2}
   | LAZY ext_attributes simple_pattern
       { mkpat_attrs ~loc:$sloc (Ppat_lazy $3) $2}
 ;
@@ -4347,6 +4360,14 @@ jkind_desc_gen(self):
   | reverse_product_jkind_gen(self) %prec below_AMPERSAND {
       Pjk_product (List.rev $1)
     }
+  | inner = jkind_annotation_gen(self) INHERIT axes = mkrhs(LIDENT)* {
+      match axes with
+      | [] -> Pjk_inherit inner
+      | _ :: _ ->
+        Pjk_operator
+          ({ pjka_loc = make_loc ($startpos, $endpos($2));
+             pjka_desc = Pjk_inherit inner }, axes)
+    }
   | LPAREN inner = self RPAREN axes = mkrhs(LIDENT)* {
       match axes with
       | [] -> inner
@@ -4413,6 +4434,43 @@ jkind_decl:
       let pjkind_loc = make_loc $sloc in
       { pjkind_name; pjkind_manifest; pjkind_attributes; pjkind_loc }
     }
+;
+
+(* Laws: [law_? name p1 ... pn : A1 implies_ ... implies_ Ak implies_ C],
+   where each parameter is [x] or [(x : T)] *)
+
+law_declaration:
+  LAW QUESTION
+  attrs1 = attributes
+  plaw_name = mkrhs(LIDENT)
+  plaw_params = law_param*
+  COLON
+  body = law_body
+  attrs2 = post_item_attributes
+    {
+      let docs = symbol_docs $sloc in
+      let plaw_attributes = add_docs_attrs docs (attrs1 @ attrs2) in
+      let plaw_loc = make_loc $sloc in
+      let plaw_assumptions, plaw_conclusion = body in
+      { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
+        plaw_attributes; plaw_loc }
+    }
+;
+
+law_param:
+  | name = mkrhs(LIDENT)
+      { (name, None) }
+  | LPAREN name = mkrhs(LIDENT) COLON ty = core_type RPAREN
+      { (name, Some ty) }
+;
+
+(* [implies_] only separates the clauses of a law. *)
+law_body:
+  | e = expr
+      { ([], e) }
+  | e = expr IMPLIES rest = law_body
+      { let (assumptions, conclusion) = rest in
+        (e :: assumptions, conclusion) }
 ;
 
 %inline type_param_with_jkind:
@@ -4563,8 +4621,7 @@ generalized_constructor_arguments:
 ;
 
 %inline constructor_argument:
-  gbl=global_flag cty=atomic_type m1=optional_atat_modalities_expr {
-    let modalities = gbl @ m1 in
+  cty=atomic_type modalities=optional_atat_modalities_expr {
     Type.constructor_arg cty ~modalities ~loc:(make_loc $sloc)
   }
 ;
@@ -4580,24 +4637,28 @@ label_declarations:
   | label_declaration_semi                      { [$1] }
   | label_declaration_semi label_declarations   { $1 :: $2 }
 ;
+(* CR layouts: We currently parse [inherit mutable], even though it's invalid,
+   in order to give a clearer "inherit fields cannot be mutable" error. We
+   should parse [mutable inherit] too, for the same reason. *)
 label_declaration:
-    mutable_or_global_flag mkrhs(label) COLON poly_type_no_attr m1=optional_atat_modalities_expr attrs=attributes
+    inherit_=inherit_flag mut=mutable_flag mkrhs(label) COLON
+    poly_type_no_attr modalities=optional_atat_modalities_expr attrs=attributes
       { let info = symbol_info $endpos in
-        let mut, m0 = $1 in
-        let modalities = m0 @ m1 in
-        Type.field $2 $4 ~mut ~modalities ~attrs ~loc:(make_loc $sloc) ~info}
+        Type.field $3 $5 ~inherit_ ~mut ~modalities ~attrs ~loc:(make_loc $sloc)
+          ~info }
 ;
 label_declaration_semi:
-    mutable_or_global_flag mkrhs(label) COLON poly_type_no_attr m1=optional_atat_modalities_expr attrs0=attributes
+    inherit_=inherit_flag mut=mutable_flag mkrhs(label) COLON
+    poly_type_no_attr modalities=optional_atat_modalities_expr
+    attrs0=attributes
       SEMI attrs1=attributes
       { let info =
           match rhs_info $endpos(attrs0) with
           | Some _ as info_before_semi -> info_before_semi
           | None -> symbol_info $endpos
        in
-       let mut, m0 = $1 in
-       let modalities = m0 @ m1 in
-       Type.field $2 $4 ~mut ~modalities ~attrs:(attrs0 @ attrs1) ~loc:(make_loc $sloc) ~info}
+       Type.field $3 $5 ~inherit_ ~mut ~modalities ~attrs:(attrs0 @ attrs1)
+         ~loc:(make_loc $sloc) ~info }
 ;
 
 /* Type Extensions */
@@ -4947,21 +5008,6 @@ strict_function_or_labeled_tuple_type:
   | /* empty */
       { Nolabel }
 ;
-/* Legacy mode annotations */
-%inline mode_legacy:
-   | LOCAL
-       { mkloc (Pmode "local") (make_loc $sloc) }
-;
-
-%inline mode_expr_legacy:
-   | mode_legacy+ { $1 }
-;
-
-%inline optional_mode_expr_legacy:
-   | { [] }
-   | mode_expr_legacy {$1}
-;
-
 /* New mode annotation, introduced by AT or ATAT */
 %inline mode_const:
   | LIDENT { mkloc $1 (make_loc $sloc) }
@@ -5034,8 +5080,7 @@ at_mode_expr:
 ;
 
 %inline with_optional_mode_expr(ty):
-  | m0=optional_mode_expr_legacy ty=ty m1=optional_at_mode_expr {
-    let m = m0 @ m1 in
+  | ty=ty m=optional_at_mode_expr {
     (ty, $loc(ty)), m
   }
 ;
@@ -5170,7 +5215,7 @@ tuple_type:
 *)
 delimited_type_supporting_local_open:
   | LPAREN type_ = core_type RPAREN
-      { type_ }
+      { reloc_typ ~loc:$sloc type_ }
   | LPAREN MODULE ext_attrs = ext_attributes package_type = package_type_ RPAREN
       { mktyp_attrs ~loc:$sloc (Ptyp_package package_type) ext_attrs }
   | mktyp(
@@ -5638,17 +5683,9 @@ poly_flag:
     /* empty */                                 { false }
   | POLY                                        { true }
 ;
-mutable_or_global_flag:
-    /* empty */
-    { Immutable, [] }
-  | MUTABLE
-    { Mutable, [] }
-  | GLOBAL
-    { Immutable, [ mkloc (Modality "global") (make_loc $sloc)] }
-;
-%inline global_flag:
-           { [] }
-  | GLOBAL { [ mkloc (Modality "global") (make_loc $sloc)] }
+%inline inherit_flag:
+    /* empty */                                 { Not_inherited }
+  | INHERIT                                     { Inherited }
 ;
 virtual_flag:
     /* empty */                                 { Concrete }
@@ -5720,6 +5757,7 @@ single_attr_id:
   | BORROW { "borrow_" }
   | CLASS { "class" }
   | CONSTRAINT { "constraint" }
+  | DEREF { "deref_" }
   | DO { "do" }
   | DONE { "done" }
   | DOWNTO { "downto" }
@@ -5741,7 +5779,6 @@ single_attr_id:
   | LAYOUT { "layout_" }
   | LAZY { "lazy" }
   | LET { "let" }
-  | LOCAL { "local_" }
   | MATCH { "match" }
   | METHOD { "method" }
   | MODULE { "module" }

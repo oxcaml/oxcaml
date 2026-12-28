@@ -20,6 +20,7 @@ CLEAN_DUNE_WORKSPACES = \
 
 CLEAN_DIRS = \
   _build \
+  _bootinstall \
   external/ast-dependent-libs/_build \
   _build_upstream \
   _compare \
@@ -41,6 +42,9 @@ CLEAN_FILES = \
   oc_cflags.sexp \
   oc_cppflags.sexp \
   sharedlib_cflags.sexp \
+  build_map_cflags.sexp \
+  build_map_ccopt.sexp \
+  bytecode_launcher_flags_oxcaml.sexp \
   .rsync-output \
   .rsync-output-compare \
   ocamlc \
@@ -67,6 +71,7 @@ DISTCLEAN_FILES = \
   ocamltest/ocamltest_unix.ml \
   utils/config.common.ml \
   utils/config.generated.ml \
+  utils/config.fixed_libdir.ml \
   compilerlibs/META \
   external/ocaml-jit/lib/META \
   otherlibs/dynlink/dynlink_cmo_format.mli \
@@ -82,6 +87,7 @@ DISTCLEAN_FILES = \
   runtime/caml/m.h \
   runtime/caml/s.h \
   runtime/caml/version.h \
+  runtime/ld.conf \
   $(wildcard otherlibs/*/META)
 
 ifdef dune
@@ -122,8 +128,24 @@ distclean: clean
 	  rm -rf -- $$dirs; \
 	  rm -f -- $(DISTCLEAN_FILES)
 
-$(ocamldir)/duneconf/ox-extra.inc:
-	echo > $@
+# With a relative libdir, the boot compiler's target bindir is its own
+# directory, so the bytecode executables it links in the main context (e.g. the
+# tests of js_of_ocaml) expect the runtime alongside it. On Linux, that is
+# _build/default, as the symlinks of _bootinstall are resolved.
+$(ocamldir)/duneconf/ox-extra.inc: Makefile Makefile.build_config
+	echo '(rule (alias runtime_all)' \
+	     '(enabled_if (= %{context_name} "default"))' \
+	     '(action (copy runtime/ocamlrun $(RUNTIME_NAME))))' > $@
+
+# Whether make test also runs the testsuite under JSIR (ocamlopt -target
+# js_of_ocaml and -target wasm_of_ocaml), which needs js_of_ocaml and
+# wasm_of_ocaml (see jsoo-build), the Binaryen tools and node. A nix shell
+# built with withJsoo=true sets OXCAML_WITH_JSIR=true.
+with_jsir ?= $(if $(filter true,$(OXCAML_WITH_JSIR)),true,false)
+
+ifeq ($(with_jsir),true)
+WITH_JSOO = 1
+endif
 
 include Makefile.common-ox
 
@@ -169,12 +191,12 @@ minimizer: boot-compiler
 	$(dune) build $(ws_main) @chamelon/all
 
 .PHONY: hacking-externals
-hacking-externals: _build/_bootinstall
+hacking-externals: _bootinstall
 	$(dune) build $(ws_boot) $(coverage_dune_flags) -w "extract_externals/extract_externals.exe"
 
 
 .PHONY: hacking-runtest
-hacking-runtest: _build/_bootinstall
+hacking-runtest: _bootinstall
 	$(dune) build $(ws_boot) $(coverage_dune_flags) -w $(boot_targets) $(runtest_targets)
 
 # Only needed for running the test tools by hand; runtest will take care of
@@ -183,12 +205,18 @@ hacking-runtest: _build/_bootinstall
 test-tools: boot-compiler
 	$(dune) build $(ws_main) @middle_end/flambda2/tests/tools/all
 
+.PHONY: boot-test-tools
+boot-test-tools: boot-compiler
+	$(dune) build @middle_end/flambda2/tests/tools/all
+
 ARCHES=amd64 arm64
 .PHONY: check_all_arches
-check_all_arches: _build/_bootinstall
+check_all_arches: _bootinstall
+	STATUS=0; \
 	for arch in $(ARCHES); do \
-	  ARCH=$$arch $(dune) build $(ws_boot) ocamloptcomp.cma; \
-	done
+	  ARCH=$$arch $(dune) build $(ws_boot) ocamloptcomp.cma || STATUS=1; \
+	done; \
+	exit $$STATUS
 
 # Compare the OxCaml installation tree against the upstream one.
 
@@ -232,8 +260,10 @@ merlin-promote:
 	$(MAKE) -C external/merlin test-promote
 
 # AST-dependent libraries: ppxlib, js_of_ocaml and their dependencies, and
-# the standard library compiled for ocamlopt -target js_of_ocaml (which runs
-# js_of_ocaml, so it can only be built once that is).
+# the standard library compiled for ocamlopt -target js_of_ocaml and -target
+# wasm_of_ocaml (which run js_of_ocaml and wasm_of_ocaml, so it can only be
+# built once they are; wasm_of_ocaml also needs wasm-opt and wasm-merge from
+# Binaryen in the PATH).
 #
 # Built with external/ast-dependent-libs as the dune root, against the
 # installed compiler in $(OXCAML_INSTALL) (found through PATH and OCAMLLIB).
@@ -253,6 +283,10 @@ merlin-promote:
 ast_dependent_libs_root = external/ast-dependent-libs
 ast_dependent_libs_deps = $(ast_dependent_libs_root)/deps
 jsoo_private_deps = external/js_of_ocaml/oxcaml-private
+ppxlib_private_deps = external/ppxlib/oxcaml-private
+# Where the compiler's main build builds the libraries of the stdlib-jsir and
+# stdlib-wasm packages (see jsoo-install-shipped).
+stdlib_jsir_build = _build/main/$(ast_dependent_libs_root)/stdlib-jsir/build
 
 # The build directory is the default, $(ast_dependent_libs_root)/_build: with an
 # absolute --build-dir, dune install records absolute build-directory paths for
@@ -313,6 +347,11 @@ ast-dependent-libs-build-boot: ppxlib-jane-build-boot
 
 $(ast_dependent_libs_deps)/ppx_derivers: src_var = PPXLIB_PPX_DERIVERS_SRC
 $(ast_dependent_libs_deps)/sexp_type: src_var = PPXLIB_SEXP_TYPE_SRC
+$(ppxlib_private_deps)/lrgrep: src_var = PPXLIB_LRGREP_SRC
+$(ppxlib_private_deps)/menhirSdk: src_var = PPXLIB_MENHIR_SDK_SRC
+$(ppxlib_private_deps)/pprint: src_var = PPXLIB_PPRINT_SRC
+$(ppxlib_private_deps)/cmon: src_var = PPXLIB_CMON_SRC
+$(ppxlib_private_deps)/grenier: src_var = PPXLIB_GRENIER_SRC
 $(jsoo_private_deps)/gen: src_var = SEDLEX_GEN_SRC
 $(jsoo_private_deps)/sedlex: src_var = JSOO_SEDLEX_SRC
 $(jsoo_private_deps)/cmdliner: src_var = JSOO_CMDLINER_SRC
@@ -323,7 +362,12 @@ $(ast_dependent_libs_deps)/qcheck: src_var = JSOO_QCHECK_SRC
 
 PPXLIB_DEPS = \
   $(ast_dependent_libs_deps)/ppx_derivers \
-  $(ast_dependent_libs_deps)/sexp_type
+  $(ast_dependent_libs_deps)/sexp_type \
+  $(ppxlib_private_deps)/lrgrep \
+  $(ppxlib_private_deps)/menhirSdk \
+  $(ppxlib_private_deps)/pprint \
+  $(ppxlib_private_deps)/cmon \
+  $(ppxlib_private_deps)/grenier
 
 JSOO_DEPS = \
   $(jsoo_private_deps)/gen \
@@ -367,7 +411,7 @@ JSOO_PACKAGES = $(PPXLIB_PACKAGES) js_of_ocaml-compiler \
 build_stdlib_jsir = OXCAML_BUILD_STDLIB_JSIR=true
 
 stdlib_jsir_install = \
-  $(call ast_dependent_libs_install,--sections=lib_root stdlib-jsir)
+  $(call ast_dependent_libs_install,--sections=lib_root stdlib-jsir stdlib-wasm)
 
 AST_DEPENDENT_LIBS_PREFIX ?= $(OXCAML_INSTALL)
 
@@ -409,7 +453,7 @@ jsoo-install-shipped: boot-compiler $(PPXLIB_DEPS) $(JSOO_DEPS)
 	  --sections=$(SHIPPED_LIB_SECTIONS) $(SHIPPED_LIB_PACKAGES)
 	$(build_stdlib_jsir) $(dune) install $(ws_main) \
 	  --prefix="$(AST_DEPENDENT_LIBS_PREFIX)" \
-	  --sections=lib_root stdlib-jsir
+	  --sections=lib_root stdlib-jsir stdlib-wasm
 
 # The tests run in the compiler build too, against the js_of_ocaml it ships
 # (the main context sets up what js_of_ocaml's dune-workspace does). The nix
@@ -427,6 +471,14 @@ jsoo-test: install $(PPXLIB_DEPS) $(JSOO_DEPS) $(JSOO_TEST_DEPS)
 	  env -u OCAMLRUNPARAM \
 	  $(dune) build $(ws_main) --promote-install-files=false \
 	  @@$(ast_dependent_libs_root)/jsoo-test
+
+ifeq ($(with_jsir),true)
+install_for_test: jsoo-install-shipped
+endif
+
+.PHONY: test-without-jsir
+test-without-jsir:
+	$(MAKE) test with_jsir=false
 
 .PHONY: fmt
 fmt: $(dune_config_targets)

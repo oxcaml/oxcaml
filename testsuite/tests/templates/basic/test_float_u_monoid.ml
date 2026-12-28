@@ -39,25 +39,25 @@
  module = "float_u_with_monoid.mli float_u_with_monoid.ml";
  ocamlopt.byte;
 
- flags = "-instantiate";
+ flags = "-instantiate float64_monoid_utils.cmx Float_u_monoid";
  module = "";
  program = "float64_monoid_utils-Float_u_monoid.cmx";
   (* Value-only module that takes a mixed module as a parameter. *)
- all_modules = "float64_monoid_utils.cmx float_u_monoid.cmx";
+ all_modules = "";
  ocamlopt.byte;
 
- flags = "-instantiate";
+ flags = "-instantiate float64_monoid_utils_mixed.cmx Float_u_monoid";
  module = "";
  program = "float64_monoid_utils_mixed-Float_u_monoid.cmx";
   (* Mixed module that takes a mixed module as a parameter. *)
- all_modules = "float64_monoid_utils_mixed.cmx float_u_monoid.cmx";
+ all_modules = "";
  ocamlopt.byte;
 
- flags = "-instantiate";
+ flags = "-instantiate float_u_with_monoid.cmx String_monoid";
  module = "";
  program = "float_u_with_monoid-String_monoid.cmx";
   (* Mixed module that takes a value-only module as a parameter. *)
- all_modules = "float_u_with_monoid.cmx string_monoid.cmx";
+ all_modules = "";
  ocamlopt.byte;
 
  flags = "-w -misplaced-attribute";

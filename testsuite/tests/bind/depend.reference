@@ -1,0 +1,6 @@
+use_foo.cmo : \
+    lib/lib__baz.cmo \
+    lib/lib__bar.cmo
+use_foo.cmx : \
+    lib/lib__baz.cmx \
+    lib/lib__bar.cmx

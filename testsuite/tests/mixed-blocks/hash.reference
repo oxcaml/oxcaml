@@ -1,6 +1,3 @@
-All Float Mixed Records
-	{ x : float; y : float# } = raised Invalid_argument("hash: mixed block value")
-	{ x : float#; y : float } = raised Invalid_argument("hash: mixed block value")
 General Mixed Records
 	{ x : string; y : float# } = raised Invalid_argument("hash: mixed block value")
 	{ x : int; y : float# } = raised Invalid_argument("hash: mixed block value")

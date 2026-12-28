@@ -108,9 +108,13 @@ module Param : sig
 
   val inlining_limit : unit -> int
 
+  val functor_inlining_limit : unit -> int
+
   val tailcall_max_depth : unit -> int
 
   val constant_max_depth : unit -> int
+
+  val list_literal_max_length : unit -> int
 
   val merge_node_max : unit -> int
 

@@ -3023,9 +3023,44 @@ Line 1, characters 10-12:
 Error: This type "t1" should be an instance of type
          "('a : immediate & immediate)"
        The layout of t1 is value & value
-         because it is an unboxed tuple.
+         because of the definition of t1 at line 1, characters 0-57.
        But the layout of t1 must be a sublayout of
            value non_pointer & value non_pointer
          because of the definition of t2 at line 2, characters 0-36.
        Note: The layout of immediate is value non_pointer.
+|}]
+
+(*********************************************************************)
+(* Test 49: unannotated locally abstract types have the layout value *)
+
+type (_ : any) is_float_u =
+  | Any : ('a : any). 'a is_float_u
+  | Float_u : float# is_float_u
+
+let not_float_u (type a) (x : a is_float_u) =
+  match x with
+  | Any -> ()
+  | _ -> .
+
+[%%expect{|
+type (_ : any) is_float_u =
+    Any : ('a : any). 'a is_float_u
+  | Float_u : float# is_float_u
+val not_float_u : 'a is_float_u -> unit = <fun>
+|}]
+
+let float_u (type a) (x : a is_float_u) =
+  match x with
+  | Float_u -> ()
+
+[%%expect{|
+Line 3, characters 4-11:
+3 |   | Float_u -> ()
+        ^^^^^^^
+Error: This pattern matches values of type "float# is_float_u"
+       but a pattern was expected which matches values of type "a is_float_u"
+       The layout of float# is float64
+         because it is the unboxed version of the primitive type float.
+       But the layout of float# must be a value layout
+         because it is or unifies with an unannotated universal variable.
 |}]

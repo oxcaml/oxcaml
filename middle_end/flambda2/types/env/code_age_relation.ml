@@ -28,6 +28,9 @@ let get_older_version_of t code_id = Code_id.Map.find_opt code_id t
 
 let add t ~newer ~older = Code_id.Map.add newer older t
 
+let rewrite_newer_version_of t ~f =
+  Code_id.Map.filter_map (fun newer older -> f ~newer ~older) t
+
 let rec has_older_version_in t ~resolver id candidates : _ Or_unknown.t =
   if Code_id.Set.mem id candidates
   then Known true
@@ -108,11 +111,9 @@ let all_code_ids_for_export t =
     t Code_id.Set.empty
 
 let apply_renaming t renaming =
-  let rename_code_id = Renaming.apply_code_id renaming in
-  Code_id.Map.fold
-    (fun key v acc ->
-      Code_id.Map.add (rename_code_id key) (rename_code_id v) acc)
-    t Code_id.Map.empty
+  Renaming.apply_code_id_map
+    (fun code_id renaming -> Renaming.apply_code_id renaming code_id)
+    renaming t
 
 let clean_for_export t ~reachable_names =
   Code_id.Map.filter

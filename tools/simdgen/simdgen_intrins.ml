@@ -91,11 +91,25 @@ let parse_intrinsics path =
   Simdgen_xml.children_named (Simdgen_xml.parse_file path) "intrinsic"
   |> List.map intrinsic_of_node
 
+(* Every host that runs the tests supports these. *)
+let baseline_exts = ["AVX512F"; "AVX512DQ"; "AVX512CD"; "AVX512BW"; "AVX512VL"]
+
+(* Tests of these check for host support at runtime, see [test_guard]. *)
+let optional_exts =
+  [ "AVX512_BF16";
+    "VPCLMULQDQ";
+    "AVX512_VBMI";
+    "AVX512_VBMI2";
+    "VAES";
+    "AVX512_BITALG";
+    "AVX512VPOPCNTDQ";
+    "AVX512IFMA52";
+    "GFNI" ]
+
 let in_scope i =
   i.cpuid <> []
   && List.for_all
-       (fun c ->
-         List.mem c ["AVX512F"; "AVX512DQ"; "AVX512CD"; "AVX512BW"; "AVX512VL"])
+       (fun c -> List.mem c baseline_exts || List.mem c optional_exts)
        i.cpuid
 
 let caml_name i = "caml" ^ i.name
@@ -142,7 +156,7 @@ let temp_class : temp -> string option = function
 
 let loc_class : loc -> string option = function
   | Pin _ -> Some "R64"
-  | Temp temps -> Array.find_map temp_class temps
+  | Temp temps -> Iarray.find_map temp_class temps
 
 let ctype_class ctype =
   List.find_map
@@ -210,21 +224,21 @@ let build_by_mnem bindings =
 let bindings_of ~by_mnem mnemonic = Hashtbl.find_all by_mnem mnemonic
 
 let has_mask (instr : instr_emit) =
-  Array.exists
+  Iarray.exists
     (fun (a : arg) -> match a.enc with Mask -> true | _ -> false)
     instr.args
 
 (* Destinations, then value sources. *)
 let operands (instr : instr_emit) =
   let args =
-    Array.to_list instr.args
+    Iarray.to_list instr.args
     |> List.filter (fun (a : arg) ->
         match a.enc with
         | RM_r | RM_rm | Vex_v -> true
         | Mask | Implicit | Immediate -> false)
   in
   match instr.res with
-  | Res rr -> Array.to_list rr @ args
+  | Res rr -> Iarray.to_list rr @ args
   | Arg _ | Res_none -> args
 
 let classes instr =
@@ -242,7 +256,7 @@ let all_regs instr =
 
 let res_is_mem (instr : instr_emit) =
   match instr.res with
-  | Res rr -> Array.exists (fun (a : arg) -> loc_allows_mem a.loc) rr
+  | Res rr -> Iarray.exists (fun (a : arg) -> loc_allows_mem a.loc) rr
   | Arg _ | Res_none -> false
 
 (* The destination that the merge (~z:false) form also reads. *)
@@ -250,11 +264,11 @@ let merge_dest ~zeroing (instr : instr_emit) =
   match instr.res with
   | Res rr when instr.flags.z && merge_reads_dst instr.mnemonic && not zeroing
     ->
-    Array.to_list rr
+    Iarray.to_list rr
   | Res _ | Arg _ | Res_none -> []
 
 let binding_arity ~zeroing (instr : instr_emit) =
-  Array.length instr.args + List.length (merge_dest ~zeroing instr)
+  Iarray.length instr.args + List.length (merge_dest ~zeroing instr)
 
 let prefer f l = match List.filter f l with [] -> l | l -> l
 
@@ -548,11 +562,16 @@ let memory_spec ~binding ~zeroing i : Spec.t =
     merge_dest ~zeroing binding.instr
     @ List.filter
         (fun a -> not (arg_is_implicit a))
-        (Array.to_list binding.instr.args)
+        (Iarray.to_list binding.instr.args)
     |> List.map (fun (a : arg) ->
         if loc_allows_mem a.loc
         then ptr
-        else match a.loc with Temp [| K |] -> pop masks | _ -> pop vecs)
+        else
+          match a.loc with
+          | Temp temps
+            when Iarray.length temps = 1 && equal_temp (Iarray.get temps 0) K ->
+            pop masks
+          | _ -> pop vecs)
   in
   if !masks <> [] || !vecs <> [] then raise Unsupported;
   let arity = List.length i.params in
@@ -732,6 +751,9 @@ let tkind_of p =
   | "__m128" -> vec "float" 32 128
   | "__m128d" -> vec "float" 64 128
   | "__m128i" -> int_vec 128
+  | "__m512bh" -> vec "int" 16 512
+  | "__m256bh" -> vec "int" 16 256
+  | "__m128bh" -> vec "int" 16 128
   | "__mmask8" | "__mmask16" | "__mmask32" | "__mmask64" -> unboxed MaskT "mask"
   | "int" | "unsigned int" | "const int" -> unboxed I32 "int32"
   | "__int64" | "unsigned __int64" | "long long" | "unsigned long long" ->
@@ -881,8 +903,15 @@ let scalar_sqrt_oracle i tuple =
          suffix sqrt_args src)
   | _ -> None
 
+(* [helpers.ml] defines [has_<ext>] for each of [optional_exts]. *)
+let test_guard i =
+  List.filter (fun c -> List.mem c optional_exts) i.cpuid
+  |> List.map (fun c -> sprintf "if has_%s then " (String.lowercase_ascii c))
+  |> String.concat ""
+
 let print_test_ml buf ({ i; kind; reuse_mask; _ } as test) =
   let name = caml_name i in
+  let guard = test_guard i in
   let vals = values i in
   let val_tys = List.map (fun p -> Option.get (tkind_of p)) vals in
   let ret_ty = Option.get (tkind_of i.ret) in
@@ -955,14 +984,15 @@ let print_test_ml buf ({ i; kind; reuse_mask; _ } as test) =
       in
       let label = i.name ^ suffix in
       match masks with
-      | [] -> bprintf buf "let () = test %S (fun name -> %s)\n" label body
+      | [] ->
+        bprintf buf "let () = %stest %S (fun name -> %s)\n" guard label body
       | _ :: _ ->
         let bindings =
           String.concat ""
             (List.map (fun (idx, p) -> mask_binding ~idx p) masks)
         in
-        bprintf buf "let () = test_masks %S (fun name masks -> %s%s)\n" label
-          bindings body)
+        bprintf buf "let () = %stest_masks %S (fun name masks -> %s%s)\n" guard
+          label bindings body)
     (test_tuples test)
 
 let tests_ml ~memory ~bindings intrinsics =

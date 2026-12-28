@@ -6,7 +6,7 @@ let sink = ref []
 
 let () =
   let domain =
-    (Domain.spawn[@alert "-unsafe_multidomain-do_not_spawn_domains"]) (fun () ->
+    (Domain.spawn[@alert "-unsafe_multidomain-use_multicore"]) (fun () ->
       for i = 1 to 10_000 do
         sink := [| i; i + 1; i + 2; i + 3 |] :: !sink
       done;

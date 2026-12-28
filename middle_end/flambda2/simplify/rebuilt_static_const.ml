@@ -358,6 +358,19 @@ let map_set_of_closures t ~find_code_metadata ~f =
   | Block_not_rebuilt _ | Set_of_closures_not_rebuilt _ | Code_not_rebuilt _ ->
     t
 
+let remove_unused_value_slots ~find_code_metadata ~used_value_slots t =
+  map_set_of_closures ~find_code_metadata t ~f:(fun set_of_closures ->
+      let value_slots =
+        Value_slot.Map.filter
+          (fun value_slot _ ->
+            Name_occurrences.value_slot_is_used_or_imported used_value_slots
+              value_slot)
+          (Set_of_closures.value_slots set_of_closures)
+      in
+      Set_of_closures.create ~value_slots
+        ~dbg:(Set_of_closures.debuginfo set_of_closures)
+        (Set_of_closures.function_decls set_of_closures))
+
 let free_names t =
   match t with
   | Normal { free_names; _ } -> free_names
@@ -391,24 +404,6 @@ let deleted_code =
       free_names = Name_occurrences.empty;
       cost_metrics = Cost_metrics.zero
     }
-
-let make_code_deleted t ~if_code_id_is_member_of =
-  match t with
-  | Normal { const; _ } -> (
-    match Static_const_or_code.to_code const with
-    | None -> t
-    | Some code ->
-      if Code_id.Set.mem (Code.code_id code) if_code_id_is_member_of
-      then deleted_code
-      else t)
-  | Block_not_rebuilt _ | Set_of_closures_not_rebuilt _ -> t
-  | Code_not_rebuilt code ->
-    if
-      Code_id.Set.mem
-        (Non_constructed_code.code_id code)
-        if_code_id_is_member_of
-    then deleted_code
-    else t
 
 module Group = struct
   type t =

@@ -31,6 +31,9 @@ type 'a mode =
 
 type any_mode = Mode : _ mode -> any_mode
 
+let lto_support () =
+  !Oxcaml_flags.Flambda2.lto_support |> with_default ~f:(fun d -> d.lto_support)
+
 let classic_mode () =
   !Oxcaml_flags.Flambda2.classic_mode
   |> with_default ~f:(fun d -> d.classic_mode)
@@ -90,16 +93,6 @@ let use_n_way_join () =
 let enable_reaper () =
   !Oxcaml_flags.Flambda2.enable_reaper
   |> with_default ~f:(fun d -> d.enable_reaper)
-
-type reaper_preserve_direct_calls = Oxcaml_flags.reaper_preserve_direct_calls =
-  | Never
-  | Always
-  | Zero_alloc
-  | Auto
-
-let reaper_preserve_direct_calls () =
-  !Oxcaml_flags.Flambda2.reaper_preserve_direct_calls
-  |> with_default ~f:(fun d -> d.reaper_preserve_direct_calls)
 
 let reaper_local_fields () =
   !Oxcaml_flags.Flambda2.reaper_local_fields
@@ -178,6 +171,12 @@ let dump_fexpr_annot () = !Oxcaml_flags.Flambda2.Dump.fexpr_annot
 
 let dump_fexpr_annot_after () = !Oxcaml_flags.Flambda2.Dump.fexpr_annot_after
 
+let fexpr_print_branch_annotations () =
+  !Oxcaml_flags.Flambda2.Dump.fexpr_print_branch_annotations
+
+let fexpr_print_fdo_counters () =
+  !Oxcaml_flags.Flambda2.Dump.fexpr_print_fdo_counters
+
 type pass = Oxcaml_flags.Flambda2.Dump.pass =
   | Last_pass
   | This_pass of string
@@ -192,6 +191,8 @@ let dump_fexpr pass =
 let dump_slot_offsets () = !Oxcaml_flags.Flambda2.Dump.slot_offsets
 
 let dump_flow () = !Oxcaml_flags.Flambda2.Dump.flow
+
+let dump_simplified () = !Oxcaml_flags.Flambda2.Dump.simplified
 
 let dump_simplify () = !Oxcaml_flags.Flambda2.Dump.simplify
 
@@ -320,10 +321,6 @@ module Expert = struct
   let fallback_inlining_heuristic () =
     !Oxcaml_flags.Flambda2.Expert.fallback_inlining_heuristic
     |> with_default ~f:(fun d -> d.fallback_inlining_heuristic)
-
-  let inline_effects_in_cmm () =
-    !Oxcaml_flags.Flambda2.Expert.inline_effects_in_cmm
-    |> with_default ~f:(fun d -> d.inline_effects_in_cmm)
 
   let cmm_safe_subst () =
     !Oxcaml_flags.Flambda2.Expert.cmm_safe_subst

@@ -699,7 +699,15 @@ static void domain_create(uintnat initial_minor_heap_wsize,
 
     d->state = domain_state;
     domain_state->id = d->id;
+
+    /* We initialize the [unique_id_counter_chunk] to a value that
+       will be [Val_long(0)] after it is incremented, which will
+       ensure a new chunk will be allocated for the counter. */
+    domain_state->unique_id_counter_chunk = Val_long(-1);
   } else {
+    /* We do not reset [unique_id_counter_chunk] as doing so would
+       waste whatever was left of the chunk of unique ids from the
+       reused domain state. */
     domain_state = d->state;
     CAMLassert(domain_state->id == d->id);
   }
@@ -784,6 +792,8 @@ static void domain_create(uintnat initial_minor_heap_wsize,
   /* [tls_state] is scanned directly in [caml_do_roots] and by the minor GC. */
   domain_state->tls_state = Atom(0) /* Empty array */;
 
+  domain_state->thread_id = caml_fresh_thread_id();
+
   // Must happen after taking the domain lock
   caml_enable_stack_caches(domain_state->stack_caches);
 
@@ -819,31 +829,28 @@ static void domain_create(uintnat initial_minor_heap_wsize,
 
   domain_state->local_roots = NULL;
 
+  domain_state->backtrace_pos = 0;
   domain_state->backtrace_buffer = NULL;
   /* This call may fail, but fatally so we don't need an error path */
   domain_root_register(&domain_state->backtrace_last_exn, Val_unit);
-  domain_state->backtrace_active = 0;
 
   domain_state->local_sp = 0;
   domain_state->local_top = NULL;
   domain_state->local_limit = 0;
 
   domain_state->compare_unordered = 0;
-  domain_state->oo_next_id_local = 0;
 
   domain_state->requested_major_slice = 0;
   domain_state->requested_minor_gc = 0;
   domain_state->major_slice_epoch = 0;
 
-  /* Note that we do not make domain_state->preemption a domain_root, since as
-     long as it's a block (between being allocated and being initialized) it
-     must not be seen by the GC. */
-  domain_state->preemption = Val_unit;
+  domain_state->preemption_pending = 0;
 
   domain_state->parser_trace = 0;
 
-  if (caml_params->backtrace_enabled) {
-    caml_record_backtraces(1);
+  /* Copy the [backtrace_enabled] parameter to [backtrace_active] state once. */
+  if (domain_state->unique_id == 0 && caml_params->backtrace_enabled) {
+    caml_record_backtraces(true);
   }
 
   domain_state->raising_async_exn = 0;
@@ -1369,8 +1376,13 @@ static void* domain_thread_func(void* v)
 #endif
 
   domain_create(caml_params->init_minor_heap_wsz, p->parent->state);
-  if (domain_self)
+  if (domain_self) {
     domain_self->tid = pthread_self();
+    /* To work around https://sourceware.org/bugzilla/show_bug.cgi?id=19951
+       (races between detach and thread exit can crash on glibc), the detach of
+       a newly spawned domain is done by the child rather than the parent. */
+    pthread_detach(pthread_self());
+  }
 
   /* this domain is now part of the STW participant set */
   p->newdom = domain_self;
@@ -1494,17 +1506,15 @@ CAMLprim value caml_domain_spawn(value callback, value term_sync)
   caml_plat_unlock(&p.lock);
   caml_leave_blocking_section();
 
-  if (p.status == Dom_started) {
-    /* successfully created a domain.
-       p.ml_values is now owned by that domain */
-    pthread_detach(th);
-  } else {
+  if (p.status != Dom_started) {
     CAMLassert (p.status == Dom_failed);
     /* failed */
     pthread_join(th, 0);
     free_domain_ml_values(p.ml_values);
     caml_failwith("failed to allocate domain");
   }
+  /* successfully created a domain, whose thread has detached itself.
+     p.ml_values is now owned by that domain */
   caml_plat_mutex_free(&p.lock);
   caml_plat_cond_free(&p.cond);
 
@@ -1521,6 +1531,19 @@ CAMLprim value caml_ml_domain_index(value unit)
 {
   CAMLnoalloc;
   return Val_long(domain_self->id);
+}
+
+static atomic_uintnat next_thread_id = 0;
+
+CAMLexport value caml_fresh_thread_id(void)
+{
+  return Val_long(atomic_fetch_add(&next_thread_id, 1));
+}
+
+CAMLprim value caml_ml_thread_self_id(value unit)
+{
+  CAMLnoalloc;
+  return Caml_state->thread_id;
 }
 
 /* Global barrier implementation */
@@ -1555,9 +1578,14 @@ static void global_barrier_wait(barrier_status sense, int num_participating)
   caml_plat_barrier_wait_sense(&stw_request.barrier, sense);
 }
 
+/* The EV_STW_GLOBAL_BARRIER span begins before arrival, as no domain
+   may write events between the last arrival and the flip: that is
+   where runtime_events itself is set up and torn down. */
+
 void caml_enter_global_barrier(int num_participating)
 {
   CAMLassert(num_participating == stw_request.num_domains);
+  CAML_EV_BEGIN(EV_STW_GLOBAL_BARRIER);
   barrier_status b = global_barrier_begin();
   barrier_status sense = b & BARRIER_SENSE_BIT;
   if (global_barrier_is_nth(b, num_participating)) {
@@ -1565,17 +1593,21 @@ void caml_enter_global_barrier(int num_participating)
   } else {
     global_barrier_wait(sense, num_participating);
   }
+  CAML_EV_END(EV_STW_GLOBAL_BARRIER);
 }
 
 barrier_status caml_global_barrier_and_check_final(int num_participating)
 {
   CAMLassert(num_participating == stw_request.num_domains);
+  CAML_EV_BEGIN(EV_STW_GLOBAL_BARRIER);
   barrier_status b = global_barrier_begin();
   if (global_barrier_is_nth(b, num_participating)) {
     CAMLassert(b); /* always nonzero */
+    CAML_EV_END(EV_STW_GLOBAL_BARRIER);
     return b;
   } else {
     global_barrier_wait(b & BARRIER_SENSE_BIT, num_participating);
+    CAML_EV_END(EV_STW_GLOBAL_BARRIER);
     return 0;
   }
 }
@@ -1618,7 +1650,7 @@ static void stw_wait_for_running(caml_domain_state* domain)
      in any case */
 
   if (stw_request.spin_work) {
-    struct caml_opportunistic_events evs = { false, 0 };
+    struct caml_opportunistic_events evs = { false, 0, 0 };
     /* Spin while there is useful work to do */
     SPIN_WAIT_BOUNDED {
       if (caml_plat_barrier_is_released(&stw_request.domains_still_running)) {
@@ -1918,44 +1950,6 @@ void caml_interrupt_self(void)
   interrupt_domain_local(Caml_state);
 }
 
-/* If a preemption is pending, allocate a 3-word continuation for the preemption
-   and store it in Caml_state->preemption
-
-  The resulting preemption will not be fully initialized, so after this function
-  is run care must be taken not to enter the GC before returning from
-  caml_garbage_collection.
-*/
-#ifdef NATIVE_CODE
-void caml_domain_setup_preemption(void) {
-  CAMLparam0();
-  CAMLlocal1(cont);
-  /* Check if there is a pending preemption */
-  if (Caml_state->preemption != Val_long(1)) {
-    CAMLreturn0;
-  }
-  cont = caml_alloc_3(Cont_tag, Val_ptr(NULL), Val_ptr(NULL), Val_ptr(NULL));
-  /* Check if there is still a pending preemption. This might not be true if the
-     caml_alloc_3 also called the GC, which itself called
-  `  caml_domain_setup_preemption`. */
-  if (Caml_state->preemption != Val_long(1)) {
-    CAMLreturn0;
-  }
-#ifdef DEBUG
-  Field(cont, 0) = Debug_free_minor;
-  Field(cont, 1) = Debug_free_minor;
-  Field(cont, 2) = Debug_free_minor;
-#endif
-  Caml_state->preemption = cont;
-  CAMLreturn0;
-}
-#endif
-
-void caml_domain_reset_preemption(void) {
-  if (Is_block(Caml_state->preemption)) {
-    Caml_state->preemption = Val_long(1);
-  }
-}
-
 /*  This function is async-signal-safe as [all_domains] and
     [caml_params->max_domains] are set before signal handlers are installed and
     do not change afterwards. */
@@ -2017,7 +2011,7 @@ void caml_reset_young_limit(caml_domain_state * dom_st)
   if (caml_check_pending_signals() ||
       atomic_load_relaxed(&Caml_state->requested_tick) ||
       caml_memprof_pending_external_interrupt(dom_st) ||
-      Is_block(Caml_state->preemption))
+      Caml_state->preemption_pending)
     caml_set_action_pending(dom_st);
 }
 
@@ -2308,7 +2302,7 @@ caml_result caml_process_tick_res(void)
     }
 
     if (res.data == Val_true) {
-      Caml_state->preemption = Val_long(1);
+      Caml_state->preemption_pending = 1;
     }
   }
   return Result_unit;
@@ -2980,7 +2974,7 @@ CAMLprim value caml_domain_tls_get(value unused)
   return Caml_state->tls_state;
 }
 
-CAMLprim value caml_recommended_domain_count(value unused)
+static intnat available_cores(void)
 {
   intnat n = -1;
 
@@ -3007,7 +3001,15 @@ CAMLprim value caml_recommended_domain_count(value unused)
   /* At least one, even if system says zero */
   if (n <= 0)
     n = 1;
-  else if (n > caml_params->max_domains)
+
+  return n;
+}
+
+CAMLprim value caml_recommended_domain_count(value unused)
+{
+  intnat n = available_cores();
+
+  if (n > caml_params->max_domains)
     n = caml_params->max_domains;
 
   return (Val_long(n));
@@ -3016,4 +3018,58 @@ CAMLprim value caml_recommended_domain_count(value unused)
 CAMLprim value caml_max_domain_count(value unused)
 {
   return Val_long(caml_params->max_domains);
+}
+
+/* Test-only override for [Multicore.max_domains].
+   Xoverride_max_domains_test_only_not_for_prod= */
+uintnat caml_override_max_domains = 0;
+
+/* Read a core count from the environment variable [name].
+   Returns [def] if the variable is unset or is not a number. */
+static intnat cores_of_env(const char_os *name, intnat def)
+{
+  const char_os *s = caml_secure_getenv(name);
+  int n;
+
+  if (s == NULL || sscanf_os(s, T("%d"), &n) != 1)
+    return def;
+
+  return n < 1 ? 1 : n;
+}
+
+static intnat multicore_max_domains(void)
+{
+  intnat n = caml_override_max_domains;
+
+  if (n == 0) {
+    n = available_cores();
+    intnat max_cores = cores_of_env(T("OXCAML_MAX_CORES"), n);
+    if (n > max_cores)
+      n = max_cores;
+  }
+
+  /* [Multicore] spawns one domain per index, so even the override cannot
+     exceed the number of domains the runtime supports. */
+  if (n > caml_params->max_domains)
+    n = caml_params->max_domains;
+
+  return n;
+}
+
+/* See [Multicore.max_domains] in otherlibs/systhreads/multicore.mli. */
+CAMLprim value caml_multicore_max_domains(value unused)
+{
+  return Val_long(multicore_max_domains());
+}
+
+/* See [Multicore.default_domains] in otherlibs/systhreads/multicore.mli. */
+CAMLprim value caml_multicore_default_domains(value unused)
+{
+  intnat n = cores_of_env(T("OXCAML_DEFAULT_CORES"), 1);
+  intnat max = multicore_max_domains();
+
+  if (n > max)
+    n = max;
+
+  return Val_long(n);
 }

@@ -64,3 +64,14 @@ module PR6566' : PR6566 = PR6566;;
 
 module A = struct module B = struct type t = T end end;;
 module M2 = struct type u = A.B.t type foo = int type v = A.B.t end;;
+
+(* Type abbreviations are found through module aliases, as other types are. *)
+module Long = struct
+  module Path = struct
+    type t = T
+    type ts = t list
+    let ts : ts = [ T ]
+  end
+end;;
+module Short = Long.Path;;
+Long.Path.ts;;

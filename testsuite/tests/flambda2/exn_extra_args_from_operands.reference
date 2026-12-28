@@ -1,0 +1,22 @@
+raise: 1
+raise, let mutable: 1
+raise_notrace: 1
+raise, read in handler: 11
+array get, let-bound: 1
+array get, not let-bound: 11
+array set, two operands: 11
+string get: 1
+division: 3
+modulo: 3
+external: 1
+raise, unboxed product: 12
+array get, unboxed product: 34
+nested try: 12
+nested try, raise in handler: 32
+loop: 6
+raise, if in operand: 1
+raise, loop in operand: 10
+raise, mutable in operand: 6
+raise, let-bound: 1
+no exception: 31
+function call: 1

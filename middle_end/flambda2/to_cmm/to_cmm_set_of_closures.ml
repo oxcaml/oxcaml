@@ -273,7 +273,7 @@ end = struct
           in
           ( acc,
             rev_append_chunks ~for_static_sets
-              [Cmm.Word_int; Cmm.Word_int]
+              [Cmm.Word_code_pointer; Cmm.Word_int]
               chunk_acc,
             Backend_var.Set.empty,
             slot_offset + size,
@@ -302,7 +302,7 @@ end = struct
           in
           ( acc,
             rev_append_chunks ~for_static_sets
-              [Cmm.Word_int; Cmm.Word_int; Cmm.Word_int]
+              [Cmm.Word_code_pointer; Cmm.Word_int; Cmm.Word_code_pointer]
               chunk_acc,
             Backend_var.Set.empty,
             slot_offset + size,
@@ -460,7 +460,7 @@ let flambda_builds_local_closures metadata =
   Flambda_features.stack_allocation_enabled ()
   && begin match Code_metadata.first_complex_local_param metadata with
   (* `first_complex_local_param` asks "How many arguments can go on the heap?"
-     This is useful e.g. for `let f a (local_ b) c = ...`, where it's 1. For
+     This is useful e.g. for `let f a (b @ local) c = ...`, where it's 1. For
      e.g. `val f : int -> (int -> int) @ local`, it's zero, since `(int -> int)
      @ local` captures the first argument and must be local. *)
   | Index index -> index = 0
@@ -519,7 +519,7 @@ let transl_cold_attrib (cold : bool) : Cmm.codegen_option list =
 let params_and_body0 env res code_id ~result_arity ~fun_dbg
     ~zero_alloc_attribute ~return_continuation ~exn_continuation params ~body
     ~my_closure ~(is_my_closure_used : _ Or_unknown.t) ~my_alloc_mode
-    ~(translate_expr : translate_expr) =
+    ~free_names_of_body ~(translate_expr : translate_expr) =
   let params =
     let is_my_closure_used =
       match is_my_closure_used with
@@ -560,16 +560,20 @@ let params_and_body0 env res code_id ~result_arity ~fun_dbg
       ->
       let my_region_duid = Flambda_debug_uid.none in
       let env, region =
-        Env.create_bound_parameter env (my_region, my_region_duid)
+        Env.create_bound_parameter env
+          (my_region, my_region_duid, ~needed_by_phantom_let:false)
       in
       let my_ghost_region_duid = Flambda_debug_uid.none in
       let env, ghost_region =
-        Env.create_bound_parameter env (my_ghost_region, my_ghost_region_duid)
+        Env.create_bound_parameter env
+          (my_ghost_region, my_ghost_region_duid, ~needed_by_phantom_let:false)
       in
       env, Some region, Some ghost_region
   in
   (* Translate the arg list and body *)
-  let env, fun_params = C.function_bound_parameters env params in
+  let env, fun_params =
+    C.function_bound_parameters env params ~free_names_of_body
+  in
   let fun_body, fun_body_free_vars, fun_body_symbol_inits, res =
     translate_expr env res body
   in
@@ -641,12 +645,13 @@ let params_and_body env res code_id p ~result_arity ~fun_dbg
         ~is_my_closure_used
         ~my_alloc_mode
         ~my_depth:_
-        ~free_names_of_body:_
+        ~free_names_of_body
       ->
       try
         params_and_body0 env res code_id ~result_arity ~fun_dbg
           ~zero_alloc_attribute ~return_continuation ~exn_continuation params
-          ~body ~my_closure ~is_my_closure_used ~my_alloc_mode ~translate_expr
+          ~body ~my_closure ~is_my_closure_used ~my_alloc_mode
+          ~free_names_of_body ~translate_expr
       with Misc.Fatal_error as e ->
         let bt = Printexc.get_raw_backtrace () in
         Format.eprintf
@@ -741,7 +746,7 @@ let let_static_set_of_closures env res closure_symbols set ~prev_updates =
      g
 *)
 let lift_set_of_closures env res ~body ~bound_vars layout set
-    ~(translate_expr : translate_expr) ~num_normal_occurrences_of_bound_vars =
+    ~(translate_expr : translate_expr) ~num_occurrences_of_bound_vars =
   (* Generate symbols for the set of closures, and each of the closures *)
   let comp_unit = Current_unit.get_cu_exn () in
   let dbg = Env.add_inlined_debuginfo env (Set_of_closures.debuginfo set) in
@@ -780,14 +785,14 @@ let lift_set_of_closures env res ~body ~bound_vars layout set
         in
         Env.bind_variable env res v ~defining_expr:sym
           ~free_vars_of_defining_expr:Backend_var.Set.empty
-          ~num_normal_occurrences_of_bound_vars
+          ~num_occurrences_of_bound_vars
           ~effects_and_coeffects_of_defining_expr:Ece.pure_can_be_duplicated)
       (env, res) cids bound_vars
   in
   translate_expr env res body
 
 let let_dynamic_set_of_closures0 env res ~body ~bound_vars set
-    (layout : Slot_offsets.Layout.t) ~num_normal_occurrences_of_bound_vars
+    (layout : Slot_offsets.Layout.t) ~num_occurrences_of_bound_vars
     ~(closure_alloc_mode : Alloc_mode.For_allocations.t)
     ~(translate_expr : translate_expr) =
   let fun_decls = Set_of_closures.function_decls set in
@@ -824,7 +829,8 @@ let let_dynamic_set_of_closures0 env res ~body ~bound_vars set
   let defining_expr = Env.simple csoc free_vars in
   let env, res =
     Env.bind_variable_to_primitive env res soc_var ~inline:Env.Do_not_inline
-      ~defining_expr ~effects_and_coeffects_of_defining_expr:effs
+      ~needed_by_phantom_let:false ~defining_expr
+      ~effects_and_coeffects_of_defining_expr:effs
   in
   (* Get from the env the cmm variable that was created and bound to the
      compiled set of closures. *)
@@ -862,7 +868,7 @@ let let_dynamic_set_of_closures0 env res ~body ~bound_vars set
         | Some (defining_expr, effects_and_coeffects_of_defining_expr) ->
           Env.bind_variable env res v ~defining_expr
             ~free_vars_of_defining_expr:s_free_vars
-            ~num_normal_occurrences_of_bound_vars
+            ~num_occurrences_of_bound_vars
             ~effects_and_coeffects_of_defining_expr)
       (env, res)
       (Function_slot.Lmap.keys decls)
@@ -871,14 +877,14 @@ let let_dynamic_set_of_closures0 env res ~body ~bound_vars set
   translate_expr env res body
 
 let let_dynamic_set_of_closures env res ~body ~bound_vars
-    ~num_normal_occurrences_of_bound_vars set closure_alloc_mode
+    ~num_occurrences_of_bound_vars set closure_alloc_mode
     ~(translate_expr : translate_expr) =
   let layout = layout_for_set_of_closures env set in
   if layout.empty_env
   then
     lift_set_of_closures env res ~body ~bound_vars layout set ~translate_expr
-      ~num_normal_occurrences_of_bound_vars
+      ~num_occurrences_of_bound_vars
   else
     let_dynamic_set_of_closures0 env res ~body ~bound_vars
-      ~num_normal_occurrences_of_bound_vars set layout ~closure_alloc_mode
+      ~num_occurrences_of_bound_vars set layout ~closure_alloc_mode
       ~translate_expr

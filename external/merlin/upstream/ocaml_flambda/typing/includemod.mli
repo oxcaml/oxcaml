@@ -60,6 +60,7 @@ module Error: sig
         (Types.class_declaration, class_declaration_symptom) mdiff
     | Modalities of Mode.Modality.error
     | Jkind_declarations of (jkind_declaration, Includecore.jkind_mismatch) diff
+    | Law_declarations of (law_declaration, Includecore.law_mismatch) diff
 
   type core_module_type_symptom =
     | Not_an_alias
@@ -82,6 +83,7 @@ module Error: sig
   and functor_symptom =
     | Params of functor_params_diff
     | Result of module_type_diff
+    | Staticity
 
   and ('arg,'path) functor_param_symptom =
     | Incompatible_params of 'arg * Types.functor_parameter
@@ -116,6 +118,7 @@ module Error: sig
         (Types.modtype_declaration, module_type_declaration_symptom) diff
     | Module_type of module_type_diff
     | Unrepresentable_item of Types.type_expr * Jkind.Violation.t
+    | Mentionability of Types.mentionability core_diff
 
   and module_type_declaration_symptom =
     | Illegal_permutation of Typedtree.module_coercion
@@ -153,6 +156,7 @@ type field_kind =
   | Field_class
   | Field_classtype
   | Field_jkind
+  | Field_law
 
 type field_desc = { name: string; kind: field_kind }
 
@@ -255,7 +259,8 @@ type application_name =
   | Full_application_path of Longident.t (** [F(G(X).P)(Y)] *)
   | Named_leftmost_functor of Longident.t (** [F(struct end)...(...)] *)
 
-exception Apply_error of {
+module Apply_error : sig
+  type t = {
     loc : Location.t ;
     env : Env.t ;
     app_name : application_name ;
@@ -263,6 +268,12 @@ exception Apply_error of {
     args : (Error.functor_arg_descr * Types.module_type *
       Typedtree.mode_with_locks)  list ;
   }
+
+  type exn += private In_context of t
+
+  val log_or_raise : t -> unit
+  val log_and_raise : t -> 'a
+end
 
 val expand_module_alias: strengthen:bool -> Env.t -> Path.t -> Types.module_type
 

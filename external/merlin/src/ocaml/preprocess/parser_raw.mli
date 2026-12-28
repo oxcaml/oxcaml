@@ -59,7 +59,6 @@ type token =
   | METAOCAML_BRACKET_CLOSE
   | MATCH
   | LPAREN
-  | LOCAL
   | LIDENT of (string)
   | LETOP of (string)
   | LET
@@ -80,6 +79,7 @@ type token =
   | LBRACE
   | LAZY
   | LAYOUT
+  | LAW
   | LABEL of (string)
   | KIND_OF
   | KIND
@@ -93,6 +93,7 @@ type token =
   | INFIXOP0 of (string)
   | INCLUDE
   | IN
+  | IMPLIES
   | IF
   | HASH_SUFFIX
   | HASH_INT of (string * char option)
@@ -108,7 +109,6 @@ type token =
   | GREATERRBRACE
   | GREATERDOT
   | GREATER
-  | GLOBAL
   | FUNCTOR
   | FUNCTION
   | FUN
@@ -135,6 +135,7 @@ type token =
   | DOLLAR
   | DOCSTRING of (Docstrings.docstring)
   | DO
+  | DEREF
   | CONSTRAINT
   | COMMENT of (string * Location.t)
   | COMMA
@@ -267,7 +268,6 @@ module MenhirInterpreter : sig
     | T_METAOCAML_BRACKET_CLOSE : unit terminal
     | T_MATCH : unit terminal
     | T_LPAREN : unit terminal
-    | T_LOCAL : unit terminal
     | T_LIDENT : (string) terminal
     | T_LETOP : (string) terminal
     | T_LET : unit terminal
@@ -288,6 +288,7 @@ module MenhirInterpreter : sig
     | T_LBRACE : unit terminal
     | T_LAZY : unit terminal
     | T_LAYOUT : unit terminal
+    | T_LAW : unit terminal
     | T_LABEL : (string) terminal
     | T_KIND_OF : unit terminal
     | T_KIND : unit terminal
@@ -301,6 +302,7 @@ module MenhirInterpreter : sig
     | T_INFIXOP0 : (string) terminal
     | T_INCLUDE : unit terminal
     | T_IN : unit terminal
+    | T_IMPLIES : unit terminal
     | T_IF : unit terminal
     | T_HASH_SUFFIX : unit terminal
     | T_HASH_INT : (string * char option) terminal
@@ -316,7 +318,6 @@ module MenhirInterpreter : sig
     | T_GREATERRBRACE : unit terminal
     | T_GREATERDOT : unit terminal
     | T_GREATER : unit terminal
-    | T_GLOBAL : unit terminal
     | T_FUNCTOR : unit terminal
     | T_FUNCTION : unit terminal
     | T_FUN : unit terminal
@@ -343,6 +344,7 @@ module MenhirInterpreter : sig
     | T_DOLLAR : unit terminal
     | T_DOCSTRING : (Docstrings.docstring) terminal
     | T_DO : unit terminal
+    | T_DEREF : unit terminal
     | T_CONSTRAINT : unit terminal
     | T_COMMENT : (string * Location.t) terminal
     | T_COMMA : unit terminal
@@ -510,7 +512,6 @@ module MenhirInterpreter : sig
     | N_nonempty_type_kind : (Parsetree.type_kind * Asttypes.private_flag * Parsetree.core_type option) nonterminal
     | N_nonempty_list_raw_string_ : (string list) nonterminal
     | N_nonempty_list_newtype_ : ((string Location.loc * Parsetree.jkind_annotation option) list) nonterminal
-    | N_nonempty_list_mode_legacy_ : (Parsetree.modes) nonterminal
     | N_nonempty_list_mode_const_ : (string Location.loc list) nonterminal
     | N_nonempty_list_mode_ : (Parsetree.modes) nonterminal
     | N_nonempty_list_modality_ : (Parsetree.modalities) nonterminal
@@ -519,7 +520,6 @@ module MenhirInterpreter : sig
     | N_newtype : (string Location.loc * Parsetree.jkind_annotation option) nonterminal
     | N_name_tag : (string) nonterminal
     | N_mutable_virtual_flags : (Asttypes.mutable_flag * Asttypes.virtual_flag) nonterminal
-    | N_mutable_or_global_flag : (Asttypes.mutable_flag * Parsetree.modality Location.loc list) nonterminal
     | N_mutable_flag : (Asttypes.mutable_flag) nonterminal
     | N_mty_longident : (Longident.t) nonterminal
     | N_module_type_subst : (Parsetree.module_type_declaration * string Location.loc option) nonterminal
@@ -563,6 +563,7 @@ module MenhirInterpreter : sig
     | N_list_signature_element_ : (Parsetree.signature_item list list) nonterminal
     | N_list_post_item_attribute_ : (Parsetree.attributes) nonterminal
     | N_list_mkrhs_LIDENT__ : (string Location.loc list) nonterminal
+    | N_list_law_param_ : ((string Location.loc * Parsetree.core_type option) list) nonterminal
     | N_list_generic_and_type_declaration_type_subst_kind__ : (Parsetree.type_declaration list) nonterminal
     | N_list_generic_and_type_declaration_type_kind__ : (Parsetree.type_declaration list) nonterminal
     | N_list_attribute_ : (Parsetree.attributes) nonterminal
@@ -580,6 +581,9 @@ module MenhirInterpreter : sig
   Parsetree.value_constraint option * Parsetree.modes) nonterminal
     | N_let_binding_body : (Parsetree.pattern * Parsetree.expression *
   Parsetree.value_constraint option * Parsetree.modes * bool * bool) nonterminal
+    | N_law_param : (string Location.loc * Parsetree.core_type option) nonterminal
+    | N_law_declaration : (Parsetree.law_declaration) nonterminal
+    | N_law_body : (Parsetree.expression list * Parsetree.expression) nonterminal
     | N_labeled_tuple_pattern_pattern_no_exn_ : (Parsetree.pattern_desc) nonterminal
     | N_labeled_tuple_pattern_pattern_ : (Parsetree.pattern_desc) nonterminal
     | N_labeled_tuple_pat_element_list_pattern_no_exn_ : ((string option * Parsetree.pattern) list) nonterminal

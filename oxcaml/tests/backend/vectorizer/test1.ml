@@ -59,6 +59,36 @@ let[@opaque] copy_pairs_mutable_record_return (a : s2) (b : s2) : s2 =
   b.f1 <- a.f1;
   b
 
+(* A read between two stores to the same block must see the first store, so the
+   two stores cannot become one vector store at the second: these are not
+   vectorized. The block is one that the function allocates, read under the same
+   name or under another one, or one that it reads from a global. *)
+let[@opaque] store_read_store_fresh_record (a : s2) (x : int) (y : int) :
+    int * s2 =
+  let b = { f0 = x; f1 = y } in
+  b.f0 <- a.f0;
+  let t = b.f0 in
+  b.f1 <- a.f1;
+  t, b
+
+let[@opaque] store_read_store_fresh_record_alias (a : s2) (x : int) (y : int) :
+    int * s2 =
+  let b = { f0 = x; f1 = y } in
+  let b' = Sys.opaque_identity b in
+  b.f0 <- a.f0;
+  let t = b'.f0 in
+  b.f1 <- a.f1;
+  t, b
+
+let global_s2 = ref { f0 = 10; f1 = 20 }
+
+let[@opaque] store_read_store_global_record (a : s2) : int =
+  let b = !global_s2 in
+  b.f0 <- a.f0;
+  let t = b.f0 in
+  b.f1 <- a.f1;
+  t
+
 type s4 =
   { mutable f0 : int;
     mutable f1 : int;
@@ -98,6 +128,8 @@ let print_s4 ppf (s4 : s4) =
 
 let print_pair ppf (x, y) = Format.fprintf ppf "(%d, %d)" x y
 
+let print_pair_s2 ppf (x, s2) = Format.fprintf ppf "%d %a" x print_s2 s2
+
 let () =
   Format.printf "add_pairs_immutable_record %a\n" print_t2
     (add_pairs_immutable_record { d0 = 8; d1 = 96 } { d0 = 80; d1 = 14 });
@@ -122,6 +154,13 @@ let () =
      s2);
   Format.printf "copy_pairs_mutable_record_return %a\n" print_s2
     (copy_pairs_mutable_record_return { f0 = 42; f1 = 27 } { f0 = 0; f1 = -100 });
+  Format.printf "store_read_store_fresh_record %a\n" print_pair_s2
+    (store_read_store_fresh_record { f0 = 1; f1 = 2 } 10 20);
+  Format.printf "store_read_store_fresh_record_alias %a\n" print_pair_s2
+    (store_read_store_fresh_record_alias { f0 = 1; f1 = 2 } 10 20);
+  Format.printf "store_read_store_global_record %d %a\n"
+    (store_read_store_global_record { f0 = 1; f1 = 2 })
+    print_s2 !global_s2;
   Format.printf "copy_fours_mutable_record %a\n" print_s4
     (let s4 = { f0 = 42; f1 = 27; f2 = 423; f3 = 239 } in
      let s4' = { f0 = 1; f1 = 2; f2 = 3; f3 = -4 } in

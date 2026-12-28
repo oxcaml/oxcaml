@@ -26,13 +26,15 @@ module type S = sig
 
   val change_depth : from:rec_info_expr -> to_:rec_info_expr -> t
 
+  val change_depth_never_id : from:rec_info_expr -> to_:rec_info_expr -> t
+
   val id : t
 
   val is_id : t -> bool
 
   val inverse : t -> t
 
-  val compose : t -> then_:t -> t option
+  val compose : t -> then_:t -> t
 
   val print : Format.formatter -> t -> unit
 
@@ -66,6 +68,8 @@ module Make (Rec_info_expr : Rec_info_expr0.S) :
        the back-and-forth in [Typing_env.add_equation] for instance *)
     if from == to_ then Id else Change_depth { from; to_ }
 
+  let change_depth_never_id ~from ~to_ = Change_depth { from; to_ }
+
   let is_id = function Id -> true | Change_depth _ -> false
 
   let inverse = function
@@ -74,8 +78,8 @@ module Make (Rec_info_expr : Rec_info_expr0.S) :
 
   let compose t1 ~then_:t2 =
     match t1, t2 with
-    | Id, _ -> Some t2
-    | _, Id -> Some t1
+    | Id, _ -> t2
+    | _, Id -> t1
     | ( Change_depth { from = from1; to_ = to_1 },
         Change_depth { from = from2; to_ = to_2 } ) ->
       (* CR lmaurer: We would like to check that [to_1] equals [from_2], but we
@@ -84,7 +88,7 @@ module Make (Rec_info_expr : Rec_info_expr0.S) :
          problem. Perhaps there should be a Coercion kind for semantic
          operations? *)
       ignore (to_1, from2);
-      Some (change_depth ~from:from1 ~to_:to_2)
+      change_depth ~from:from1 ~to_:to_2
 
   let [@ocamlformat "disable"] print ppf = function
     | Id ->

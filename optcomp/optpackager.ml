@@ -31,6 +31,8 @@ type error =
   | Wrong_for_pack of string * CU.t
   | Assembler_error of string
   | File_not_found of string
+  | Pack_with_lto_support
+  | Member_with_lto_info of string
 
 exception Error of error
 
@@ -64,6 +66,9 @@ end) : S = struct
         then raise (Error (Illegal_renaming (name, file, CU.name info.ui_unit)));
         if not (CU.is_parent pack_path ~child:info.ui_unit)
         then raise (Error (Wrong_for_pack (file, pack_path)));
+        (* Packing with LTO sections are not supported. *)
+        if Option.is_some info.ui_lto_info
+        then raise (Error (Member_with_lto_info file));
         Backend.check_consistency linkenv file info crc;
         Compilenv.cache_unit_info info;
         PM_impl info
@@ -195,12 +200,25 @@ end) : S = struct
         (Compilenv.get_export_info ui
         :: List.map Compilenv.get_export_info units)
     in
+    let ui_static_data =
+      (* [ui.ui_static_data] is an index into [ui.ui_file_sections]. *)
+      Slambda.CU_data.write ~sections:file_sections
+        (Slambda.CU_data.read ui.ui_static_data ~sections:ui.ui_file_sections)
+    in
     let ui_zero_alloc_info = Zero_alloc_info.create () in
     List.iter
       (fun info ->
         Zero_alloc_info.merge info.ui_zero_alloc_info ~into:ui_zero_alloc_info)
       units;
+    let ui_laws =
+      Option.map
+        (File_sections.Builder.add file_sections)
+        (Laws_data.serialize Laws_data.none)
+    in
     let modname = Compilation_unit.name ui.ui_unit in
+    let ui_need_stdlib =
+      List.exists (function { ui_need_stdlib; _ } -> ui_need_stdlib) units
+    in
     let pkg_infos =
       { ui_unit = ui.ui_unit;
         ui_defines =
@@ -223,14 +241,17 @@ end) : S = struct
               union (List.map (fun info -> info.ui_generic_fns.send_fun) units)
           };
         ui_force_link = List.exists (fun info -> info.ui_force_link) units;
+        ui_laws;
         ui_requires_metaprogramming =
           List.exists (fun info -> info.ui_requires_metaprogramming) units;
         ui_export_info;
         ui_zero_alloc_info;
         ui_external_symbols =
           union (List.map (fun info -> info.ui_external_symbols) units);
-        ui_static_data = ui.ui_static_data;
-        ui_file_sections = File_sections.Builder.build file_sections
+        ui_static_data;
+        ui_lto_info = None;
+        ui_file_sections = File_sections.Builder.build file_sections;
+        ui_need_stdlib
       }
     in
     Compilenv.write_unit_info pkg_infos cmxfile
@@ -269,6 +290,8 @@ end) : S = struct
       Unit_info.of_artifact Impl cmx ~dummy_source_file:targetcmx
     in
     let comp_unit = Unit_info.Artifact.modname cmx in
+    if Flambda2_ui.Flambda_features.lto_support ()
+    then raise (Error Pack_with_lto_support);
     Compilenv.reset unit_info;
     Misc.try_finally
       (fun () ->
@@ -300,6 +323,12 @@ let report_error ppf = function
     fprintf ppf "File %a not found" Style.inline_code file
   | Assembler_error file ->
     fprintf ppf "Error while assembling %a" Style.inline_code file
+  | Pack_with_lto_support ->
+    fprintf ppf "%a is not supported with %a" Style.inline_code "-pack"
+      Style.inline_code "-lto-support"
+  | Member_with_lto_info file ->
+    fprintf ppf "File %a@ was compiled with %a and cannot be packed"
+      Location.Doc.quoted_filename file Style.inline_code "-lto-support"
 
 let () =
   Location.register_error_of_exn (function

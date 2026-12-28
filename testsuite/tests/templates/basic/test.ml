@@ -17,6 +17,7 @@
      bad_instance_arg_value_wrong_type.no-alias-deps.reference \
    bad_instance_repeated_arg_name.ml bad_instance_repeated_arg_name.reference \
    bad_instance_wrong_mode.ml bad_instance_wrong_mode.reference \
+   bad_instantiate_arg_by_path.reference \
    bad_instantiate_uninstantiated_arg.reference \
    bad_instantiate_missing_arg.reference \
    bad_instantiate_no_such_param.reference \
@@ -341,10 +342,14 @@
          module = "string_semigroup.ml";
          ocamlc.byte;
 
+         (* CR-someday zqian: The arguments of [-instantiate] belong in
+            [all_modules], not [flags], but ocamltest takes every word of
+            [all_modules] to be a file name. Applies to all [-instantiate]
+            steps under [templates]. *)
          module = "";
-         flags = "-instantiate";
+         flags = "-instantiate monoid_of_semigroup.cmo String_semigroup";
          program = "monoid_of_semigroup-String_semigroup.cmo";
-         all_modules = "monoid_of_semigroup.cmo string_semigroup.cmo";
+         all_modules = "";
          ocamlc.byte;
 
          flags = "-as-argument-for List_element";
@@ -364,9 +369,9 @@
 
          {
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate int_list_element.cmo String_semigroup";
            program = "int_list_element-String_semigroup.cmo";
-           all_modules = "int_list_element.cmo string_semigroup.cmo";
+           all_modules = "";
            compiler_output = "bad_instantiate_not_parameterised.output";
            ocamlc_byte_exit_status = "2";
            ocamlc.byte;
@@ -378,9 +383,9 @@
            check-ocamlc.byte-output;
          }{
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate list_monoid.cmo Widget";
            program = "list_monoid-Widget.cmo";
-           all_modules = "list_monoid.cmo widget.cmo";
+           all_modules = "";
            compiler_output = "bad_instantiate_not_arg.output";
            ocamlc_byte_exit_status = "2";
            ocamlc.byte;
@@ -392,10 +397,10 @@
            check-ocamlc.byte-output;
          }{
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate \
+             monoid_of_semigroup.cmo Int_list_element String_semigroup";
            program = "monoid_of_semigroup-Int_list_element-String_semigroup.cmo";
-           all_modules =
-             "monoid_of_semigroup.cmo int_list_element.cmo string_semigroup.cmo";
+           all_modules = "";
            compiler_output = "bad_instantiate_no_such_param.output";
            ocamlc_byte_exit_status = "2";
            ocamlc.byte;
@@ -404,9 +409,9 @@
            check-ocamlc.byte-output;
          }{
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate import.cmo Int_list_element";
            program = "import-Int_list_element.cmo";
-           all_modules = "import.cmo int_list_element.cmo";
+           all_modules = "";
            compiler_output = "bad_instantiate_missing_arg.output";
            ocamlc_byte_exit_status = "2";
            ocamlc.byte;
@@ -426,9 +431,21 @@
            check-ocamlc.byte-output;
          }{
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate list_monoid.cmo int_list_element.cmo";
+           program = "list_monoid-Int_list_element.cmo";
+           all_modules = "";
+           compiler_output = "bad_instantiate_arg_by_path.output";
+           ocamlc_byte_exit_status = "2";
+           ocamlc.byte;
+
+           compiler_reference = "bad_instantiate_arg_by_path.reference";
+           check-ocamlc.byte-output;
+         }{
+           module = "";
+           flags = "-instantiate \
+             list_monoid.cmo Float_list_element Int_list_element";
            program = "list_monoid-Float_list_element-Int_list_element.cmo";
-           all_modules = "list_monoid.cmo float_list_element.cmo int_list_element.cmo";
+           all_modules = "";
            compiler_output = "bad_instantiate_repeated_param.output";
            ocamlc_byte_exit_status = "2";
            ocamlc.byte;
@@ -437,9 +454,9 @@
            check-ocamlc.byte-output;
          }{
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate list_monoid.cmo Int_list_element";
            program = "not_the_correct_target_name.cmo";
-           all_modules = "list_monoid.cmo int_list_element.cmo";
+           all_modules = "";
            compiler_output = "bad_instantiate_wrong_target_name.output";
            ocamlc_byte_exit_status = "2";
            ocamlc.byte;
@@ -451,18 +468,17 @@
            check-ocamlc.byte-output;
          }{
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate list_monoid.cmo Int_list_element";
            program = "list_monoid-Int_list_element.cmo";
-           all_modules = "list_monoid.cmo int_list_element.cmo";
+           all_modules = "";
            ocamlc.byte;
 
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate monoid_of_semigroup.cmo String_semigroup";
            program = "monoid_of_semigroup-String_semigroup.cmo";
-           all_modules = "monoid_of_semigroup.cmo string_semigroup.cmo";
+           all_modules = "";
            ocamlc.byte;
 
-           (* Arguments can be given as compilation unit names *)
            module = "";
            flags = "-instantiate monoid_utils.cmo \
              Monoid_of_semigroup[Semigroup:String_semigroup]";
@@ -471,27 +487,31 @@
            ocamlc.byte;
 
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate \
+             category_of_monoid.cmo List_monoid[List_element:Int_list_element]";
            program = "category_of_monoid-List_monoid--Int_list_element.cmo";
-           all_modules = "category_of_monoid.cmo list_monoid-Int_list_element.cmo";
+           all_modules = "";
            ocamlc.byte;
 
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate \
+             category_of_monoid.cmo Monoid_of_semigroup[Semigroup:String_semigroup]";
            program = "category_of_monoid-Monoid_of_semigroup--String_semigroup.cmo";
-           all_modules = "category_of_monoid.cmo monoid_of_semigroup-String_semigroup.cmo";
+           all_modules = "";
            ocamlc.byte;
 
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate \
+             chain.cmo Category_of_monoid[Monoid:List_monoid[List_element:Int_list_element]]";
            program = "chain-Category_of_monoid--List_monoid---Int_list_element.cmo";
-           all_modules = "chain.cmo category_of_monoid-List_monoid--Int_list_element.cmo";
+           all_modules = "";
            ocamlc.byte;
 
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate \
+             chain.cmo Category_of_monoid[Monoid:Monoid_of_semigroup[Semigroup:String_semigroup]]";
            program = "chain-Category_of_monoid--Monoid_of_semigroup---String_semigroup.cmo";
-           all_modules = "chain.cmo category_of_monoid-Monoid_of_semigroup--String_semigroup.cmo";
+           all_modules = "";
            ocamlc.byte;
 
            module = "";
@@ -501,15 +521,17 @@
            ocamlc.byte;
 
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate \
+             category_utils.cmo Category_of_monoid[Monoid:List_monoid[List_element:Int_list_element]]";
            program = "category_utils-Category_of_monoid--List_monoid---Int_list_element.cmo";
-           all_modules = "category_utils.cmo category_of_monoid-List_monoid--Int_list_element.cmo";
+           all_modules = "";
            ocamlc.byte;
 
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate \
+             category_utils.cmo Category_of_monoid[Monoid:Monoid_of_semigroup[Semigroup:String_semigroup]]";
            program = "category_utils-Category_of_monoid--Monoid_of_semigroup---String_semigroup.cmo";
-           all_modules = "category_utils.cmo category_of_monoid-Monoid_of_semigroup--String_semigroup.cmo";
+           all_modules = "";
            ocamlc.byte;
 
            {
@@ -536,9 +558,10 @@
                  check-program-output;
                }{
                  module = "";
-                 flags = "-instantiate";
+                 flags = "-instantiate \
+                   main.cmo Int_list_element String_semigroup";
                  program = "main-Int_list_element-String_semigroup.cmo";
-                 all_modules = "main.cmo int_list_element.cmo string_semigroup.cmo";
+                 all_modules = "";
                  ocamlc.byte;
 
                  flags = "-w -misplaced-attribute";
@@ -861,9 +884,9 @@
          ocamlopt.byte;
 
          module = "";
-         flags = "-instantiate";
+         flags = "-instantiate monoid_of_semigroup.cmx String_semigroup";
          program = "monoid_of_semigroup-String_semigroup.cmx";
-         all_modules = "monoid_of_semigroup.cmx string_semigroup.cmx";
+         all_modules = "";
          ocamlopt.byte;
 
          flags = "-as-argument-for List_element";
@@ -883,9 +906,9 @@
 
          {
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate int_list_element.cmx String_semigroup";
            program = "int_list_element-String_semigroup.cmx";
-           all_modules = "int_list_element.cmx string_semigroup.cmx";
+           all_modules = "";
            compiler_output = "bad_instantiate_not_parameterised.output";
            ocamlopt_byte_exit_status = "2";
            ocamlopt.byte;
@@ -894,9 +917,9 @@
            check-ocamlopt.byte-output;
          }{
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate list_monoid.cmx Widget";
            program = "list_monoid-Widget.cmx";
-           all_modules = "list_monoid.cmx widget.cmx";
+           all_modules = "";
            compiler_output = "bad_instantiate_not_arg.output";
            ocamlopt_byte_exit_status = "2";
            ocamlopt.byte;
@@ -905,10 +928,10 @@
            check-ocamlopt.byte-output;
          }{
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate \
+             monoid_of_semigroup.cmx Int_list_element String_semigroup";
            program = "monoid_of_semigroup-Int_list_element-String_semigroup.cmx";
-           all_modules =
-             "monoid_of_semigroup.cmx int_list_element.cmx string_semigroup.cmx";
+           all_modules = "";
            compiler_output = "bad_instantiate_no_such_param.output";
            ocamlopt_byte_exit_status = "2";
            ocamlopt.byte;
@@ -917,9 +940,9 @@
            check-ocamlopt.byte-output;
          }{
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate import.cmx Int_list_element";
            program = "import-Int_list_element.cmx";
-           all_modules = "import.cmx int_list_element.cmx";
+           all_modules = "";
            compiler_output = "bad_instantiate_missing_arg.output";
            ocamlopt_byte_exit_status = "2";
            ocamlopt.byte;
@@ -939,9 +962,24 @@
            check-ocamlopt.byte-output;
          }{
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate list_monoid.cmx int_list_element.cmx";
+           program = "list_monoid-Int_list_element.cmx";
+           all_modules = "";
+           compiler_output = "bad_instantiate_arg_by_path.output";
+           ocamlopt_byte_exit_status = "2";
+           ocamlopt.byte;
+
+           reason = "output depends on .cmo vs .cmx";
+           skip;
+
+           compiler_reference = "bad_instantiate_arg_by_path.reference";
+           check-ocamlopt.byte-output;
+         }{
+           module = "";
+           flags = "-instantiate \
+             list_monoid.cmx Float_list_element Int_list_element";
            program = "list_monoid-Float_list_element-Int_list_element.cmx";
-           all_modules = "list_monoid.cmx float_list_element.cmx int_list_element.cmx";
+           all_modules = "";
            compiler_output = "bad_instantiate_repeated_param.output";
            ocamlopt_byte_exit_status = "2";
            ocamlopt.byte;
@@ -950,9 +988,9 @@
            check-ocamlopt.byte-output;
          }{
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate list_monoid.cmx Int_list_element";
            program = "not_the_correct_target_name.cmx";
-           all_modules = "list_monoid.cmx int_list_element.cmx";
+           all_modules = "";
            compiler_output = "bad_instantiate_wrong_target_name.output";
            ocamlopt_byte_exit_status = "2";
            ocamlopt.byte;
@@ -961,18 +999,17 @@
            check-ocamlopt.byte-output;
          }{
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate list_monoid.cmx Int_list_element";
            program = "list_monoid-Int_list_element.cmx";
-           all_modules = "list_monoid.cmx int_list_element.cmx";
+           all_modules = "";
            ocamlopt.byte;
 
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate monoid_of_semigroup.cmx String_semigroup";
            program = "monoid_of_semigroup-String_semigroup.cmx";
-           all_modules = "monoid_of_semigroup.cmx string_semigroup.cmx";
+           all_modules = "";
            ocamlopt.byte;
 
-           (* Arguments can be given as compilation unit names *)
            module = "";
            flags = "-instantiate monoid_utils.cmx \
              Monoid_of_semigroup[Semigroup:String_semigroup]";
@@ -981,27 +1018,31 @@
            ocamlopt.byte;
 
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate \
+             category_of_monoid.cmx List_monoid[List_element:Int_list_element]";
            program = "category_of_monoid-List_monoid--Int_list_element.cmx";
-           all_modules = "category_of_monoid.cmx list_monoid-Int_list_element.cmx";
+           all_modules = "";
            ocamlopt.byte;
 
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate \
+             category_of_monoid.cmx Monoid_of_semigroup[Semigroup:String_semigroup]";
            program = "category_of_monoid-Monoid_of_semigroup--String_semigroup.cmx";
-           all_modules = "category_of_monoid.cmx monoid_of_semigroup-String_semigroup.cmx";
+           all_modules = "";
            ocamlopt.byte;
 
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate \
+             chain.cmx Category_of_monoid[Monoid:List_monoid[List_element:Int_list_element]]";
            program = "chain-Category_of_monoid--List_monoid---Int_list_element.cmx";
-           all_modules = "chain.cmx category_of_monoid-List_monoid--Int_list_element.cmx";
+           all_modules = "";
            ocamlopt.byte;
 
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate \
+             chain.cmx Category_of_monoid[Monoid:Monoid_of_semigroup[Semigroup:String_semigroup]]";
            program = "chain-Category_of_monoid--Monoid_of_semigroup---String_semigroup.cmx";
-           all_modules = "chain.cmx category_of_monoid-Monoid_of_semigroup--String_semigroup.cmx";
+           all_modules = "";
            ocamlopt.byte;
 
            module = "";
@@ -1011,15 +1052,17 @@
            ocamlopt.byte;
 
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate \
+             category_utils.cmx Category_of_monoid[Monoid:List_monoid[List_element:Int_list_element]]";
            program = "category_utils-Category_of_monoid--List_monoid---Int_list_element.cmx";
-           all_modules = "category_utils.cmx category_of_monoid-List_monoid--Int_list_element.cmx";
+           all_modules = "";
            ocamlopt.byte;
 
            module = "";
-           flags = "-instantiate";
+           flags = "-instantiate \
+             category_utils.cmx Category_of_monoid[Monoid:Monoid_of_semigroup[Semigroup:String_semigroup]]";
            program = "category_utils-Category_of_monoid--Monoid_of_semigroup---String_semigroup.cmx";
-           all_modules = "category_utils.cmx category_of_monoid-Monoid_of_semigroup--String_semigroup.cmx";
+           all_modules = "";
            ocamlopt.byte;
 
            {
@@ -1039,9 +1082,10 @@
                ocamlopt.byte;
 
                module = "";
-               flags = "-instantiate";
+               flags = "-instantiate \
+                 main.cmx Int_list_element String_semigroup";
                program = "main-Int_list_element-String_semigroup.cmx";
-               all_modules = "main.cmx int_list_element.cmx string_semigroup.cmx";
+               all_modules = "";
                ocamlopt.byte;
 
                flags = "-w -misplaced-attribute";

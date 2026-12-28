@@ -42,6 +42,7 @@ type iterator =
     include_description: iterator -> include_description -> unit;
     jkind_annotation: iterator -> Parsetree.jkind_annotation -> unit;
     jkind_declaration: iterator -> jkind_declaration -> unit;
+    law_declaration: iterator -> law_declaration -> unit;
     location: iterator -> Location.t -> unit;
     modalities: iterator -> modalities -> unit;
     modes: 'a. iterator -> 'a modes -> unit;
@@ -60,6 +61,7 @@ type iterator =
     open_description: iterator -> open_description -> unit;
     signature: iterator -> signature -> unit;
     signature_item: iterator -> signature_item -> unit;
+    spec_expression: iterator -> spec_expression -> unit;
     structure: iterator -> structure -> unit;
     structure_item: iterator -> structure_item -> unit;
     typ: iterator -> core_type -> unit;

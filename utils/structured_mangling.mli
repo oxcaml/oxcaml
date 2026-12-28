@@ -39,24 +39,50 @@
     {2 Mangled symbol format}
 
     A mangled symbol has the form [_Caml<path>] where [<path>] is a sequence of
-    tagged items. Most items are tags followed by a length-prefixed identifier:
+    tagged items. Named scopes are tags followed by a length-prefixed
+    identifier:
     - [U] - compilation Unit
-    - [I] - Inline marker (no payload)
     - [M] - Module
-    - [S] - anonymous Struct
     - [O] - class (O for object)
     - [F] - Function
-    - [L] - anonymous function (L for lambda)
-    - [P] - Partial application
 
-    Compiler-generated stamps, which make otherwise identically-named symbols
-    unique, are tagged [D] and carry a decimal number terminated by [_] rather
-    than an identifier, e.g. [D42_]. Keeping stamps out of the identifiers lets
-    a demangler omit them.
+    Anonymous scopes and compiler-generated stamps are tags followed by a
+    decimal number terminated by [_] (e.g. [L0_]), which cannot be confused with
+    a length-prefixed identifier:
+    - [L] - anonymous function (L for lambda)
+    - [S] - anonymous Struct
+    - [Z] - lazy expression (Z for the last letter of lazy)
+    - [D] - stamp (D for disambiguator)
+
+    The number of an anonymous function, module or lazy expression is its
+    ordinal among the items of the same kind directly enclosed in the same
+    scope, so it only changes when the enclosing scope itself is edited. The
+    stamps make otherwise identically-named symbols unique; keeping them out of
+    the identifiers lets a demangler omit them. Names without stamps are
+    therefore not unique: the wrappers of several partial applications of one
+    callee in one scope, the copies of a function specialised by inlining, or
+    functions the frontend creates without any scope information (e.g. for
+    classes and objects) share a name, which suits the aggregation of profiles
+    those names are meant for.
+
+    Finally, [I] is a payload-free inline marker, and [P] marks the closure
+    created by a partial application: it is followed by the number of items in
+    the path of the callee, terminated by [_], then by those items (e.g.
+    [P2_M5InnerF3add] for a partial application of [Inner.add]; [P0_] when the
+    callee is unknown). The callee's compilation unit is omitted when it is the
+    unit the function is defined in, as recorded at the head of the path, so
+    that a copy of the function specialized into another unit by inlining
+    carries the same [P] item as the original. A callee bound in the current
+    unit is named relative to the application site by the frontend, which builds
+    the wrapper when a labelled argument is omitted, and by its full definition
+    path by the middle end, which builds it for applications to too few
+    arguments; a search for the partial applications of a given callee is
+    therefore reliable for callees bound at module level, and only then.
 
     For example, [Foo.Bar.baz] in compilation unit [Foo] mangles to
-    [_CamlU3FooM3BarF3baz], and the code of a function slot with stamp 0 and
-    code ID stamp 3 to [_CamlU3FooM3BarF3bazD0_D3_]. *)
+    [_CamlU3FooM3BarF3baz], and the code of the second lambda directly inside
+    it, with function slot stamp 0 and code ID stamp 3, to
+    [_CamlU3FooM3BarF3bazL1_D0_D3_]. *)
 
 (** A path item represents a single lexical scope in the mangling path. *)
 type 'cu path_item =
@@ -64,25 +90,37 @@ type 'cu path_item =
   | Inline_marker
       (** A separator (between destination and source) to track inlining *)
   | Module of string  (** A named module *)
-  | Anonymous_module of int * int * string option
-      (** [struct ... end] at (line, col, file) *)
+  | Anonymous_module of int
+      (** [struct ... end], numbered among the anonymous modules of its scope *)
   | Class of string  (** A class definition *)
   | Function of string  (** A named function *)
-  | Anonymous_function of int * int * string option
-      (** [fun ... -> ...] at (line, col, file) *)
-  | Partial_function of int * int * string option
-      (** A partial application at (line, col, file) *)
+  | Anonymous_function of int
+      (** [fun ... -> ...], numbered among the anonymous functions of its scope
+      *)
+  | Lazy of int
+      (** [lazy ...], numbered among the lazy expressions of its scope *)
+  | Partial of 'cu path
+      (** The closure created by a partial application of the function with the
+          given path (empty when unknown) *)
   | Stamp of int
       (** A compiler-generated stamp (of a function slot or a code ID) *)
 
-(* CR sspies: Support for lazy expressions (they do not appear in the mangling
-   path at all) and object methods (they appear as regular functions) is still
-   missing; adding a construct for lazy expressions would allow us to make sure
-   there is always a mangling path item for every [Debuginfo] scope *)
-
 (** A mangling path is a list of path items representing the full lexical
     context of an identifier. *)
-type 'cu path = 'cu path_item list
+and 'cu path = 'cu path_item list
+
+(* CR sspies: Support for object methods (they appear as regular functions) is
+   still missing. *)
+
+(** A function the compiler derives from a source-level function (the body of a
+    function with optional arguments, the destination-passing version of a
+    [[@tail_mod_cons]] function, the wrapper coercing a functor to its
+    signature) is identified by a {!Function} item whose payload is a marker in
+    braces, e.g. [{inner}], which no source identifier can contain. Demanglers
+    render the payload as is: [f.{inner}]. *)
+val marker_payload : string -> string
+
+val is_marker_payload : string -> bool
 
 (** Transform a {!Compilation_unit.t} and a {!path} into a mangled name suitable
     for creating a {!LinkageName.t} *)

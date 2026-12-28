@@ -424,7 +424,7 @@ let rec emit = function
 (* Emission to a file *)
 
 let to_file outchan cu artifact_info ~required_globals ~main_module_block_format
-          code =
+          ~laws code =
   init();
   Fun.protect ~finally:clear (fun () ->
   output_string outchan cmo_magic_number;
@@ -440,16 +440,8 @@ let to_file outchan cu artifact_info ~required_globals ~main_module_block_format
           (Filename.dirname (Location.absolute_path filename))
         !debug_dirs;
       let p = pos_out outchan in
-      (* CR ocaml 5 compressed-marshal mshinwell:
-         Compression not supported in the OCaml 4 runtime
       Compression.output_value outchan !events;
       Compression.output_value outchan (String.Set.elements !debug_dirs);
-      *)
-(* BACKPORT BEGIN *)
-      Marshal.(to_channel outchan !events []);
-      Marshal.(to_channel outchan (String.Set.elements !debug_dirs)
-                          []);
-(* BACKPORT END *)
       (p, pos_out outchan - p)
     end else
       (0, 0) in
@@ -464,6 +456,7 @@ let to_file outchan cu artifact_info ~required_globals ~main_module_block_format
                                !Translmod.primitive_declarations;
       cu_required_compunits = Compilation_unit.Set.elements required_globals;
       cu_force_link = !Clflags.link_everything;
+      cu_laws = Laws_data.serialize laws;
       cu_debug = pos_debug;
       cu_debugsize = size_debug } in
   let pos_compunit = pos_out outchan in

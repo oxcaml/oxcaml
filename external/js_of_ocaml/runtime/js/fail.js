@@ -82,6 +82,13 @@ function caml_array_bound_error() {
   caml_invalid_argument("index out of bounds");
 }
 
+//Provides: caml_simd_bytecode_not_supported
+//Requires: caml_failwith
+//If: oxcaml
+function caml_simd_bytecode_not_supported(_unit) {
+  caml_failwith("SIMD is not supported in bytecode mode.");
+}
+
 //Provides: caml_no_bytecode_impl
 //Requires: caml_failwith
 //Version: >= 5.2

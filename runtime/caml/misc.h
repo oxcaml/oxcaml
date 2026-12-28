@@ -744,6 +744,8 @@ extern _Atomic uintnat caml_verb_gc;
 #define CAML_GC_MSG_DEBUG           0x10000
 /* Changes to the major GC mark stack */
 #define CAML_GC_MSG_MARK_STACK      0x20000
+/* Changes to local allocation arenas */
+#define CAML_GC_MSG_LOCALS          0x40000
 /* Do not include timestamp and domain ID in log messages */
 #define CAML_GC_MSG_NO_TIMESTAMP    0x10000000
 

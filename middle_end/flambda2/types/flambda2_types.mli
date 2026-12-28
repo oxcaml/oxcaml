@@ -48,6 +48,9 @@ module Code_age_relation : sig
 
   val get_older_version_of : t -> Code_id.t -> Code_id.t option
 
+  val rewrite_newer_version_of :
+    t -> f:(newer:Code_id.t -> older:Code_id.t -> Code_id.t option) -> t
+
   val all_code_ids_for_export : t -> Code_id.Set.t
 
   val apply_renaming : t -> Renaming.t -> t
@@ -116,6 +119,44 @@ module Typing_env_extension : sig
   end
 end
 
+module Serializable_env : sig
+  type t
+
+  val create_from_closure_conversion_approx :
+    machine_width:Target_system.Machine_width.t ->
+    'a Value_approximation.t Symbol.Map.t ->
+    t
+
+  val predefined_exceptions : Symbol.Set.t -> t
+
+  val free_function_slots_and_value_slots : t -> Name_occurrences.t
+
+  val print : Format.formatter -> t -> unit
+
+  val ids_for_export : t -> Ids_for_export.t
+
+  val apply_renaming : t -> Renaming.t -> t
+
+  val merge : t -> t -> t
+
+  val extract_symbol_approx :
+    t -> Symbol.t -> (Code_id.t -> 'code) -> 'code Value_approximation.t
+end
+
+module Typing_acc : sig
+  type t
+
+  val create : Code_age_relation.t -> t
+
+  val code_age_relation : t -> Code_age_relation.t
+
+  val with_code_age_relation : t -> Code_age_relation.t -> t
+
+  val print : Format.formatter -> t -> unit
+
+  val empty : t
+end
+
 module Typing_env : sig
   type t = typing_env
 
@@ -134,45 +175,22 @@ module Typing_env : sig
       t * (Simple.t -> Simple.t)
 
     val find : t -> Name.t -> flambda_type
-  end
 
-  module Serializable : sig
-    type t
-
-    val create : Pre_serializable.t -> reachable_names:Name_occurrences.t -> t
-
-    val create_from_closure_conversion_approx :
-      machine_width:Target_system.Machine_width.t ->
-      'a Value_approximation.t Symbol.Map.t ->
-      t
-
-    val predefined_exceptions : Symbol.Set.t -> t
-
-    val free_function_slots_and_value_slots : t -> Name_occurrences.t
-
-    val print : Format.formatter -> t -> unit
-
-    val ids_for_export : t -> Ids_for_export.t
-
-    val apply_renaming : t -> Renaming.t -> t
-
-    val merge : t -> t -> t
-
-    val extract_symbol_approx :
-      t -> Symbol.t -> (Code_id.t -> 'code) -> 'code Value_approximation.t
+    val serialize :
+      t -> reachable_names:Name_occurrences.t -> Serializable_env.t
   end
 
   val print : Format.formatter -> t -> unit
 
   val create :
     machine_width:Target_system.Machine_width.t ->
-    resolver:(Compilation_unit.t -> Serializable.t option) ->
+    resolver:(Compilation_unit.t -> Serializable_env.t option) ->
     t
 
   (** Convert closure conversion approximations to a typing environment. * *)
   val create_from_closure_conversion_approx :
     machine_width:Target_system.Machine_width.t ->
-    resolver:(Compilation_unit.t -> Serializable.t option) ->
+    resolver:(Compilation_unit.t -> Serializable_env.t option) ->
     'a Value_approximation.t Symbol.Map.t ->
     t
 
@@ -180,7 +198,7 @@ module Typing_env : sig
 
   val closure_env : t -> t
 
-  val resolver : t -> Compilation_unit.t -> Serializable.t option
+  val resolver : t -> Compilation_unit.t -> Serializable_env.t option
 
   val code_age_relation_resolver :
     t -> Compilation_unit.t -> Code_age_relation.t option
@@ -247,9 +265,9 @@ module Typing_env : sig
     flambda_type ->
     Simple.t
 
-  val code_age_relation : t -> Code_age_relation.t
+  val typing_acc : t -> Typing_acc.t
 
-  val with_code_age_relation : t -> Code_age_relation.t -> t
+  val with_typing_acc : t -> Typing_acc.t -> t
 
   val add_to_code_age_relation :
     t -> new_code_id:Code_id.t -> old_code_id:Code_id.t option -> t
@@ -606,10 +624,20 @@ val immutable_block_with_size_at_least :
 
 val mutable_block : Alloc_mode.For_types.t -> t
 
+type variant_extensions =
+  | No_extensions
+  | Ext of
+      { when_immediate : typing_env_extension;
+        when_block : typing_env_extension
+      }
+
 val variant :
   machine_width:Target_system.Machine_width.t ->
   const_ctors:t ->
   non_const_ctors:(Flambda_kind.Block_shape.t * t list) Tag.Scannable.Map.t ->
+  is_int:Variable.t option ->
+  get_tag:Variable.t option ->
+  extensions:variant_extensions ->
   Alloc_mode.For_types.t ->
   t
 
@@ -798,6 +826,8 @@ val prove_unique_fully_constructed_immutable_heap_block :
 
 val prove_is_int : Typing_env.t -> t -> bool proof_of_property
 
+val prove_is_null : Typing_env.t -> t -> bool proof_of_property
+
 (* Either a tagged integer or a null poitner. *)
 val prove_is_not_a_pointer : Typing_env.t -> t -> bool proof_of_property
 
@@ -814,7 +844,7 @@ val meet_is_immutable_array :
   Typing_env.t ->
   t ->
   (Flambda_kind.With_subkind.t Or_unknown_or_bottom.t
-  * t array
+  * t iarray
   * Alloc_mode.For_types.t)
   meet_shortcut
 
@@ -822,7 +852,7 @@ val prove_is_immutable_array :
   Typing_env.t ->
   t ->
   (Flambda_kind.With_subkind.t Or_unknown_or_bottom.t
-  * t array
+  * t iarray
   * Alloc_mode.For_types.t)
   proof_of_property
 
@@ -1004,6 +1034,11 @@ module Rewriter : sig
 
     val var : Var.t -> 'a -> 'a t
 
+    val union : f:(Var.t -> 'a -> 'a -> 'a option) -> 'a t -> 'a t -> 'a t
+
+    val print :
+      (Format.formatter -> 'a -> unit) -> Format.formatter -> 'a t -> unit
+
     val untag : 'a t -> 'a t
 
     type 'a block_field
@@ -1056,6 +1091,8 @@ module Rewriter : sig
 
     val tag_immediate : 'a t -> 'a t
 
+    val nullable : 'a t -> 'a t
+
     val immutable_block :
       is_unique:bool ->
       Tag.t ->
@@ -1106,14 +1143,29 @@ module Rewriter : sig
         [ofs] of a block with abstraction [t]. [ty] is the type of the field.
 
         If a [tag] is provided, the block is guaranteed to have the
-        corresponding tag; otherwise, it could have any tag. *)
+        corresponding tag; otherwise, it could have any tag.
+
+        If [Unknown] is returned, the type of the field will be forgotten. *)
     val block_slot :
-      ?tag:Tag.t -> t -> Target_ocaml_int.t -> typing_env -> flambda_type -> t
+      ?tag:Tag.t ->
+      t ->
+      Target_ocaml_int.t ->
+      typing_env ->
+      flambda_type ->
+      t Or_unknown.t
 
     (** [array_slot t ofs env ty] returns the abstraction of an array field at
         offset [ofs] of an array with abstraction [t]. [ty] is the type of the
         field. *)
-    val array_slot : t -> Target_ocaml_int.t -> typing_env -> flambda_type -> t
+    val array_slot :
+      t -> Target_ocaml_int.t -> typing_env -> flambda_type -> t Or_unknown.t
+
+    val boxed_number :
+      t ->
+      Flambda_kind.Boxable_number.t ->
+      typing_env ->
+      flambda_type ->
+      t Or_unknown.t
 
     type set_of_closures
 
@@ -1126,19 +1178,27 @@ module Rewriter : sig
       Function_slot.t ->
       Code_id.t ->
       flambda_type ->
-      t
+      t Or_unknown.t
 
     val value_slot :
-      set_of_closures -> Value_slot.t -> typing_env -> flambda_type -> t
+      set_of_closures ->
+      Value_slot.t ->
+      typing_env ->
+      flambda_type ->
+      t Or_unknown.t
 
     val function_slot :
-      set_of_closures -> Function_slot.t -> typing_env -> flambda_type -> t
+      set_of_closures ->
+      Function_slot.t ->
+      typing_env ->
+      flambda_type ->
+      t Or_unknown.t
   end) : sig
     val rewrite : typing_env -> (Symbol.t -> X.t) -> typing_env
 
     val rewrite_env_extension_with_extra_variables :
       Typing_env.t ->
-      ((string * X.t) pattern * Flambda_kind.t) Variable.Map.t ->
+      ((string * X.t Or_unknown.t) pattern * Flambda_kind.t) Variable.Map.t ->
       Typing_env_extension.With_extra_variables.t ->
       Var.t list ->
       Variable.t Var.Map.t * Typing_env_extension.With_extra_variables.t

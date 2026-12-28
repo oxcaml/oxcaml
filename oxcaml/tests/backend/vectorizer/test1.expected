@@ -7,5 +7,8 @@ copy_t2_to_t4_immutable_record { d0 = 8 ; d1 = 96; d2 = 8 ; d3 = 96 }
 same_value_in_both_fields_immutable_record { d0 = 104 ; d1 = 104 }
 copy_pairs_mutable_record { f0 = 42 ; f1 = 27 }
 copy_pairs_mutable_record_return { f0 = 42 ; f1 = 27 }
+store_read_store_fresh_record 1 { f0 = 1 ; f1 = 2 }
+store_read_store_fresh_record_alias 1 { f0 = 1 ; f1 = 2 }
+store_read_store_global_record 1 { f0 = 1 ; f1 = 2 }
 copy_fours_mutable_record { f0 = 1 ; f1 = 2; f2 = 3 ; f3 = -4 }
 add_fours_mutable_record { f0 = 43 ; f1 = 29; f2 = 426 ; f3 = 235 }

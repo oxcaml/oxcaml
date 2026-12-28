@@ -24,17 +24,6 @@ end
 
 module VM = Map.Make (V)
 
-(* Symbols (globally scoped, so updates are in-place) *)
-module S = struct
-  type t = string (* only storing local symbols so only need the name *)
-
-  let equal = String.equal
-
-  let hash = Hashtbl.hash
-end
-
-module SM = Hashtbl.Make (S)
-
 (* Code ids (globally scoped, so updates are in-place) *)
 module D = struct
   type t = string
@@ -69,13 +58,12 @@ end
 module WT = Hashtbl.Make (W)
 
 type env =
-  { done_continuation : Continuation.t;
+  { done_continuation : Continuation.t * int;
     error_continuation : Exn_continuation.t;
     continuations : (Continuation.t * int) CM.t;
     exn_continuations : Continuation.t CM.t;
     toplevel_alloc_region : Variable.t;
     variables : Variable.t VM.t;
-    symbols : Symbol.t SM.t;
     code_ids : Code_id.t DM.t;
     function_slots : Function_slot.t UT.t;
     vars_within_closures : Value_slot.t WT.t
@@ -83,22 +71,21 @@ type env =
 
 let init_env () =
   let done_continuation =
-    Continuation.create ~sort:Toplevel_return ~name:"done" ()
+    Continuation.create ~sort:Toplevel_return ~name:"ret" ()
   in
-  let exn_handler = Continuation.create ~name:"error" () in
+  let exn_handler = Continuation.create ~name:"exn" () in
   let error_continuation =
     Exn_continuation.create ~exn_handler ~extra_args:[]
   in
   let toplevel_alloc_region =
     Variable.create "toplevel_alloc_region" Flambda_kind.region
   in
-  { done_continuation;
+  { done_continuation = done_continuation, 1;
     error_continuation;
     continuations = CM.empty;
     exn_continuations = CM.empty;
     toplevel_alloc_region;
     variables = VM.empty;
-    symbols = SM.create 10;
     code_ids = DM.create 10;
     function_slots = UT.create 10;
     vars_within_closures = WT.create 10
@@ -111,7 +98,6 @@ let enter_code env =
     variables = env.variables;
     done_continuation = env.done_continuation;
     error_continuation = env.error_continuation;
-    symbols = env.symbols;
     code_ids = env.code_ids;
     function_slots = env.function_slots;
     vars_within_closures = env.vars_within_closures
@@ -187,23 +173,20 @@ let compilation_unit { Fexpr.ident; linkage_name } =
   let linkage_name = linkage_name |> Option.value ~default:ident in
   Compilation_unit.of_string linkage_name
 
-let declare_symbol (env : env) ({ Fexpr.txt = cu, name; loc } as symbol) =
-  if Option.is_some cu
-  then
-    Misc.fatal_errorf "Cannot declare non-local symbol %a: %a"
-      Print_fexpr.symbol symbol print_scoped_location loc
-  else
-    match SM.find_opt env.symbols name with
-    | Some symbol -> symbol
-    | None ->
-      let cunit =
-        match cu with
-        | None -> Current_unit.get_cu_exn ()
-        | Some cu -> compilation_unit cu
-      in
-      let symbol = Symbol.unsafe_create cunit (Linkage_name.of_string name) in
-      SM.replace env.symbols name symbol;
-      symbol
+let get_symbol (_env : env) { Fexpr.txt = qualname; loc = _ } =
+  match qualname with
+  | Fexpr.Unqualified name ->
+    let cunit = Current_unit.get_cu_exn () in
+    Symbol.create cunit (Linkage_name.of_string name)
+  | Fexpr.Qualified (cu, name) -> (
+    let cunit =
+      match cu with
+      | None -> Current_unit.get_cu_exn ()
+      | Some cu -> compilation_unit cu
+    in
+    match name with
+    | None -> Symbol.for_compilation_unit cunit
+    | Some name -> Symbol.unsafe_create cunit (Linkage_name.of_string name))
 
 let find_with ~descr ~find map { Fexpr.txt = name; loc } =
   match find name map with
@@ -216,19 +199,20 @@ let find_function_slot env id =
     ~find:(fun map name -> UT.find_opt name map)
     env.function_slots id
 
-let get_symbol (env : env) sym =
-  match sym with
-  | { Fexpr.txt = Some cunit, name; loc = _ } ->
-    let cunit = compilation_unit cunit in
-    Symbol.unsafe_create cunit (name |> Linkage_name.of_string)
-  | { Fexpr.txt = None, _; loc = _ } -> declare_symbol env sym
+let declare_symbol (env : env) sym =
+  let s = get_symbol env sym in
+  if not (Current_unit.is_current (Symbol.compilation_unit s))
+  then
+    Misc.fatal_errorf "Cannot declare non-local symbol %a: %a"
+      Print_fexpr.symbol sym print_scoped_location sym.Fexpr.loc;
+  s
 
 let find_cont_id env c =
   find_with ~descr:"continuation id" ~find:CM.find_opt env.continuations c
 
 let find_cont env (c : Fexpr.continuation) =
   match c with
-  | Special Done -> env.done_continuation, 1
+  | Special Done -> env.done_continuation
   | Special Error -> Exn_continuation.exn_handler env.error_continuation, 1
   | Named cont_id -> find_cont_id env cont_id
 

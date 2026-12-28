@@ -59,6 +59,7 @@ let all_keywords =
     "borrow_", BORROW, oxcaml;
     "class", CLASS, v1_0;
     "constraint", CONSTRAINT, v1_0;
+    "deref_", DEREF, oxcaml;
     "do", DO, always;
     "done", DONE, always;
     "downto", DOWNTO, always;
@@ -73,18 +74,18 @@ let all_keywords =
     "fun", FUN, always;
     "function", FUNCTION, always;
     "functor", FUNCTOR, always;
-    "global_", GLOBAL, oxcaml;
     "if", IF, always;
+    "implies_", IMPLIES, oxcaml;
     "in", IN, always;
     "include", INCLUDE, always;
     "inherit", INHERIT, v1_0;
     "initializer", INITIALIZER, v1_0;
     "kind_", KIND, oxcaml;
     "kind_of_", KIND_OF, oxcaml;
+    "law_", LAW, oxcaml;
     "layout_", LAYOUT, oxcaml;
     "lazy", LAZY, v1_6;
     "let", LET, always;
-    "local_", LOCAL, oxcaml;
     "match", MATCH, always;
     "method", METHOD, v1_0;
     "mod", MOD, always;

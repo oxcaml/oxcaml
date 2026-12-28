@@ -47,6 +47,8 @@ type compilation_unit_descr =
                                            must occur before this one. *)
     cu_primitives: string list;         (* Primitives declared inside *)
     mutable cu_force_link: bool;        (* Must be linked even if unref'ed *)
+    cu_laws: Laws_data.Serializable.t option;
+                                        (* Laws data of the unit *)
     mutable cu_debug: int;              (* Position of debugging info, or 0 *)
     cu_debugsize: int }                 (* Length of debugging info *)
 
@@ -66,7 +68,7 @@ type library =
        how they end up being used on the command line. *)
     lib_ccobjs: string list;            (* C object files needed for -custom *)
     lib_ccopts: string list;            (* Extra opts to C compiler *)
-    lib_dllibs: string list }           (* DLLs needed *)
+    lib_dllibs: (suffixed:bool * string) list }  (* DLLs needed *)
 
 (* Format of a .cma file:
      magic number (Config.cma_magic_number)

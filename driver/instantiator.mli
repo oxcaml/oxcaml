@@ -31,12 +31,10 @@ type unit_info = {
   ui_format : Lambda.main_module_block_format;
 }
 
-(** Each of [args] is either the path of an argument's [.cmo]/[.cmx] file (if
-    it ends with [expected_extension]) or the name of an argument's
-    compilation unit, which may be an instance such as [Arg[P:P_arg]] (see
-    [Parse.unprefixed_compilation_unit]). *)
-(* CR-soon zqian: stop accepting file paths in [args]; only accept compilation
-   unit names. *)
+(** Each of [args] is the name of an argument's compilation unit, which may be
+    an instance such as [Arg[P:P_arg]] (see
+    [Parse.unprefixed_compilation_unit]). Only the arguments' [.cmi]s are
+    loaded. *)
 val instantiate
    : src:Misc.filepath
   -> args:string list

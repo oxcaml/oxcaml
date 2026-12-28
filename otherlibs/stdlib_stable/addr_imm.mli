@@ -12,6 +12,7 @@
 (*                                                                        *)
 (**************************************************************************)
 
+(** Immutable reference to an ['a]. *)
 type ('a : any) t :
   value_or_null & bits64 mod forkable unyielding many stateless immutable
   with 'a
@@ -49,6 +50,16 @@ val of_idx_immutable_local
   : ('a : value) ('b : any).
   'a @ local immutable -> ('a, 'b) idx_imm -> 'b t @ local immutable
 [@@zero_alloc]
+
+external to_ptr
+  : ('a : any).
+  ('a t[@local_opt]) -> ('a Ptr_imm.t[@local_opt])
+  = "%identity"
+
+external unsafe_of_ptr
+  : ('a : any).
+  ('a Ptr_imm.t[@local_opt]) -> ('a t[@local_opt])
+  = "%identity"
 
 external get
   : ('a : any).

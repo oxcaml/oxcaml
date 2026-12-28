@@ -70,10 +70,10 @@
  ocamlopt.byte;
 
  (* Instantiating [Big] applies the functor to all its arguments at once. *)
- flags = "-instantiate";
+ flags = "-instantiate big.cmx P_int";
  module = "";
  program = "big-P_int.cmx";
- all_modules = "big.cmx p_int.cmx";
+ all_modules = "";
  ocamlopt.byte;
 
  (* So does [bind_local_instance], which also lets us run the result without

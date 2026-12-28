@@ -21,7 +21,7 @@ module ME = Meet_env
 module TEE = Typing_env_extension
 module TEL = Typing_env_level
 module TG = Type_grammar
-module Join_env = TE.Join_env
+module Join_env = Join_env_old
 
 let join_types ~env_at_fork envs_with_levels =
   (* Add all the variables defined by the branches as existentials to the
@@ -57,12 +57,14 @@ let join_types ~env_at_fork envs_with_levels =
             (TEL.variables_by_binding_time level)
             base_env
         in
-        let code_age_relation =
-          Code_age_relation.union
-            (TE.code_age_relation base_env)
-            (TE.code_age_relation env_at_use)
+        let typing_acc = TE.typing_acc base_env in
+        let typing_acc =
+          Typing_acc.with_code_age_relation typing_acc
+            (Code_age_relation.union
+               (Typing_acc.code_age_relation typing_acc)
+               (Typing_acc.code_age_relation (TE.typing_acc env_at_use)))
         in
-        TE.with_code_age_relation base_env code_age_relation)
+        TE.with_typing_acc base_env typing_acc)
       env_at_fork envs_with_levels
   in
   (* Find the actual domain of the join of the levels
@@ -172,7 +174,8 @@ let construct_joined_level envs_with_levels ~env_at_fork ~allowed ~joined_types
   in
   let defined_vars, binding_times =
     List.fold_left
-      (fun (defined_vars, binding_times) (_env_at_use, _id, _use_kind, t) ->
+      (fun (defined_vars_before, binding_times) (_env_at_use, _id, _use_kind, t)
+         ->
         let defined_vars_this_level =
           Variable.Map.filter
             (fun var _ -> variable_is_in_new_level var)
@@ -188,12 +191,16 @@ let construct_joined_level envs_with_levels ~env_at_fork ~allowed ~joined_types
                   "Cannot join levels that disagree on the kind of \
                    [defined_vars] (%a and %a for %a)"
                   K.print kind1 K.print kind2 Variable.print var)
-            defined_vars defined_vars_this_level
+            defined_vars_before defined_vars_this_level
         in
         let binding_times_this_level =
           Binding_time.Map.filter_map
             (fun _ vars ->
-              let vars = Variable.Set.filter variable_is_in_new_level vars in
+              let not_already_bound var =
+                variable_is_in_new_level var
+                && not (Variable.Map.mem var defined_vars_before)
+              in
+              let vars = Variable.Set.filter not_already_bound vars in
               if Variable.Set.is_empty vars then None else Some vars)
             (TEL.variables_by_binding_time t)
         in

@@ -2,9 +2,9 @@ open! Stdlib
 
 type 'a rev_list =
   | Nil
-  | Snoc of { init : 'a rev_list; global_ last : 'a }
+  | Snoc of { init : 'a rev_list; last : 'a @@ global }
 
-type 'a rev_dlist = local_ 'a rev_list -> local_ 'a rev_list
+type 'a rev_dlist = 'a rev_list @ local -> 'a rev_list @ local
 
 let rec rev_list_to_list' acc = function
   | Nil                 -> acc
@@ -15,7 +15,7 @@ let rev_list_to_list rl = rev_list_to_list' [] rl
 
 (* Can be thought of as the combination of [map] and composition *)
 let rec rev_dlist_concat_map l f acc = exclave_
-  (* [List.fold_left (fun acc el -> f el acc) acc l], but more [local_] *)
+  (* [List.fold_left (fun acc el -> f el acc) acc l], but more local *)
   match l with
   | []      -> acc
   | el :: l -> rev_dlist_concat_map l f (f el acc)

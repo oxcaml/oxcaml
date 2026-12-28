@@ -12,10 +12,6 @@
    flags = "-extension layouts_beta -flambda2-reaper -reaper-local-fields";
    native;
  }
- {
-   flags = "-extension layouts_beta -flambda2-expert-inline-effects-in-cmm";
-   native;
- }
 *)
 
 (* Structs over 16 bytes, which x86-64 passes on the stack (class MEMORY).
@@ -147,10 +143,8 @@ let () =
     (box_float (big_pair_noalloc #3L p #0.5 q))
 
 (* The struct goes on the stack and [b] in the first register, so the
-   [Cextcall]'s arguments are not in source order. With
-   [-flambda2-expert-inline-effects-in-cmm], both [fetch_and_add]s are
-   substituted into the arguments, so they must still be evaluated in source
-   order: [b] first. *)
+   [Cextcall]'s arguments are not in source order. The two [fetch_and_add]s
+   must still be evaluated in source order: [b] first. *)
 external eval_order : #(int * int * int) -> int -> int = "" "eval_order_native"
 
 let () =

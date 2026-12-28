@@ -149,6 +149,8 @@ module Pat:
                      -> mode with_loc list -> pattern
     val type_: ?loc:loc -> ?attrs:attrs -> lid -> pattern
     val addr: ?loc:loc -> ?attrs:attrs -> mutable_flag -> pattern -> pattern
+    val deref: ?loc:loc -> ?attrs:attrs -> pattern -> pattern
+    val alias_deref: ?loc:loc -> ?attrs:attrs -> pattern -> str -> pattern
     val lazy_: ?loc:loc -> ?attrs:attrs -> pattern -> pattern
     val unpack: ?loc:loc -> ?attrs:attrs -> str_opt -> pattern
     val open_: ?loc:loc -> ?attrs:attrs  -> lid -> pattern -> pattern
@@ -276,7 +278,8 @@ module Type:
       constructor_argument
 
     val field: ?loc:loc -> ?attrs:attrs -> ?info:info ->
-      ?mut:mutable_flag -> ?modalities:modality with_loc list -> str -> core_type ->
+      ?inherit_:inherit_flag -> ?mut:mutable_flag ->
+      ?modalities:modality with_loc list -> str -> core_type ->
       label_declaration
   end
 
@@ -367,6 +370,7 @@ module Sig:
     val extension: ?loc:loc -> ?attrs:attrs -> extension -> signature_item
     val attribute: ?loc:loc -> attribute -> signature_item
     val jkind: ?loc:loc -> jkind_declaration -> signature_item
+    val law: ?loc:loc -> law_declaration -> signature_item
     val text: text -> signature_item list
   end
 
@@ -396,6 +400,7 @@ module Str:
     val include_: ?loc:loc -> include_declaration -> structure_item
     val extension: ?loc:loc -> ?attrs:attrs -> extension -> structure_item
     val jkind: ?loc:loc -> jkind_declaration -> structure_item
+    val law: ?loc:loc -> law_declaration -> structure_item
     val attribute: ?loc:loc -> attribute -> structure_item
     val text: text -> structure_item list
   end

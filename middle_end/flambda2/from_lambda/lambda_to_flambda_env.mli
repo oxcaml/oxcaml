@@ -39,6 +39,26 @@ val create :
 
 val current_unit : t -> Compilation_unit.t
 
+(** Update [t]'s FDO state with the given toplevel function. *)
+val fdo_enter_toplevel : t -> Lambda.lambda -> t
+
+(** Given a [t] referring to a function defined in the code of [parent], update
+    [t]'s FDO state accordingly. [binder] is the identifier the function is
+    bound to. *)
+val fdo_enter_function :
+  t -> parent:t -> binder:Ident.t option -> Lambda.lfunction -> t
+
+(** The FDO entry annotation (counter + body hash) of the function of [t]. *)
+val fdo_entry_annotation : t -> Fdo_annotation.With_body_hash.t
+
+(** The FDO counter of a call of the source program at the given location (see
+    [Fdo_instrumentation.call]). *)
+val fdo_call_counter : t -> Lambda.scoped_location -> Fdo_counter.t option
+
+(** The FDO counters of the given number of branch edges (see
+    [Fdo_instrumentation.branches]). *)
+val fdo_branch_counters : t -> int -> Fdo_annotation.t array
+
 val machine_width : t -> Target_system.Machine_width.t
 
 val ident_stamp_upon_starting : t -> int

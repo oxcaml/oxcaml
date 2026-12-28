@@ -106,6 +106,7 @@ let iter_on_declaration f decl =
   | Class cd -> f cd.ci_decl.cty_uid decl
   | Class_type ct -> f ct.ci_decl.cty_uid decl
   | Jkind jd -> f jd.jkind_jkind.jkind_uid decl
+  | Law ld -> f ld.law_law.law_uid decl
 
 let iter_on_declarations ~(f: Shape.Uid.t -> item_declaration -> unit) = {
   Tast_iterator.default_iterator with
@@ -272,6 +273,18 @@ let iter_on_occurrences
       | Texp_hole _  | Texp_quote _ | Texp_splice _ -> ());
       default_iterator.expr sub e);
 
+  spec_expression = (fun sub ({ stexp_desc; stexp_env; _ } as e) ->
+      (match stexp_desc with
+      | Stexp_var { id; name_loc; _ } ->
+          let lid =
+            { Location.txt = Longident.Lident (Ident.name id); loc = name_loc }
+          in
+          f ~namespace:Value stexp_env (Path.Pident id) lid
+      | Stexp_global { path; lid; _ } | Stexp_primitive { path; lid; _ } ->
+          f ~namespace:Value stexp_env (Path.of_unapplied path) lid
+      | Stexp_constant _ | Stexp_apply _ -> ());
+      default_iterator.spec_expression sub e);
+
   (* Remark: some types get iterated over twice due to how constraints are
       encoded in the typedtree. For example, in [let x : t = 42], [t] is
       present in both a [Tpat_constraint] and a [Texp_constraint] node) *)
@@ -308,7 +321,7 @@ let iter_on_occurrences
       | Tpat_fun_layout _
       | Tpat_unboxed_unit | Tpat_unboxed_bool _
       | Tpat_unboxed_tuple _ | Tpat_variant _ | Tpat_array _
-      | Tpat_addr _ | Tpat_lazy _
+      | Tpat_addr _ | Tpat_deref _ | Tpat_lazy _
       | Tpat_value _ | Tpat_exception _ | Tpat_or _ -> ());
       List.iter  (fun (pat_extra, _, _) ->
         match pat_extra with
@@ -378,7 +391,7 @@ let iter_on_occurrences
       | Tsig_value _ | Tsig_type _ | Tsig_typesubst _ | Tsig_exception _
       | Tsig_module _ | Tsig_recmodule _ | Tsig_modtype _ | Tsig_modtypesubst _
       | Tsig_open _ | Tsig_include _ | Tsig_class _ | Tsig_class_type _
-      | Tsig_attribute _ | Tsig_jkind _ -> ());
+      | Tsig_attribute _ | Tsig_jkind _ | Tsig_law _ -> ());
       default_iterator.signature_item sub sig_item);
 
   structure_item =
@@ -392,7 +405,7 @@ let iter_on_occurrences
       | Tstr_eval _ | Tstr_value _ | Tstr_primitive _ | Tstr_type _
       | Tstr_exception _ | Tstr_module _ | Tstr_recmodule _
       | Tstr_modtype _ | Tstr_open _ | Tstr_class _ | Tstr_class_type _
-      | Tstr_include _ | Tstr_attribute _ | Tstr_jkind _ -> ());
+      | Tstr_include _ | Tstr_attribute _ | Tstr_jkind _ | Tstr_law _ -> ());
       default_iterator.structure_item sub str_item)
 }
 
@@ -445,21 +458,11 @@ let index_occurrences binary_annots =
 
 exception Error of error
 
-let input_cmt ic : cmt_infos =
-  (* CR ocaml 5 compressed-marshal mshinwell:
-     (Compression.input_value ic : cmt_infos)
-  *)
-  Marshal.from_channel ic
+let input_cmt ic = (Compression.input_value ic : cmt_infos)
 
 let output_cmt oc cmt =
   output_string oc Config.cmt_magic_number;
-  (* BACKPORT BEGIN *)
-  (* CR ocaml 5 compressed-marshal mshinwell:
-     upstream uses [Compression] here:
-     Compression.output_value oc (cmt : cmt_infos)
-  *)
-  Marshal.(to_channel oc (cmt : cmt_infos) [])
-  (* BACKPORT END *)
+  Compression.output_value oc (cmt : cmt_infos)
 
 let read filename =
 (*  Printf.fprintf stderr "Cmt_format.read %s\n%!" filename; *)
@@ -553,6 +556,14 @@ let save_cmt target cu binary_annots initial_env cmi shape =
            let cmt_args = Array.copy Sys.argv in
            cmt_args.(0) <- Location.rewrite_absolute_path Sys.argv.(0);
            cmt_args in
+         let cmt_loadpath =
+           let { Load_path.visible; hidden } = Load_path.get_paths () in
+           let rewrite (incl : Clflags.include_dir) =
+             { incl with
+               Clflags.path = Location.rewrite_absolute_path incl.path }
+           in
+           { Load_path.visible = List.map rewrite visible;
+             hidden = List.map rewrite hidden } in
          let cmt = {
            cmt_modname = cu;
            cmt_annots;
@@ -561,7 +572,7 @@ let save_cmt target cu binary_annots initial_env cmi shape =
            cmt_args;
            cmt_sourcefile = sourcefile;
            cmt_builddir = Location.rewrite_absolute_path (Sys.getcwd ());
-           cmt_loadpath = Load_path.get_paths ();
+           cmt_loadpath;
            cmt_source_digest = source_digest;
            cmt_initial_env = if need_to_clear_env then
                keep_only_summary initial_env else initial_env;

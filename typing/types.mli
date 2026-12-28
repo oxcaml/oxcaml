@@ -474,6 +474,16 @@ and jkind_declaration =
     jkind_loc : Location.t
   }
 
+and law_declaration =
+  {
+    law_params : (Ident.t * type_expr) list;
+    law_assumptions : Spec.expression list;
+    law_conclusion : Spec.expression;
+    law_attributes : Parsetree.attributes;
+    law_uid : Shape.Uid.t;
+    law_loc : Location.t
+  }
+
 val ikinds_todo : string -> type_ikind
 (* A map from [type_expr] to [With_bounds_type_info.t], specifically defined with a
    (best-effort) semantic comparison function on types to be used in the with-bounds of a
@@ -548,12 +558,16 @@ val with_type_mark: (type_mark -> 'a) -> 'a
 val not_marked_node: type_mark -> type_expr -> bool
         (* Return true if a type node is not yet marked *)
 
+val marked_node: type_mark -> type_expr -> bool
+        (* Return true if a type node is marked *)
+
 val try_mark_node: type_mark -> type_expr -> bool
         (* Mark a type node if it is not yet marked.
            Marks will be automatically removed when leaving the
            scope of [with_type_mark].
 
            Return false if it was already marked *)
+val mark_node: type_mark -> type_expr -> unit
 
 (** Transient [type_expr].
     Should only be used immediately after [Transient_expr.repr] *)
@@ -793,14 +807,17 @@ module Variance : sig
       May_pos                (* allow positive occurrences *)
     | May_neg                (* allow negative occurrences *)
     | May_weak               (* allow occurrences under a negative position *)
+    | May_noncontractive     (* allow occurences that are not contractive *)
     | Inj                    (* type is injective in this parameter *)
     | Pos                    (* there is a positive occurrence *)
     | Neg                    (* there is a negative occurrence *)
     | Inv                    (* both negative and positive occurrences *)
   val null : t               (* no occurrence *)
   val full : t               (* strictly invariant (all flags) *)
-  val covariant : t          (* strictly covariant (May_pos, Pos and Inj) *)
-  val contravariant : t      (* strictly contravariant *)
+  val covariant : t          (* strictly covariant
+                                (May_pos, Pos, Inj and May_noncontractive) *)
+  val contravariant : t      (* strictly contravariant
+                                (May_neg, Neg, Inj and May_noncontractive) *)
   val unknown : t            (* allow everything, guarantee nothing *)
   val union  : t -> t -> t
   val inter  : t -> t -> t
@@ -810,10 +827,13 @@ module Variance : sig
   val set_if : bool -> f -> t -> t
   val mem : f -> t -> bool
   val conjugate : t -> t                (* exchange positive and negative *)
+  val contractive : t -> t
+  val contractive_if_rectypes_enabled : t -> t
   val compose : t -> t -> t
   val strengthen : t -> t                (* remove May_weak when possible *)
   val get_upper : t -> bool * bool                    (* may_pos, may_neg *)
   val get_lower : t -> bool * bool * bool                (* pos, neg, inj *)
+  val is_null : t -> bool
   val unknown_signature : injective:bool -> arity:int -> t list
   (** The most pessimistic variance for a completely unknown type. *)
 end
@@ -939,8 +959,6 @@ and tag = Ordinary of {src_index: int;  (* Unique name (per type) *)
    re-arrange the block. *)
 and mixed_block_element =
   | Scannable of Jkind_types.Scannable_axes.t
-  | Float_boxed
-  (* A [Float_boxed] is a float that's stored flat but boxed upon projection. *)
   | Float64
   | Float32
   | Bits8
@@ -983,7 +1001,7 @@ and record_representation =
   (* The record contains a mix of values and unboxed elements. The block
      is tagged such that polymorphic operations will not work.
   *)
-  | Record_dummy of { represent_as_float_array : bool; flatten_floats : bool }
+  | Record_dummy of { represent_as_float_array : bool }
   (* Note [Record_dummy]:
      We typecheck type declarations before updating their kinds, yet some record
      representations are kind-dependent. In particular, we don't choose between
@@ -991,9 +1009,8 @@ and record_representation =
      type declaration jkinds are updated in [update_decls_jkind].
 
      Until then, we use [Record_dummy], which also tracks whether the
-     declaration has the attributes [@@represent_as_float_array] or
-     [@@flatten_floats], as we can't check whether either attribute is valid
-     until we know the kinds of the fields.
+     declaration has the attribute [@@represent_as_float_array], as we can't
+     check whether it is valid until we know the kinds of the fields.
 
      After [update_decls_jkind], no record should have this representation. *)
   | Record_undetermined
@@ -1067,6 +1084,7 @@ and constructor_representation =
 and label_declaration =
   {
     ld_id: Ident.t;
+    ld_inherit: inherit_flag;
     ld_mutable: mutability;
     ld_modalities: Mode.Modality.Const.t;
     ld_type: type_expr;
@@ -1100,9 +1118,14 @@ and constructor_arguments =
 
 val tys_of_constr_args : constructor_arguments -> type_expr list
 
-(* Returns the inner type and its modalities, if unboxed. *)
+val field_kind_operator :
+  label_declaration -> Jkind_types.Kind_operator.t
+
+(* Returns the inner type, its modalities, its mutability, and the kind
+   operator the declaration applies to it, if unboxed. *)
 val find_unboxed_type : type_declaration ->
-  (type_expr * Mode.Modality.Const.t) option
+  (type_expr * Mode.Modality.Const.t * mutability * Jkind_types.Kind_operator.t)
+  option
 
 type extension_constructor =
   {
@@ -1157,6 +1180,14 @@ type class_type_declaration =
 type visibility =
   | Exported
   | Hidden
+
+(** Whether an item can be referred to by name in user code. An
+    [Unmentionable] item still has a path, which is its identity, but name
+    lookups do not resolve to it. Orthogonal to [visibility]. Only modules
+    carry a mentionability; items of the other kinds are always mentionable. *)
+type mentionability =
+  | Mentionable
+  | Unmentionable
 
 type rec_status =
     Trec_not                   (* first in a nonrecursive group *)
@@ -1254,6 +1285,7 @@ module type Wrapped = sig
     Mty_ident of Path.t
   | Mty_signature of signature
   | Mty_functor of functor_parameter * module_type * Mode.With_locality.lr
+                   * Mode.Staticity.Const.t
   | Mty_alias of Path.t
   | Mty_strengthen of module_type * Path.t * Aliasability.t
       (* See comments about the aliasability of strengthening in mtype.ml *)
@@ -1274,10 +1306,12 @@ module type Wrapped = sig
   | Sig_typext of Ident.t * extension_constructor * ext_status * visibility
   | Sig_module of
       Ident.t * module_presence * module_declaration * rec_status * visibility
+      * mentionability
   | Sig_modtype of Ident.t * modtype_declaration * visibility
   | Sig_class of Ident.t * class_declaration * rec_status * visibility
   | Sig_class_type of Ident.t * class_type_declaration * rec_status * visibility
   | Sig_jkind of Ident.t * jkind_declaration * visibility
+  | Sig_law of Ident.t * law_declaration * visibility
 
   and module_declaration =
   {
@@ -1338,6 +1372,7 @@ end
 include Wrapped with type 'a wrapped = 'a
 
 val item_visibility : signature_item -> visibility
+val item_mentionability : signature_item -> mentionability
 
 (* Constructors are the same *)
 val equal_tag :  tag -> tag -> bool
@@ -1381,6 +1416,13 @@ val mixed_block_element_of_base :
 
 val mixed_block_element_of_const_sort :
   Jkind_types.Sort.Const.t -> mixed_block_element
+
+(* Returns [None] if the layout is not representable. *)
+val mixed_block_element_of_const_layout :
+  Jkind_types.Layout.Const.t -> mixed_block_element option
+
+(* Whether the element is a single scannable word (possibly made addressable) *)
+val is_scannable_element : mixed_block_element -> bool
 
 (** Extracts the list of "value" identifiers bound by a signature.
     "Value" identifiers are identifiers for signature components that
@@ -1448,6 +1490,8 @@ val set_level: type_expr -> int -> unit
 val set_scope: type_expr -> int -> unit
 val set_var_jkind: type_expr -> jkind_lr -> unit
         (* May only be called on Tvars *)
+val set_jkind: type_expr -> jkind_lr -> unit
+        (* May only be called on Tvars, Tunivars and Tof_kinds *)
 val set_name:
     (Path.t * type_expr list) option ref ->
     (Path.t * type_expr list) option -> unit
@@ -1459,4 +1503,5 @@ val link_kind: inside:field_kind -> field_kind -> unit
 val link_commu: inside:commutable -> commutable -> unit
 val set_commu_ok: commutable -> unit
 val class_mode : Mode.With_regionality.lr
+val class_modality : Mode.Modality.Const.t
 val toplevel_mode : Mode.With_regionality.lr

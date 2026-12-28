@@ -165,6 +165,7 @@ type jkind_annotation_desc =
   | Pjk_with of jkind_annotation * core_type * Modalities.t
   | Pjk_kind_of of core_type
   | Pjk_product of jkind_annotation list
+  | Pjk_inherit of jkind_annotation
 
 and jkind_annotation =
   { pjka_loc : Location.t
@@ -176,6 +177,15 @@ and jkind_declaration =
   ; pjkind_manifest : jkind_annotation option
   ; pjkind_attributes : attributes
   ; pjkind_loc : Location.t
+  }
+
+type law_declaration =
+  { plaw_name : string loc
+  ; plaw_params : (string loc * core_type option) list
+  ; plaw_assumptions : expression list
+  ; plaw_conclusion : expression
+  ; plaw_attributes : attributes
+  ; plaw_loc : Location.t
   }
 
 module Type_declaration : sig
@@ -322,6 +332,8 @@ module Pattern_desc : sig
     | Ppat_constraint of pattern * core_type option * Modes.t
     | Ppat_type of Astlib.Longident.t loc
     | Ppat_addr of mutable_flag * pattern
+    | Ppat_deref of pattern
+    | Ppat_alias_deref of pattern * string loc
     | Ppat_lazy of pattern
     | Ppat_unpack of string option loc
     | Ppat_exception of pattern
@@ -454,6 +466,7 @@ module Signature_item_desc : sig
     | Psig_attribute of attribute
     | Psig_extension of extension * attributes
     | Psig_jkind of jkind_declaration
+    | Psig_law of law_declaration
 
   val of_parsetree : signature_item_desc -> t
   val to_parsetree : t -> signature_item_desc
@@ -488,6 +501,7 @@ module Structure_item_desc : sig
     | Pstr_attribute of attribute
     | Pstr_extension of extension * attributes
     | Pstr_jkind of jkind_declaration
+    | Pstr_law of law_declaration
 
   val of_parsetree : structure_item_desc -> t
   val to_parsetree : t -> structure_item_desc
@@ -502,12 +516,26 @@ module Functor_parameter : sig
   val of_parsetree : functor_parameter -> t
 end
 
+module With_constraint : sig
+  type t =
+    | Pwith_type of Astlib.Longident.t loc * type_declaration
+    | Pwith_module of Astlib.Longident.t loc * Astlib.Longident.t loc
+    | Pwith_modtype of Astlib.Longident.t loc * module_type
+    | Pwith_jkind of Astlib.Longident.t loc * jkind_declaration
+    | Pwith_modtypesubst of Astlib.Longident.t loc * module_type
+    | Pwith_typesubst of Astlib.Longident.t loc * type_declaration
+    | Pwith_modsubst of Astlib.Longident.t loc * Astlib.Longident.t loc
+    | Pwith_jkindsubst of Astlib.Longident.t loc * jkind_declaration
+
+  val of_parsetree : with_constraint -> t
+end
+
 module Module_type_desc : sig
   type t =
     | Pmty_ident of Astlib.Longident.t loc
     | Pmty_signature of signature
     | Pmty_functor of functor_parameter * module_type * Modes.t
-    | Pmty_with of module_type * with_constraint list
+    | Pmty_with of module_type * With_constraint.t list
     | Pmty_typeof of module_expr
     | Pmty_extension of extension
     | Pmty_alias of Astlib.Longident.t loc

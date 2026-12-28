@@ -13,6 +13,36 @@
 (*   special exception on linking described in the file LICENSE.          *)
 (*                                                                        *)
 (**************************************************************************)
+module Experimental = struct
+  module Feature = Experimental_feature_registry
+
+  let settings : (Feature.t, bool) Hashtbl.t =
+    Hashtbl.create (List.length Feature.all)
+
+  let is_enabled feature =
+    match Hashtbl.find_opt settings feature with
+    | Some enabled -> enabled
+    | None -> false
+
+  let set_enabled feature ~enabled =
+    Hashtbl.replace settings feature enabled
+
+  let set_universe (minimum_level : Feature.review_level option) =
+    List.iter
+      (fun feature ->
+        let enabled =
+          match minimum_level with
+          | None -> false
+          | Some Ai_reviewed -> true
+          | Some Human_reviewed ->
+            match Feature.review_level feature with
+            | Ai_reviewed -> false
+            | Human_reviewed -> true
+        in
+        set_enabled feature ~enabled)
+      Feature.all
+end
+
 let dump_cfg = ref false                (* -dcfg *)
 let dump_ssa = ref false                (* -dssa *)
 let cfg_invariants = ref false          (* -dcfg-invariants *)
@@ -41,9 +71,6 @@ let x86_peephole_remove_redundant_test = ref true
 let cfg_stack_checks = ref true         (* -[no-]cfg-stack-check *)
 let cfg_stack_checks_threshold = ref 16384 (* -cfg-stack-threshold *)
 
-let cfg_eliminate_dead_trap_handlers = ref true
-(* -cfg-eliminate-dead-trap-handlers *)
-
 let cfg_eliminate_dead_code_validate = ref false
 (* -cfg-eliminate-dead-code-validate *)
 
@@ -70,6 +97,7 @@ let cfg_value_propagation_flow = ref false
 let cfg_copy_propagation = ref false    (* -[no]-cfg-copy-propagation *)
 
 let reorder_blocks_random = ref None    (* -reorder-blocks-random seed *)
+let align_loops = ref false             (* -[no-]align-loops *)
 (* -module-entry-functions-section *)
 let module_entry_functions_section = ref false
 
@@ -124,6 +152,8 @@ end
 
 let function_layout = ref Function_layout.default   (* -function-layout *)
 
+let float_op_fusion = ref true          (* -[no-]float-op-fusion *)
+
 let disable_builtin_check = ref false   (* -disable-builtin-check *)
 let disable_poll_insertion = ref (not Config.poll_insertion)
                                         (* -disable-poll-insertion *)
@@ -152,11 +182,12 @@ let use_ssa = ref false                      (* -use-ssa *)
 
 let ssa_simplify = ref true                 (* -ssa-simplify *)
 
-let ssa_validate = ref true                 (* -ssa-validate *)
+let ssa_sink = ref true                     (* -ssa-sink *)
+
+let ssa_validate = ref false                (* -ssa-validate *)
 
 type function_result_types = Never | Functors_only | All_functions
 type join_algorithm = Binary | N_way | Checked
-type reaper_preserve_direct_calls = Never | Always | Zero_alloc | Auto
 type opt_level = Oclassic | O2 | O3 | O4
 type 'a or_default = Set of 'a | Default
 
@@ -209,11 +240,11 @@ module Flambda2 = struct
     let join_algorithm = Binary
     let function_result_types : function_result_types = Never
     let enable_reaper = false
-    let reaper_preserve_direct_calls : reaper_preserve_direct_calls = Auto
     let reaper_local_fields = false
     let reaper_unbox = true
     let reaper_max_unbox_size = 10
     let reaper_change_calling_conventions = true
+    let lto_support = false
     let simplify_stubs =
       (* CR pchambart: should be changed to true after proper testing *)
       false
@@ -232,11 +263,11 @@ module Flambda2 = struct
     join_algorithm : join_algorithm;
     function_result_types : function_result_types;
     enable_reaper : bool;
-    reaper_preserve_direct_calls : reaper_preserve_direct_calls;
     reaper_local_fields : bool;
     reaper_unbox : bool;
     reaper_max_unbox_size : int;
     reaper_change_calling_conventions : bool;
+    lto_support : bool;
     simplify_stubs : bool;
     unicode : bool;
     kind_checks : bool;
@@ -253,12 +284,12 @@ module Flambda2 = struct
     join_algorithm = Default.join_algorithm;
     function_result_types = Default.function_result_types;
     enable_reaper = Default.enable_reaper;
-    reaper_preserve_direct_calls = Default.reaper_preserve_direct_calls;
     reaper_local_fields = Default.reaper_local_fields;
     reaper_unbox = Default.reaper_unbox;
     reaper_max_unbox_size = Default.reaper_max_unbox_size;
     reaper_change_calling_conventions =
       Default.reaper_change_calling_conventions;
+    lto_support = Default.lto_support;
     simplify_stubs = Default.simplify_stubs;
     unicode = Default.unicode;
     kind_checks = Default.kind_checks;
@@ -304,11 +335,11 @@ module Flambda2 = struct
   let kind_checks = ref Default
   let function_result_types = ref Default
   let enable_reaper = ref Default
-  let reaper_preserve_direct_calls = ref Default
   let reaper_local_fields = ref Default
   let reaper_unbox = ref Default
   let reaper_max_unbox_size = ref Default
   let reaper_change_calling_conventions = ref Default
+  let lto_support = ref Default
   let match_in_match = ref Default
   let simplify_stubs = ref Default
 
@@ -321,9 +352,12 @@ module Flambda2 = struct
     let fexpr_after = ref Last_pass
     let fexpr_annot = ref false
     let fexpr_annot_after = ref []
+    let fexpr_print_branch_annotations = ref false
+    let fexpr_print_fdo_counters = ref false
     let slot_offsets = ref false
     let freshen = ref false
     let flow = ref false
+    let simplified = ref false
     let simplify = ref false
     let reaper = ref false
   end
@@ -331,7 +365,6 @@ module Flambda2 = struct
   module Expert = struct
     module Default = struct
       let fallback_inlining_heuristic = false
-      let inline_effects_in_cmm = false
       let cmm_safe_subst = false
       let phantom_lets = false
       let max_block_size_for_projections = None
@@ -345,7 +378,6 @@ module Flambda2 = struct
 
     type flags = {
       fallback_inlining_heuristic : bool;
-      inline_effects_in_cmm : bool;
       cmm_safe_subst : bool;
       phantom_lets : bool;
       max_block_size_for_projections : int option;
@@ -359,7 +391,6 @@ module Flambda2 = struct
 
     let default = {
       fallback_inlining_heuristic = Default.fallback_inlining_heuristic;
-      inline_effects_in_cmm = Default.inline_effects_in_cmm;
       cmm_safe_subst = Default.cmm_safe_subst;
       phantom_lets = Default.phantom_lets;
       max_block_size_for_projections = Default.max_block_size_for_projections;
@@ -401,7 +432,6 @@ module Flambda2 = struct
       flags_by_opt_level ~opt_level ~default ~oclassic ~o2 ~o3 ~o4
 
     let fallback_inlining_heuristic = ref Default
-    let inline_effects_in_cmm = ref Default
     let cmm_safe_subst = ref Default
     let phantom_lets = ref Default
     let max_block_size_for_projections = ref Default

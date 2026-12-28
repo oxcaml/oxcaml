@@ -169,16 +169,16 @@
  module = "foo_q/foo_q.mli foo_q/foo_q.ml";
  ocamlc.byte;
 
- flags = "$flg -I q -I q_impl -I foo_q -instantiate";
+ flags = "$flg -I q -I q_impl -I foo_q -instantiate foo_q/foo_q__.cmo Q_impl";
  module = "";
  program = "instances/foo_q__-Q_impl.cmo";
- all_modules = "foo_q/foo_q__.cmo q_impl/q_impl.cmo";
+ all_modules = "";
  ocamlc.byte;
 
- flags = "$flg -I q -I q_impl -I foo_q -instantiate";
+ flags = "$flg -I q -I q_impl -I foo_q -instantiate foo_q/foo_q.cmo Q_impl";
  module = "";
  program = "instances/foo_q-Q_impl.cmo";
- all_modules = "foo_q/foo_q.cmo q_impl/q_impl.cmo";
+ all_modules = "";
  ocamlc.byte;
 
  (* Step 3: [Pair_qr], parameterised by [Q] and [R], passing [Q] through

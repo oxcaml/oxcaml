@@ -303,10 +303,6 @@ module Type_decl_shape = struct
        converting, since a [Layout.t] (which is a [Sort.Const.t]) doesn't have
        a place to put them. See the CR on [Layout] at the top of this file. *)
     | Types.Scannable _ -> Layout.base Scannable
-    | Types.Float_boxed ->
-      Layout.base Float64
-      (* [Float_boxed] records are unboxed in the variant at runtime,
-         contrary to the name.*)
     | Types.Float64 -> Layout.base Float64
     | Types.Float32 -> Layout.base Float32
     | Types.Bits8 -> Layout.base Bits8

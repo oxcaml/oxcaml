@@ -251,12 +251,12 @@ val eq_ut : int * string -> ut box -> bool = <fun>
 |}]
 
 (* Test 14: Additional jkinds - bits32, bits64, word. The unboxed versions
-   of singleton mixed records have these layouts. *)
+   of singleton mixed records have these layouts, made addressable. *)
 
-let check_bits32 : type (a : bits32). a -> a box -> unit =
+let check_bits32 : type (a : bits32 addressable). a -> a box -> unit =
   fun _ _ -> ();;
 [%%expect{|
-val check_bits32 : ('a : bits32). 'a -> 'a box -> unit = <fun>
+val check_bits32 : ('a : bits32 addressable). 'a -> 'a box -> unit = <fun>
 |}]
 
 type r32 = { i32 : int32_u }
@@ -1550,7 +1550,7 @@ module M : sig val unbox : #(int * string) -> int * string end
 module M : sig
   val f : (string -> unit) box
 end = struct
-  let f : (local_ string -> unit) box = Obj.magic ()
+  let f : (string @ local -> unit) box = Obj.magic ()
 end
 [%%expect{|
 module M : sig val f : (string -> unit) box end
@@ -1617,7 +1617,7 @@ Line 2, characters 0-24:
     ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
-       but it is injective invariant.
+       but it is invariant.
 |}]
 
 type base = < m : int >

@@ -101,6 +101,7 @@ let child_modes_with_modalities id ~modalities:(moda0, moda1) = function
 let check_modes env ~crossing ~static ~item ?typ = function
   | All -> Ok ()
   | Specific ((m0, c), m1) ->
+      let crossing = crossing () in
       let m0 =
         match c with
         | None -> m0 |> Mode.With_regionality.disallow_right
@@ -187,9 +188,11 @@ let value_descriptions_consistency _env vd1 vd2 =
   | (_, Val_prim _) -> raise (Dont_match Not_a_primitive)
   | (_, _) -> Tcoerce_none
 
-let moregeneral_lpoly ~self_check env pat_lpoly subj_lpoly ty1 ty2 =
+let moregeneral_lpoly env pat_lpoly subj_lpoly
+    ty1 subst ty2 subst_ty2 =
   let tc_args =
-    Ctype.moregeneral ~self_check env true pat_lpoly subj_lpoly ty1 ty2
+    Ctype.moregeneral env true pat_lpoly subj_lpoly
+      ty1 subst ty2 subst_ty2
   in
   (* We can set uninstantiated variables (given by [None]) to anything,
      including the variable at the same position.
@@ -250,10 +253,11 @@ let uid_is_from_current_unit uid =
       (Compilation_unit.full_path_as_string (Unit_info.modname current_unit))
   | None, _ | _, None -> false
 
-(* [static] is [true] if the [module_coercion] requires a [static] argument *)
-let value_descriptions_without_modes ~loc env name ~self_check
+(* [static] is [true] if the [module_coercion] requires a [static] argument.
+   [subst_ty2] must be [lazy] of [vd2.val_type] with [subst2] applied. *)
+let value_descriptions_without_modes ~loc env name
     (vd1 : Types.value_description)
-    (vd2 : Types.value_description)
+    subst2 (vd2 : Types.value_description) subst_ty2
     : module_coercion * static:bool =
   Builtin_attributes.check_alerts_inclusion
     ~def:vd1.val_loc
@@ -261,12 +265,18 @@ let value_descriptions_without_modes ~loc env name ~self_check
     loc
     vd1.val_attributes vd2.val_attributes
     name;
+  (* [vd2] does not need [subst2] applied to it, as [Subst.value_description]
+     only makes relevant changes (writing [val_zero_alloc] or renumbering sort
+     variables) when [Prepare_for_saving] or [Saving] / [Loading] respectively.
+     These are only needed when interacting with .cmi files, not here *)
   let prim_coercion_zero_alloc_check = value_descriptions_zero_alloc vd1 vd2 in
   let val_lpoly1 = Lpoly.get_exn vd1.val_lpoly in
   let val_lpoly2 = Lpoly.get_exn vd2.val_lpoly in
   match vd1.val_kind with
   | Val_prim p1 -> begin
      assert (List.is_empty val_lpoly1);
+     (* As above, only the type of [vd2] needs [subst2] applied *)
+     let vd2 = { vd2 with val_type = Lazy.force subst_ty2 } in
      match vd2.val_kind with
      | Val_prim p2 -> begin
          let locality = [ Mode.Locality.global; Mode.Locality.local ] in
@@ -284,8 +294,8 @@ let value_descriptions_without_modes ~loc env name ~self_check
              Option.iter (Mode.Locality.equate_exn loc) mode_l2;
              Option.iter (Mode.Forkable.equate_exn fork) mode_f2;
              Option.iter (Mode.Yielding.equate_exn yield) mode_y2;
-             match moregeneral_lpoly ~self_check env
-                 val_lpoly1 val_lpoly2 ty1 ty2 with
+             match moregeneral_lpoly env val_lpoly1 val_lpoly2
+                 ty1 Subst.identity ty2 (Lazy.from_val ty2) with
              | None -> ()
              | Some _ ->
               Misc.fatal_errorf
@@ -303,13 +313,13 @@ let value_descriptions_without_modes ~loc env name ~self_check
          | Some err -> raise (Dont_match (Primitive_mismatch err))
        end
      | _ ->
-        let ty1, mode_l1, _, sort1 =
-          Ctype.instance_prim env p1 vd1.val_type
+        let ty1, (args1, res1), sort1 =
+          Ctype.instance_prim_with_modes env p1 vd1.val_type
         in
         let tc =
           try
-            moregeneral_lpoly ~self_check env
-              val_lpoly1 val_lpoly2 ty1 vd2.val_type
+            moregeneral_lpoly env val_lpoly1 val_lpoly2
+              ty1 Subst.identity vd2.val_type subst_ty2
             |> Option.value ~default:{ tc_params = []; tc_args = [] }
           with Ctype.Moregen err -> raise (Dont_match (Type err))
         in
@@ -325,7 +335,9 @@ let value_descriptions_without_modes ~loc env name ~self_check
         in
         let pc =
           {pc_desc = p1; pc_type = vd2.Types.val_type;
-           pc_poly_mode = Option.map Mode.Locality.disallow_right mode_l1;
+           pc_poly_mode =
+             { args = List.map (Option.map Mode.Locality.disallow_right) args1;
+               res = Option.map Mode.Locality.disallow_right res1 };
            pc_poly_sort = sort1;
            pc_yielding =
              Ctype.prim_params_yielding env vd2.Types.val_type
@@ -334,14 +346,14 @@ let value_descriptions_without_modes ~loc env name ~self_check
            pc_kindtemplate = tc;
            pc_env = env;
            pc_loc;
+           pc_name = name;
           }
         in
-        Tcoerce_primitive pc,
-        ~static:(kindtemplate_coercion_instantiates tc)
+        Tcoerce_primitive pc, ~static:(kindtemplate_coercion_instantiates tc)
      end
   | _ ->
-     match moregeneral_lpoly ~self_check env
-             val_lpoly1 val_lpoly2 vd1.val_type vd2.val_type with
+     match moregeneral_lpoly env val_lpoly1 val_lpoly2
+             vd1.val_type subst2 vd2.val_type subst_ty2 with
      | exception Ctype.Moregen err -> raise (Dont_match (Type err))
      | tc -> begin
        match vd2.val_kind with
@@ -354,12 +366,18 @@ let value_descriptions_without_modes ~loc env name ~self_check
           | None -> Tcoerce_none, ~static:false
      end
 
-let value_descriptions ~loc env name ~mmodes ~self_check vd1 vd2 =
+let value_descriptions ~loc env name ~mmodes vd1 subst2 vd2 =
+  (* Lazy so that the substitution is done at most once, and only if moregen
+     or the crossing computation needs it. *)
+  let subst_ty2 = lazy (Subst.type_expr subst2 vd2.val_type) in
   let cc, ~static =
-    value_descriptions_without_modes ~loc env name ~self_check vd1 vd2
+    value_descriptions_without_modes ~loc env name
+      vd1 subst2 vd2 subst_ty2
   in
   let () =
-    let crossing = Ctype.crossing_of_ty env vd2.val_type in
+    (* The crossing must be computed on a type whose paths make sense in
+       [env], so [vd2]'s type must be substituted to do so. *)
+    let crossing () = Ctype.crossing_of_ty env (Lazy.force subst_ty2) in
     let modalities = vd1.val_modalities, vd2.val_modalities in
     let modes =
       match child_modes_with_modalities name ~modalities mmodes with
@@ -375,7 +393,7 @@ let value_descriptions ~loc env name ~mmodes ~self_check vd1 vd2 =
   cc
 
 let check_modes env ?(crossing = Crossing.max) ~item ?typ =
-  check_modes env ~crossing ~static:false ~item ?typ
+  check_modes env ~crossing:(fun () -> crossing) ~static:false ~item ?typ
 
 (* Inclusion between manifest types (particularly for private row types) *)
 
@@ -431,6 +449,7 @@ type kind_mismatch = type_kind * type_kind
 
 type label_mismatch =
   | Type of Errortrace.equality_error
+  | Inherit of position
   | Mutability of position
   | Atomicity of position
   | Modality of Modality.equate_error
@@ -445,7 +464,6 @@ type record_mismatch =
   | Float_representation of position
   | Ufloat_representation of position
   | Mixed_representation of position
-  | Mixed_representation_with_flat_floats of position
   | Representation_shape_mismatch
 
 type constructor_mismatch =
@@ -509,6 +527,14 @@ type type_mismatch =
 type jkind_mismatch =
   | Manifest_missing
   | Manifest_mismatch
+
+type law_mismatch =
+  | Law_arity of { impl : int; intf : int }
+  | Law_parameter_types of
+      { parameter : string; error : Errortrace.equality_error }
+  | Law_assumption_count of { impl : int; intf : int }
+  | Law_clauses of { impl : Spec.expression; intf : Spec.expression }
+  | Law_module_path of { path : Path.t; name : string }
 
 let report_modality_sub_error first second ppf e =
   let Modality.Error (ax, {left; right}) = e in
@@ -620,6 +646,10 @@ let report_label_mismatch first second env ppf err =
   match (err : label_mismatch) with
   | Type err ->
       report_type_inequality env ppf err
+  | Inherit ord ->
+      Format_doc.fprintf ppf "%s is an inherit field and %s is not."
+        (String.capitalize_ascii (choose ord first second))
+        (choose_other ord first second)
   | Mutability ord ->
       Format_doc.fprintf ppf "%s is mutable and %s is not."
         (String.capitalize_ascii (choose ord first second))
@@ -700,10 +730,6 @@ let report_record_mismatch first second decl env ppf err =
       pr "@[<hv>Their internal representations differ:@ %s %s %s.@]"
         (choose ord first second) decl
         "uses mixed representation"
-  | Mixed_representation_with_flat_floats ord ->
-      pr "@[<hv>Their internal representations differ:@ %s %s %s.@]"
-        (choose ord first second) decl
-        "uses a mixed representation where boxed floats are stored flat"
   | Representation_shape_mismatch ->
     pr "@[<hv>Their internal representations differ:@;\
         This is likely caused by a layout mismatch in a later definition.@]"
@@ -930,6 +956,37 @@ let report_type_mismatch first second decl env ppf err =
          report_unsafe_mode_crossing_mismatch first second ppf mismatch)
       (first, second, mismatch)
 
+let report_law_mismatch env ~impl:decl_impl ~intf:decl_intf ppf err =
+  let pr fmt = Fmt.fprintf ppf fmt in
+  let msg = Fmt.Doc.msg in
+  let path = Style.as_inline_code Printtyp.Doc.path in
+  pr "@ ";
+  match err with
+  | Law_arity { impl; intf } ->
+      pr "The first law has %d parameter%s, but the second has %d." impl
+        (if impl = 1 then "" else "s") intf
+  | Law_parameter_types { parameter = x; error } ->
+      Errortrace_report.equality ppf Type_scheme env error
+        (Fmt.doc_printf "The parameter %a has type" Style.inline_code x)
+        (msg "but it is expected to have type")
+  | Law_assumption_count { impl; intf } ->
+      pr "The first law has %d assumption%s, but the second has %d." impl
+        (if impl = 1 then "" else "s") intf
+  | Law_clauses { impl; intf } ->
+      let clause decl ppf e =
+        Style.as_inline_code !Oprint.out_spec ppf
+          (Out_type.tree_of_law_clause decl e)
+      in
+      pr "@[<hov>The@ clauses@ of@ the@ two@ laws@ differ:@ %a@ is@ not@ \
+          the@ same@ as@ %a.@]"
+        (clause decl_impl) impl (clause decl_intf) intf
+  | Law_module_path { path = p; name } ->
+      pr "@[<hov>The@ first@ law@ refers@ to@ %a,@ but@ the@ second@ law@ \
+          refers@ to@ %a.@ The@ two@ are@ not@ known@ to@ be@ the@ same@ \
+          value.@]@ @[<2>Hint:@ consider@ referring@ to@ %a@ in@ the@ \
+          second@ one.@]"
+        path p Style.inline_code name path p
+
 let report_jkind_mismatch first second ppf err =
   let pr fmt = Fmt.fprintf ppf fmt in
   pr "@ ";
@@ -962,6 +1019,10 @@ module Record_diffing = struct
         (ld1 : Types.label_declaration)
         (ld2 : Types.label_declaration) =
         let err =
+          match ld1.ld_inherit, ld2.ld_inherit with
+          | Inherited, Not_inherited -> Some (Inherit First)
+          | Not_inherited, Inherited -> Some (Inherit Second)
+          | Inherited, Inherited | Not_inherited, Not_inherited ->
           match ld1.ld_mutable, ld2.ld_mutable with
           | Immutable, Immutable -> None
           | Mutable _, Immutable -> Some (Mutability First)
@@ -1117,22 +1178,11 @@ module Record_diffing = struct
     if Types.equal_mixed_product_shape_up_to_scannable_axes s1 s2
     then None
     else
-      let has_float_boxed_on_read fields =
-        Array.exists (function
-            | Float_boxed -> true
-            | _ -> false)
-          fields
-      in
-      if has_float_boxed_on_read s1
-      then Some (Mixed_representation_with_flat_floats First)
-      else if has_float_boxed_on_read s2
-      then Some (Mixed_representation_with_flat_floats Second)
-      else
-        (* Before, this case was thought to be impossible. We report the first
-           error when doing the inclusion check: the real culprit may be a
-           layout mismatch that is actually defined later defined mutually
-           recursively with this record. *)
-        Some Representation_shape_mismatch
+      (* Before, this case was thought to be impossible. We report the first
+         error when doing the inclusion check: the real culprit may be a
+         layout mismatch that is actually defined later defined mutually
+         recursively with this record. *)
+      Some Representation_shape_mismatch
 
   let compare_with_representation (type rep) ~loc
         (record_form : rep record_form) env params1 params2 l r
@@ -1842,7 +1892,8 @@ let type_declarations ?(equality = false) ~loc env ~mark name
                                      Jkind.disallow_left inferred_jkind,
                                      []))))
   | All_good ->
-  let abstr = Btype.type_kind_is_abstract decl2 && decl2.type_manifest = None in
+  let no_manifest = decl2.type_manifest = None in
+  let abstr = Btype.type_kind_is_abstract decl2 && no_manifest in
   (* We need to check coherence of internal and exported variance  either
      * when the export type is abstract, as there is no manifest to get
        the minimal variance from
@@ -1853,20 +1904,28 @@ let type_declarations ?(equality = false) ~loc env ~mark name
        in the above two cases (a private type can only be exported as
        abstract or private)
      * when the internal type is open, as we do not allow changing the
-       variance in that case  *)
+       variance in that case
+     * when the export type has no manifest, as its contractiveness
+       annotations must be checked against the internal type *)
   let abstr' = abstr || decl2.type_private = Private in
   let need_variance =
-    abstr' || decl1.type_private = Private || decl1.type_kind = Type_open in
+    abstr' || no_manifest
+    || decl1.type_private = Private || decl1.type_kind = Type_open
+  in
   if not need_variance then None else
-  let opn = decl2.type_kind = Type_open && decl2.type_manifest = None in
+  let opn = decl2.type_kind = Type_open && no_manifest in
   let constrained ty = not (Btype.is_Tvar ty) in
   if List.for_all2
       (fun ty (v1,v2) ->
         let open Variance in
         let imp a b = not a || b in
         let (co1,cn1) = get_upper v1 and (co2,cn2) = get_upper v2 in
-        (if abstr' then (imp co1 co2 && imp cn1 cn2)
-         else if opn || constrained ty then (co1 = co2 && cn1 = cn2)
+        let mnc1 = mem May_noncontractive v1 in
+        let mnc2 = mem May_noncontractive v2 in
+        (if abstr' then (imp co1 co2 && imp cn1 cn2 && imp mnc1 mnc2)
+         else if opn || constrained ty then
+           (co1 = co2 && cn1 = cn2 && mnc1 = mnc2)
+         else if no_manifest then imp mnc1 mnc2
          else true) &&
         let (p1,n1,j1) = get_lower v1 and (p2,n2,j2) = get_lower v2 in
         (* Only check the lower bound for abstract types.
@@ -1911,6 +1970,172 @@ let extension_constructors ~loc env ~mark id ext1 ext2 =
       match ext1.ext_private, ext2.ext_private with
       | Private, Public -> Some Constructor_privacy
       | _, _ -> None
+
+(* Inclusion between laws
+
+   The function [law_declarations] performs the following inclusion check for
+   laws: Laws must have the same number of parameters ([law_arity]). The
+   parameters must have the same types ([law_parameter_types]) up to a
+   consistent renaming of the type variables. The number of clauses must be the
+   same, and the clauses must be the same ([law_clauses]) up to alpha renaming
+   of the bound variables, and up to module-alias equivalence of the paths. *)
+
+let law_arity (decl_impl : Types.law_declaration)
+      (decl_intf : Types.law_declaration) =
+  let n_impl = List.length decl_impl.law_params
+  and n_intf = List.length decl_intf.law_params in
+  if n_impl = n_intf then None
+  else Some (Law_arity { impl = n_impl; intf = n_intf })
+
+let law_parameter_types env (decl_impl : Types.law_declaration)
+      (decl_intf : Types.law_declaration) =
+  let types (decl : Types.law_declaration) = List.map snd decl.law_params in
+  (* The parameter types are compared with one renaming of the type variables
+     for all of them. To blame a parameter even when each type matches on its
+     own but the type variables are shared differently, e.g.,
+     [(x : 'a) (y : 'a)] and [(x : 'a) (y : 'b)], we compare longer and longer
+     prefixes of the parameters and blame the last parameter of the first
+     prefix that fails. *)
+  let rec first_mismatch tys_impl tys_intf = function
+    | [] ->
+        Misc.fatal_error
+          "Includecore.law_parameter_types: all prefixes of the parameters \
+           match, but not all of them"
+    | ((x, ty_impl), (_, ty_intf)) :: params ->
+        let tys_impl = tys_impl @ [ty_impl] in
+        let tys_intf = tys_intf @ [ty_intf] in
+        match Ctype.equal env true tys_impl tys_intf with
+        | () -> first_mismatch tys_impl tys_intf params
+        | exception Ctype.Equality error ->
+            Law_parameter_types { parameter = Ident.name x; error }
+  in
+  match Ctype.equal env true (types decl_impl) (types decl_intf) with
+  | () -> None
+  | exception Ctype.Equality _ ->
+      Some
+        (first_mismatch [] []
+           (List.combine decl_impl.law_params decl_intf.law_params))
+
+(* [law_module_path] improves the error message when [law_clauses] fails.
+   It detects one common cause of a mismatch at the moment. Consider
+
+   {[
+     module M = struct
+       let f x = x
+       module N = struct law_? l (x : int) : f x = x end
+     end
+     module type S = sig
+       val f : int -> int
+       module N : sig law_? l (x : int) : f x = x end
+     end
+     module M' : S = M
+   ]}
+
+   This example fails type checking. The type of the module expression [M] is
+   the strengthened signature
+
+   {[
+     sig
+       val f : 'a -> 'a
+       module N = M.N
+     end
+   ]}
+
+   To compare the two [N], module inclusion expands the alias [M.N]. The
+   expansion replaces the idents of the components of [M] by paths through [M]
+   (see [Env.prefix_idents]). Thus, the law of [M.N] is [M.f x = x]. The law
+   of [N] in [S] is [f x = x], where [f] is the ident of [val f] in [S].
+   Module inclusion maps this ident to the ident of [val f] in [M]. It
+   does not map the ident to the path [M.f]. Thus, [law_clauses] rejects
+   the two laws. In contrast, the following is accepted
+
+   {[
+     module type S' = sig
+       val f : int -> int
+       module N : sig law_? l (x : int) : M.f x = x end
+     end
+     module M' : S' = M
+   ]}
+
+   because the law of [N] in [S'] refers to [f] through the path [M.f],
+   which is the path in the law of [M.N].
+
+   In situations such as the above, [law_module_path] returns
+   [Law_module_path { path; name }] for the first path [path] of the
+   implementation clause that ends in a name [name] to which the interface
+   clause refers by an ident. *)
+let law_module_path (clause_impl : Spec.expression)
+      (clause_intf : Spec.expression) =
+  let names =
+    List.filter_map
+      (fun ((ns : Spec.namespace), (path : Path.t)) ->
+         match ns, path with
+         | Value, Pident id -> Some (ns, Ident.name id)
+         | Value, (Pdot _ | Papply _ | Pextra_ty _) -> None)
+      (Spec.paths clause_intf)
+  in
+  List.find_map
+    (fun (ns, (path : Path.t)) ->
+       match path with
+       | Pdot (_, name) when List.mem (ns, name) names ->
+           Some (Law_module_path { path; name })
+       | Pdot _ | Pident _ | Papply _ | Pextra_ty _ -> None)
+    (Spec.paths clause_impl)
+
+(* CR sspies: Strengthening a signature with a path [M] gives its type [t]
+   the manifest [M.t], but records nothing about its value [f]. Thus, the
+   comparison cannot relate the ident [f] to the path [M.f] (see
+   [law_module_path]). A follow-up PR should record that [f] is [M.f] in the
+   same way and compare the clauses up to these equations. *)
+let law_clauses env (decl_impl : Types.law_declaration)
+      (decl_intf : Types.law_declaration) =
+  let same_path (ns : Spec.namespace) p1 p2 =
+    let normalize =
+      match ns with
+      | Value -> Env.normalize_value_path None env
+    in
+    Path.same p1 p2 || Path.same (normalize p1) (normalize p2)
+  in
+  let vars =
+    List.map2 (fun (x_impl, _) (x_intf, _) -> (x_impl, x_intf))
+      decl_impl.law_params decl_intf.law_params
+  in
+  let compare_clauses impl intf =
+    if Spec.alpha_equal ~same_path ~vars impl intf then None
+    else
+      Some (Option.value (law_module_path impl intf)
+              ~default:(Law_clauses { impl; intf }))
+  in
+  let assumptions_impl = decl_impl.law_assumptions
+  and assumptions_intf = decl_intf.law_assumptions in
+  let n_impl = List.length assumptions_impl
+  and n_intf = List.length assumptions_intf in
+  if n_impl <> n_intf then
+    Some (Law_assumption_count { impl = n_impl; intf = n_intf })
+  else
+    let rec first_mismatch = function
+      | (assumption_impl, assumption_intf) :: assumptions ->
+          begin match compare_clauses assumption_impl assumption_intf with
+          | None -> first_mismatch assumptions
+          | Some _ as mismatch -> mismatch
+          end
+      | [] ->
+          compare_clauses decl_impl.law_conclusion decl_intf.law_conclusion
+    in
+    first_mismatch (List.combine assumptions_impl assumptions_intf)
+
+let law_declarations ~loc env name (decl_impl : Types.law_declaration)
+      (decl_intf : Types.law_declaration) =
+  Builtin_attributes.check_alerts_inclusion
+    ~def:decl_impl.law_loc
+    ~use:decl_intf.law_loc
+    loc
+    decl_impl.law_attributes decl_intf.law_attributes
+    name;
+  let[@inline always] if_none f = function None -> f () | Some x -> Some x in
+  law_arity decl_impl decl_intf
+  |> if_none (fun () -> law_parameter_types env decl_impl decl_intf)
+  |> if_none (fun () -> law_clauses env decl_impl decl_intf)
 
 (* Inclusion between jkind declarations *)
 let jkind_declarations ~loc env name

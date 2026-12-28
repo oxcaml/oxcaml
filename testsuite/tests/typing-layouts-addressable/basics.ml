@@ -14,14 +14,14 @@ type t : any addressable
 type t : any addressable
 |}]
 
-type t : (bits8 & bits16) addressable
+type t : (bits8 & bits16 inherit) addressable
 [%%expect{|
-type t : (bits8 & bits16) addressable
+type t : (bits8 & bits16 inherit) addressable
 |}]
 
 type t : bits8 addressable & bits16
 [%%expect{|
-type t : bits8 addressable & bits16
+type t : bits8 & bits16
 |}]
 
 type t : void addressable
@@ -32,74 +32,6 @@ type t : void addressable
 type t : float64 addressable
 [%%expect{|
 type t : float64 addressable
-|}]
-
-(**** Applying [addressable] to an already-addressable kind is redundant ****)
-
-type t : value addressable
-[%%expect{|
-Line 1, characters 15-26:
-1 | type t : value addressable
-                   ^^^^^^^^^^^
-Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind "value".
-
-type t
-|}]
-
-type t : bits64 addressable
-[%%expect{|
-Line 1, characters 16-27:
-1 | type t : bits64 addressable
-                    ^^^^^^^^^^^
-Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind "bits64".
-
-type t : bits64
-|}]
-
-type t : (bits64 & word) addressable
-[%%expect{|
-Line 1, characters 25-36:
-1 | type t : (bits64 & word) addressable
-                             ^^^^^^^^^^^
-Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind "bits64 & word".
-
-type t : bits64 & word
-|}]
-
-type t : bits8 addressable addressable
-[%%expect{|
-Line 1, characters 27-38:
-1 | type t : bits8 addressable addressable
-                               ^^^^^^^^^^^
-Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind "bits8 addressable".
-
-type t : bits8 addressable
-|}]
-
-type t : (bits8 addressable & bits16 addressable) addressable
-[%%expect{|
-Line 1, characters 50-61:
-1 | type t : (bits8 addressable & bits16 addressable) addressable
-                                                      ^^^^^^^^^^^
-Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind "bits8 addressable & bits16 addressable".
-
-type t : bits8 addressable & bits16 addressable
-|}]
-
-type t : (any mod portable) addressable addressable
-[%%expect{|
-Line 1, characters 40-51:
-1 | type t : (any mod portable) addressable addressable
-                                            ^^^^^^^^^^^
-Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind "(any mod portable) addressable".
-
-type t : any addressable mod portable
 |}]
 
 (* Mod bounds print after the addressable operator *)
@@ -111,150 +43,6 @@ type t : bits8 addressable mod portable
 type t : any addressable mod portable
 [%%expect{|
 type t : any addressable mod portable
-|}]
-
-type t : (bits8 & bits16) addressable mod portable
-[%%expect{|
-type t : (bits8 & bits16) addressable mod portable
-|}]
-
-(**** Equalities: [k addressable = k] for addressable [k] ****)
-
-module M : sig
-  type t : bits64 addressable
-end = struct
-  type t : bits64
-end
-[%%expect{|
-Line 2, characters 18-29:
-2 |   type t : bits64 addressable
-                      ^^^^^^^^^^^
-Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind "bits64".
-
-module M : sig type t : bits64 end
-|}]
-
-module M : sig
-  type t : bits64
-end = struct
-  type t : bits64 addressable
-end
-[%%expect{|
-Line 4, characters 18-29:
-4 |   type t : bits64 addressable
-                      ^^^^^^^^^^^
-Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind "bits64".
-
-module M : sig type t : bits64 end
-|}]
-
-module M : sig
-  type t : value addressable
-end = struct
-  type t = string
-end
-[%%expect{|
-Line 2, characters 17-28:
-2 |   type t : value addressable
-                     ^^^^^^^^^^^
-Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind "value".
-
-module M : sig type t end
-|}]
-
-module M : sig
-  type t : word addressable
-end = struct
-  type t : word
-end
-[%%expect{|
-Line 2, characters 16-27:
-2 |   type t : word addressable
-                    ^^^^^^^^^^^
-Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind "word".
-
-module M : sig type t : word end
-|}]
-
-module M : sig
-  type t : vec128 addressable
-end = struct
-  type t : vec128
-end
-[%%expect{|
-Line 2, characters 18-29:
-2 |   type t : vec128 addressable
-                      ^^^^^^^^^^^
-Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind "vec128".
-
-module M : sig type t : vec128 end
-|}]
-
-module M : sig
-  type t : (bits64 & word) addressable
-end = struct
-  type t : bits64 & word
-end
-[%%expect{|
-Line 2, characters 27-38:
-2 |   type t : (bits64 & word) addressable
-                               ^^^^^^^^^^^
-Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind "bits64 & word".
-
-module M : sig type t : bits64 & word end
-|}]
-
-(* A product all of whose components are made addressable is addressable *)
-module M : sig
-  type t : (bits8 addressable & bits16 addressable) addressable
-end = struct
-  type t : bits8 addressable & bits16 addressable
-end
-[%%expect{|
-Line 2, characters 52-63:
-2 |   type t : (bits8 addressable & bits16 addressable) addressable
-                                                        ^^^^^^^^^^^
-Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind "bits8 addressable & bits16 addressable".
-
-module M : sig type t : bits8 addressable & bits16 addressable end
-|}]
-
-module M : sig
-  type t : bits8 addressable & bits16 addressable
-end = struct
-  type t : (bits8 addressable & bits16 addressable) addressable
-end
-[%%expect{|
-Line 4, characters 52-63:
-4 |   type t : (bits8 addressable & bits16 addressable) addressable
-                                                        ^^^^^^^^^^^
-Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind "bits8 addressable & bits16 addressable".
-
-module M : sig type t : bits8 addressable & bits16 addressable end
-|}]
-
-(* ... also with a mix of intrinsically and made addressable components *)
-module M : sig
-  type t : (bits8 addressable & word) addressable
-end = struct
-  type t : bits8 addressable & word
-end
-[%%expect{|
-Line 2, characters 38-49:
-2 |   type t : (bits8 addressable & word) addressable
-                                          ^^^^^^^^^^^
-Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind "bits8 addressable & word".
-
-module M : sig type t : bits8 addressable & word end
 |}]
 
 (**** Inequalities: [k addressable] and [k] are incomparable for
@@ -495,26 +283,16 @@ type ok = int64_u req
 type ok = int64_u req
 |}]
 
-(* An unboxed product is addressable iff all of its components are *)
+(* An unboxed product is addressable, as [&] makes its components
+   addressable *)
 type ok = #(int64_u * string) req
 [%%expect{|
 type ok = #(int64_u * string) req
 |}]
 
-type bad = #(float# * string) req
+type ok = #(float# * string) req
 [%%expect{|
-Line 1, characters 11-29:
-1 | type bad = #(float# * string) req
-               ^^^^^^^^^^^^^^^^^^
-Error: This type "#(float# * string)" should be an instance of type
-         "('a : any addressable)"
-       The layout of #(float# * string) is float64 & value non_float
-         because it is an unboxed tuple.
-       But the layout of #(float# * string) must be a sublayout of
-           any addressable
-         because of the definition of req at line 1, characters 0-31.
-       Note: The kinds mutable_data, immutable_data, and sync_data have
-       the layout value non_float.
+type ok = #(float# * string) req
 |}]
 
 type tb8 : bits8
@@ -641,60 +419,6 @@ end
 module M : sig type t : any end
 |}]
 
-(**** Addressability does not distribute through products ****)
-
-module M : sig
-  type t : bits8 addressable & bits8 addressable
-end = struct
-  type t : (bits8 & bits8) addressable
-end
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t : (bits8 & bits8) addressable
-5 | end
-Error: Signature mismatch:
-       Modules do not match:
-         sig type t : (bits8 & bits8) addressable end
-       is not included in
-         sig type t : bits8 addressable & bits8 addressable end
-       Type declarations do not match:
-         type t : (bits8 & bits8) addressable
-       is not included in
-         type t : bits8 addressable & bits8 addressable
-       The layout of the first is (bits8 & bits8) addressable
-         because of the definition of t at line 4, characters 2-38.
-       But the layout of the first must be a sublayout of
-           bits8 addressable & bits8 addressable
-         because of the definition of t at line 2, characters 2-48.
-|}]
-
-module M : sig
-  type t : (bits8 & bits8) addressable
-end = struct
-  type t : bits8 addressable & bits8 addressable
-end
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t : bits8 addressable & bits8 addressable
-5 | end
-Error: Signature mismatch:
-       Modules do not match:
-         sig type t : bits8 addressable & bits8 addressable end
-       is not included in
-         sig type t : (bits8 & bits8) addressable end
-       Type declarations do not match:
-         type t : bits8 addressable & bits8 addressable
-       is not included in
-         type t : (bits8 & bits8) addressable
-       The layout of the first is bits8 addressable & bits8 addressable
-         because of the definition of t at line 4, characters 2-48.
-       But the layout of the first must be a sublayout of
-           (bits8 & bits8) addressable
-         because of the definition of t at line 2, characters 2-38.
-|}]
-
 (**** Representability: addressability does not change the representation of
       a type outside of a block ****)
 
@@ -772,17 +496,6 @@ Error: This type "tb8" should be an instance of type "('a : bits8 addressable)"
 
 (**** Interaction with scannable axes ****)
 
-type t : value non_pointer addressable
-[%%expect{|
-Line 1, characters 27-38:
-1 | type t : value non_pointer addressable
-                               ^^^^^^^^^^^
-Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind "value non_pointer".
-
-type t : value non_pointer
-|}]
-
 type t : any addressable non_null
 [%%expect{|
 type t : any non_null addressable
@@ -802,48 +515,14 @@ Warning 181 [imprecise-kind-annotation]: The type variable `'a'
 type ('a : any non_null addressable) refined = 'a req
 |}]
 
-(* The scannable-axis operator is ignored on a non-scannable kind, but
-   [addressable] is not ignored *)
-type t : bits8 addressable non_null
-[%%expect{|
-Line 1, characters 27-35:
-1 | type t : bits8 addressable non_null
-                               ^^^^^^^^
-Warning 184 [ignored-kind-modifier]: The kind modifier "non_null" has no effect on the kind "bits8".
-
-type t : bits8 addressable
-|}]
-
-type t : bits8 non_null addressable
-[%%expect{|
-Line 1, characters 15-23:
-1 | type t : bits8 non_null addressable
-                   ^^^^^^^^
-Warning 184 [ignored-kind-modifier]: The kind modifier "non_null" has no effect on the kind "bits8".
-
-type t : bits8 addressable
-|}]
-
 type t : value addressable mod portable [@@warning "-183"]
 [%%expect{|
 type t : value mod portable
 |}]
 
-(**** [@unpacked] looks through [addressable] on products ****)
+(**** [@unpacked] ****)
 
-(* Addressability does not change the out-of-block product representation,
-   so a made-addressable product can be unpacked into C stub arguments. *)
-type tup : (bits32 & bits32) addressable
-[%%expect{|
-type tup : (bits32 & bits32) addressable
-|}]
-
-external ext_unpack_addressable : (tup [@unpacked]) -> int = "foo" "bar"
-[%%expect{|
-external ext_unpack_addressable : (tup [@unpacked]) -> int = "foo" "bar"
-|}]
-
-(* ... but a made-addressable non-product still cannot be unpacked *)
+(* A made-addressable non-product cannot be unpacked *)
 external bad : (t8 [@unpacked]) -> int = "foo" "bar"
 [%%expect{|
 Line 1, characters 16-18:
@@ -863,40 +542,4 @@ type t : k addressable
 [%%expect{|
 kind_ k
 type t : k addressable
-|}]
-
-kind_ ka = value addressable
-[%%expect{|
-Line 1, characters 17-28:
-1 | kind_ ka = value addressable
-                     ^^^^^^^^^^^
-Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind "value".
-
-kind_ ka = value
-|}]
-
-type t : ka
-[%%expect{|
-type t
-|}]
-
-(**** Printing of partially-solved sorts ****)
-
-(* A wrapper made redundant by unification (here, the second component's
-   variable is filled with [value]) is not printed back. *)
-let bad (x : ('a : (value & float64) addressable)) (y : #('b * 'c)) =
-  if true then x else y
-[%%expect{|
-Line 2, characters 22-23:
-2 |   if true then x else y
-                          ^
-Error: The value "y" has type "#('b * 'c)" but an expression was expected of type
-         "('a : (value & float64) addressable)"
-       The layout of #('b * 'c) is
-           value_or_null & '_representable_layout_2 addressable
-         because it is an unboxed tuple.
-       But the layout of #('b * 'c) must be a sublayout of
-           (value & float64) addressable
-         because of the annotation on the type variable 'a.
 |}]

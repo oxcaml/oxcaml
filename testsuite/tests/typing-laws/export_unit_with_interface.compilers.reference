@@ -1,0 +1,17 @@
+File "export_unit_with_interface.ml", line 1:
+Error: Multiple errors were encountered
+File "export_unit_with_interface.ml", line 23, characters 0-42:
+23 | law_? uses_hidden (x : int) : hidden x = x
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  The law uses_hidden cannot be exported for testing.
+  It refers to the value hidden, which a test cannot access.
+File "export_unit_with_interface.ml", line 27, characters 0-37:
+27 | law_? abstract (x : t) : to_int x = x
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  The law abstract cannot be exported for testing.
+  It would be exported as the law:
+    law_? abstract (x : Export_unit_with_interface.t) :
+      Stdlib.(=) (Export_unit_with_interface.to_int x) x
+  This exported law fails to type check:
+    The value x has type Export_unit_with_interface.t
+    but an expression was expected of type int

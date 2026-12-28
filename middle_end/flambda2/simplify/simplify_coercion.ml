@@ -14,12 +14,12 @@
 (*                                                                        *)
 (**************************************************************************)
 
-let simplify_coercion dacc (coercion : Coercion.t) =
+let simplify_coercion tenv (coercion : Coercion.t) =
   match coercion with
   | Id -> coercion
   | Change_depth { from; to_ } ->
-    let from' = Simplify_rec_info_expr.simplify_rec_info_expr dacc from in
-    let to_' = Simplify_rec_info_expr.simplify_rec_info_expr dacc to_ in
+    let from' = Simplify_rec_info_expr.simplify_rec_info_expr tenv from in
+    let to_' = Simplify_rec_info_expr.simplify_rec_info_expr tenv to_ in
     if from' == from && to_' == to_
     then coercion
     else Coercion.change_depth ~from:from' ~to_:to_'

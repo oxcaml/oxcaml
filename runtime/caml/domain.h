@@ -72,10 +72,6 @@ int caml_incoming_interrupts_queued(void);
 void caml_poll_gc_work(void);
 void caml_handle_gc_interrupt(void);
 void caml_handle_incoming_interrupts(void);
-#ifdef NATIVE_CODE
-void caml_domain_setup_preemption(void);
-#endif
-void caml_domain_reset_preemption(void);
 caml_result caml_process_tick_res(void);
 
 CAMLextern void caml_interrupt_self(void);
@@ -92,6 +88,9 @@ CAMLextern void caml_bt_enter_ocaml(void);
 CAMLextern void caml_bt_exit_ocaml(void);
 CAMLextern void caml_acquire_domain_lock(void);
 CAMLextern void caml_release_domain_lock(void);
+
+/* Allocate a new thread id (a tagged integer) for [Caml_state->thread_id]. */
+CAMLextern value caml_fresh_thread_id(void);
 
 /* Start the tick thread unless it is disabled. Returns nonzero in the case of
    an error. */

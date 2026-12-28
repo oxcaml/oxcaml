@@ -301,6 +301,12 @@ let run config parsetree =
   Msupport.catch_errors_with_warning Mconfig.(config.ocaml.warnings) caught
   @@ fun () ->
   Typecore.reset_delayed_checks ();
+  (* The solver registers every mode variable it creates so that the compiler can erase
+     their hints at the end of a unit. The registry is a global list that is never cleaned
+     up. This is Ok for the compiler, becasue a single process is used for a single unit.
+     This is not Ok for Merlin, because a signle process can be used to type units again
+     and again. Let's clean it up *)
+  Mode.forget_vars ();
   let cached_result, cache_stat =
     match parsetree with
     | `Implementation parsetree -> type_implementation config caught parsetree

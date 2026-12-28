@@ -69,14 +69,23 @@ module Sort : sig
 
   type univar = { name : string option }
 
-  type t =
+  type t
+
+  type var
+
+  type desc =
     | Var of var
+        (** When returned by [get_desc], the variable is always unfilled. *)
     | Base of base
     | Product of t list
     | Univar of univar
     | Addressable of t
 
-  and var
+  (** Returns the head of a sort, following filled sort variables. If the result
+      is [Var v], then [v] is unfilled. *)
+  val get_desc : t -> desc
+
+  val of_desc : desc -> t
 
   include
     Jkind_intf.Sort
@@ -98,10 +107,6 @@ module Sort : sig
   val constrain_addressable : allow_mutation:bool -> t -> (unit, error) result
 
   val strip_head_addressable : t -> t
-
-  (** Post-condition (which holds deeply within the sort): If the result is a
-      [Var v], then [!v] is [None]. *)
-  val get : t -> t
 
   (** Determines if the sort is [Scannable] or an unfilled sort variable,
       possibly under [Addressable] wrappers *)
@@ -202,15 +207,23 @@ module Layout : sig
 
     val product : t list -> t
 
+    val strip_head_addressable : t -> t
+
     val univar : Sort.univar -> Scannable_axes.t -> t
 
     val genvar : Sort.var -> Scannable_axes.t -> t
 
     module Static : sig
       val of_base : Sort.base -> Scannable_axes.t -> t
+
+      (** The layout of arrows, tuples, objects and first-class modules. *)
+      val scannable_non_null_non_float : t
     end
 
     val equal : t -> t -> bool
+
+    (** Unlike [Jkind.Layout.sub], this never mutates anything. *)
+    val less_or_equal : t -> t -> Misc.Le_result.t
 
     val max : t
 
@@ -252,5 +265,20 @@ module Layout : sig
 
   val product : 'a t list -> 'a t
 
-  val apply_operator : 'a t -> Kind_operator.t -> 'a t
+  (** [constrain_below_addressable t] constrains [t < t addressable]. *)
+  val constrain_below_addressable :
+    allow_mutation:bool -> Sort.t t -> (unit, Sort.error) result
+
+  (** [constrain_above_addressable t] constrains [t addressable < t]. It differs
+      from [constrain_below_addressable] only for layouts containing [any]. *)
+  val constrain_above_addressable :
+    allow_mutation:bool -> Sort.t t -> (unit, Sort.error) result
+
+  val is_surely_addressable : Sort.t t -> bool
+
+  (** [addressable t] is [t] made addressable, without a redundant [Addressable]
+      when [t] is already known to be addressable. *)
+  val addressable : Sort.t t -> Sort.t t
+
+  val apply_operator : Sort.t t -> Kind_operator.t -> Sort.t t
 end

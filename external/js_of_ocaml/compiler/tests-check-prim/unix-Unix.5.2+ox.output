@@ -181,7 +181,6 @@ caml_make_untagged_int_vect_bytecode
 caml_obj_make_forward
 caml_reinterpret_tagged_int63_as_unboxed_int64
 caml_reset_afl_instrumentation
-caml_simd_bytecode_not_supported
 caml_simd_cast_float64_int64_bytecode
 caml_simd_float64_max_bytecode
 caml_simd_float64_min_bytecode
@@ -464,6 +463,7 @@ caml_unix_filedescr_of_fd
 caml_unix_findclose
 caml_unix_findfirst
 caml_unix_findnext
+caml_unix_gettimeofday
 caml_unix_startup
 unix_error_message
 

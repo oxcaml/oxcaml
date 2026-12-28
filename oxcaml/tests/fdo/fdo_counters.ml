@@ -21,8 +21,8 @@ let body n = F.Body_hash.of_int32 (Int32.of_int n)
 
 let entry function_ = F.Position.create_function_entry function_
 
-let branch function_ body_hash index arm =
-  F.Position.create_branch ~function_ ~body_hash ~index ~arm
+let branch function_ body_hash index =
+  F.Position.create_branch ~function_ ~body_hash ~index
 
 let call function_ body_hash index =
   F.Position.create_call ~function_ ~body_hash ~index
@@ -39,26 +39,27 @@ let counter ?(inlined_at = []) position =
 
    let f x = if x then g () else 0
 
-   [f]'s counters: its entry, the two edges of the [if] (construct 0) and the
-   call [g ()] (construct 1). Its body is hashed as [0xa]. *)
+   [f]'s counters: its entry, the two edges of the [if] (indices 0 and 1) and
+   the call [g ()] (index 2). Its body is hashed as [0xa]. *)
 let f = original "A.f"
 
 let body_f = body 0xa
 
 let f_entry = entry f
 
-let f_then = branch f body_f 0 1
+let f_then = branch f body_f 1
 
-let f_else = branch f body_f 0 0
+let f_else = branch f body_f 0
 
-let f_call = call f body_f 1
+let f_call = call f body_f 2
 
 let () =
   print_counter "entry" (counter f_entry);
   print_counter "then edge" (counter f_then);
   print_counter "else edge" (counter f_else);
   print_counter "call site" (counter f_call);
-  check "edges of one construct differ" (not (F.Position.equal f_then f_else));
+  check "edges with different indices differ"
+    (not (F.Position.equal f_then f_else));
   check "interior positions depend on the body"
     (not (F.Position.equal f_call (call f (body 0xed) 1)));
   check "entries do not" (F.Position.equal f_entry (entry (original "A.f")))
@@ -123,9 +124,9 @@ let fn = original "A.make.(fun)@x,int_add,n"
 
 let fn_entry = entry fn
 
-let fn_then = branch fn (body 0xf) 0 1
+let fn_then = branch fn (body 0xf) 1
 
-let fn_call = call fn (body 0xf) 1
+let fn_call = call fn (body 0xf) 2
 
 let add3_call = module_level_call c_toplevel (name "C.add3") 0
 
@@ -273,15 +274,15 @@ let () =
   check "specialization recomputes the hash"
     (List.equal F.Position_hash.equal
        (F.hash (F.specialize (counter f_then) ~at:(counter add3_call)))
-       (F.hash (counter (branch specialized body_f 0 1))));
-  check "an edge and a later construct have distinct hashes"
+       (F.hash (counter (branch specialized body_f 1))));
+  check "a branch has a hash distinct from other indices and from a call"
     (List.for_all
-       (fun later ->
+       (fun other ->
          not
            (F.Position_hash.equal
-              (F.Position.hash (branch f body_f 0 2))
-              (F.Position.hash later)))
-       [branch f body_f 2 0; branch f body_f 2 1; call f body_f 2]);
+              (F.Position.hash (branch f body_f 2))
+              (F.Position.hash other)))
+       [branch f body_f 0; branch f body_f 1; call f body_f 2]);
   check "hash conversion preserves all bits"
     (Int32.equal
        (F.Position_hash.to_int32 (F.Position_hash.of_int32 0xffffffffl))

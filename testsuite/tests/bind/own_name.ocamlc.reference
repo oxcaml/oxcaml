@@ -1,0 +1,2 @@
+val y : Lib__bar.t
+val c : Lib__bar.v

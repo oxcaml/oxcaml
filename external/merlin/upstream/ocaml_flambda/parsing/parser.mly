@@ -1017,6 +1017,7 @@ let maybe_pmod_constraint mode expr =
 %token COLONRBRACKET          ":]"
 %token COMMA                  ","
 %token CONSTRAINT             "constraint"
+%token DEREF                  "deref_"
 %token DO                     "do"
 %token DOLLAR                 "$"
 %token DONE                   "done"
@@ -1039,7 +1040,6 @@ let maybe_pmod_constraint mode expr =
 %token FUN                    "fun"
 %token FUNCTION               "function"
 %token FUNCTOR                "functor"
-%token GLOBAL                 "global_"
 %token GREATER                ">"
 %token GREATERRBRACE          ">}"
 %token GREATERRBRACKET        ">]"
@@ -1048,6 +1048,7 @@ let maybe_pmod_constraint mode expr =
 %token HASHFALSE              "#false"
 %token HASHTRUE               "#true"
 %token IF                     "if"
+%token IMPLIES                "implies_"
 %token IN                     "in"
 %token INCLUDE                "include"
 %token <string> INFIXOP0      "!="   (* just an example *)
@@ -1067,6 +1068,7 @@ let maybe_pmod_constraint mode expr =
 %token KIND                   "kind_"
 %token KIND_OF                "kind_of_"
 %token <string> LABEL         "~label:" (* just an example *)
+%token LAW                    "law_"
 %token LAZY                   "lazy"
 %token LBRACE                 "{"
 %token LBRACELESS             "{<"
@@ -1082,7 +1084,6 @@ let maybe_pmod_constraint mode expr =
 %token LESSMINUS              "<-"
 %token LET                    "let"
 %token <string> LIDENT        "lident" (* just an example *)
-%token LOCAL                  "local_"
 %token LPAREN                 "("
 %token LBRACKETAT             "[@"
 %token LBRACKETATAT           "[@@"
@@ -1212,6 +1213,7 @@ The precedences must be listed from low to high.
 %left     PERCENT INFIXOP3 MOD STAR     /* expr (e OP e OP e) */
 %right    INFIXOP4                      /* expr (e OP e OP e) */
 %nonassoc prec_unboxed_product_kind
+%nonassoc INHERIT  /* jkind (k1 & k2 inherit): [inherit] binds to [k2] */
 %nonassoc prec_unary_minus prec_unary_plus /* unary - */
 %nonassoc prec_constant_constructor     /* cf. simple_expr (C versus C x) */
 %nonassoc prec_constr_appl              /* above AS BAR COLONCOLON COMMA */
@@ -1870,7 +1872,9 @@ structure_item:
     | floating_attribute
         { Pstr_attribute $1 }
     | jkind_decl
-        { Pstr_jkind $1 })
+        { Pstr_jkind $1 }
+    | law_declaration
+        { Pstr_law $1 })
   | wrap_mkstr_ext(
       primitive_declaration
         { pstr_primitive $1 }
@@ -2157,6 +2161,8 @@ signature_item:
         { Psig_attribute $1 }
      | jkind_decl
         { Psig_jkind $1 }
+     | law_declaration
+        { Psig_law $1 }
     )
     { $1 }
   | wrap_mksig_ext(
@@ -2787,13 +2793,11 @@ optional_poly_type_and_modes:
 ;
 
 label_let_pattern:
-    modes0 = optional_mode_expr_legacy x = label_var
-    cty_modes1 = optional_poly_type_and_modes
+    x = label_var
+    cty_modes = optional_poly_type_and_modes
       { let lab, pat = x in
-        let cty, modes1 = cty_modes1 in
-        let modes = modes0 @ modes1 in
-        let loc = $startpos(modes0), $endpos(cty_modes1) in
-        let pat = mkpat_with_modes ~loc ~pat ~cty ~modes in
+        let cty, modes = cty_modes in
+        let pat = mkpat_with_modes ~loc:$sloc ~pat ~cty ~modes in
         lab, pat
       }
 ;
@@ -2802,13 +2806,11 @@ label_let_pattern:
       { ($1.Location.txt, mkpat ~loc:$sloc (Ppat_var $1)) }
 ;
 let_pattern:
-    modes0 = optional_mode_expr_legacy pat = pattern
-    cty_modes1 = optional_poly_type_and_modes
+    pat = pattern
+    cty_modes = optional_poly_type_and_modes
     {
-      let cty, modes1 = cty_modes1 in
-      let modes = modes0 @ modes1 in
-      let loc = $startpos(modes0), $endpos(cty_modes1) in
-      mkpat_with_modes ~loc ~pat ~cty ~modes
+      let cty, modes = cty_modes in
+      mkpat_with_modes ~loc:$sloc ~pat ~cty ~modes
     }
 ;
 
@@ -2819,13 +2821,6 @@ simple_pattern_extend_modes_or_poly:
     { $2 }
 
 pattern_with_modes_or_poly:
-    modes0 = mode_expr_legacy pat = pattern cty_modes1 = optional_poly_type_and_modes
-      {
-        let cty, modes1 = cty_modes1 in
-        let modes = modes0 @ modes1 in
-        let loc = $startpos(modes0), $endpos(cty_modes1) in
-        mkpat_with_modes ~loc ~pat ~cty:cty ~modes
-      }
   | pat = pattern COLON cty_modes = poly_type_with_modes
       {
         let cty, modes = cty_modes in
@@ -2914,8 +2909,6 @@ fun_expr:
     { mk_indexop_expr user_indexing_operators ~loc:$sloc $1 }
   | fun_expr attribute
       { Exp.attr $1 $2 }
-  | mode=mode_legacy exp=seq_expr
-     { mkexp_constraint ~loc:$sloc ~exp ~cty:None ~modes:[mode] }
   | EXCLAVE seq_expr
      { mkexp_exclave ~loc:$sloc ~kwd_loc:($loc($1)) $2 }
 ;
@@ -3000,7 +2993,7 @@ spliceable_expr:
       { unclosed "(" $loc($1) ")" $loc($3) }
   | LPAREN seq_expr opt_type_constraint_with_modes RPAREN
       { let (t, m) = $3 in
-        mkexp_opt_type_constraint_with_modes ~ghost:true ~loc:$sloc ~modes:m $2
+        mkexp_opt_type_constraint_with_modes ~loc:$sloc ~modes:m $2
           t }
   | mkrhs(val_longident)
       { mkexp ~loc:$sloc (Pexp_ident ($1)) }
@@ -3015,7 +3008,7 @@ simple_expr:
       { unclosed "(" $loc($1) ")" $loc($3) }
   | LPAREN seq_expr opt_type_constraint_with_modes RPAREN
       { let (t, m) = $3 in
-        mkexp_opt_type_constraint_with_modes ~ghost:true ~loc:$sloc ~modes:m $2
+        mkexp_opt_type_constraint_with_modes ~loc:$sloc ~modes:m $2
           t }
   | indexop_expr(DOT, seq_expr, { None })
       { mk_indexop_expr builtin_indexing_operators ~loc:$sloc $1 }
@@ -3314,8 +3307,8 @@ labeled_simple_expr:
 %inline empty_list: { [] }
 
 %inline let_ident_with_modes:
-    optional_mode_expr_legacy let_ident
-      { ($2, $1) }
+    let_ident
+      { ($1, []) }
   | LPAREN let_ident at_mode_expr RPAREN
       { ($2, $3) }
 
@@ -3739,6 +3732,10 @@ pattern_no_exn:
   | mkpat(
       self AS mkrhs(val_ident)
         { Ppat_alias($1, $3) }
+    | self AS DEREF mkrhs(val_ident)
+        { Ppat_alias_deref($1, $4) }
+    | self AS DEREF error
+        { expecting $loc($4) "identifier" }
     | self AS error
         { expecting $loc($3) "identifier" }
     | labeled_tuple_pattern(self)
@@ -3770,6 +3767,8 @@ pattern_gen:
     ) { $1 }
   | addr_pattern_keyword ext_attributes simple_pattern
       { mkpat_attrs ~loc:$sloc (Ppat_addr ($1, $3)) $2}
+  | DEREF ext_attributes simple_pattern
+      { mkpat_attrs ~loc:$sloc (Ppat_deref $3) $2}
   | LAZY ext_attributes simple_pattern
       { mkpat_attrs ~loc:$sloc (Ppat_lazy $3) $2}
 ;
@@ -4168,6 +4167,14 @@ jkind_desc_gen(self):
   | reverse_product_jkind_gen(self) %prec below_AMPERSAND {
       Pjk_product (List.rev $1)
     }
+  | inner = jkind_annotation_gen(self) INHERIT axes = mkrhs(LIDENT)* {
+      match axes with
+      | [] -> Pjk_inherit inner
+      | _ :: _ ->
+        Pjk_operator
+          ({ pjka_loc = make_loc ($startpos, $endpos($2));
+             pjka_desc = Pjk_inherit inner }, axes)
+    }
   | LPAREN inner = self RPAREN axes = mkrhs(LIDENT)* {
       match axes with
       | [] -> inner
@@ -4234,6 +4241,43 @@ jkind_decl:
       let pjkind_loc = make_loc $sloc in
       { pjkind_name; pjkind_manifest; pjkind_attributes; pjkind_loc }
     }
+;
+
+(* Laws: [law_? name p1 ... pn : A1 implies_ ... implies_ Ak implies_ C],
+   where each parameter is [x] or [(x : T)] *)
+
+law_declaration:
+  LAW QUESTION
+  attrs1 = attributes
+  plaw_name = mkrhs(LIDENT)
+  plaw_params = law_param*
+  COLON
+  body = law_body
+  attrs2 = post_item_attributes
+    {
+      let docs = symbol_docs $sloc in
+      let plaw_attributes = add_docs_attrs docs (attrs1 @ attrs2) in
+      let plaw_loc = make_loc $sloc in
+      let plaw_assumptions, plaw_conclusion = body in
+      { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
+        plaw_attributes; plaw_loc }
+    }
+;
+
+law_param:
+  | name = mkrhs(LIDENT)
+      { (name, None) }
+  | LPAREN name = mkrhs(LIDENT) COLON ty = core_type RPAREN
+      { (name, Some ty) }
+;
+
+(* [implies_] only separates the clauses of a law. *)
+law_body:
+  | e = expr
+      { ([], e) }
+  | e = expr IMPLIES rest = law_body
+      { let (assumptions, conclusion) = rest in
+        (e :: assumptions, conclusion) }
 ;
 
 %inline type_param_with_jkind:
@@ -4384,8 +4428,7 @@ generalized_constructor_arguments:
 ;
 
 %inline constructor_argument:
-  gbl=global_flag cty=atomic_type m1=optional_atat_modalities_expr {
-    let modalities = gbl @ m1 in
+  cty=atomic_type modalities=optional_atat_modalities_expr {
     Type.constructor_arg cty ~modalities ~loc:(make_loc $sloc)
   }
 ;
@@ -4401,24 +4444,28 @@ label_declarations:
   | label_declaration_semi                      { [$1] }
   | label_declaration_semi label_declarations   { $1 :: $2 }
 ;
+(* CR layouts: We currently parse [inherit mutable], even though it's invalid,
+   in order to give a clearer "inherit fields cannot be mutable" error. We
+   should parse [mutable inherit] too, for the same reason. *)
 label_declaration:
-    mutable_or_global_flag mkrhs(label) COLON poly_type_no_attr m1=optional_atat_modalities_expr attrs=attributes
+    inherit_=inherit_flag mut=mutable_flag mkrhs(label) COLON
+    poly_type_no_attr modalities=optional_atat_modalities_expr attrs=attributes
       { let info = symbol_info $endpos in
-        let mut, m0 = $1 in
-        let modalities = m0 @ m1 in
-        Type.field $2 $4 ~mut ~modalities ~attrs ~loc:(make_loc $sloc) ~info}
+        Type.field $3 $5 ~inherit_ ~mut ~modalities ~attrs ~loc:(make_loc $sloc)
+          ~info }
 ;
 label_declaration_semi:
-    mutable_or_global_flag mkrhs(label) COLON poly_type_no_attr m1=optional_atat_modalities_expr attrs0=attributes
+    inherit_=inherit_flag mut=mutable_flag mkrhs(label) COLON
+    poly_type_no_attr modalities=optional_atat_modalities_expr
+    attrs0=attributes
       SEMI attrs1=attributes
       { let info =
           match rhs_info $endpos(attrs0) with
           | Some _ as info_before_semi -> info_before_semi
           | None -> symbol_info $endpos
        in
-       let mut, m0 = $1 in
-       let modalities = m0 @ m1 in
-       Type.field $2 $4 ~mut ~modalities ~attrs:(attrs0 @ attrs1) ~loc:(make_loc $sloc) ~info}
+       Type.field $3 $5 ~inherit_ ~mut ~modalities ~attrs:(attrs0 @ attrs1)
+         ~loc:(make_loc $sloc) ~info }
 ;
 
 /* Type Extensions */
@@ -4768,21 +4815,6 @@ strict_function_or_labeled_tuple_type:
   | /* empty */
       { Nolabel }
 ;
-/* Legacy mode annotations */
-%inline mode_legacy:
-   | LOCAL
-       { mkloc (Pmode "local") (make_loc $sloc) }
-;
-
-%inline mode_expr_legacy:
-   | mode_legacy+ { $1 }
-;
-
-%inline optional_mode_expr_legacy:
-   | { [] }
-   | mode_expr_legacy {$1}
-;
-
 /* New mode annotation, introduced by AT or ATAT */
 %inline mode_const:
   | LIDENT { mkloc $1 (make_loc $sloc) }
@@ -4855,8 +4887,7 @@ at_mode_expr:
 ;
 
 %inline with_optional_mode_expr(ty):
-  | m0=optional_mode_expr_legacy ty=ty m1=optional_at_mode_expr {
-    let m = m0 @ m1 in
+  | ty=ty m=optional_at_mode_expr {
     (ty, $loc(ty)), m
   }
 ;
@@ -5455,17 +5486,9 @@ poly_flag:
     /* empty */                                 { false }
   | POLY                                        { true }
 ;
-mutable_or_global_flag:
-    /* empty */
-    { Immutable, [] }
-  | MUTABLE
-    { Mutable, [] }
-  | GLOBAL
-    { Immutable, [ mkloc (Modality "global") (make_loc $sloc)] }
-;
-%inline global_flag:
-           { [] }
-  | GLOBAL { [ mkloc (Modality "global") (make_loc $sloc)] }
+%inline inherit_flag:
+    /* empty */                                 { Not_inherited }
+  | INHERIT                                     { Inherited }
 ;
 virtual_flag:
     /* empty */                                 { Concrete }
@@ -5537,6 +5560,7 @@ single_attr_id:
   | BORROW { "borrow_" }
   | CLASS { "class" }
   | CONSTRAINT { "constraint" }
+  | DEREF { "deref_" }
   | DO { "do" }
   | DONE { "done" }
   | DOWNTO { "downto" }
@@ -5558,7 +5582,6 @@ single_attr_id:
   | LAYOUT { "layout_" }
   | LAZY { "lazy" }
   | LET { "let" }
-  | LOCAL { "local_" }
   | MATCH { "match" }
   | METHOD { "method" }
   | MODULE { "module" }

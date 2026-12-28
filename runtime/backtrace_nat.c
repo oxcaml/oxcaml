@@ -70,6 +70,7 @@ frame_descr * caml_next_frame_descriptor
 
 int caml_alloc_backtrace_buffer(void){
   CAMLassert(Caml_state->backtrace_pos == 0);
+  CAMLassert(Caml_state->backtrace_buffer == NULL);
   Caml_state->backtrace_buffer =
     caml_stat_alloc_noexc(BACKTRACE_BUFFER_SIZE * sizeof(backtrace_slot));
   if (Caml_state->backtrace_buffer == NULL) return -1;
@@ -284,13 +285,14 @@ CAMLprim value caml_get_continuation_callstack (value cont, value max_frames)
   struct stack_info* stack;
 
   /* The raw variant: no need to map the stacks just to read them. */
-  stack = Ptr_val(caml_continuation_take_noexc(cont));
-  if (stack == NULL) caml_raise_continuation_already_resumed();
+  struct stack_info* last = Ptr_val(caml_continuation_take_noexc(cont));
+  if (last == NULL) caml_raise_continuation_already_resumed();
+  stack = Stack_of_embedded_cont(cont);
   {
     CAMLnoalloc;
     slots = get_callstack(stack, Long_val(max_frames), -1,
                           &trace, &trace_size);
-    caml_continuation_replace(cont, stack);
+    caml_continuation_replace(cont, last);
   }
 
   return alloc_callstack(trace, slots);

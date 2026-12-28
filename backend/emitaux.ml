@@ -659,11 +659,19 @@ let register_primary_file ~file_emitter ~sourcefile =
     file_emitter ~file_num:0 ~file_name:sourcefile;
     file_pos_nums := (sourcefile, 0) :: !file_pos_nums)
 
+let debug_line_info_enabled () =
+  is_cfi_enabled () && (!Clflags.debug || Config.with_frame_pointers)
+
+let has_source_line dbg =
+  match List.rev (Debuginfo.Dbg.to_list (Debuginfo.get_dbg dbg)) with
+  | [] -> false
+  | { Debuginfo.dinfo_line; _ } :: _ -> dinfo_line > 0
+
 (* We only display .file if the file has not been seen before. We display .loc
    for every instruction. *)
 let emit_debug_info_gen ?discriminator dbg file_emitter loc_emitter =
   let dbg = Debuginfo.Dbg.to_list (Debuginfo.get_dbg dbg) in
-  if is_cfi_enabled () && (!Clflags.debug || Config.with_frame_pointers)
+  if debug_line_info_enabled ()
   then
     match List.rev dbg with
     | [] -> ()
@@ -813,11 +821,13 @@ let preproc_stack_check ~fun_body ~frame_size ~trap_size =
     | Lop (Stackoffset n) ->
       let s = fs + n in
       loop i.next s (max s max_fs) nontail_flag
-    | Lcall_op (Lcall_ind | Lcall_imm _) -> loop i.next fs max_fs true
+    | Lcall_op (Lcall_ind | Lcall_imm _ | Lprobe _) ->
+      loop i.next fs max_fs true
     | Lprologue | Lepilogue_open | Lepilogue_close
     | Lop
         ( Move | Spill | Reload | Opaque | Begin_region | End_region | Dls_get
-        | Tls_get | Domain_index | Poll | Pause | Const_int _ | Const_float32 _
+        | Tls_get | Domain_index | Thread_self_id | Poll | Pause
+        | Trace_pc_guard_gate | Trace_pc_guard _ | Const_int _ | Const_float32 _
         | Const_float _ | Const_symbol _ | Const_vec128 _ | Const_vec256 _
         | Const_vec512 _ | Const_mask _ | Load _
         | Store (_, _, _)
@@ -827,7 +837,7 @@ let preproc_stack_check ~fun_body ~frame_size ~trap_size =
         | Floatop (_, _)
         | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_is_enabled _
         | Specific _ | Name_for_debugger _ | Alloc _ )
-    | Lcall_op (Ltailcall_ind | Ltailcall_imm _ | Lextcall _ | Lprobe _)
+    | Lcall_op (Ltailcall_ind | Ltailcall_imm _ | Lextcall _)
     | Lreloadretaddr | Lreturn | Llabel_for_jump_target _ | Llabel_for_dwarf _
     | Lbranch _ | Lcondbranch _ | Lcondbranch3 _ | Lswitch _ | Lentertrap
     | Lraise _ ->
@@ -857,7 +867,7 @@ let add_stack_checks_if_needed (fundecl : Linear.fundecl) ~stack_offset
   in
   if insert_stack_check
   then
-    let fun_body =
+    let check =
       (* CR mshinwell: These availability sets aren't taking into account any
          potential clobbers by the stack check. *)
       Linear.instr_cons
@@ -866,7 +876,9 @@ let add_stack_checks_if_needed (fundecl : Linear.fundecl) ~stack_offset
         ~available_across:fundecl.fun_body.available_across fundecl.fun_body
         ~phantom_available_before:fundecl.fun_body.phantom_available_before
     in
-    { fundecl with fun_body }
+    (* The check is at function entry, where the argument registers are live:
+       the emitter must preserve them if the stack is reallocated. *)
+    { fundecl with fun_body = { check with live = fundecl.fun_args } }
   else fundecl
 
 let stapsdt_base_emitted = ref false
@@ -941,7 +953,7 @@ let emit_data_item actions (d : Cmm.data_item) =
   | Cint32 n -> D.int32 (Numbers.Int64.to_int32_exn (Int64.of_nativeint n))
   (* CR mshinwell: Add [Targetint.of_nativeint] *)
   | Cint n -> D.targetint (Targetint.of_int64 (Int64.of_nativeint n))
-  | Csingle f -> D.float32 f
+  | Csingle bits -> D.float32_from_bits bits
   | Cdouble f -> D.float64 f
   (* SIMD vectors respect little-endian byte order *)
   | Cvec128 { word0; word1 } ->
@@ -984,3 +996,79 @@ let reset () =
   reset_debug_info ();
   frame_descriptors := [];
   stapsdt_base_emitted := false
+
+module Emitted_counters = struct
+  type t =
+    { mutable instructions : int;
+      mutable out_of_line_instructions : int;
+      mutable out_of_line : bool;
+      mutable cond_jumps : int;
+      mutable jumps : int;
+      mutable indirect_jumps : int;
+      mutable calls : int;
+      mutable indirect_calls : int;
+      mutable cmovs : int
+    }
+
+  type instruction_kind =
+    | Cond_jump
+    | Jump
+    | Indirect_jump
+    | Call
+    | Indirect_call
+    | Cmov
+    | Other
+
+  let create () =
+    { instructions = 0;
+      out_of_line_instructions = 0;
+      out_of_line = false;
+      cond_jumps = 0;
+      jumps = 0;
+      indirect_jumps = 0;
+      calls = 0;
+      indirect_calls = 0;
+      cmovs = 0
+    }
+
+  let count t kind =
+    t.instructions <- t.instructions + 1;
+    if t.out_of_line
+    then t.out_of_line_instructions <- t.out_of_line_instructions + 1;
+    match kind with
+    | Cond_jump -> t.cond_jumps <- t.cond_jumps + 1
+    | Jump -> t.jumps <- t.jumps + 1
+    | Indirect_jump -> t.indirect_jumps <- t.indirect_jumps + 1
+    | Call -> t.calls <- t.calls + 1
+    | Indirect_call -> t.indirect_calls <- t.indirect_calls + 1
+    | Cmov -> t.cmovs <- t.cmovs + 1
+    | Other -> ()
+
+  let start_out_of_line t = t.out_of_line <- true
+
+  let to_profile_counters t =
+    Profile.Counters.create ()
+    |> Profile.Counters.set "emitted_instruction" t.instructions
+    |> Profile.Counters.set "emitted_instruction_out_of_line"
+         t.out_of_line_instructions
+    |> Profile.Counters.set "emitted_cond_jump" t.cond_jumps
+    |> Profile.Counters.set "emitted_jump" t.jumps
+    |> Profile.Counters.set "emitted_indirect_jump" t.indirect_jumps
+    |> Profile.Counters.set "emitted_call" t.calls
+    |> Profile.Counters.set "emitted_indirect_call" t.indirect_calls
+    |> Profile.Counters.set "emitted_cmov" t.cmovs
+
+  let record f =
+    Profile.record_call_with_gated_counters ~accumulate:true "emit_final"
+      { f =
+          (fun (type c) (counting : c Profile.counting) : (unit * c) ->
+            match counting with
+            | Counting ->
+              let t = create () in
+              f (Some t);
+              (), to_profile_counters t
+            | Not_counting ->
+              f None;
+              (), ())
+      }
+end

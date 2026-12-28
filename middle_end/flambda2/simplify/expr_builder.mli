@@ -61,17 +61,6 @@ val create_let_symbols :
   body:Rebuilt_expr.t ->
   Rebuilt_expr.t * Upwards_acc.t
 
-(** Place lifted constants arising from a let-expr (coming from both the
-    defining_expr and the body). *)
-val place_lifted_constants :
-  Upwards_acc.t ->
-  lifted_constants_from_defining_expr:Lifted_constant_state.t ->
-  lifted_constants_from_body:Lifted_constant_state.t ->
-  put_bindings_around_body:
-    (Upwards_acc.t -> body:Rebuilt_expr.t -> Rebuilt_expr.t * Upwards_acc.t) ->
-  body:Rebuilt_expr.t ->
-  Rebuilt_expr.t * Upwards_acc.t
-
 (** Create a [Switch] expression, save that zero-arm switches are converted to
     [Invalid], and one-arm switches to [Apply_cont]. *)
 val create_switch :
@@ -83,16 +72,11 @@ val create_switch :
 
 type new_let_cont =
   { cont : Continuation.t;
-    handler : Rebuilt_expr.Continuation_handler.t;
-    free_names_of_handler : Name_occurrences.t;
-    cost_metrics_of_handler : Cost_metrics.t
+    handler : Rebuilt_expr.Continuation_handler.t
   }
 
 val bind_let_conts :
-  Upwards_acc.t ->
-  body:Rebuilt_expr.t ->
-  new_let_cont list ->
-  Upwards_acc.t * Rebuilt_expr.t
+  Upwards_acc.t -> body:Rebuilt_expr.t -> new_let_cont list -> Rebuilt_expr.t
 
 val rebuild_invalid :
   Upwards_acc.t ->
@@ -107,9 +91,7 @@ type rewrite_apply_cont_result = private
   | Invalid of { message : string }
   | Apply_cont of Apply_cont.t
   | Expr of
-      (apply_cont_to_expr:
-         (Apply_cont.t -> Rebuilt_expr.t * Cost_metrics.t * Name_occurrences.t) ->
-      Rebuilt_expr.t * Cost_metrics.t * Name_occurrences.t)
+      (apply_cont_to_expr:(Apply_cont.t -> Rebuilt_expr.t) -> Rebuilt_expr.t)
 
 type rewrite_switch_arm_result = private
   | Invalid of { message : string }
@@ -139,7 +121,7 @@ val rewrite_fixed_arity_apply :
   is_cold:bool ->
   [`Unarized] Flambda_arity.t ->
   Apply.t ->
-  Upwards_acc.t * Rebuilt_expr.t
+  Rebuilt_expr.t
 
 val rewrite_exn_continuation :
   Apply_cont_rewrite.t ->

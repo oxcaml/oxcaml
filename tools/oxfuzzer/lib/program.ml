@@ -2,6 +2,7 @@
 open Asttypes
 open Parsetree_helpers
 module Binding = Ir.Binding
+module Eff = Ir.Eff
 module Exn = Ir.Exn
 module Expr = Ir.Expr
 module Function = Ir.Function
@@ -15,17 +16,19 @@ type t =
   { swarm : Config.Swarm.t;
     record_types : Ty.record list;
     exceptions : Exn.t list;
+    effects : Eff.t list;
     variant_types : Ty.variant list;
     functions : Function.t list;
     toplevel_decls : (Binding.t * Expr.t) list;
     toplevel_statement : Statement.t
   }
 
-let create ~swarm ~record_types ~exceptions ~variant_types ~functions
+let create ~swarm ~record_types ~exceptions ~effects ~variant_types ~functions
     ~toplevel_decls ~toplevel_statement =
   { swarm;
     record_types;
     exceptions;
+    effects;
     variant_types;
     functions;
     toplevel_decls;
@@ -218,6 +221,13 @@ let array_primitives =
   in
   let a = Ast_helper.Typ.var "a" None in
   let array = Ast_helper.Typ.constr (lid "array") [a] in
+  (* An array that can be local. The primitives return global elements, as
+     programs only read elements that can be global from local arrays. *)
+  let array_arg =
+    Ast_helper.Typ.constr
+      ~attrs:[Ast_helper.Attr.mk (loc "local_opt") (PStr [])]
+      (lid "array") [a]
+  in
   let int = Ast_helper.Typ.constr (lid "int") [] in
   let unit = Ast_helper.Typ.constr (lid "unit") [] in
   let external_ name primitive args result =
@@ -233,9 +243,10 @@ let array_primitives =
          (Ast_helper.Typ.poly [loc "a", Some separable] typ))
   in
   [ external_ "array_make" "%makearray_dynamic" [int; a] array;
-    external_ "array_get" "%array_safe_get" [array; int] a;
-    external_ "array_set" "%array_safe_set" [array; int; a] unit;
-    external_ "array_length" "%array_length" [array] int ]
+    external_ "array_get" "%array_safe_get" [array_arg; int] a;
+    external_ "array_set" "%array_safe_set" [array_arg; int; a] unit;
+    external_ "array_length" "%array_length" [array_arg] int;
+    external_ "array_blit" "%arrayblit" [array; int; array; int; int] unit ]
 
 let record_declarations records =
   let declaration (record : Ty.record) =
@@ -285,10 +296,10 @@ let variant_declarations variants =
 let rec print_value path ty expr =
   match ty with
   | Ty.Number nty -> print_number nty expr
-  | Ty.Array (nty, dimensions) ->
+  | Ty.Array (element_ty, dimensions) ->
     let rec print_elements depth dimensions array =
       match dimensions with
-      | [] -> print_number nty array
+      | [] -> print_value path element_ty array
       | _ :: rest ->
         let index = path ^ "_index_" ^ string_of_int depth in
         Ast_helper.Exp.for_
@@ -340,6 +351,11 @@ let rec print_value path ty expr =
     apply
       (qualified_ident "Printf" "printf")
       [Ast_helper.Exp.constant (Ast_helper.Const.string "%b "); expr]
+  | Ty.String ->
+    apply
+      (qualified_ident "Printf" "printf")
+      [Ast_helper.Exp.constant (Ast_helper.Const.string "%S "); expr]
+  | Ty.Arrow _ | Ty.Unit_u -> unit_
 
 and print_sum path sum expr =
   let cases =
@@ -457,6 +473,7 @@ let to_code
     { swarm;
       record_types;
       exceptions;
+      effects;
       variant_types;
       functions;
       toplevel_decls = decls;
@@ -497,6 +514,9 @@ let to_code
   in
   let number_types = Config.Swarm.number_types swarm in
   let array_primitives = if swarm.arrays then array_primitives else [] in
+  let poly_ops =
+    if swarm.polymorphic_comparisons then Ir.Poly_op.opaque_definitions else []
+  in
   let float_helpers =
     if swarm.floats
     then
@@ -507,9 +527,23 @@ let to_code
   let structure =
     opens
     @ record_declarations record_types
-    @ List.map Exn.to_code exceptions
+    @ List.filter_map Exn.to_code exceptions
+    (* [Effect.perform] is unsafe on Js_of_ocaml, and any use of it gives a
+       warning since the compiler doesn't know in advance whether we're
+       compiling to JS. We don't fuzz JSOO, so we suppress that warning here. *)
+    (* CR yusumez for selee: revisit this when we add JS/WASM support *)
+    @ (if List.is_empty effects
+       then []
+       else
+         Ast_helper.Str.attribute
+           (Ast_helper.Attr.mk (loc "alert")
+              (PStr
+                 [ Ast_helper.Str.eval
+                     (Ast_helper.Exp.constant
+                        (Ast_helper.Const.string "-unsafe_effects")) ]))
+         :: List.concat_map Eff.to_code effects)
     @ variant_declarations variant_types
-    @ array_primitives @ conversions number_types @ float_helpers
+    @ array_primitives @ poly_ops @ conversions number_types @ float_helpers
     @ List.map Function.to_code functions
     @ [main; run]
   in

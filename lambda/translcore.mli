@@ -23,6 +23,13 @@ open Debuginfo.Scoped_location
 
 val pure_module : module_expr -> let_kind
 
+(* [record_binding_scopes id ~scopes] records that the module or primitive [id]
+   of the current unit is bound in [scopes], which names the closures of the
+   primitives reached through it; [clear_binding_scopes] forgets every such
+   record, at the start of a unit. *)
+val record_binding_scopes : Ident.t -> scopes:scopes -> unit
+val clear_binding_scopes : unit -> unit
+
 (* Used for translating Alloc_heap values in classes and modules. *)
 val transl_exp: scopes:scopes -> Lambda.layout -> expression -> lambda
 val transl_apply: scopes:scopes

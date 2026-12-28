@@ -1,0 +1,5 @@
+File "misspelt.ml", line 1, characters 8-12:
+1 | let b = Fooo.x
+            ^^^^
+Error: Unbound module Fooo
+Hint:    Did you mean Foo?

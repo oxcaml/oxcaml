@@ -29,6 +29,7 @@ EMPTY :=
 SPACE := $(EMPTY) $(EMPTY)
 # $( ) suppresses warning from the alignments in the V_ macros below
 $(SPACE) :=
+HASH := \#
 
 ifeq "$(UNIX_OR_WIN32)" "win32"
 DIR_SEP := \$ # There must a space following the $
@@ -37,6 +38,8 @@ else
 DIR_SEP = /
 CONVERT_PATH = $(strip $(1))
 endif
+
+QUOTE_SINGLE = '$(subst ','\'',$(1))'
 
 V ?= 0
 
@@ -179,6 +182,26 @@ ifeq "$(FUNCTION_SECTIONS)" "true"
 OPTCOMPFLAGS += -function-sections
 endif
 
+ifeq "$(TARGET_LIBDIR_IS_RELATIVE)" "true"
+  SRCDIR_ENCODED = $(subst =,%+,$(subst :,%.,$(subst %,%$(HASH),$(SRCDIR_ABS))))
+  SRCDIR_ABS_REAL := $(shell realpath $(SRCDIR_ABS) 2>/dev/null)
+  SRCDIR_REAL_ENCODED = \
+    $(subst =,%+,$(subst :,%.,$(subst %,%$(HASH),$(SRCDIR_ABS_REAL))))
+  BUILD_PATH_PREFIX_MAP ?=
+  export BUILD_PATH_PREFIX_MAP := \
+    $(BUILD_PATH_PREFIX_MAP)$\
+      :.=$(SRCDIR_ENCODED)$\
+      $(if $(SRCDIR_REAL_ENCODED),:.=$(SRCDIR_REAL_ENCODED))
+endif # ifeq "$(TARGET_LIBDIR_IS_RELATIVE)" "true"
+
+# Allow Makefile.cross to override the Standard Library default for the compiler
+# itself.
+HOST_LIBDIR ?= $(TARGET_LIBDIR)
+
+OC_COMMON_LINKFLAGS += \
+  -set-runtime-default \
+    $(call QUOTE_SINGLE,standard_library_default=$(HOST_LIBDIR))
+
 # The rule to compile C files
 
 # This rule is similar to GNU make's implicit rule, except that it is more
@@ -318,8 +341,20 @@ $(eval $(call _OCAML_COMMON_BASE,$(1)))
 $(basename $(notdir $(1)))_COMMON_LINKFLAGS =
 endef # _OCAML_PROGRAM_BASE
 
+# $(ROOTDIR)/ocamlc needs -launch-method to be given explicitly as its default
+# values are those for the target (cf. --with-target-sh and TARGET_BINDIR).
+BYTECODE_LAUNCHER_FLAGS = \
+  -launch-method $(call QUOTE_SINGLE,$(LAUNCH_METHOD) $(BINDIR)) \
+  -runtime-search $(if $(RUNTIME_SEARCH),$(RUNTIME_SEARCH),disable)
+
+MAYBE_ADD_BYTECODE_LAUNCHER_FLAGS = \
+  $(if $(filter -custom, $(1)),,\
+    -use-prims $(ROOTDIR)/runtime/primitives $(BYTECODE_LAUNCHER_FLAGS))
+
 LINK_BYTECODE_PROGRAM =\
-  $(CAMLC) $(OC_COMMON_LINKFLAGS) $(OC_BYTECODE_LINKFLAGS)
+  $(CAMLC) $(OC_COMMON_LINKFLAGS) \
+    $(call MAYBE_ADD_BYTECODE_LAUNCHER_FLAGS, \
+      $(OC_COMMON_LINKFLAGS) $(OC_BYTECODE_LINKFLAGS)) $(OC_BYTECODE_LINKFLAGS)
 
 # The _OCAML_BYTECODE_PROGRAM macro defines a bytecode program but assuming
 # that _OCAML_PROGRAM_BASE has already been called. Its public counterpart
@@ -343,8 +378,12 @@ $(basename $(notdir $(1)))_BYTECODE_LINKFLAGS =
 
 $(basename $(notdir $(1)))_BYTECODE_LINKCMD = \
 $(strip \
-  $$(CAMLC) $$(OC_COMMON_LINKFLAGS) $$(OC_BYTECODE_LINKFLAGS) \
-  $$($(basename $(notdir $(1)))_COMMON_LINKFLAGS) \
+  $$(CAMLC) $$(OC_COMMON_LINKFLAGS) \
+  $$(call MAYBE_ADD_BYTECODE_LAUNCHER_FLAGS, \
+    $$(OC_COMMON_LINKFLAGS) $$(OC_BYTECODE_LINKFLAGS) \
+    $$($(basename $(notdir $(1)))_COMMON_LINKFLAGS) \
+    $$($(basename $(notdir $(1)))_BYTECODE_LINKFLAGS)) \
+  $$(OC_BYTECODE_LINKFLAGS) $$($(basename $(notdir $(1)))_COMMON_LINKFLAGS) \
   $$($(basename $(notdir $(1)))_BYTECODE_LINKFLAGS))
 
 $(1)$(EXE): $$$$($(basename $(notdir $(1)))_BCOBJS)

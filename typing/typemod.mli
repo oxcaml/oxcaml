@@ -47,6 +47,12 @@ val type_toplevel_phrase:
   Env.t -> Types.signature -> Parsetree.structure ->
   Typedtree.structure * Types.signature * Signature_names.t * Shape.t *
   Env.t
+
+(** [laws_of_toplevel_phrase env sg str] checks that the laws of the toplevel
+    phrase [str] with the signature [sg], typed in the environment [env], can
+    be tested, and returns them. *)
+val laws_of_toplevel_phrase:
+  Env.t -> Types.signature -> Typedtree.structure -> Laws_data.t
 val type_implementation:
   Unit_info.t -> Compilation_unit.t -> Env.t ->
   Parsetree.structure -> Typedtree.implementation
@@ -70,6 +76,12 @@ val arg_signature:
 
 val check_nongen_signature:
         Env.t -> Types.signature -> unit
+
+(** Zap all the mode, jkind, modality and zero_alloc variables in an inferred
+    signature. *)
+val remove_inference_variables_for_printing:
+  Env.t -> Types.signature -> Types.signature
+
         (*
 val type_open_:
         ?used_slot:bool ref -> ?toplevel:bool ->
@@ -95,7 +107,7 @@ val package_units:
 val functorize_interface:
   Env.t ->
   params:(Global_module.Parameter_name.t * Ident.t) list ->
-  module_sigs:(Ident.t * Types.signature) list ->
+  module_sigs:(Ident.t * Types.mentionability * Types.signature) list ->
   Unit_info.t -> Compilation_unit.t -> unit
 
 (** Type-check a [-functorize] bundle implementation: build the bundle's
@@ -106,14 +118,14 @@ val functorize_implementation:
   Env.t ->
   params:(Global_module.Parameter_name.t * Ident.t) list ->
   modules:Global_module.t list ->
-  module_sigs:(Ident.t * Types.signature) list ->
+  module_sigs:(Ident.t * Types.mentionability * Types.signature) list ->
   Unit_info.t -> Compilation_unit.t -> Typedtree.module_coercion
 
 (* Should be in Envaux, but it breaks the build of the debugger *)
 val initial_env:
   loc:Location.t ->
   initially_opened_module:string option ->
-  open_implicit_args:Clflags.open_arg list -> Env.t
+  scope_args:Clflags.scope_arg list -> Env.t
 
 module Sig_component_kind : sig
   type t =
@@ -128,6 +140,7 @@ module Sig_component_kind : sig
     | Class
     | Class_type
     | Jkind
+    | Law
 
   val to_string : t -> string
 end
@@ -178,6 +191,7 @@ type error =
       { vars : type_expr list; item : value_description; mty : module_type }
   | Implementation_is_required of string
   | Interface_not_compiled of string
+  | Pack_interface_is_static of string
   | Not_allowed_in_functor_body of Mtype.Contains_type_or_jkind.t
   | Not_includable_in_functor_body of Mtype.Contains_type_or_jkind.t
   | Not_a_packed_module of type_expr
@@ -210,6 +224,11 @@ type error =
   | Unrepresentable_open of Env.unrepresentable_item
   | Unrepresentable_argument of
       Global_module.Parameter_name.t * Env.unrepresentable_item
+  | Law_parameter_not_representable of
+      { ty : type_expr; violation : Jkind.Violation.t }
+  | Law_duplicate_parameter of { parameter : string }
+  | Law_unannotated_parameter of { parameter : string }
+  | Law_in_recursive_module of { module_name : string; law : string }
 
 exception Error_forward of Location.error
 exception Errors of Location.t * Typing_recovery.Error_set.t

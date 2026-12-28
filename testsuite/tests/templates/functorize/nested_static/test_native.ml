@@ -136,10 +136,11 @@
 
  (* Step 3: pre-instantiate [Stateful[P:P_int]] into [instances/]. *)
 
- flags = "$flg -I p -I p_int -I stateful -instantiate";
+ flags = "$flg -I p -I p_int -I stateful -instantiate \
+   stateful/stateful.cmx P_int";
  module = "";
  program = "instances/stateful-P_int.cmx";
- all_modules = "stateful/stateful.cmx p_int/p_int.cmx";
+ all_modules = "";
  ocamlopt.byte;
 
  (* Step 4: build [Bar], parameterised by [P] and [Q].  Its body

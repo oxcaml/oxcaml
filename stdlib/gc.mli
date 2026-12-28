@@ -158,6 +158,7 @@ type control =
         - [0x08000]    Bytecode executable and shared library search at start-up
         - [0x10000]    GC debugging messages
         - [0x20000]    Changes to the major GC mark stack
+        - [0x40000]    Changes to local allocation arenas
         - [0x10000000] Do not include timestamp and domain ID in log messages
 
        Default: 0. *)

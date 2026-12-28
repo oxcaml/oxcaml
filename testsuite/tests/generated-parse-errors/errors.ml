@@ -649,6 +649,9 @@ function % and assert
 #0 "implementation: FUNCTION UNDERSCORE AS WITH"
 function _ as with
 ;;
+#0 "implementation: FUNCTION UNDERSCORE AS DEREF WITH"
+function _ as deref_ with
+;;
 #0 "implementation: FUNCTION UNDERSCORE BAR UNDERSCORE WITH"
 function _ | _ with
 ;;
@@ -1354,6 +1357,15 @@ let* addr_imm_ % and while
 #0 "implementation: LETOP ADDR_IMM WITH"
 let* addr_imm_ with
 ;;
+#0 "implementation: LETOP DEREF LBRACKETAT AND RBRACKET ASSERT"
+let* deref_ [@ and ] assert
+;;
+#0 "implementation: LETOP DEREF PERCENT AND WHILE"
+let* deref_ % and while
+;;
+#0 "implementation: LETOP DEREF WITH"
+let* deref_ with
+;;
 #0 "implementation: LETOP LAZY LBRACKETAT AND RBRACKET ASSERT"
 let* lazy [@ and ] assert
 ;;
@@ -1512,6 +1524,9 @@ let* UIdent with
 ;;
 #0 "implementation: LETOP UNDERSCORE AS WITH"
 let* _ as with
+;;
+#0 "implementation: LETOP UNDERSCORE AS DEREF WITH"
+let* _ as deref_ with
 ;;
 #0 "implementation: LETOP UNDERSCORE BAR UNDERSCORE WITH"
 let* _ | _ with

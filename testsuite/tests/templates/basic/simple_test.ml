@@ -20,10 +20,10 @@
  module = "monoid_utils.mli monoid_utils.ml";
  ocamlopt.byte;
 
- flags = "-instantiate -dlambda -dcmm";
+ flags = "-instantiate -dlambda -dcmm monoid_utils.cmx String_monoid";
  module = "";
  program = "monoid_utils-String_monoid.cmx";
- all_modules = "monoid_utils.cmx string_monoid.cmx";
+ all_modules = "";
  ocamlopt.byte;
 
  flags = "-w -misplaced-attribute -dlambda";

@@ -124,3 +124,33 @@ let for_compilation_unit compilation_unit =
 
 let is_predef_exn t =
   CU.equal t.compilation_unit CU.predef_exn
+
+let strip_prefix prefix name =
+  if not (String.starts_with ~prefix name) then None
+  else
+    Some (
+      String.sub name
+        (String.length prefix)
+        (String.length name - String.length prefix))
+
+let as_compilation_unit_and_name { compilation_unit; linkage_name; _ } =
+  let name = Linkage_name.to_string linkage_name in
+  if CU.equal compilation_unit CU.predef_exn
+  then
+    match strip_prefix "caml_exn_" name with
+    | None -> None
+    | Some name -> Some (CU.predef_exn, name)
+  else
+    let cunit_linkage_name =
+      linkage_name_for_compilation_unit compilation_unit
+    in
+    if Linkage_name.equal cunit_linkage_name linkage_name
+    then None
+    else
+      match
+        strip_prefix
+          (Linkage_name.to_string cunit_linkage_name ^ member_separator ())
+          name
+      with
+      | None -> None
+      | Some name -> Some (compilation_unit, name)

@@ -403,11 +403,7 @@ and subst_params_and_body env params_and_body =
 and subst_let_cont env (let_cont_expr : Let_cont_expr.t) =
   match let_cont_expr with
   | Non_recursive
-      { handler;
-        num_free_occurrences = _;
-        is_applied_with_traps = _;
-        can_be_lifted = _
-      } ->
+      { handler; num_free_occurrences = _; is_applied_with_traps = _ } ->
     Non_recursive_let_cont_handler.pattern_match handler ~f:(fun cont ~body ->
         let body = subst_expr env body in
         let handler =
@@ -424,7 +420,8 @@ and subst_let_cont env (let_cont_expr : Let_cont_expr.t) =
           Continuation.Lmap.map_sharing (subst_cont_handler env)
             (handlers |> Continuation_handlers.to_map)
         in
-        Let_cont_expr.create_recursive handlers ~invariant_params ~body)
+        Let_cont_expr.create_recursive handlers ~invariant_params ~body
+          ~free_names_of_handlers:Unknown)
 
 and subst_cont_handler env cont_handler =
   Continuation_handler.pattern_match cont_handler ~f:(fun params ~handler ->
@@ -445,12 +442,13 @@ and subst_apply env apply =
   let inlining_state = Apply_expr.inlining_state apply in
   let relative_history = Apply_expr.relative_history apply in
   let position = Apply_expr.position apply in
+  let yielding = Apply_expr.yielding apply in
   let args_arity = Apply_expr.args_arity apply in
   let return_arity = Apply_expr.return_arity apply in
   let callsite_counter = Apply_expr.callsite_counter apply in
   Apply_expr.create ~callee ~continuation exn_continuation ~args ~call_kind
     ~return_mode dbg ~callsite_counter ~inlined ~inlining_state ~probe:None
-    ~position ~relative_history ~args_arity ~return_arity
+    ~position ~yielding ~relative_history ~args_arity ~return_arity
   |> Expr.create_apply
 
 and subst_apply_cont env apply_cont =
@@ -1036,6 +1034,7 @@ let apply_exprs env apply1 apply2 : Expr.t Comparison.t =
          (Apply.inlining_state apply1)
          (Apply.inlining_state apply2)
     && Apply.Position.equal (Apply.position apply1) (Apply.position apply2)
+    && Apply.Yielding.equal (Apply.yielding apply1) (Apply.yielding apply2)
     && Flambda_arity.equal_exact (Apply.args_arity apply1)
          (Apply.args_arity apply2)
     && Flambda_arity.equal_exact
@@ -1076,6 +1075,7 @@ let apply_exprs env apply1 apply2 : Expr.t Comparison.t =
             ~inlined:(Apply.inlined apply1)
             ~inlining_state:(Apply.inlining_state apply1)
             ~probe:None ~position:(Apply.position apply1)
+            ~yielding:(Apply.yielding apply1)
             ~relative_history:(Apply_expr.relative_history apply1)
             ~args_arity:(Apply_expr.args_arity apply1)
             ~return_arity:(Apply_expr.return_arity apply1)
@@ -1284,7 +1284,7 @@ and codes env (code1 : Code.t) (code2 : Code.t) =
          && Inline_attribute.equal (Code.inline code1) (Code.inline code2)
          && Bool.equal (Code.is_a_functor code1) (Code.is_a_functor code2)
          && Recursive.equal (Code.recursive code1) (Code.recursive code2)
-         && Fdo_annotation.equal
+         && Fdo_annotation.With_body_hash.equal
               (Code.fdo_entry_annotation code1)
               (Code.fdo_entry_annotation code2))
 
@@ -1294,14 +1294,12 @@ and let_cont_exprs env (let_cont1 : Let_cont.t) (let_cont2 : Let_cont.t) :
   | ( Non_recursive
         { handler = handler1;
           num_free_occurrences = _;
-          is_applied_with_traps = _;
-          can_be_lifted = can_be_lifted1
+          is_applied_with_traps = _
         },
       Non_recursive
         { handler = handler2;
           num_free_occurrences = _;
-          is_applied_with_traps = _;
-          can_be_lifted = can_be_lifted2
+          is_applied_with_traps = _
         } ) ->
     let module Non_rec = Non_recursive_let_cont_handler in
     let sorts_match =
@@ -1322,7 +1320,7 @@ and let_cont_exprs env (let_cont1 : Let_cont.t) (let_cont2 : Let_cont.t) :
              ~approximant:(fun () ->
                ( subst_expr env body1,
                  subst_cont_handler env (Non_rec.handler handler1) ))
-             ~cond:(sorts_match && Bool.equal can_be_lifted1 can_be_lifted2)
+             ~cond:sorts_match
         |> Comparison.map ~f:(fun (body, handler) ->
             Let_cont.create_non_recursive cont handler ~body
               ~free_names_of_body:Unknown))
@@ -1350,7 +1348,8 @@ and let_cont_exprs env (let_cont1 : Let_cont.t) (let_cont2 : Let_cont.t) :
           (body1, cont_handlers1 |> Continuation_handlers.to_map)
           (body2, cont_handlers2 |> Continuation_handlers.to_map)
         |> Comparison.map ~f:(fun (body, handlers) ->
-            Let_cont_expr.create_recursive handlers ~invariant_params ~body))
+            Let_cont_expr.create_recursive handlers ~invariant_params ~body
+              ~free_names_of_handlers:Unknown))
   | _, _ -> Different { approximant = subst_let_cont env let_cont1 }
 
 and cont_handlers env handler1 handler2 =

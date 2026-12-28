@@ -108,7 +108,8 @@ let meet_variants_don't_lose_aliases () =
               [T.alias_type_of K.value (Simple.var vy)] ) ) ]
     in
     T.variant ~const_ctors ~non_const_ctors Alloc_mode.For_types.heap
-      ~machine_width:Sixty_four
+      ~machine_width:Sixty_four ~is_int:None ~get_tag:None
+      ~extensions:No_extensions
   in
   let ty2 =
     let non_const_ctors =
@@ -121,7 +122,8 @@ let meet_variants_don't_lose_aliases () =
               [T.alias_type_of K.value (Simple.var vb)] ) ) ]
     in
     T.variant ~const_ctors ~non_const_ctors Alloc_mode.For_types.heap
-      ~machine_width:Sixty_four
+      ~machine_width:Sixty_four ~is_int:None ~get_tag:None
+      ~extensions:No_extensions
   in
   match T.meet env ty1 ty2 with
   | Bottom -> assert false
@@ -153,7 +155,8 @@ let meet_variants_don't_lose_aliases () =
                 [T.alias_type_of K.value (Simple.var vb)] ) ) ]
       in
       T.variant ~const_ctors ~non_const_ctors Alloc_mode.For_types.heap
-        ~machine_width:Sixty_four
+        ~machine_width:Sixty_four ~is_int:None ~get_tag:None
+        ~extensions:No_extensions
     in
     let meet_ty = TE.find env (Name.var v_variant) (Some K.value) in
     assert (T.Equal_types_for_debug.equal_type env meet_ty expected_ty);
@@ -183,7 +186,8 @@ let test_join_with_extensions () =
         (Tag.Scannable.Map.of_list
            [ tag_0, (K.Block_shape.Scannable Value_only, [ty]);
              tag_1, (K.Block_shape.Scannable Value_only, []) ])
-      Alloc_mode.For_types.heap ~machine_width:Sixty_four
+      Alloc_mode.For_types.heap ~machine_width:Sixty_four ~is_int:None
+      ~get_tag:None ~extensions:No_extensions
   in
   let env = TE.add_equation env (Name.var y) (make (T.unknown K.value)) in
   let scope = TE.current_scope env in
@@ -247,7 +251,8 @@ let test_join_with_complex_extensions () =
         (Tag.Scannable.Map.of_list
            [ tag_0, (K.Block_shape.Scannable Value_only, tys);
              tag_1, (K.Block_shape.Scannable Value_only, []) ])
-      Alloc_mode.For_types.heap ~machine_width:Sixty_four
+      Alloc_mode.For_types.heap ~machine_width:Sixty_four ~is_int:None
+      ~get_tag:None ~extensions:No_extensions
   in
   let env =
     TE.add_equation env (Name.var z)
@@ -306,6 +311,112 @@ let test_join_with_complex_extensions () =
       ~extra_lifted_consts_in_use_envs:Symbol.Set.empty
   in
   Format.eprintf "Res:@.%a@." TE.print joined_env
+
+let test_join_inverse_relation_not_in_all_envs () =
+  (* This test checks that the join does not recover an inverse relation for a
+     variable that is not defined in all the joined environments.
+
+     We join three environments. In the first two, we have (for different values
+     of tags [Ti] and [Tj]):
+
+     y: Block (T0 [(= a)])
+
+     a: Block (get_tag tag) (Ti [(= u)] (u: (= i))) (Tj [(= u)] (u: (= j)))
+
+     tag: { i j } (%get_tag a)
+
+     u: Tagged_immediate Unknown
+
+     In the third environment we have:
+
+     y: Tagged_immediate Unknown
+
+     u: Tagged_immediate Unknown
+
+     and neither [a] nor [tag] are defined. [u] is defined in all of the
+     environments.
+
+     We can't import the equation on `tag` after the join: doing so would
+     propagate the fact that [a] is a block and, through the [meet], that [u] is
+     one of the four possible values for [i] and [j] in the first two
+     environments. *)
+  let machine_width : Target_system.Machine_width.t = Sixty_four in
+  let define ?(kind = K.value) env v =
+    let v' = Bound_var.create v Flambda_debug_uid.none Name_mode.normal in
+    TE.add_definition env (Bound_name.create_var v') kind
+  in
+  let add_equation env v ty = TE.add_equation env (Name.var v) ty in
+  let equals v = T.alias_type_of K.value (Simple.var v) in
+  let imms l =
+    T.these_tagged_immediates
+      (Target_ocaml_int.Set.of_list
+         (List.map (Target_ocaml_int.of_int machine_width) l))
+  in
+  let variant fields_by_tag =
+    T.variant
+      ~const_ctors:(T.bottom K.naked_immediate)
+      ~non_const_ctors:
+        (Tag.Scannable.Map.of_list
+           (List.map
+              (fun (tag, field) ->
+                ( Tag.Scannable.create_exn tag,
+                  (K.Block_shape.Scannable Value_only, [field]) ))
+              fields_by_tag))
+      Alloc_mode.For_types.heap ~machine_width ~is_int:None ~get_tag:None
+      ~extensions:No_extensions
+  in
+  let env = create_env () in
+  let u = Variable.create "u" K.value in
+  let y = Variable.create "y" K.value in
+  let env = define env u in
+  let env = define env y in
+  let scope = TE.current_scope env in
+  let scoped_env = TE.increment_scope env in
+  let naked_imms l =
+    T.these_naked_immediates
+      (Target_ocaml_int.Set.of_list
+         (List.map (Target_ocaml_int.of_int machine_width) l))
+  in
+  let env_with_block tags =
+    let a = Variable.create "a" K.value in
+    let tag = Variable.create "tag" K.naked_immediate in
+    let env = define scoped_env a in
+    let env = define ~kind:K.naked_immediate env tag in
+    let env =
+      add_equation env a (variant (List.map (fun tag -> tag, equals u) tags))
+    in
+    let env =
+      TE.add_get_tag_relation env (Name.var tag) ~scrutinee:(Simple.var a)
+    in
+    (* This meet creates the env extensions on the type of [a]. *)
+    let env =
+      add_equation env a (variant (List.map (fun tag -> tag, imms [tag]) tags))
+    in
+    let env = add_equation env tag (naked_imms tags) in
+    add_equation env y (variant [0, equals a])
+  in
+  let env1 = env_with_block [0; 1] in
+  let env2 = env_with_block [2; 3] in
+  let env3 = add_equation scoped_env y (imms [0]) in
+  Format.eprintf "First:@.%a@." TE.print env1;
+  Format.eprintf "Second:@.%a@." TE.print env2;
+  Format.eprintf "Third:@.%a@." TE.print env3;
+  let joined_env, _analysis =
+    T.cut_and_n_way_join scoped_env
+      [ env1, Apply_cont_rewrite_id.create (), Inlinable;
+        env2, Apply_cont_rewrite_id.create (), Inlinable;
+        env3, Apply_cont_rewrite_id.create (), Inlinable ]
+      ~params:Bound_parameters.empty ~cut_after:scope
+      ~extra_allowed_names:Name_occurrences.empty
+      ~extra_lifted_consts_in_use_envs:Symbol.Set.empty
+  in
+  Format.eprintf "Res:@.%a@." TE.print joined_env;
+  (* [u] is unconstrained in the third environment: it can be [4]. *)
+  match T.meet joined_env (equals u) (imms [4]) with
+  | Ok _ -> ()
+  | Bottom ->
+    Misc.fatal_errorf "Join incorrectly restricted the type of %a"
+      Variable.print u
 
 let test_meet_two_blocks () =
   let define env v =
@@ -384,7 +495,8 @@ let test_meet_recover_alias () =
       ~non_const_ctors:
         (Tag.Scannable.Map.of_list
            [Tag.Scannable.zero, (K.Block_shape.Scannable Value_only, [])])
-      ~machine_width:Sixty_four
+      ~machine_width:Sixty_four ~is_int:None ~get_tag:None
+      ~extensions:No_extensions
   in
   Format.eprintf "@[<hov 2>first type:@ %a@]@." T.print existing_ty;
   let env = TE.add_equation env (Name.var x) existing_ty in
@@ -596,4 +708,12 @@ let () =
   Format.eprintf "@.MEET ARRAY ELEMENT KINDS@\n@.";
   test_meet_array_element_kinds ();
   Format.eprintf "@.MAKE SUITABLE WITH REMOVED ALIASES@\n@.";
-  test_make_suitable_with_removed_alias ()
+  test_make_suitable_with_removed_alias ();
+  (* The output for the tests below depend on the n-way join being enabled. *)
+  Format.eprintf "@.JOIN INVERSE RELATION NOT IN ALL ENVS@\n@.";
+  let saved_join_algorithm = !Oxcaml_flags.Flambda2.join_algorithm in
+  Oxcaml_flags.Flambda2.join_algorithm := Oxcaml_flags.Set Oxcaml_flags.N_way;
+  Fun.protect
+    ~finally:(fun () ->
+      Oxcaml_flags.Flambda2.join_algorithm := saved_join_algorithm)
+    test_join_inverse_relation_not_in_all_envs

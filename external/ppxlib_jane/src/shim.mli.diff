@@ -47,6 +47,9 @@
 -|type nonrec jkind_declaration = jkind_declaration =
 +|and jkind_declaration =
 @|============================================================
+-|type nonrec law_declaration = law_declaration =
++|type law_declaration =
+@|============================================================
 -|  type t = type_declaration =
 +|  type t =
 @|============================================================
@@ -108,6 +111,9 @@
 +|  type t =
 @|============================================================
 -|  type t = functor_parameter =
++|  type t =
+@|============================================================
+-|  type t = with_constraint =
 +|  type t =
 @|============================================================
 -|  type t = module_type_desc =

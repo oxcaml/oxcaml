@@ -371,6 +371,7 @@ and copy_jkind_annotation_desc :
   | Pjk_kind_of x0 -> Pjk_kind_of (copy_core_type x0)
   | Pjk_product x0 ->
     Pjk_product (List.map copy_jkind_annotation x0)
+  | Pjk_inherit x0 -> Pjk_inherit (copy_jkind_annotation x0)
 
 and copy_jkind_annotation :
   Ast_999.Parsetree.jkind_annotation -> Ast_500.Parsetree.jkind_annotation =
@@ -389,6 +390,20 @@ and copy_jkind_declaration :
     pjkind_manifest = Option.map copy_jkind_annotation pjkind_manifest;
     pjkind_attributes = copy_attributes pjkind_attributes;
     pjkind_loc = copy_location pjkind_loc }
+
+and copy_law_declaration :
+  Ast_999.Parsetree.law_declaration -> Ast_500.Parsetree.law_declaration =
+  fun { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
+        plaw_attributes; plaw_loc } ->
+  { plaw_name = copy_loc (fun x -> x) plaw_name;
+    plaw_params =
+      List.map
+        (fun (x, ty) -> copy_loc (fun x -> x) x, Option.map copy_core_type ty)
+        plaw_params;
+    plaw_assumptions = List.map copy_expression plaw_assumptions;
+    plaw_conclusion = copy_expression plaw_conclusion;
+    plaw_attributes = copy_attributes plaw_attributes;
+    plaw_loc = copy_location plaw_loc }
 
 and copy_direction_flag :
     Ast_999.Asttypes.direction_flag -> Ast_500.Asttypes.direction_flag =
@@ -504,6 +519,11 @@ and copy_pattern_desc :
       Ast_500.Parsetree.Ppat_type (copy_loc copy_Longident_t x0)
   | Ast_999.Parsetree.Ppat_addr (x0, x1) ->
       Ast_500.Parsetree.Ppat_addr (copy_mutable_flag x0, copy_pattern x1)
+  | Ast_999.Parsetree.Ppat_deref x0 ->
+      Ast_500.Parsetree.Ppat_deref (copy_pattern x0)
+  | Ast_999.Parsetree.Ppat_alias_deref (x0, x1) ->
+      Ast_500.Parsetree.Ppat_alias_deref
+        (copy_pattern x0, copy_loc (fun x -> x) x1)
   | Ast_999.Parsetree.Ppat_lazy x0 ->
       Ast_500.Parsetree.Ppat_lazy (copy_pattern x0)
   | Ast_999.Parsetree.Ppat_unpack x0 ->
@@ -734,6 +754,8 @@ and copy_structure_item_desc :
       Ast_500.Parsetree.Pstr_extension (copy_extension x0, copy_attributes x1)
   | Ast_999.Parsetree.Pstr_jkind x0 ->
       Ast_500.Parsetree.Pstr_jkind (copy_jkind_declaration x0)
+  | Ast_999.Parsetree.Pstr_law x0 ->
+      Ast_500.Parsetree.Pstr_law (copy_law_declaration x0)
 
 and copy_include_declaration :
     Ast_999.Parsetree.include_declaration ->
@@ -1044,6 +1066,8 @@ and copy_signature_item_desc :
       Ast_500.Parsetree.Psig_extension (copy_extension x0, copy_attributes x1)
   | Ast_999.Parsetree.Psig_jkind x0 ->
       Ast_500.Parsetree.Psig_jkind (copy_jkind_declaration x0)
+  | Ast_999.Parsetree.Psig_law x0 ->
+      Ast_500.Parsetree.Psig_law (copy_law_declaration x0)
 
 and copy_class_type_declaration :
     Ast_999.Parsetree.class_type_declaration ->
@@ -1443,6 +1467,7 @@ and copy_label_declaration :
     Ast_999.Parsetree.label_declaration -> Ast_500.Parsetree.label_declaration =
  fun {
        Ast_999.Parsetree.pld_name;
+       Ast_999.Parsetree.pld_inherit;
        Ast_999.Parsetree.pld_mutable;
        Ast_999.Parsetree.pld_modalities;
        Ast_999.Parsetree.pld_type;
@@ -1451,6 +1476,7 @@ and copy_label_declaration :
      } ->
   {
     Ast_500.Parsetree.pld_name = copy_loc (fun x -> x) pld_name;
+    Ast_500.Parsetree.pld_inherit = copy_inherit_flag pld_inherit;
     Ast_500.Parsetree.pld_mutable = copy_mutable_flag pld_mutable;
     Ast_500.Parsetree.pld_modalities = copy_modalities pld_modalities;
     Ast_500.Parsetree.pld_type = copy_core_type pld_type;
@@ -1462,6 +1488,11 @@ and copy_mutable_flag :
     Ast_999.Asttypes.mutable_flag -> Ast_500.Asttypes.mutable_flag = function
   | Ast_999.Asttypes.Immutable -> Ast_500.Asttypes.Immutable
   | Ast_999.Asttypes.Mutable -> Ast_500.Asttypes.Mutable
+
+and copy_inherit_flag :
+    Ast_999.Asttypes.inherit_flag -> Ast_500.Asttypes.inherit_flag = function
+  | Ast_999.Asttypes.Not_inherited -> Ast_500.Asttypes.Not_inherited
+  | Ast_999.Asttypes.Inherited -> Ast_500.Asttypes.Inherited
 
 and copy_access_flag :
     Ast_999.Asttypes.access_flag -> Ast_500.Asttypes.access_flag = function

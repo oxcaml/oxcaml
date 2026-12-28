@@ -120,7 +120,7 @@ let remember phrase_name signature repr =
   List.iteri (fun i sg ->
     match sg with
     | Sig_value  (id, _, _)
-    | Sig_module (id, _, _, _, _)
+    | Sig_module (id, _, _, _, _, _)
     | Sig_typext (id, _, _, _)
     | Sig_class  (id, _, _, _) ->
       remembered := Ident.add id (phrase_name, i, repr) !remembered
@@ -163,11 +163,8 @@ let mod_field obj (module_repr : Lambda.module_representation) pos =
   else
   match module_repr with
   | Module_value_only _ -> Some (Obj.field obj pos)
-  | Module_mixed (shape, _) ->
-    let shape =
-      Mixed_block_shape.of_mixed_block_elements shape
-        ~print_locality:(fun ppf () -> Format.fprintf ppf "()")
-    in
+  | Module_mixed shape ->
+    let shape = Mixed_block_shape.of_layouts shape in
     let new_pos =
       match Mixed_block_shape.lookup_path_producing_new_indexes shape [pos] with
       | [new_pos] -> Some new_pos
@@ -202,7 +199,7 @@ let rec eval_address = function
       end
 
 let eval_path find env path =
-  match find path env with
+  match find ~loc:Location.none path env with
   | addr -> eval_address addr
   | exception Not_found ->
       fatal_error ("Cannot find address for: " ^ (Path.name path))
@@ -507,7 +504,9 @@ let execute_phrase print_outcome ppf phr =
       let coercion =
         Includemod.signatures oldenv ~mark:true ~modes sg sg'
       in
+      let laws = Typemod.laws_of_toplevel_phrase oldenv sg' str in
       Typecore.force_delayed_checks ();
+      if !Clflags.dump_laws then Laws_data.print ppf laws;
       let str, sg', rewritten =
         match str.str_items with
         | [ { str_desc = Tstr_eval (e, sort, attrs) ; str_loc = loc } ]
@@ -811,7 +810,7 @@ let set_paths () =
      but keep the directories that user code linked in with ocamlmktop
      may have added to load_path. *)
   let expand = Misc.expand_directory Config.standard_library in
-  let expand_entry (e : Clflags.visible_include) : Clflags.visible_include =
+  let expand_entry (e : Clflags.include_dir) : Clflags.include_dir =
     { path = expand e.path; cmx_guaranteed = e.cmx_guaranteed }
   in
   let include_no_cmx path = { Clflags.path ; cmx_guaranteed = false } in
@@ -826,7 +825,7 @@ let set_paths () =
     ]
   in
   let hidden = List.concat [
-      List.map expand (List.rev !Clflags.hidden_include_dirs);
+      List.map expand_entry (List.rev !Clflags.hidden_include_dirs);
       hidden
     ]
   in

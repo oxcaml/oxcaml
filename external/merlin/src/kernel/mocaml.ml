@@ -65,7 +65,7 @@ let setup_reader_config config =
   nopervasives := ocaml.nopervasives;
   strict_formats := ocaml.strict_formats;
   syntax_quotations := ocaml.syntax_quotations;
-  open_args := ocaml.open_args;
+  scope_args := ocaml.scope_args;
   cmi_file := ocaml.cmi_file;
   as_parameter := ocaml.as_parameter;
   zero_alloc_check := ocaml.zero_alloc_check;
@@ -80,13 +80,13 @@ let init_params params =
 
 let setup_typer_config config =
   setup_reader_config config;
-  let visible =
-    Mconfig.build_path config
-    |> List.map ~f:(fun path : Clflags.visible_include ->
+  let to_include_dirs =
+    List.map ~f:(fun path : Clflags.include_dir ->
         (* [cmx_guaranteed] isn't relevant to Merlin, so we can fill in a bogus value *)
         { path; cmx_guaranteed = false })
   in
-  let hidden = Mconfig.hidden_build_path config in
+  let visible = to_include_dirs (Mconfig.build_path config) in
+  let hidden = to_include_dirs (Mconfig.hidden_build_path config) in
   Load_path.(init ~auto_include:no_auto_include ~visible ~hidden);
   init_params config.ocaml.parameters
 
@@ -156,4 +156,6 @@ let clear_caches () =
 let flush_caches ?older_than () =
   Cmi_cache.flush ?older_than ();
   Cmt_cache.flush ?older_than ();
-  Merlin_index_format.Index_cache.flush ?older_than ()
+  Merlin_index_format.Index_cache.flush ?older_than ();
+  Dot_merlin_reader.flush ?older_than ();
+  Findlib.flush ?older_than ()

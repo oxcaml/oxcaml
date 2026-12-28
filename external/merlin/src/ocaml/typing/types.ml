@@ -305,6 +305,16 @@ and jkind_declaration =
     jkind_loc : Location.t
   }
 
+and law_declaration =
+  {
+    law_params : (Ident.t * type_expr) list;
+    law_assumptions : Spec.expression list;
+    law_conclusion : Spec.expression;
+    law_attributes : Parsetree.attributes;
+    law_uid : Shape.Uid.t;
+    law_loc : Location.t
+  }
+
 module TransientTypeOps = struct
   type t = type_expr
   let compare t1 t2 = t1.id - t2.id
@@ -363,12 +373,13 @@ and method_privacy =
      0 <= may_pos <= pos
      0 <= may_weak <= may_neg <= neg
      0 <= inj
+     0 <= may_noncontractive
    may_pos/may_neg mean possible positive/negative occurrences;
      thus, may_pos + may_neg = invariant
    Additionally, the following implications are valid
      pos => inj
      neg => inj
-   Examples:
+   Examples (all of which are also may_noncontractive):
      type 'a t        : may_pos + may_neg
      type +'a t       : may_pos
      type -'a t       : may_neg
@@ -387,32 +398,46 @@ and method_privacy =
 
 module Variance = struct
   type t = int
-  type f = May_pos | May_neg | May_weak | Inj | Pos | Neg | Inv
+  type f =
+    | May_pos | May_neg | May_weak | May_noncontractive
+    | Inj | Pos | Neg | Inv
   let single = function
     | May_pos -> 1
     | May_neg -> 2 + 4
     | May_weak -> 4
-    | Inj -> 8
-    | Pos -> 16 + 8 + 1
-    | Neg -> 32 + 8 + 4 + 2
-    | Inv -> 63
+    | May_noncontractive -> 8
+    | Inj -> 16
+    | Pos -> 32 + 16 + 1
+    | Neg -> 64 + 16 + 4 + 2
+    | Inv -> 127
   let union v1 v2 = v1 lor v2
   let inter v1 v2 = v1 land v2
+  let subtract v1 v2 = v1 land (lnot v2)
   let subset v1 v2 = (v1 land v2 = v1)
   let eq (v1 : t) v2 = (v1 = v2)
   let set x v = union v (single x)
+  let unset x v = subtract v (single x)
   let set_if b x v = if b then set x v else v
   let mem x = subset (single x)
   let null = 0
-  let unknown = 7
+  let unknown = 15
   let full = single Inv
-  let covariant = single Pos
-  let contravariant = single Neg
+  let covariant = union (single Pos) (single May_noncontractive)
+  let contravariant = union (single Neg) (single May_noncontractive)
   let swap f1 f2 v v' =
     set_if (mem f2 v) f1 (set_if (mem f1 v) f2 v')
   let conjugate v =
-    let v' = inter v (union (single Inj) (single May_weak)) in
+    let v' =
+      inter v
+        (union (single Inj)
+           (union (single May_weak) (single May_noncontractive)))
+    in
     swap Pos Neg v (swap May_pos May_neg v v')
+  let contractive v = unset May_noncontractive v
+
+  let contractive_if_rectypes_enabled vari =
+    if !Clflags.recursive_types then contractive vari else vari
+
   let compose v1 v2 =
     if mem Inv v1 && mem Inj v2 then full else
     let mp =
@@ -420,15 +445,18 @@ module Variance = struct
     and mn =
       mem May_pos v1 && mem May_neg v2 || mem May_neg v1 && mem May_pos v2
     and mw = mem May_weak v1 && v2 <> null || v1 <> null && mem May_weak v2
+    and mnc = mem May_noncontractive v1 && mem May_noncontractive v2
     and inj = mem Inj v1 && mem Inj v2
     and pos = mem Pos v1 && mem Pos v2 || mem Neg v1 && mem Neg v2
     and neg = mem Pos v1 && mem Neg v2 || mem Neg v1 && mem Pos v2 in
     List.fold_left (fun v (b,f) -> set_if b f v) null
-      [mp, May_pos; mn, May_neg; mw, May_weak; inj, Inj; pos, Pos; neg, Neg]
+      [mp, May_pos; mn, May_neg; mw, May_weak; mnc, May_noncontractive;
+       inj, Inj; pos, Pos; neg, Neg]
   let strengthen v =
-    if mem May_neg v then v else v land (full - single May_weak)
+    if mem May_neg v then v else v land (unset May_weak full)
   let get_upper v = (mem May_pos v, mem May_neg v)
   let get_lower v = (mem Pos v, mem Neg v, mem Inj v)
+  let is_null v = (v = null)
   let unknown_signature ~injective ~arity =
     let v = if injective then set Inj unknown else unknown in
     Misc.replicate_list v arity
@@ -513,7 +541,6 @@ and type_origin =
 
 and mixed_block_element =
   | Scannable of Jkind_types.Scannable_axes.t
-  | Float_boxed
   | Float64
   | Float32
   | Bits8
@@ -541,7 +568,7 @@ and record_representation =
   | Record_float
   | Record_ufloat
   | Record_mixed of mixed_product_shape
-  | Record_dummy of { represent_as_float_array : bool; flatten_floats : bool }
+  | Record_dummy of { represent_as_float_array : bool }
   | Record_undetermined
   | Record_variable of (Jkind_types.Sort.t * type_expr) array
 
@@ -573,6 +600,7 @@ and constructor_representation =
 and label_declaration =
   {
     ld_id: Ident.t;
+    ld_inherit: inherit_flag;
     ld_mutable: mutability;
     ld_modalities: Mode.Modality.Const.t;
     ld_type: type_expr;
@@ -661,6 +689,10 @@ type visibility =
   | Exported
   | Hidden
 
+type mentionability =
+  | Mentionable
+  | Unmentionable
+
 type rec_status =
   Trec_not                   (* first in a nonrecursive group *)
 | Trec_first                 (* first in a recursive group *)
@@ -729,6 +761,8 @@ module type Wrapped = sig
     Mty_ident of Path.t
   | Mty_signature of signature
   | Mty_functor of functor_parameter * module_type * Mode.With_locality.lr
+                   * Mode.Staticity.Const.t
+      (* [Mode.Staticity.Const.t] is [Static] for template functors. *)
   | Mty_alias of Path.t
   | Mty_strengthen of module_type * Path.t * Aliasability.t
       (* See comments about the aliasability of strengthening in mtype.ml *)
@@ -748,10 +782,12 @@ module type Wrapped = sig
   | Sig_typext of Ident.t * extension_constructor * ext_status * visibility
   | Sig_module of
       Ident.t * module_presence * module_declaration * rec_status * visibility
+      * mentionability
   | Sig_modtype of Ident.t * modtype_declaration * visibility
   | Sig_class of Ident.t * class_declaration * rec_status * visibility
   | Sig_class_type of Ident.t * class_type_declaration * rec_status * visibility
   | Sig_jkind of Ident.t * jkind_declaration * visibility
+  | Sig_law of Ident.t * law_declaration * visibility
 
   and module_declaration =
   {
@@ -802,7 +838,7 @@ module Make_wrapped(Wrap : Wrap) = struct
       end
     | Sig_typext _ ->
       Fixed Jkind_types.Sort.(of_const Const.for_type_extension)
-    | Sig_module(_, pres, _, _, _) ->
+    | Sig_module(_, pres, _, _, _, _) ->
       begin match pres with
       | Mp_present ->
         Fixed Jkind_types.Sort.(of_const Const.for_module)
@@ -810,7 +846,8 @@ module Make_wrapped(Wrap : Wrap) = struct
       end
     | Sig_class _ ->
         Fixed Jkind_types.Sort.(of_const Const.for_class)
-    | Sig_type _ | Sig_modtype _ | Sig_class_type _ | Sig_jkind _ ->
+    | Sig_type _ | Sig_modtype _ | Sig_class_type _ | Sig_jkind _
+    | Sig_law _ ->
       Absent_at_runtime
 
   let expect_fixed_representation items =
@@ -839,8 +876,8 @@ module Map_wrapped(From : Wrapped)(To : Wrapped) = struct
   let rec module_type m = function
     | Mty_ident p -> To.Mty_ident p
     | Mty_alias p -> To.Mty_alias p
-    | Mty_functor (parm,mty,mm) ->
-        To.Mty_functor (functor_parameter m parm, module_type m mty, mm)
+    | Mty_functor (parm,mty,mm,st) ->
+        To.Mty_functor (functor_parameter m parm, module_type m mty, mm, st)
     | Mty_signature sg -> To.Mty_signature (signature m sg)
     | Mty_for_hole -> To.Mty_for_hole
     | Mty_strengthen (mty,p,aliasable) ->
@@ -848,7 +885,7 @@ module Map_wrapped(From : Wrapped)(To : Wrapped) = struct
 
   and functor_parameter m = function
       | Unit -> To.Unit
-      | Named (id,mty,mm) -> To.Named (id, module_type m mty,mm)
+      | Named (id, mty, mm) -> To.Named (id, module_type m mty, mm)
 
   let value_description m vd = m.map_value_description m vd
 
@@ -875,8 +912,8 @@ module Map_wrapped(From : Wrapped)(To : Wrapped) = struct
         To.Sig_value (id, value_description m vd, vis)
     | Sig_type (id,td,rs,vis) ->
         To.Sig_type (id,td,rs,vis)
-    | Sig_module (id,pres,md,rs,vis) ->
-        To.Sig_module (id, pres, module_declaration m md, rs, vis)
+    | Sig_module (id,pres,md,rs,vis,ment) ->
+        To.Sig_module (id, pres, module_declaration m md, rs, vis, ment)
     | Sig_modtype (id,mtd,vis) ->
         To.Sig_modtype (id, modtype_declaration m mtd, vis)
     | Sig_typext (id,ec,es,vis) ->
@@ -887,6 +924,8 @@ module Map_wrapped(From : Wrapped)(To : Wrapped) = struct
         To.Sig_class_type (id,ctd,rs,vis)
     | Sig_jkind (id,jkd,vis) ->
         To.Sig_jkind (id,jkd,vis)
+    | Sig_law (id,ld,vis) ->
+        To.Sig_law (id,ld,vis)
 end
 
 include Make_wrapped(struct type 'a t = 'a end)
@@ -913,7 +952,7 @@ let compare_tag t1 t2 =
 let rec equal_mixed_block_element_up_to_scannable_axes e1 e2 =
   match e1, e2 with
   | Scannable _, Scannable _
-  | Float64, Float64 | Float32, Float32 | Float_boxed, Float_boxed
+  | Float64, Float64 | Float32, Float32
   | Word, Word | Untagged_immediate, Untagged_immediate
   | Bits8, Bits8 | Bits16, Bits16
   | Bits32, Bits32 | Bits64, Bits64
@@ -926,7 +965,7 @@ let rec equal_mixed_block_element_up_to_scannable_axes e1 e2 =
          equal_mixed_block_element_up_to_scannable_axes es1 es2
   | Addressable e1, Addressable e2
     -> equal_mixed_block_element_up_to_scannable_axes e1 e2
-  | ( Scannable _ | Float64 | Float32 | Float_boxed | Word | Untagged_immediate
+  | ( Scannable _ | Float64 | Float32 | Word | Untagged_immediate
     | Bits8 | Bits16 | Bits32 | Bits64 | Vec128 | Vec256 | Vec512 | Mask
     | Product _ | Void | Addressable _ ), _
     -> false
@@ -938,7 +977,6 @@ let rec compare_mixed_block_element e1 e2 =
     | Less -> -1
     | Equal -> 0
     | Not_le -> 1)
-  | Float_boxed, Float_boxed
   | Float64, Float64 | Float32, Float32
   | Word, Word | Untagged_immediate, Untagged_immediate
   | Bits8, Bits8 | Bits16, Bits16 | Bits32, Bits32 | Bits64, Bits64
@@ -951,8 +989,6 @@ let rec compare_mixed_block_element e1 e2 =
   | Addressable e1, Addressable e2 -> compare_mixed_block_element e1 e2
   | Scannable _, _ -> -1
   | _, Scannable _ -> 1
-  | Float_boxed, _ -> -1
-  | _, Float_boxed -> 1
   | Float64, _ -> -1
   | _, Float64 -> 1
   | Float32, _ -> -1
@@ -1037,9 +1073,9 @@ let equal_record_representation_up_to_scannable_axes r1 r2 = match r1, r2 with
       true
   | Record_mixed mx1, Record_mixed mx2 ->
       equal_mixed_product_shape_up_to_scannable_axes mx1 mx2
-  | Record_dummy { represent_as_float_array = a1; flatten_floats = b1 },
-    Record_dummy { represent_as_float_array = a2; flatten_floats = b2 } ->
-      Bool.equal a1 a2 && Bool.equal b1 b2
+  | Record_dummy { represent_as_float_array = a1 },
+    Record_dummy { represent_as_float_array = a2 } ->
+      Bool.equal a1 a2
   | Record_undetermined, Record_undetermined -> true
   (* [Record_variable] only appears in the typedtree, never in a decl. *)
   | Record_variable _, _ | _, Record_variable _ ->
@@ -1108,20 +1144,57 @@ let rec mixed_block_element_of_const_sort (sort : Jkind_types.Sort.Const.t) =
   | Univar _ -> Misc.fatal_error "mixed_block_element_of_const_sort: Univar"
   | Genvar _ -> Misc.fatal_error "mixed_block_element_of_const_sort: Genvar"
 
+let rec mixed_block_element_of_const_layout
+    (layout : Jkind_types.Layout.Const.t) =
+  match layout with
+  | Any _ | Genvar _ -> None
+  | Base (base, sa) -> Some (mixed_block_element_of_base base sa)
+  | Box (_, sa) -> Some (Scannable sa)
+  | Product ls ->
+    Misc.Stdlib.Array.all_somes
+      (Misc.Stdlib.Array.of_list_map mixed_block_element_of_const_layout ls)
+    |> Option.map (fun elts -> Product elts)
+  | Addressable layout ->
+    Option.map
+      (fun elt -> Addressable elt)
+      (mixed_block_element_of_const_layout layout)
+  | Univar _ -> Misc.fatal_error "mixed_block_element_of_const_layout: Univar"
+
+let rec is_scannable_element = function
+  | Scannable _ -> true
+  | Addressable elt -> is_scannable_element elt
+  | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Vec128 | Vec256
+  | Vec512 | Mask | Word | Untagged_immediate | Void | Product _ ->
+    false
+
+let field_kind_operator ld : Jkind_types.Kind_operator.t =
+  match ld.ld_inherit with
+  | Not_inherited -> Addressable
+  | Inherited -> Id
+
 let find_unboxed_type decl =
   match decl.type_kind with
-    Type_record
-      ([{ld_type = arg; ld_modalities = ms; _}],
+    Type_record_unboxed_product
+      ([{ld_type = arg; ld_modalities = ms; ld_mutable = mut; _ } as ld],
+       (Record_unboxed_product | Record_unboxed_product_undetermined), _) ->
+    Some (arg, ms, mut, field_kind_operator ld)
+  | Type_record
+      ([{ld_type = arg; ld_modalities = ms; ld_mutable = mut; _}],
        Record_unboxed, _)
   | Type_record
-      ([{ld_type = arg; ld_modalities = ms; _ }],
+      ([{ld_type = arg; ld_modalities = ms; ld_mutable = mut; _ }],
        Record_inlined (_, _, Variant_unboxed), _)
-  | Type_record_unboxed_product
-      ([{ld_type = arg; ld_modalities = ms; _ }],
-       (Record_unboxed_product | Record_unboxed_product_undetermined), _)
-  | Type_variant ([{cd_args = Cstr_tuple [{ca_type = arg; ca_modalities = ms; _}]; _}], Variant_unboxed, _)
-  | Type_variant ([{cd_args = Cstr_record [{ld_type = arg; ld_modalities = ms; _}]; _}], Variant_unboxed, _) ->
-    Some (arg, ms)
+  | Type_variant
+      ([{cd_args =
+           Cstr_record
+             [{ld_type = arg; ld_modalities = ms; ld_mutable = mut; _}];
+         _}],
+       Variant_unboxed, _) ->
+    Some (arg, ms, mut, Jkind_types.Kind_operator.Id)
+  | Type_variant
+      ([{cd_args = Cstr_tuple [{ca_type = arg; ca_modalities = ms; _}]; _}],
+       Variant_unboxed, _) ->
+    Some (arg, ms, Immutable, Jkind_types.Kind_operator.Id)
   | Type_record (_, ( Record_inlined _ | Record_unboxed
                     | Record_boxed | Record_float | Record_ufloat
                     | Record_mixed _ | Record_dummy _ | Record_undetermined
@@ -1138,18 +1211,24 @@ let item_visibility = function
   | Sig_value (_, _, vis)
   | Sig_type (_, _, _, vis)
   | Sig_typext (_, _, _, vis)
-  | Sig_module (_, _, _, _, vis)
+  | Sig_module (_, _, _, _, vis, _)
   | Sig_modtype (_, _, vis)
   | Sig_class (_, _, _, vis)
   | Sig_class_type (_, _, _, vis)
-  | Sig_jkind (_, _, vis) -> vis
+  | Sig_jkind (_, _, vis)
+  | Sig_law (_, _, vis) -> vis
+
+let item_mentionability = function
+  | Sig_module (_, _, _, _, _, ment) -> ment
+  | Sig_value _ | Sig_type _ | Sig_typext _ | Sig_modtype _ | Sig_class _
+  | Sig_class_type _ | Sig_jkind _ | Sig_law _ -> Mentionable
 
 let rec bound_value_identifiers = function
     [] -> []
   | Sig_value(id, {val_kind = Val_reg _}, _) :: rem ->
       id :: bound_value_identifiers rem
   | Sig_typext(id, _, _, _) :: rem -> id :: bound_value_identifiers rem
-  | Sig_module(id, Mp_present, _, _, _) :: rem ->
+  | Sig_module(id, Mp_present, _, _, _, _) :: rem ->
       id :: bound_value_identifiers rem
   | Sig_class(id, _, _, _) :: rem -> id :: bound_value_identifiers rem
   | _ :: rem -> bound_value_identifiers rem
@@ -1158,11 +1237,12 @@ let signature_item_id = function
   | Sig_value (id, _, _)
   | Sig_type (id, _, _, _)
   | Sig_typext (id, _, _, _)
-  | Sig_module (id, _, _, _, _)
+  | Sig_module (id, _, _, _, _, _)
   | Sig_modtype (id, _, _)
   | Sig_class (id, _, _, _)
   | Sig_class_type (id, _, _, _)
   | Sig_jkind (id, _, _)
+  | Sig_law (id, _, _)
     -> id
 
 type arg_signature = {
@@ -1172,7 +1252,6 @@ type arg_signature = {
 
 let rec mixed_block_element_to_string = function
   | Scannable _ -> "Scannable"
-  | Float_boxed -> "Float_boxed"
   | Float32 -> "Float32"
   | Float64 -> "Float64"
   | Bits8 -> "Bits8"
@@ -1195,7 +1274,6 @@ let rec mixed_block_element_to_string = function
 
 let rec mixed_block_element_to_lowercase_string = function
   | Scannable _ -> "scannable"
-  | Float_boxed -> "float"
   | Float32 -> "float32"
   | Float64 -> "float64"
   | Bits8 -> "bits8"
@@ -1360,6 +1438,8 @@ let not_marked_node mark t =
   | Mark {mark} -> (repr t).scope land mark = 0
   | Hash {visited} -> not (TransientTypeHash.mem visited (repr t))
 
+let marked_node mark t = not (not_marked_node mark t)
+
 (* transient type_expr *)
 
 module Transient_expr = struct
@@ -1375,7 +1455,16 @@ module Transient_expr = struct
     match ty.desc with
     | Tvar { name; _ } ->
       set_desc ty (Tvar { name; jkind = jkind' })
-    | _ -> Misc.fatal_error "set_var_jkind called on non-var"
+    | _ -> Misc.fatal_error "set_var_jkind called on non-Tvar"
+  let set_jkind ty jkind' =
+    match ty.desc with
+    | Tvar { name; _ } ->
+      set_desc ty (Tvar { name; jkind = jkind' })
+    | Tunivar { name; _ } ->
+      set_desc ty (Tunivar { name; jkind = jkind' })
+    | Tof_kind _ ->
+      set_desc ty (Tof_kind jkind')
+    | _ -> Misc.fatal_error "set_jkind called on non-Tvar/Tunivar/Tof_kind"
   let get_scope ty = ty.scope land scope_mask
   let get_marks ty = ty.scope lsr 27
   let set_scope ty sc =
@@ -1397,6 +1486,7 @@ end
 
 (* setting marks *)
 let try_mark_node mark t = Transient_expr.try_mark_node mark (repr t)
+let mark_node mark t = ignore (try_mark_node mark t)
 
 (* Comparison for [type_expr]; cannot be used for functors *)
 
@@ -1788,6 +1878,10 @@ let set_var_jkind ty jkind =
   let ty = repr ty in
   log_type ty;
   Transient_expr.set_var_jkind ty jkind
+let set_jkind ty jkind =
+  let ty = repr ty in
+  log_type ty;
+  Transient_expr.set_jkind ty jkind
 let set_univar rty ty =
   log_change (Cuniv (rty, !rty)); rty := Some ty
 let set_name nm v =
@@ -1893,6 +1987,12 @@ let class_mode =
     ~hint_monadic:hint
     ~hint_comonadic:hint
     Const.legacy)
+
+(* In modules, we take classes as implicitly under a [@@ dynamic] modality. *)
+let class_modality =
+  Mode.(Modality.(
+    Const.set (Monadic Staticity)
+      (Monadic.Atom.Join_const Staticity.Dynamic) Const.id))
 
 let toplevel_mode =
   let hint : _ Mode.Hint.const = Legacy Toplevel in

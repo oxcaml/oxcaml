@@ -122,7 +122,7 @@ module Runtime_coercion = struct
         either
           (first_item_transposition path 0) pos_cc_list
           (first_non_id path 0) pos_cc_list
-    | Tcoerce_functor(arg,res,_) ->
+    | Tcoerce_functor(arg,res,_,_) ->
         either
           (first_change_under (InArg::path)) arg
           (first_change_under (InBody::path)) res
@@ -177,13 +177,13 @@ module Runtime_coercion = struct
     | Mty_signature s , [] -> List.rev ctx, s
     | Mty_signature s, Item k :: q ->
         begin match runtime_item k s with
-        | Sig_module (id, _, md,_,_) ->
+        | Sig_module (id, _, md,_,_,_) ->
             find env (Context.Module id :: ctx) q md.md_type
         | _ -> raise Not_found
         end
-    | Mty_functor(Named (_,mt,_) as arg,_,_), InArg :: q ->
+    | Mty_functor(Named (_,mt,_) as arg,_,_,_), InArg :: q ->
         find env (Context.Arg arg :: ctx) q mt
-    | Mty_functor(arg, mt,_), InBody :: q ->
+    | Mty_functor(arg, mt,_,_), InBody :: q ->
         find env (Context.Body arg :: ctx) q mt
     | _ -> raise Not_found
 
@@ -306,12 +306,13 @@ module Is_modal = struct
     | Core s -> core_sigitem_symptom s
     | Module_type d -> module_type_symptom d.symptom
     | Module_type_declaration _ | Unrepresentable_item _ -> None
+    | Mentionability _ -> None
 
   and core_sigitem_symptom = function
     | Value_descriptions d -> value_mismatch d.symptom
     | Class_declarations d -> class_declaration_symptom d.symptom
     | Type_declarations _ | Extension_constructors _ | Class_type_declarations _
-    | Modalities _ | Jkind_declarations _ -> None
+    | Modalities _ | Jkind_declarations _ | Law_declarations _ -> None
 
   and class_declaration_symptom = function
     | Class_mode e ->
@@ -956,6 +957,17 @@ let core env id x =
         (Out_type.tree_of_jkind_declaration id diff.expected)
         (Includecore.report_jkind_mismatch "the first" "the second")
         diff.symptom show_locs (diff.got.jkind_loc, diff.expected.jkind_loc)
+  | Err.Law_declarations diff ->
+      Fmt.dprintf "@[<v>@[<hv>%s:@;<1 2>%a@ %s@;<1 2>%a@]%a%a@]"
+        "Laws do not match"
+        !Oprint.out_sig_item
+        (Out_type.tree_of_law_declaration id diff.got)
+        "is not included in"
+        !Oprint.out_sig_item
+        (Out_type.tree_of_law_declaration id diff.expected)
+        (Includecore.report_law_mismatch env ~impl:diff.got
+           ~intf:diff.expected)
+        diff.symptom show_locs (diff.got.law_loc, diff.expected.law_loc)
 
 let missing_field ppf item =
   let id, loc, kind =  Includemod.item_ident_name item in
@@ -1144,6 +1156,13 @@ and functor_symptom ~expansion_token ~env ~before ~ctx = function
   | Result res ->
       module_type ~expansion_token ~eqmode:false ~env ~before ~ctx res
   | Params d -> functor_params ~expansion_token ~env ~before ~ctx d
+  | Staticity ->
+      let printer =
+        Fmt.dprintf
+          "@[Their staticities disagree:@ \
+          one is a template functor@ and the other is not.@]"
+      in
+      dwith_context ctx printer :: before
 
 and signature ~expansion_token ~env:_ ~before ~ctx sgs =
   Printtyp.wrap_printing_env ~error:true sgs.env (fun () ->
@@ -1178,6 +1197,29 @@ and sigitem ~expansion_token ~env ~before ~ctx (name,s) = match s with
           (Jkind.Violation.report_with_offender
              ~offender:(fun ppf -> Printtyp.type_expr ppf ty) env.i_env)
           violation
+      in
+      dwith_context ctx printer :: before
+  | Mentionability { got = Unmentionable; expected = Mentionable; _ } ->
+      let printer =
+        Fmt.dprintf
+          "@[<hv>%a cannot be referenced by name,@ \
+           so the interface cannot export it@]"
+          Style.inline_code (Ident.name name)
+      in
+      dwith_context ctx printer :: before
+  | Mentionability { got; expected; _ } ->
+      let describe : Types.mentionability -> string = function
+        | Mentionable -> "mentionable"
+        | Unmentionable -> "unmentionable"
+      in
+      let printer =
+        Fmt.dprintf
+          "@[<v>@[<hv>%a is %s in the implementation,@ \
+           but the interface requires it to be %s@]@,\
+           @{<error>@[<hov 2>Note: this mentionability mismatch should not be \
+           reported.@ If you hit this case, report it to the Jane Street \
+           compilers team.@]@}@]"
+          Style.inline_code (Ident.name name) (describe got) (describe expected)
       in
       dwith_context ctx printer :: before
 and module_type_decl ~expansion_token ~env ~before ~ctx id diff =
@@ -1369,7 +1411,7 @@ let register () =
   Location.register_error_of_exn
     (function
       | Includemod.Error err -> Some (report_error_doc err)
-      | Includemod.Apply_error {loc; env; app_name; mty_f; args} ->
+      | Includemod.Apply_error.In_context {loc; env; app_name; mty_f; args} ->
           Some (Printtyp.wrap_printing_env env ~error:true (fun () ->
               report_apply_error_doc ~loc env (app_name, mty_f, args))
             )

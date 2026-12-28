@@ -452,6 +452,8 @@ File "implementation: FUNCTION PERCENT AND ASSERT", line 1, characters 15-21:
 Error: Syntax error
 File "implementation: FUNCTION UNDERSCORE AS WITH", line 1, characters 14-18:
 Error: Syntax error: identifier expected.
+File "implementation: FUNCTION UNDERSCORE AS DEREF WITH", line 1, characters 21-25:
+Error: Syntax error: identifier expected.
 File "implementation: FUNCTION UNDERSCORE BAR UNDERSCORE WITH", line 1, characters 15-19:
 Error: Syntax error
 File "implementation: FUNCTION UNDERSCORE BAR WITH", line 1, characters 13-17:
@@ -968,6 +970,12 @@ File "implementation: LETOP ADDR_IMM PERCENT AND WHILE", line 1, characters 21-2
 Error: Syntax error
 File "implementation: LETOP ADDR_IMM WITH", line 1, characters 15-19:
 Error: Syntax error
+File "implementation: LETOP DEREF LBRACKETAT AND RBRACKET ASSERT", line 1, characters 21-27:
+Error: Syntax error
+File "implementation: LETOP DEREF PERCENT AND WHILE", line 1, characters 18-23:
+Error: Syntax error
+File "implementation: LETOP DEREF WITH", line 1, characters 12-16:
+Error: Syntax error
 File "implementation: LETOP LAZY LBRACKETAT AND RBRACKET ASSERT", line 1, characters 19-25:
 Error: Syntax error
 File "implementation: LETOP LAZY PERCENT AND WHILE", line 1, characters 16-21:
@@ -1105,6 +1113,8 @@ Error: Syntax error
 File "implementation: LETOP UIDENT WITH", line 1, characters 12-16:
 Error: Syntax error
 File "implementation: LETOP UNDERSCORE AS WITH", line 1, characters 10-14:
+Error: Syntax error: identifier expected.
+File "implementation: LETOP UNDERSCORE AS DEREF WITH", line 1, characters 17-21:
 Error: Syntax error: identifier expected.
 File "implementation: LETOP UNDERSCORE BAR UNDERSCORE WITH", line 1, characters 11-15:
 Error: Syntax error

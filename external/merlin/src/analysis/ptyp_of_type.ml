@@ -17,7 +17,7 @@ let rec module_type =
     Ast_helper.Mty.ident (Location.mknoloc (Untypeast.lident_of_path path))
   | Mty_alias path ->
     Ast_helper.Mty.alias (Location.mknoloc (Untypeast.lident_of_path path))
-  | Mty_functor (param, type_out, ret_mode) ->
+  | Mty_functor (param, type_out, ret_mode, _) ->
     let param =
       match param with
       | Unit -> Parsetree.Unit
@@ -213,8 +213,9 @@ and constructor_argument { ca_type; ca_loc; ca_modalities; ca_sort = _ } =
   }
 
 and label_declaration
-    { ld_id; ld_mutable; ld_type; ld_attributes; ld_modalities; _ } =
-  Ast_helper.Type.field ~attrs:ld_attributes
+    { ld_id; ld_inherit; ld_mutable; ld_type; ld_attributes; ld_modalities; _ }
+    =
+  Ast_helper.Type.field ~attrs:ld_attributes ~inherit_:ld_inherit
     ~mut:
       (match ld_mutable with
       | Mutable _ -> Mutable
@@ -287,7 +288,7 @@ and signature_item (str_item : Types.signature_item) =
     Sig.type_ rec_flag [ type_declaration id type_decl ]
   | Sig_modtype (id, modtype_decl, _visibility) ->
     Sig.modtype @@ modtype_declaration id modtype_decl
-  | Sig_module (id, _, mod_decl, _, _) ->
+  | Sig_module (id, _, mod_decl, _, _, _) ->
     Sig.module_ @@ module_declaration id mod_decl
   | Sig_jkind (id, jkind_decl, _visibility) ->
     Sig.jkind @@ jkind_declaration id jkind_decl
@@ -310,6 +311,14 @@ and signature_item (str_item : Types.signature_item) =
     let str =
       Format.asprintf
         "Construct does not handle classes yet. Please replace this comment by \
+         [%s]'s definition."
+        (Ident.name id)
+    in
+    Sig.text [ Docstrings.docstring str Location.none ] |> List.hd
+  | Sig_law (id, _, _) ->
+    let str =
+      Format.asprintf
+        "Construct does not handle laws yet. Please replace this comment by \
          [%s]'s definition."
         (Ident.name id)
     in

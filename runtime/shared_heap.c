@@ -16,6 +16,7 @@
 #define CAML_INTERNALS
 
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include "caml/addrmap.h"
@@ -34,6 +35,10 @@
 #include "caml/sizeclasses.h"
 #include "caml/startup_aux.h"
 #include "caml/weak.h"
+
+#ifdef HAS_MALLOC_TRIM
+#include <malloc.h> /* for malloc_trim; HAS_MALLOC_TRIM is from s.h */
+#endif
 
 CAMLexport atomic_uintnat caml_compactions_count;
 uintnat caml_pool_min_chunk_bsz = 8 * 1024 * 1024; /* 8 MB */
@@ -60,6 +65,11 @@ static_assert(sizeof(pool) == Bsize_wsize(POOL_HEADER_WSIZE), "");
 #define POOL_END(p) ((header_t*)(p) + POOL_WSIZE)
 #define POOL_BLOCKS(sz) ((POOL_WSIZE - POOL_HEADER_WSIZE) / \
                          whsize_sizeclass[sz])
+
+/* A free block in a pool has header word [Pool_free_hd], with the
+ * freelist link in field 0. */
+#define Pool_free_hd        ((header_t)0)
+#define Is_pool_free_hd(hd) ((hd) == Pool_free_hd)
 
 typedef struct large_alloc {
   caml_domain_state* owner;
@@ -446,7 +456,7 @@ static void calc_pool_stats(pool* a, sizeclass_t sz, struct heap_stats* s)
 
   while (p + wh <= end) {
     header_t hd = (header_t)atomic_load_relaxed((atomic_uintnat*)p);
-    if (hd) {
+    if (!Is_pool_free_hd(hd)) {
       s->pool_live_words += Whsize_hd(hd);
       s->pool_frag_words += wh - Whsize_hd(hd);
       s->pool_live_blocks++;
@@ -472,12 +482,12 @@ Caml_inline void pool_initialize(pool* r,
   r->next_obj = 0;
   r->sz = sz;
 
-  p[0] = 0;
+  p[0] = Pool_free_hd;
   p[1] = 0;
   p += wh;
 
   while (p + wh <= end) {
-    p[0] = 0; /* zero header indicates free object */
+    p[0] = Pool_free_hd;
     p[1] = (value)(p - wh);
     #ifdef DEBUG
     for (int w = 2 ; w < wh; w++) {
@@ -528,7 +538,7 @@ static pool* pool_global_adopt(struct caml_heap_state* local, sizeclass_t sz)
       {
         value* next_obj = r->next_obj;
         while( next_obj ) {
-          CAMLassert(next_obj[0] == 0);
+          CAMLassert(Is_pool_free_hd(next_obj[0]));
           next_obj = (value*)next_obj[1];
         }
       }
@@ -649,12 +659,12 @@ static void* pool_allocate(struct caml_heap_state* local, sizeclass_t sz) {
   p = r->next_obj;
   next = (value*)p[1];
   r->next_obj = next;
-  CAMLassert(p[0] == 0);
+  CAMLassert(Is_pool_free_hd(p[0]));
   if (!next) {
     avail_pool_full(local, sz);
   }
 
-  CAMLassert(r->next_obj == 0 || *r->next_obj == 0);
+  CAMLassert(r->next_obj == 0 || Is_pool_free_hd(*r->next_obj));
   return p;
 }
 
@@ -824,13 +834,13 @@ static intnat pool_sweep(struct caml_heap_state* local, pool** plist,
       header_t hd = (header_t)atomic_load_relaxed((atomic_uintnat*)p);
       /* TODO: optimize prefetch displacement; possibly a multiple of wh? */
       caml_prefetchr((char*)p + caml_plat_pagesize);
-      if (hd == 0) {
+      if (Is_pool_free_hd(hd)) {
         /* already on freelist */
         all_used = 0;
       } else if (Has_status_hd(hd, garbage)) {
         clear_garbage(p, hd, wh, local);
         /* add to freelist */
-        atomic_store_relaxed((atomic_uintnat*)p, 0);
+        atomic_store_relaxed((atomic_uintnat*)p, Pool_free_hd);
         p[1] = (value)a->next_obj;
         CAMLassert(Is_block((value)p));
         a->next_obj = (value*)p;
@@ -915,7 +925,7 @@ static intnat extent_sweep(struct caml_heap_state* local, intnat budget) {
     value *next; /* next value of p */
     /* The header being read here may be concurrently written by a thread doing
        marking. This is fine because marking can only make UNMARKED objects
-       MARKED (or NOT_MARKABLE with Cont_tag). */
+       MARKED. */
     header_t hd = Hd_hp(hp);
     if (Is_extent_free_hd(hd)) {
       free = true;
@@ -1075,10 +1085,10 @@ static void pool_finalise(struct caml_heap_state* local, pool** plist,
 
     while (p + wh <= end) {
       header_t hd = (header_t)atomic_load_relaxed((atomic_uintnat*)p);
-      if (hd != 0) {
+      if (!Is_pool_free_hd(hd)) {
         CAMLassert(Whsize_hd(hd) <= wh);
         maybe_finalise((value*) p, hd);
-        atomic_store_relaxed((atomic_uintnat*)p, 0);
+        atomic_store_relaxed((atomic_uintnat*)p, Pool_free_hd);
         p[1] = (value)0;
       }
       p += wh;
@@ -1135,7 +1145,8 @@ void caml_redarken_pool(struct pool* r, scanning_action f, void* fdata) {
 
   while (p + wh <= end) {
     header_t hd = p[0];
-    if (hd != 0 && Has_status_hd(hd, caml_global_heap_state.MARKED)) {
+    if (!Is_pool_free_hd(hd) &&
+        Has_status_hd(hd, caml_global_heap_state.MARKED)) {
       f(fdata, Val_hp(p), 0);
     }
     p += wh;
@@ -1269,17 +1280,20 @@ static void verify_object(struct heap_verify_state* st, value v) {
   if (*entry != ADDRMAP_NOT_PRESENT) return;
   *entry = 1;
 
+  if (Is_embedded_cont(v)) {
+    if (Ptr_val(Cont_last_fiber(v)) != NULL)
+      caml_scan_stack(verify_push, verify_scanning_flags, st,
+                      Stack_of_embedded_cont(v), (value *)Cont_gc_regs(v));
+    return;
+  }
+
   if (Has_status_val(v, NOT_MARKABLE)) return;
   st->objs++;
 
   CAMLassert(Has_status_val(v, caml_global_heap_state.UNMARKED));
+  CAMLassert(Tag_val(v) != Cont_tag);
 
-  if (Tag_val(v) == Cont_tag) {
-    struct stack_info* stk = Ptr_val(Field(v, 0));
-    value *gc_regs = caml_continuation_gc_regs(v);
-    if (stk != NULL)
-      caml_scan_stack(verify_push, verify_scanning_flags, st, stk, gc_regs);
-  } else if (Scannable_val(v)) {
+  if (Scannable_val(v)) {
     int i = 0;
     if (Tag_val(v) == Closure_tag) {
       i = Start_env_closinfo(Closinfo_val(v));
@@ -1395,6 +1409,8 @@ static void compact_debug_check_heap_start(struct caml_heap_state *heap,
 /* Given a single value `v`, found at `p`, check if it points to an
    evacuated block, and if so update it using the forwarding pointer
    created by the compactor. */
+static uintnat compact_fix_epoch = 0;
+
 static inline void compact_update_value(void* ignored,
                                         value v,
                                         volatile value* p)
@@ -1415,8 +1431,22 @@ static inline void compact_update_value(void* ignored,
     }
 
     /* non-markable blocks can't move */
-    if (Has_status_val(v, NOT_MARKABLE))
+    if (Has_status_val(v, NOT_MARKABLE)) {
+      if (Is_embedded_cont(v)) {
+        struct stack_info* cont_stk = Stack_of_embedded_cont(v);
+        uintnat current_compact = compact_fix_epoch;
+        uintnat prev = atomic_load_relaxed(&cont_stk->compact_cycle);
+        if (prev != current_compact &&
+            atomic_compare_exchange_strong(&cont_stk->compact_cycle, &prev,
+                                           current_compact)) {
+          if (Ptr_val(Cont_last_fiber(v)) != NULL) {
+            caml_scan_stack(&compact_update_value, 0, NULL, cont_stk,
+                            cont_stk->cont_gc_regs);
+          }
+        }
+      }
       return;
+  }
 
     if (Whsize_val(v) <= SIZECLASS_MAX) {
       /* MARKED header status means the location `p` points to a block that
@@ -1447,9 +1477,9 @@ static void compact_update_block(header_t* p)
 {
   header_t hd = Hd_hp(p);
 
-  /* We should never be called with a block that has a zero header (this would
+  /* We should never be called with a free block (this would
     indicate a bug in traversing the shared pools). */
-  CAMLassert(hd != 0);
+  CAMLassert(!Is_pool_free_hd(hd));
 
   tag_t tag = Tag_hd(hd);
 
@@ -1457,26 +1487,18 @@ static void compact_update_block(header_t* p)
     large allocations. We could find it in roots but those use
     [compact_update_value]. */
   CAMLassert(tag != Infix_tag);
+  CAMLassert(tag != Cont_tag);
 
-  if (tag == Cont_tag) {
-    value v = Val_hp(p);
-    value stk = Field(v, 0);
-    if (Ptr_val(stk)) {
-      value *gc_regs = caml_continuation_gc_regs(v);
-      caml_scan_stack(&compact_update_value, 0, NULL, Ptr_val(stk), gc_regs);
-    }
-  } else {
-    uintnat offset = 0;
+  uintnat offset = 0;
 
-    if (tag == Closure_tag) {
-      offset = Start_env_closinfo(Closinfo_val(Val_hp(p)));
-    }
+  if (tag == Closure_tag) {
+    offset = Start_env_closinfo(Closinfo_val(Val_hp(p)));
+  }
 
-    if (Scannable_tag(tag)) {
-      mlsize_t scannable_wosz = Scannable_wosize_hd(hd);
-      for (mlsize_t i = offset; i < scannable_wosz; i++) {
-        compact_update_value_at(&Field(Val_hp(p), i));
-      }
+  if (Scannable_tag(tag)) {
+    mlsize_t scannable_wosz = Scannable_wosize_hd(hd);
+    for (mlsize_t i = offset; i < scannable_wosz; i++) {
+      compact_update_value_at(&Field(Val_hp(p), i));
     }
   }
 }
@@ -1684,15 +1706,14 @@ void compact_phase_one_mark(struct caml_heap_state* heap)
 
       while (p + wh <= end) {
         header_t h = (header_t)atomic_load_relaxed((atomic_uintnat*)p);
-        /* A zero header indicates an empty space */
-        if (h) {
+        if (!Is_pool_free_hd(h)) {
           if (Has_status_hd(h, caml_global_heap_state.UNMARKED)) {
             /* Count UNMARKED (live) block */
             total_live_blocks++;
           } else if (Has_status_hd(h, caml_global_heap_state.GARBAGE)) {
             /* Free GARBAGE block so it can be evacuated into. */
             clear_garbage(p, h, wh, heap);
-            atomic_store_relaxed((atomic_uintnat *)p, 0);
+            atomic_store_relaxed((atomic_uintnat *)p, Pool_free_hd);
             p[1] = (value)cur_pool->next_obj;
             cur_pool->next_obj = (value *)p;
           }
@@ -2061,8 +2082,7 @@ void compact_run_phase(struct caml_heap_state* heap,
       while (p + wh <= end) {
         header_t hd = (header_t)atomic_load_relaxed((atomic_uintnat*)p);
 
-        /* A zero header indicates an empty space */
-        if (hd) {
+        if (!Is_pool_free_hd(hd)) {
           CAMLassert (!Has_status_hd(hd, caml_global_heap_state.MARKED));
           CAMLassert (!Has_status_hd(hd, NOT_MARKABLE));
 
@@ -2149,6 +2169,9 @@ void compact_run_phase(struct caml_heap_state* heap,
 
   compact_debug_check_heap(heap);
 
+  if (participants[0] == Caml_state) {
+    compact_fix_epoch++;
+  }
   caml_global_barrier(participating_count);
   compact_fix(participants[0] == Caml_state);
   caml_global_barrier(participating_count);
@@ -2209,6 +2232,44 @@ static bool should_run_phase_two = false;
   very specific conditions the compaction algorithm expects.
 */
 
+/* An entry point to a patched TCMalloc that returns free memory to
+   the OS without breaking up any hugepage. Weak, so NULL unless
+   linked against a TCMalloc providing it (weakness is ELF only).
+
+   We deliberately do not use TCMalloc's unrestricted release call
+   (ReleaseMemoryToSystem): that one unmaps the free tails of
+   partially-used hugepages, which splits them, so the memory still
+   live on those hugepages loses its TLB coverage. */
+#if defined(__GNUC__) && defined(__ELF__)
+#define MAYBE_HAS_TCMALLOC
+extern size_t
+MallocExtension_Internal_ReleaseMemoryToSystemWithoutBreakingHugepages(void)
+  CAMLweakdef;
+#endif
+
+/* After compaction, ask the C allocator to return free memory to the OS.
+ * Where TCMalloc offers the call above, use it. Otherwise fall back to
+ * malloc_trim, which both glibc and TCMalloc implement, and which in
+ * TCMalloc's case releases only entirely free hugepages. */
+static void compact_release_malloc_memory(void)
+{
+#ifdef MAYBE_HAS_TCMALLOC
+  if (MallocExtension_Internal_ReleaseMemoryToSystemWithoutBreakingHugepages
+      != NULL) {
+    size_t released =
+      MallocExtension_Internal_ReleaseMemoryToSystemWithoutBreakingHugepages();
+    CAML_GC_MESSAGE(COMPACT,
+                    "Released %zu bytes of TCMalloc memory to the OS.\n",
+                    released);
+    return;
+  }
+#endif
+#ifdef HAS_MALLOC_TRIM
+  /* TCMalloc's malloc_trim always returns zero. */
+  malloc_trim(0);
+#endif
+}
+
 void caml_compact_heap(caml_domain_state* domain_state,
                        int participating_count,
                        caml_domain_state** participants)
@@ -2254,6 +2315,7 @@ void caml_compact_heap(caml_domain_state* domain_state,
        last minor collection: return their mappings to the OS. */
     caml_stack_cache_compact_from_stw_single();
 #endif
+    compact_release_malloc_memory();
      /* We are done, increment the compaction count */
     (void)caml_atomic_counter_incr(&caml_compactions_count);
     CAML_GC_MESSAGE(COMPACT,
@@ -2292,8 +2354,9 @@ static void verify_pool(pool* a, sizeclass_t sz, struct mem_stats* s) {
          NOT_MARKABLE, which is of no consequence for this verification
          (namely, that there is no garbage left). */
       header_t hd = Hd_hp(p);
-      CAMLassert(hd == 0 || !Has_status_hd(hd, caml_global_heap_state.GARBAGE));
-      if (hd) {
+      CAMLassert(Is_pool_free_hd(hd) ||
+                 !Has_status_hd(hd, caml_global_heap_state.GARBAGE));
+      if (!Is_pool_free_hd(hd)) {
         s->live += Whsize_hd(hd);
         s->overhead += wh - Whsize_hd(hd);
         s->live_blocks++;

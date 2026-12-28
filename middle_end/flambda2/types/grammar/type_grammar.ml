@@ -27,7 +27,6 @@ module Int32 = Numeric_types.Int32
 module Int64 = Numeric_types.Int64
 module RWC = Reg_width_const
 module TD = Type_descr
-open Or_bottom.Let_syntax
 open Or_unknown.Let_syntax
 
 module Block_size = struct
@@ -281,7 +280,8 @@ and ('lattice, 'shape, 'maps_to) row_like_case =
     env_extension : env_extension
   }
 
-and row_like_block_case = (Block_size.t, K.Block_shape.t, t array) row_like_case
+and row_like_block_case =
+  (Block_size.t, K.Block_shape.t, t iarray) row_like_case
 
 and row_like_for_blocks =
   { known_tags : row_like_block_case Or_unknown.t Tag.Map.t;
@@ -320,7 +320,7 @@ and function_type =
   }
 
 and array_contents =
-  | Immutable of { fields : t array }
+  | Immutable of { fields : t iarray }
   | Mutable
 
 and env_extension = { equations : t Name.Map.t } [@@unboxed]
@@ -540,7 +540,7 @@ and free_names_head_of_kind_value_non_null ~follow_value_slots head =
         contents = Known (Immutable { fields });
         alloc_mode = _
       } ->
-    Array.fold_left
+    Iarray.fold_left
       (fun free_names field ->
         Name_occurrences.union free_names
           (free_names0 ~follow_value_slots field))
@@ -548,13 +548,11 @@ and free_names_head_of_kind_value_non_null ~follow_value_slots head =
       fields
 
 and free_names_inverse_relations0 ~follow_value_slots:_ inverse_relations =
-  Relation.Map.fold
-    (fun _ names free_names ->
-      Name.Set.fold
-        (fun name free_names ->
-          Name_occurrences.add_name free_names name Name_mode.in_types)
-        names free_names)
-    inverse_relations Name_occurrences.empty
+  Name_occurrences.free_names_map ~fold:Relation.Map.fold
+    ~add_key:(fun free_names _relation -> free_names)
+    ~free_names_value:(fun names ->
+      Name_occurrences.create_names names Name_mode.in_types)
+    inverse_relations
 
 and free_names_head_of_kind_naked_immediate0 ~follow_value_slots head =
   free_names_inverse_relations0 ~follow_value_slots (inverse_relations head)
@@ -687,7 +685,7 @@ and free_names_value_slot_indexed_product ~follow_value_slots
     value_slot_components_by_index Name_occurrences.empty
 
 and free_names_int_indexed_product ~follow_value_slots fields =
-  Array.fold_left
+  Iarray.fold_left
     (fun free_names_acc t ->
       Name_occurrences.union (free_names0 ~follow_value_slots t) free_names_acc)
     Name_occurrences.empty fields
@@ -702,13 +700,9 @@ and free_names_function_type ~follow_value_slots
       code_id Name_mode.normal
 
 and free_names_env_extension ~follow_value_slots { equations } =
-  Name.Map.fold
-    (fun name t acc ->
-      let acc =
-        Name_occurrences.union acc (free_names0 ~follow_value_slots t)
-      in
-      Name_occurrences.add_name acc name Name_mode.in_types)
-    equations Name_occurrences.empty
+  Name_occurrences.free_names_name_map
+    (free_names0 ~follow_value_slots)
+    equations Name_mode.in_types
 
 and free_names_variant_extensions ~follow_value_slots
     (extensions : variant_extensions) =
@@ -955,7 +949,7 @@ and apply_renaming_head_of_kind_value_non_null head renaming =
       } ->
     let length' = apply_renaming length renaming in
     let fields' =
-      Misc.Stdlib.Array.map_sharing
+      Misc.Stdlib.Iarray.map_sharing
         (fun field -> apply_renaming field renaming)
         fields
     in
@@ -970,19 +964,7 @@ and apply_renaming_head_of_kind_value_non_null head renaming =
         }
 
 and apply_renaming_inverse_relations inverse_relations renaming =
-  Relation.Map.map_sharing
-    (fun names ->
-      let changed = ref false in
-      let names' =
-        Name.Set.fold
-          (fun name names ->
-            let name' = Renaming.apply_name renaming name in
-            if name' != name then changed := true;
-            Name.Set.add name' names)
-          names Name.Set.empty
-      in
-      if !changed then names' else names)
-    inverse_relations
+  Relation.Map.map_sharing (Renaming.apply_name_set renaming) inverse_relations
 
 and apply_renaming_head_of_kind_naked_immediate head renaming =
   let inverse_relations = inverse_relations head in
@@ -1169,7 +1151,7 @@ and apply_renaming_value_slot_indexed_product
   else { value_slot_components_by_index = value_slot_components_by_index' }
 
 and apply_renaming_int_indexed_product fields renaming =
-  Misc.Stdlib.Array.map_sharing
+  Misc.Stdlib.Iarray.map_sharing
     (fun field -> apply_renaming field renaming)
     fields
 
@@ -1182,17 +1164,8 @@ and apply_renaming_function_type ({ code_id; rec_info } as function_type)
   else { code_id = code_id'; rec_info = rec_info' }
 
 and apply_renaming_env_extension ({ equations } as env_extension) renaming =
-  let changed = ref false in
-  let equations' =
-    Name.Map.fold
-      (fun name ty acc ->
-        let ty' = apply_renaming ty renaming in
-        let name' = Renaming.apply_name renaming name in
-        if not (ty == ty' && name == name') then changed := true;
-        Name.Map.add name' ty' acc)
-      equations Name.Map.empty
-  in
-  if !changed then { equations = equations' } else env_extension
+  let equations' = Renaming.apply_name_map apply_renaming renaming equations in
+  if equations == equations' then env_extension else { equations = equations' }
 
 and apply_renaming_variant_extensions extensions renaming =
   match extensions with
@@ -1396,7 +1369,7 @@ and print_head_of_kind_value_non_null ppf head =
       (Or_unknown_or_bottom.print Flambda_kind.With_subkind.print)
       element_kind print length Alloc_mode.For_types.print alloc_mode
       (Format.pp_print_list ~pp_sep:Format.pp_print_space print)
-      (Array.to_list fields)
+      (Iarray.to_list fields)
 
 and print_head_of_kind_naked_immediate ppf head =
   Or_unknown.print Target_ocaml_int.Set.print ppf (naked_immediates head);
@@ -1552,7 +1525,7 @@ and print_value_slot_indexed_product ppf { value_slot_components_by_index } =
 and print_int_indexed_product ppf fields =
   Format.fprintf ppf "@[<hov 1>(%a)@]"
     (Format.pp_print_list ~pp_sep:Format.pp_print_space print)
-    (Array.to_list fields)
+    (Iarray.to_list fields)
 
 and print_function_type ppf { code_id; rec_info } =
   Format.fprintf ppf
@@ -1675,17 +1648,15 @@ and ids_for_export_head_of_kind_value_non_null head =
         contents = Known (Immutable { fields });
         alloc_mode = _
       } ->
-    Array.fold_left
+    Iarray.fold_left
       (fun ids field -> Ids_for_export.union ids (ids_for_export field))
       (ids_for_export length) fields
 
 and ids_for_export_inverse_relations inverse_relations =
-  Relation.Map.fold
-    (fun _ names ids_for_export ->
-      Name.Set.fold
-        (fun name ids_for_export -> Ids_for_export.add_name ids_for_export name)
-        names ids_for_export)
-    inverse_relations Ids_for_export.empty
+  Ids_for_export.ids_for_export_map ~fold:Relation.Map.fold
+    ~add_ids_key:(fun ids _relation -> ids)
+    ~ids_for_export_value:Ids_for_export.ids_for_export_name_set
+    inverse_relations
 
 and ids_for_export_head_of_kind_naked_immediate head =
   ids_for_export_inverse_relations (inverse_relations head)
@@ -1793,7 +1764,7 @@ and ids_for_export_value_slot_indexed_product { value_slot_components_by_index }
     value_slot_components_by_index Ids_for_export.empty
 
 and ids_for_export_int_indexed_product fields =
-  Array.fold_left
+  Iarray.fold_left
     (fun ids field -> Ids_for_export.union ids (ids_for_export field))
     Ids_for_export.empty fields
 
@@ -1803,10 +1774,7 @@ and ids_for_export_function_type { code_id; rec_info } =
     (ids_for_export rec_info)
 
 and ids_for_export_env_extension { equations } =
-  Name.Map.fold
-    (fun name t ids ->
-      Ids_for_export.add_name (Ids_for_export.union ids (ids_for_export t)) name)
-    equations Ids_for_export.empty
+  Ids_for_export.ids_for_export_name_map ids_for_export equations
 
 and ids_for_export_variant_extensions ext =
   match ext with
@@ -1821,119 +1789,120 @@ and ids_for_export_variant_extensions ext =
    coercions are depth changes, so they operate on closures. Thus if we see
    something like [(t1, t2) @ depth 0 -> 3], where [@] is the coerce operator
    and [depth 0 -> 3] is just some non-trivial coercion, _this is a type error_
-   and we should return bottom.
+   and we raise a fatal error.
 
    If we ever need to apply coercions inside (for instance) tuples, this isn't
    hard so long as we introduce tuples _of coercions_. Then [(t1, t2) @ (co1,
    co2)] is just [(t1 @ co1, t2 @ co2)]. Any bit of type syntax should be
    liftable: a coercion on blocks has a coercion for each field, a coercion on
    variants has a coercion for each branch, etc. *)
-(* CR-soon lmaurer Return just [t] from here once we're confident that returning
-   bottom is a genuine error condition. (Currently, there's a wrapper below that
-   checks for bottom and throws a fatal error.) *)
-let rec apply_coercion t coercion : t Or_bottom.t =
+let cannot_apply_coercion coercion =
+  Misc.fatal_errorf "Cannot apply non-identity coercion %a" Coercion.print
+    coercion
+
+let rec apply_coercion t coercion : t =
   if Coercion.is_id coercion
-  then Ok t
+  then t
   else
     match t with
     | Value ty ->
-      let<+ ty' =
+      let ty' =
         TD.apply_coercion ~apply_coercion_head:apply_coercion_head_of_kind_value
           coercion ty
       in
       if ty == ty' then t else Value ty'
     | Naked_immediate ty ->
-      let<+ ty' =
+      let ty' =
         TD.apply_coercion
           ~apply_coercion_head:apply_coercion_head_of_kind_naked_immediate
           coercion ty
       in
       if ty == ty' then t else Naked_immediate ty'
     | Naked_float32 ty ->
-      let<+ ty' =
+      let ty' =
         TD.apply_coercion
           ~apply_coercion_head:apply_coercion_head_of_kind_naked_float32
           coercion ty
       in
       if ty == ty' then t else Naked_float32 ty'
     | Naked_float ty ->
-      let<+ ty' =
+      let ty' =
         TD.apply_coercion
           ~apply_coercion_head:apply_coercion_head_of_kind_naked_float coercion
           ty
       in
       if ty == ty' then t else Naked_float ty'
     | Naked_int8 ty ->
-      let<+ ty' =
+      let ty' =
         TD.apply_coercion
           ~apply_coercion_head:apply_coercion_head_of_kind_naked_int8 coercion
           ty
       in
       if ty == ty' then t else Naked_int8 ty'
     | Naked_int16 ty ->
-      let<+ ty' =
+      let ty' =
         TD.apply_coercion
           ~apply_coercion_head:apply_coercion_head_of_kind_naked_int16 coercion
           ty
       in
       if ty == ty' then t else Naked_int16 ty'
     | Naked_int32 ty ->
-      let<+ ty' =
+      let ty' =
         TD.apply_coercion
           ~apply_coercion_head:apply_coercion_head_of_kind_naked_int32 coercion
           ty
       in
       if ty == ty' then t else Naked_int32 ty'
     | Naked_int64 ty ->
-      let<+ ty' =
+      let ty' =
         TD.apply_coercion
           ~apply_coercion_head:apply_coercion_head_of_kind_naked_int64 coercion
           ty
       in
       if ty == ty' then t else Naked_int64 ty'
     | Naked_nativeint ty ->
-      let<+ ty' =
+      let ty' =
         TD.apply_coercion
           ~apply_coercion_head:apply_coercion_head_of_kind_naked_nativeint
           coercion ty
       in
       if ty == ty' then t else Naked_nativeint ty'
     | Naked_vec128 ty ->
-      let<+ ty' =
+      let ty' =
         TD.apply_coercion
           ~apply_coercion_head:apply_coercion_head_of_kind_naked_vec128 coercion
           ty
       in
       if ty == ty' then t else Naked_vec128 ty'
     | Naked_vec256 ty ->
-      let<+ ty' =
+      let ty' =
         TD.apply_coercion
           ~apply_coercion_head:apply_coercion_head_of_kind_naked_vec256 coercion
           ty
       in
       if ty == ty' then t else Naked_vec256 ty'
     | Naked_vec512 ty ->
-      let<+ ty' =
+      let ty' =
         TD.apply_coercion
           ~apply_coercion_head:apply_coercion_head_of_kind_naked_vec512 coercion
           ty
       in
       if ty == ty' then t else Naked_vec512 ty'
     | Naked_mask ty ->
-      let<+ ty' =
+      let ty' =
         TD.apply_coercion
           ~apply_coercion_head:apply_coercion_head_of_kind_naked_mask coercion
           ty
       in
       if ty == ty' then t else Naked_mask ty'
     | Rec_info ty ->
-      let<+ ty' =
+      let ty' =
         TD.apply_coercion
           ~apply_coercion_head:apply_coercion_head_of_kind_rec_info coercion ty
       in
       if ty == ty' then t else Rec_info ty'
     | Region ty ->
-      let<+ ty' =
+      let ty' =
         TD.apply_coercion
           ~apply_coercion_head:apply_coercion_head_of_kind_region coercion ty
       in
@@ -1941,17 +1910,17 @@ let rec apply_coercion t coercion : t Or_bottom.t =
 
 and apply_coercion_head_of_kind_value ({ non_null; is_null } as head) coercion =
   match non_null with
-  | Unknown | Bottom -> Or_bottom.Ok head
+  | Unknown | Bottom -> head
   | Ok non_null ->
-    let<+ non_null =
+    let non_null =
       apply_coercion_head_of_kind_value_non_null non_null coercion
     in
     { non_null = Ok non_null; is_null }
 
-and apply_coercion_head_of_kind_value_non_null head coercion : _ Or_bottom.t =
+and apply_coercion_head_of_kind_value_non_null head coercion =
   match head with
   | Closures { by_function_slot; alloc_mode } ->
-    let<+ by_function_slot' =
+    let by_function_slot' =
       apply_coercion_row_like_for_closures by_function_slot coercion
     in
     if by_function_slot == by_function_slot'
@@ -1961,17 +1930,17 @@ and apply_coercion_head_of_kind_value_non_null head coercion : _ Or_bottom.t =
     (* See the comment on [apply_coercion]. The situation for variants (sums) is
        similar to that for tuples (products): we would want a coercion for each
        branch. *)
-    if Coercion.is_id coercion then Ok head else Bottom
-  | Mutable_block { alloc_mode = _ } -> Ok head
+    if Coercion.is_id coercion then head else cannot_apply_coercion coercion
+  | Mutable_block { alloc_mode = _ } -> head
   | Boxed_float _ | Boxed_float32 _ ->
     (* Even if we had coercions that would act on float constants, we would want
        to have a [Boxed_float] wrapper that would lift a float coercion to a
        value coercion. *)
-    if Coercion.is_id coercion then Ok head else Bottom
+    if Coercion.is_id coercion then head else cannot_apply_coercion coercion
   | Boxed_int32 _ | Boxed_int64 _ | Boxed_nativeint _ | Boxed_vec128 _
   | Boxed_vec256 _ | Boxed_vec512 _ | Boxed_mask _ | String _ ->
     (* Similarly, we don't have lifted coercions for these. *)
-    if Coercion.is_id coercion then Ok head else Bottom
+    if Coercion.is_id coercion then head else cannot_apply_coercion coercion
   | Array
       { element_kind = _;
         length = _;
@@ -1980,7 +1949,7 @@ and apply_coercion_head_of_kind_value_non_null head coercion : _ Or_bottom.t =
       } ->
     (* This one's a bit more obvious: we wouldn't want to accidentally treat a
        coercion on integers as a coercion on array lengths. *)
-    if Coercion.is_id coercion then Ok head else Bottom
+    if Coercion.is_id coercion then head else cannot_apply_coercion coercion
   | Array
       { element_kind = _;
         length = _;
@@ -1988,102 +1957,86 @@ and apply_coercion_head_of_kind_value_non_null head coercion : _ Or_bottom.t =
         alloc_mode = _
       } ->
     (* Same as the block case (in [Variant]) above. *)
-    if Coercion.is_id coercion then Ok head else Bottom
+    if Coercion.is_id coercion then head else cannot_apply_coercion coercion
 
-and apply_coercion_head_of_kind_naked_immediate head coercion : _ Or_bottom.t =
-  if Coercion.is_id coercion then Ok head else Bottom
+and apply_coercion_head_of_kind_naked_immediate head coercion =
+  if Coercion.is_id coercion then head else cannot_apply_coercion coercion
 
-and apply_coercion_head_of_kind_naked_float32 head coercion : _ Or_bottom.t =
-  if Coercion.is_id coercion then Ok head else Bottom
+and apply_coercion_head_of_kind_naked_float32 head coercion =
+  if Coercion.is_id coercion then head else cannot_apply_coercion coercion
 
-and apply_coercion_head_of_kind_naked_float head coercion : _ Or_bottom.t =
-  if Coercion.is_id coercion then Ok head else Bottom
+and apply_coercion_head_of_kind_naked_float head coercion =
+  if Coercion.is_id coercion then head else cannot_apply_coercion coercion
 
-and apply_coercion_head_of_kind_naked_int8 head coercion : _ Or_bottom.t =
-  if Coercion.is_id coercion then Ok head else Bottom
+and apply_coercion_head_of_kind_naked_int8 head coercion =
+  if Coercion.is_id coercion then head else cannot_apply_coercion coercion
 
-and apply_coercion_head_of_kind_naked_int16 head coercion : _ Or_bottom.t =
-  if Coercion.is_id coercion then Ok head else Bottom
+and apply_coercion_head_of_kind_naked_int16 head coercion =
+  if Coercion.is_id coercion then head else cannot_apply_coercion coercion
 
-and apply_coercion_head_of_kind_naked_int32 head coercion : _ Or_bottom.t =
-  if Coercion.is_id coercion then Ok head else Bottom
+and apply_coercion_head_of_kind_naked_int32 head coercion =
+  if Coercion.is_id coercion then head else cannot_apply_coercion coercion
 
-and apply_coercion_head_of_kind_naked_int64 head coercion : _ Or_bottom.t =
-  if Coercion.is_id coercion then Ok head else Bottom
+and apply_coercion_head_of_kind_naked_int64 head coercion =
+  if Coercion.is_id coercion then head else cannot_apply_coercion coercion
 
-and apply_coercion_head_of_kind_naked_nativeint head coercion : _ Or_bottom.t =
-  if Coercion.is_id coercion then Ok head else Bottom
+and apply_coercion_head_of_kind_naked_nativeint head coercion =
+  if Coercion.is_id coercion then head else cannot_apply_coercion coercion
 
-and apply_coercion_head_of_kind_naked_vec128 head coercion : _ Or_bottom.t =
-  if Coercion.is_id coercion then Ok head else Bottom
+and apply_coercion_head_of_kind_naked_vec128 head coercion =
+  if Coercion.is_id coercion then head else cannot_apply_coercion coercion
 
-and apply_coercion_head_of_kind_naked_vec256 head coercion : _ Or_bottom.t =
-  if Coercion.is_id coercion then Ok head else Bottom
+and apply_coercion_head_of_kind_naked_vec256 head coercion =
+  if Coercion.is_id coercion then head else cannot_apply_coercion coercion
 
-and apply_coercion_head_of_kind_naked_vec512 head coercion : _ Or_bottom.t =
-  if Coercion.is_id coercion then Ok head else Bottom
+and apply_coercion_head_of_kind_naked_vec512 head coercion =
+  if Coercion.is_id coercion then head else cannot_apply_coercion coercion
 
-and apply_coercion_head_of_kind_naked_mask head coercion : _ Or_bottom.t =
-  if Coercion.is_id coercion then Ok head else Bottom
+and apply_coercion_head_of_kind_naked_mask head coercion =
+  if Coercion.is_id coercion then head else cannot_apply_coercion coercion
 
-and apply_coercion_head_of_kind_rec_info head coercion : _ Or_bottom.t =
+and apply_coercion_head_of_kind_rec_info head coercion =
   (* Currently no coercion has an effect on a depth variable and
      [Rec_info_expr.t] does not contain any other variety of name. *)
-  if Coercion.is_id coercion then Ok head else Bottom
+  if Coercion.is_id coercion then head else cannot_apply_coercion coercion
 
-and apply_coercion_head_of_kind_region () _coercion : _ Or_bottom.t = Ok ()
+and apply_coercion_head_of_kind_region () _coercion = ()
 
 and apply_coercion_row_like :
     'lattice 'shape 'maps_to 'row_tag 'known.
     apply_coercion_maps_to:
-      ('row_tag option -> 'maps_to -> Coercion.t -> 'maps_to Or_bottom.t) ->
+      ('row_tag option -> 'maps_to -> Coercion.t -> 'maps_to) ->
     known:'known ->
     other:('lattice, 'shape, 'maps_to) row_like_case Or_bottom.t ->
-    is_empty_map_known:('known -> bool) ->
-    filter_map_known:
+    map_known:
       (('row_tag ->
        ('lattice, 'shape, 'maps_to) row_like_case ->
-       ('lattice, 'shape, 'maps_to) row_like_case option) ->
+       ('lattice, 'shape, 'maps_to) row_like_case) ->
       'known ->
       'known) ->
     Coercion.t ->
-    ('known * ('lattice, 'shape, 'maps_to) row_like_case Or_bottom.t)
-    Or_bottom.t =
- fun ~apply_coercion_maps_to ~known ~other ~is_empty_map_known ~filter_map_known
-     coercion ->
+    'known * ('lattice, 'shape, 'maps_to) row_like_case Or_bottom.t =
+ fun ~apply_coercion_maps_to ~known ~other ~map_known coercion ->
+  let apply_coercion_case row_tag { maps_to; index; env_extension } =
+    let maps_to = apply_coercion_maps_to row_tag maps_to coercion in
+    let env_extension = apply_coercion_env_extension env_extension coercion in
+    { maps_to; index; env_extension }
+  in
   let known =
-    filter_map_known
-      (fun row_tag { maps_to; index; env_extension } ->
-        match apply_coercion_maps_to (Some row_tag) maps_to coercion with
-        | Bottom -> None
-        | Ok maps_to -> (
-          match apply_coercion_env_extension env_extension coercion with
-          | Bottom -> None
-          | Ok env_extension -> Some { maps_to; index; env_extension }))
+    map_known
+      (fun row_tag case -> apply_coercion_case (Some row_tag) case)
       known
   in
-  let other : _ Or_bottom.t =
-    match other with
-    | Bottom -> Bottom
-    | Ok { maps_to; index; env_extension } ->
-      let<* maps_to = apply_coercion_maps_to None maps_to coercion in
-      let<+ env_extension =
-        apply_coercion_env_extension env_extension coercion
-      in
-      { maps_to; index; env_extension }
-  in
-  if row_like_is_bottom ~known ~other ~is_empty_map_known
-  then Bottom
-  else Ok (known, other)
+  let other = Or_bottom.map other ~f:(apply_coercion_case None) in
+  known, other
 
 and apply_coercion_row_like_for_closures { known_closures } coercion :
-    row_like_for_closures Or_bottom.t =
-  let<+ known, other =
+    row_like_for_closures =
+  let known, other =
     apply_coercion_row_like
       ~apply_coercion_maps_to:apply_coercion_closures_entry
-      ~known:known_closures ~other:Bottom
-      ~is_empty_map_known:Function_slot.Map.is_empty
-      ~filter_map_known:Function_slot.Map.filter_map coercion
+      ~known:known_closures ~other:Bottom ~map_known:Function_slot.Map.mapi
+      coercion
   in
   (match other with
   | Or_bottom.Bottom -> ()
@@ -2092,9 +2045,7 @@ and apply_coercion_row_like_for_closures { known_closures } coercion :
   { known_closures = known }
 
 and apply_coercion_closures_entry row_tag
-    { function_types; closure_types; value_slot_types } coercion : _ Or_bottom.t
-    =
-  let bottom = ref false in
+    { function_types; closure_types; value_slot_types } coercion =
   let function_coercion =
     (* We're being naughty here. Properly, a coercion acting on a row-like type
        should itself be row-like, with one sub-coercion per row (generalizing
@@ -2131,29 +2082,19 @@ and apply_coercion_closures_entry row_tag
        having row-like types. *)
     Function_slot.Map.map_sharing
       (fun function_type ->
-        match apply_coercion_function_type function_type function_coercion with
-        | Ok function_type -> function_type
-        | Bottom ->
-          bottom := true;
-          (* This [function_type] will never be looked at: *)
-          function_type)
+        apply_coercion_function_type function_type function_coercion)
       function_types
   in
-  if !bottom
-  then Bottom
-  else
-    let<* closure_types =
-      apply_coercion_to_closure_types_in_set closure_types coercion
-    in
-    let<+ value_slot_types =
-      apply_coercion_to_value_slot_types_in_set value_slot_types coercion
-    in
-    { function_types; closure_types; value_slot_types }
+  let closure_types =
+    apply_coercion_to_closure_types_in_set closure_types coercion
+  in
+  let value_slot_types =
+    apply_coercion_to_value_slot_types_in_set value_slot_types coercion
+  in
+  { function_types; closure_types; value_slot_types }
 
 and apply_coercion_to_closure_types_in_set
-    ({ function_slot_components_by_index } as product) coercion : _ Or_bottom.t
-    =
-  let found_bottom = ref false in
+    ({ function_slot_components_by_index } as product) coercion =
   let function_slot_components_by_index' =
     (* Again, just apply the same coercion to everything in the set of closures
        (see comment on [function_types] above).
@@ -2167,38 +2108,28 @@ and apply_coercion_to_closure_types_in_set
        CR-someday lmaurer: Fix this once we fix [apply_coercion_closures_entry]
        (presumably by adding row-like coercions). *)
     Function_slot.Map.map_sharing
-      (fun t ->
-        match apply_coercion t coercion with
-        | Bottom ->
-          found_bottom := true;
-          t
-        | Ok t -> t)
+      (fun t -> apply_coercion t coercion)
       function_slot_components_by_index
   in
-  if !found_bottom
-  then Bottom
-  else if
-    function_slot_components_by_index == function_slot_components_by_index'
-  then Ok product
+  if function_slot_components_by_index == function_slot_components_by_index'
+  then product
   else
-    Ok
-      { function_slot_components_by_index = function_slot_components_by_index' }
+    { function_slot_components_by_index = function_slot_components_by_index' }
 
-and apply_coercion_to_value_slot_types_in_set product _coercion : _ Or_bottom.t
-    =
+and apply_coercion_to_value_slot_types_in_set product _coercion =
   (* The coercion applies only to the function type, not the environment. For
      example, changing the depth of a closure [inner] that refers to some other
      closure [outer] (with which it's not mutually recursive) only changes the
      depth of [inner]. *)
-  Ok product
+  product
 
 and apply_coercion_function_type (function_type : function_type Or_unknown.t)
-    (coercion : Coercion.t) : _ Or_unknown.t Or_bottom.t =
+    (coercion : Coercion.t) : _ Or_unknown.t =
   match coercion with
-  | Id -> Ok function_type
+  | Id -> function_type
   | Change_depth { from; to_ } -> (
     match function_type with
-    | Unknown -> Ok function_type
+    | Unknown -> function_type
     | Known { code_id; rec_info } ->
       (* CR lmaurer: We should really be checking that [from] matches the
          current [rec_info], but that requires either passing in a typing
@@ -2206,25 +2137,24 @@ and apply_coercion_function_type (function_type : function_type Or_unknown.t)
          canonicalized. *)
       ignore (from, rec_info);
       let rec_info = Rec_info (TD.create to_) in
-      Ok (Known { code_id; rec_info }))
+      Known { code_id; rec_info })
 
-and apply_coercion_env_extension { equations } coercion : _ Or_bottom.t =
-  let<+ equations =
-    Name.Map.fold
-      (fun name t result ->
-        let<* result = result in
-        let<+ t = apply_coercion t coercion in
-        Name.Map.add name t result)
-      equations (Or_bottom.Ok Name.Map.empty)
-  in
-  { equations }
+and apply_coercion_env_extension { equations } coercion =
+  { equations =
+      Name.Map.map_sharing (fun t -> apply_coercion t coercion) equations
+  }
 
 let apply_coercion t coercion =
-  match apply_coercion t coercion with
-  | Ok t -> t
-  | Bottom ->
-    Misc.fatal_errorf "Cannot apply coercion %a@ to type %a" Coercion.print
-      coercion print t
+  if Coercion.is_id coercion
+  then t
+  else
+    try apply_coercion t coercion
+    with Misc.Fatal_error ->
+      let bt = Printexc.get_raw_backtrace () in
+      Format.eprintf "\n%tContext is:%t applying coercion@ %a@ to type@ %a\n"
+        Flambda_colours.error Flambda_colours.pop Coercion.print coercion print
+        t;
+      Printexc.raise_with_backtrace Misc.Fatal_error bt
 
 let rec remove_unused_value_slots_and_shortcut_aliases t ~used_value_slots
     ~canonicalise =
@@ -2526,7 +2456,7 @@ and remove_unused_value_slots_and_shortcut_aliases_head_of_kind_value_non_null
         ~canonicalise
     in
     let fields' =
-      Misc.Stdlib.Array.map_sharing
+      Misc.Stdlib.Iarray.map_sharing
         (remove_unused_value_slots_and_shortcut_aliases ~used_value_slots
            ~canonicalise)
         fields
@@ -2791,13 +2721,11 @@ and remove_unused_value_slots_and_shortcut_aliases_value_slot_indexed_product
 
 and remove_unused_value_slots_and_shortcut_aliases_int_indexed_product fields
     ~used_value_slots ~canonicalise =
-  let fields = Array.copy fields in
-  for i = 0 to Array.length fields - 1 do
-    fields.(i)
-      <- remove_unused_value_slots_and_shortcut_aliases fields.(i)
-           ~used_value_slots ~canonicalise
-  done;
-  fields
+  Misc.Stdlib.Iarray.map_sharing
+    (fun field ->
+      remove_unused_value_slots_and_shortcut_aliases field ~used_value_slots
+        ~canonicalise)
+    fields
 
 and remove_unused_value_slots_and_shortcut_aliases_function_type
     ({ code_id; rec_info } as function_type) ~used_value_slots ~canonicalise =
@@ -3300,7 +3228,7 @@ and project_head_of_kind_value_non_null ~to_project ~expand head =
       } ->
     let length' = project_variables_out ~to_project ~expand length in
     let fields' =
-      Misc.Stdlib.Array.map_sharing
+      Misc.Stdlib.Iarray.map_sharing
         (project_variables_out ~to_project ~expand)
         fields
     in
@@ -3386,7 +3314,13 @@ and project_head_of_kind_naked_mask ~to_project:_ ~expand:_ head = head
 
 and project_head_of_kind_rec_info ~to_project ~expand head =
   match (head : head_of_kind_rec_info) with
-  | Const _ | Succ _ | Unroll_to _ -> head
+  | Const _ -> head
+  | Succ rec_info ->
+    Rec_info_expr.succ
+      (project_head_of_kind_rec_info ~to_project ~expand rec_info)
+  | Unroll_to (n, rec_info) ->
+    Rec_info_expr.unroll_to n
+      (project_head_of_kind_rec_info ~to_project ~expand rec_info)
   | Var var -> (
     if not (Variable.Set.mem var to_project)
     then head
@@ -3536,17 +3470,9 @@ and project_value_slot_indexed_product ~to_project ~expand
   else { value_slot_components_by_index = value_slot_components_by_index' }
 
 and project_int_indexed_product ~to_project ~expand fields =
-  let changed = ref false in
-  let fields' = Array.copy fields in
-  for i = 0 to Array.length fields - 1 do
-    let field = fields.(i) in
-    let field' = project_variables_out ~to_project ~expand field in
-    if field != field'
-    then (
-      changed := true;
-      fields'.(i) <- field')
-  done;
-  if !changed then fields' else fields
+  Misc.Stdlib.Iarray.map_sharing
+    (fun field -> project_variables_out ~to_project ~expand field)
+    fields
 
 and project_function_type ~to_project ~expand
     ({ code_id; rec_info } as function_type) =
@@ -3611,8 +3537,8 @@ let kind t =
 let non_null_value non_null =
   Value (TD.create { non_null = Ok non_null; is_null = Not_null })
 
-let create_variant ~is_unique ~(immediates : _ Or_unknown.t) ~blocks ~extensions
-    =
+let create_variant ~is_unique ~(immediates : _ Or_unknown.t) ~blocks ~is_int
+    ~get_tag ~extensions =
   (match immediates with
   | Unknown -> ()
   | Known immediates ->
@@ -3623,14 +3549,7 @@ let create_variant ~is_unique ~(immediates : _ Or_unknown.t) ~blocks ~extensions
          [Naked_immediate]:@ %a"
         print immediates);
   non_null_value
-    (Variant
-       { is_int = None;
-         get_tag = None;
-         immediates;
-         blocks;
-         extensions;
-         is_unique
-       })
+    (Variant { is_int; get_tag; immediates; blocks; extensions; is_unique })
 
 let mutable_block alloc_mode = non_null_value (Mutable_block { alloc_mode })
 
@@ -3703,17 +3622,17 @@ module Product = struct
   end
 
   module Int_indexed = struct
-    type t = flambda_type array
+    type t = flambda_type iarray
 
-    let create_from_list tys = Array.of_list tys
+    let create_from_list tys = Iarray.of_list tys
 
     let create_from_array fields = fields
 
-    let create_top () = [||]
+    let create_top () = ([||] : _ iarray)
 
-    let width t = Array.length t
+    let width t = Iarray.length t
 
-    let components t = Array.to_list t
+    let components t = Iarray.to_list t
   end
 end
 
@@ -3845,7 +3764,7 @@ module Row_like_for_blocks = struct
               "Blocks full of naked floats must have tag [Tag.double_array_tag]";
           Known tag)
     in
-    let product = Array.of_list field_tys in
+    let product = Iarray.of_list field_tys in
     let size = Target_ocaml_int.of_int machine_width (List.length field_tys) in
     match open_or_closed with
     | Open _ -> (
@@ -3878,7 +3797,7 @@ module Row_like_for_blocks = struct
       Tag.Map.map
         (Or_unknown.map ~f:(fun (shape, field_tys) ->
              check_field_tys ~shape ~field_tys;
-             let maps_to = Array.of_list field_tys in
+             let maps_to = Iarray.of_list field_tys in
              let size =
                Target_ocaml_int.of_int machine_width (List.length field_tys)
              in
@@ -3937,7 +3856,9 @@ module Row_like_for_blocks = struct
         | Known size -> Some (tag, index.shape, size, maps_to, alloc_mode)))
 
   let project_int_indexed_product fields index : _ Or_unknown.t =
-    if Array.length fields <= index then Unknown else Known fields.(index)
+    if Iarray.length fields <= index
+    then Unknown
+    else Known (Iarray.get fields index)
 
   let get_field t index : _ Or_unknown_or_bottom.t =
     match get_singleton t with
@@ -4416,6 +4337,25 @@ let null : t =
   Value
     (TD.create { non_null = Bottom; is_null = Maybe_null { is_null = None } })
 
+let nullable t : t =
+  match t with
+  | Value descr -> (
+    match TD.descr descr with
+    | Ok (Equals _) ->
+      Misc.fatal_errorf
+        "Cannot represent alias-or-null types: [nullable] must be called on a \
+         concrete type, but got %a"
+        print t
+    | Unknown | Ok (No_alias { non_null = _; is_null = Maybe_null _ }) -> t
+    | Bottom -> null
+    | Ok (No_alias { non_null; is_null = Not_null }) ->
+      Value (TD.create { non_null; is_null = Maybe_null { is_null = None } }))
+  | Naked_immediate _ | Naked_float _ | Naked_float32 _ | Naked_int8 _
+  | Naked_int16 _ | Naked_int32 _ | Naked_int64 _ | Naked_nativeint _
+  | Naked_vec128 _ | Naked_vec256 _ | Naked_vec512 _ | Naked_mask _ | Rec_info _
+  | Region _ ->
+    Misc.fatal_errorf "Type of wrong kind for [nullable]: %a" print t
+
 let any_non_null_value : t =
   Value (TD.create { non_null = Unknown; is_null = Not_null })
 
@@ -4547,7 +4487,7 @@ let immutable_array ~element_kind ~fields alloc_mode ~machine_width =
          length =
            this_tagged_immediate
              (Target_ocaml_int.of_int machine_width (List.length fields));
-         contents = Known (Immutable { fields = Array.of_list fields });
+         contents = Known (Immutable { fields = Iarray.of_list fields });
          alloc_mode
        })
 
@@ -4636,16 +4576,10 @@ module Head_of_kind_value = struct
 
   let mk_non_null non_null = { non_null = Ok non_null; is_null = Not_null }
 
-  let create_variant ~is_unique ~blocks ~immediates ~extensions =
+  let create_variant ~is_unique ~blocks ~immediates ~is_int ~get_tag ~extensions
+      =
     mk_non_null
-      (Variant
-         { is_int = None;
-           get_tag = None;
-           is_unique;
-           blocks;
-           immediates;
-           extensions
-         })
+      (Variant { is_int; get_tag; is_unique; blocks; immediates; extensions })
 
   let create_mutable_block alloc_mode =
     mk_non_null (Mutable_block { alloc_mode })

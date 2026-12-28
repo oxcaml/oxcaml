@@ -1,7 +1,6 @@
 (* TEST *)
 
-[@@@ocaml.alert
-"-unsafe_parallelism-unsafe_multidomain-do_not_spawn_domains"]
+[@@@ocaml.alert "-unsafe_multidomain-use_multicore"]
 
 open Effect
 open Effect.Deep

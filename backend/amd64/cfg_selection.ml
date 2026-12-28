@@ -35,8 +35,9 @@ let rec select_addr exp =
   let default = Alinear exp, 0 in
   match[@ocaml.warning "-fragile-match"] exp with
   | Cmm.Cconst_symbol (s, _) when not !Clflags.dlcode -> Asymbol s, 0
-  | Cmm.Cop ((Caddi | Caddv | Cadda), [arg; Cconst_int (m, _)], _)
-  | Cmm.Cop ((Caddi | Caddv | Cadda), [Cconst_int (m, _); arg], _) ->
+  | Cmm.Cop ((Caddi | Caddv | Cadda | Cadd_pointer), [arg; Cconst_int (m, _)], _)
+  | Cmm.Cop ((Caddi | Caddv | Cadda | Cadd_pointer), [Cconst_int (m, _); arg], _)
+    ->
     let a, n = select_addr arg in
     if Misc.no_overflow_add n m then a, n + m else default
   | Cmm.Cop (Csubi, [arg; Cconst_int (m, _)], _) ->
@@ -65,7 +66,7 @@ let rec select_addr exp =
       else default
     | (Asymbol _ | Aadd (_, _) | Ascale (_, _) | Ascaledadd (_, _, _)), _ ->
       default)
-  | Cmm.Cop ((Caddi | Caddv | Cadda), [arg1; arg2], _) -> (
+  | Cmm.Cop ((Caddi | Caddv | Cadda | Cadd_pointer), [arg1; arg2], _) -> (
     match select_addr arg1, select_addr arg2 with
     | (Alinear e1, n1), (Alinear e2, n2) when Misc.no_overflow_add n1 n2 ->
       Aadd (e1, e2), n1 + n2
@@ -184,7 +185,12 @@ let pseudoregs_for_operation op arg res =
   | Intop (Idiv _) -> [| rax; rcx |], [| rax |]
   | Intop (Imod _) -> [| rax; rcx |], [| rdx |]
   | Int128op (Iadd128 | Isub128) ->
-    [| res.(0); res.(1); arg.(2); arg.(3) |], res
+    (* res.(0) will be written before arg.(3) is read, so they must not share a
+       register. *)
+    let high =
+      if Reg.same arg.(0) arg.(3) then Reg.create_with_typ arg.(3) else arg.(3)
+    in
+    [| res.(0); res.(1); arg.(2); high |], res
   | Int128op (Imul64 _) -> [| rax; arg.(1) |], [| rax; rdx |]
   | Floatop (Float64, Icompf cond) ->
     (* We need to temporarily store the result of the comparison in a float
@@ -239,8 +245,9 @@ let pseudoregs_for_operation op arg res =
   | Const_float32 _ | Const_float _ | Const_vec128 _ | Const_vec256 _
   | Const_vec512 _ | Const_mask _ | Const_symbol _ | Stackoffset _ | Load _
   | Store (_, _, _)
-  | Alloc _ | Name_for_debugger _ | Probe_is_enabled _ | Pause | Begin_region
-  | End_region | Poll | Dls_get | Tls_get | Domain_index ->
+  | Alloc _ | Name_for_debugger _ | Probe_is_enabled _ | Pause
+  | Trace_pc_guard_gate | Trace_pc_guard _ | Begin_region | End_region | Poll
+  | Dls_get | Tls_get | Domain_index | Thread_self_id ->
     raise Use_default_exn
   | Specific (Illvm_intrinsic intr) ->
     Misc.fatal_errorf "Unexpected llvm_intrinsic %s: not using LLVM backend"
@@ -394,7 +401,7 @@ let select_operation'
     Cfg_selectgen_target_intf.select_operation_result =
   match op with
   (* Recognize the NEG and LEA instructions *)
-  | Caddi | Caddv | Cadda | Csubi | Cor | Cmuli -> (
+  | Caddi | Caddv | Cadda | Cadd_pointer | Csubi | Cor | Cmuli -> (
     match[@ocaml.warning "-fragile-match"] op, args with
     | Csubi, ([Cconst_int (0, _); arg] | [Cconst_natint (0n, _); arg]) ->
       Rewritten (specific Ineg, [arg])
@@ -516,7 +523,8 @@ let select_operation'
       }
   | Cstore
       ( ( Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
-        | Thirtytwo_unsigned | Thirtytwo_signed | Word_mask | Single _ | Double
+        | Thirtytwo_unsigned | Thirtytwo_signed | Word_mask | Word_static_block
+        | Word_code_pointer | Word_out_of_heap_data_pointer | Single _ | Double
         | Onetwentyeight_unaligned | Onetwentyeight_aligned
         | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_unaligned
         | Fivetwelve_aligned ),
@@ -526,7 +534,7 @@ let select_operation'
   | Catomic _ | Ccmpi _ | Cnegf _ | Cabsf _ | Creinterpret_cast _
   | Cstatic_cast _ | Ccmpf _ | Craise _ | Cprobe _ | Cprobe_is_enabled _
   | Copaque _ | Cbeginregion | Cendregion | Ctuple_field _ | Cdls_get | Ctls_get
-  | Cdomain_index | Cpoll | Cpause ->
+  | Cdomain_index | Cthread_self_id | Cpoll | Cpause ->
     Use_default
 
 let select_operation
@@ -557,11 +565,12 @@ let select_operation
     | Capply _ | Cload _ | Calloc _ | Cstore _ | Caddi | Csubi | Cmuli
     | Cmulhi _ | Cdivi _ | Cmodi _ | Caddi128 | Csubi128 | Cmuli64 _ | Cand
     | Cor | Cxor | Cnot | Clsl | Clsr | Casr | Ccsel _ | Cclz | Cctz | Cpopcnt
-    | Cprefetch _ | Catomic _ | Ccmpi _ | Caddv | Cadda | Cnegf _ | Cabsf _
-    | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32 | Creinterpret_cast _
-    | Cstatic_cast _ | Ccmpf _ | Craise _ | Cprobe _ | Cprobe_is_enabled _
-    | Copaque _ | Cbeginregion | Cendregion | Ctuple_field _ | Cdls_get
-    | Ctls_get | Cdomain_index | Cpoll | Cpause ->
+    | Cprefetch _ | Catomic _ | Ccmpi _ | Caddv | Cadda | Cadd_pointer | Cnegf _
+    | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
+    | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _ | Craise _ | Cprobe _
+    | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion
+    | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index | Cthread_self_id
+    | Cpoll | Cpause ->
       Use_default
     (* LLVM backend doesn't need target-specific instructons/operands since they
        will be generated by LLVM itself anyways. *)

@@ -14,8 +14,6 @@
 (*                                                                        *)
 (**************************************************************************)
 
-module DA = Downwards_acc
-module DE = Downwards_env
 module K = Flambda_kind
 module T = Flambda2_types
 module TE = T.Typing_env
@@ -56,16 +54,16 @@ type on_unknown =
   | Leave_unevaluated
   | Assume_value of Rec_info_expr.t
 
-let rec simplify_rec_info_expr0 denv orig ~on_unknown : Rec_info_expr.t =
+let rec simplify_rec_info_expr0 tenv orig ~on_unknown : Rec_info_expr.t =
   match (orig : Rec_info_expr.t) with
   | Const _ -> orig
   | Var dv ->
     let[@local] normal_case () =
-      let ty = TE.find (DE.typing_env denv) (Name.var dv) (Some K.rec_info) in
-      match T.meet_rec_info (DE.typing_env denv) ty with
+      let ty = TE.find tenv (Name.var dv) (Some K.rec_info) in
+      match T.meet_rec_info tenv ty with
       | Known_result rec_info_expr ->
         (* All bound names are fresh, so fine to use the same environment *)
-        simplify_rec_info_expr0 denv rec_info_expr ~on_unknown
+        simplify_rec_info_expr0 tenv rec_info_expr ~on_unknown
       | Need_meet | Invalid -> (
         (* The invalid case can happen if the current context is itself invalid,
            which should be rare but not anomalous. Treat invalid cases as
@@ -100,19 +98,19 @@ let rec simplify_rec_info_expr0 denv orig ~on_unknown : Rec_info_expr.t =
          While it is unlikely to matter, checking the canonical is more robust
          and avoids accidentally preventing more inlining than necessary. *)
       match
-        TE.get_canonical_simple_exn (DE.typing_env denv)
-          ~min_name_mode:Name_mode.normal (Simple.var dv)
+        TE.get_canonical_simple_exn tenv ~min_name_mode:Name_mode.normal
+          (Simple.var dv)
       with
       | exception Not_found -> Rec_info_expr.do_not_inline
       | _canonical -> normal_case ()
     else normal_case ()
   | Succ ri -> (
-    match simplify_rec_info_expr0 denv ri ~on_unknown with
+    match simplify_rec_info_expr0 tenv ri ~on_unknown with
     | Const { depth; unrolling } -> compute_succ ~depth ~unrolling
     | (Var _ | Succ _ | Unroll_to _) as new_ri ->
       if ri == new_ri then orig else Rec_info_expr.succ new_ri)
   | Unroll_to (unroll_depth, ri) -> (
-    match simplify_rec_info_expr0 denv ri ~on_unknown with
+    match simplify_rec_info_expr0 tenv ri ~on_unknown with
     | Const { depth; unrolling } ->
       compute_unroll_to ~depth ~old_unrolling_state:unrolling
         ~unroll_to:unroll_depth
@@ -120,10 +118,9 @@ let rec simplify_rec_info_expr0 denv orig ~on_unknown : Rec_info_expr.t =
       if ri == new_ri then orig else Rec_info_expr.unroll_to unroll_depth new_ri
     )
 
-let simplify_rec_info_expr dacc rec_info_expr =
+let simplify_rec_info_expr tenv rec_info_expr =
   let ans =
-    simplify_rec_info_expr0 (DA.denv dacc) rec_info_expr
-      ~on_unknown:Leave_unevaluated
+    simplify_rec_info_expr0 tenv rec_info_expr ~on_unknown:Leave_unevaluated
   in
   ans
 
@@ -137,28 +134,28 @@ module Evaluated_rec_info_expr = struct
     Rec_info_expr.print ppf (Rec_info_expr.const ~depth ~unrolling)
 end
 
-let evaluate_rec_info_expr dacc rec_info_expr =
+let evaluate_rec_info_expr tenv rec_info_expr =
   match
-    simplify_rec_info_expr0 (DA.denv dacc) rec_info_expr
+    simplify_rec_info_expr0 tenv rec_info_expr
       ~on_unknown:(Assume_value Rec_info_expr.unknown)
   with
   | Const { depth; unrolling } -> { Evaluated_rec_info_expr.depth; unrolling }
   | Var _ | Succ _ | Unroll_to _ ->
-    Misc.fatal_errorf "Unable to evaluate@ %a@ with@ dacc@ %a"
-      Rec_info_expr.print rec_info_expr DA.print dacc
+    Misc.fatal_errorf "Unable to evaluate@ %a@ with@ typing@ env@ %a"
+      Rec_info_expr.print rec_info_expr TE.print tenv
 
-let depth_may_exceed dacc rec_info_expr bound =
+let depth_may_exceed tenv rec_info_expr bound =
   let { Evaluated_rec_info_expr.depth; _ } =
-    evaluate_rec_info_expr dacc rec_info_expr
+    evaluate_rec_info_expr tenv rec_info_expr
   in
   Or_infinity.compare ~f:Int.compare depth (Finite bound) > 0
 
-let known_remaining_unrolling_depth dacc rec_info_expr =
-  match evaluate_rec_info_expr dacc rec_info_expr with
+let known_remaining_unrolling_depth tenv rec_info_expr =
+  match evaluate_rec_info_expr tenv rec_info_expr with
   | { unrolling = Unrolling { remaining_depth }; _ } -> Some remaining_depth
   | { unrolling = Not_unrolling | Do_not_unroll; _ } -> None
 
-let can_unroll dacc rec_info_expr =
-  match evaluate_rec_info_expr dacc rec_info_expr with
+let can_unroll tenv rec_info_expr =
+  match evaluate_rec_info_expr tenv rec_info_expr with
   | { unrolling = Do_not_unroll; _ } -> false
   | { unrolling = Not_unrolling | Unrolling _; _ } -> true

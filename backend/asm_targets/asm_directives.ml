@@ -253,10 +253,16 @@ module Directive = struct
         { str : string;
           comment : string option
         }
+    | Arch of string
+    | Arch_extension of string
     | Cfi_adjust_cfa_offset of int
     | Cfi_def_cfa_offset of int
     | Cfi_endproc
     | Cfi_offset of
+        { reg : int;
+          offset : int
+        }
+    | Cfi_rel_offset of
         { reg : int;
           offset : int
         }
@@ -402,6 +408,8 @@ module Directive = struct
         | Some comment -> Printf.sprintf "\t/* %s */" comment
     in
     match t with
+    | Arch arch -> bprintf buf "\t.arch %s" arch
+    | Arch_extension name -> bprintf buf "\t.arch_extension %s" name
     | Align { bytes = n; fill = _ } ->
       (* The flag [fill] is only relevant for the binary
          emitter. On GAS, we can ignore it and just use [.align] in both
@@ -483,6 +491,8 @@ module Directive = struct
     | Cfi_endproc -> bprintf buf "\t.cfi_endproc"
     | Cfi_offset { reg; offset } ->
       bprintf buf "\t.cfi_offset %d, %d" reg offset
+    | Cfi_rel_offset { reg; offset } ->
+      bprintf buf "\t.cfi_rel_offset %d, %d" reg offset
     | Cfi_startproc -> bprintf buf "\t.cfi_startproc"
     | Cfi_remember_state -> bprintf buf "\t.cfi_remember_state"
     | Cfi_restore_state -> bprintf buf "\t.cfi_restore_state"
@@ -602,6 +612,7 @@ module Directive = struct
     | Cfi_def_cfa_offset _ -> unsupported "Cfi_def_cfa_offset"
     | Cfi_endproc -> unsupported "Cfi_endproc"
     | Cfi_offset _ -> unsupported "Cfi_offset"
+    | Cfi_rel_offset _ -> unsupported "Cfi_rel_offset"
     | Cfi_startproc -> unsupported "Cfi_startproc"
     | Cfi_remember_state -> unsupported "Cfi_remember_state"
     | Cfi_restore_state -> unsupported "Cfi_restore_state"
@@ -622,6 +633,8 @@ module Directive = struct
     (* The only supported "type" on EXTRN declarations is NEAR. *)
     | Reloc _ -> unsupported "Reloc"
     | Delta_uleb128 _ -> unsupported "Delta_uleb128"
+    | Arch _ -> unsupported "Arch"
+    | Arch_extension _ -> unsupported "Arch_extension"
 
   let print b t =
     match TS.assembler () with
@@ -721,11 +734,12 @@ module Directive = struct
         "increment_offset_in_bytes: Delta_uleb128 is not supported"
     (* Directives that don't contribute to section size *)
     | Cfi_adjust_cfa_offset _ | Cfi_def_cfa_offset _ | Cfi_endproc
-    | Cfi_offset _ | Cfi_startproc | Cfi_remember_state | Cfi_restore_state
-    | Cfi_def_cfa_register _ | Comment _ | Direct_assignment _ | File _
-    | Global _ | Indirect_symbol _ | Loc _ | New_label _ | New_line
-    | Private_extern _ | Section _ | Size _ | Type _ | Protected _ | Hidden _
-    | Weak _ | External _ | Reloc _ ->
+    | Cfi_offset _ | Cfi_rel_offset _ | Cfi_startproc | Cfi_remember_state
+    | Cfi_restore_state | Cfi_def_cfa_register _ | Comment _
+    | Direct_assignment _ | File _ | Global _ | Indirect_symbol _ | Loc _
+    | New_label _ | New_line | Private_extern _ | Section _ | Size _ | Type _
+    | Protected _ | Hidden _ | Weak _ | External _ | Reloc _ | Arch _
+    | Arch_extension _ ->
       offset_in_bytes
 
   let map_new_label f = function[@warning "-4"]
@@ -812,9 +826,15 @@ let cfi_def_cfa_offset ~bytes =
 
 let cfi_endproc () = if should_generate_cfi () then emit Cfi_endproc
 
+(* CR mshinwell: a zero [offset] is a valid rule (the register is saved at the
+   frame address itself) and should not be dropped. No caller currently passes
+   zero. *)
 let cfi_offset ~reg ~offset =
   if should_generate_cfi () && offset <> 0
   then emit (Cfi_offset { reg; offset })
+
+let cfi_rel_offset ~reg ~offset =
+  if should_generate_cfi () then emit (Cfi_rel_offset { reg; offset })
 
 let cfi_startproc () = if should_generate_cfi () then emit Cfi_startproc
 
@@ -844,6 +864,10 @@ let global symbol = emit (Global symbol)
 let indirect_symbol symbol = emit (Indirect_symbol symbol)
 
 let private_extern symbol = emit (Private_extern symbol)
+
+let arch arch = emit (Arch arch)
+
+let arch_extension name = emit (Arch_extension name)
 
 let extrn symbol = emit (External symbol)
 

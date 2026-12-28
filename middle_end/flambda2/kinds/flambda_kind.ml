@@ -248,9 +248,9 @@ module Flat_suffix_element0 = struct
     | Naked_mask -> Format.pp_print_string ppf "Naked_mask"
 
   let from_singleton_mixed_block_element
-      (elt : _ Mixed_block_lambda_shape.Singleton_mixed_block_element.t) =
+      (elt : Mixed_block_lambda_shape.Singleton_mixed_block_element.t) =
     match elt with
-    | Float_boxed _ | Float64 -> Naked_float
+    | Float64 -> Naked_float
     | Float32 -> Naked_float32
     | Bits8 -> Naked_int8
     | Bits16 -> Naked_int16
@@ -391,7 +391,7 @@ module Scannable_block_shape = struct
     | Value_only -> Value
     | Mixed_record t -> (Mixed_block_shape.field_kinds t).(index)
 
-  let from_mixed_block_shape (shape : _ Mixed_block_lambda_shape.t) : t =
+  let from_mixed_block_shape (shape : Mixed_block_lambda_shape.t) : t =
     let lambda_flat_suffix = Mixed_block_lambda_shape.flat_suffix shape in
     if Array.length lambda_flat_suffix = 0
     then Value_only
@@ -657,6 +657,7 @@ module With_subkind = struct
       | Immediate_array, Immediate_array
       | Value_array, Value_array
       | Generic_array, Generic_array
+      | Unboxed_float32_array, Unboxed_float32_array
       | Untagged_int_array, Untagged_int_array
       | Untagged_int8_array, Untagged_int8_array
       | Untagged_int16_array, Untagged_int16_array
@@ -711,9 +712,14 @@ module With_subkind = struct
       (* Subkinds of [Value] may always be used at [Value] (but not the
          converse): *)
       | ( ( Variant _ | Float_block _ | Float_array | Immediate_array
-          | Value_array | Generic_array | Boxed_float | Boxed_float32
-          | Boxed_int32 | Boxed_int64 | Boxed_nativeint | Boxed_vec128
-          | Boxed_vec256 | Boxed_vec512 | Boxed_mask | Tagged_immediate ),
+          | Value_array | Generic_array | Unboxed_float32_array
+          | Untagged_int_array | Untagged_int8_array | Untagged_int16_array
+          | Unboxed_int32_array | Unboxed_int64_array | Unboxed_nativeint_array
+          | Unboxed_vec128_array | Unboxed_vec256_array | Unboxed_vec512_array
+          | Unboxed_mask_array | Unboxed_product_array | Boxed_float
+          | Boxed_float32 | Boxed_int32 | Boxed_int64 | Boxed_nativeint
+          | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask
+          | Tagged_immediate ),
           Anything ) ->
         true
       (* All specialised (boxed) array kinds may be used at kind
@@ -1089,19 +1095,15 @@ module With_subkind = struct
                             fields )
                     | Constructor_shape_mixed mixed_block_shape ->
                       let mixed_block_shape =
-                        Mixed_block_lambda_shape.of_mixed_block_elements
-                          ~print_locality:(fun ppf () ->
-                            Format.fprintf ppf "()")
-                          mixed_block_shape
+                        Mixed_block_lambda_shape.of_layouts mixed_block_shape
                       in
                       let from_mixed_block_element :
-                          _
                           Mixed_block_lambda_shape.Singleton_mixed_block_element
                           .t ->
                           t = function
                         | Value (value_kind : Lambda.value_kind) ->
                           from_lambda_value_kind value_kind ~machine_width
-                        | Float_boxed _ | Float64 -> naked_float
+                        | Float64 -> naked_float
                         | Float32 -> naked_float32
                         | Bits8 -> naked_int8
                         | Bits16 -> naked_int16

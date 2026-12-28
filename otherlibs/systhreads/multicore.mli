@@ -18,15 +18,24 @@
 (** [Multicore] allows spawning preemptively scheduled threads to run on domains
     running in parallel. *)
 
-(** [max_domains ()] is the maximum number of domains. Domains are indexed from
-    [0] to [max_domains () - 1].
+(** [max_domains] is the maximum number of domains. Schedulers should not
+    spawn more workers than [max_domains].
 
-    This defaults to [Domain.recommended_domain_count ()]. For testing only
-    (e.g. simulating parallelism on a single-CPU host) it can be overridden
-    with OCAMLRUNPARAM=Xoverride_max_domains_test_only_not_for_prod=N,
-    clamped to [Domain.max_domain_count]. The override does not affect
-    [Domain.recommended_domain_count]. *)
-val max_domains : unit -> int
+    The value is the minimum of the number of CPU cores visible to pthreads,
+    the [OXCAML_MAX_CORES] environment variable, and [OCAMLRUNPARAM=d=N].
+
+    For testing only (e.g. simulating parallelism on a single-CPU host) it can
+    be overridden with
+    [OCAMLRUNPARAM=Xoverride_max_domains_test_only_not_for_prod=N]. *)
+val max_domains : int
+
+(** [default_domains] is the recommended minimum number of domains, or the
+    number of domains expected to be utilized in steady state. Idle schedulers
+    should maintain [default_domains] worker threads.
+
+    The value is the maximum of 1 and the [OXCAML_DEFAULT_CORES] environment
+    variable, capped at [max_domains]. *)
+val default_domains : int
 
 (** [current_domain ()] is the index of the domain that the current thread is
     running on.
@@ -49,7 +58,7 @@ type ('a : value_or_null) spawn_result =
 
     @raise Invalid_argument
       in case the [domain] index is less than [0] or greater than
-      [max_domains () - 1].
+      [max_domains - 1].
 
     @raise Sys_error in case the system fails to create a new thread. *)
 val spawn_on

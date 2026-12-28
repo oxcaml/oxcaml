@@ -14,6 +14,7 @@ let extract_toplevel_identifier item =
   | Typedtree.Tsig_class_type cls ->
     List.map ~f:(fun Typedtree.{ ci_id_class_type; _ } -> ci_id_class_type) cls
   | Typedtree.Tsig_jkind { jkind_id; _ } -> [ jkind_id ]
+  | Typedtree.Tsig_law { law_id; _ } -> [ law_id ]
   | Typedtree.Tsig_type _
   | Typedtree.Tsig_typesubst _
   | Typedtree.Tsig_typext _
@@ -39,7 +40,10 @@ let let_bound_vars bindings =
       | Typedtree.Tpat_variant (_, _, _)
       | Typedtree.Tpat_record (_, _, _)
       | Typedtree.Tpat_record_unboxed_product (_, _, _)
-      | Typedtree.Tpat_array _ | Typedtree.Tpat_addr _ | Typedtree.Tpat_lazy _
+      | Typedtree.Tpat_array _
+      | Typedtree.Tpat_addr _
+      | Typedtree.Tpat_deref _
+      | Typedtree.Tpat_lazy _
       | Typedtree.Tpat_or (_, _, _) -> None)
     bindings
 
@@ -69,12 +73,17 @@ let location_of_declaration ~uid =
   | Class cd -> Some cd.ci_id_name
   | Class_type ctd -> Some ctd.ci_id_name
   | Jkind jkind -> Some jkind.jkind_name
+  | Law law -> Some law.law_name
 
 let pat_var_id_and_loc = function
   | Typedtree.{ pat_desc = Tpat_var { id; name = loc; _ }; _ } -> Some (id, loc)
   | _ -> None
 
 let pat_alias_pat_id_and_loc = function
-  | Typedtree.{ pat_desc = Tpat_alias { pattern = pat; id; name; _ }; _ } ->
-    Some (pat, id, name)
+  | Typedtree.
+      { pat_desc =
+          ( Tpat_alias { pattern = pat; id; name; _ }
+          | Tpat_deref { pattern = Some pat; id; name; _ } );
+        _
+      } -> Some (pat, id, name)
   | _ -> None

@@ -49,6 +49,8 @@ module For_one_variety_of_names_not_renamable (N : Container_types.S) : sig
 
   val count_normal : t -> N.t -> Num_occurrences.t
 
+  val count_by_name_mode : t -> N.t -> Num_occurrences.By_name_mode.t
+
   val greatest_name_mode : t -> N.t -> Name_mode.Or_absent.t
 
   val downgrade_occurrences_at_strictly_greater_name_mode :
@@ -78,6 +80,8 @@ end = struct
     val num_occurrences : t -> int
 
     val num_occurrences_normal : t -> int
+
+    val num_occurrences_phantom : t -> int
 
     val downgrade_occurrences_at_strictly_greater_name_mode :
       t -> Name_mode.t -> t
@@ -266,6 +270,20 @@ end = struct
       then One
       else More_than_one
 
+  let count_by_name_mode t name : Num_occurrences.By_name_mode.t =
+    match N.Map.find name t with
+    | exception Not_found -> Num_occurrences.By_name_mode.zero
+    | for_one_name ->
+      let num_occurrences n : Num_occurrences.t =
+        assert (n >= 0);
+        if n = 0 then Zero else if n = 1 then One else More_than_one
+      in
+      { normal =
+          num_occurrences (For_one_name.num_occurrences_normal for_one_name);
+        phantom =
+          num_occurrences (For_one_name.num_occurrences_phantom for_one_name)
+      }
+
   let greatest_name_mode t name : Name_mode.Or_absent.t =
     match N.Map.find name t with
     | exception Not_found -> Name_mode.Or_absent.absent
@@ -413,6 +431,14 @@ let count_variable t var = For_names.count t.names (Name.var var)
 
 let count_variable_normal_mode t var =
   For_names.count_normal t.names (Name.var var)
+
+let count_variable_by_name_mode t var =
+  For_names.count_by_name_mode t.names (Name.var var)
+
+let variable_needed_by_phantom_let t var =
+  Num_occurrences.By_name_mode.needed_by_phantom_let
+    (count_variable_by_name_mode t var)
+    var
 
 let singleton_variable var name_mode =
   { empty with names = For_names.singleton (Name.var var) name_mode }
@@ -786,6 +812,28 @@ let inter_domain_is_non_empty t1 t2 =
     ~for_code_ids:For_code_ids.inter_domain_is_non_empty t1 t2
 
 let union_list ts = List.fold_left union empty ts
+
+let no_free_names _ = empty
+
+let free_names_set ~fold ~add_key set =
+  fold (fun key free_names -> add_key free_names key) set empty
+
+let free_names_map ~fold ~add_key ~free_names_value map =
+  fold
+    (fun key value free_names ->
+      union free_names (add_key (free_names_value value) key))
+    map empty
+
+let free_names_code_id_set code_ids name_mode =
+  free_names_set ~fold:Code_id.Set.fold
+    ~add_key:(fun free_names code_id ->
+      add_code_id free_names code_id name_mode)
+    code_ids
+
+let free_names_name_map free_names_value map name_mode =
+  free_names_map ~fold:Name.Map.fold
+    ~add_key:(fun free_names name -> add_name free_names name name_mode)
+    ~free_names_value map
 
 let function_slots_in_normal_projections t =
   For_function_slots.fold_with_mode t.function_slots_in_projections

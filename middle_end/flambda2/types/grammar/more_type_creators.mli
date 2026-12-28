@@ -156,6 +156,9 @@ val variant :
   const_ctors:Type_grammar.t ->
   non_const_ctors:
     (Flambda_kind.Block_shape.t * Type_grammar.t list) Tag.Scannable.Map.t ->
+  is_int:Variable.t option ->
+  get_tag:Variable.t option ->
+  extensions:Type_grammar.variant_extensions ->
   Alloc_mode.For_types.t ->
   Type_grammar.t
 
@@ -222,3 +225,8 @@ val unknown_types_from_arity :
   machine_width:Target_system.Machine_width.t ->
   _ Flambda_arity.t ->
   Type_grammar.t list
+
+val from_closure_conversion_approx :
+  machine_width:Target_system.Machine_width.t ->
+  'a Value_approximation.t ->
+  Type_grammar.t

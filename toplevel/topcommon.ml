@@ -107,11 +107,8 @@ let mod_field obj (module_repr : Lambda.module_representation) pos =
   else
   match module_repr with
   | Module_value_only _ -> Some (Obj.field obj pos)
-  | Module_mixed (shape, _) ->
-    let shape =
-      Mixed_block_shape.of_mixed_block_elements shape
-        ~print_locality:(fun ppf () -> Format.fprintf ppf "()")
-    in
+  | Module_mixed shape ->
+    let shape = Mixed_block_shape.of_layouts shape in
     let new_pos =
       match Mixed_block_shape.lookup_path_producing_new_indexes shape [pos] with
       | [new_pos] -> Some new_pos
@@ -139,7 +136,7 @@ module MakeEvalPrinter (E: EVAL_BASE) = struct
       end
 
   let eval_path find env path =
-    match find path env with
+    match find ~loc:Location.none path env with
     | addr -> eval_address addr
     | exception Not_found ->
         Misc.fatal_error ("Cannot find address for: " ^ (Path.name path))
@@ -259,9 +256,11 @@ let typecheck_phrase ppf oldenv oldsig sstr =
   let sg' = Typemod.Signature_names.simplify newenv sn sg in
   let modes = Includemod.modes_toplevel in
   Includemod.check_implementation oldenv ~modes sg sg';
+  let laws = Typemod.laws_of_toplevel_phrase oldenv sg' str in
   Typecore.force_delayed_checks ();
   let shape = Shape_reduce.local_reduce Env.empty shape in
   if !Clflags.dump_shape then Shape.print ppf shape;
+  if !Clflags.dump_laws then Laws_data.print ppf laws;
   (str, sg', newenv)
 
 (* Phrase buffer that stores the last toplevel phrase (see
@@ -321,7 +320,7 @@ let set_paths ?(auto_include=Compmisc.auto_include) ?(dir="") () =
      but keep the directories that user code linked in with ocamlmktop
      may have added to load_path. *)
   let expand = Misc.expand_directory Config.standard_library in
-  let expand_entry (e : Clflags.visible_include) : Clflags.visible_include =
+  let expand_entry (e : Clflags.include_dir) : Clflags.include_dir =
     { path = expand e.path; cmx_guaranteed = e.cmx_guaranteed }
   in
   let include_no_cmx path = { Clflags.path ; cmx_guaranteed = false } in
@@ -336,15 +335,13 @@ let set_paths ?(auto_include=Compmisc.auto_include) ?(dir="") () =
     ]
   in
   let hidden = List.concat [
-      List.map expand (List.rev !Clflags.hidden_include_dirs);
+      List.map expand_entry (List.rev !Clflags.hidden_include_dirs);
       hidden
     ]
   in
   Load_path.init ~auto_include ~visible ~hidden;
-  let visible_dirs =
-    List.map (fun (e : Clflags.visible_include) -> e.path) visible
-  in
-  Dll.add_path (visible_dirs @ hidden)
+  Dll.add_path
+    (List.map (fun (e : Clflags.include_dir) -> e.path) (visible @ hidden))
 
 let update_search_path_from_env () =
   let extra_paths =

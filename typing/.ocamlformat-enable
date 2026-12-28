@@ -40,3 +40,9 @@ signature_with_global_bindings.mli
 zero_alloc.ml
 zero_alloc.mli
 ikinds/*
+spec.ml
+spec.mli
+translspec.ml
+translspec.mli
+laws_export.ml
+laws_export.mli

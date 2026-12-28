@@ -9,79 +9,67 @@ let code loopify(never) size(32) newer_version_of(descr_0)
               [ 0 | 0 of imm tagged |1 of imm tagged * val * val ] *
               [ 0 | 0 of imm tagged |1 of imm tagged * val * val ] ])
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : [ 0 | 0 of imm tagged * val
           |1 of imm tagged *
              [ 0 | 0 of imm tagged |1 of imm tagged * val * val ] *
              [ 0 | 0 of imm tagged |1 of imm tagged * val * val ] ] =
   (let prim = %is_int (param) in
    switch prim
-     | 0 -> k3
-     | 1 -> k (0))
-    where k3 =
+     | 0 -> k1
+     | 1 -> ret (0))
+    where k1 =
       let prim = %get_tag (param) in
       switch prim
-        | 0 -> k2
-        | 1 -> k (param)
-    where k2 =
+        | 0 -> k
+        | 1 -> ret (param)
+    where k =
       let Pfield = %block_load.[`0`] (param) in
       let Pmakeblock = %block.[`0`].my_alloc_region (Pfield, 0) in
-      cont k (Pmakeblock)
+      goto ret (Pmakeblock)
 in
-let $camlVariant_unboxing__descr_1 = closure descr_0_1 @descr &toplevel in
-let $camlVariant_unboxing__Pmakeblock_2 =
-  Block 0 ($camlVariant_unboxing__descr_1)
-in
+let $descr_1 = closure descr_0_1 @descr &toplevel in
+let $Pmakeblock_2 = Block 0 ($descr_1) in
 let code loopify(never) size(12) newer_version_of(is_empty_2)
       is_empty_2_1 (t : val)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   let Tree = %project_value_slot.[is_empty].[Tree] (my_closure) in
   (let Pfield = %block_load.[`0`] (Tree) in
-   apply &my_alloc_region Pfield (t) -> k2 * k1)
-    where k2
+   apply &my_alloc_region Pfield (t) -> k)
+    where k
             (`*match*` :
                [ 0 | 0 of imm tagged * val |1 of imm tagged * val * val ]) =
       let prim = %is_int (`*match*`) in
       let Pisint = %tag_imm (prim) in
-      cont k (Pisint)
+      goto ret (Pisint)
 in
 let code inline(always) loopify(never) size(27) newer_version_of(Tree_operations_1)
       Tree_operations_1_1 (Tree : val)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : val =
   let is_empty = closure is_empty_2_1 @is_empty &my_alloc_region
   with { Tree = Tree }
   in
   let Pmakeblock = %block.[`0`].my_alloc_region (is_empty) in
-  cont k (Pmakeblock)
+  goto ret (Pmakeblock)
 in
-let $camlVariant_unboxing__Tree_operations_3 =
+let $Tree_operations_3 =
   closure Tree_operations_1_1 @Tree_operations &toplevel
 in
 let code loopify(never) size(5) newer_version_of(is_empty_2_1)
       is_empty_2_2 (t : val)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   (let prim = %is_int (t) in
-   cont k2 (prim))
-    where k2 (is_int : imm) =
+   goto k (prim))
+    where k (is_int : imm) =
       let Pisint = %tag_imm (is_int) in
-      cont k (Pisint)
+      goto ret (Pisint)
 in
-let $camlVariant_unboxing__is_empty_4 =
+let $is_empty_4 =
   closure is_empty_2_2 @is_empty &toplevel
-  with { Tree = $camlVariant_unboxing__Pmakeblock_2 }
+  with { Tree = $Pmakeblock_2 }
 in
-let $camlVariant_unboxing__Pmakeblock_6 =
-  Block 0 ($camlVariant_unboxing__is_empty_4)
-in
-let $camlVariant_unboxing =
-  Block 0 ($camlVariant_unboxing__Pmakeblock_2,
-           $camlVariant_unboxing__Tree_operations_3,
-           $camlVariant_unboxing__Pmakeblock_6)
-in
-cont done ($camlVariant_unboxing)
+let $Pmakeblock_6 = Block 0 ($is_empty_4) in
+let $. = Block 0 ($Pmakeblock_2, $Tree_operations_3, $Pmakeblock_6) in
+goto ret ($.)

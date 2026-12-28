@@ -46,3 +46,17 @@ val linkage_name_for_ocamlobjinfo : t -> string
 include Identifiable.S with type t := t
 
 val is_predef_exn : t -> bool
+
+(** Compilation unit and name in that unit.
+
+    More precisely:
+
+    - [as_compilation_unit_and_name (for_name unit name)] is
+      [Some (unit, name)]
+
+    - [as_compilation_unit_and_name (for_predef_ident ident)] is
+      [Some (Compilation_unit.predef_exn, (Ident.name ident))]
+
+*)
+val as_compilation_unit_and_name :
+  t -> (Compilation_unit.t * string) option

@@ -368,6 +368,12 @@ and pattern i ppf x =
   | Ppat_addr (mut, p) ->
       line i ppf "Ppat_addr %a\n" fmt_mutable_flag mut;
       pattern i ppf p;
+  | Ppat_deref p ->
+      line i ppf "Ppat_deref\n";
+      pattern i ppf p;
+  | Ppat_alias_deref (p, s) ->
+      line i ppf "Ppat_alias_deref %a\n" fmt_string_loc s;
+      pattern i ppf p;
   | Ppat_lazy p ->
       line i ppf "Ppat_lazy\n";
       pattern i ppf p;
@@ -653,6 +659,9 @@ and jkind_annotation i ppf (jkind : jkind_annotation) =
   | Pjk_product jkinds ->
       line i ppf "Pjk_product\n";
       list i jkind_annotation ppf jkinds
+  | Pjk_inherit jkind ->
+      line i ppf "Pjk_inherit\n";
+      jkind_annotation (i+1) ppf jkind
 
 and function_param i ppf { pparam_desc = desc; pparam_loc = loc } =
   match desc with
@@ -727,6 +736,24 @@ and jkind_declaration i ppf
   let i = i+1 in
   line i ppf "pjkind_manifest =\n";
   option (i+1) jkind_annotation ppf pjkind_manifest
+
+and law_declaration i ppf
+      { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
+        plaw_attributes; plaw_loc } =
+  line i ppf "law_declaration %a %a\n" fmt_string_loc plaw_name
+       fmt_location plaw_loc;
+  attributes i ppf plaw_attributes;
+  let i = i+1 in
+  line i ppf "plaw_params =\n";
+  list (i+1) string_loc_x_core_type_option ppf plaw_params;
+  line i ppf "plaw_assumptions =\n";
+  list (i+1) expression ppf plaw_assumptions;
+  line i ppf "plaw_conclusion =\n";
+  expression (i+1) ppf plaw_conclusion
+
+and string_loc_x_core_type_option i ppf (s, ty) =
+  string_loc i ppf s;
+  option (i+1) core_type ppf ty
 
 and attribute i ppf k a =
   line i ppf "%s \"%s\"\n" k a.attr_name.txt;
@@ -1093,6 +1120,9 @@ and signature_item i ppf x =
   | Psig_jkind jd ->
       line i ppf "Psig_jkind";
       jkind_declaration i ppf jd
+  | Psig_law ld ->
+      line i ppf "Psig_law";
+      law_declaration i ppf ld
   )
 
 and modtype_declaration i ppf = function
@@ -1241,6 +1271,9 @@ and structure_item i ppf x =
   | Pstr_jkind jd ->
       line i ppf "Pstr_kind";
       jkind_declaration i ppf jd
+  | Pstr_law ld ->
+      line i ppf "Pstr_law";
+      law_declaration i ppf ld
   )
 
 and module_declaration i ppf pmd =
@@ -1278,10 +1311,13 @@ and constructor_arguments i ppf = function
   | Pcstr_tuple l -> list i constructor_argument ppf l
   | Pcstr_record l -> list i label_decl ppf l
 
-and label_decl i ppf {pld_name; pld_mutable; pld_type; pld_loc; pld_attributes;
-                      pld_modalities}=
+and label_decl i ppf {pld_name; pld_inherit; pld_mutable; pld_modalities;
+                      pld_type; pld_loc; pld_attributes}=
   line i ppf "%a\n" fmt_location pld_loc;
   attributes i ppf pld_attributes;
+  (match pld_inherit with
+   | Not_inherited -> ()
+   | Inherited -> line (i+1) ppf "Inherited\n");
   line (i+1) ppf "%a\n" fmt_mutable_flag pld_mutable;
   modalities (i+1) ppf pld_modalities;
   line (i+1) ppf "%a" fmt_string_loc pld_name;

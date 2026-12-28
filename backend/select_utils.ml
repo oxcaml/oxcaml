@@ -106,6 +106,19 @@ let env_find_static_exception id env =
 
 let env_set_trap_stack env trap_stack = { env with trap_stack }
 
+let dbg_of_test (test : Cmm.expression) dbg =
+  if not (Debuginfo.is_none dbg)
+  then dbg
+  else
+    match test with
+    | Cop (_, _, dbg) -> dbg
+    | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
+    | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _ | Cconst_mask _
+    | Cconst_symbol _ | Cvar _ | Clet _ | Cphantom_let _ | Cname_for_debugger _
+    | Ctuple _ | Csequence _ | Cifthenelse _ | Cswitch _ | Ccatch _ | Cexit _
+    | Cinvalid _ ->
+      Debuginfo.none
+
 let phantom_vars_from_env env =
   if !Clflags.restrict_to_upstream_dwarf then None else Some env.phantom_lets
 
@@ -211,24 +224,20 @@ let select_mutable_flag : Asttypes.mutable_flag -> Operation.mutable_flag =
 let oper_result_type = function
   | Capply { result_type = ty; _ } -> ty
   | Cextcall { ty; ty_args = _; alloc = _; func = _; _ } -> ty
-  | Cload { memory_chunk; _ } -> (
-    match memory_chunk with
-    | Word_val -> typ_val
-    | Word_mask -> typ_mask
-    | Single { reg = Float64 } | Double -> typ_float
-    | Single { reg = Float32 } -> typ_float32
-    | Onetwentyeight_aligned | Onetwentyeight_unaligned -> typ_vec128
-    | Twofiftysix_aligned | Twofiftysix_unaligned -> typ_vec256
-    | Fivetwelve_aligned | Fivetwelve_unaligned -> typ_vec512
-    | _ -> typ_int)
+  | Cload { memory_chunk; _ } -> machtype_of_memory_chunk memory_chunk
   | Calloc _ -> typ_val
   | Cstore (_c, _) -> typ_void
   | Cdls_get -> typ_val
   | Ctls_get -> typ_val
   | Cdomain_index -> typ_int
+  | Cthread_self_id -> typ_int
   | Cprefetch _ -> typ_void
+  | Catomic { op = Exchange | Compare_exchange; size = Word_val } -> typ_val
   | Catomic
-      { op = Fetch_and_add | Compare_set | Exchange | Compare_exchange; _ } ->
+      { op = Exchange | Compare_exchange;
+        size = Thirtytwo | Sixtyfour | Word_int
+      }
+  | Catomic { op = Fetch_and_add | Compare_set; size = _ } ->
     typ_int
   | Catomic { op = Add | Sub | Land | Lor | Lxor; _ } -> typ_void
   | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _ | Cand | Cor | Cxor
@@ -238,6 +247,7 @@ let oper_result_type = function
   | Caddi128 | Csubi128 | Cmuli64 _ -> typ_int128
   | Caddv -> typ_val
   | Cadda -> typ_addr
+  | Cadd_pointer -> typ_out_of_heap_data_pointer
   | Cnegf Float64
   | Cabsf Float64
   | Caddf Float64
@@ -254,19 +264,20 @@ let oper_result_type = function
     typ_float32
   | Cpackf32 -> typ_float
   | Ccsel ty -> ty
-  | Creinterpret_cast Value_of_int -> typ_val
+  | Creinterpret_cast Value_of_int64 -> typ_val
   | Creinterpret_cast (V128_of_vec _) -> typ_vec128
   | Creinterpret_cast (V256_of_vec _) -> typ_vec256
   | Creinterpret_cast (V512_of_vec _) -> typ_vec512
   | Creinterpret_cast (Float_of_int64 | Float_of_float32) -> typ_float
   | Creinterpret_cast (Float32_of_int32 | Float32_of_float) -> typ_float32
-  | Creinterpret_cast (Int_of_value | Int64_of_float | Int32_of_float32) ->
+  | Creinterpret_cast
+      (Int64_of_value | Int64_of_pointer | Int64_of_float | Int32_of_float32) ->
     typ_int
   | Creinterpret_cast Mask_of_int64 -> typ_mask
   | Creinterpret_cast Int64_of_mask -> typ_int
-  | Cstatic_cast (Float_of_float32 | Float_of_int Float64) -> typ_float
-  | Cstatic_cast (Float32_of_float | Float_of_int Float32) -> typ_float32
-  | Cstatic_cast (Int_of_float (Float64 | Float32)) -> typ_int
+  | Cstatic_cast (Float_of_float32 | Float_of_int64 Float64) -> typ_float
+  | Cstatic_cast (Float32_of_float | Float_of_int64 Float32) -> typ_float32
+  | Cstatic_cast (Int64_of_float (Float64 | Float32)) -> typ_int
   | Cstatic_cast (V128_of_scalar _) -> typ_vec128
   | Cstatic_cast (Scalar_of_v128 Float64x2) -> typ_float
   | Cstatic_cast (Scalar_of_v128 Float32x4) -> typ_float32
@@ -306,7 +317,8 @@ let oper_result_type = function
 (* [size_component] is placed here and not in [Cmm] to avoid cyclic
    dependencies, because it uses [Arch]. *)
 let size_component : machtype_component -> int = function
-  | Val | Addr -> Arch.size_addr
+  | Val | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer ->
+    Arch.size_addr
   | Int ->
     assert (Int.equal Arch.size_int Arch.size_addr);
     Arch.size_int
@@ -339,7 +351,7 @@ let size_machtype mty =
 let size_expr_with ~size_of_var exp =
   let rec size localenv = function
     | Cconst_int _ | Cconst_natint _ -> Arch.size_int
-    | Cconst_symbol _ -> Arch.size_addr
+    | Cconst_symbol (s, _) -> size_machtype s.sym_type
     | Cconst_float _ -> Arch.size_float
     | Cconst_float32 _ ->
       (* CR layouts v5.1: reconsider when float32 fields are efficiently packed.
@@ -548,7 +560,11 @@ let chunk_of_machtype_component : Cmm.machtype_component -> Cmm.memory_chunk =
   | Vec256 -> Twofiftysix_unaligned
   | Vec512 -> Fivetwelve_unaligned
   | Mask -> Word_mask
-  | Val | Addr | Int -> Word_val
+  | Val | Addr -> Word_val
+  | Int -> Word_int
+  | Static_block -> Word_static_block
+  | Code_pointer -> Word_code_pointer
+  | Out_of_heap_data_pointer -> Word_out_of_heap_data_pointer
   | Valx2 -> Misc.fatal_error "Unexpected machtype_component Valx2"
 
 let float_test_of_float_comparison :
@@ -619,10 +635,9 @@ let terminator_of_test :
   | Ieventest -> Parity_test { ifso = label_true; ifnot = label_false }
 
 module Stack_offset_and_exn = struct
-  (* This module relies on the field `can_raise` of basic blocks but does not
-     rely on this field of individual Cfg instructions. This may need to be
-     revisited when we remove dead trap handlers and the associated
-     pushtrap/poptrap operations. *)
+  (* This module derives exception edges from block-level [can_raise]. It runs
+     before CFG simplification; [Cfg.remove_blocks] adjusts stack offsets when
+     dead handlers are removed. *)
   type handler_stack = Label.t list
 
   let fun_name = ref ""
@@ -652,7 +667,8 @@ module Stack_offset_and_exn = struct
         InstructionId.format term.id
     | Never | Always _ | Parity_test _ | Truth_test _ | Float_test _
     | Int_test _ | Switch _ | Return | Raise _ | Tailcall_self _
-    | Tailcall_func _ | Call_no_return _ | Invalid _ | Call _ | Prim _ ->
+    | Tailcall_func _ | Call_no_return _ | External_call_no_return _ | Invalid _
+    | Call _ | Prim _ ->
       stack_offset, traps
 
   let rec process_basic :
@@ -691,7 +707,8 @@ module Stack_offset_and_exn = struct
         | Intop_atomic _ | Floatop _ | Csel _ | Static_cast _
         | Reinterpret_cast _ | Probe_is_enabled _ | Opaque | Begin_region
         | End_region | Specific _ | Name_for_debugger _ | Dls_get | Tls_get
-        | Domain_index | Poll | Pause | Alloc _ )
+        | Domain_index | Thread_self_id | Poll | Pause | Trace_pc_guard_gate
+        | Trace_pc_guard _ | Alloc _ )
     | Reloadretaddr | Prologue | Epilogue ->
       stack_offset, traps
     | Stack_check _ ->
@@ -814,6 +831,20 @@ let insert_move_args env sub_cfg arg loc stacksize =
   if stacksize <> 0
   then insert env sub_cfg (make_stack_offset stacksize) [||] [||];
   insert_moves env sub_cfg arg loc
+
+let call_arg_locations (call : Cfg.func_call_operation) args =
+  let rarg =
+    match call with
+    | Indirect _ -> Array.sub args 1 (Array.length args - 1)
+    | Direct _ -> args
+  in
+  let loc_arg, stack_ofs = Proc.loc_arguments (Reg.typv rarg) in
+  rarg, loc_arg, stack_ofs
+
+let call_arg_for_terminator (call : Cfg.func_call_operation) args loc_arg =
+  match call with
+  | Indirect _ -> Array.append [| args.(0) |] loc_arg
+  | Direct _ -> loc_arg
 
 let result_needs_mask_of_int64 (src : Reg.t) (dst : Reg.t) =
   (* The C ABI passes masks in GPRs. *)

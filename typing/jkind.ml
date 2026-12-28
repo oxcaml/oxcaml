@@ -151,7 +151,9 @@ module Layout = struct
     | Addressable of 'sort t
     | Box of 'sort t * Scannable_axes.t
 
-  type level_error = Sort.level_error = Rigid
+  type level_error = Sort.level_error =
+    | Rigid
+    | Escape of Path.t
 
   type error = Sort.error =
     | Incompatible
@@ -241,7 +243,7 @@ module Layout = struct
         | Product ts ->
           String.concat ""
             [ (if nested then "(" else "");
-              String.concat " & " (List.map (to_string true) ts);
+              String.concat " & " (List.map component_to_string ts);
               (if nested then ")" else "") ]
         | Univar ({ name = n }, sa) ->
           let name = match n with Some n -> n | None -> "_" in
@@ -259,6 +261,10 @@ module Layout = struct
                 (Scannable_axes.residual (implied_box_axes t) sa)
           in
           String.concat " " ((to_string true t ^ " box") :: axes)
+      and component_to_string t =
+        if is_surely_addressable t
+        then to_string true (strip_head_addressable t)
+        else to_string true t ^ " inherit"
       in
       to_string false t
 
@@ -314,15 +320,12 @@ module Layout = struct
 
   let rec get : Sort.t t -> Sort.Flat.t t =
     let rec flatten_sort (s : Sort.t) sa : Sort.Flat.t t =
-      match s with
+      match Sort.get_desc s with
       | Var v ->
-        (* [v.contents] guaranteed to be [None] *)
         if Sort.is_genvar v
         then Sort (Genvar v, sa)
         else Sort (Var (Sort.Var.get_id v), sa)
-      | Base b ->
-        Sort (Base b, sa)
-        (* No need to call [Sort.get] here, because one [get] is deep. *)
+      | Base b -> Sort (Base b, sa)
       | Product sorts ->
         Product (List.map (fun s -> flatten_sort s Scannable_axes.max) sorts)
       | Univar x -> Sort (Univar x, sa)
@@ -330,7 +333,7 @@ module Layout = struct
     in
     function
     | Any sa -> Any sa
-    | Sort (s, sa) -> flatten_sort (Sort.get s) sa
+    | Sort (s, sa) -> flatten_sort s sa
     | Product ts -> Product (List.map get ts)
     | Addressable t -> Addressable (get t)
     | Box (t, sa) -> Box (get t, sa)
@@ -342,32 +345,6 @@ module Layout = struct
       if s' == s then t else Sort (s', sa)
     | (Any _ | Product _ | Box _) as t -> t
 
-  (* [constrain_below_addressable t] constrains [t < t addressable] *)
-  let rec constrain_below_addressable ~allow_mutation :
-      Sort.t t -> (unit, error) result = function
-    | Any _ -> Error Incompatible
-    | Addressable _ -> Ok ()
-    | Box _ -> Ok ()
-    | Sort (s, _) -> Sort.constrain_addressable ~allow_mutation s
-    | Product ts ->
-      Misc.Stdlib.List.fold_left_result
-        (fun () t -> constrain_below_addressable ~allow_mutation t)
-        () ts
-
-  (* [constrain_above_addressable t] constrains [t addressable < t].
-     This differs from [constrain_below_addressable] only for kinds containing
-     [any]. *)
-  let rec constrain_above_addressable ~allow_mutation :
-      Sort.t t -> (unit, error) result = function
-    | Any _ -> Ok ()
-    | Addressable _ -> Ok ()
-    | Box _ -> Ok ()
-    | Sort (s, _) -> Sort.constrain_addressable ~allow_mutation s
-    | Product ts ->
-      Misc.Stdlib.List.fold_left_result
-        (fun () -> constrain_above_addressable ~allow_mutation)
-        () ts
-
   let rec is_surely_addressable_flat : Sort.Flat.t t -> bool = function
     | Addressable _ -> true
     | Box _ -> true
@@ -376,6 +353,11 @@ module Layout = struct
     | Sort ((Sort.Flat.Var _ | Sort.Flat.Genvar _ | Sort.Flat.Univar _), _) ->
       false
     | Product ts -> List.for_all is_surely_addressable_flat ts
+
+  let rec strip_head_addressable_flat : Sort.Flat.t t -> Sort.Flat.t t =
+    function
+    | Addressable t -> strip_head_addressable_flat t
+    | (Sort _ | Product _ | Any _ | Box _) as t -> t
 
   (* Filling sort variables in [t] can only lower [implied_box_axes t].
 
@@ -643,7 +625,7 @@ module Layout = struct
     let rec pp_element ~nested ppf : _ Layout.t -> unit = function
       | Any sa -> pp_string_list ppf ("any" :: Scannable_axes.to_string_list sa)
       | Sort (s, sa) -> (
-        match Sort.get s with
+        match Sort.get_desc s with
         | Base Scannable ->
           pp_string_list ppf
             (Const.format_scannable_layout
@@ -658,12 +640,11 @@ module Layout = struct
           Fmt.fprintf ppf "%a" Sort.format s)
       | Product ts ->
         let pp_sep ppf () = Fmt.fprintf ppf "@ & " in
-        Fmt.pp_nested_list ~nested ~pp_element ~pp_sep ppf ts
-      | Addressable t -> (
-        match constrain_below_addressable ~allow_mutation:false t with
-        | Ok () -> pp_element ~nested ppf t
-        | Error _ ->
-          Fmt.fprintf ppf "%a addressable" (pp_element ~nested:true) t)
+        Fmt.pp_nested_list ~nested ~pp_element:pp_component ~pp_sep ppf ts
+      | Addressable t ->
+        if is_surely_addressable t
+        then pp_element ~nested ppf t
+        else Fmt.fprintf ppf "%a addressable" (pp_element ~nested:true) t
       | Box (t, sa) ->
         let axes =
           Scannable_axes.to_string_list
@@ -671,6 +652,10 @@ module Layout = struct
         in
         Fmt.fprintf ppf "%a %a" (pp_element ~nested:true) t pp_string_list
           ("box" :: axes)
+    and pp_component ~nested ppf t =
+      if is_surely_addressable t
+      then pp_element ~nested ppf (strip_head_addressable t)
+      else Fmt.fprintf ppf "%a inherit" (pp_element ~nested:true) t
     in
     pp_element ~nested:false ppf layout
 
@@ -718,27 +703,71 @@ end
 (******************************)
 (*** user errors ***)
 
-module Error = struct
-  type t =
-    | Insufficient_level :
-        { jkind : Parsetree.jkind_annotation;
-          required_layouts_level : Language_extension.maturity
-        }
-        -> t
-    | Multiple_jkinds of
-        { from_annotation : Parsetree.jkind_annotation;
-          from_attribute : Builtin_attributes.jkind_attribute Location.loc
-        }
-    | Unknown_kind_modifier of string
-    | Unimplemented_syntax
-    | With_on_right : (_ * allowed) History.annotation_context -> t
-    | Abstract_kind_in_product
-    | Box_on_abstract_kind of Path.t
+type error =
+  | Insufficient_level :
+      { jkind : Parsetree.jkind_annotation;
+        required_layouts_level : Language_extension.maturity
+      }
+      -> error
+  | Multiple_jkinds of
+      { from_annotation : Parsetree.jkind_annotation;
+        from_attribute : Builtin_attributes.jkind_attribute Location.loc
+      }
+  | Unknown_kind_modifier of string
+  | Unimplemented_syntax
+  | With_on_right : (_ * allowed) History.annotation_context -> error
+  | Abstract_kind_in_product
+  | Inherit_outside_product
+  | Box_on_abstract_kind of Path.t
 
-  exception User_error of Location.t * t
+module Error : sig
+  type exn += private In_context of Location.t * error
+
+  module Result : sig
+    type e
+
+    type 'a t = ('a, e) result
+
+    val error : loc:Location.t -> error -> _ t
+
+    (** Convert the result to an option. In the error case, always record an
+        exception. If type recovery is off, the error is raised. If on, it is
+        logged, and [None] is returned. *)
+    val to_opt_exn : 'a t -> 'a option
+  end
+
+  val log_or_raise : loc:Location.t -> error -> unit
+
+  val log_and_raise : loc:Location.t -> error -> 'a
+end = struct
+  type exn += In_context of Location.t * error
+
+  let log_and_raise ~loc err =
+    Typing_recovery.log_and_raise (In_context (loc, err))
+
+  let log_or_raise ~loc err =
+    Typing_recovery.log_or_raise (In_context (loc, err))
+
+  module Result = struct
+    type e = Location.t * error
+
+    type 'a t = ('a, e) result
+
+    let to_opt_exn (t : _ t) =
+      match t with
+      | Ok x -> Some x
+      | Error (loc, err) ->
+        log_or_raise ~loc err;
+        None
+
+    let error ~loc err : _ t = Error (loc, err)
+  end
+
+  let () =
+    Typing_recovery.register_recoverable (function
+      | In_context _ -> true
+      | _ -> false)
 end
-
-let raise ~loc err = raise (Error.User_error (loc, err))
 
 (******************************)
 module Mod_bounds = struct
@@ -1038,6 +1067,8 @@ module Base = struct
     | Layout l -> Layout (f l)
     | Kconstr (p, sa, op) -> Kconstr (p, sa, op)
 
+  let of_const = map_layout ~f:Layout.of_const
+
   let format format_layout ppf base =
     match base with
     | Layout l -> format_layout ppf l
@@ -1056,7 +1087,6 @@ module Base = struct
         Some (Jkind0.Base_and_axes.meet_scannable_axes base sa))
 
   let expand_pair env t1 t2 =
-    let of_const = map_layout ~f:Layout.of_const in
     match expand_once env t1, expand_once env t2 with
     | None, None -> None
     | Some t1, None -> Some (of_const t1, t2)
@@ -1105,8 +1135,7 @@ end
 module Base_and_axes = struct
   include Jkind0.Base_and_axes
 
-  let jkind_desc_of_const const =
-    { const with base = Base.map_layout ~f:Layout.of_const const.base }
+  let jkind_desc_of_const const = { const with base = Base.of_const const.base }
 
   let debug_print format_layout ppf { base; mod_bounds; with_bounds } =
     Format.fprintf ppf "{ base = %a;@ mod_bounds = %a;@ with_bounds = %a }"
@@ -1949,7 +1978,9 @@ module Jkind_desc = struct
       sort )
 
   let of_sort_univar univar =
-    let layout = Layout.Sort (Sort.Univar univar, Scannable_axes.max) in
+    let layout =
+      Layout.Sort (Sort.of_desc (Univar univar), Scannable_axes.max)
+    in
     { base = Layout layout;
       mod_bounds = Mod_bounds.max;
       with_bounds = No_with_bounds
@@ -2126,11 +2157,12 @@ module Const = struct
   let apply_box ~loc (t : _ jkind_const_desc) =
     match t.base with
     | Layout layout ->
-      { base = Layout (Layout.Const.box layout Scannable_axes.max);
-        mod_bounds = box_mod_bounds t.mod_bounds;
-        with_bounds = t.with_bounds
-      }
-    | Kconstr (p, _, _) -> raise ~loc (Box_on_abstract_kind p)
+      Ok
+        { base = Layout (Layout.Const.box layout Scannable_axes.max);
+          mod_bounds = box_mod_bounds t.mod_bounds;
+          with_bounds = t.with_bounds
+        }
+    | Kconstr (p, _, _) -> Error.Result.error ~loc (Box_on_abstract_kind p)
 
   let apply_addressable (t : _ jkind_const_desc) =
     match t.base with
@@ -2551,52 +2583,27 @@ module Const = struct
       | (Layout _ | Kconstr _), _ -> false)
     && Mod_bounds.equal mod_bounds mod_bounds'
 
-  let jkind_of_product_annotations (type l r) ~loc env (jkinds : (l * r) t list)
-      =
-    let folder (type l r) (layouts_acc, mod_bounds_acc, with_bounds_acc)
-        (kind : (l * r) t) =
-      let { base; mod_bounds; with_bounds } =
-        Base_and_axes.fully_expand_aliases_const env kind
-      in
-      let layout =
-        (* CR layouts: The [Kconstr] case here is pretty sad - see internal
-           ticket 5769 *)
-        match base with
-        | Kconstr _ -> raise ~loc Abstract_kind_in_product
-        | Layout l -> l
-      in
-      ( layout :: layouts_acc,
-        Mod_bounds.join mod_bounds mod_bounds_acc,
-        With_bounds.join with_bounds with_bounds_acc )
-    in
-    let layouts, mod_bounds, with_bounds =
-      List.fold_left folder ([], Mod_bounds.min, No_with_bounds) jkinds
-    in
-    { base = Layout (Layout.Const.product (List.rev layouts));
-      mod_bounds;
-      with_bounds
-    }
-
   let transl_kind_operator ({ txt; loc } : string Location.loc) :
-      Kind_operator.t Location.loc =
+      (Kind_operator.t Location.loc, _) result =
     let scannable_axis axis = Kind_operator.Scannable_axis axis in
     match txt with
     | "non_pointer" ->
-      Location.mkloc (scannable_axis (Separability Non_pointer)) loc
+      Ok (Location.mkloc (scannable_axis (Separability Non_pointer)) loc)
     | "non_pointer64" ->
-      Location.mkloc (scannable_axis (Separability Non_pointer64)) loc
+      Ok (Location.mkloc (scannable_axis (Separability Non_pointer64)) loc)
     | "non_float" ->
-      Location.mkloc (scannable_axis (Separability Non_float)) loc
+      Ok (Location.mkloc (scannable_axis (Separability Non_float)) loc)
     | "separable" ->
-      Location.mkloc (scannable_axis (Separability Separable)) loc
+      Ok (Location.mkloc (scannable_axis (Separability Separable)) loc)
     | "maybe_separable" ->
-      Location.mkloc (scannable_axis (Separability Maybe_separable)) loc
-    | "non_null" -> Location.mkloc (scannable_axis (Nullability Non_null)) loc
+      Ok (Location.mkloc (scannable_axis (Separability Maybe_separable)) loc)
+    | "non_null" ->
+      Ok (Location.mkloc (scannable_axis (Nullability Non_null)) loc)
     | "maybe_null" ->
-      Location.mkloc (scannable_axis (Nullability Maybe_null)) loc
-    | "addressable" -> Location.mkloc Kind_operator.Addressable loc
-    | "box" -> Location.mkloc Kind_operator.Box loc
-    | _ -> raise ~loc (Unknown_kind_modifier txt)
+      Ok (Location.mkloc (scannable_axis (Nullability Maybe_null)) loc)
+    | "addressable" -> Ok (Location.mkloc Kind_operator.Addressable loc)
+    | "box" -> Ok (Location.mkloc Kind_operator.Box loc)
+    | _ -> Error.Result.error ~loc (Unknown_kind_modifier txt)
 
   let rec of_user_written_annotation_unchecked_level : type l r.
       use_abstract_jkinds:bool ->
@@ -2640,7 +2647,11 @@ module Const = struct
           env context base
       in
       let ops =
-        List.map (fun name -> name, transl_kind_operator name) op_annot
+        List.filter_map
+          (fun name ->
+            transl_kind_operator name |> Error.Result.to_opt_exn
+            |> Option.map (fun operator -> name, operator))
+          op_annot
       in
       let jkind, _ =
         List.fold_left
@@ -2650,75 +2661,127 @@ module Const = struct
             let jkind = Base_and_axes.fully_expand_aliases_const env jkind in
             let jkind' =
               match op.txt with
-              | Scannable_axis axis -> apply_scannable_axis axis jkind
-              | Addressable -> apply_addressable jkind
+              | Scannable_axis axis -> Ok (apply_scannable_axis axis jkind)
+              | Addressable -> Ok (apply_addressable jkind)
               | Box -> apply_box ~loc:op.loc jkind
             in
-            (* Operators never change the with-bounds *)
-            (if warn && equal_ignoring_with_bounds jkind jkind'
-             then
-               match op.txt, jkind.base with
-               | Scannable_axis _, Layout l
-                 when Option.is_none (Layout.Const.get_root_scannable_axes l) ->
-                 warn_ignored_kind_modifier ~loc:op.loc name.txt base
-               | (Scannable_axis _ | Addressable | Box), _ ->
-                 warn_redundant_kind_modifier ~loc:op.loc (base, rev_ops));
-            jkind', name :: rev_ops)
+            match Error.Result.to_opt_exn jkind' with
+            | None -> jkind, name :: rev_ops
+            | Some jkind' ->
+              (* Operators never change the with-bounds *)
+              (if warn && equal_ignoring_with_bounds jkind jkind'
+               then
+                 match op.txt, jkind.base with
+                 | Scannable_axis _, Layout l
+                   when Option.is_none (Layout.Const.get_root_scannable_axes l)
+                   ->
+                   warn_ignored_kind_modifier ~loc:op.loc name.txt base
+                 | (Scannable_axis _ | Addressable | Box), _ ->
+                   warn_redundant_kind_modifier ~loc:op.loc (base, rev_ops));
+              jkind', name :: rev_ops)
           (base_jkind, []) ops
       in
       jkind
     | Pjk_product ts ->
-      let jkinds =
-        List.map
-          (of_user_written_annotation_unchecked_level ~use_abstract_jkinds ~warn
-             env context)
-          ts
+      let folder (layouts, mod_bounds_acc, with_bounds_acc)
+          (annot : Parsetree.jkind_annotation) =
+        (* [&] makes the components that are not [inherit] addressable *)
+        let annot, (operator : Jkind_types.Kind_operator.t) =
+          match annot.pjka_desc with
+          | Pjk_inherit inner -> inner, Id
+          | _ -> annot, Addressable
+        in
+        (* If this component isn't under an [inherit], it may have a
+           technically-redundant [addressable], like in
+           [bits8 addressable & bits8].
+
+           However, we choose not to warn in this case, as it is less
+           "obviously wrong" than writing e.g. [bits8 addressable
+           addressable] or (more contentiously) [value addressable].
+
+           The broader principle is that users should be able to write kind
+           annotations that follow the structure of their types without too
+           much extra thought. For example, for some kind [k], it would be
+           nice if the following never warns:
+           {[
+             type ('a : k) t : k & k = #{ x : 'a; y : 'a }
+           ]}
+
+           Yet if we warned for redundant [addressable]s under a product,
+           this would warn for e.g. [k := bits8 addressable].
+        *)
+        let { base; mod_bounds; with_bounds } =
+          of_user_written_annotation_unchecked_level ~use_abstract_jkinds ~warn
+            env context annot
+          |> Base_and_axes.fully_expand_aliases_const env
+        in
+        let layout =
+          (* CR layouts: The [Kconstr] case here is pretty sad - see
+             internal ticket 5769 *)
+          match base with
+          | Kconstr (_, sa, _) ->
+            Error.log_or_raise ~loc Abstract_kind_in_product;
+            Layout.Const.any sa
+          | Layout l -> Layout.Const.apply_operator l operator
+        in
+        ( layout :: layouts,
+          Mod_bounds.join mod_bounds mod_bounds_acc,
+          With_bounds.join with_bounds with_bounds_acc )
       in
-      jkind_of_product_annotations ~loc env jkinds
+      let layouts, mod_bounds, with_bounds =
+        List.fold_left folder ([], Mod_bounds.min, No_with_bounds) ts
+      in
+      { base = Layout (Layout.Const.product (List.rev layouts));
+        mod_bounds;
+        with_bounds
+      }
     | Pjk_with (base, type_, modalities) -> (
       let base =
         of_user_written_annotation_unchecked_level ~use_abstract_jkinds ~warn
           env context base
       in
+      let overapproximate_to_top () =
+        (* A with-bound weakens the mod-bounds, so a safe approximation is to
+           drop the with-bounds and raise the mod-bounds to [max]. *)
+        let expanded = Base_and_axes.fully_expand_aliases_const env base in
+        let base =
+          match expanded.base with
+          | Layout _ as b -> b
+          | Kconstr (_, sa, op) ->
+            (* However, we can't raise the mod-bounds of a truly-abstract
+               [Kconstr] because its mod-bounds can be further narrowed by
+               substitution. Instead, we approximate the layout as [any] (with
+               the same scannable axes/addressability). *)
+            Base_and_axes.apply_operator (Layout (Layout.Const.any sa)) op
+        in
+        { base;
+          mod_bounds = Mod_bounds.max;
+          with_bounds = expanded.with_bounds
+        }
+      in
       match context with
-      | Right_jkind c -> raise ~loc:type_.ptyp_loc (With_on_right c)
-      | Left_jkind (transl_type, _) -> (
-        match transl_type with
-        | Transl_type transl_type ->
-          let type_ = transl_type type_ in
-          let modality, externality =
-            Typemode.transl_with_bound_modifiers modalities
-          in
-          let bounds_mask =
-            let bounds = Mod_bounds.mask_of_modality ~modality in
-            match externality with
-            | None -> bounds
-            | Some ext -> Bounds_mask.meet_externality ext bounds
-          in
-          { base = base.base;
-            mod_bounds = base.mod_bounds;
-            with_bounds = With_bounds.add type_ { bounds_mask } base.with_bounds
-          }
-        | Overapproximate_to_top ->
-          (* A with-bound weakens the mod-bounds, so a safe approximation is to
-             drop the with-bounds and raise the mod-bounds to [max]. *)
-          let expanded = Base_and_axes.fully_expand_aliases_const env base in
-          let base =
-            match expanded.base with
-            | Layout _ as b -> b
-            | Kconstr (_, sa, op) ->
-              (* However, we can't raise the mod-bounds of a truly-abstract
-                 [Kconstr] because its mod-bounds can be further narrowed by
-                 substitution. Instead, we approximate the layout as [any] (with
-                 the same scannable axes/addressability). *)
-              Base_and_axes.apply_operator (Layout (Layout.Const.any sa)) op
-          in
-          { base;
-            mod_bounds = Mod_bounds.max;
-            with_bounds = expanded.with_bounds
-          }))
+      | Right_jkind c ->
+        Error.log_or_raise ~loc:type_.ptyp_loc (With_on_right c);
+        overapproximate_to_top ()
+      | Left_jkind (Overapproximate_to_top, _) -> overapproximate_to_top ()
+      | Left_jkind (Transl_type transl_type, _) ->
+        let type_ = transl_type type_ in
+        let modality, externality =
+          Typemode.transl_with_bound_modifiers modalities
+        in
+        let bounds_mask =
+          let bounds = Mod_bounds.mask_of_modality ~modality in
+          match externality with
+          | None -> bounds
+          | Some ext -> Bounds_mask.meet_externality ext bounds
+        in
+        { base = base.base;
+          mod_bounds = base.mod_bounds;
+          with_bounds = With_bounds.add type_ { bounds_mask } base.with_bounds
+        })
+    | Pjk_inherit _ -> Error.log_and_raise ~loc Inherit_outside_product
     | Pjk_default | Pjk_kind_of _ ->
-      raise ~loc:jkind.pjka_loc Unimplemented_syntax
+      Error.log_and_raise ~loc:jkind.pjka_loc Unimplemented_syntax
 
   (* The [annotation_context] parameter can be used to allow annotations / kinds
      in different contexts to be enabled with different extension settings.
@@ -2762,7 +2825,7 @@ module Const = struct
     let required_layouts_level = get_required_layouts_level context const in
     if not (Language_extension.is_at_least Layouts required_layouts_level)
     then
-      raise ~loc:annot.pjka_loc
+      Error.log_or_raise ~loc:annot.pjka_loc
         (Insufficient_level { jkind = annot; required_layouts_level });
     const
 
@@ -2799,8 +2862,10 @@ module Desc = struct
          layouts. *)
       | Layout (Product lays) ->
         let pp_sep ppf () = Fmt.fprintf ppf "@ & " in
-        Fmt.pp_nested_list ~nested ~pp_element:format_desc ~pp_sep ppf
-          (List.map (fun layout -> { desc with base = Layout layout }) lays)
+        Fmt.pp_nested_list ~nested
+          ~pp_element:(fun ~nested ppf layout ->
+            format_ampersand_component ~nested ppf desc layout)
+          ~pp_sep ppf lays
       | Layout (Addressable lay) when Option.is_none (get_const desc) ->
         if Layout.is_surely_addressable_flat lay
         then format_desc ~nested ppf { desc with base = Layout lay }
@@ -2818,6 +2883,17 @@ module Desc = struct
         match get_const desc with
         | Some c -> Const.format ~verbosity env ppf c
         | None -> assert false (* handled above *))
+    and format_ampersand_component ~nested ppf (desc : _ t)
+        (layout : Sort.Flat.t Layout.t) =
+      let format_desc ~nested ppf layout =
+        format_desc ~nested ppf { desc with base = Layout layout }
+      in
+      if Layout.is_surely_addressable_flat layout
+      then format_desc ~nested ppf (Layout.strip_head_addressable_flat layout)
+      else
+        Fmt.fprintf ppf "%a inherit"
+          (fun ppf -> format_desc ~nested:true ppf)
+          layout
     in
     format_desc ppf ~nested:false t
 
@@ -2924,9 +3000,10 @@ let of_type_decl_gen ?(use_abstract_jkinds = true) ?(warn = true) ~context
   | None, None -> None
   | Some (jkind, annot), None -> Some (jkind, Some annot)
   | None, Some (jkind_with_annot, _) -> Some jkind_with_annot
-  | Some (_, from_annotation), Some (_, from_attribute) ->
-    raise ~loc:decl.ptype_loc
-      (Multiple_jkinds { from_annotation; from_attribute })
+  | Some (jkind_from_annot, from_annotation), Some (_, from_attribute) ->
+    Error.log_or_raise ~loc:decl.ptype_loc
+      (Multiple_jkinds { from_annotation; from_attribute });
+    Some (jkind_from_annot, Some from_annotation)
 
 let of_type_decl ?use_abstract_jkinds ?warn ~context ~transl_type env decl =
   of_type_decl_gen ?use_abstract_jkinds ?warn ~context
@@ -2941,29 +3018,34 @@ let of_type_decl_overapproximate_unknown ~context env
     ~transl:Context_with_transl.Overapproximate_to_top env decl
   |> Option.map fst
 
-let for_unboxed_record lbls =
-  let open Types in
-  let tys_modalities =
-    List.map
-      (fun ({ ld_type; ld_modalities; _ }, _layout) -> ld_type, ld_modalities)
-      lbls
+let for_at_at_unboxed_record ~get_ty_base ~lbl ~ld_type =
+  let inner_jkind_base = get_ty_base ld_type in
+  let jkind_of_base =
+    fresh_jkind
+      { base = inner_jkind_base;
+        mod_bounds = Mod_bounds.min;
+        with_bounds = No_with_bounds
+      }
+      ~annotation:None ~why:(Value_creation At_at_unboxed_record)
   in
-  let layouts = List.map (fun (_lbl, layout) -> layout) lbls in
-  Builtin.product ~why:Unboxed_record tys_modalities layouts
+  jkind_of_base
+  |> add_with_bounds ~modality:lbl.Types.ld_modalities ~type_expr:ld_type
 
-let for_abbreviation ~type_jkind_purely ~modality ty =
-  (* CR layouts v2.8: This should really use layout_of. Internal ticket 2912. *)
-  let jkind = type_jkind_purely ty in
-  let with_bounds_types =
-    let bounds_mask = Mod_bounds.mask_of_modality ~modality in
-    With_bounds_types.singleton ty { bounds_mask }
+let apply_modality_l modality jk =
+  let bounds_mask = Mod_bounds.mask_of_modality ~modality in
+  let mod_bounds = Mod_bounds.apply_mask jk.jkind.mod_bounds bounds_mask in
+  let with_bounds =
+    With_bounds.map
+      (fun ti -> { bounds_mask = Bounds_mask.meet ti.bounds_mask bounds_mask })
+      jk.jkind.with_bounds
   in
-  fresh_jkind_poly
-    { base = jkind.jkind.base;
-      mod_bounds = Mod_bounds.min;
-      with_bounds = With_bounds with_bounds_types
-    }
-    ~annotation:None ~why:Abbreviation
+  { jk with jkind = { jk.jkind with mod_bounds; with_bounds } }
+  |> disallow_right
+
+let apply_modality_r modality jk =
+  let bounds_mask = Mod_bounds.mask_of_modality ~modality in
+  let mod_bounds = Mod_bounds.relax_by_mask_r jk.jkind.mod_bounds bounds_mask in
+  { jk with jkind = { jk.jkind with mod_bounds } } |> disallow_left
 
 let for_boxed_tuple elts =
   List.fold_right
@@ -2980,7 +3062,7 @@ let for_open_boxed_row =
     { base =
         Layout
           (Sort
-             ( Base Scannable,
+             ( Sort.scannable,
                { nullability = Non_null; separability = Non_float } ));
       mod_bounds;
       with_bounds = No_with_bounds
@@ -2994,7 +3076,9 @@ let for_boxed_row row =
   then
     if not (Btype.static_row row)
     then
-      (* CR layouts v2.8: We can probably do a fair bit better here in most cases. But if we ever allow open types to mode-cross, we have to get rid of the 100-row limit below. Internal ticket 5097 and 5098. *)
+      (* CR layouts v2.8: We can probably do a fair bit better here in most
+         cases. But if we ever allow open types to mode-cross, we have to get
+         rid of the 100-row limit below. Internal ticket 5097 and 5098. *)
       for_open_boxed_row
     else
       (* Here we count how many rows are in the polymorphic variant and default
@@ -3026,7 +3110,7 @@ let for_arrow =
     { base =
         Layout
           (Sort
-             ( Base Scannable,
+             ( Sort.scannable,
                { nullability = Non_null; separability = Non_float } ));
       mod_bounds = Mod_bounds.for_arrow;
       with_bounds = No_with_bounds
@@ -3055,7 +3139,7 @@ let for_object =
     { base =
         Layout
           (Sort
-             ( Base Scannable,
+             ( Sort.scannable,
                { nullability = Non_null; separability = Non_float } ));
       mod_bounds =
         Mod_bounds.create { comonadic; monadic } ~externality:Externality.max;
@@ -3129,21 +3213,32 @@ let get_layout env jk : Layout.Const.t option =
   Option.bind (extract_layout_opt env jk) Layout.get_const
 
 let default_to_scannable t =
-  (* Expanding unnecessary in the case of a Kconstr, which is constant. *)
+  (* [Kconstr] cannot contain non-generic variables which could be defaulted. *)
   match t.jkind.base with
   | Kconstr _ -> ()
   | Layout l -> ignore (Layout.default_to_scannable_and_get l)
 
 let generalize ~current_level t =
-  (* Expanding unnecessary in the case of a Kconstr, which is constant. *)
   match t.jkind.base with
+  (* [Kconstr] cannot contain non-generic variables to generalize. *)
   | Kconstr _ -> ()
   | Layout l -> Layout.generalize ~current_level l
 
-let update_level level t : (unit, Sort.level_error) result =
-  match t.jkind.base with
-  | Kconstr _ -> Ok ()
-  | Layout l -> Layout.update_level level l
+let rec update_level_base_and_axes env level jkind =
+  match jkind.base with
+  | Kconstr (path, _, _) when level < Path.scope path -> (
+    match Base_and_axes.expand_base_once_const env jkind with
+    | Expanded jkind' ->
+      Base_and_axes.jkind_desc_of_const jkind'
+      |> update_level_base_and_axes env level
+    | Not_expanded | Missing_cmi _ -> Error (Layout.Escape path))
+  | Kconstr _ -> Ok jkind
+  | Layout l -> Layout.update_level level l |> Result.map (fun () -> jkind)
+
+let update_level env level t =
+  update_level_base_and_axes env level t.jkind
+  |> Result.map (fun jkind ->
+      if jkind != t.jkind then Some { t with jkind } else None)
 
 let get t = Jkind_desc.get t.jkind
 
@@ -3157,9 +3252,9 @@ let sort_option_of_jkind env (t : jkind_l) : sort option =
     | Product ls -> (
       match Misc.Stdlib.List.map_option sort_of_layout ls with
       | None -> None
-      | Some sorts -> Some (Sort.Product sorts))
+      | Some sorts -> Some (Sort.of_desc (Product sorts)))
     | Addressable l ->
-      Option.map (fun s -> Sort.Addressable s) (sort_of_layout l)
+      Option.map (fun s -> Sort.of_desc (Addressable s)) (sort_of_layout l)
     | Box _ -> Some Sort.scannable
   in
   match extract_layout env t with
@@ -3248,22 +3343,6 @@ let of_mod_bounds ~history mod_bounds =
     quality = Not_best
   }
 
-let apply_modality_l modality jk =
-  let bounds_mask = Mod_bounds.mask_of_modality ~modality in
-  let mod_bounds = Mod_bounds.apply_mask jk.jkind.mod_bounds bounds_mask in
-  let with_bounds =
-    With_bounds.map
-      (fun ti -> { bounds_mask = Bounds_mask.meet ti.bounds_mask bounds_mask })
-      jk.jkind.with_bounds
-  in
-  { jk with jkind = { jk.jkind with mod_bounds; with_bounds } }
-  |> disallow_right
-
-let apply_modality_r modality jk =
-  let bounds_mask = Mod_bounds.mask_of_modality ~modality in
-  let mod_bounds = Mod_bounds.relax_by_mask_r jk.jkind.mod_bounds bounds_mask in
-  { jk with jkind = { jk.jkind with mod_bounds } } |> disallow_left
-
 let apply_or_null_l env jkind =
   let or_null_axes ({ nullability; separability } : Scannable_axes.t) :
       Scannable_axes.t option =
@@ -3304,6 +3383,77 @@ let apply_or_null_l env jkind =
     match or_null_layout l with
     | Some l -> Ok (set_layout jkind l)
     | None -> Error ())
+
+let apply_operator_l (operator : Jkind_types.Kind_operator.t) jkind =
+  (match operator with
+    | Id -> jkind
+    | Addressable ->
+      let base =
+        match jkind.jkind.base with
+        | Layout l -> Layout (Layout.addressable l)
+        | Kconstr (p, sa, op) ->
+          Kconstr (p, sa, Jkind_types.Kind_operator.compose op Addressable)
+      in
+      { jkind with jkind = { jkind.jkind with base } })
+  |> disallow_right
+
+let constrain_addressable_with ~constrain env jkind =
+  match (Base_and_axes.fully_expand_aliases env jkind.jkind).base with
+  | Layout l -> constrain ~allow_mutation:true l |> Result.map_error ignore
+  | Kconstr (_, _, Addressable) -> Ok ()
+  | Kconstr (_, _, Id) -> Error ()
+
+(* Constrain a kind to be addressable, filling sort variables as needed:
+   [k < k addressable]. Fails when it is not. *)
+let constrain_below_addressable env jkind =
+  constrain_addressable_with ~constrain:Layout.constrain_below_addressable env
+    jkind
+
+(* Constrain a kind to have an addressable kind below it, filling sort
+   variables as needed: [k addressable < k]. Fails when it has none. *)
+let constrain_above_addressable env jkind =
+  constrain_addressable_with ~constrain:Layout.constrain_above_addressable env
+    jkind
+
+let apply_operator_r env (operator : Jkind_types.Kind_operator.t) jkind =
+  (match operator with
+    | Id -> Ok jkind
+    | Addressable -> (
+      let jkind =
+        { jkind with
+          jkind = Base_and_axes.fully_expand_aliases env jkind.jkind
+        }
+      in
+      match jkind.jkind.base with
+      | Layout l -> (
+        (* In this case, we want to return a [jkind'] such that for any [k],
+           [k addressable < jkind] can be reduced to [k < jkind'].
+
+           Our strategy is to first constrain [jkind] "above addressable", which
+           can be thought of as asserting ['fresh addressable < jkind]. Then, we
+           return [jkind] stripping addressability, which can be thought of as
+           returning ['fresh].
+
+           This meets our original requirement, as [k < 'fresh] implies
+           [k addressable < 'fresh addressable < jkind].
+
+           However, stripping addressability is incomplete, in the same way that
+           [Sort.Const.equate] is for addressability. This should be fixed when
+           variables can carry proper addressability constraints. *)
+        match Layout.constrain_above_addressable ~allow_mutation:true l with
+        | Ok () -> Ok (set_layout jkind (Layout.strip_head_addressable l))
+        | Error _ -> Error ())
+      | Kconstr (p, sa, Addressable) ->
+        Ok
+          { jkind with jkind = { jkind.jkind with base = Kconstr (p, sa, Id) } }
+      | Kconstr (_, _, Id) -> Error ()))
+  |> Result.map disallow_left
+
+let is_surely_addressable env jkind =
+  match (Base_and_axes.fully_expand_aliases env jkind.jkind).base with
+  | Layout l -> Layout.is_surely_addressable l
+  | Kconstr (_, _, Addressable) -> true
+  | Kconstr (_, _, Id) -> false
 
 let apply_or_null_r env jkind =
   let payload_axes ({ nullability; separability } : Scannable_axes.t) :
@@ -3368,35 +3518,43 @@ let for_or_null_variant env ~payload_type ~modality ~payload_jkind =
 
 let get_annotation jk = jk.annotation
 
+let has_layout_any env jkind =
+  let rec is_any : _ Layout.t -> bool = function
+    | Any _ -> true
+    | Addressable l -> is_any l
+    | Sort _ | Product _ | Box _ -> false
+  in
+  match extract_layout env jkind with Ok l -> is_any l | Error _ -> false
+
+type 'd decomposed_product =
+  { components : 'd jkind list;
+    outer_addressable : bool
+  }
+
+(* Given a jkind [k], produce its components [ks] and [outer_addressable] such
+   that [k] is equivalent to [Product ks], or to [Addressable (Product ks)]
+   when [outer_addressable] is set. Never does any mutation. *)
 let decompose_product env jk =
   let mk_jkind layout = set_layout jk layout in
-  let rec deal_with_sort : Sort.t -> _ = function
-    | Var _ -> None (* we've called [get] and there's *still* a variable *)
+  let rec deal_with_sort ~addressable (s : Sort.t) =
+    match Sort.get_desc s with
+    | Var _ -> None
     | Base _ -> None
     | Product sorts ->
-      Some (List.map (fun sort -> Layout.Sort (sort, Scannable_axes.max)) sorts)
-    | Addressable s ->
-      (* Given a kind [jk] which should equal [k_0 & k_1 & ...] (e.g. for an
-         unboxed tuple/record being inspected in [Ctype.constrain_type_jkind]),
-         [decompose_product] tries to return the list of [k_i]s.
-
-         When [jk = _ addressable], the only way for [k_0 & k_1 & ...] to equal
-         [jk] is for each component to be addressable. *)
-      Option.map (List.map (fun l -> Layout.Addressable l)) (deal_with_sort s)
+      Some
+        ( List.map (fun sort -> Layout.Sort (sort, Scannable_axes.max)) sorts,
+          addressable )
+    | Addressable s -> deal_with_sort ~addressable:true s
     | Univar _ -> Misc.fatal_error "Jkind.decompose_product: Univar in product"
   in
   match extract_layout env jk with
   | Error _ -> None
   | Ok layout ->
-    let rec deal_with_layout : _ Layout.t -> _ = function
+    let rec deal_with_layout ~addressable : _ Layout.t -> _ = function
       | Any _ -> None
-      | Addressable l ->
-        (* see [deal_with_sort] *)
-        Option.map
-          (List.map (fun l -> Layout.Addressable l))
-          (deal_with_layout l)
-      | Product layouts -> Some layouts
-      | Sort (s, _) -> deal_with_sort (Sort.get s)
+      | Addressable l -> deal_with_layout ~addressable:true l
+      | Product layouts -> Some (layouts, addressable)
+      | Sort (s, _) -> deal_with_sort ~addressable s
       | Box _ -> None
     in
     (* CR layouts v7.1: The histories here are wrong (we are giving each
@@ -3405,7 +3563,62 @@ let decompose_product env jk =
        part of improving errors around products. A couple options: re-work
        the relevant bits of [Ctype.type_jkind_sub] to just work on layouts,
        or introduce product histories. *)
-    Option.map (List.map mk_jkind) (deal_with_layout layout)
+    Option.map
+      (fun (layouts, addressable) ->
+        { components = List.map mk_jkind layouts;
+          outer_addressable = addressable
+        })
+      (deal_with_layout ~addressable:false layout)
+
+let decompose_products_for_sub env ~num_components ty's_jkind jkind =
+  match decompose_product env ty's_jkind, decompose_product env jkind with
+  | ( Some
+        { components = ty's_jkinds; outer_addressable = ty's_outer_addressable },
+      Some { components = jkinds; outer_addressable } )
+    when List.length ty's_jkinds = num_components
+         && List.length jkinds = num_components ->
+    (* As in [Layout.sub], to compare a product with [addressable] on the
+       outside against one without, first constrain the latter's
+       components... *)
+    let open Misc.Stdlib.Monad.Result.Syntax in
+    let+ () =
+      match ty's_outer_addressable, outer_addressable with
+      | true, false ->
+        (* ...e.g., [Addressable (Product [k1; k2]) < Product [k3; k4]] can be
+           reduced to the conjunction of:
+           - [k3 addressable < k3]
+           - [k4 addressable < k4]
+           - [k1 < k3]
+           - [k2 < k4]
+
+           Here, we constrain the first two, and return [[k1; k2], [k3; k4]]. *)
+        Misc.Stdlib.List.iter_until_error
+          ~f:(constrain_above_addressable env)
+          jkinds
+      | false, true ->
+        (* ...and [Product [k1; k2] < Addressable (Product [k3; k4])] can be
+           reduced to the conjunction of:
+           - [k1 < k1 addressable]
+           - [k2 < k2 addressable]
+           - [k1 < k3]
+           - [k2 < k4]
+
+           Here, we constrain the first two, and return [[k1; k2], [k3; k4]]. *)
+        Misc.Stdlib.List.iter_until_error
+          ~f:(constrain_below_addressable env)
+          ty's_jkinds
+      | true, true | false, false -> Ok ()
+    in
+    ty's_jkinds, jkinds
+  | Some { components = ty's_jkinds; outer_addressable = _ }, None
+    when has_layout_any env jkind && List.length ty's_jkinds = num_components ->
+    (* Even though [jkind] has layout any, it still might have mode-crossing
+       restrictions, so we duplicate the jkind for each component. *)
+    Ok (ty's_jkinds, List.init num_components (fun _ -> jkind))
+  | _ ->
+    (* Products don't line up. This is only possible if the type was given a
+       jkind annotation of the wrong product arity. *)
+    Error ()
 
 (*********************************)
 (* pretty printing *)
@@ -3563,6 +3776,7 @@ module Format_history = struct
     | Structure_item ->
       fprintf ppf "it's the type of something stored in a module"
     | Signature_item -> fprintf ppf "it's the type of something in a signature"
+    | Law_parameter -> fprintf ppf "it's the type of a law parameter"
     | Layout_poly -> fprintf ppf "it's the layout polymorphic type"
     | Typing_recovery ->
       fprintf ppf "it's a fake kind created during error recovery"
@@ -3577,6 +3791,8 @@ module Format_history = struct
     | Module_argument ->
       fprintf ppf
         "it's the type of an item in an argument for a parameterized library"
+    | Unannotated_newtype name ->
+      fprintf ppf "it's the unannotated locally abstract type %s" name
 
   let format_concrete_legacy_creation_reason ppf :
       History.concrete_legacy_creation_reason -> unit = function
@@ -3722,6 +3938,8 @@ module Format_history = struct
     | Class_field -> fprintf ppf "it's the type of a class field"
     | Boxed_record -> fprintf ppf "it's a boxed record type"
     | Boxed_variant -> fprintf ppf "it's a boxed variant type"
+    | Unboxed_variant -> fprintf ppf "it's an @@@@unboxed variant type"
+    | At_at_unboxed_record -> fprintf ppf "it's an @@@@unboxed record type"
     | Boxed -> fprintf ppf "it's a boxed type"
     | Extensible_variant -> fprintf ppf "it's an extensible variant type"
     | Primitive id ->
@@ -3782,6 +4000,8 @@ module Format_history = struct
       = function
     | Unboxed_tuple -> fprintf ppf "it is an unboxed tuple"
     | Unboxed_record -> fprintf ppf "it is an unboxed record"
+    | Unboxed_record_making_field_addressable ->
+      fprintf ppf "it is an unboxed record, which makes its fields addressable"
 
   let format_creation_reason ppf ~layout_or_kind :
       History.creation_reason -> unit = function
@@ -3924,6 +4144,20 @@ module Violation = struct
     *)
     match violation with
     | Not_a_subjkind (sub, super, reasons) -> (
+      begin match
+        List.find_map
+          (function
+            | Sub_failure_reason.Layout_disagreement (Level (Escape path)) ->
+              Some path
+            | _ -> None)
+          reasons
+      with
+      | Some path ->
+        fprintf ppf
+          "@;@[The kind constructor@;<1 2>%a@ would escape its scope.@]"
+          !printtyp_path path
+      | None -> ()
+      end;
       let disagreeing_axes =
         (* Collect all the axes that disagree into a set. If none disagree,
            then it is [None] *)
@@ -4389,6 +4623,202 @@ module Violation = struct
   let report_with_name ~name env = report_general env "" pp_print_string name
 end
 
+(*********************************)
+(* unboxed field transformations *)
+
+module Unboxed_field_transformation = struct
+  (* Transformations strengthen a [jkind_l]'s crossing based on the modality and
+     then weaken it based on the presence of a [mutable] label.
+
+     For [jkind_r]s, the bound restricted by the presence of a [mutable] label
+     and loosened by the modality. *)
+  type t =
+    { modality : Mode.Modality.Const.t;
+      mutability_transformation : Axis_lattice.t;
+          (** Tracks how to weaken based on mutability, since outer modalities
+              allow some mutability contributions to be ignored (see [nest]).
+              Bottom on axes other than contention and visibility. *)
+      operator : Jkind_types.Kind_operator.t
+    }
+
+  let id =
+    { modality = Mode.Modality.Const.id;
+      mutability_transformation = Axis_lattice.bot;
+      operator = Id
+    }
+
+  (* A [mutable] label (without modalities) contributes only to the axes on
+     which [mutable_data] and [immutable_data] differ, currently contention and
+     visibility.
+
+     This is the best crossing we can give to unboxed versions so that boxing
+     them (joining with [immutable_data]) gives the boxed version's crossing. *)
+  let mutable_label_axes =
+    Axis_lattice.co_sub Axis_lattice.mutable_data Axis_lattice.immutable_data
+
+  let of_field ~(mutability : Types.mutability) ~modality ~operator =
+    let mutability_transformation =
+      match mutability with
+      | Immutable -> Axis_lattice.bot
+      | Mutable { atomic = Nonatomic; _ } -> mutable_label_axes
+      | Mutable { atomic = Atomic; _ } ->
+        Misc.fatal_error
+          "Jkind.Unboxed_field_transformation.of_field: atomic field"
+    in
+    { modality; mutability_transformation; operator }
+
+  let of_modality modality =
+    of_field ~mutability:Immutable ~modality ~operator:Id
+
+  let of_label
+      ({ ld_modalities; ld_mutable; _ } as ld : Types.label_declaration) =
+    of_field ~mutability:ld_mutable ~modality:ld_modalities
+      ~operator:(Types.field_kind_operator ld)
+
+  let of_tuple_component = { id with operator = Addressable }
+
+  (* The modality of [outer] masks the [mutability_transformation] of the
+     [inner].
+
+       type inner = #{ mutable y : int }
+       type outer = #{ x : inner @@ contended }
+
+     Here, the outer [@@contended] modality hides [inner]'s mutability
+     contribution on the contention axis, but not for visibility. *)
+  let nest ~outer ~inner =
+    let masked_inner_weakening =
+      Axis_lattice.meet
+        (Axis_lattice.mask_of_modality outer.modality)
+        inner.mutability_transformation
+    in
+    { modality = Mode.Modality.Const.concat outer.modality ~then_:inner.modality;
+      mutability_transformation =
+        Axis_lattice.join outer.mutability_transformation masked_inner_weakening;
+      operator = Jkind_types.Kind_operator.compose outer.operator inner.operator
+    }
+
+  let weaken weakening (jk : _ jkind) =
+    (* Avoid allocation if possible *)
+    if Axis_lattice.equal weakening Axis_lattice.bot
+    then jk
+    else
+      { jk with
+        jkind =
+          { jk.jkind with
+            mod_bounds =
+              Mod_bounds.join_axis_lattice jk.jkind.mod_bounds weakening
+          }
+      }
+
+  (* We weaken by the mutability transformation after strengthening according to
+     the modality, since the following unboxed record (like the boxed version)
+     does not cross contention:
+
+       type 'a t = #{ mutable a : 'a @@ contended }
+   *)
+  let apply_l t jk =
+    apply_modality_l t.modality jk
+    |> weaken t.mutability_transformation
+    |> apply_operator_l t.operator
+
+  (* The modality loosens the container's upper bound [jk], turning it into a
+     (potentially weaker) requirement on the contents.
+
+     The [mutability_transformation] restricts crossing regardless of the
+     record's contents; we fail if the [jk] bound requires more crossing than
+     the transformation allows. For instance, if [jk] requires crossing
+     contention and the transformation says it doesn't, we fail. *)
+  let apply_r_except_op t ~outer_operator jk =
+    let satisfiable =
+      Axis_lattice.leq t.mutability_transformation
+        (Mod_bounds.to_axis_lattice jk.jkind.mod_bounds)
+    in
+    if satisfiable
+    then
+      Ok
+        ( Jkind_types.Kind_operator.compose outer_operator t.operator,
+          apply_modality_r t.modality jk )
+    else Error ()
+
+  (* The failure reasons carry over: [apply_r_except_op] only relaxes the
+     requirement on axes that [apply_l] strengthens, and [apply_r_except_op]
+     succeeding means that the
+     weakening by [mutability_transformation] can't introduce new failures. *)
+  let unapply_violation ~context env t ~history jk
+      ({ violation; missing_cmi } : Violation.t) =
+    match violation with
+    | Not_a_subjkind (sub, _, reasons) ->
+      let sub = { (apply_l t sub) with history } in
+      Some
+        (Violation.of_ ~context ?missing_cmi env
+           (Not_a_subjkind (sub, jk, reasons)))
+    | No_intersection _ -> None
+end
+
+let product_of_fields ~why fields layouts =
+  let why : History.product_creation_reason =
+    match (why : History.product_creation_reason), fields, layouts with
+    | ( Unboxed_record,
+        [(_, ({ operator = Addressable; _ } : Unboxed_field_transformation.t))],
+        [layout] )
+      when not (Layout.is_surely_addressable layout) ->
+      Unboxed_record_making_field_addressable
+    | ( ( Unboxed_tuple | Unboxed_record
+        | Unboxed_record_making_field_addressable ),
+        _,
+        _ ) ->
+      why
+  in
+  let layouts =
+    List.map2
+      (fun (_, (wrapping : Unboxed_field_transformation.t)) layout ->
+        Layout.apply_operator layout wrapping.operator)
+      fields layouts
+  in
+  let mod_bounds, with_bounds =
+    List.fold_right
+      (fun ( type_expr,
+             ({ modality; mutability_transformation; operator = _ } :
+               Unboxed_field_transformation.t) ) (mod_bounds, with_bounds) ->
+        ( Mod_bounds.join_axis_lattice mod_bounds mutability_transformation,
+          With_bounds.add_modality ~type_expr ~modality with_bounds ))
+      fields
+      (Mod_bounds.min, No_with_bounds)
+  in
+  fresh_jkind_poly
+    { base = Layout (Layout.product layouts); mod_bounds; with_bounds }
+    ~annotation:None ~why:(Product_creation why)
+  (* [mark_best] is correct here because the with-bounds of a product jkind
+     include all the components of the product. Accordingly, looking through
+     the product, by one step, never loses any information. *)
+  |> mark_best
+
+let for_unboxed_record lbls =
+  let fields =
+    List.map
+      (fun ((lbl : Types.label_declaration), _layout) ->
+        lbl.ld_type, Unboxed_field_transformation.of_label lbl)
+      lbls
+  in
+  let layouts = List.map (fun (_lbl, layout) -> layout) lbls in
+  product_of_fields ~why:Unboxed_record fields layouts
+
+let for_abbreviation ~type_jkind_purely wrapping ty =
+  (* CR layouts v2.8: This should really use layout_of. Internal ticket 2912. *)
+  let jkind = type_jkind_purely ty in
+  let with_ty_bound =
+    With_bounds_types.singleton ty { bounds_mask = Axis_lattice.top }
+  in
+  let jkind_before_wrapping =
+    fresh_jkind_poly
+      { base = jkind.jkind.base;
+        mod_bounds = Mod_bounds.min;
+        with_bounds = With_bounds with_ty_bound
+      }
+      ~annotation:None ~why:Abbreviation
+  in
+  Unboxed_field_transformation.apply_l wrapping jkind_before_wrapping
+
 (******************************)
 (* relations *)
 
@@ -4732,16 +5162,38 @@ let mod_bounds_are_obviously_max (type l r) (t : (l * r) jkind) =
   | { jkind = { base = _; mod_bounds = _; with_bounds = With_bounds _ }; _ } ->
     false
 
+let is_obviously_sub (type r l) (sub : (allowed * r) jkind)
+    (super : (l * allowed) jkind) =
+  let base_le =
+    match sub.jkind.base, super.jkind.base with
+    | Layout l1, Layout l2 -> (
+      (* Only compare constant layouts, as [Layout.sub] may mutate *)
+      match Layout.get_const l1, Layout.get_const l2 with
+      | Some c1, Some c2 ->
+        Misc.Le_result.is_le (Layout.Const.less_or_equal c1 c2)
+      | (Some _ | None), _ -> false)
+    | Kconstr (p1, sa1, op1), Kconstr (p2, sa2, op2) ->
+      Path.same p1 p2
+      && Kind_operator.equal op1 op2
+      && Scannable_axes.le sa1 sa2
+    | Kconstr (_, sa1, _), Layout (Any sa2) -> Scannable_axes.le sa1 sa2
+    | Kconstr _, Layout _ | Layout _, Kconstr _ -> false
+  in
+  base_le
+  &&
+  let { base = _; mod_bounds = super_bounds; with_bounds = No_with_bounds } =
+    super.jkind
+  in
+  match sub.jkind.with_bounds with
+  | No_with_bounds ->
+    Sub_result.is_le
+      (Mod_bounds.less_or_equal sub.jkind.mod_bounds super_bounds)
+  | With_bounds _ ->
+    (* With-bounds can only matter if [super]'s mod bounds aren't max *)
+    Mod_bounds.is_max super_bounds
+
 let fully_expand_aliases env ({ jkind; _ } as jk) =
   { jk with jkind = Base_and_axes.fully_expand_aliases env jkind }
-
-let has_layout_any env jkind =
-  let rec is_any : _ Layout.t -> bool = function
-    | Any _ -> true
-    | Addressable l -> is_any l
-    | Sort _ | Product _ | Box _ -> false
-  in
-  match extract_layout env jkind with Ok l -> is_any l | Error _ -> false
 
 let is_value_for_printing ~ignore_null env { jkind; _ } =
   let jkind = Base_and_axes.fully_expand_aliases env jkind in
@@ -4794,6 +5246,7 @@ module Debug_printers = struct
     | Field_in_indexed_record -> fprintf ppf "Field_in_indexed_record"
     | Structure_item -> fprintf ppf "Structure_item"
     | Signature_item -> fprintf ppf "Signature_item"
+    | Law_parameter -> fprintf ppf "Law_parameter"
     | Layout_poly -> fprintf ppf "Layout_poly"
     | Typing_recovery -> fprintf ppf "Typing_recovery"
     | Module_projection -> fprintf ppf "Module_projection"
@@ -4801,6 +5254,7 @@ module Debug_printers = struct
     | Module_inclusion -> fprintf ppf "Module_inclusion"
     | Module_open -> fprintf ppf "Module_open"
     | Module_argument -> fprintf ppf "Module_argument"
+    | Unannotated_newtype name -> fprintf ppf "Unannotated_newtype %s" name
 
   let concrete_legacy_creation_reason ppf :
       History.concrete_legacy_creation_reason -> unit = function
@@ -4901,6 +5355,8 @@ module Debug_printers = struct
     | Class_field -> fprintf ppf "Class_field"
     | Boxed_record -> fprintf ppf "Boxed_record"
     | Boxed_variant -> fprintf ppf "Boxed_variant"
+    | Unboxed_variant -> fprintf ppf "Unboxed_variant"
+    | At_at_unboxed_record -> fprintf ppf "At_at_unboxed_record"
     | Boxed -> fprintf ppf "Boxed"
     | Extensible_variant -> fprintf ppf "Extensible_variant"
     | Primitive id -> fprintf ppf "Primitive %s" (Ident.unique_name id)
@@ -4937,6 +5393,8 @@ module Debug_printers = struct
     function
     | Unboxed_tuple -> fprintf ppf "Unboxed_tuple"
     | Unboxed_record -> fprintf ppf "Unboxed_record"
+    | Unboxed_record_making_field_addressable ->
+      fprintf ppf "Unboxed_record_making_field_addressable"
 
   let creation_reason ppf : History.creation_reason -> unit = function
     | Annotated (ctx, loc) ->
@@ -5035,7 +5493,7 @@ module Debug_printers = struct
 end
 
 (*** formatting user errors ***)
-let report_error ~loc : Error.t -> _ = function
+let report_error ~loc : error -> _ = function
   | Multiple_jkinds { from_annotation; from_attribute } ->
     Location.errorf ~loc
       "@[<v>A type declaration's layout can be given at most once.@;\
@@ -5077,6 +5535,10 @@ let report_error ~loc : Error.t -> _ = function
       Location.errorf ~loc "'with' syntax is not allowed on a right kind.")
   | Abstract_kind_in_product ->
     Location.errorf ~loc "Abstract kinds are not yet supported in products."
+  | Inherit_outside_product ->
+    Location.errorf ~loc
+      "%a must be on the outside of a component of a product kind."
+      Misc.Style.inline_code "inherit"
   | Box_on_abstract_kind p ->
     Location.errorf ~loc
       "The kind constructor box cannot yet be applied to the abstract kind %s."
@@ -5084,5 +5546,5 @@ let report_error ~loc : Error.t -> _ = function
 
 let () =
   Location.register_error_of_exn (function
-    | Error.User_error (loc, err) -> Some (report_error ~loc err)
+    | Error.In_context (loc, err) -> Some (report_error ~loc err)
     | _ -> None)

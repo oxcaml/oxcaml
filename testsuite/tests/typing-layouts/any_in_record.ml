@@ -255,7 +255,7 @@ Line 3, characters 6-11:
 Error: This expression has type "('a : '_representable_layout_1)"
        but an expression was expected of type "t"
        The layout of t is any
-         because of the definition of a at line 1, characters 0-12.
+         because of the definition of t at line 2, characters 0-30.
        But the layout of t must be representable
          because it's the record type used in a projection.
 |}]
@@ -491,41 +491,6 @@ Error: Signature mismatch:
        The first has a fixed representation and the second doesn't.
        Hint: Is there a type that has a representable layout in the first
          but has layout any in the second?
-|}]
-
-(* [@@flatten_floats] *)
-
-type ('a : any) t = { a : 'a }
-[@@flatten_floats]
-[%%expect{|
-Lines 1-2, characters 0-18:
-1 | type ('a : any) t = { a : 'a }
-2 | [@@flatten_floats]
-Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
-       non-atomic "float" fields, one or more "float#" fields, and all other fields
-       void.
-|}]
-
-type ('a : any) t = { a : 'a; f : float }
-[@@flatten_floats]
-[%%expect{|
-Lines 1-2, characters 0-18:
-1 | type ('a : any) t = { a : 'a; f : float }
-2 | [@@flatten_floats]
-Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
-       non-atomic "float" fields, one or more "float#" fields, and all other fields
-       void.
-|}]
-
-type ('a : any) t = { a : 'a; f : float# }
-[@@flatten_floats]
-[%%expect{|
-Lines 1-2, characters 0-18:
-1 | type ('a : any) t = { a : 'a; f : float# }
-2 | [@@flatten_floats]
-Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
-       non-atomic "float" fields, one or more "float#" fields, and all other fields
-       void.
 |}]
 
 (* Projecting / setting / pattern-matching a representable field of a record

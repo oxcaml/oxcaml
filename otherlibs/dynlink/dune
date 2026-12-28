@@ -77,6 +77,7 @@
   binutils
   local_store
   config
+  compression
   build_path_prefix_map
   with_backtracking_intf
   with_backtracking
@@ -85,12 +86,15 @@
   target_system
   identifiable
   numbers
+  targetint
   arg_helper
   zero_alloc_annotations
   clflags
   debug
   language_extension_kernel
   language_extension
+  json
+  action_trace
   profile
   consistbl
   terminfo
@@ -131,6 +135,7 @@
   scalar
   primitive
   zero_alloc
+  spec
   types
   oprint
   typemode
@@ -191,6 +196,7 @@
   typedtree
   outcometree
   cmo_format
+  laws_data
   cmxs_format
   cmt_format
   debug_event
@@ -231,6 +237,11 @@
 
 (copy_files ../../utils/config.ml)
 
+; NOTE: only the .mli is copied; compression.ml is a dynlink-specific stub
+; (see the comment in that file) that avoids the caml_zstd_initialize
+; primitive, so that dynlink.cmxa does not need -lcomprmarsh.
+(copy_files ../../utils/compression.mli)
+
 (copy_files ../../utils/build_path_prefix_map.ml)
 
 (copy_files ../../utils/with_backtracking_intf.ml)
@@ -247,6 +258,8 @@
 
 (copy_files ../../utils/numbers.ml)
 
+(copy_files ../../utils/targetint.ml)
+
 (copy_files ../../utils/arg_helper.ml)
 
 (copy_files ../../utils/zero_alloc_annotations.ml)
@@ -256,6 +269,10 @@
 (copy_files ../../utils/debug.ml)
 
 (copy_files ../../utils/language_extension_kernel.ml)
+
+(copy_files ../../utils/json.ml)
+
+(copy_files ../../utils/action_trace.ml)
 
 (copy_files ../../utils/profile.ml)
 
@@ -311,6 +328,8 @@
 
 (copy_files ../../parsing/ast_helper.ml)
 
+(copy_files ../../file_formats/laws_data.ml)
+
 (copy_files ../../parsing/ast_mapper.ml)
 
 (copy_files ../../parsing/attr_helper.ml)
@@ -354,6 +373,8 @@
 (copy_files ../../typing/typemode.ml)
 
 (copy_files ../../typing/zero_alloc.ml)
+
+(copy_files ../../typing/spec.ml)
 
 (copy_files ../../typing/types.ml)
 
@@ -456,6 +477,8 @@
 
 (copy_files ../../utils/numbers.mli)
 
+(copy_files ../../utils/targetint.mli)
+
 (copy_files ../../utils/arg_helper.mli)
 
 (copy_files ../../utils/zero_alloc_annotations.mli)
@@ -465,6 +488,10 @@
 (copy_files ../../utils/debug.mli)
 
 (copy_files ../../utils/language_extension_kernel.mli)
+
+(copy_files ../../utils/json.mli)
+
+(copy_files ../../utils/action_trace.mli)
 
 (copy_files ../../utils/profile.mli)
 
@@ -559,6 +586,8 @@
 (copy_files ../../typing/typemode.mli)
 
 (copy_files ../../typing/zero_alloc.mli)
+
+(copy_files ../../typing/spec.mli)
 
 (copy_files ../../typing/types.mli)
 
@@ -678,6 +707,8 @@
 
 (copy_files ../../file_formats/cmo_format.mli)
 
+(copy_files ../../file_formats/laws_data.mli)
+
 (copy_files ../../file_formats/cmxs_format.mli)
 
 ; We need support in dune for including all modules from another library
@@ -736,6 +767,7 @@
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Local_store.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Build_path_prefix_map.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Config.cmo
+  .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Compression.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Format_doc.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__With_backtracking_intf.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__With_backtracking.cmo
@@ -744,8 +776,11 @@
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Arg_helper.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Identifiable.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Numbers.cmo
+  .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Targetint.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Clflags.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Warnings.cmo
+  .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Json.cmo
+  .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Action_trace.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Profile.cmo
   ; .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Profile_counters_functions.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Debug.cmo
@@ -784,6 +819,7 @@
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Jkind_axis.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Jkind_types.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Zero_alloc.cmo
+  .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Spec.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Axis_lattice.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Ldd_intf.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Ldd.cmo
@@ -879,6 +915,7 @@
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Local_store.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Build_path_prefix_map.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Config.cmx
+  .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Compression.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Format_doc.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__With_backtracking_intf.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__With_backtracking.cmx
@@ -887,8 +924,11 @@
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Arg_helper.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Identifiable.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Numbers.cmx
+  .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Targetint.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Clflags.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Warnings.cmx
+  .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Json.cmx
+  .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Action_trace.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Profile.cmx
   ; .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Profile_counters_functions.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Debug.cmx
@@ -927,6 +967,7 @@
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Jkind_axis.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Jkind_types.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Zero_alloc.cmx
+  .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Spec.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Axis_lattice.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Ldd_intf.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Ldd.cmx

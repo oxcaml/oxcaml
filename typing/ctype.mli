@@ -274,14 +274,24 @@ val instance_label_declarations:
 (* Same, but for label declarations and the type parameters from the
    type declaration *)
 val prim_mode :
-        (Mode.allowed * 'r) Mode.Locality.t option ->
+        Mode.Locality.l option ->
         (Primitive.mode * Primitive.native_repr) -> level:int
-        -> (Mode.allowed * 'r) Mode.Locality.t
+        -> Mode.Locality.l
 val instance_prim:
         Env.t ->
         Primitive.description -> type_expr ->
         type_expr *
         Mode.Locality.lr option * (Mode.Forkable.lr * Mode.Yielding.lr) option *
+        Jkind.Sort.t option
+
+(** Similar to [instance_prim], but returns the localities of the instance for
+    each argument and the result: [Some] for [Prim_poly] and [Prim_mode_poly]
+    modes, [None] otherwise. *)
+val instance_prim_with_modes:
+        Env.t ->
+        Primitive.description -> type_expr ->
+        type_expr *
+        (Mode.Locality.lr option list * Mode.Locality.lr option) *
         Jkind.Sort.t option
 
 val create_yielding_mode_l : Mode.Yielding.l -> Mode.Yielding.l
@@ -304,6 +314,41 @@ val curry_mode_const :
 val curry_mode :
   (allowed * 'r) With_locality.Comonadic.t -> With_locality.lr ->
   With_locality.Comonadic.l
+
+(** The curry mode implied by the arguments seen so far in a function type:
+    a constant until a generic mode variable is encountered, then the join
+    of the modes closed over ([curry_mode]). A hidden curry mode is a
+    variable whose lower bound is the implied curry mode, unconstrained
+    otherwise. By default, its areality is bounded below by the constant upper
+    bounds of the areality of the arguments: a closure is as local as the
+    arguments it may close over. Primitives ([primitive]) don't pin areality:
+    their partial applications are eta-expanded, so the curry mode's locality
+    can use the instantiated localities of the arguments. *)
+module Curry_mode : sig
+  type t =
+    | Const of { mode : With_locality.Const.t; pin_areality : bool }
+    | Variable of
+        { comonadic : With_locality.Comonadic.l;
+          areality : Locality.Const.t option }
+
+  val const : With_locality.Const.t -> t
+
+  val legacy : t
+
+  val primitive : With_locality.Const.t -> t
+
+  val add_const_arg : t -> With_locality.Const.t -> t
+
+  (** Always yields a variable accumulator. [upper_areality] is the constant
+      upper bound of the areality of the argument. *)
+  val add_arg : t -> With_locality.lr -> upper_areality:Locality.Const.t -> t
+
+  (** Returns a mode constrained by a [Curry_mode.t] [c].
+      If [c] is a constant, [mode] returns the mode [c].
+      If [c] is a comonadic mode variable, [mode] returns a freshly
+      allocated mode at level [level], where [c.comonadic < mode]. *)
+  val mode : level:int -> t -> With_locality.lr
+end
 
 val apply:
         ?use_current_level:bool ->
@@ -406,12 +451,16 @@ val filter_method: Env.t -> string -> type_expr -> type_expr
         (* A special case of unification (with {m : 'a; 'b}).  Raises
            [Filter_method_failed] instead of [Unify]. *)
 val occur_in: Env.t -> type_expr -> type_expr -> bool
-val moregeneral: self_check:bool -> Env.t -> bool ->
+val moregeneral: Env.t -> bool ->
   Jkind_types.Sort.var list -> Jkind_types.Sort.var list ->
-  type_expr -> type_expr -> Jkind_types.Sort.Const.t option list
-        (* Check if the first type scheme is more general than the second.
+  type_expr -> Subst.t -> type_expr -> type_expr Lazy.t ->
+  Jkind_types.Sort.Const.t option list
+        (* [moregeneral _ _ sv1 sv2 t1 s t2 (lazy s(t2))] checks
+           whether the type scheme [t1] is more general than [s(t2)].
+           The lazy [s(t2)] is forced only if the check needs it, so a caller
+           that also needs [s(t2)] can share the substitution by forcing it.
            The two [Sort.var list] arguments are the layout-polymorphic sort
-           variables of the pattern and subject respectively.
+           variables of the pattern [sv1] and subject [sv2] respectively.
            Returns, for each pattern sort variable (in order), the sort it was
            constrained to during the check, or [None] if unconstrained. Sorts
            in the result may contain subject sort variables. *)
@@ -601,9 +650,13 @@ val nondep_cltype_declaration:
 val nondep_jkind_declaration:
   Env.t -> Ident.t list -> jkind_declaration -> jkind_declaration
         (* Same for jkind declarations. *)
+val nondep_law_declaration:
+  Env.t -> Ident.t list -> law_declaration -> law_declaration
+        (* Same for law declarations. *)
 
 (*val correct_abbrev: Env.t -> Path.t -> type_expr list -> type_expr -> unit*)
-val is_contractive: Env.t -> Path.t -> bool
+(** Check whether a type constructor is contractive, assuming `-rectypes`. *)
+val is_contractive_with_rectypes: Env.t -> Path.t -> bool
 val normalize_type: type_expr -> unit
 
 val remove_mode_and_jkind_variables:
@@ -667,6 +720,7 @@ val collapse_conj_params: Env.t -> type_expr list -> unit
         (* Collapse conjunctive types in class parameters *)
 
 val get_current_level: unit -> int
+val get_global_level: unit -> int
 val wrap_trace_gadt_instances: ?force:bool -> Env.t -> ('a -> 'b) -> 'a -> 'b
 
 (* Stubs *)
@@ -682,7 +736,9 @@ val mcomp : Env.t -> type_expr -> type_expr -> unit
    types and [Tpoly]s *)
 type unwrapped_type_expr =
   { ty : type_expr
-  ; modality : Mode.Modality.Const.t
+  ; wrapping : Jkind.Unboxed_field_transformation.t
+    (* The transformation from the extracted type's kind to the wrapped type's
+       jkind, used for rewrapping. *)
   ; or_null : unwrapped_or_null option;
     (* We store the declaration and arguments rather than a bool to avoid
        re-writing the with-bounds of [or_null], and to be more robust for the
@@ -735,6 +791,11 @@ val type_jkind_purely : Env.t -> type_expr -> jkind_l
    principally known. Useful to instantiate [jkind_of_type] in various
    functions exported by [Jkind]. *)
 val type_jkind_purely_if_principal : Env.t -> type_expr -> jkind_l option
+
+(* Get the base of the jkind of a type, expanding it and looking through
+   [[@@unboxed]] types. *)
+val type_jkind_base :
+  Env.t -> type_expr -> Jkind_types.Sort.t Jkind_types.Layout.t jkind_base
 
 (* Helper functions for creating jkind contexts *)
 val mk_jkind_context :

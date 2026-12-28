@@ -1,4 +1,5 @@
 (* TEST
+ flags = "-no-extension type_directed_scalar_literal_disambiguation";
  expect;
 *)
 
@@ -50,6 +51,15 @@ Line 1, characters 16-19:
 Error: The constant "123" has type "int" but an expression was expected of type
          "float"
 Hint: Did you mean "123."?
+|}]
+
+let _ : uint8_u = 'a';;
+[%%expect{|
+Line 1, characters 18-21:
+1 | let _ : uint8_u = 'a';;
+                      ^^^
+Error: The constant "'a'" has type "char" but an expression was expected of type
+         "uint8_u"
 |}]
 
 (* no hint *)

@@ -398,6 +398,9 @@ and pattern_desc =
           - [addr_ P]     when [flag] is [Mutable]
           - [addr_imm_ P] when [flag] is [Immutable]
        *)
+  | Ppat_deref of pattern  (** Pattern [deref_ P] *)
+  | Ppat_alias_deref of pattern * string loc
+      (** Pattern [P as deref_ x] *)
   | Ppat_lazy of pattern  (** Pattern [lazy P] *)
   | Ppat_unpack of string option loc
       (** [Ppat_unpack(s)] represents:
@@ -681,8 +684,9 @@ and type_constraint =
 and function_constraint =
   { mode_annotations : modes;
     (** The mode annotation placed on a function let-binding, e.g.
-       [let local_ f x : int -> int = ...].
-       The [local_] syntax is parsed into two nodes: the field here, and [pvb_modes].
+       [let (f @ local) x : int -> int = ...].
+       The [@ local] syntax is parsed into two nodes: the field here, and
+       [pvb_modes].
        This field only affects the interpretation of [ret_type_constraint], while the
        latter is translated in [typecore] to [Pexp_constraint] to contrain the mode of the
        function.
@@ -820,6 +824,7 @@ and type_kind =
 and label_declaration =
     {
      pld_name: string loc;
+     pld_inherit: inherit_flag;
      pld_mutable: mutable_flag;
      pld_modalities: modalities;
      pld_type: core_type;
@@ -832,7 +837,10 @@ and label_declaration =
                              is {{!Asttypes.mutable_flag.Immutable}[Immutable]},
    - [{ ...; mutable l: T; ... }]
                            when {{!label_declaration.pld_mutable}[pld_mutable]}
-                             is {{!Asttypes.mutable_flag.Mutable}[Mutable]}.
+                             is {{!Asttypes.mutable_flag.Mutable}[Mutable]},
+   - [#{ inherit l: T }]
+                           when {{!label_declaration.pld_inherit}[pld_inherit]}
+                             is {{!Asttypes.inherit_flag.Inherited}[Inherited]}.
 
    Note: [T] can be a {{!core_type_desc.Ptyp_poly}[Ptyp_poly]}.
 *)
@@ -935,6 +943,18 @@ and jkind_declaration =
     pjkind_loc : Location.t
   }
   (** [kind_ name] or [kind_ name = k] *)
+
+and law_declaration =
+  {
+    plaw_name : string loc;
+    plaw_params : (string loc * core_type option) list;
+    plaw_assumptions : expression list;
+    plaw_conclusion : expression;
+    plaw_attributes : attributes;
+    plaw_loc : Location.t
+  }
+  (** [law_? name p1 ... pn : A1 implies_ ... implies_ Ak implies_ C], where
+      each parameter [pi] is [x] or [(x : T)] *)
 
 
 (** {1 Class language} *)
@@ -1199,6 +1219,7 @@ and signature_item_desc =
   | Psig_attribute of attribute  (** [[\@\@\@id]] *)
   | Psig_extension of extension * attributes  (** [[%%id]] *)
   | Psig_jkind of jkind_declaration (** [kind_ name] or [kind_ name = k] *)
+  | Psig_law of law_declaration (** [law_? name x (y : T) : A implies_ C] *)
 
 and module_declaration =
     {
@@ -1374,6 +1395,7 @@ and structure_item_desc =
   | Pstr_attribute of attribute  (** [[\@\@\@id]] *)
   | Pstr_extension of extension * attributes  (** [[%%id]] *)
   | Pstr_jkind of jkind_declaration (** [kind_ name] or [kind_ name = k] *)
+  | Pstr_law of law_declaration (** [law_? name x (y : T) : A implies_ C] *)
 
 and value_constraint =
   | Pvc_constraint of {
@@ -1426,6 +1448,9 @@ and jkind_annotation_desc =
   | Pjk_with of jkind_annotation * core_type * modalities
   | Pjk_kind_of of core_type
   | Pjk_product of jkind_annotation list
+  | Pjk_inherit of jkind_annotation
+  (** [Pjk_inherit K] represents [K inherit], a component of a product kind
+      that the product does not make addressable. *)
 
 and jkind_annotation =
   { pjka_loc : Location.t

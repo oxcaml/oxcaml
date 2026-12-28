@@ -19,7 +19,31 @@
 
 val macosx : bool
 val is_asan_enabled : bool ref
-val feat_cssc : bool ref
+
+(** Optional architecture extensions that compiled code may use. Each one
+    defaults to [Config.has_*] and can be toggled with [-f<name>] and
+    [-fno-<name>]. *)
+module Extension : sig
+  type t =
+    | CSSC
+    | LRCPC2
+    | LSE
+
+  val enabled : t -> bool
+
+  val enabled_extensions : unit -> t list
+
+  (** How to make the assembler accept an extension's instructions. [Arch]
+      disables the extensions enabled before it, so it must come first. *)
+  module Assembler_directive : sig
+    type t =
+      | Arch of string
+      | Arch_extension of string
+  end
+
+  val assembler_directive : t -> Assembler_directive.t
+end
+
 val trap_notes : bool ref
 (* Machine-specific command-line options *)
 
@@ -153,6 +177,12 @@ val operation_is_pure : specific_operation -> bool
 (* Specific operations that allocate *)
 
 val operation_allocates : specific_operation -> bool
+
+(* Specific operations such that the emitter records the debug info of the
+   instruction (as opposed to debug info carried by the operation itself) in
+   a frame descriptor; see [Cfg_merge_blocks]. *)
+
+val operation_dbg_in_frame_descr : specific_operation -> bool
 
 (* Specific operations that can raise *)
 

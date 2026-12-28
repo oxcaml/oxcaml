@@ -48,7 +48,7 @@ let constant_int integral n : constant =
   | Boxable (Int32 Any_locality_mode) -> Const_int32 (Int32.of_int n)
   | Boxable (Int64 Any_locality_mode) -> Const_int64 (Int64.of_int n)
   | Boxable (Nativeint Any_locality_mode) ->
-    Const_nativeint (Nativeint.of_int n)
+    Const_nativeint (Targetint.of_int n)
 
 let const_int size n = Const_base (constant_int size n)
 
@@ -81,6 +81,7 @@ let caml_sys_const name =
     | Ostype_win32 -> "ostype_win32"
     | Ostype_cygwin -> "ostype_cygwin"
     | Backend_type -> "backend_type"
+    | Standard_library_default -> "standard_library_default"
     | Arch_amd64 -> "arch_amd64"
     | Arch_arm64 -> "arch_arm64"
   in
@@ -224,40 +225,38 @@ let lets bindings body =
 let seqs exprs last =
   List.fold_right (fun expr rest -> Sequence (expr, rest)) exprs last
 
-(** [copy_mixed_block_element elt expr] generates Blambda code that creates a
-    fresh deep copy of [expr] if [elt] is an unboxed product. For non-product
-    elements, returns [expr] unchanged. For products, allocates a fresh block
-    and recursively copies each field.
+(** [copy_of_layout layout expr] generates Blambda code that creates a fresh
+    deep copy of [expr] if [layout] is an unboxed product. For other layouts,
+    returns [expr] unchanged. For products, allocates a fresh block and
+    recursively copies each field.
 
     This is needed because in bytecode, unboxed products are represented as
     boxed blocks. Without copying, reading or writing an unboxed product from/to
     a mutable field (or to/from an array slot) would alias the original, causing
     mutations to affect both. *)
-let rec copy_mixed_block_element (elt : _ Lambda.mixed_block_element)
-    (expr : blambda) : blambda =
-  Option.value (copy_if_product elt expr) ~default:expr
+let rec copy_of_layout (layout : Lambda.layout) (expr : blambda) : blambda =
+  Option.value (copy_if_product layout expr) ~default:expr
 
-and copy_if_product (elt : _ Lambda.mixed_block_element) (expr : blambda) :
-    blambda option =
-  match elt with
-  | Product elements ->
+and copy_if_product (layout : Lambda.layout) (expr : blambda) : blambda option =
+  match layout with
+  | Punboxed_product elements ->
     Some
       (copy_product_fields elements expr ~make_block:(fun fields ->
            Prim (Makeblock { tag = 0 }, fields)))
-  | Value _ | Void | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32
-  | Bits64 | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate ->
+  | Pvalue _ | Pvoid | Punboxed_float _ | Punboxed_or_untagged_integer _
+  | Punboxed_vector _ | Punboxed_mask ->
     None
-  | Splice_variable var -> Lambda.fatal_error_unevaluated_splice_var var
+  | Psplicevar var -> Lambda.fatal_error_unevaluated_splice_var var
+  | Ptop | Pbottom -> Misc.fatal_error "copy_if_product: top or bottom layout"
 
 and copy_product_fields elements expr ~make_block =
   (* Bind expr to a variable so it's only evaluated once *)
   let id = Ident.create_local "copy_src" in
   let copied_fields =
-    Array.to_list
-      (Array.mapi
-         (fun i field_elt ->
-           copy_mixed_block_element field_elt (Prim (Getfield i, [Var id])))
-         elements)
+    Misc.Stdlib.Iarray.to_list_mapi
+      (fun i field_layout ->
+        copy_of_layout field_layout (Prim (Getfield i, [Var id])))
+      elements
   in
   Let { id; arg = expr; body = make_block copied_fields }
 
@@ -265,9 +264,7 @@ and copy_product_fields elements expr ~make_block =
     a fresh deep copy of [expr] if the field at [path] in [shape] is an unboxed
     product. *)
 let copy_unboxed_product shape ~path expr =
-  copy_mixed_block_element
-    (Lambda.project_from_mixed_block_shape shape ~path)
-    expr
+  copy_of_layout (Lambda.project_from_mixed_block_shape shape ~path) expr
 
 (** [flatten_path_if_singleton shape path] strips the leading field index off of
     a path whenever the shape is a singleton product, as such products are
@@ -300,14 +297,14 @@ let overwrite_singleton_product shape ~block value =
 (** [duplicate_mixed_block shape expr] generates Blambda code that duplicates
     the block [expr] deeply by first using [caml_obj_dup], then deeply copying
     each contained mixed block. *)
-let duplicate_mixed_block (shape : _ Lambda.mixed_block_element array) expr =
+let duplicate_mixed_block (shape : Lambda.mixed_block_shape) expr =
   let dup_id = Ident.create_local "dup" in
   let copy_field i elt =
     copy_if_product elt (Prim (Getfield i, [Var dup_id]))
     |> Option.map (fun field -> Prim (Setfield i, [Var dup_id; field]))
   in
   let copies =
-    List.filter_map Fun.id (List.mapi copy_field (Array.to_list shape))
+    Misc.Stdlib.Iarray.to_list_mapi copy_field shape |> List.filter_map Fun.id
   in
   Let
     { id = dup_id;
@@ -324,19 +321,13 @@ let block_primitive (shape : Lambda.block_shape) ~tag ~total_len :
   then Makeblock { tag }
   else Make_faux_mixedblock { total_len; tag }
 
-(** [element_of_array_kind k] returns the [mixed_block_element] describing one
-    element of an array of [array_kind] [k]. *)
-let element_of_array_kind (k : Lambda.array_kind) :
-    unit Lambda.mixed_block_element =
-  Lambda.mixed_block_element_of_layout (Lambda.element_layout_of_array_kind k)
-
 (** [in_place_copy_array_slice ~length ~offset ~array ~elt] evaluates [length],
     then [offset], then [array], binding each to a local. Then, for each [i] in
     [0 .. length - 1], it overwrites the slot at index [offset + i] with a fresh
     deep copy of its current contents. Returns the (bound) array. *)
 let in_place_copy_array_slice ~(length : Blambda.blambda)
     ~(offset : Blambda.blambda) ~(array : Blambda.blambda)
-    ~(elt : unit Lambda.mixed_block_element) : Blambda.blambda =
+    ~(elt : Lambda.layout) : Blambda.blambda =
   let len_id = Ident.create_local "len" in
   let offset_id = Ident.create_local "offset" in
   let arr_id = Ident.create_local "arr" in
@@ -355,12 +346,13 @@ let in_place_copy_array_slice ~(length : Blambda.blambda)
                   ( Setvectitem,
                     [ Var arr_id;
                       idx;
-                      copy_mixed_block_element elt
-                        (Prim (Getvectitem, [Var arr_id; idx])) ] ))
+                      copy_of_layout elt (Prim (Getvectitem, [Var arr_id; idx]))
+                    ] ))
            },
          Var arr_id ))
 
-let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
+let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
+  let comp_expr = comp_expr ~machine_width in
   let comp_fun ({ params; body; loc = _ } as lfunction : Lambda.lfunction) :
       Blambda.bfunction =
     (* assume kind = Curried *)
@@ -473,8 +465,10 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
   | Lifused (_, exp) | Lregion (exp, _) | Lexclave exp -> comp_expr exp
   | Lprim (primitive, args, loc) -> (
     let simd_is_not_supported () =
-      let args = List.map comp_expr args in
-      Blambda.Prim (Ccall "caml_simd_bytecode_not_supported", args)
+      (* Evaluate the operands right-to-left before calling the stub with unit. *)
+      seqs
+        (List.rev_map comp_expr args)
+        (Prim (Ccall "caml_simd_bytecode_not_supported", [unit]))
     in
     let wrong_arity ~expected =
       Misc.fatal_errorf "Blambda_of_lambda: %a takes exactly %d %s"
@@ -559,8 +553,9 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
             (* Handled by the outer match. *)
             assert false
         in
-        copy_mixed_block_element
-          (element_of_array_kind (Lambda.array_kind_of_array_ref_kind ref_kind))
+        copy_of_layout
+          (Lambda.element_layout_of_array_kind
+             (Lambda.array_kind_of_array_ref_kind ref_kind))
           (binary primitive)
     in
     (* [array_set ~unsafe set_kind index_kind] compiles a Parrayset{s,u} of the
@@ -610,8 +605,8 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
         match args with
         | [arr; idx; value] ->
           let copied_value =
-            copy_mixed_block_element
-              (element_of_array_kind
+            copy_of_layout
+              (Lambda.element_layout_of_array_kind
                  (Lambda.array_kind_of_array_set_kind set_kind))
               (comp_expr value)
           in
@@ -667,12 +662,10 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
           | Punboxedoruntaggedintarray _
           | Punboxedfloatarray Unboxed_float32
           | Pgcscannableproductarray _ | Pgcignorableproductarray _ ) as kind ->
-          let elt = element_of_array_kind kind in
+          let elt = Lambda.element_layout_of_array_kind kind in
           Prim
             ( Makeblock { tag = 0 },
-              List.map
-                (fun a -> copy_mixed_block_element elt (comp_expr a))
-                args )
+              List.map (fun a -> copy_of_layout elt (comp_expr a)) args )
         | Pfloatarray | Punboxedfloatarray Unboxed_float64 ->
           variadic Makefloatblock
         | Punboxedvectorarray _ -> simd_is_not_supported ()
@@ -714,15 +707,15 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
           | Punboxedoruntaggedintarray Untagged_int ->
             Lconst (Const_base (Const_int 0))
           | Punboxedoruntaggedintarray Untagged_int8 ->
-            Lconst (Const_base (Const_int8 0))
+            Lconst (Const_base (Const_int8 Numbers.Int8.zero))
           | Punboxedoruntaggedintarray Untagged_int16 ->
-            Lconst (Const_base (Const_int16 0))
+            Lconst (Const_base (Const_int16 Numbers.Int16.zero))
           | Punboxedoruntaggedintarray Unboxed_int32 ->
             Lconst (Const_base (Const_int32 0l))
           | Punboxedoruntaggedintarray Unboxed_int64 ->
             Lconst (Const_base (Const_int64 0L))
           | Punboxedoruntaggedintarray Unboxed_nativeint ->
-            Lconst (Const_base (Const_nativeint 0n))
+            Lconst (Const_base (Const_nativeint Targetint.zero))
           | Punboxedvectorarray _ -> raise Not_found
           | Punboxedmaskarray -> raise Not_found
           | Pgcignorableproductarray ignorables ->
@@ -737,15 +730,15 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
               | Punboxedoruntaggedint_ignorable Untagged_int ->
                 Lconst (Const_base (Const_int 0))
               | Punboxedoruntaggedint_ignorable Untagged_int8 ->
-                Lconst (Const_base (Const_int8 0))
+                Lconst (Const_base (Const_int8 Numbers.Int8.zero))
               | Punboxedoruntaggedint_ignorable Untagged_int16 ->
-                Lconst (Const_base (Const_int16 0))
+                Lconst (Const_base (Const_int16 Numbers.Int16.zero))
               | Punboxedoruntaggedint_ignorable Unboxed_int32 ->
                 Lconst (Const_base (Const_int32 0l))
               | Punboxedoruntaggedint_ignorable Unboxed_int64 ->
                 Lconst (Const_base (Const_int64 0L))
               | Punboxedoruntaggedint_ignorable Unboxed_nativeint ->
-                Lconst (Const_base (Const_nativeint 0n))
+                Lconst (Const_base (Const_nativeint Targetint.zero))
               | Punboxedvector_ignorable _ -> raise Not_found
               | Pproduct_ignorable ignorables ->
                 let fields = List.map convert_ignorable ignorables in
@@ -794,7 +787,7 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
                   ~length:(Prim (Vectlength, [Var src_id]))
                   ~offset:(tagged_immediate 0)
                   ~array:(Prim (Ccall "caml_obj_dup", [Var src_id]))
-                  ~elt:(element_of_array_kind kind)
+                  ~elt:(Lambda.element_layout_of_array_kind kind)
             }
         | Pgenarray | Pintarray | Paddrarray | Pgcignorableaddrarray
         | Punboxedoruntaggedintarray _ | Pfloatarray | Punboxedfloatarray _
@@ -815,16 +808,16 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
       | Shape mixed_shape -> (
         match Lambda.singleton_product_shape_for_bytecode mixed_shape, args with
         | Some elements, [arg] ->
-          let total_len = Array.length elements in
+          let total_len = Iarray.length elements in
           pseudo_event
             (copy_product_fields elements (comp_expr arg)
                ~make_block:(fun fields ->
                  Prim (block_primitive shape ~tag ~total_len, fields)))
         | _, _ ->
           let fields =
-            List.map2
-              (fun elt arg -> copy_mixed_block_element elt (comp_expr arg))
-              (Array.to_list mixed_shape)
+            List.mapi
+              (fun i arg ->
+                copy_of_layout (Iarray.get mixed_shape i) (comp_expr arg))
               args
           in
           let total_len = List.length fields in
@@ -845,36 +838,37 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
         Sequence (comp_expr arg, element_size)
       | [] | _ :: _ :: _ -> wrong_arity ~expected:1)
     | Pget_idx (layout, _) ->
-      let elt = Lambda.mixed_block_element_of_layout layout in
-      copy_mixed_block_element elt (binary (Ccall "caml_get_idx_bytecode"))
+      copy_of_layout layout (binary (Ccall "caml_get_idx_bytecode"))
     | Pset_idx (layout, _) -> (
-      let elt = Lambda.mixed_block_element_of_layout layout in
       match args with
       | [arr; idx; value] ->
-        let copied_value = copy_mixed_block_element elt (comp_expr value) in
+        let copied_value = copy_of_layout layout (comp_expr value) in
         Prim
           ( Ccall "caml_set_idx_bytecode",
             [comp_expr arr; comp_expr idx; copied_value] )
       | _ -> wrong_arity ~expected:3)
     | Pget_ptr (layout, _) ->
-      let elt = Lambda.mixed_block_element_of_layout layout in
-      copy_mixed_block_element elt (unary (Ccall "caml_get_ptr_bytecode"))
+      copy_of_layout layout (unary (Ccall "caml_get_ptr_bytecode"))
     | Pset_ptr (layout, _) -> (
-      let elt = Lambda.mixed_block_element_of_layout layout in
       match args with
       | [ptr; value] ->
-        let copied_value = copy_mixed_block_element elt (comp_expr value) in
+        let copied_value = copy_of_layout layout (comp_expr value) in
         Prim (Ccall "caml_set_ptr_bytecode", [comp_expr ptr; copied_value])
       | _ -> wrong_arity ~expected:2)
     | Pget_ext_ptr (layout, _) ->
-      let elt = Lambda.mixed_block_element_of_layout layout in
-      copy_mixed_block_element elt (unary (Ccall "caml_get_ext_ptr_bytecode"))
+      copy_of_layout layout (unary (Ccall "caml_get_ext_ptr_bytecode"))
     | Pset_ext_ptr (layout, _) -> (
-      let elt = Lambda.mixed_block_element_of_layout layout in
       match args with
       | [ptr; value] ->
-        let copied_value = copy_mixed_block_element elt (comp_expr value) in
+        let copied_value = copy_of_layout layout (comp_expr value) in
         Prim (Ccall "caml_set_ext_ptr_bytecode", [comp_expr ptr; copied_value])
+      | _ -> wrong_arity ~expected:2)
+    | Pset_pinned_ptr layout -> (
+      match args with
+      | [ptr; value] ->
+        let copied_value = copy_of_layout layout (comp_expr value) in
+        Prim
+          (Ccall "caml_set_pinned_ptr_bytecode", [comp_expr ptr; copied_value])
       | _ -> wrong_arity ~expected:2)
     | Pmake_idx_field pos ->
       Const (Const_block (0, [Const_base (Const_int pos)]))
@@ -1106,7 +1100,7 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
     | Patomic_lor_field -> ternary (Ccall "caml_atomic_lor_field")
     | Patomic_lxor_field -> ternary (Ccall "caml_atomic_lxor_field")
     (*
-       The following operations do not call [copy_mixed_block_element], so using them with
+       The following operations do not call [copy_of_layout], so using them with
        an unboxed product would result in unintended aliasing. Atomic fields are
        restricted to layout [value_or_null], so this check is purely defensive.
     *)
@@ -1136,6 +1130,7 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
     | Pdls_get -> unary (Ccall "caml_domain_dls_get")
     | Ptls_get -> unary (Ccall "caml_domain_tls_get")
     | Pdomain_index -> unary (Ccall "caml_ml_domain_index")
+    | Pthread_self_id -> unary (Ccall "caml_ml_thread_self_id")
     | Ppoll -> unary (Ccall "caml_process_pending_actions_with_root")
     | Pcpu_relax -> unary (Ccall "caml_ml_domain_cpu_relax")
     | Pisnull -> unary (Ccall "caml_is_null")
@@ -1153,17 +1148,18 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
     | Punboxed_int64_array_set_vec _ | Punboxed_nativeint_array_set_vec _
     | Pbox_vector _ | Punbox_vector _ | Pbox_mask _ | Punbox_mask | Pjoin_vec256
     | Psplit_vec256 | Preinterpret_boxed_vector_as_tuple _
-    | Preinterpret_tuple_as_boxed_vector _ ->
+    | Preinterpret_tuple_as_boxed_vector _ | Preinterpret_boxed_mask_as_tuple
+    | Preinterpret_tuple_as_boxed_mask ->
       simd_is_not_supported ()
     | Preinterpret_tagged_int63_as_unboxed_int64 ->
-      if Target_system.is_64_bit ()
+      if Target_system.Machine_width.is_64_bit machine_width
       then unary (Ccall "caml_reinterpret_tagged_int63_as_unboxed_int64")
       else
         Misc.fatal_error
           "Preinterpret_tagged_int63_as_unboxed_int64 can only be used on \
            64-bit targets"
     | Preinterpret_unboxed_int64_as_tagged_int63 ->
-      if Target_system.is_64_bit ()
+      if Target_system.Machine_width.is_64_bit machine_width
       then unary (Ccall "caml_reinterpret_unboxed_int64_as_tagged_int63")
       else
         Misc.fatal_error
@@ -1204,7 +1200,7 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
           (in_place_copy_array_slice ~length:(Var n_id)
              ~offset:(tagged_immediate 0)
              ~array:(Prim (Ccall cname, [Var n_id; Var init_id]))
-             ~elt:(element_of_array_kind kind))
+             ~elt:(Lambda.element_layout_of_array_kind kind))
       | Pfloatarray | Punboxedfloatarray Unboxed_float64 -> (
         (* These kinds are flat [Double_array_tag] arrays even under
            [-no-flat-float-array], so [caml_array_make] must not be used. *)
@@ -1231,7 +1227,8 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
            product arrays we follow the blit with a pass that overwrites each
            slot in the destination range with a fresh deep copy of itself. *)
         let elt =
-          element_of_array_kind (Lambda.array_kind_of_array_set_kind set_kind)
+          Lambda.element_layout_of_array_kind
+            (Lambda.array_kind_of_array_set_kind set_kind)
         in
         let src_arg, srcofs_arg, dst_arg, dstofs_arg, len_arg =
           match args with
@@ -1291,7 +1288,7 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
         (* CR box: This will have to be updated once addressability affects
            boxed representations *)
         pseudo_event (unary (Make_faux_mixedblock { total_len = 1; tag = 0 }))
-      | Punboxed_product layouts ->
+      | Punboxed_product shape ->
         let arg =
           match args with
           | [arg] -> comp_expr arg
@@ -1300,11 +1297,8 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
         (* The unboxed product is already a block with one field per
            component, but it must not be shared with the record, or a later
            mutation of the record would be visible through the unboxed value. *)
-        let shape =
-          Array.of_list (List.map Lambda.mixed_block_element_of_layout layouts)
-        in
         let make_block fields =
-          let total_len = Array.length shape in
+          let total_len = Iarray.length shape in
           pseudo_event
             (Prim (block_primitive (Shape shape) ~tag:0 ~total_len, fields))
         in
@@ -1323,10 +1317,7 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
           | [arg] -> comp_expr arg
           | _ -> wrong_arity ~expected:1
         in
-        let shape =
-          Array.of_list (List.map Lambda.mixed_block_element_of_layout layouts)
-        in
-        copy_product_fields shape arg ~make_block:(fun fields ->
+        copy_product_fields layouts arg ~make_block:(fun fields ->
             (* "Unboxed" products are actually boxed and represented like this
                on bytecode; we match accordingly and deeply copy to avoid
                aliasing bugs. *)
@@ -1642,8 +1633,8 @@ let thunkify_compilation_unit_initialization ~thunk_name blam =
           }
     }
 
-let blambda_of_lambda ~compilation_unit x =
-  let blam = comp_expr x in
+let blambda_of_lambda ~machine_width ~compilation_unit x =
+  let blam = comp_expr ~machine_width x in
   match compilation_unit with
   | None -> blam
   | Some cu ->

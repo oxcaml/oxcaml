@@ -1,6 +1,7 @@
 (executables
-  (names fldiff fexprc roundtrip)
+  (names fldiff fexprc roundtrip fexprformat)
   (modes native)
   (libraries
    ocamlfrontend ocamloptcomp
-   flambda2 flambda2_compare flambda2_parser flambda2_terms flambda2_cmx))
+   flambda2 flambda2_compare flambda2_parser flambda2_terms flambda2_cmx
+   expectcommon))
