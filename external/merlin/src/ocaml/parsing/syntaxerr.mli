@@ -28,6 +28,22 @@ type invalid_package_type =
   | Neither_identifier_nor_with_type
   | Misplaced_attribute
 
+type found =
+  | End_of_input
+  | Found of { category : string; text : string }
+      (** For instance [{ category = "keyword"; text = "let" }]. The category is
+          empty for symbols. *)
+
+type expected =
+  | Construct of string  (** A part of the grammar: "an expression" *)
+  | Symbol of string  (** A token, in concrete syntax *)
+
+type unexpected =
+  { loc : Location.t;
+    found : found;
+    expected : expected list;
+    notes : Location.msg list }
+
 type error =
     Unclosed of Location.t * string * Location.t * string
   | Expecting of Location.t * string
@@ -46,6 +62,7 @@ type error =
   | Let_mutable_not_allowed_in_class_definition of Location.t
   | Let_mutable_not_allowed_with_function_bindings of Location.t
   | Block_access_bad_paren of Location.t
+  | Unexpected of unexpected
 
 exception Error of error
 exception Escape_error
