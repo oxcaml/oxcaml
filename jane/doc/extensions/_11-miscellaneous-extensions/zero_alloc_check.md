@@ -314,24 +314,19 @@ satisfy `heap_required`, whereas on its own it could have used the stack.
 
 ### Legal payloads and module typing
 
-The payload of a such an annotation may contain a small set of _directives_,
-each of which provides additional information to the `zero_alloc` backend check.
-Below is an exhaustive list, all of which have already been explained above:
-
-- **`strict`** (e.g. `[@zero_alloc strict]`)
-- **`opt`** (e.g. `[@zero_alloc opt]`)
-- **`assume_unless_opt`** (e.g. `[@zero_alloc assume_unless_opt]`)
-- **`arity`** (e.g. `[@zero_alloc arity 3]`)
-- **`partial`** (e.g. `[@zero_alloc partial]`)
+The payload of a such an annotation may contain a small set of *directives*
+(such as `strict` or `opt`), each of which provides additional information to
+the `zero_alloc` backend check.
 
 Module inclusion respects these directives: that is, module implementations must
 annotate each function with a `zero_alloc` attribute at least as strong as that
 of corresponding declaration. For example, the following module typing is valid:
+
 ```ocaml
 module M : sig
-  val f[@zero_alloc] : int -> int
+  val f : int -> int [@@zero_alloc]
 end = struct
-  let f[@zero_alloc strict] x = x
+  let f x = x [@@zero_alloc strict]
 end
 ```
 However, if the signature had `strict` and the struct did not, this would be
