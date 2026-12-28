@@ -18,6 +18,7 @@ let principal           = ref false
 let real_paths          = ref true
 let recursive_types     = ref false
 let strict_sequence     = ref false
+let allow_laws          = ref false
 let applicative_functors = ref true
 let typing_recovery     = ref true
 

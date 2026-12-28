@@ -13,6 +13,7 @@ type ocaml =
     threads : [ `None | `Threads | `Vmthreads ];
     recursive_types : bool;
     strict_sequence : bool;
+    allow_laws : bool;
     applicative_functors : bool;
     nopervasives : bool;
     strict_formats : bool;

@@ -26,6 +26,7 @@ val principal            : bool ref
 val real_paths           : bool ref
 val recursive_types      : bool ref
 val strict_sequence      : bool ref
+val allow_laws           : bool ref
 val applicative_functors : bool ref
 val typing_recovery      : bool ref
 val nopervasives         : bool ref
