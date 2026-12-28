@@ -1988,6 +1988,3 @@ let is_valid (changes, _old) =
   match !changes with
   | Invalid -> false
   | _ -> true
-
-let on_backtrack f =
-  log_change (Cfun f)
