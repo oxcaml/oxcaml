@@ -1045,16 +1045,127 @@ let known_difference (type a) ~phrases (e : a entry) (m : run) (s : run) =
                 (List.combine (Obj.obj st.tree) s.step_exns) ->
       Some
         ( "toplevel resumption",
-          "the toplevel resumes after a lexer error that follows a syntax \
-           error (accepted: the subject reads ahead after errors)" )
+          "known difference (B): the toplevel resumes after a lexer error that \
+           follows a syntax error (the subject reads ahead after errors)" )
     | _ ->
       if duplicate_instance_pattern e m s
       then
         Some
           ( "menhir crashes",
-            "menhir crashes on duplicate instance arguments where the subject \
-             reports a syntax error (accepted)" )
+            "known difference (C): menhir crashes on duplicate instance \
+             arguments where the subject reports a syntax error" )
       else None
+
+(* Located tokens of a text, as the lexer produces them, if it lexes. *)
+let lex_text name contents =
+  Docstrings.init ();
+  Lexer.init ();
+  Lexer.reset_syntax_mode ();
+  let lexbuf = Lexing.from_string contents in
+  Location.init lexbuf name;
+  let rec loop acc =
+    match Lexer.token lexbuf with
+    | Parser_token.EOF -> List.rev acc
+    | tok ->
+      loop
+        ({ Tok.tok; startp = lexbuf.lex_start_p; endp = lexbuf.lex_curr_p }
+        :: acc)
+  in
+  match loop [] with l -> Some (Array.of_list l) | exception _ -> None
+
+(* (R3) When a bracket or a definition is not closed, the recovering parser ends
+   it before a token that starts a line and is a definition or class field
+   keyword, or is not indented more than the enclosing definition (the last one
+   that starts a line with a keyword, or the first token), and reports the error
+   there, while the strict parser reports an error later. Accepted if the strict
+   error is at the end of the input or at a [;;] (the construct is indeed not
+   closed before), or if the recovering parser also reports the strict error,
+   after the one at the start of the line, or if Menhir accepts the tokens from
+   the start of the line up to the next [;;], read on their own by the same
+   entry point (the recovering parser reads them as a definition, which is
+   valid). [tokens] are the tokens read by the strict parser, [errors] the
+   errors of the recovering parser. *)
+let line_start_recovery (type a) ~config (e : a entry) ~input
+    ~(tokens : Tok.located list) ~strict_error ~errors =
+  let open Parser_token in
+  let keyword = function
+    | LET | TYPE | MODULE | OPEN | INCLUDE | EXCEPTION | EXTERNAL | VAL | CLASS
+    | KIND | LAW | METHOD | INHERIT | INITIALIZER | CONSTRAINT | LBRACKETATATAT
+    | LBRACKETPERCENTPERCENT ->
+      true
+    | _ -> false
+  in
+  let toks = Array.of_list tokens in
+  let n = Array.length toks in
+  let find c =
+    let rec go i =
+      if i < n && toks.(i).startp.pos_cnum < c then go (i + 1) else i
+    in
+    go 0
+  in
+  let column i = toks.(i).startp.pos_cnum - toks.(i).startp.pos_bol in
+  let starts_line i =
+    i = 0 || toks.(i - 1).endp.pos_lnum < toks.(i).startp.pos_lnum
+  in
+  let enclosing_column i =
+    let rec go k =
+      if k <= 0
+      then column 0
+      else if keyword toks.(k).tok && starts_line k
+      then column k
+      else go (k - 1)
+    in
+    go (i - 1)
+  in
+  (* Whether Menhir accepts the input from the position [c] to the next [;;]. *)
+  let valid_from c =
+    let all =
+      match input with
+      | Tokens a -> Some a
+      | Text { name; contents } -> lex_text name contents
+    in
+    match all with
+    | None -> false
+    | Some all -> (
+      let rec span acc k =
+        if k >= Array.length all || all.(k).Tok.tok = SEMISEMI
+        then List.rev acc
+        else if all.(k).startp.pos_cnum >= c
+        then span (all.(k) :: acc) (k + 1)
+        else span acc (k + 1)
+      in
+      match
+        (run_parser ~config e (menhir.parse e)
+           (Tokens (Array.of_list (span [] 0))))
+          .outcome
+      with
+      | Accept _ -> true
+      | Reject _ | Eof | Crash _ -> false)
+  in
+  let matches =
+    match e, errors with
+    | (Implementation | Interface | Use_file), first :: later -> (
+      match error_location strict_error, error_location first with
+      | Some ls, Some lr when lr.loc_start.pos_cnum < ls.loc_start.pos_cnum ->
+        let i = find lr.loc_start.pos_cnum in
+        let j = find ls.loc_start.pos_cnum in
+        i < j && j < n
+        && toks.(i).startp.pos_cnum = lr.loc_start.pos_cnum
+        && starts_line i
+        && (keyword toks.(i).tok || column i <= enclosing_column i)
+        && ((match toks.(j).tok with EOF | SEMISEMI -> true | _ -> false)
+           || List.mem strict_error later
+           || valid_from toks.(i).startp.pos_cnum)
+      | _ -> false)
+    | _ -> false
+  in
+  if !known_as_failures || not matches
+  then None
+  else
+    Some
+      ( "recovery at a line start",
+        "known difference (R3): the recovering parser ends a construct before \
+         a line start, the strict parser reports the error later" )
 
 (* Compare the run of a subject with the run of Menhir. Returns a failure, and
    for double rejections, the distance between the two errors in tokens. *)
@@ -1145,10 +1256,14 @@ let compare_runs (a : Automaton.t) ~name e ~(menhir : run) ~(subject : run) =
       (Printf.sprintf "menhir raised %s" (Printexc.to_string em))
 
 (* Properties of the recovering entry points, given the run of the strict entry
-   point of the same parser. *)
+   point of the same parser. Returns a failure, or information about a known
+   difference. *)
 let check_recovering (type a) ~config (e : a entry) (r : recovering)
     (strict : subject) input =
-  let fail key detail = Some { kind = "recovering parser"; key; detail } in
+  let fail key detail =
+    Some { kind = "recovering parser"; key; detail }, None
+  in
+  let ok = None, None in
   let strict_run = run_parser ~config e (strict.parse e) input in
   let result = ref None in
   let rec_run =
@@ -1165,7 +1280,7 @@ let check_recovering (type a) ~config (e : a entry) (r : recovering)
     fail ("raises " ^ exn_name exn) (Printexc.to_string exn)
   | Eof, _ -> (
     match strict_run.outcome with
-    | Eof -> None
+    | Eof -> ok
     | _ -> fail "raises End_of_file" "")
   | Accept _, None -> fail "?" ""
   | Accept rt, Some errors -> (
@@ -1188,7 +1303,7 @@ let check_recovering (type a) ~config (e : a entry) (r : recovering)
           (rt.tree, rt.print, rt.warnings)
       with
       | Some f -> fail ("tree differs from the strict one: " ^ f.kind) f.detail
-      | None -> None)
+      | None -> ok)
     | Accept _, err :: _ ->
       fail "errors although the strict parser accepts" (describe_exn err)
     | (Reject _ | Crash _ | Eof), [] ->
@@ -1206,10 +1321,22 @@ let check_recovering (type a) ~config (e : a entry) (r : recovering)
           then "same message, other details differ"
           else "recovering reports: " ^ exn_message first
         in
-        fail
-          ("first error differs from the strict one: " ^ what)
-          (Printf.sprintf "strict: %s\nrecovering: %s\n%s" (describe_exn sexn)
-             (describe_exn first)
-             (Generic.describe sexn first))
-      else None
+        let detail =
+          Printf.sprintf "strict: %s\nrecovering: %s\n%s" (describe_exn sexn)
+            (describe_exn first)
+            (Generic.describe sexn first)
+        in
+        let known =
+          match strict_run.outcome with
+          | Reject strict_error ->
+            line_start_recovery ~config e ~input ~tokens:strict_run.tokens
+              ~strict_error ~errors
+          | Accept _ | Eof | Crash _ -> None
+        in
+        match known with
+        | Some (key, kind) ->
+          None, Some { kind; key = key ^ ": " ^ what; detail }
+        | None ->
+          fail ("first error differs from the strict one: " ^ what) detail
+      else ok
     | Eof, _ :: _ -> fail "errors although the strict parser raises EOF" "")

@@ -45,6 +45,17 @@
    is minimised (removing chunks of tokens while the failure keeps its key) and
    printed as concrete syntax with its tokens.
 
+   Known differences are reported as information, with a count per class, and as
+   failures with [-known-as-failures]; the predicates that recognise them are
+   narrow, and checked by [selftest] (see [Harness]): (B) where the toplevel
+   resumes after a lexer error that follows a syntax error; (C) Menhir crashing
+   on duplicate instance arguments of a compilation unit; (R3) the recovering
+   parser ending an unclosed construct at a line start, before the error that
+   the strict parser reports at the end of the input or at [;;], or that the
+   recovering parser also reports, or that is in a definition that starts the
+   line and is valid on its own. Counts are also given per entry point and kind
+   of input.
+
    Limits. Coverage of the automaton is not exhaustive: some decisions are only
    reachable in contexts that the bounded exploration does not build, and LALR
    lookaheads include some that no sentence can use. Covering every decision of
@@ -156,10 +167,10 @@ let compare_input ctx (E e) ~config ~phrases input =
   let f, dist =
     compare_runs ctx.a ~name:ctx.subject.name e ~menhir:m ~subject:s
   in
-  let r =
+  let r, r_info =
     match ctx.recovering with
     | Some r when not phrases -> check_recovering ~config e r ctx.subject input
-    | Some _ | None -> None
+    | Some _ | None -> None, None
   in
   (* Accepted differences, reported as information. *)
   let accepted_info =
@@ -187,7 +198,7 @@ let compare_input ctx (E e) ~config ~phrases input =
   in
   ( m,
     List.filter_map Fun.id [f; r],
-    List.filter_map Fun.id [info; accepted_info],
+    List.filter_map Fun.id [info; accepted_info; r_info],
     dist )
 
 let test ctx ~source ?(phrases = false) entry config input =
@@ -598,9 +609,28 @@ let test_corpus ctx ~mutate paths =
       test_file ctx ~mutate rs f)
     files
 
+(* The number of occurrences of each class of known differences, in total and by
+   entry point and kind of source. *)
+let print_known_counts (info : Report.t) =
+  let total cls =
+    Hashtbl.fold
+      (fun (c, _, _) n acc -> if c = cls then acc + n else acc)
+      info.known 0
+  in
+  Format.printf "Known differences (accepted, as information): %s@."
+    (String.concat ", "
+       (List.map
+          (fun c -> Printf.sprintf "%s: %d" c (total c))
+          ["B"; "C"; "R3"]));
+  Hashtbl.fold (fun k n acc -> (k, n) :: acc) info.known []
+  |> List.sort compare
+  |> List.iter (fun ((c, entry, source), n) ->
+      Format.printf "  %s: %d in %s, from %s@." c n entry source)
+
 let print_report ctx =
   Report.print Format.std_formatter ~recheck:(recheck ctx) ~budget:!budget
     ~max_clusters:!max_clusters ctx.report;
+  print_known_counts ctx.info;
   if Report.failures ctx.info > 0
   then begin
     Format.printf
@@ -666,6 +696,82 @@ let check_known_differences () =
   let rejects = run (Reject (syntax_error 0)) in
   let lexer_first m = Failed ("Lexer.Error", pos m) in
   let syntax_first p = Failed ("Syntaxerr.Error", pos p) in
+  (* Tokens on lines: (token, length, line, column), lines of 20 characters. *)
+  let lines toks =
+    List.map
+      (fun (tok, len, line, col) ->
+        let p c =
+          { Tok.start_pos with
+            pos_lnum = line;
+            pos_bol = 20 * (line - 1);
+            pos_cnum = (20 * (line - 1)) + c
+          }
+        in
+        { Tok.tok; startp = p col; endp = p (col + len) })
+      toks
+  in
+  let open struct
+    open Parser_token
+
+    let let_x = [LET, 3, 1, 0; LIDENT "x", 1, 1, 4; EQUAL, 1, 1, 6]
+
+    (* let x = let *)
+    let unclosed = lines (let_x @ [LET, 3, 2, 0; EOF, 0, 2, 3])
+
+    (* let x = let ;; *)
+    let semisemi =
+      lines (let_x @ [LET, 3, 2, 0; SEMISEMI, 2, 3, 0; EOF, 0, 3, 2])
+
+    (* let x = let ) *)
+    let other_token =
+      lines (let_x @ [LET, 3, 2, 0; RPAREN, 1, 3, 0; EOF, 0, 3, 1])
+
+    (* let x = let *)
+    let same_line = lines (let_x @ [LET, 3, 1, 8; EOF, 0, 1, 11])
+
+    (* x = let y = 1 type t *)
+    let valid_inside =
+      lines
+        [ LIDENT "x", 1, 1, 0;
+          EQUAL, 1, 1, 2;
+          LET, 3, 2, 0;
+          LIDENT "y", 1, 2, 4;
+          EQUAL, 1, 2, 6;
+          INT ("1", None), 1, 2, 8;
+          TYPE, 4, 3, 0;
+          LIDENT "t", 1, 3, 5;
+          EOF, 0, 3, 6 ]
+
+    (* let x = y *)
+    let indented = lines (let_x @ [LIDENT "y", 1, 2, 2; EOF, 0, 2, 3])
+
+    (* let x = y *)
+    let not_indented = lines (let_x @ [LIDENT "y", 1, 2, 0; EOF, 0, 2, 1])
+
+    (* f ( let y = 1 *)
+    let valid =
+      lines
+        [ LIDENT "f", 1, 1, 0;
+          LPAREN, 1, 1, 2;
+          LET, 3, 2, 0;
+          LIDENT "y", 1, 2, 4;
+          EQUAL, 1, 2, 6;
+          INT ("1", None), 1, 2, 8;
+          EOF, 0, 2, 9 ]
+  end in
+  let r3 ?(e = E Implementation) ?(later = []) tokens ~strict ~first =
+    let (E e) = e in
+    Option.is_some
+      (line_start_recovery ~config:default_config e
+         ~input:
+           (Tokens
+              (Array.of_list
+                 (List.filter
+                    (fun (t : Tok.located) -> t.tok <> Parser_token.EOF)
+                    tokens)))
+         ~tokens ~strict_error:(syntax_error strict)
+         ~errors:(List.map syntax_error (first :: later)))
+  in
   let checks =
     [ ( "duplicate instances in a compilation unit: accepted",
         true,
@@ -705,7 +811,43 @@ let check_known_differences () =
         toplevel_lexer_error_pattern
           [ lexer_first 9, Some (lexer_error 1);
             Phrase (empty_phrase, pos 12), None ]
-          [syntax_first 12, Some (syntax_error 3)] ) ]
+          [syntax_first 12, Some (syntax_error 3)] );
+      ( "recovery at a line start, strict error at the end: accepted",
+        true,
+        r3 unclosed ~strict:23 ~first:20 );
+      ( "recovery at a line start, strict error at ;;: accepted",
+        true,
+        r3 semisemi ~strict:40 ~first:20 );
+      ( "recovery at a line start in a file read by #use: accepted",
+        true,
+        r3 ~e:(E Use_file) unclosed ~strict:23 ~first:20 );
+      ( "recovery at a line start in an expression: failure",
+        false,
+        r3 ~e:(E Expression) unclosed ~strict:23 ~first:20 );
+      ( "strict error at another token: failure",
+        false,
+        r3 other_token ~strict:40 ~first:20 ~later:[30] );
+      ( "strict error at another token, also reported later: accepted",
+        true,
+        r3 other_token ~strict:40 ~first:20 ~later:[30; 40] );
+      ( "recovery not at a line start: failure",
+        false,
+        r3 same_line ~strict:11 ~first:8 );
+      ( "recovery after the strict error: failure",
+        false,
+        r3 unclosed ~strict:20 ~first:23 );
+      ( "strict error in a valid definition at the line start: accepted",
+        true,
+        r3 valid_inside ~strict:40 ~first:20 );
+      ( "a valid definition at the line start: accepted",
+        true,
+        r3 valid ~strict:29 ~first:20 );
+      ( "a token not indented more than the definition: accepted",
+        true,
+        r3 not_indented ~strict:21 ~first:20 );
+      ( "a token indented more than the definition: failure",
+        false,
+        r3 indented ~strict:23 ~first:22 ) ]
   in
   let ok = ref true in
   List.iter
@@ -717,11 +859,13 @@ let check_known_differences () =
   known_as_failures := true;
   let strict =
     known_difference ~phrases:false Unprefixed_compilation_unit fatal rejects
+    = None
+    && not (r3 unclosed ~strict:23 ~first:20)
   in
   known_as_failures := false;
-  Printf.printf "check: -known-as-failures makes it a failure: %s\n%!"
-    (if strict = None then "OK" else "UNEXPECTED");
-  !ok && strict = None
+  Printf.printf "check: -known-as-failures makes them failures: %s\n%!"
+    (if strict then "OK" else "UNEXPECTED");
+  !ok && strict
 
 (* Run variants on the same inputs, and check that Menhir agrees with itself,
    that every broken variant is caught, and that the known differences are

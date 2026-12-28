@@ -24,7 +24,9 @@ type t =
     mutable order : string list; (* keys, most recent first *)
     distances : (int, int) Hashtbl.t; (* error distance -> count *)
     mutable runs : int;
-    mutable accepted : int (* by Menhir *)
+    mutable accepted : int; (* by Menhir *)
+    known : (string * string * string, int) Hashtbl.t
+        (* class of known difference, entry point, kind of source -> count *)
   }
 
 let create () =
@@ -32,8 +34,21 @@ let create () =
     order = [];
     distances = Hashtbl.create 16;
     runs = 0;
-    accepted = 0
+    accepted = 0;
+    known = Hashtbl.create 16
   }
+
+(* The class of a known difference, from the kind of its failure: "known
+   difference (R3): ..." is of class R3. *)
+let known_class kind =
+  let prefix = "known difference (" in
+  let k = String.length prefix in
+  if String.length kind > k && String.sub kind 0 k = prefix
+  then
+    Option.map
+      (fun i -> String.sub kind k (i - k))
+      (String.index_from_opt kind k ')')
+  else None
 
 let size = function
   | Tokens a -> Array.length a
@@ -41,6 +56,18 @@ let size = function
 
 let add t case =
   let key = case.failure.kind ^ " | " ^ case.failure.key in
+  Option.iter
+    (fun cls ->
+      let (E e) = case.entry in
+      let source =
+        match String.index_opt case.source ':' with
+        | Some i -> String.sub case.source 0 i
+        | None -> case.source
+      in
+      let k = cls, entry_name e, source in
+      Hashtbl.replace t.known k
+        (1 + Option.value (Hashtbl.find_opt t.known k) ~default:0))
+    (known_class case.failure.kind);
   match Hashtbl.find_opt t.clusters key with
   | Some c ->
     c.count <- c.count + 1;
@@ -57,23 +84,6 @@ let add_distance t d =
     (1 + Option.value (Hashtbl.find_opt t.distances d) ~default:0)
 
 let failures t = Hashtbl.fold (fun _ c n -> n + c.count) t.clusters 0
-
-(* Located tokens of a text, as the lexer produces them, if it lexes. *)
-let lex_text name contents =
-  Docstrings.init ();
-  Lexer.init ();
-  Lexer.reset_syntax_mode ();
-  let lexbuf = Lexing.from_string contents in
-  Location.init lexbuf name;
-  let rec loop acc =
-    match Lexer.token lexbuf with
-    | Parser_token.EOF -> List.rev acc
-    | tok ->
-      loop
-        ({ Tok.tok; startp = lexbuf.lex_start_p; endp = lexbuf.lex_curr_p }
-        :: acc)
-  in
-  match loop [] with l -> Some (Array.of_list l) | exception _ -> None
 
 let token_names toks =
   String.concat " "
