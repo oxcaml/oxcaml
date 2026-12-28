@@ -229,6 +229,7 @@ type error =
   | Law_duplicate_parameter of { parameter : string }
   | Law_unannotated_parameter of { parameter : string }
   | Law_in_recursive_module of { module_name : string; law : string }
+  | Laws_not_allowed
 
 exception Error_forward of Location.error
 exception Errors of Location.t * Typing_recovery.Error_set.t
