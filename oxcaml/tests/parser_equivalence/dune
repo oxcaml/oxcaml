@@ -31,8 +31,8 @@
     grammar.mly))))
 
 ; A variant of the grammar with two precedence changes, to check that the tests
-; detect them: INFIXOP2 and PLUS become right-associative, and THEN and ELSE
-; are swapped, which attaches [else] to the outer [if].
+; detect them: INFIXOP2 and PLUS become right-associative, and COLONCOLON
+; left-associative.
 
 (rule
  (targets parser_mutant.mly)
@@ -46,11 +46,7 @@
     -e
     "s/^%left     INFIXOP2 PLUS PLUSDOT/%right    INFIXOP2 PLUS PLUSDOT/"
     -e
-    "s/^%nonassoc THEN /%nonassoc ELSEX /"
-    -e
-    "s/^%nonassoc ELSE /%nonassoc THEN /"
-    -e
-    "s/^%nonassoc ELSEX /%nonassoc ELSE /"
+    "s/^%right    COLONCOLON /%left     COLONCOLON /"
     %{mly}))))
 
 (menhir
@@ -76,7 +72,7 @@
  (name parser_mutant)
  (modules parser_mutant)
  (flags
-  (:standard -w -a))
+  (:standard -w -67))
  (libraries ocamlcommon)
  (preprocess
   (per_module

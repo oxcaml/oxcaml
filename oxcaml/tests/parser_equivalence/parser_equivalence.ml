@@ -21,7 +21,9 @@
 
    Inputs. - Corpus: files read through the real lexer, so that docstrings and
    comments are attached as in the compiler. .ml files are parsed as
-   implementations, as [use_file], and as a sequence of toplevel phrases; .mli
+   implementations, as [use_file], and as the toplevel reads them (phrase after
+   phrase, going on after errors, with [Parse.toplevel_phrase] for the
+   hand-written parser), comparing the phrases and where reading resumes; .mli
    files as interfaces. - Sentences generated from the LR(1) automaton of the
    grammar (see [Generate]), which menhir describes in grammar.automaton.
    Generation aims at covering every decision of the automaton: each (state,
@@ -51,7 +53,8 @@
    generation. Synthetic token streams bypass the lexer: behaviours that depend
    on the lexer (docstrings, line directives) are only exercised by textual
    inputs. Semantic actions are compared on the payload values listed in [Tok]
-   only. The toplevel's handling of errors (skipping to [;;]) is not tested. *)
+   only. The toplevel is read from a string: the interactive toplevel also
+   discards the rest of the line after an error, which is not modelled. *)
 
 (** Running. [make runtest] runs the bounded run (mode [ci], about 20s). The
     other modes, from the root of the tree (see [-help] for the options):
@@ -129,8 +132,20 @@ type ctx =
   }
 
 let compare_input ctx (E e) ~config ~phrases input =
-  let m = run_parser ~phrases ~config e (menhir.parse e) input in
-  let s = run_parser ~phrases ~config e (ctx.subject.parse e) input in
+  let m, s =
+    match e with
+    | Toplevel_phrase when phrases ->
+      let subject_driver =
+        if ctx.subject.name = "hand"
+        then Parse.toplevel_phrase
+        else toplevel_driver (ctx.subject.parse Toplevel_phrase)
+      in
+      ( run_toplevel ~config (toplevel_driver (menhir.parse e)) input,
+        run_toplevel ~config subject_driver input )
+    | _ ->
+      ( run_parser ~config e (menhir.parse e) input,
+        run_parser ~config e (ctx.subject.parse e) input )
+  in
   let f, dist =
     compare_runs ctx.a ~name:ctx.subject.name e ~menhir:m ~subject:s
   in
@@ -427,7 +442,35 @@ let snippets =
         "type t;;";
         "(** doc *) let x = 1;;";
         "let x = 1";
-        "x;; y" ] );
+        "x;; y";
+        (* Resumption after errors, as in the toplevel. *)
+        "let x = 1;;\nlet y = ;;\nlet z = 2;;\n";
+        "1 +;; 2;; let = ;; 3;;";
+        "let x = 1 let y = ;; let z = 3;;";
+        "let x = (1;; 2;;";
+        "let x = (1 ;; 2) ;; 3;;";
+        "type t = A | ;; type u = B;;";
+        "let x = 1;; ;; ;; 2;;";
+        "let f x = x\n\nlet g = f 1 2 3 + ;;\nlet h = 3;;";
+        "1 \001 2;; 3;;";
+        "let x = 1 in;; 2;;";
+        "x.;; y;;";
+        "let x = 'a;; 2;;";
+        "let s = \"abc;; 1;;";
+        "(* unterminated comment ;; 1;;";
+        "let x = 1 (* c *) ;; let y = (* ;; *) 2;;";
+        "#use \"a\";; let x = ;; #show x;;";
+        "#show;; let x = ;; #2 \"f.ml\";; 3;;";
+        "let x = begin 1;; 2 end;; 3;;";
+        "let x = [1; 2;; 3];; 4;;";
+        "let module M = struct let x = ;; end in 1;; 2;;";
+        "let x = 1 and;; let y = 2;;";
+        "(** doc *)\nlet x = ;;\n(** doc2 *)\nlet y = 2;;";
+        "let x = .< 1 >.;; let y = .~ ;; 3;;";
+        "1;; let mutable x = 2;; 3;;";
+        "type t = { x : int; ;; } ;; 1;;";
+        "let f = function | A -> ;; | B -> 2;; 3;;";
+        "1 2 3 4 5 6 7 8 9 10 ;; ) ;; 11;;" ] );
     ( "parse_expression",
       [ "x + y * z";
         "f x ~y";

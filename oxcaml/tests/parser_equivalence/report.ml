@@ -275,7 +275,7 @@ let print ppf ~recheck ?(budget = 2000) ?(max_clusters = 50) ?(summary = true) t
       case.failure.kind case.failure.key c.count
       (if c.count = 1 then "" else "s")
       (entry_name e)
-      (if case.phrases then " (repeated until End_of_file)" else "")
+      (if case.phrases then " (as read by the toplevel)" else "")
       (config_name case.config)
       (String.concat ", " (List.rev c.sources))
       (indent (input_text input));

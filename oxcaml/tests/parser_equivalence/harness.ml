@@ -343,10 +343,46 @@ let is_syntax_error = function
     true
   | _ -> false
 
-(* [phrases]: for [Toplevel_phrase], call the parser repeatedly until
-   [End_of_file], as the toplevel does, and return the list of phrases. *)
-let run_parser (type a) ?(phrases = false) ~config (e : a entry) (p : a parser)
-    input =
+let exn_name_of exn =
+  let s = Printexc.to_string exn in
+  match String.index_opt s '(' with
+  | Some i -> String.trim (String.sub s 0 i)
+  | None -> s
+
+(* Capture the warnings emitted while running [f], and silence
+   [Misc.fatal_error], which semantic actions may call. *)
+let capturing f =
+  let warnings = ref [] in
+  let saved_reporter = !Location.warning_reporter in
+  (Location.warning_reporter
+     := fun loc w ->
+          warnings := (loc, w) :: !warnings;
+          None);
+  let saved_err =
+    Format.pp_get_formatter_out_functions Format.err_formatter ()
+  in
+  Format.pp_set_formatter_out_functions Format.err_formatter
+    { saved_err with
+      out_string = (fun _ _ _ -> ());
+      out_flush = ignore;
+      out_newline = ignore;
+      out_spaces = ignore;
+      out_indent = ignore
+    };
+  let finish () =
+    Location.warning_reporter := saved_reporter;
+    Format.pp_print_flush Format.err_formatter ();
+    Format.pp_set_formatter_out_functions Format.err_formatter saved_err
+  in
+  match f warnings with
+  | v ->
+    finish ();
+    v
+  | exception e ->
+    finish ();
+    raise e
+
+let run_parser (type a) ~config (e : a entry) (p : a parser) input =
   apply_config config;
   Docstrings.init ();
   Lexer.init ();
@@ -354,7 +390,6 @@ let run_parser (type a) ?(phrases = false) ~config (e : a entry) (p : a parser)
   drain_lexer ();
   let count = ref 0 in
   let tokens = ref [] in
-  let warnings = ref [] in
   let lexbuf, tokfn =
     match input with
     | Tokens toks ->
@@ -385,60 +420,132 @@ let run_parser (type a) ?(phrases = false) ~config (e : a entry) (p : a parser)
                :: !tokens;
           tok )
   in
-  let saved_reporter = !Location.warning_reporter in
-  (Location.warning_reporter
-     := fun loc w ->
-          warnings := (loc, w) :: !warnings;
-          None);
-  (* Silence [Misc.fatal_error], which semantic actions may call. *)
-  let saved_err =
-    Format.pp_get_formatter_out_functions Format.err_formatter ()
-  in
-  Format.pp_set_formatter_out_functions Format.err_formatter
-    { saved_err with
-      out_string = (fun _ _ _ -> ());
-      out_flush = ignore;
-      out_newline = ignore;
-      out_spaces = ignore;
-      out_indent = ignore
-    };
-  let finish () =
-    Location.warning_reporter := saved_reporter;
-    Format.pp_print_flush Format.err_formatter ();
-    Format.pp_set_formatter_out_functions Format.err_formatter saved_err
-  in
   let outcome =
-    match
-      with_timeout (fun () ->
-          let tree =
-            match e, phrases with
-            | Toplevel_phrase, true ->
-              let rec loop acc =
-                match p tokfn lexbuf with
-                | ph -> loop (ph :: acc)
-                | exception End_of_file -> List.rev acc
-              in
-              Obj.repr (loop [])
-            | _ -> Obj.repr (p tokfn lexbuf)
-          in
-          Docstrings.warn_bad_docstrings ();
-          tree)
-    with
-    | tree ->
-      let print ppf =
-        match e, phrases with
-        | Toplevel_phrase, true ->
-          List.iter (Printast.top_phrase ppf) (Obj.obj tree)
-        | _ -> print_tree e ppf (Obj.obj tree)
-      in
-      Accept { tree; print; warnings = List.rev !warnings }
-    | exception End_of_file -> Eof
-    | exception exn when is_syntax_error exn -> Reject exn
-    | exception exn -> Crash exn
+    capturing (fun warnings ->
+        match
+          with_timeout (fun () ->
+              let tree = p tokfn lexbuf in
+              Docstrings.warn_bad_docstrings ();
+              tree)
+        with
+        | tree ->
+          let print ppf = print_tree e ppf tree in
+          Accept { tree = Obj.repr tree; print; warnings = List.rev !warnings }
+        | exception End_of_file -> Eof
+        | exception exn when is_syntax_error exn -> Reject exn
+        | exception exn -> Crash exn)
   in
-  finish ();
   drain_lexer ();
   { outcome; consumed = !count; tokens = List.rev !tokens }
+
+(* The toplevel: [Parse.toplevel_phrase] for the hand-written parser, and for
+   other parsers, a copy of what [Parse.wrap] does when the input is the
+   toplevel: after a syntax error, skip to the next [;;]. *)
+let toplevel_driver (p : Parsetree.toplevel_phrase parser) =
+  let open Parser_token in
+  let last_token = ref EOF in
+  let token lexbuf =
+    let t = Lexer.token lexbuf in
+    last_token := t;
+    t
+  in
+  let rec skip_phrase lexbuf =
+    match token lexbuf with
+    | SEMISEMI | EOF -> ()
+    | _ -> skip_phrase lexbuf
+    | exception
+        Lexer.Error
+          ( ( Lexer.Unterminated_comment _ | Lexer.Unterminated_string
+            | Lexer.Reserved_sequence _ | Lexer.Unterminated_string_in_comment _
+            | Lexer.Illegal_character _ ),
+            _ ) ->
+      skip_phrase lexbuf
+  in
+  let maybe_skip_phrase lexbuf =
+    match !last_token with SEMISEMI | EOF -> () | _ -> skip_phrase lexbuf
+  in
+  fun lexbuf ->
+    try
+      Docstrings.init ();
+      Lexer.init ();
+      let ast = p token lexbuf in
+      Parsing.clear_parser ();
+      Docstrings.warn_bad_docstrings ();
+      last_token := EOF;
+      ast
+    with
+    | Lexer.Error (Lexer.Illegal_character _, _) as err ->
+      skip_phrase lexbuf;
+      raise err
+    | Syntaxerr.Error _ as err ->
+      maybe_skip_phrase lexbuf;
+      raise err
+    | Parsing.Parse_error | Syntaxerr.Escape_error ->
+      let loc = Location.curr lexbuf in
+      maybe_skip_phrase lexbuf;
+      raise (Syntaxerr.Error (Syntaxerr.Other loc))
+
+type step =
+  | Phrase of Parsetree.toplevel_phrase * Lexing.position
+  | Failed of string * Lexing.position
+
+let fmt_resume ppf (p : Lexing.position) =
+  (* Printed like a location, so that clustering abstracts it. *)
+  Format.fprintf ppf "(%s[%d,%d+%d]..[%d,%d+%d])" p.pos_fname p.pos_lnum
+    p.pos_bol (p.pos_cnum - p.pos_bol) p.pos_lnum p.pos_bol
+    (p.pos_cnum - p.pos_bol)
+
+(* Read a text as the toplevel does: phrase after phrase until [End_of_file],
+   going on after errors. The result is the list of phrases and errors, each
+   with the position where reading resumes. *)
+let run_toplevel ~config (driver : Lexing.lexbuf -> Parsetree.toplevel_phrase)
+    input =
+  apply_config config;
+  Lexer.init ();
+  Lexer.reset_syntax_mode ();
+  drain_lexer ();
+  let contents = input_text input in
+  let saved_input_name = !Location.input_name in
+  Location.input_name := "//toplevel//";
+  let lexbuf = Lexing.from_string contents in
+  Location.init lexbuf "//toplevel//";
+  let outcome =
+    capturing (fun warnings ->
+        let rec loop acc n =
+          if n > 1000
+          then List.rev acc
+          else
+            match with_timeout (fun () -> driver lexbuf) with
+            | ph -> loop (Phrase (ph, lexbuf.lex_curr_p) :: acc) (n + 1)
+            | exception End_of_file -> List.rev acc
+            | exception Timeout ->
+              List.rev (Failed ("Timeout", lexbuf.lex_curr_p) :: acc)
+            | exception e -> (
+              let step = Failed (exn_name_of e, lexbuf.lex_curr_p) in
+              match acc with
+              | Failed (_, p) :: _ when p = lexbuf.lex_curr_p ->
+                (* No progress. *)
+                List.rev (step :: acc)
+              | _ -> loop (step :: acc) (n + 1))
+        in
+        let steps = loop [] 0 in
+        let print ppf =
+          List.iteri
+            (fun i -> function
+              | Phrase (ph, p) ->
+                Format.fprintf ppf "step %d: phrase, then resumes at %a@\n"
+                  (i + 1) fmt_resume p;
+                Printast.top_phrase ppf ph
+              | Failed (e, p) ->
+                Format.fprintf ppf "step %d: %s, then resumes at %a@\n" (i + 1)
+                  e fmt_resume p)
+            steps
+        in
+        Accept { tree = Obj.repr steps; print; warnings = List.rev !warnings })
+  in
+  Location.input_name := saved_input_name;
+  drain_lexer ();
+  { outcome; consumed = 0; tokens = [] }
 
 (* Describing outcomes and differences. *)
 
