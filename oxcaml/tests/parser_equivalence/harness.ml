@@ -587,7 +587,14 @@ let exn_message exn =
           String.trim l <> ""
           && not (String.length l >= 5 && String.sub l 0 5 = "File "))
     in
-    match lines with l :: _ -> String.trim l | [] -> exn_name exn)
+    (* The report may quote the source: prefer the line of the message. *)
+    let is_error l =
+      let l = String.trim l in
+      String.length l >= 6 && String.sub l 0 6 = "Error:"
+    in
+    match List.find_opt is_error lines, lines with
+    | Some l, _ | None, l :: _ -> String.trim l
+    | None, [] -> exn_name exn)
   | Some `Already_displayed | None -> exn_name exn
 
 let describe_exn exn =
@@ -1045,7 +1052,13 @@ let check_recovering (type a) ~config (e : a entry) (r : recovering)
           (String.concat "\n" (List.map describe_exn errors))
       else if first <> sexn
       then
-        fail "first error differs from the strict one"
+        let what =
+          if exn_message first = exn_message sexn
+          then "same message, other details differ"
+          else "recovering reports: " ^ exn_message first
+        in
+        fail
+          ("first error differs from the strict one: " ^ what)
           (Printf.sprintf "strict: %s\nrecovering: %s\n%s" (describe_exn sexn)
              (describe_exn first)
              (Generic.describe sexn first))
