@@ -89,9 +89,17 @@
 
 (copy_files# printer/*.ml{,i})
 
+; The Menhir grammar is no longer used by the compiler, whose parser is written
+; by hand in parsing/parser.ml. It is the reference that the tests in
+; testsuite/tools/parser_equivalence compare that parser with, and ppxlib's
+; lrgrep rules are written against it.
+
 (menhir
  (modules parser)
+ (merge_into menhir_parser)
  (flags
+  --external-tokens
+  Parser_token
   --lalr
   --explain
   --dump
@@ -113,6 +121,24 @@
   --inspection))
 
 (library
+ (name ocamlmenhirparser)
+ (public_name compiler-libs.menhir-parser)
+ (wrapped false)
+ (flags
+  (:standard
+   -w
+   -67))
+ (libraries ocamlcommon)
+ (preprocess
+  (per_module
+   ((action
+     (progn
+      (echo "module MenhirLib = CamlinternalMenhirLib")
+      (run cat %{input-file})))
+    menhir_parser)))
+ (modules menhir_parser))
+
+(library
  (name ocamlcommon)
  (public_name compiler-libs.common)
  (wrapped false)
@@ -124,7 +150,6 @@
    -strict-formats
    -w
    -67-47
-   ; remove -w -67 by adding the camlinternalMenhirLib hack like the Makefile
    ; -47 needed because [@inline available] is not recognized by the system compiler
    ))
  ; FIXME dallsopp: comprmarsh_flags.sexp contains -cclib flags which are for
@@ -139,11 +164,6 @@
    (:include comprmarsh_flags.sexp)))
  (preprocess
   (per_module
-   ((action
-     (progn
-      (echo "module MenhirLib = CamlinternalMenhirLib")
-      (run cat %{input-file})))
-    parser)
    ((action
      (run sed -f %{dep:boot_primitives.sed} %{input-file}))
     profile)))
@@ -222,6 +242,7 @@
   builtin_attributes
   ast_invariants
   depend
+  parser_token
   parser_types
   unit_info
   language_extension
