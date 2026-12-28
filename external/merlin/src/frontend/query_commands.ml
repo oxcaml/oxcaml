@@ -197,14 +197,16 @@ let dump pipeline = function
        browse, source, parsetree, ppxed-source, ppxed-parsetree, typedtree, \
        env/fullenv (at {col:, line:})"
 
-let with_backtracking f =
+let with_backtracking_typer pipeline f =
+  (* Force the typer before taking the snapshot: backtracking undoes typing
+     effects but leaves the result cached in the pipeline. *)
+  let typer = Mpipeline.typer_result pipeline in
   let snap = Btype.snapshot () in
-  Fun.protect ~finally:(fun () -> Btype.backtrack snap) f
+  Fun.protect ~finally:(fun () -> Btype.backtrack snap) (fun () -> f typer)
 
 let dispatch pipeline (type a) : a Query_protocol.t -> a = function
   | Type_expr (source, pos) ->
-    let typer = Mpipeline.typer_result pipeline in
-    with_backtracking @@ fun () ->
+    with_backtracking_typer pipeline @@ fun typer ->
     let pos = Mpipeline.get_lexing_pos pipeline pos in
     let env, _ = Mbrowse.leaf_node (Mtyper.node_at typer pos) in
     let ppf, to_string = Format.to_string () in
@@ -213,16 +215,14 @@ let dispatch pipeline (type a) : a Query_protocol.t -> a = function
     ignore (Type_utils.type_in_env ~verbosity ~context env ppf source : bool);
     to_string ()
   | Stack_or_heap_enclosing (pos, lsp_compat, index) ->
-    let typer = Mpipeline.typer_result pipeline in
-
-    (* Optimise allocations only on programs that have type-checked. *)
     let errors =
       Mpipeline.reader_lexer_errors pipeline
       @ Mpipeline.reader_parser_errors pipeline
       @ Mpipeline.ppx_errors pipeline
       @ Mpipeline.typer_errors pipeline
     in
-    with_backtracking @@ fun () ->
+    with_backtracking_typer pipeline @@ fun typer ->
+    (* Optimise allocations only on programs that have type-checked. *)
     if
       not
       @@ List.exists errors ~f:(function
@@ -288,8 +288,7 @@ let dispatch pipeline (type a) : a Query_protocol.t -> a = function
        (above), since they both deal with querying increasingly widening enclosing
        expressions. Changes to this code that from upstream should also be reflected
        there. *)
-    let typer = Mpipeline.typer_result pipeline in
-    with_backtracking @@ fun () ->
+    with_backtracking_typer pipeline @@ fun typer ->
     let verbosity = verbosity pipeline in
     let pos = Mpipeline.get_lexing_pos pipeline pos in
     let structures =
