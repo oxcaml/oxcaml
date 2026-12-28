@@ -141,6 +141,16 @@ let lookahead_bug =
   in
   { name = "lookahead-bugs"; parse }
 
+(* Menhir, read by toplevels that skip to [;;] after a syntax error like the
+   toplevel, but also over lexer errors (as the hand-written parser does, since
+   it reads ahead after errors), or over one more phrase (a bug that loses a
+   phrase). See [Harness.toplevel_driver]. *)
+let toplevel_skips_lexer_errors =
+  { name = "toplevel-skips-lexer-errors"; parse = menhir_strict.parse }
+
+let toplevel_loses_phrase =
+  { name = "toplevel-loses-phrase"; parse = menhir_strict.parse }
+
 (* Default trees, for building recovering parsers from strict ones. *)
 let dummy : type a. a entry -> a =
   let open Ast_helper in

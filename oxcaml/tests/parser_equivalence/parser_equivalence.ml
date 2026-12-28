@@ -116,7 +116,9 @@ let subjects =
     "mutant-grammar", Variants.mutant_grammar;
     "tree-bugs", Variants.tree_bug;
     "token-bugs", Variants.token_bug;
-    "lookahead-bugs", Variants.lookahead_bug ]
+    "lookahead-bugs", Variants.lookahead_bug;
+    "toplevel-skips-lexer-errors", Variants.toplevel_skips_lexer_errors;
+    "toplevel-loses-phrase", Variants.toplevel_loses_phrase ]
 
 let recoverings =
   [ ("hand", fun () -> hand_recovering);
@@ -136,9 +138,14 @@ let compare_input ctx (E e) ~config ~phrases input =
     match e with
     | Toplevel_phrase when phrases ->
       let subject_driver =
-        if ctx.subject.name = "hand"
-        then Parse.toplevel_phrase
-        else toplevel_driver (ctx.subject.parse Toplevel_phrase)
+        let p = ctx.subject.parse Toplevel_phrase in
+        match ctx.subject.name with
+        | "hand" -> Parse.toplevel_phrase
+        | "toplevel-skips-lexer-errors" ->
+          toplevel_driver ~skip_lexer_errors:true p
+        | "toplevel-loses-phrase" ->
+          toplevel_driver ~skip_lexer_errors:true ~extra_phrases:1 p
+        | _ -> toplevel_driver p
       in
       ( run_toplevel ~config (toplevel_driver (menhir.parse e)) input,
         run_toplevel ~config subject_driver input )
@@ -156,26 +163,8 @@ let compare_input ctx (E e) ~config ~phrases input =
   in
   (* Accepted differences, reported as information. *)
   let accepted_info =
-    match f, m.outcome, s.outcome with
-    | Some f, Accept mt, Accept st
-      when phrases
-           && toplevel_lexer_error_pattern (Obj.obj mt.tree) (Obj.obj st.tree)
-      ->
-      Some
-        { f with
-          kind =
-            "the toplevel resumes after a lexer error that follows a syntax \
-             error (accepted: the subject reads ahead after errors)";
-          key = "toplevel resumption"
-        }
-    | Some f, Crash Misc.Fatal_error, Reject (Syntaxerr.Error _) ->
-      Some
-        { f with
-          kind =
-            "menhir crashes with Misc.Fatal_error where the subject reports a \
-             syntax error (accepted)";
-          key = "menhir crashes"
-        }
+    match f, known_difference ~phrases e m s with
+    | Some f, Some (key, kind) -> Some { f with kind; key }
     | _ -> None
   in
   let f = match accepted_info with Some _ -> None | None -> f in
@@ -498,7 +487,11 @@ let snippets =
         "1;; let mutable x = 2;; 3;;";
         "type t = { x : int; ;; } ;; 1;;";
         "let f = function | A -> ;; | B -> 2;; 3;;";
-        "1 2 3 4 5 6 7 8 9 10 ;; ) ;; 11;;" ] );
+        "1 2 3 4 5 6 7 8 9 10 ;; ) ;; 11;;";
+        (* A lexer error between a syntax error and the next [;;]. *)
+        "(= (\n2end;;\nlet x = 1;;\n";
+        "1 +;; (= (\n2end;; let y = 2;; 3;;";
+        "let x = (1;; 2end ;; let y = 2;;" ] );
     ( "parse_expression",
       [ "x + y * z";
         "f x ~y";
@@ -648,23 +641,120 @@ let ci ctx paths =
 
 (* Run all the variants on the same inputs, and check that Menhir agrees with
    itself and that every broken variant is caught. *)
-let selftest paths =
-  let base = make_ctx "menhir" in
-  let cov, directed, random = generate base in
-  print_coverage base cov;
-  let runs =
-    [ "menhir", None;
-      "menhir", Some "menhir";
-      "mutant-grammar", Some "none";
-      "tree-bugs", Some "none";
-      "token-bugs", Some "none";
-      "lookahead-bugs", Some "none";
-      "menhir", Some "buggy" ]
+(* Checks of the predicates that accept known differences, on constructed
+   runs. *)
+let check_known_differences () =
+  let pos n = { Tok.start_pos with pos_cnum = n } in
+  let loc a b =
+    { Location.loc_start = pos a; loc_end = pos b; loc_ghost = false }
+  in
+  let syntax_error a = Syntaxerr.Error (Syntaxerr.Other (loc a (a + 1))) in
+  let lexer_error b =
+    Lexer.Error (Lexer.Invalid_literal "2end", loc b (b + 4))
+  in
+  let empty_phrase = Parsetree.Ptop_def [] in
+  let phrase =
+    Parsetree.Ptop_def [Ast_helper.Str.eval (Ast_helper.Exp.unreachable ())]
+  in
+  let run ?(stderr = "") outcome =
+    { outcome; consumed = 0; tokens = []; stderr; step_exns = [] }
+  in
+  let fatal =
+    run ~stderr:">> Fatal error: Names of instance arguments must be unique"
+      (Crash Misc.Fatal_error)
+  in
+  let rejects = run (Reject (syntax_error 0)) in
+  let lexer_first m = Failed ("Lexer.Error", pos m) in
+  let syntax_first p = Failed ("Syntaxerr.Error", pos p) in
+  let checks =
+    [ ( "duplicate instances in a compilation unit: accepted",
+        true,
+        Option.is_some
+          (known_difference ~phrases:false Unprefixed_compilation_unit fatal
+             rejects) );
+      ( "Misc.Fatal_error in another entry point: failure",
+        false,
+        Option.is_some
+          (known_difference ~phrases:false Implementation fatal rejects) );
+      ( "another Misc.Fatal_error in a compilation unit: failure",
+        false,
+        Option.is_some
+          (known_difference ~phrases:false Unprefixed_compilation_unit
+             (run ~stderr:">> Fatal error: other" (Crash Misc.Fatal_error))
+             rejects) );
+      ( "syntax error, lexer error, then the ;; skipped: accepted",
+        true,
+        toplevel_lexer_error_pattern
+          [ lexer_first 9, Some (lexer_error 5);
+            Phrase (empty_phrase, pos 12), None ]
+          [syntax_first 12, Some (syntax_error 3)] );
+      ( "the subject also skips a valid phrase: failure",
+        false,
+        toplevel_lexer_error_pattern
+          [ lexer_first 9, Some (lexer_error 5);
+            Phrase (empty_phrase, pos 12), None;
+            Phrase (phrase, pos 22), None ]
+          [syntax_first 22, Some (syntax_error 3)] );
+      ( "Menhir parses a phrase before the subject resumes: failure",
+        false,
+        toplevel_lexer_error_pattern
+          [lexer_first 9, Some (lexer_error 5); Phrase (phrase, pos 12), None]
+          [syntax_first 12, Some (syntax_error 3)] );
+      ( "the lexer error precedes the syntax error: failure",
+        false,
+        toplevel_lexer_error_pattern
+          [ lexer_first 9, Some (lexer_error 1);
+            Phrase (empty_phrase, pos 12), None ]
+          [syntax_first 12, Some (syntax_error 3)] ) ]
   in
   let ok = ref true in
   List.iter
-    (fun (name, recov) ->
+    (fun (name, expected, got) ->
+      Printf.printf "check: %s: %s\n" name
+        (if expected = got then "OK" else "UNEXPECTED");
+      if expected <> got then ok := false)
+    checks;
+  known_as_failures := true;
+  let strict =
+    known_difference ~phrases:false Unprefixed_compilation_unit fatal rejects
+  in
+  known_as_failures := false;
+  Printf.printf "check: -known-as-failures makes it a failure: %s\n%!"
+    (if strict = None then "OK" else "UNEXPECTED");
+  !ok && strict = None
+
+(* Run variants on the same inputs, and check that Menhir agrees with itself,
+   that every broken variant is caught, and that the known differences are
+   accepted only as described. *)
+let selftest paths =
+  let checks_ok = check_known_differences () in
+  let base = make_ctx "menhir" in
+  let cov, directed, random = generate base in
+  print_coverage base cov;
+  (* subject, recovering parser, known differences as failures, expected:
+     whether there are failures, and the key of information that must be
+     present. *)
+  let runs =
+    [ "menhir", None, false, false, None;
+      "menhir", Some "menhir", false, false, None;
+      "mutant-grammar", Some "none", false, true, None;
+      "tree-bugs", Some "none", false, true, None;
+      "token-bugs", Some "none", false, true, None;
+      "lookahead-bugs", Some "none", false, true, None;
+      "menhir", Some "buggy", false, true, None;
+      ( "toplevel-skips-lexer-errors",
+        Some "none",
+        false,
+        false,
+        Some "toplevel resumption" );
+      "toplevel-skips-lexer-errors", Some "none", true, true, None;
+      "toplevel-loses-phrase", Some "none", false, true, None ]
+  in
+  let ok = ref checks_ok in
+  List.iter
+    (fun (name, recov, strict, expect_failures, expect_info) ->
       recovering_flag := recov;
+      known_as_failures := strict;
       let ctx = { (make_ctx name) with a = base.a } in
       let ctx =
         { ctx with report = Report.create (); info = Report.create () }
@@ -674,18 +764,32 @@ let selftest paths =
       mutate_sentences ctx (directed @ random);
       test_snippets ctx;
       test_corpus ctx ~mutate:1 paths;
+      known_as_failures := false;
       let n = Report.failures ctx.report in
-      let expected_clean = name = "menhir" && recov <> Some "buggy" in
-      Printf.printf "\n######## subject %s, recovering %s: %d failures (%s)\n%!"
-        name
+      let info_ok =
+        match expect_info with
+        | None -> true
+        | Some key ->
+          Hashtbl.fold
+            (fun _ (c : Report.cluster) found ->
+              found || c.first.failure.key = key)
+            ctx.info.clusters false
+      in
+      let good = expect_failures = (n > 0) && info_ok in
+      Printf.printf
+        "\n######## subject %s, recovering %s%s: %d failures (%s)\n%!" name
         (Option.value recov ~default:"none")
+        (if strict then ", -known-as-failures" else "")
         n
-        (if expected_clean
-         then if n = 0 then "OK, none expected" else "UNEXPECTED"
+        (if good
+         then
+           if expect_failures then "OK, bugs detected" else "OK, none expected"
+         else if expect_failures
+         then "UNEXPECTED, bugs not detected"
          else if n > 0
-         then "OK, bugs detected"
-         else "UNEXPECTED, bugs not detected");
-      if expected_clean <> (n = 0) then ok := false;
+         then "UNEXPECTED"
+         else "UNEXPECTED, expected information missing");
+      if not good then ok := false;
       print_report ctx)
     runs;
   if not !ok then exit 1
@@ -741,6 +845,9 @@ let () =
         ( "-uncovered",
           Arg.Set show_uncovered,
           " print the decisions not covered by accepted sentences" );
+        ( "-known-as-failures",
+          Arg.Set known_as_failures,
+          " report the known, accepted differences as failures" );
         "-quiet", Arg.Set quiet, " no progress messages" ]
   in
   let usage =

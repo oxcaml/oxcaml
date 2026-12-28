@@ -322,7 +322,10 @@ type outcome =
 type run =
   { outcome : outcome;
     consumed : int; (* number of calls to the token function *)
-    tokens : Tok.located list (* the tokens returned, in order *)
+    tokens : Tok.located list; (* the tokens returned, in order *)
+    stderr : string; (* what was printed, e.g. by [Misc.fatal_error] *)
+    step_exns : exn option list
+        (* for toplevel readings, the exception of each step *)
   }
 
 let drain_lexer () =
@@ -349,10 +352,12 @@ let exn_name_of exn =
   | Some i -> String.trim (String.sub s 0 i)
   | None -> s
 
-(* Capture the warnings emitted while running [f], and silence
-   [Misc.fatal_error], which semantic actions may call. *)
+(* Capture the warnings emitted while running [f], and what is printed on
+   [Format.err_formatter] (by [Misc.fatal_error], which semantic actions may
+   call). *)
 let capturing f =
   let warnings = ref [] in
+  let err = Buffer.create 16 in
   let saved_reporter = !Location.warning_reporter in
   (Location.warning_reporter
      := fun loc w ->
@@ -363,7 +368,7 @@ let capturing f =
   in
   Format.pp_set_formatter_out_functions Format.err_formatter
     { saved_err with
-      out_string = (fun _ _ _ -> ());
+      out_string = Buffer.add_substring err;
       out_flush = ignore;
       out_newline = ignore;
       out_spaces = ignore;
@@ -377,7 +382,7 @@ let capturing f =
   match f warnings with
   | v ->
     finish ();
-    v
+    v, Buffer.contents err
   | exception e ->
     finish ();
     raise e
@@ -420,7 +425,7 @@ let run_parser (type a) ~config (e : a entry) (p : a parser) input =
                :: !tokens;
           tok )
   in
-  let outcome =
+  let outcome, stderr =
     capturing (fun warnings ->
         match
           with_timeout (fun () ->
@@ -436,12 +441,18 @@ let run_parser (type a) ~config (e : a entry) (p : a parser) input =
         | exception exn -> Crash exn)
   in
   drain_lexer ();
-  { outcome; consumed = !count; tokens = List.rev !tokens }
+  { outcome;
+    consumed = !count;
+    tokens = List.rev !tokens;
+    stderr;
+    step_exns = []
+  }
 
 (* The toplevel: [Parse.toplevel_phrase] for the hand-written parser, and for
    other parsers, a copy of what [Parse.wrap] does when the input is the
    toplevel: after a syntax error, skip to the next [;;]. *)
-let toplevel_driver (p : Parsetree.toplevel_phrase parser) =
+let toplevel_driver ?(skip_lexer_errors = false) ?(extra_phrases = 0)
+    (p : Parsetree.toplevel_phrase parser) =
   let open Parser_token in
   let last_token = ref EOF in
   let token lexbuf =
@@ -460,6 +471,14 @@ let toplevel_driver (p : Parsetree.toplevel_phrase parser) =
             | Lexer.Illegal_character _ ),
             _ ) ->
       skip_phrase lexbuf
+    | exception Lexer.Error _ when skip_lexer_errors -> skip_phrase lexbuf
+  in
+  (* For the self-tests: skip more phrases than the toplevel does. *)
+  let skip_phrase lexbuf =
+    skip_phrase lexbuf;
+    for _ = 1 to extra_phrases do
+      if !last_token <> EOF then skip_phrase lexbuf
+    done
   in
   let maybe_skip_phrase lexbuf =
     match !last_token with SEMISEMI | EOF -> () | _ -> skip_phrase lexbuf
@@ -509,18 +528,23 @@ let run_toplevel ~config (driver : Lexing.lexbuf -> Parsetree.toplevel_phrase)
   Location.input_name := "//toplevel//";
   let lexbuf = Lexing.from_string contents in
   Location.init lexbuf "//toplevel//";
-  let outcome =
+  let exns = ref [] in
+  let outcome, stderr =
     capturing (fun warnings ->
         let rec loop acc n =
           if n > 1000
           then List.rev acc
           else
             match with_timeout (fun () -> driver lexbuf) with
-            | ph -> loop (Phrase (ph, lexbuf.lex_curr_p) :: acc) (n + 1)
+            | ph ->
+              exns := None :: !exns;
+              loop (Phrase (ph, lexbuf.lex_curr_p) :: acc) (n + 1)
             | exception End_of_file -> List.rev acc
             | exception Timeout ->
+              exns := Some Timeout :: !exns;
               List.rev (Failed ("Timeout", lexbuf.lex_curr_p) :: acc)
             | exception e -> (
+              exns := Some e :: !exns;
               let step = Failed (exn_name_of e, lexbuf.lex_curr_p) in
               match acc with
               | Failed (_, p) :: _ when p = lexbuf.lex_curr_p ->
@@ -545,34 +569,7 @@ let run_toplevel ~config (driver : Lexing.lexbuf -> Parsetree.toplevel_phrase)
   in
   Location.input_name := saved_input_name;
   drain_lexer ();
-  { outcome; consumed = 0; tokens = [] }
-
-(* Whether two toplevel readings differ only as the reading ahead of the
-   hand-written parser after a syntax error allows: Menhir's reading raises a
-   lexer error met while skipping to [;;] after the syntax error, and resumes
-   reading after it, while the subject skips to the [;;]. *)
-let toplevel_lexer_error_pattern (m : step list) (s : step list) =
-  let same x y = try x = y with Invalid_argument _ -> false in
-  let resume = function Phrase (_, p) | Failed (_, p) -> p in
-  let rec align found m s =
-    match m, s with
-    | [], [] -> found
-    | Failed ("Lexer.Error", _) :: _, Failed ("Syntaxerr.Error", p) :: s' -> (
-      let rec drop = function
-        | [] -> None
-        | x :: rest ->
-          let q = resume x in
-          if q = p
-          then Some rest
-          else if q.Lexing.pos_cnum > p.Lexing.pos_cnum
-          then None
-          else drop rest
-      in
-      match drop m with Some m' -> align true m' s' | None -> false)
-    | x :: m', y :: s' when same x y -> align found m' s'
-    | _ -> false
-  in
-  align false m s
+  { outcome; consumed = 0; tokens = []; stderr; step_exns = List.rev !exns }
 
 (* Describing outcomes and differences. *)
 
@@ -957,6 +954,107 @@ let error_distance ~(menhir : run) ~(subject : run) em es =
     | None -> r.consumed - 1
   in
   index es subject - index em menhir
+
+(* Known differences, accepted and reported as information (unless
+   [known_as_failures]). *)
+
+let known_as_failures = ref false
+
+(* (B) The hand-written parser reads ahead after a syntax error, up to [;;], to
+   choose its message. In the toplevel, Menhir's reading raises instead a lexer
+   error met while skipping to [;;] after the syntax error, and resumes reading
+   after it. Two readings differ only in this way if, at each difference, the
+   subject has a syntax error and Menhir a lexer error, the syntax error
+   precedes the lexer error, which precedes the position [p] where the subject
+   resumes, and Menhir's next steps up to [p] are all failures, except possibly
+   the empty phrase made of the [;;] that ends at [p]: no phrase that Menhir
+   parses is ignored. *)
+let toplevel_lexer_error_pattern (m : (step * exn option) list)
+    (s : (step * exn option) list) =
+  let same (x, _) (y, _) = try x = y with Invalid_argument _ -> false in
+  let resume = function Phrase (_, p) | Failed (_, p) -> p in
+  let start e =
+    Option.map
+      (fun (l : Location.t) -> l.loc_start.pos_cnum)
+      (Option.bind e error_location)
+  in
+  let rec align found m s =
+    match m, s with
+    | [], [] -> found
+    | ( (Failed ("Lexer.Error", q0), lexer_error) :: m_rest,
+        (Failed ("Syntaxerr.Error", p), syntax_error) :: s' ) -> (
+      let ordered =
+        match start syntax_error, start lexer_error with
+        | Some a, Some b -> a < b && b <= p.pos_cnum
+        | _ -> false
+      in
+      let rec drop = function
+        | [] -> None
+        | (x, _) :: rest -> (
+          let q = resume x in
+          match x with
+          | _ when q.pos_cnum > p.pos_cnum -> None
+          | Failed _ -> if q = p then Some rest else drop rest
+          | Phrase (Parsetree.Ptop_def [], _) when q = p -> Some rest
+          | Phrase _ -> None)
+      in
+      let m' =
+        if not ordered
+        then None
+        else if q0 = p
+        then Some m_rest
+        else if q0.pos_cnum > p.pos_cnum
+        then None
+        else drop m_rest
+      in
+      match m' with Some m' -> align true m' s' | None -> false)
+    | x :: m', y :: s' when same x y -> align found m' s'
+    | _ -> false
+  in
+  align false m s
+
+(* (C) In [parse_unprefixed_compilation_unit], Menhir checks that the names of
+   instance arguments are unique when it reduces, before it finds a later syntax
+   error, while the hand-written parser reports the syntax error. *)
+let duplicate_instance_pattern (type a) (e : a entry) (m : run) (s : run) =
+  let contains s sub =
+    let n = String.length s and k = String.length sub in
+    let rec go i = i + k <= n && (String.sub s i k = sub || go (i + 1)) in
+    go 0
+  in
+  match e, m.outcome, s.outcome with
+  | ( Unprefixed_compilation_unit,
+      Crash Misc.Fatal_error,
+      Reject (Syntaxerr.Error _) ) ->
+    contains m.stderr "Names of instance arguments must be unique"
+  | _ -> false
+
+let known_difference (type a) ~phrases (e : a entry) (m : run) (s : run) =
+  if !known_as_failures
+  then None
+  else
+    match e, m.outcome, s.outcome with
+    | Toplevel_phrase, Accept mt, Accept st
+      when phrases
+           && List.length m.step_exns
+              = List.length (Obj.obj mt.tree : step list)
+           && List.length s.step_exns
+              = List.length (Obj.obj st.tree : step list)
+           && toplevel_lexer_error_pattern
+                (List.combine (Obj.obj mt.tree) m.step_exns)
+                (List.combine (Obj.obj st.tree) s.step_exns) ->
+      Some
+        ( "toplevel resumption",
+          "the toplevel resumes after a lexer error that follows a syntax \
+           error (accepted: the subject reads ahead after errors)" )
+    | _ ->
+      if duplicate_instance_pattern e m s
+      then
+        Some
+          ( "menhir crashes",
+            "menhir crashes on duplicate instance arguments where the subject \
+             reports a syntax error (accepted)" )
+      else None
 
 (* Compare the run of a subject with the run of Menhir. Returns a failure, and
    for double rejections, the distance between the two errors in tokens. *)
