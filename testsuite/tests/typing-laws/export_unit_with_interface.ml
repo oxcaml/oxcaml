@@ -1,10 +1,10 @@
 (* TEST
  readonly_files = "export_unit_with_interface.mli";
  setup-ocamlc.byte-build-env;
- flags = "-extension laws";
+ flags = "-extension laws -allow-laws";
  module = "export_unit_with_interface.mli";
  ocamlc.byte;
- flags = "-extension laws -stop-after typing";
+ flags = "-extension laws -allow-laws -stop-after typing";
  module = "export_unit_with_interface.ml";
  ocamlc_byte_exit_status = "2";
  ocamlc.byte;

@@ -457,6 +457,10 @@ let mk_no_alias_deps f =
   "-no-alias-deps", Arg.Unit f,
   " Do not record dependencies for module aliases"
 
+let mk_allow_laws f =
+  "-allow-laws", Arg.Unit f,
+  " Allow laws in structures and record them in the object file"
+
 let mk_app_funct f =
   "-app-funct", Arg.Unit f, " Activate applicative functors"
 
@@ -1304,6 +1308,7 @@ module type Common_options = sig
   val _labels : unit -> unit
   val _alias_deps : unit -> unit
   val _no_alias_deps : unit -> unit
+  val _allow_laws : unit -> unit
   val _app_funct : unit -> unit
   val _no_app_funct : unit -> unit
   val _directory : string -> unit
@@ -1685,6 +1690,7 @@ struct
     mk_modern F._labels;
     mk_alias_deps F._alias_deps;
     mk_no_alias_deps F._no_alias_deps;
+    mk_allow_laws F._allow_laws;
     mk_app_funct F._app_funct;
     mk_no_app_funct F._no_app_funct;
     mk_directory F._directory;
@@ -1819,6 +1825,7 @@ struct
     mk_labels F._labels;
     mk_alias_deps F._alias_deps;
     mk_no_alias_deps F._no_alias_deps;
+    mk_allow_laws F._allow_laws;
     mk_app_funct F._app_funct;
     mk_no_app_funct F._no_app_funct;
     mk_directory F._directory;
@@ -1995,6 +2002,7 @@ struct
     mk_inline_max_depth F._inline_max_depth;
     mk_alias_deps F._alias_deps;
     mk_no_alias_deps F._no_alias_deps;
+    mk_allow_laws F._allow_laws;
     mk_linscan F._linscan;
     mk_app_funct F._app_funct;
     mk_no_app_funct F._no_app_funct;
@@ -2185,6 +2193,7 @@ module Make_opttop_options (F : Opttop_options) = struct
     mk_labels F._labels;
     mk_alias_deps F._alias_deps;
     mk_no_alias_deps F._no_alias_deps;
+    mk_allow_laws F._allow_laws;
     mk_linscan F._linscan;
     mk_app_funct F._app_funct;
     mk_no_app_funct F._no_app_funct;
@@ -2320,6 +2329,7 @@ struct
     mk_modern F._labels;
     mk_alias_deps F._alias_deps;
     mk_no_alias_deps F._no_alias_deps;
+    mk_allow_laws F._allow_laws;
     mk_app_funct F._app_funct;
     mk_no_app_funct F._no_app_funct;
     mk_disable_all_extensions F._disable_all_extensions;
@@ -2434,6 +2444,7 @@ module Default = struct
     let _no_absname = clear Clflags.absname
     let _no_locs = clear Clflags.locs
     let _no_alias_deps = set no_alias_deps
+    let _allow_laws = set allow_laws
     let _no_app_funct = clear applicative_functors
     let _directory d = Clflags.directory := Some d
     let _no_principal = clear principal

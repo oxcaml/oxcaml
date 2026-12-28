@@ -1,6 +1,6 @@
 (* TEST
  setup-ocamlopt.opt-build-env;
- flags = "-extension laws";
+ flags = "-extension laws -allow-laws";
  module = "gen_extension_enabled.ml";
  ocamlopt.opt;
  script = "${ocamlrun} ${ocamlsrcdir}/tools/ocamllaws extract \

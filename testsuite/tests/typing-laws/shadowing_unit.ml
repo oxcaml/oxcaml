@@ -1,10 +1,10 @@
 (* TEST
  readonly_files = "shadowing_unit.mli";
  setup-ocamlc.byte-build-env;
- flags = "-extension laws";
+ flags = "-extension laws -allow-laws";
  module = "shadowing_unit.mli";
  ocamlc.byte;
- flags = "-extension laws -stop-after typing";
+ flags = "-extension laws -allow-laws -stop-after typing";
  module = "shadowing_unit.ml";
  ocamlc_byte_exit_status = "2";
  ocamlc.byte;

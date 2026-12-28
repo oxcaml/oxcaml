@@ -113,6 +113,7 @@ type error =
   | Law_duplicate_parameter of { parameter : string }
   | Law_unannotated_parameter of { parameter : string }
   | Law_in_recursive_module of { module_name : string; law : string }
+  | Laws_not_allowed
 
 
 exception Error_forward of Location.error
@@ -2304,7 +2305,7 @@ let mksig desc env loc =
 
 (* Tracks whether any law has been type checked in a structure. *)
 module Laws_check : sig
-  val note_law_in_structure : loc:Location.t -> unit
+  val note_law_in_structure : loc:Location.t -> Env.t -> unit
 
   val note_law_in_signature : loc:Location.t -> unit
 
@@ -2314,8 +2315,12 @@ module Laws_check : sig
 end = struct
   let exportable_law_seen = ref false
 
-  let note_law_in_structure ~loc =
+  (* Laws in structures are tested, so they additionally require [-allow-laws].
+     A build system passes it only where it knows how to test the laws. *)
+  let note_law_in_structure ~loc env =
     Language_extension.assert_enabled ~loc Laws ();
+    if not !Clflags.allow_laws then
+      Error.log_and_raise loc env Laws_not_allowed;
     exportable_law_seen := true
 
   let note_law_in_signature ~loc =
@@ -4717,7 +4722,7 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
         let item = Sig_jkind(id, decl.jkind_jkind, Exported) in
         Tstr_jkind decl, [item], shape_map, env
     | Pstr_law sld ->
-        Laws_check.note_law_in_structure ~loc:sld.plaw_loc;
+        Laws_check.note_law_in_structure ~loc:sld.plaw_loc env;
         let decl = transl_law env sld in
         Signature_names.check_law names decl.law_loc decl.law_id;
         let item = Sig_law (decl.law_id, decl.law_law, Exported) in
@@ -6167,6 +6172,11 @@ let report_error ~loc env = function
         "@[The recursive module %a has the law %a.@ \
          Laws are not allowed in recursive modules.@]"
         Style.inline_code module_name Style.inline_code law
+  | Laws_not_allowed ->
+      Location.errorf ~loc
+        "@[Laws are not allowed in the structures of this compilation unit.@ \
+         Pass %a to the compiler to allow them.@]"
+        Style.inline_code "-allow-laws"
   | Unrepresentable_include unrep ->
       Location.errorf ~loc ~sub:[unrepresentable_item_msg env unrep]
         "This module contains unrepresentable items, so it cannot be included."

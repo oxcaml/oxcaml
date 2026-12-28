@@ -388,6 +388,7 @@ let read_one_param ppf position name v =
   | "nodynlink" -> clear "nodynlink" [ dlcode ] v
   | "short-paths" -> clear "short-paths" [ real_paths ] v
   | "no-alias-deps" -> set "no-alias-deps" [ no_alias_deps ] v
+  | "allow-laws" -> set "allow-laws" [ allow_laws ] v
   | "typing-recovery" -> set "typing-recovery" [ typing_recovery ] v
   | "opaque" -> set "opaque" [ opaque ] v
 

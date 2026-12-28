@@ -1,5 +1,5 @@
 (* TEST
- flags = "-extension laws -dlaws -stop-after typing";
+ flags = "-extension laws -allow-laws -dlaws -stop-after typing";
  setup-ocamlc.byte-build-env;
  ocamlc.byte;
  check-ocamlc.byte-output;

@@ -1,6 +1,6 @@
 (* TEST
  setup-ocamlopt.opt-build-env;
- flags = "-extension laws";
+ flags = "-extension laws -allow-laws";
  module = "objinfo_cmx.ml";
  ocamlopt.opt;
  script = "sh -c '${ocamlrun} ${ocamlsrcdir}/tools/ocamlobjinfo \
