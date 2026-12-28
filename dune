@@ -91,15 +91,37 @@
 
 ; The Menhir grammar is no longer used by the compiler, whose parser is written
 ; by hand in parsing/parser.ml. It is the reference that the tests in
-; testsuite/tools/parser_equivalence compare that parser with, and ppxlib's
+; oxcaml/tests/parser_equivalence compare that parser with, and ppxlib's
 ; lrgrep rules are written against it.
+
+; With --inspection, the external token module must also define the GADT of
+; terminals, which Menhir generates from the grammar.
+
+(rule
+ (targets menhir_parser_token.ml)
+ (deps parser.mly)
+ (action
+  (progn
+   (run
+    %{bin:menhir}
+    --only-tokens
+    --table
+    --inspection
+    --base
+    menhir_parser_token_raw
+    parser.mly)
+   (with-stdout-to
+    menhir_parser_token.ml
+    (progn
+     (echo "include Parser_token\n\n")
+     (run sed -n "/^module MenhirInterpreter/,$p" menhir_parser_token_raw.ml))))))
 
 (menhir
  (modules parser)
  (merge_into menhir_parser)
  (flags
   --external-tokens
-  Parser_token
+  Menhir_parser_token
   --lalr
   --explain
   --dump
@@ -136,7 +158,7 @@
       (echo "module MenhirLib = CamlinternalMenhirLib")
       (run cat %{input-file})))
     menhir_parser)))
- (modules menhir_parser))
+ (modules menhir_parser menhir_parser_token))
 
 (library
  (name ocamlcommon)
