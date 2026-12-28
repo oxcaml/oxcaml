@@ -368,7 +368,7 @@ let capturing f =
   in
   Format.pp_set_formatter_out_functions Format.err_formatter
     { saved_err with
-      out_string = Buffer.add_substring err;
+      out_string = (fun s pos len -> Buffer.add_substring err s pos len);
       out_flush = ignore;
       out_newline = ignore;
       out_spaces = ignore;
