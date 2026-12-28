@@ -95,6 +95,9 @@ x
 let b =
 let x = (1; %e 2) in
 x
+let c =
+let open! %begin M in
+1
 
 (*** noast: semicolons inside attribute payloads ***)
 let f =

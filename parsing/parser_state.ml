@@ -386,11 +386,11 @@ let attribute_opener = function
   | LBRACKETPERCENTPERCENT -> true
   | _ -> false
 
-(* Whether a [%] after the token can start an extension, as in [let%foo] or
-   [e; %foo e]. Otherwise it is the infix operator, which can only follow the
-   end of an expression, as in [1 % begin 2 end]. *)
+(* Whether a [%] after the token can start an extension, as in [let%foo],
+   [e; %foo e] or [let open! %foo M in e]. Otherwise it is the infix operator,
+   which can only follow the end of an expression, as in [1 % begin 2 end]. *)
 let before_extension = function
-  | SEMI -> true
+  | SEMI | BANG -> true
   | TRUE | FALSE | END | DONE -> false
   | token -> Option.is_some (keyword token)
 
