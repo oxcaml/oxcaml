@@ -373,16 +373,26 @@ type 'a step =
    are scanned to match brackets, these are seen as identifiers. *)
 type attribute_id =
   | Outside
+  | After_keyword
+      (** After a token that can be followed by an extension, such as [let] *)
   | Component_expected  (** After [[@], [[%]... or a dot of the identifier *)
   | After_component
   | After_percent
-      (** [%] is also an infix operator: what follows it is the identifier of
-          an extension only if it is a word. *)
+      (** After the [%] of an extension: what follows is its identifier only
+          if it is a word. *)
 
 let attribute_opener = function
   | LBRACKETAT | LBRACKETATAT | LBRACKETATATAT | LBRACKETPERCENT
   | LBRACKETPERCENTPERCENT -> true
   | _ -> false
+
+(* Whether a [%] after the token can start an extension, as in [let%foo] or
+   [e; %foo e]. Otherwise it is the infix operator, which can only follow the
+   end of an expression, as in [1 % begin 2 end]. *)
+let before_extension = function
+  | SEMI -> true
+  | TRUE | FALSE | END | DONE -> false
+  | token -> Option.is_some (keyword token)
 
 (* The token as it is seen when scanning, and the next state *)
 let rec in_attribute_id state token =
@@ -392,11 +402,13 @@ let rec in_attribute_id state token =
   | After_percent, (LIDENT _ | UIDENT _) -> token, After_component
   | After_percent, _ when Option.is_some (keyword token) ->
     LIDENT "", After_component
-  | (Outside | After_component | After_percent), PERCENT ->
-    token, After_percent
+  | After_keyword, PERCENT -> token, After_percent
   | After_percent, _ -> in_attribute_id Outside token
-  | (Outside | After_component), _ ->
-    token, if attribute_opener token then Component_expected else Outside
+  | (Outside | After_keyword | After_component), _ ->
+    ( token,
+      if attribute_opener token then Component_expected
+      else if before_extension token then After_keyword
+      else Outside )
 
 let opens = function
   | LPAREN | LBRACE | LBRACELESS | LBRACKET | LBRACKETBAR | LBRACKETCOLON

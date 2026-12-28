@@ -1066,8 +1066,8 @@ let no_ext p =
 (* Compilation units: [A[P:B[Q:C]]]. [follow] is the token that must follow
    ([EOF], or [\]] for an argument): as Menhir, the unit is only built once it
    is known to be followed by it, since [Compilation_unit.create_instance] can
-   fail on duplicate parameters. In recovering mode, which must not raise,
-   duplicates are reported and dropped instead. *)
+   fail on duplicate parameters. Duplicates are reported as syntax errors
+   (and dropped in recovering mode) instead. *)
 
 let rec compilation_unit p ~follow =
   let module CU = Compilation_unit in
@@ -1080,28 +1080,24 @@ let rec compilation_unit p ~follow =
     in
     unexpected p [sym LBRACKET; follower]
   end;
-  let args =
-    if not p.recovering then List.map fst args
-    else
-      let rec unique seen = function
-        | [] -> []
-        | ((arg : CU.argument), loc) :: args ->
-          let param = CU.Name.to_string arg.param in
-          if List.mem param seen then begin
-            report_semantic_error p
-              (Unexpected
-                 { loc;
-                   found = Found { category = "argument"; text = param };
-                   expected = [];
-                   notes =
-                     [ note "The parameter %s already has an argument." param ]
-                 });
-            unique seen args
-          end
-          else arg :: unique (param :: seen) args
-      in
-      unique [] args
+  let rec unique seen = function
+    | [] -> []
+    | ((arg : CU.argument), loc) :: args ->
+      let param = CU.Name.to_string arg.param in
+      if List.mem param seen then begin
+        report_semantic_error p
+          (Unexpected
+             { loc;
+               found = Found { category = "argument"; text = param };
+               expected = [];
+               notes =
+                 [ note "The parameter %s already has an argument." param ]
+             });
+        unique seen args
+      end
+      else arg :: unique (param :: seen) args
   in
+  let args = unique [] args in
   CU.create_instance (CU.create CU.Prefix.empty (CU.Name.of_string head)) args
 
 (* An argument [[P:A]], and the location of [P] *)
