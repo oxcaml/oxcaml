@@ -234,6 +234,64 @@ let complete c stack =
   done;
   !result
 
+let usable_terminals (a : Automaton.t) =
+  List.init (Array.length a.terminals) Fun.id
+  |> List.filter (fun t -> t <> a.error_terminal && t <> a.end_terminal)
+
+(* A completion that the automaton accepts: the shortest completion if it does,
+   otherwise a best-first search over terminals, guided by the length of the
+   shortest completions, within [budget] expansions. The shortest completion can
+   be rejected because precedence declarations remove sentences from the
+   language, and because LALR lookaheads are approximate. *)
+let accepted_completion c ~budget stack =
+  let a = c.a in
+  let ok stack rest = Lr.run_from a stack rest = Lr.Accepted in
+  match complete c stack with
+  | Some rest when ok stack rest -> Some rest
+  | first -> (
+    if budget = 0
+    then first
+    else
+      let terminals = usable_terminals a in
+      let module Q = Set.Make (struct
+        type t = int * int * int list * int list
+
+        (* estimate, unique id, stack, terminals reversed *)
+        let compare (e1, i1, _, _) (e2, i2, _, _) =
+          if e1 <> e2 then Int.compare e1 e2 else Int.compare i1 i2
+      end) in
+      let id = ref 0 in
+      let q = ref Q.empty in
+      let push g stack acc =
+        match complete c stack with
+        | Some rest ->
+          incr id;
+          q := Q.add (g + List.length rest, !id, stack, acc) !q
+        | None -> ()
+      in
+      push 0 stack [];
+      let result = ref None and expansions = ref 0 in
+      while !result = None && (not (Q.is_empty !q)) && !expansions < budget do
+        let ((_, _, stack, acc) as e) = Q.min_elt !q in
+        q := Q.remove e !q;
+        incr expansions;
+        (match complete c stack with
+        | Some rest when ok stack rest -> result := Some (List.rev acc @ rest)
+        | _ -> ());
+        if !result = None
+        then
+          List.iter
+            (fun t ->
+              if !result = None
+              then
+                match Lr.feed a ~visit:Lr.no_visit stack t with
+                | Lr.Accepted -> result := Some (List.rev (t :: acc))
+                | Lr.Need_input s -> push (List.length acc + 1) s (t :: acc)
+                | Lr.Error _ -> ())
+            terminals
+      done;
+      match !result with Some r -> Some r | None -> first)
+
 (* The part of a stack that determines the future reductions, up to [depth]: the
    top state, and recursively the states below the right-hand sides of its
    kernel items, which is where the gotos happen when these items are reduced.
@@ -266,10 +324,6 @@ let context_key (a : Automaton.t) stack depth =
   in
   go stack depth;
   Buffer.contents b
-
-let usable_terminals (a : Automaton.t) =
-  List.init (Array.length a.terminals) Fun.id
-  |> List.filter (fun t -> t <> a.error_terminal && t <> a.end_terminal)
 
 (* Breadth-first exploration. Calls [witness entry prefix result] (prefix
    reversed, last terminal first) for each prefix that takes a decision not seen
@@ -350,7 +404,7 @@ let explore (a : Automaton.t) cov ~depth ~max_nodes ~entries ~witness =
     entries
 
 let coverage_directed (a : Automaton.t) ?(depth = 1) ?(max_nodes = max_int)
-    ?(max_attempts = 2) cov =
+    ?(max_attempts = 2) ?(search = 0) cov =
   let c = completer a in
   let witnesses = ref [] in
   let entries = List.map fst a.entries in
@@ -384,7 +438,7 @@ let coverage_directed (a : Automaton.t) ?(depth = 1) ?(max_nodes = max_int)
         let s =
           match res with
           | Lr.Need_input stack -> (
-            match complete c stack with
+            match accepted_completion c ~budget:search stack with
             | Some rest -> { entry; terms = terms @ rest }
             | None -> { entry; terms })
           | Lr.Accepted | Lr.Error _ -> { entry; terms }

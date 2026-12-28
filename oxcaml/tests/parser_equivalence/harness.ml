@@ -448,10 +448,16 @@ let exn_name exn =
   | Some i -> String.trim (String.sub s 0 i)
   | None -> s
 
-let error_location = function
-  | Syntaxerr.Error err -> Some (Syntaxerr.location_of_error err)
-  | Lexer.Error (_, loc) -> Some loc
-  | _ -> None
+(* The location of an error, as reported (for [Unclosed], the location of the
+   missing closing delimiter, not of the opening one). *)
+let error_location exn =
+  match Location.error_of_exn exn with
+  | Some (`Ok r) -> Some r.Location.main.loc
+  | Some `Already_displayed | None -> (
+    match exn with
+    | Syntaxerr.Error err -> Some (Syntaxerr.location_of_error err)
+    | Lexer.Error (_, loc) -> Some loc
+    | _ -> None)
 
 let string_of_loc (loc : Location.t) =
   Printf.sprintf "%d:%d-%d:%d%s" loc.loc_start.pos_lnum
@@ -471,14 +477,17 @@ let exn_message exn =
     let lines =
       String.split_on_char '\n' s
       |> List.filter (fun l ->
-          not (String.length l >= 5 && String.sub l 0 5 = "File "))
+          String.trim l <> ""
+          && not (String.length l >= 5 && String.sub l 0 5 = "File "))
     in
     match lines with l :: _ -> String.trim l | [] -> exn_name exn)
   | Some `Already_displayed | None -> exn_name exn
 
 let describe_exn exn =
   match error_location exn with
-  | Some loc -> Printf.sprintf "%s at %s" (exn_name exn) (string_of_loc loc)
+  | Some loc ->
+    Printf.sprintf "%s at %s: %s" (exn_name exn) (string_of_loc loc)
+      (exn_message exn)
   | None -> Printexc.to_string exn
 
 let describe_outcome = function
@@ -930,7 +939,8 @@ let check_recovering (type a) ~config (e : a entry) (r : recovering)
       else if first <> sexn
       then
         fail "first error differs from the strict one"
-          (Printf.sprintf "strict: %s\nrecovering: %s" (describe_exn sexn)
-             (describe_exn first))
+          (Printf.sprintf "strict: %s\nrecovering: %s\n%s" (describe_exn sexn)
+             (describe_exn first)
+             (Generic.describe sexn first))
       else None
     | Eof, _ :: _ -> fail "errors although the strict parser raises EOF" "")

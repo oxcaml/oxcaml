@@ -86,6 +86,24 @@ let token_names toks =
             else n)
           toks))
 
+(* Terminals that can stand for one another in simple expressions, patterns or
+   types, for simplifying and grouping minimised inputs. *)
+let atoms =
+  [ "CHAR";
+    "INT";
+    "FLOAT";
+    "STRING";
+    "LIDENT";
+    "TRUE";
+    "FALSE";
+    "HASH_INT";
+    "HASH_FLOAT";
+    "HASH_CHAR";
+    "QUOTED_STRING_EXPR";
+    "UNDERSCORE";
+    "HASHTRUE";
+    "HASHFALSE" ]
+
 (* Minimise the input of a case, keeping the key of its failure. [recheck] runs
    the comparison again on another input. *)
 let minimise ~recheck ~budget case =
@@ -159,12 +177,71 @@ let print_distances ppf t =
          (List.map (fun (d, n) -> Printf.sprintf "%+d: %d" d n) l))
   end
 
-let print ppf ~recheck ?(budget = 2000) ?(max_clusters = 50) t =
+let first_lines n s =
+  let l = String.split_on_char '\n' s in
+  if List.length l <= n
+  then s
+  else
+    String.concat "\n" (List.filteri (fun i _ -> i < n) l)
+    ^ Printf.sprintf "\n... (%d more lines)" (List.length l - n)
+
+(* Clusters whose minimised inputs contain the minimised input of another
+   cluster most likely share its cause: they are printed as a group. *)
+let group shown =
+  let names (_, _, input, _) =
+    match input with
+    | Tokens toks ->
+      let n =
+        Array.to_list toks
+        |> List.map (fun l ->
+            let n = Tok.name l.Tok.tok in
+            if List.mem n atoms then "A" else n)
+      in
+      Some (List.length n, " " ^ String.concat " " n ^ " ")
+    | Text _ -> None
+  in
+  let contains s sub =
+    let n = String.length s and m = String.length sub in
+    let rec go i = i + m <= n && (String.sub s i m = sub || go (i + 1)) in
+    go 0
+  in
+  let by_size =
+    List.stable_sort (fun a b -> compare (names a) (names b)) shown
+  in
+  let groups = ref [] in
+  List.iter
+    (fun x ->
+      let rec find = function
+        | [] -> None
+        | (rep, members) :: rest -> (
+          match names rep, names x with
+          | Some (k, r), Some (_, n) when k >= 3 && contains n r ->
+            Some (rep, members)
+          | _ -> find rest)
+      in
+      match find !groups with
+      | Some (rep, members) ->
+        members := x :: !members;
+        ignore rep
+      | None -> groups := !groups @ [x, ref []])
+    by_size;
+  let total (_, (c : cluster), _, _) = c.count in
+  List.map (fun (rep, members) -> rep, List.rev !members) !groups
+  |> List.sort (fun (r1, m1) (r2, m2) ->
+      compare
+        (List.fold_left (fun n x -> n + total x) (total r2) m2)
+        (List.fold_left (fun n x -> n + total x) (total r1) m1))
+
+let print ppf ~recheck ?(budget = 2000) ?(max_clusters = 50) ?(summary = true) t
+    =
   let keys = List.rev t.order in
-  Format.fprintf ppf
-    "%d runs (%d accepted by menhir), %d failures in %d clusters.@." t.runs
-    t.accepted (failures t) (List.length keys);
-  print_distances ppf t;
+  if summary
+  then begin
+    Format.fprintf ppf
+      "%d runs (%d accepted by menhir), %d failures in %d clusters.@." t.runs
+      t.accepted (failures t) (List.length keys);
+    print_distances ppf t
+  end;
   let keys =
     List.sort
       (fun k1 k2 ->
@@ -172,10 +249,9 @@ let print ppf ~recheck ?(budget = 2000) ?(max_clusters = 50) t =
           (Hashtbl.find t.clusters k1).count)
       keys
   in
-  List.iteri
-    (fun i key ->
-      if i < max_clusters
-      then begin
+  let shown =
+    List.filteri (fun i _ -> i < max_clusters) keys
+    |> List.map (fun key ->
         let c = Hashtbl.find t.clusters key in
         let case = c.smallest in
         let input = minimise ~recheck ~budget case in
@@ -188,24 +264,45 @@ let print ppf ~recheck ?(budget = 2000) ?(max_clusters = 50) t =
           | Some f -> f.detail
           | None -> case.failure.detail
         in
-        let (E e) = case.entry in
-        Format.fprintf ppf
-          "@.=== Cluster %d: %d occurrence%s@.%s@.  %s@.entry: %s%s, \
-           %s@.examples from: %s@.minimised input:@.%s@."
-          (i + 1) c.count
-          (if c.count = 1 then "" else "s")
-          case.failure.kind case.failure.key (entry_name e)
-          (if case.phrases then " (repeated until End_of_file)" else "")
-          (config_name case.config)
-          (String.concat ", " (List.rev c.sources))
-          (indent (input_text input));
-        (match input with
-        | Tokens toks ->
-          Format.fprintf ppf "tokens:@.%s@." (indent (token_names toks))
-        | Text _ -> ());
-        Format.fprintf ppf "details:@.%s@." (indent detail)
-      end)
-    keys;
+        key, c, input, detail)
+  in
+  let print_cluster ~full (_, c, input, detail) =
+    let case = c.smallest in
+    let (E e) = case.entry in
+    Format.fprintf ppf
+      "%s@.  %s@.%d occurrence%s; entry: %s%s, %s@.examples from: \
+       %s@.minimised input:@.%s@."
+      case.failure.kind case.failure.key c.count
+      (if c.count = 1 then "" else "s")
+      (entry_name e)
+      (if case.phrases then " (repeated until End_of_file)" else "")
+      (config_name case.config)
+      (String.concat ", " (List.rev c.sources))
+      (indent (input_text input));
+    (match input with
+    | Tokens toks ->
+      Format.fprintf ppf "tokens:@.%s@." (indent (token_names toks))
+    | Text _ -> ());
+    Format.fprintf ppf "details:@.%s@."
+      (indent (if full then detail else first_lines 12 detail))
+  in
+  List.iteri
+    (fun i (rep, members) ->
+      let all = rep :: members in
+      let occ = List.fold_left (fun n (_, c, _, _) -> n + c.count) 0 all in
+      Format.fprintf ppf "@.=== Group %d: %d cluster%s, %d occurrence%s@."
+        (i + 1) (List.length all)
+        (if List.length all = 1 then "" else "s")
+        occ
+        (if occ = 1 then "" else "s");
+      print_cluster ~full:true rep;
+      List.iteri
+        (fun j m ->
+          Format.fprintf ppf "@.--- Group %d, related cluster %d:@." (i + 1)
+            (j + 1);
+          print_cluster ~full:false m)
+        members)
+    (group shown);
   if List.length keys > max_clusters
   then
     Format.fprintf ppf "@.(%d more clusters not shown)@."

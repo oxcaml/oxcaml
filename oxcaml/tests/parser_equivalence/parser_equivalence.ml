@@ -51,7 +51,27 @@
    generation. Synthetic token streams bypass the lexer: behaviours that depend
    on the lexer (docstrings, line directives) are only exercised by textual
    inputs. Semantic actions are compared on the payload values listed in [Tok]
-   only. *)
+   only. The toplevel's handling of errors (skipping to [;;]) is not tested. *)
+
+(** Running. [make runtest] runs the bounded run (mode [ci], about 20s). The
+    other modes, from the root of the tree (see [-help] for the options):
+    {v
+    B=_build/default/oxcaml/tests/parser_equivalence
+    dune build $B/parser_equivalence.exe $B/grammar.automaton
+    P="$B/parser_equivalence.exe"; A="-automaton $B/grammar.automaton"
+    # The long run (a few minutes each):
+    $P corpus $A .
+    $P corpus $A -mutations 3 testsuite/tests
+    $P generate $A -search 50 -random 20000 -random-length 80 \
+      -mutations 100000 -configs all
+    # One input:
+    $P text $A -entry implementation 'let x = 1'
+    # Checks of the tests themselves (Menhir against itself and broken
+    # variants), also the alias parser-equivalence-selftest:
+    $P selftest $A testsuite/tests/parsing
+    # Coverage of generation, and the decisions not covered:
+    $P coverage $A -uncovered
+    v} *)
 
 open Harness
 
@@ -64,6 +84,8 @@ let recovering_flag = ref None
 let depth = ref 1
 
 let max_nodes = ref max_int
+
+let search = ref 0
 
 let random_count = ref 2000
 
@@ -102,7 +124,8 @@ type ctx =
   { a : Automaton.t;
     subject : subject;
     recovering : recovering option;
-    report : Report.t
+    report : Report.t;
+    info : Report.t (* differences of error positions *)
   }
 
 let compare_input ctx (E e) ~config ~phrases input =
@@ -116,27 +139,46 @@ let compare_input ctx (E e) ~config ~phrases input =
     | Some r when not phrases -> check_recovering ~config e r ctx.subject input
     | Some _ | None -> None
   in
-  m, List.filter_map Fun.id [f; r], dist
+  let info =
+    match dist, m.outcome, s.outcome with
+    | Some d, Reject em, Reject es when d <> 0 ->
+      Some
+        { kind =
+            (if d > 0
+             then "subject reports the error later"
+             else "subject reports the error earlier");
+          key = lr_context ctx.a e m.tokens (m.consumed - 1);
+          detail =
+            Printf.sprintf
+              "menhir: %s, after reading %d tokens\n%s: %s, after reading %d"
+              (describe_exn em) m.consumed ctx.subject.name (describe_exn es)
+              s.consumed
+        }
+    | _ -> None
+  in
+  m, List.filter_map Fun.id [f; r], Option.to_list info, dist
 
 let test ctx ~source ?(phrases = false) entry config input =
-  let m, failures, dist = compare_input ctx entry ~config ~phrases input in
+  let m, failures, infos, dist =
+    compare_input ctx entry ~config ~phrases input
+  in
   let report = ctx.report in
   report.runs <- report.runs + 1;
   (match m.outcome with
   | Accept _ -> report.accepted <- report.accepted + 1
   | Eof | Reject _ | Crash _ -> ());
   Option.iter (Report.add_distance report) dist;
-  List.iter
-    (fun failure ->
-      Report.add report
-        { Report.entry; config; phrases; input; source; failure })
-    failures
+  let add r failure =
+    Report.add r { Report.entry; config; phrases; input; source; failure }
+  in
+  List.iter (add report) failures;
+  List.iter (add ctx.info) infos
 
 let recheck ctx (case : Report.case) input =
-  let _, failures, _ =
+  let _, failures, infos, _ =
     compare_input ctx case.entry ~config:case.config ~phrases:case.phrases input
   in
-  failures
+  failures @ infos
 
 let the_configs () =
   match !configs with
@@ -190,7 +232,8 @@ let generate ctx =
   let cov = Generate.targets ctx.a in
   let t0 = Sys.time () in
   let directed =
-    Generate.coverage_directed ctx.a ~depth:!depth ~max_nodes:!max_nodes cov
+    Generate.coverage_directed ctx.a ~depth:!depth ~max_nodes:!max_nodes
+      ~search:!search cov
   in
   progress "coverage-directed generation: %d sentences in %.1fs"
     (List.length directed)
@@ -493,7 +536,17 @@ let test_corpus ctx ~mutate paths =
 
 let print_report ctx =
   Report.print Format.std_formatter ~recheck:(recheck ctx) ~budget:!budget
-    ~max_clusters:!max_clusters ctx.report
+    ~max_clusters:!max_clusters ctx.report;
+  if Report.failures ctx.info > 0
+  then begin
+    Format.printf
+      "@.######## Differences of error positions (information, not failures): \
+       %d in %d clusters@."
+      (Report.failures ctx.info)
+      (Hashtbl.length ctx.info.clusters);
+    Report.print Format.std_formatter ~recheck:(recheck ctx) ~budget:!budget
+      ~max_clusters:!max_clusters ~summary:false ctx.info
+  end
 
 let make_ctx name =
   let a =
@@ -510,7 +563,7 @@ let make_ctx name =
     | Some r -> Some ((List.assoc r recoverings) ())
     | None -> if name = "hand" then Some hand_recovering else None
   in
-  { a; subject; recovering; report = Report.create () }
+  { a; subject; recovering; report = Report.create (); info = Report.create () }
 
 (* The bounded run of the dune test. *)
 let ci ctx paths =
@@ -542,7 +595,9 @@ let selftest paths =
     (fun (name, recov) ->
       recovering_flag := recov;
       let ctx = { (make_ctx name) with a = base.a } in
-      let ctx = { ctx with report = Report.create () } in
+      let ctx =
+        { ctx with report = Report.create (); info = Report.create () }
+      in
       test_sentences ctx ~source:"generated" directed;
       test_sentences ctx ~source:"random" random;
       mutate_sentences ctx (directed @ random);
@@ -587,6 +642,10 @@ let () =
         ( "-max-nodes",
           Arg.Set_int max_nodes,
           "N maximum number of configurations explored per entry point" );
+        ( "-search",
+          Arg.Set_int search,
+          "N expansions of the search for a completion, when the shortest one \
+           is rejected (default 0)" );
         "-random", Arg.Set_int random_count, "N number of random sentences";
         ( "-random-length",
           Arg.Set_int random_len,
@@ -657,7 +716,7 @@ let () =
     let input = Text { name = "text"; contents } in
     List.iter
       (fun config ->
-        let m, _, _ = compare_input ctx entry ~config ~phrases:false input in
+        let m, _, _, _ = compare_input ctx entry ~config ~phrases:false input in
         let s = run_parser ~config e (ctx.subject.parse e) input in
         Printf.printf "%s: menhir %s, %s %s\n" (config_name config)
           (describe_outcome m.outcome)

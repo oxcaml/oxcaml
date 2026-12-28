@@ -73,6 +73,18 @@ let start (a : Automaton.t) entry =
   | Need_input s -> s
   | Accepted | Error _ -> failwith "entry point accepts the empty input"
 
+(* Run terminals from a configuration. *)
+let run_from (a : Automaton.t) stack terminals =
+  let rec go stack = function
+    | [] -> Need_input stack
+    | t :: rest -> (
+      match feed a ~visit:no_visit stack t with
+      | Need_input s -> go s rest
+      | Accepted -> if rest = [] then Accepted else Error stack
+      | Error s -> Error s)
+  in
+  go stack terminals
+
 (* Run a whole sentence of terminals. Returns the result and the number of
    terminals consumed. *)
 let run (a : Automaton.t) ?(visit = no_visit) entry terminals =
