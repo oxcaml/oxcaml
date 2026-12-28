@@ -43,13 +43,16 @@ let maybe_skip_phrase lexbuf =
 type 'a parser =
   (Lexing.lexbuf -> Parser.token) -> Lexing.lexbuf -> 'a
 
+let init () =
+  Docstrings.init ();
+  let keyword_edition =
+    Clflags.(Option.map parse_keyword_edition !keyword_edition)
+  in
+  Lexer.init ?keyword_edition ()
+
 let wrap (parser : 'a parser) lexbuf : 'a =
   try
-    Docstrings.init ();
-    let keyword_edition =
-      Clflags.(Option.map parse_keyword_edition !keyword_edition)
-    in
-    Lexer.init ?keyword_edition ();
+    init ();
     let ast = parser token lexbuf in
     Docstrings.warn_bad_docstrings ();
     last_token := Parser.EOF;
@@ -82,6 +85,33 @@ let simple_module_path = wrap Parser.parse_mod_longident
 let type_ident = wrap Parser.parse_mty_longident
 let unprefixed_compilation_unit =
   wrap Parser.parse_unprefixed_compilation_unit
+
+module Recovering = struct
+  let wrap parser lexbuf =
+    init ();
+    let ast, errors = parser token lexbuf in
+    Docstrings.warn_bad_docstrings ();
+    last_token := Parser.EOF;
+    ast, errors
+
+  let implementation = wrap Parser.Recovering.implementation
+  let interface = wrap Parser.Recovering.interface
+  let toplevel_phrase = wrap Parser.Recovering.toplevel_phrase
+  let use_file = wrap Parser.Recovering.use_file
+  let core_type = wrap Parser.Recovering.parse_core_type
+  let expression = wrap Parser.Recovering.parse_expression
+  let pattern = wrap Parser.Recovering.parse_pattern
+  let module_type = wrap Parser.Recovering.parse_module_type
+  let module_expr = wrap Parser.Recovering.parse_module_expr
+  let longident = wrap Parser.Recovering.parse_any_longident
+  let val_ident = wrap Parser.Recovering.parse_val_longident
+  let constr_ident = wrap Parser.Recovering.parse_constr_longident
+  let extended_module_path = wrap Parser.Recovering.parse_mod_ext_longident
+  let simple_module_path = wrap Parser.Recovering.parse_mod_longident
+  let type_ident = wrap Parser.Recovering.parse_mty_longident
+  let unprefixed_compilation_unit =
+    wrap Parser.Recovering.parse_unprefixed_compilation_unit
+end
 
 (* Error reporting for Syntaxerr *)
 (* The code has been moved here so that one can reuse Pprintast.tyvar *)
