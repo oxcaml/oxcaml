@@ -2629,8 +2629,11 @@ let get_expr_args_addr ~scopes head { arg; mut; _ } rem =
   {
     arg = Lprim (Pget_ptr (layout, load_flag), [ arg ], loc);
     binding_kind =
+      (* The address may be outside the OCaml heap, in memory that is released
+         after the match. So even an immutable read must not be moved, as an
+         [Alias] binding could be. *)
       add_barrier_to_let_kind ubr
-        (if Types.is_mutable addr_mut then StrictOpt else Alias);
+        (if Types.is_mutable addr_mut then StrictOpt else Strict);
     mut = compose_mut mut mut_flag;
     sort;
     layout;
