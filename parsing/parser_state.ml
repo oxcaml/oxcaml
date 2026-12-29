@@ -348,38 +348,6 @@ let nth_ahead p n =
   if p.s.ahead_first + n > p.s.ahead_last then push_ahead p (read p);
   p.s.ahead.(p.s.ahead_first + n - 1)
 
-(* The same, when reading ahead to choose an error message or to recover. The
-   strict parser must not read further than the Menhir parser: if reading a
-   token fails, the lexer is put back before it, so that the error is found
-   again when the token is reached, or by the toplevel, which resumes after it
-   when it skips the rest of the phrase after a syntax error. *)
-let scan_ahead p n =
-  if p.recovering || p.s.ahead_first + n <= p.s.ahead_last then nth_ahead p n
-  else begin
-    let lexbuf = p.s.lexbuf in
-    let buffer = lexbuf.lex_buffer
-    and abs_pos = lexbuf.lex_abs_pos
-    and start_pos = lexbuf.lex_start_pos
-    and curr_pos = lexbuf.lex_curr_pos
-    and last_pos = lexbuf.lex_last_pos
-    and last_action = lexbuf.lex_last_action
-    and start_p = lexbuf.lex_start_p
-    and curr_p = lexbuf.lex_curr_p in
-    match read p with
-    | Lexer_error _ as lexeme
-      when lexbuf.lex_buffer == buffer && lexbuf.lex_abs_pos = abs_pos ->
-      lexbuf.lex_start_pos <- start_pos;
-      lexbuf.lex_curr_pos <- curr_pos;
-      lexbuf.lex_last_pos <- last_pos;
-      lexbuf.lex_last_action <- last_action;
-      lexbuf.lex_start_p <- start_p;
-      lexbuf.lex_curr_p <- curr_p;
-      lexeme
-    | lexeme ->
-      push_ahead p lexeme;
-      lexeme
-  end
-
 let is_last = function
   | EOF | SEMISEMI -> true
   | _ -> false
@@ -491,7 +459,7 @@ let scan ?at_inner_semisemi p ~init ~at_end ~step =
             match brackets with [] -> [] | _ :: rest -> rest
           else brackets
         in
-        match scan_ahead p i with
+        match nth_ahead p i with
         | Lexer_error _ -> at_end
         | Lexeme { token; startp = next; _ } ->
           loop (i + 1) acc state brackets token next ~previous:startp
@@ -563,7 +531,7 @@ let closer_before_unmatched p ~at_semisemi closer =
           else if closes token then depth - 1
           else depth
         in
-        match scan_ahead p i with
+        match nth_ahead p i with
         | Lexer_error _ -> false
         | Lexeme { token; _ } -> loop (i + 1) depth state token
   in

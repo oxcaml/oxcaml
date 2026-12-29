@@ -19,10 +19,20 @@
 
 let last_token = ref Parser.EOF
 
+(* The last error of the lexer. After a syntax error, the parser may have read
+   ahead to choose its message, up to a token that the lexer failed to read: the
+   Menhir parser didn't, and [skip_phrase] would have met the error. *)
+let lexer_error = ref None
+
 let token lexbuf =
-  let token = Lexer.token lexbuf in
-  last_token := token;
-  token
+  match Lexer.token lexbuf with
+  | token ->
+      last_token := token;
+      token
+  | exception ((Stack_overflow | Out_of_memory | Sys.Break) as exn) -> raise exn
+  | exception exn ->
+      lexer_error := Some exn;
+      raise exn
 
 let rec skip_phrase lexbuf =
   match token lexbuf with
@@ -36,9 +46,21 @@ let rec skip_phrase lexbuf =
       skip_phrase lexbuf
 
 let maybe_skip_phrase lexbuf =
-  match !last_token with
-  | Parser.SEMISEMI | Parser.EOF -> ()
-  | _ -> skip_phrase lexbuf
+  match !lexer_error with
+  | Some exn ->
+      (* What [skip_phrase] would have done on reaching the error *)
+      lexer_error := None;
+      (match exn with
+       | Lexer.Error (Lexer.Unterminated_comment _, _)
+       | Lexer.Error (Lexer.Unterminated_string, _)
+       | Lexer.Error (Lexer.Reserved_sequence _, _)
+       | Lexer.Error (Lexer.Unterminated_string_in_comment _, _)
+       | Lexer.Error (Lexer.Illegal_character _, _) -> skip_phrase lexbuf
+       | _ -> raise exn)
+  | None ->
+      match !last_token with
+      | Parser.SEMISEMI | Parser.EOF -> ()
+      | _ -> skip_phrase lexbuf
 
 type 'a parser =
   (Lexing.lexbuf -> Parser.token) -> Lexing.lexbuf -> 'a
@@ -51,6 +73,7 @@ let init () =
   Lexer.init ?keyword_edition ()
 
 let wrap (parser : 'a parser) lexbuf : 'a =
+  lexer_error := None;
   try
     init ();
     let ast = parser token lexbuf in
@@ -88,6 +111,7 @@ let unprefixed_compilation_unit =
 
 module Recovering = struct
   let wrap parser lexbuf =
+    lexer_error := None;
     init ();
     let ast, errors = parser token lexbuf in
     Docstrings.warn_bad_docstrings ();
