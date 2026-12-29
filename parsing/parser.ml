@@ -3202,34 +3202,23 @@ and label_declaration p =
 
 (* Exceptions *)
 
-and exception_declaration ~rebind p =
+and exception_declaration ~in_sig p =
   let startp = p.startp in
   advance p;
   let ext = ext p in
   let attrs1 = attributes p in
   let id = constr_name p in
-  let constructor =
-    if p.token == EQUAL then begin
-      if not rebind then report_rebind_in_signature p;
-      advance p;
-      let lid = with_rhs p constr_longident in
-      fun ~attrs ~loc ~docs -> Te.rebind id lid ~attrs ~loc ~docs
-    end
-    else begin
-      let vars, args, res = generalized_constructor_arguments p in
-      fun ~attrs ~loc ~docs -> Te.decl id ~vars ~args ?res ~attrs ~loc ~docs
-    end
-  in
+  let kind = extension_constructor_kind ~in_sig p in
   let attrs2 = attributes p in
   let attrs = post_item_attributes p in
   let loc, docs = item_loc_docs p startp in
   ( Te.mk_exception ~attrs ~loc
-      (constructor ~attrs:(attrs1 @ attrs2) ~loc ~docs),
+      (Te.constructor id kind ~attrs:(attrs1 @ attrs2) ~loc ~docs),
     ext )
 
-and str_exception_declaration p = exception_declaration ~rebind:true p
+and str_exception_declaration p = exception_declaration ~in_sig:false p
 
-and sig_exception_declaration p = exception_declaration ~rebind:false p
+and sig_exception_declaration p = exception_declaration ~in_sig:true p
 
 and let_exception_declaration p =
   let startp = p.startp in
@@ -3269,21 +3258,21 @@ and extension_constructor ~in_sig p =
   let startp = p.startp in
   ignore (accept p BAR : bool);
   let cid = constr_name p in
-  let constructor =
-    if p.token == EQUAL then begin
-      if in_sig then report_rebind_in_signature p;
-      advance p;
-      let lid = with_rhs p constr_longident in
-      fun ~attrs ~loc ~info -> Te.rebind cid lid ~attrs ~loc ~info
-    end
-    else begin
-      let vars, args, res = generalized_constructor_arguments p in
-      fun ~attrs ~loc ~info -> Te.decl cid ~vars ~args ?res ~attrs ~loc ~info
-    end
-  in
+  let kind = extension_constructor_kind ~in_sig p in
   let attrs = attributes p in
   let info = symbol_info p.prev_endp in
-  constructor ~attrs ~loc:(loc_of p startp) ~info
+  Te.constructor cid kind ~attrs ~loc:(loc_of p startp) ~info
+
+and extension_constructor_kind ~in_sig p =
+  if p.token == EQUAL then begin
+    if in_sig then report_rebind_in_signature p;
+    advance p;
+    Pext_rebind (with_rhs p constr_longident)
+  end
+  else begin
+    let vars, args, res = generalized_constructor_arguments p in
+    Pext_decl (vars, args, res)
+  end
 
 (* [with] constraints *)
 
