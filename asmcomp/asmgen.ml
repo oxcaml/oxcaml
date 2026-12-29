@@ -205,15 +205,31 @@ let should_use_linscan fd =
        !Oxcaml_flags.regalloc_linscan_threshold
      > 0
 
+(* The attribute [@@@llvm_backend] is separate from [-experimental-llvm-backend]
+   since experimental flags are not visible where attributes are checked. The
+   attribute sets [Clflags.llvm_backend_attribute]. We clear it here and enable
+   the LLVM backend while [f] compiles this compilation unit only. *)
+let with_llvm_backend_if_requested_by_attribute f =
+  let requested = !Clflags.llvm_backend_attribute in
+  Clflags.llvm_backend_attribute := false;
+  if
+    requested && not (Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend)
+  then (
+    Oxcaml_flags.Experimental.set_enabled Feature_llvm_backend ~enabled:true;
+    Fun.protect f ~finally:(fun () ->
+        Oxcaml_flags.Experimental.set_enabled Feature_llvm_backend
+          ~enabled:false))
+  else f ()
+
 let if_emit_do f x = if should_emit () then f x else ()
 
 let emit_begin_assembly ~sourcefile unix =
-  if !Clflags.llvm_backend
+  if Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
   then Llvmize.begin_assembly ~is_startup:false ~sourcefile
   else if_emit_do (fun () -> Emit.begin_assembly unix) ()
 
 let emit_end_assembly ~sourcefile () =
-  if !Clflags.llvm_backend
+  if Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
   then Llvmize.end_assembly ()
   else
     if_emit_do
@@ -225,10 +241,12 @@ let emit_end_assembly ~sourcefile () =
       ()
 
 let emit_data dl =
-  if !Clflags.llvm_backend then Llvmize.data dl else if_emit_do Emit.data dl
+  if Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
+  then Llvmize.data dl
+  else if_emit_do Emit.data dl
 
 let emit_fundecl f =
-  if !Clflags.llvm_backend
+  if Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
   then Misc.fatal_error "Linear IR not supported with llvm backend";
   if_emit_do
     (fun (fundecl : Linear.fundecl) ->
@@ -651,7 +669,7 @@ module Cfg_selection = Cfg_selectgen.Make (Cfg_selection)
 let compile_via_ssa ~ppf_dump ~funcnames (fd_cmm : Cmm.fundecl) :
     Cfg_with_layout.t =
   (* CR ttebbi: We should add LLVM backend support to SSA. *)
-  if !Clflags.llvm_backend
+  if Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
   then Misc.fatal_error "The SSA pipeline does not support the LLVM backend.";
   let report_pipeline_error exn ssa =
     let backtrace = Printexc.get_raw_backtrace () in
@@ -721,7 +739,7 @@ let compile_fundecl ~ppf_dump ~funcnames fd_cmm =
   ++ Profile.record ~accumulate:true ~level:2 "cfg_invariants"
        (cfg_invariants ppf_dump)
   ++ Profile.record ~accumulate:true ~level:2 "cfg" (fun cfg_with_layout ->
-      if !Clflags.llvm_backend
+      if Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
       then compile_via_llvm ~ppf_dump ~funcnames cfg_with_layout
       else compile_via_linear ~ppf_dump ~funcnames fd_cmm cfg_with_layout)
 
@@ -786,26 +804,30 @@ let compile_unit unix ~output_prefix ~asm_filename ~keep_asm ~obj_filename
        (empty) temporary file should be deleted. *)
     if (not create_asm) || not keep_asm then remove_file asm_filename
   in
-  if !Clflags.llvm_backend && !Clflags.gated_trace_pc_guard
+  if
+    Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
+    && !Clflags.gated_trace_pc_guard
   then
-    Misc.fatal_error "-gated-trace-pc-guard is not supported with -llvm-backend";
-  if !Clflags.llvm_backend then Llvmize.init ~output_prefix ~ppf_dump;
+    Misc.fatal_error
+      "-gated-trace-pc-guard is not supported with -experimental-llvm-backend";
+  if Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
+  then Llvmize.init ~output_prefix ~ppf_dump;
   let open_asm_file () =
     if create_asm
     then
-      if !Clflags.llvm_backend
+      if Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
       then Llvmize.open_out ~asm_filename
       else Emitaux.output_channel := open_out asm_filename
   in
   let close_asm_file () =
     if create_asm
     then
-      if !Clflags.llvm_backend
+      if Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
       then Llvmize.close_out ()
       else close_out !Emitaux.output_channel
   in
   let assemble_file () =
-    if !Clflags.llvm_backend
+    if Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
     then Llvmize.assemble_file ~asm_filename ~obj_filename
     else if not (should_emit ())
     then 0
@@ -913,6 +935,7 @@ let asm_filename output_prefix =
 
 let compile_implementation unix ?toplevel ~pipeline ~sourcefile ~prefixname
     ~ppf_dump (program : Lambda.program) =
+  with_llvm_backend_if_requested_by_attribute @@ fun () ->
   compile_unit unix ~ppf_dump ~output_prefix:prefixname
     ~asm_filename:(asm_filename prefixname) ~keep_asm:!keep_asm_file
     ~obj_filename:(prefixname ^ ext_obj)

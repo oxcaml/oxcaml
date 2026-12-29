@@ -150,7 +150,9 @@ let phys_reg ty (phys_reg : Regs.Phys_reg.t) =
        allocator relies on. It is safe to guard it with this flag since the LLVM
        backend doesn't get that far. *)
     let r = hard_int_reg.(index_in_class) in
-    if !Clflags.llvm_backend
+    if
+      Oxcaml_flags.Experimental.is_enabled
+        Feature_llvm_backend
     then Reg.create_alias ~typ:ty r
     else r
   | Float -> hard_float_reg.(index_in_class)
@@ -944,4 +946,8 @@ let expression_supported = function
   | Cconst_mask _ -> Arch.Extension.enabled_vec512 ()
 
 let trap_size_in_bytes () =
-  if !Clflags.llvm_backend then 32 else 16
+  if
+    Oxcaml_flags.Experimental.is_enabled
+      Feature_llvm_backend
+  then 32
+  else 16
