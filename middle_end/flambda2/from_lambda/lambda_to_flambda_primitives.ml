@@ -1894,7 +1894,7 @@ let null_base : H.simple_or_prim =
   H.Simple (Simple.const Reg_width_const.const_null)
 
 let convert_pget_indirect ~machine_width ~dbg primitive layout
-    (mut : Asttypes.mutable_flag) ~ptr ~idx : H.expr_primitive list =
+    (mut : P.Read_offset_mutability.t) ~ptr ~idx : H.expr_primitive list =
   needs_64_bit_target ~machine_width primitive dbg;
   let offsets, kinds =
     block_index_access_offsets_and_kinds ~machine_width layout idx
@@ -3617,13 +3617,16 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     let kind = standard_int_or_float_of_peek_or_poke layout in
     [Binary (Poke kind, ptr, new_value)]
   | Pget_idx (layout, mut), [[ptr]; [idx]] ->
+    convert_pget_indirect ~machine_width ~dbg prim layout
+      (P.Read_offset_mutability.of_mutable_flag mut)
+      ~ptr ~idx
+  | Pget_ptr (layout, mut), [[ptr; idx]] ->
+    let mut : P.Read_offset_mutability.t =
+      match mut with
+      | Immutable -> Immutable_if_base_not_null
+      | Mutable -> Mutable
+    in
     convert_pget_indirect ~machine_width ~dbg prim layout mut ~ptr ~idx
-  | Pget_ptr (layout, (Immutable | Mutable)), [[ptr; idx]] ->
-    (* The base may be null, in which case the address is outside the OCaml
-       heap. Such memory may be released after the read, even if its contents
-       never change, so the read must not be moved as an [Immutable] one could
-       be. *)
-    convert_pget_indirect ~machine_width ~dbg prim layout Mutable ~ptr ~idx
   | Pget_ptr _, [([] | [_] | _ :: _ :: _ :: _)] ->
     Misc.fatal_errorf
       "Closure_convertion.convert_primitive: Expected unboxed product of \
@@ -3643,7 +3646,8 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
        length 2 as first arg to ptr primitive %a (%a)"
       Printlambda.primitive prim H.print_list_of_lists_of_simple_or_prim args
   | Pget_ext_ptr (layout, (Immutable | Mutable)), [[idx]] ->
-    (* See the comment on [Pget_ptr] above. *)
+    (* The base is null, so even an [Immutable] read is treated as [Mutable]:
+       see [Flambda_primitive.Read_offset_mutability]. *)
     convert_pget_indirect ~machine_width ~dbg prim layout Mutable ~ptr:null_base
       ~idx
   | Pset_ext_ptr (layout, mode), [[idx]; new_values] ->

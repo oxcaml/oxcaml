@@ -570,6 +570,24 @@ type atomic_offset_units =
   | Field_index
   | Byte_offset
 
+module Read_offset_mutability : sig
+  type t =
+    | Immutable
+        (** The base is a pointer to a block, and the field being read never
+            changes. *)
+    | Immutable_if_base_not_null
+        (** As for [Immutable], except that the base may be NULL, in which case
+            the byte offset is a pointer outside the OCaml heap. Such memory may
+            be released after the read, even if its contents never change, so
+            the read must be treated as [Mutable] unless the base is known not
+            to be NULL. *)
+    | Mutable
+
+  val of_mutable_flag : Asttypes.mutable_flag -> t
+
+  val compare : t -> t -> int
+end
+
 (** Primitives taking exactly two arguments. *)
 type binary_primitive =
   | Block_set of
@@ -598,7 +616,9 @@ type binary_primitive =
   (* CR mshinwell: consider putting atomicity onto [Peek] and [Poke] then
      deleting [Atomic_load] *)
   | Poke of Flambda_kind.Standard_int_or_float.t
-  | Read_offset of Flambda_kind.With_subkind.t * Asttypes.mutable_flag
+  | Read_offset of Flambda_kind.With_subkind.t * Read_offset_mutability.t
+      (** For the arguments (base, byte_offset), read from (base + byte_offset).
+      *)
 
 (** Atomic arithmetic operations on integers. *)
 type int_atomic_op =
