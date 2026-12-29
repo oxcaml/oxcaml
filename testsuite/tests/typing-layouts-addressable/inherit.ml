@@ -363,22 +363,16 @@ Line 1, characters 16-33:
 Error: "inherit" is only supported on the last field of a record
 |}]
 
-(**** [inherit] is not allowed with the flat float record attributes ****)
+(**** [inherit] has no effect with [@@represent_as_float_array] ****)
 
 type t = { inherit a : float# } [@@represent_as_float_array]
 [%%expect{|
-Line 1, characters 11-29:
-1 | type t = { inherit a : float# } [@@represent_as_float_array]
-               ^^^^^^^^^^^^^^^^^^
-Error: "inherit" fields are not allowed in records with "[@@represent_as_float_array]"
+type t = { inherit a : float#; }
 |}]
 
 type t = { a : float#; inherit b : float# } [@@represent_as_float_array]
 [%%expect{|
-Line 1, characters 23-41:
-1 | type t = { a : float#; inherit b : float# } [@@represent_as_float_array]
-                           ^^^^^^^^^^^^^^^^^^
-Error: "inherit" fields are not allowed in records with "[@@represent_as_float_array]"
+type t = { a : float#; inherit b : float#; }
 |}]
 
 (**** Block indices cannot go through [inherit] fields ****)

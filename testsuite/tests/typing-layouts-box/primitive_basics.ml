@@ -274,6 +274,21 @@ type ff = { inherit f : float; }
 type ff2 = { f1 : float; inherit f2 : float; }
 |}]
 
+(* [inherit] is also compatible with [@@represent_as_float_array]. *)
+type uf = { inherit u : float# } [@@represent_as_float_array]
+type uf2 = { u1 : float#; inherit u2 : float# } [@@represent_as_float_array]
+let () =
+  let r = hide { u = #1.5 } and r2 = hide { u1 = #1.5; u2 = #2.5 } in
+  assert (Obj.tag (Obj.repr r) = Obj.double_array_tag);
+  assert (Obj.tag (Obj.repr r2) = Obj.double_array_tag);
+  assert (float_bits_equal (box_float r.u) 1.5);
+  assert (float_bits_equal (box_float r2.u1) 1.5);
+  assert (float_bits_equal (box_float r2.u2) 2.5)
+[%%expect{|
+type uf = { inherit u : float#; }
+type uf2 = { u1 : float#; inherit u2 : float#; }
+|}]
+
 (* Layout-polymorphic construction, projection and matching *)
 type ('a : any) binh = { inherit b : 'a }
 let () =

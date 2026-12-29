@@ -92,7 +92,6 @@ type error =
   | Unboxed_atomic_label
   | Inherit_unsupported
   | Inherit_mutable_label
-  | Inherit_with_float_record_attribute of string
   | Recursive_abbrev of string * Env.t * reaching_type_path
   | Cycle_in_def of string * Env.t * reaching_type_path
   | Unboxed_recursion of string * Env.t * reaching_type_path
@@ -1064,24 +1063,9 @@ let transl_declaration env sdecl (id, uid) =
     | Ptype_record_unboxed_product _ -> false, false
     | _ -> false, false (* Not unboxable, mark as boxed *)
   in
-  (* Records with [inherit] fields are laid out like [box]es of their unboxed
-     layout, which is incompatible with the flat float representations. *)
-  let check_no_inherit_labels ~attr lbls =
-    match
-      List.find_opt
-        (function
-          | { pld_inherit = Inherited; _ } -> true
-          | { pld_inherit = Not_inherited; _ } -> false)
-        lbls
-    with
-    | Some { pld_loc; _ } ->
-      Error.log_and_raise pld_loc (Inherit_with_float_record_attribute attr)
-    | None -> ()
-  in
   if represent_as_float_array then begin
     match sdecl.ptype_kind with
-    | Ptype_record lbls when not unbox ->
-      check_no_inherit_labels ~attr:"[@@represent_as_float_array]" lbls
+    | Ptype_record _ when not unbox -> ()
     | _ ->
       Error.log_and_raise sdecl.ptype_loc Bad_represent_as_float_array_attribute
   end;
@@ -5736,9 +5720,6 @@ let report_error ~loc = function
   | Inherit_mutable_label ->
       Location.errorf ~loc "%a fields cannot be mutable"
         Style.inline_code "inherit"
-  | Inherit_with_float_record_attribute attr ->
-      Location.errorf ~loc "%a fields are not allowed in records with %a"
-        Style.inline_code "inherit" Style.inline_code attr
   | Recursive_abbrev (s, env, reaching_path) ->
       let reaching_path = Reaching_path.simplify reaching_path in
       Printtyp.wrap_printing_env ~error:true env @@ fun () ->
