@@ -768,14 +768,9 @@ val join_layout : layout -> layout -> layout option
     [Paddressable] when it is already known to be addressable. *)
 val addressable : layout -> layout
 
-(** [layout_represented_as_box_of l] is [Some layout] when [l] is boxed like
-    [layout] is, and [None] when [l] is boxed like an ordinary tag-0 block. *)
-val layout_represented_as_box_of : layout -> layout option
-
 (** [Some layout] if the record is represented like a boxed [layout] and the
-    [Pbox]/[Punbox] primitives are used, similar to
-    [layout_represented_as_box_of]; [None] when the record is represented as
-    an ordinary tag-0 block, using the ordinary block primitives rather than
+    [Pbox]/[Punbox] primitives are used; [None] when the record is represented
+    as an ordinary tag-0 block, using the ordinary block primitives rather than
     the box primitives. *)
 val record_represented_as_box_of : record_representation -> layout option
 
