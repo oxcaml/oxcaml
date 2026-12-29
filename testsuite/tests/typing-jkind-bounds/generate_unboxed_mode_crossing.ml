@@ -54,12 +54,22 @@ let doc_header =
 let base_types =
   {x|
 type 'a record_u = { x : 'a } [@@unboxed]
+
 type 'a record_u_prod = #{ x : 'a }
+
 type 'a variant_u = V of 'a [@@unboxed]
+
 type 'a variant_u_record = V of { x : 'a } [@@unboxed]
-type ('a, 'b) record_u_prod2 = #{ a : 'a; b : 'b }
+
+type ('a, 'b) record_u_prod2 =
+  #{ a : 'a;
+     b : 'b
+   }
+
 type ('a, 'b) tuple_u2 = #('a * 'b)
+
 type 'a nested = 'a record_u record_u_prod variant_u variant_u_record
+
 type non_crossing
 |x}
 
@@ -130,14 +140,14 @@ let print_axis_section
     section_banner section_heading crossing_modifier;
   let print_case { fn; ty } =
     let mode = to_string (Mode.With_regionality.Const.print_axis axis) in
-    Format.printf "@[<2>let %s@ (x : %s @@ %s)@ : _ @@ %s = x@]@." fn ty
+    Format.printf
+      "@.@[<hv 2>@[<hov 4>let %s@ (x : %s @@ %s)@ :@ _@ @@ %s@ =@]@ x@]@." fn ty
       (mode worst_mode) (mode best_mode)
   in
   List.iter print_case crossing_cases;
   print_endline empty_expect_block;
   List.iter
     (fun case ->
-      print_newline ();
       print_case case;
       print_endline empty_expect_block)
     non_crossing_cases
