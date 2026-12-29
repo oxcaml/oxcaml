@@ -3,6 +3,7 @@ compiler-libs
 compiler-libs.bytecomp
 compiler-libs.common
 compiler-libs.frontend
+compiler-libs.menhir-parser
 compiler-libs.native-toplevel
 compiler-libs.optcomp
 compiler-libs.toplevel
