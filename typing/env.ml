@@ -4338,7 +4338,14 @@ let rec applied_functors env acc = function
       let acc = (f, functor_purity f env) :: acc in
       applied_functors env (applied_functors env acc f) a
 
-let applied_functors env path = List.rev (applied_functors env [] path)
+(* Aliases are expanded first: a module substituted away in a signature
+   ([module X := F(Y)]) is an alias to a path that can contain
+   applications. *)
+let applied_functors env path =
+  let path =
+    try normalize_module_path None env path with Not_found -> path
+  in
+  List.rev (applied_functors env [] path)
 
 (* With -pure-functor-log, log a functor application in the argument [arg] of
    an application of [outer], made in a type expression ([ctx = "type"]) or

@@ -204,6 +204,7 @@ and pure_applicative_functors_flush = ref (fun () -> ())
 and pure_functor_args = ref false (* -pure-functor-args *)
 and pure_functor_log = ref None (* -pure-functor-log *)
 and pure_functor_def_uids = ref []
+and pure_functor_args_strict = ref false (* -pure-functor-args-strict *)
 and typing_recovery = ref false         (* -typing-recovery *)
 and make_runtime = ref false            (* -make-runtime *)
 and c_compiler = ref (None: string option) (* -cc *)

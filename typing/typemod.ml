@@ -75,6 +75,9 @@ type error =
   | With_makes_applicative_functor_ill_typed of
       Longident.t * Path.t * Includemod.explanation
   | With_changes_module_alias of Longident.t * Ident.t * Path.t
+  | With_makes_impure_functor_argument of Longident.t * Path.t * Path.t
+  | Modsubst_makes_impure_functor_argument of string * Path.t * Path.t
+  | Impure_functor_applies_own_module of Path.t
   | With_cannot_remove_constrained_type
   | With_package_manifest of Longident.t * type_expr
   | Repeated_name of Sig_component_kind.t * string
@@ -1629,6 +1632,131 @@ let do_check_after_substitution env ~loc ~lid paths sg =
   iterator.Btype.it_signature iterator sg
   end
 
+(* -pure-functor-args. *)
+
+(* Calls [f funct arg] for every functor application [funct(arg)] in the
+   paths of a module type. *)
+let iter_module_type_applications f mty =
+  with_type_mark begin fun mark ->
+    let super = Btype.type_iterators mark in
+    let rec on_path (p : Path.t) =
+      match p with
+      | Pident _ -> ()
+      | Pdot (p, _) | Pextra_ty (p, _) -> on_path p
+      | Papply (p1, p2) -> on_path p1; on_path p2; f p1 p2
+    in
+    let it = { super with Btype.it_path = on_path } in
+    it.Btype.it_module_type it mty
+  end
+
+let rec path_mentions ~prefix (p : Path.t) =
+  Path.same prefix p
+  || match p with
+     | Pident _ -> false
+     | Pdot (q, _) | Pextra_ty (q, _) -> path_mentions ~prefix q
+     | Papply (f, a) -> path_mentions ~prefix f || path_mentions ~prefix a
+
+let impure_applied_functors env path =
+  List.filter (fun (_, purity) ->
+      match (purity : Functor_purity.t option) with
+      | Some (Pure_inferred | Pure_marked) -> false
+      | Some Impure | None -> true)
+    (Env.applied_functors env path)
+
+(* A destructive substitution [S with module X := P] replaces [X] by [P]: if
+   [P] applies an impure functor, [X] must not appear in the argument of a
+   functor application in [S]. *)
+let check_module_substitution ~loc ~error env paths path sg =
+  if Env.enforcing_pure_functor_args () || Env.logging_pure_functors () then
+    match impure_applied_functors env path with
+    | [] -> ()
+    | (first_inner, _) :: _ as impure ->
+        iter_module_type_applications (fun funct arg ->
+            if List.exists (fun prefix -> path_mentions ~prefix arg) paths
+            then begin
+              if Env.logging_pure_functors () then
+                List.iter (fun (inner, purity) ->
+                    Env.log_nested_application env ~ctx:"subst"
+                      ~outer:(Some funct) ~inner ~purity ~arg:path loc)
+                  impure;
+              if Env.enforcing_pure_functor_args () then
+                Error.log_and_raise loc env
+                  (error (Papply (funct, arg)) first_inner)
+            end)
+          (Mty_signature sg)
+
+let check_destructive_module_substitution ~loc ~lid env paths path sg =
+  check_module_substitution ~loc env paths path sg
+    ~error:(fun path inner ->
+      With_makes_impure_functor_argument (lid.txt, path, inner))
+
+(* The module identifiers bound in a module type. *)
+let module_idents_of_module_type mty =
+  let rec of_mty acc = function
+    | Mty_signature sg -> List.fold_left of_item acc sg
+    | Mty_functor (_, res, _, _) | Mty_strengthen (res, _, _) -> of_mty acc res
+    | Mty_ident _ | Mty_alias _ -> acc
+  and of_item acc = function
+    | Sig_module (id, _, md, _, _, _) -> of_mty (id :: acc) md.md_type
+    | Sig_value _ | Sig_type _ | Sig_typext _ | Sig_modtype _ | Sig_class _
+    | Sig_class_type _ | Sig_jkind _ -> acc
+  in
+  of_mty [] mty
+
+(* The functor applications in [mty], the result of an impure functor, whose
+   arguments mention the result's own modules: when the functor is applied in
+   a path [F(A)], these modules become [F(A).N], so the impure application
+   [F(A)] appears in the argument. *)
+let applications_of_own_modules env mty =
+  let mty = try Mtype.scrape env mty with Not_found -> mty in
+  match module_idents_of_module_type mty with
+  | [] -> []
+  | ids ->
+      let acc = ref [] in
+      iter_module_type_applications (fun funct arg ->
+          if Path.exists_free ids arg then
+            acc := Papply (funct, arg) :: !acc)
+        mty;
+      List.rev !acc
+
+let check_impure_functor_result ~loc env (kind : Functor_kind.t) mty =
+  if !Clflags.pure_functor_args_strict && not (Functor_kind.is_pure kind) then
+    match mty with
+    | Mty_functor _ -> ()
+    | _ ->
+        match applications_of_own_modules env mty with
+        | [] -> ()
+        | path :: _ ->
+            Error.log_and_raise loc env (Impure_functor_applies_own_module path)
+
+(* With -pure-functor-log, log the applications of own modules in the result
+   of the impure functor (definition or declaration) with uid [md_uid] and
+   type [mty]. *)
+let log_pure_functor_own_applications env md_uid mty =
+  if Env.logging_pure_functors () then begin
+    let rec innermost (mty : Types.module_type) =
+      match mty with
+      | Mty_functor (Named _, res, _, kind) ->
+          if Functor_kind.is_pure kind then None
+          else begin match res with
+            | Mty_functor (Named _, _, _, _) -> innermost res
+            | _ -> Some res
+          end
+      | Mty_functor (Unit, _, _, _) | Mty_ident _ | Mty_signature _
+      | Mty_alias _ | Mty_strengthen _ -> None
+    in
+    match innermost mty with
+    | None -> ()
+    | Some res ->
+        let uid = uid_to_string md_uid in
+        List.iter (fun path ->
+            let arg =
+              match path with Papply (_, arg) -> Path.name arg | _ -> "?"
+            in
+            pf_census_line [ "PFSELF"; uid; Path.name path; arg ])
+          (applications_of_own_modules env res)
+  end
+
 let check_usage_after_substitution env ~loc ~lid paths sg =
   match paths with
   | [_] -> ()
@@ -2166,6 +2294,8 @@ module Merge = struct
       | _ -> None
     in
     let real_path,paths,_,sg = merge ~patch ~destructive env sg loc lid in
+    if destructive && not approx then
+      check_destructive_module_substitution ~loc ~lid env paths path sg;
     let replace s p = Subst.Unsafe.add_module_path p path s in
     let sg =
       post_process ~approx ~destructive loc lid env paths sg replace in
@@ -3179,6 +3309,12 @@ and transl_modtype_aux md_mode env smty =
           newenv
       in
       let res = transl_modtype newenv sres in
+      begin match sarg_opt with
+      | Named _ ->
+          check_impure_functor_result ~loc newenv
+            (Functor_kind.make staticity purity) res.mty_type
+      | Unit -> ()
+      end;
       mkmty (Tmty_functor (t_arg, res, tmres))
         (Mty_functor(ty_arg, res.mty_type, mres,
                      Functor_kind.make staticity purity)) env loc
@@ -3285,6 +3421,9 @@ and add_implicit_jkinds env attrs =
 and transl_signature ?(interface_toplevel = false) ~md_mode env
       {psg_items; psg_modalities; psg_loc} =
   let names = Signature_names.create () in
+  (* -pure-functor-args: checks of [module X := P] items, to run on the
+     signature before [X] is substituted away. *)
+  let modsubst_checks = ref [] in
 
   let sig_modalities =
     transl_modalities ~allow_redundant_staticity:interface_toplevel
@@ -3473,6 +3612,7 @@ and transl_signature ?(interface_toplevel = false) ~md_mode env
         in
         log_functor_decl pmd.pmd_type md.md_uid;
         log_pure_functor_decl pmd md.md_uid;
+        log_pure_functor_own_applications env md.md_uid md.md_type;
         let id, newenv =
           match pmd.pmd_name.txt with
           | None -> None, env
@@ -3505,6 +3645,12 @@ and transl_signature ?(interface_toplevel = false) ~md_mode env
         let path, md, _ =
           Env.lookup_module ~loc:pms.pms_manifest.loc pms.pms_manifest.txt env
         in
+        let check_modsubst id sg =
+          check_module_substitution ~loc env [Pident id] path sg
+            ~error:(fun path inner ->
+              Modsubst_makes_impure_functor_argument
+                (pms.pms_name.txt, path, inner))
+        in
         let aliasable = not (Env.is_functor_arg path env) in
         let md =
           if not aliasable then
@@ -3530,6 +3676,7 @@ and transl_signature ?(interface_toplevel = false) ~md_mode env
           `Substituted_away (Subst.add_module id path Subst.identity)
         in
         Signature_names.check_module ~info names pms.pms_name.loc id;
+        modsubst_checks := check_modsubst id :: !modsubst_checks;
         let sig_item =
           mksig (Tsig_modsubst {ms_id=id; ms_name=pms.pms_name;
                                 ms_uid=md.md_uid; ms_manifest=path;
@@ -3688,6 +3835,7 @@ and transl_signature ?(interface_toplevel = false) ~md_mode env
             let (trem, rem, final_env) =
               transl_sig (Env.in_signature true env) [] [] psg_items
             in
+            List.iter (fun check -> check rem) (List.rev !modsubst_checks);
             let rem = Signature_names.simplify final_env names rem in
             { sig_items = trem; sig_type = rem; sig_final_env = final_env;
               sig_modalities; sig_sloc = psg_loc }))
@@ -4518,6 +4666,9 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
             type_module ~strengthen:true ~funct_body None newenv sbody)))
       in
       let purity = functor_purity_of_body newenv pf_info body.mod_type in
+      if named then
+        check_impure_functor_result ~loc:smod.pmod_loc newenv
+          (Functor_kind.make staticity purity) body.mod_type;
       let body_mode = mode_without_locks_exn body.mod_mode in
       let ret_mode = With_locality.newvar 0 in
       With_regionality.submode_exn
@@ -5455,6 +5606,14 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
         record_functor_impl_uid modl md_uid;
         log_functor_def smodl md_uid;
         log_pure_functor_def ~name:name.txt smodl modl md_uid pmb_loc;
+        if count_functor_params_mexp smodl > 0 then
+          log_pure_functor_own_applications env md_uid
+            (let rec strip m =
+               match m.mod_desc with
+               | Tmod_constraint (m, _, _, _) -> strip m
+               | _ -> m
+             in
+             (strip modl).mod_type);
         Typecore.lower_nongen loc env outer_scope md.md_type;
         let id, newenv, sg =
           match name.txt with
@@ -6839,6 +6998,31 @@ let report_error ~loc env = function
         (Style.as_inline_code longident) lid
         Style.inline_code (Path.name path)
         Includemod_errorprinter.err_msgs explanation
+  | With_makes_impure_functor_argument(lid, path, inner) ->
+      Location.errorf ~loc
+        "@[This %a constraint on %a makes the functor %a,@ which@ is@ not@ \
+         pure,@ appear@ in@ the@ functor@ argument@ of@ %a@ in@ the@ \
+         constrained@ signature@ (because -pure-functor-args is enabled).@]"
+        Style.inline_code "with"
+        (Style.as_inline_code longident) lid
+        Style.inline_code (Path.name inner)
+        Style.inline_code (Path.name path)
+  | Modsubst_makes_impure_functor_argument(name, path, inner) ->
+      Location.errorf ~loc
+        "@[This substitution of %a makes the functor %a,@ which@ is@ not@ \
+         pure,@ appear@ in@ the@ functor@ argument@ of@ %a@ in@ the@ \
+         signature@ (because -pure-functor-args is enabled).@]"
+        Style.inline_code name
+        Style.inline_code (Path.name inner)
+        Style.inline_code (Path.name path)
+  | Impure_functor_applies_own_module path ->
+      Location.errorf ~loc
+        "@[This functor is not pure,@ and@ its@ result@ mentions@ %a,@ \
+         which@ applies@ a@ functor@ to@ one@ of@ the@ result's@ own@ \
+         modules@ (because -pure-functor-args-strict is enabled).@ \
+         Applying@ this@ functor@ in@ a@ path@ would@ make@ it@ appear@ in@ \
+         the@ functor@ argument@ of@ that@ application.@]"
+        Style.inline_code (Path.name path)
   | With_changes_module_alias(lid, id, path) ->
       Location.errorf ~loc
         "@[<v>\

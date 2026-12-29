@@ -845,6 +845,9 @@ val pure_functor_census_line: string -> unit
 (* The uid (as printed) of the module at the path, or "?". *)
 val module_uid_string: Path.t -> t -> string
 val functor_purity: Path.t -> t -> Functor_purity.t option
+(* The functors applied in a module path (after expanding aliases), with
+   their purity, outermost first. *)
+val applied_functors: t -> Path.t -> (Path.t * Functor_purity.t option) list
 val functor_purity_string: Functor_purity.t option -> string
 val log_nested_application:
   t -> ctx:string -> outer:Path.t option -> inner:Path.t ->
