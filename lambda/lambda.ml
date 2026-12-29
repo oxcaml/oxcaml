@@ -1007,6 +1007,37 @@ let record_box_layout = function
   | Record_float | Record_ufloat ->
     None
 
+type boxing_classification =
+  | Block
+  | Tagged of unboxed_or_untagged_integer
+  | Tagged_int32_if_fits
+  | Tagged_float32_if_fits
+  | Boxed_float
+  | Void_immediate
+
+let rec classify_boxing = function
+  | Pvoid -> Void_immediate
+  | Punboxed_or_untagged_integer
+      ((Untagged_int | Untagged_int8 | Untagged_int16) as i) ->
+    Tagged i
+  | Punboxed_or_untagged_integer Unboxed_int32 -> Tagged_int32_if_fits
+  | Punboxed_float Unboxed_float32 -> Tagged_float32_if_fits
+  | Punboxed_float Unboxed_float64 -> Boxed_float
+  | Pvalue _ | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
+  | Punboxed_vector _ | Punboxed_mask | Paddressable _ ->
+    Block
+  | Punboxed_product elements ->
+    (* Bytecode boxes all products as blocks *)
+    if not (Clflags.is_flambda2 ())
+    then Block
+    else (
+      match unboxed_product_boxed_like elements with
+      | None -> Block
+      | Some boxed_like -> classify_boxing boxed_like)
+  | Ptop -> Misc.fatal_error "Lambda.classify_boxing: Ptop layout"
+  | Pbottom -> Misc.fatal_error "Lambda.classify_boxing: Pbottom layout"
+  | Psplicevar ident -> fatal_error_unevaluated_splice_var ident
+
 let rec equal_ignorable_product_element_kind k1 k2 =
   match k1, k2 with
   | Pint_ignorable, Pint_ignorable -> true
@@ -2346,6 +2377,11 @@ let rec transl_mixed_product_element (element : Types.mixed_block_element)
 
 and transl_mixed_product_shape shape =
   Misc.Stdlib.Iarray.of_array_map transl_mixed_product_element shape
+
+let classify_record_boxing (shape : Types.mixed_product_shape) =
+  match shape with
+  | [| elt |] -> classify_boxing (transl_mixed_product_element elt)
+  | _ -> classify_boxing (Punboxed_product (transl_mixed_product_shape shape))
 
 let mixed_block_shape_has_splices shape =
   let rec has_splices : layout -> bool = function
