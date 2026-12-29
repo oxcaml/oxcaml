@@ -84,6 +84,7 @@ val report_error : error Format_doc.format_printer
 val report_error_doc : error Format_doc.printer
 
 val compile_unit :
+  ?disable_llvmize:bool ->
   (module Compiler_owee.Unix_intf.S) ->
   output_prefix:string ->
   asm_filename:string ->

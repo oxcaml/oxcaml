@@ -170,7 +170,9 @@ val symbol_visibility_protected : bool ref
 val dump_llvmir : bool ref
 val keep_llvmir : bool ref
 val llvm_path : string option ref
-val llvm_flags : string ref
+val llvm_opt_flags : string ref
+val llvm_llc_flags : string ref
+val llvm_verify_safepoints : bool ref
 
 val fdo_counters : bool ref
 

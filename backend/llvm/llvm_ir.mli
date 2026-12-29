@@ -25,7 +25,7 @@
  * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
-(*= OxCaml-Written-By: human
+(*= OxCaml-Written-By: human, ai:fable-5.2
     OxCaml-Review-Status: ai:fable-5.2:xhigh *)
 [@@@ocaml.warning "+a-40-41-42"]
 
@@ -200,6 +200,7 @@ module Fn_attr : sig
     | Noinline
     | Returns_twice
     | Statepoint_id of int
+    | Frame_pointer of bool
 
   val pp_t : Format.formatter -> t -> unit
 
@@ -498,6 +499,9 @@ module Format : sig
   val pp_ins : formatter -> ('a, formatter, unit, unit) format4 -> 'a
 
   val pp_str_if : string -> formatter -> bool -> unit
+
+  (** [%S] but for LLVM IR string literals. *)
+  val pp_string_literal : formatter -> string -> unit
 
   val do_if_comments_enabled : (unit -> unit) -> unit
 

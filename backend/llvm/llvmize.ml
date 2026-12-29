@@ -25,7 +25,7 @@
  * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
-(*= OxCaml-Written-By: human
+(*= OxCaml-Written-By: human, ai:fable-5.2
     OxCaml-Review-Status: ai:fable-5.2:xhigh *)
 [@@@ocaml.warning "+a-40-41-42"]
 
@@ -45,7 +45,7 @@ module E = LL.Function.Emitter
 module I = LL.Instruction
 module F = LL.Format
 
-type error = Asm_generation of (string * int)
+type error = Llvm_tool_failed of (string * int)
 
 exception Error of error
 
@@ -96,13 +96,12 @@ type fun_info =
   }
 
 type t =
-  { llvmir_filename : string;
-    oc : Out_channel.t;
-    ppf : Format.formatter;
+  { output_prefix : string;
     ppf_dump : Format.formatter;
     mutable sourcefile : string option; (* gets set in [begin_assembly] *)
     mutable asm_filename : string option; (* gets set in [open_out] *)
-    mutable is_startup : bool;
+    mutable obj_filename : string option;
+        (* Set in [open_out] when llc emits the object file directly *)
     mutable current_fun_info : fun_info option;
         (* Maintains the state of the current function (reset for every
            function) *)
@@ -154,15 +153,11 @@ let get_current_compilation_unit msg =
   | Some t -> t
   | None -> fail_msg "current compilation unit not set (%s)" msg
 
-let create ~llvmir_filename ~ppf_dump =
-  let oc = Out_channel.open_text llvmir_filename in
-  let ppf = Format.formatter_of_out_channel oc in
-  { llvmir_filename;
+let create ~output_prefix ~ppf_dump =
+  { output_prefix;
     asm_filename = None;
+    obj_filename = None;
     sourcefile = None;
-    is_startup = false;
-    oc;
-    ppf;
     ppf_dump;
     current_fun_info = None;
     function_defs = [];
@@ -223,6 +218,8 @@ let complete_func_def t =
   t.current_fun_info <- None
 
 let gc_name = "oxcaml" (* The name of the [GCStrategy] we use in LLVM *)
+
+let target_triple = "x86_64-unknown-linux-gnu"
 
 (* Runtime registers. These are registers that get threaded through function
    arguments and returns and are pinned to particular physical registers via the
@@ -1516,7 +1513,7 @@ let fun_attrs ~has_try codegen_options =
     then [Noinline] (* We need this for the statepoint-id trick to work *)
     else []
   in
-  let gc_attrs = [Gc gc_name] in
+  let gc_attrs = [Gc gc_name; Frame_pointer Config.with_frame_pointers] in
   let codegen_attrs =
     List.concat_map
       (fun opt : LL.Fn_attr.t list ->
@@ -1944,49 +1941,111 @@ let define_auxiliary_functions t =
 
 let init ~output_prefix ~ppf_dump =
   fail_if_not ~msg:"stack checks not supported" "init" Config.no_stack_checks;
-  let llvmir_filename = output_prefix ^ ".ll" in
-  current_compilation_unit := Some (create ~llvmir_filename ~ppf_dump)
+  fail_if_not ~msg:"-internal-assembler not supported" "init"
+    (not !Emitaux.binary_backend_available);
+  current_compilation_unit := Some (create ~output_prefix ~ppf_dump)
 
-let close_out () =
-  match !current_compilation_unit with
-  | None -> ()
-  | Some t ->
-    (* Exception raised during llvmize, keep .ll file. *)
-    Out_channel.close t.oc;
-    current_compilation_unit := None
+let close_out () = current_compilation_unit := None
 
-let open_out ~asm_filename =
+let open_out ~asm_filename ~obj_filename =
   let t = get_current_compilation_unit "open_out" in
-  t.asm_filename <- Some asm_filename
+  t.asm_filename <- Some asm_filename;
+  t.obj_filename <- obj_filename
 
-let remove_file filename =
-  try if Sys.file_exists filename then Sys.remove filename
-  with Sys_error _msg -> ()
+let llvm_tool name =
+  match !Oxcaml_flags.llvm_path with
+  | None -> name
+  | Some dir -> Filename.concat dir name
 
-let invoke_clang_with_llvmir ~output_filename ~input_filename ~extra_flags =
-  let cmd =
-    match !Oxcaml_flags.llvm_path with Some path -> path | None -> Config.asm
+let run_command args = Ccomp.command (String.concat " " args)
+
+(* CR yusumez: Experiment with the opt/llc pipeline + flags. *)
+
+let opt_pipeline () =
+  (* Pre-RS4GC passes run in the abstract model where GC pointers never move. *)
+  String.concat ","
+    (["default<O3>"; "rewrite-statepoints-for-gc"]
+    @
+    (* Check that no GC pointer is used after a safepoint without being
+       relocated. This is disabled by default since it's too slow on some large
+       and/or pathological cases *)
+    if !Oxcaml_flags.llvm_verify_safepoints
+    then ["function(verify<safepoint-ir>)"]
+    else [])
+
+let opt_output_is_text () =
+  !Oxcaml_flags.keep_llvmir || !Oxcaml_flags.dump_llvmir
+
+let run_opt ~input_filename ~output_filename =
+  run_command
+    ([Filename.quote (llvm_tool "opt")]
+    (* Output bytecode if we don't have to keep the textual IR around *)
+    @ (if opt_output_is_text () then ["-S"] else [])
+    @ [ (* O3's unroller also unrolls loops containing calls, which copies
+           statepoints and exacerbates spills. We set it to O2's default. *)
+        "-unroll-threshold-aggressive=150";
+        Printf.sprintf "-passes='%s'" (opt_pipeline ());
+        (* User flags override ours since they appear later. *)
+        !Oxcaml_flags.llvm_opt_flags;
+        "-o";
+        Filename.quote output_filename;
+        Filename.quote input_filename ])
+
+type llc_output =
+  | Asm of string
+  | Obj of string
+
+let run_llc ~input_filename ~(output : llc_output) =
+  let relocation_model =
+    if !Clflags.pic_code
+    then "-relocation-model=pic"
+    else "-relocation-model=static"
   in
-  let fp_flags =
-    if Config.with_frame_pointers
-    then ["-fno-omit-frame-pointer"]
-    else ["-fomit-frame-pointer"; "-momit-leaf-frame-pointer"]
+  let output =
+    match output with
+    | Asm asm_filename -> ["-o"; Filename.quote asm_filename]
+    | Obj obj_filename -> ["-filetype=obj"; "-o"; Filename.quote obj_filename]
   in
-  let llvm_flags = [!Oxcaml_flags.llvm_flags] in
-  Ccomp.command
-    (String.concat " "
-       ([cmd]
-       @ ["-o"; Filename.quote output_filename]
-       @ ["-x ir"; Filename.quote input_filename]
-       @ ["-O3"; "-S"; "-Wno-override-module"]
-       @ fp_flags @ llvm_flags @ extra_flags))
+  run_command
+    ([ Filename.quote (llvm_tool "llc");
+       "-O3";
+       (* opt already verified its output *)
+       "-disable-verify";
+       (* keep cold functions in code_{begin,end} *)
+       "-profile-guided-section-prefix=false";
+       relocation_model;
+       !Oxcaml_flags.llvm_llc_flags ]
+    @ output
+    @ [Filename.quote input_filename])
 
-let llvmir_to_assembly t =
+(* [-keep-llvmir] keeps the IR next to the output. Otherwise, a temporary file
+   avoids clobbering a file of the user's. *)
+let llvmir_filename t =
+  if !Oxcaml_flags.keep_llvmir
+  then t.output_prefix ^ ".ll"
+  else Filename.temp_file "oxcaml_llvmize_llvmir" ".ll"
+
+let opt_llvmir_filename ~llvmir_filename =
+  llvmir_filename ^ if opt_output_is_text () then ".opt.ll" else ".opt.bc"
+
+let compile_llvmir t ~llvmir_filename =
   match t.asm_filename with
   | None -> 0
   | Some asm_filename ->
-    invoke_clang_with_llvmir ~input_filename:t.llvmir_filename
-      ~output_filename:asm_filename ~extra_flags:[]
+    let opt_llvmir_filename = opt_llvmir_filename ~llvmir_filename in
+    let ret =
+      run_opt ~input_filename:llvmir_filename
+        ~output_filename:opt_llvmir_filename
+    in
+    if ret <> 0
+    then ret
+    else
+      let output : llc_output =
+        match t.obj_filename with
+        | Some obj_filename -> Obj obj_filename
+        | None -> Asm asm_filename
+      in
+      run_llc ~input_filename:opt_llvmir_filename ~output
 
 let dump_llvmir ~llvmir_filename ~message t =
   let ic = In_channel.open_text llvmir_filename in
@@ -1994,118 +2053,106 @@ let dump_llvmir ~llvmir_filename ~message t =
   Format.fprintf t.ppf_dump "\n*** %s\n\n%s" message contents;
   In_channel.close ic
 
-let dump_llvmir_after_llvmize t =
-  dump_llvmir ~llvmir_filename:t.llvmir_filename ~message:"After llvmize" t
+let dump_llvmir_after_llvmize t ~llvmir_filename =
+  dump_llvmir ~llvmir_filename ~message:"After llvmize" t
 
-let dump_llvmir_after_opt t =
-  let opt_llvmir_filename = t.llvmir_filename ^ ".opt.ll" in
-  let _cmd_ret =
-    invoke_clang_with_llvmir ~input_filename:t.llvmir_filename
-      ~output_filename:opt_llvmir_filename ~extra_flags:["-emit-llvm"]
-  in
-  dump_llvmir ~llvmir_filename:opt_llvmir_filename ~message:"After llopt" t;
-  remove_file opt_llvmir_filename
+let dump_llvmir_after_opt t ~llvmir_filename =
+  let opt_llvmir_filename = opt_llvmir_filename ~llvmir_filename in
+  if Sys.file_exists opt_llvmir_filename
+  then dump_llvmir ~llvmir_filename:opt_llvmir_filename ~message:"After opt" t
 
 let assemble_file ~asm_filename ~obj_filename =
-  let cmd =
-    match !Oxcaml_flags.llvm_path with Some path -> path | None -> Config.asm
-  in
-  Ccomp.command
-    (String.concat " "
-       [ cmd;
-         "-c";
-         "-g";
-         "-o";
-         Filename.quote obj_filename;
-         Filename.quote asm_filename ])
+  run_command
+    [ Filename.quote (llvm_tool "llvm-mc");
+      "-filetype=obj";
+      "-triple=" ^ target_triple;
+      "-o";
+      Filename.quote obj_filename;
+      Filename.quote asm_filename ]
 
-(* CR yusumez: [begin_assembly] and [end_assembly] emit extra things to the .ll
-   file, so they always need to be called. However, this will still generate an
-   assembly file if -stop-after simplify_cfg or -stop_after linearization are
-   passed, which it shouldn't do. *)
-
-let begin_assembly ~is_startup ~sourcefile =
+let begin_assembly ~sourcefile =
   let t = get_current_compilation_unit "begin_asm" in
-  t.sourcefile <- sourcefile;
-  t.is_startup <- is_startup
+  t.sourcefile <- sourcefile
 
 (* CR yusumez: Lift this to [Llvm_ir] when we have proper metadata support *)
-let write_module_metadata t =
+let write_module_metadata ppf =
   (* CR yusumez: Use [Cmm_helpers.make_symbol ""] instead and remove the special
      handling of "caml" and "__" from LLVM *)
   let module_name =
-    if t.is_startup
-    then "_startup" (* LLVM will put the "caml" in front *)
-    else
-      Compilation_unit.(
-        Current_unit.get_cu_or_dummy () |> name |> Name.to_string)
+    Compilation_unit.(Current_unit.get_cu_or_dummy () |> name |> Name.to_string)
   in
-  F.pp_line t.ppf "";
-  F.pp_line t.ppf {|!0 = !{ i32 1, !"oxcaml_module", !"%s" }|} module_name;
+  F.pp_line ppf "";
+  F.pp_line ppf {|!0 = !{ i32 1, !"oxcaml_module", !"%s" }|} module_name;
   (* Tell LLVM's frametable printer to emit the short frame-descriptor format
      expected by this runtime: an escape byte before each descriptor, and no
      alignment padding. (The printer only emits escaped descriptors, whose wire
      format is shared with the classic layout.) *)
-  F.pp_line t.ppf {|!1 = !{ i32 1, !"oxcaml_short_frametables", i32 1 }|};
-  F.pp_line t.ppf {|!llvm.module.flags = !{ !0, !1 }|}
+  F.pp_line ppf {|!1 = !{ i32 1, !"oxcaml_short_frametables", i32 1 }|};
+  F.pp_line ppf {|!llvm.module.flags = !{ !0, !1 }|}
 
-let write_llvmir_to_file t =
+let write_llvmir_to_file ppf t =
   (match t.sourcefile with
-  | Some sourcefile -> F.pp_line t.ppf "source_filename = \"%s\"\n" sourcefile
+  | Some sourcefile ->
+    F.pp_line ppf "source_filename = %a" F.pp_string_literal sourcefile
   | None -> ());
-  List.iter (LL.Function.pp_t t.ppf) (List.rev t.function_defs);
-  List.iter (LL.Data.pp_t t.ppf) (List.rev t.data_defs);
-  F.pp_line t.ppf "";
+  F.pp_line ppf "target triple = \"%s\"\n" target_triple;
+  List.iter (LL.Function.pp_t ppf) (List.rev t.function_defs);
+  List.iter (LL.Data.pp_t ppf) (List.rev t.data_defs);
+  F.pp_line ppf "";
   String.Map.iter
-    (fun _ fundecl -> LL.Fundecl.pp_t t.ppf fundecl)
+    (fun _ fundecl -> LL.Fundecl.pp_t ppf fundecl)
     t.called_intrinsics;
-  F.pp_line t.ppf "";
+  F.pp_line ppf "";
   List.iter
-    (fun asm_line -> F.pp_line t.ppf {|module asm "%s"|} asm_line)
+    (fun asm_line -> F.pp_line ppf {|module asm "%s"|} asm_line)
     t.module_asm;
-  write_module_metadata t
+  write_module_metadata ppf
 
 let end_assembly () =
   let t = get_current_compilation_unit "end_asm" in
   define_auxiliary_functions t;
   declare_data t;
-  write_llvmir_to_file t;
-  Out_channel.close t.oc;
-  (* Dump if -dllvmir passed *)
-  if !Oxcaml_flags.dump_llvmir
-  then (
-    dump_llvmir_after_llvmize t;
-    dump_llvmir_after_opt t);
-  (* Call clang to compile .ll to .s *)
-  let ret_code = llvmir_to_assembly t in
-  if ret_code <> 0
-  then
-    raise
-      (Error
-         (Asm_generation
-            ( Option.value ~default:"(no source file specified)" t.sourcefile,
-              ret_code )));
-  if not !Oxcaml_flags.keep_llvmir then remove_file t.llvmir_filename;
+  let llvmir_filename = llvmir_filename t in
+  Misc.try_finally
+    ~always:(fun () ->
+      if not !Oxcaml_flags.keep_llvmir
+      then (
+        Misc.remove_file llvmir_filename;
+        Misc.remove_file (opt_llvmir_filename ~llvmir_filename)))
+    (fun () ->
+      Out_channel.with_open_text llvmir_filename (fun oc ->
+          let ppf = Format.formatter_of_out_channel oc in
+          write_llvmir_to_file ppf t;
+          Format.pp_print_flush ppf ());
+      (* Optimise with opt and compile with llc *)
+      let ret_code = compile_llvmir t ~llvmir_filename in
+      (* Dump if -dllvmir passed *)
+      if !Oxcaml_flags.dump_llvmir
+      then (
+        dump_llvmir_after_llvmize t ~llvmir_filename;
+        dump_llvmir_after_opt t ~llvmir_filename);
+      if ret_code <> 0
+      then
+        raise
+          (Error
+             (Llvm_tool_failed
+                ( Option.value ~default:"(no source file specified)" t.sourcefile,
+                  ret_code ))));
   current_compilation_unit := None
 
 (* CR-someday gyorsh: currently, llvm backend can be selected at the compilation
    unit granularity only. It could be controlled at the function granularity. *)
-(* CR-someday gyorsh: Compiling directly to .o would involve more changes to
-   [Asmgen], [Asmlink], and drivers. It would improve compilation speed but not
-   as much as avoiding the textual representation entirely by linking in the
-   llvm library statically. *)
-(* CR-someday gyorsh: we could set [binary_backend_available] but it is
-   currently too tightly coupled with the [internal_assembler], especially in
-   [asmlink] for shared libraries. *)
+(* CR-someday gyorsh: Avoiding the textual representation entirely by linking
+   in the llvm library statically would improve compilation speed. *)
 (* CR gyorsh: assume 64-bit architecture *)
 (* CR yusumez: We ignore whether symbols are local/global. *)
+(* CR-someday yusumez: support other archs than x86-64 Linux for [target_triple]. *)
 
 (* Error report *)
 
 let report_error ppf = function
-  | Asm_generation (fn, ret_code) ->
-    Format_doc.fprintf ppf "Error producing assembly code for %s: %d" fn
-      ret_code
+  | Llvm_tool_failed (fn, ret_code) ->
+    Format_doc.fprintf ppf "Error running opt/llc on %s: %d" fn ret_code
 
 let () =
   Location.register_error_of_exn (function

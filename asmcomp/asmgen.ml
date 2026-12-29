@@ -225,7 +225,7 @@ let if_emit_do f x = if should_emit () then f x else ()
 
 let emit_begin_assembly ~sourcefile unix =
   if Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
-  then Llvmize.begin_assembly ~is_startup:false ~sourcefile
+  then Llvmize.begin_assembly ~sourcefile
   else if_emit_do (fun () -> Emit.begin_assembly unix) ()
 
 let emit_end_assembly ~sourcefile () =
@@ -791,7 +791,7 @@ let compile_genfuns ~ppf_dump f =
     (Generic_fns.compile ~cache:false ~shared:true
        (Generic_fns.Tbl.of_fns (Compilenv.current_generic_fns ())))
 
-let compile_unit unix ~output_prefix ~asm_filename ~keep_asm ~obj_filename
+let compile_unit' unix ~output_prefix ~asm_filename ~keep_asm ~obj_filename
     ~may_reduce_heap ~ppf_dump gen =
   reset ();
   Emitaux.output_prefix := output_prefix;
@@ -816,7 +816,9 @@ let compile_unit unix ~output_prefix ~asm_filename ~keep_asm ~obj_filename
     if create_asm
     then
       if Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
-      then Llvmize.open_out ~asm_filename
+      then
+        Llvmize.open_out ~asm_filename
+          ~obj_filename:(if keep_asm then None else Some obj_filename)
       else Emitaux.output_channel := open_out asm_filename
   in
   let close_asm_file () =
@@ -828,7 +830,11 @@ let compile_unit unix ~output_prefix ~asm_filename ~keep_asm ~obj_filename
   in
   let assemble_file () =
     if Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
-    then Llvmize.assemble_file ~asm_filename ~obj_filename
+    then
+      (* Without [keep_asm], llvmize emits the object file directly. *)
+      if create_asm && keep_asm
+      then Llvmize.assemble_file ~asm_filename ~obj_filename
+      else 0
     else if not (should_emit ())
     then 0
     else (
@@ -886,6 +892,22 @@ let compile_unit unix ~output_prefix ~asm_filename ~keep_asm ~obj_filename
       Binary_emitter_verify.print_result Format.err_formatter result;
       Format.eprintf "Binary sections saved to: %s@." binary_sections_dir;
       raise (Error (Binary_emitter_mismatch obj_filename))
+
+let compile_unit ?(disable_llvmize = false) unix ~output_prefix ~asm_filename
+    ~keep_asm ~obj_filename ~may_reduce_heap ~ppf_dump gen =
+  let compile () =
+    compile_unit' unix ~output_prefix ~asm_filename ~keep_asm ~obj_filename
+      ~may_reduce_heap ~ppf_dump gen
+  in
+  if
+    disable_llvmize && Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
+  then (
+    Oxcaml_flags.Experimental.set_enabled Feature_llvm_backend ~enabled:false;
+    Fun.protect
+      ~finally:(fun () ->
+        Oxcaml_flags.Experimental.set_enabled Feature_llvm_backend ~enabled:true)
+      compile)
+  else compile ()
 
 let end_gen_implementation unix ?toplevel ~ppf_dump ~sourcefile make_cmm =
   (* CR spies: Debug information is disabled for the top-level when using the
