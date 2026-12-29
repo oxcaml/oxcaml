@@ -22,6 +22,11 @@ external get_ptr_imm
   = "%unsafe_get_ptr_imm"
 [@@layout_poly]
 
+external addr_of_ptr
+  : ('a : any).
+  #(nothing or_null * int64_u) -> 'a addr_imm
+  = "%identity"
+
 external box : int64_u -> int64 = "%box_int64"
 
 external acquire : unit -> int64_u = "" "test_acquire"
@@ -43,6 +48,10 @@ let[@inline never] null_base p =
   let released = release () in
   { released; contents }
 
+let[@inline never] pattern (addr_imm_ (contents : int64_u)) =
+  let released = release () in
+  { released; contents }
+
 (* The value read is only needed on one branch. *)
 let[@inline never] one_branch p b =
   let contents : int64_u = get_ext_ptr_imm p in
@@ -54,5 +63,7 @@ let () =
   Printf.printf "ext_ptr: %Ld\n" (box t.contents);
   let t = null_base (acquire ()) in
   Printf.printf "null_base: %Ld\n" (box t.contents);
+  let t = pattern (addr_of_ptr #(Null, acquire ())) in
+  Printf.printf "pattern: %Ld\n" (box t.contents);
   let _, contents, _ = one_branch (acquire ()) (Sys.opaque_identity true) in
   Printf.printf "one_branch: %Ld\n" contents
