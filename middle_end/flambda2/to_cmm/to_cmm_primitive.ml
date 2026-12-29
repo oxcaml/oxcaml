@@ -1399,6 +1399,11 @@ let binary_primitive env dbg f (_x_simple : Simple.t option)
   | Read_offset (kind, mut) ->
     let addr = C.add_int_ptr ~ptr_out_of_heap:false x y dbg in
     let memory_chunk = C.memory_chunk_of_kind kind in
+    let mut : Asttypes.mutable_flag =
+      match mut with
+      | Immutable -> Immutable
+      | Immutable_if_base_not_null | Mutable -> Mutable
+    in
     C.load ~dbg memory_chunk mut ~addr
 
 let ternary_primitive _env dbg f (_x_simple : Simple.t option)

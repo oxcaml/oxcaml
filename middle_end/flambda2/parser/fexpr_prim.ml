@@ -1158,11 +1158,18 @@ let bigarray_get_alignment =
     binary "%bigarray_get_alignment" ~params:(positional int) (fun _ align ->
         P.Bigarray_get_alignment align))
 
+let read_offset_mutability =
+  D.(
+    default ~def:P.Read_offset_mutability.Immutable
+    @@ constructor_flag
+         P.Read_offset_mutability.
+           ["mut", Mutable; "imm_if_base_not_null", Immutable_if_base_not_null])
+
 let read_offset =
   D.(
     binary "%read_offset"
-      ~params:(param2 (labeled "kind" kind_with_subkind) mutable_flag)
-      (fun _ (kind, mutable_flag) -> P.Read_offset (kind, mutable_flag)))
+      ~params:(param2 (labeled "kind" kind_with_subkind) read_offset_mutability)
+      (fun _ (kind, mut) -> P.Read_offset (kind, mut)))
 
 let poke =
   D.(
@@ -1458,7 +1465,7 @@ module OfFlambda = struct
     | String_or_bigstring_load (Bytes, saw) -> bytes_load env saw
     | String_or_bigstring_load (Bigstring, saw) -> bigstring_load env saw
     | Bigarray_get_alignment align -> bigarray_get_alignment env align
-    | Read_offset (kind, mutable_flag) -> read_offset env (kind, mutable_flag)
+    | Read_offset (kind, mut) -> read_offset env (kind, mut)
     | Poke standard_int_or_float -> poke env standard_int_or_float
 
   let ternop env (op : P.ternary_primitive) =

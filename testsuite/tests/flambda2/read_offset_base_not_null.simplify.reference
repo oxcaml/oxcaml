@@ -1,0 +1,23 @@
+let code base_not_null_0 deleted in
+let code base_unknown_1 deleted in
+let code loopify(never) size(2) newer_version_of(base_not_null_0)
+      base_not_null_0_1 (t : val)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let Pget_ptr = %read_offset.kind[value, or_null] (t, 8L) in
+  goto ret (Pget_ptr)
+in
+let $base_not_null_1 = closure base_not_null_0_1 @base_not_null &toplevel in
+let code loopify(never) size(2) newer_version_of(base_unknown_1)
+      base_unknown_1_1 (a_unboxed0, a_unboxed1 : int64)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let Pget_ptr =
+    %read_offset.kind[value, or_null].imm_if_base_not_null
+      (a_unboxed0, a_unboxed1)
+  in
+  goto ret (Pget_ptr)
+in
+let $base_unknown_2 = closure base_unknown_1_1 @base_unknown &toplevel in
+let $. = Block 0 ($base_not_null_1, $base_unknown_2) in
+goto ret ($.)

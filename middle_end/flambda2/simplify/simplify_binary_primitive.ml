@@ -1162,11 +1162,22 @@ let simplify_poke dacc ~original_term _dbg ~arg1:_ ~arg1_ty:_ ~arg2:_ ~arg2_ty:_
     ~result_var =
   SPR.create_unit dacc ~result_var ~original_term
 
-let simplify_read_offset ~original_prim dacc ~original_term _dbg ~arg1:_
-    ~arg1_ty:_ ~arg2:_ ~arg2_ty:_ ~result_var =
+let simplify_read_offset kind (mut : P.Read_offset_mutability.t) ~original_prim
+    dacc ~original_term dbg ~arg1 ~arg1_ty ~arg2 ~arg2_ty:_ ~result_var =
+  let named =
+    match mut with
+    | Immutable | Mutable -> original_term
+    | Immutable_if_base_not_null -> (
+      match T.prove_is_null (DA.typing_env dacc) arg1_ty with
+      | Proved false ->
+        Named.create_prim
+          (Binary (Read_offset (kind, Immutable), arg1, arg2))
+          dbg
+      | Proved true | Unknown -> original_term)
+  in
   SPR.create_unknown dacc ~result_var
     (P.result_kind' original_prim)
-    ~original_term
+    ~original_term:named
 
 let simplify_binary_primitive0 dacc original_prim (prim : P.binary_primitive)
     ~arg1 ~arg1_ty ~arg2 ~arg2_ty dbg ~result_var =
@@ -1222,7 +1233,7 @@ let simplify_binary_primitive0 dacc original_prim (prim : P.binary_primitive)
       simplify_bigarray_get_alignment align ~original_prim
     | Atomic_load _ -> simplify_atomic_load ~original_prim
     | Poke _ -> simplify_poke
-    | Read_offset _ -> simplify_read_offset ~original_prim
+    | Read_offset (kind, mut) -> simplify_read_offset kind mut ~original_prim
   in
   simplifier dacc ~original_term dbg ~arg1 ~arg1_ty ~arg2 ~arg2_ty ~result_var
 
