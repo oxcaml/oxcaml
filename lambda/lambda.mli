@@ -768,19 +768,22 @@ val join_layout : layout -> layout -> layout option
     [Paddressable] when it is already known to be addressable. *)
 val addressable : layout -> layout
 
-(** [Some layout] if the record needs [Pbox] and [Punbox] because its
-    single field is not known to box as an ordinary tag-0 block. *)
-val record_box_layout : record_representation -> layout option
+(** [layout_represented_as_box_of l] is [Some layout] when [l] is boxed like
+    [layout] is, and [None] when [l] is boxed like an ordinary tag-0 block. *)
+val layout_represented_as_box_of : layout -> layout option
+
+(** [Some layout] if the record is represented like a boxed [layout] and the
+    [Pbox]/[Punbox] primitives are used, similar to
+    [layout_represented_as_box_of]; [None] when the record is represented as
+    an ordinary tag-0 block, using the ordinary block primitives rather than
+    the box primitives. *)
+val record_represented_as_box_of : record_representation -> layout option
 
 (** Makes the layout of an unboxed tuple component addressable *)
 val unboxed_tuple_component_layout : layout -> layout
 
 (** Makes the layout of a record field addressable, unless it is [inherit]. *)
 val record_field_layout : inherit_flag -> layout -> layout
-
-(** [boxed_like l] is [Some layout] when [l] is boxed like [layout] is,
-    and [None] when [l] is boxed like an ordinary tag-0 block. *)
-val boxed_like : layout -> layout option
 
 val print_boxed_vector : Format.formatter -> boxed_vector -> unit
 

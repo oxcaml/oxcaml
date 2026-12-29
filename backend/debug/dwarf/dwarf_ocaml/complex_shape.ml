@@ -549,7 +549,7 @@ let layout_boxes_as_block (layout : Layout.t) =
     Lambda.transl_mixed_product_element
       (Types.mixed_block_element_of_const_sort layout)
   in
-  match Lambda.boxed_like layout with
+  match Lambda.layout_represented_as_box_of layout with
   | None -> true
   (* A boxed float, which is a block with [Double_tag] *)
   | Some (Punboxed_float Unboxed_float64) -> true
@@ -566,7 +566,7 @@ let layout_boxes_as_block (layout : Layout.t) =
       ( Pvalue _ | Paddressable _ | Punboxed_product _
       | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
       | Punboxed_vector _ | Punboxed_mask | Ptop | Pbottom | Psplicevar _ ) ->
-    Misc.fatal_error "layout_boxes_as_block: unexpected boxed_like layout"
+    Misc.fatal_error "layout_boxes_as_block: unexpected box layout"
 
 let rec type_shape_to_complex_shape_exn ~cache ~rec_env (type_shape : Shape.t)
     (type_layout : Layout.t option) : t =

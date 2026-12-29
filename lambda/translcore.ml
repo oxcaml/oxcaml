@@ -1094,7 +1094,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
       in
       let sem = add_barrier_to_read (transl_unique_barrier ubr) sem in
       let prim_and_args =
-        match Lambda.record_box_layout record_repres with
+        match Lambda.record_represented_as_box_of record_repres with
         | Some layout -> Some (Punbox layout, [targ])
         | None ->
           match record_repres with
@@ -2937,7 +2937,7 @@ and transl_record ~scopes loc env mode fields repres opt_init_expr =
       then Mutable
       else Immutable in
     let lam =
-      match Lambda.record_box_layout repres with
+      match Lambda.record_represented_as_box_of repres with
       | Some layout ->
           (* Even a constant must follow the layout's boxing convention. *)
           Lprim (Pbox (layout, Option.get mode), ll, of_location ~scopes loc)

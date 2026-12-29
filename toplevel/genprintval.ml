@@ -391,7 +391,7 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
       | `Undetermined -> None
 
     (* For positions that don't change addressability *)
-    let outval_rep_of_field_types env field_types =
+    let outval_rep_of_fields_without_making_addressable env field_types =
       outval_rep_of_fields env
         (List.map
            (fun ty -> ty, Jkind_types.Kind_operator.Id)
@@ -414,7 +414,7 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
             | Constructor_mixed shape -> Some (outval_mixed_rep shape)
             | Constructor_immediate_all_void -> Some Outval_record_immediate
             | Constructor_undetermined ->
-                outval_rep_of_field_types env field_types
+                outval_rep_of_fields_without_making_addressable env field_types
             | Constructor_variable _ ->
                 Misc.fatal_error "variable constructor representation"
       in
@@ -539,7 +539,9 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
               Oval_stuff "<fun>"
           | Ttuple(labeled_tys) ->
               let field_types () = List.map snd labeled_tys in
-              begin match outval_rep_of_field_types env field_types with
+              begin match
+                outval_rep_of_fields_without_making_addressable env field_types
+              with
               | None -> Oval_stuff "<abstr>"
               | Some rep ->
                   Oval_tuple
@@ -680,7 +682,9 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
               in
               let list_ty = Predef.type_list ty_arg in
               let field_types () = [ty_arg; list_ty] in
-              match outval_rep_of_field_types env field_types with
+              match
+                outval_rep_of_fields_without_making_addressable env field_types
+              with
               | None -> Oval_stuff "<abstr>"
               | Some rep ->
                   Oval_list (List.rev (tree_of_conses [] rep depth obj list_ty))

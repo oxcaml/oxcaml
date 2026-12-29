@@ -2758,7 +2758,7 @@ let get_expr_args_record ~scopes head
     Translrepr.transl_record_representation_and_sorts head.pat_env
       head.pat_loc ~labels:all_labels repres
   in
-  let box_layout = Lambda.record_box_layout lbl_repres in
+  let box_layout = Lambda.record_represented_as_box_of lbl_repres in
   let rec make_args pos =
     if pos >= Array.length all_labels then
       rem

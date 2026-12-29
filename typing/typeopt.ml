@@ -1136,7 +1136,7 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
     num_nodes_visited,
     non_nullable (Pvariant { consts = []; non_consts = [tag, fields] })
   in
-  let recompute ~operator make_rep =
+  let recompute ~get_operator make_rep =
     match
       List.map (fun (label : Types.label_declaration) ->
         { label with ld_type = Ctype.apply env params label.ld_type args })
@@ -1149,7 +1149,7 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
         let fields =
           List.map
             (fun (label : Types.label_declaration) ->
-              label.ld_type, operator label)
+              label.ld_type, get_operator label)
             labels
         in
         match Typedecl.compute_block_shape env fields with
@@ -1184,25 +1184,27 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
       num_nodes_visited, non_nullable Pgenval
   | Record_mixed [| Product _ as elt |]
     when Option.is_some
-           (Lambda.boxed_like (Lambda.transl_mixed_product_element elt)) ->
+           (Lambda.layout_represented_as_box_of
+              (Lambda.transl_mixed_product_element elt)) ->
       (* CR box: Bytecode still boxes all products as blocks, so we have to give
          [Pgenval]. By the time this branch is reachable (i.e. with multiple
          [inherit] fields), hopefully bytecode is gone and we can do better. *)
       num_nodes_visited, non_nullable Pgenval
   | Record_undetermined ->
-      recompute ~operator:Types.field_kind_operator (function
+      recompute ~get_operator:Types.field_kind_operator (function
         | `Not_mixed -> Types.Record_boxed
         | `Mixed shape -> Types.Record_mixed shape)
   | Record_inlined (tag, Constructor_undetermined, vrep) ->
       (* CR zeisbach: consider computing this directly from the label, which
          would require changing more sites that deal with [Record_inlined] *)
-      recompute ~operator:(fun _ -> Jkind_types.Kind_operator.Id) (fun shape ->
-        let shape =
-          match shape with
-          | `Not_mixed -> Types.Constructor_uniform_value
-          | `Mixed shape -> Types.Constructor_mixed shape
-        in
-        Types.Record_inlined (tag, shape, vrep))
+      recompute ~get_operator:(fun _ -> Jkind_types.Kind_operator.Id)
+        (fun shape ->
+          let shape =
+            match shape with
+            | `Not_mixed -> Types.Constructor_uniform_value
+            | `Mixed shape -> Types.Constructor_mixed shape
+          in
+          Types.Record_inlined (tag, shape, vrep))
   | (Record_unboxed | (Record_inlined (_, _, Variant_unboxed))) -> begin
       (* CR layouts v1.5: This should only be reachable in the case of a missing
          cmi, according to the comment on scrape_ty.  Reevaluate whether it's

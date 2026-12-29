@@ -974,7 +974,7 @@ let record_field_layout (inherit_ : inherit_flag) layout =
   | Not_inherited -> addressable layout
   | Inherited -> layout
 
-let unboxed_product_boxed_like elems =
+let unboxed_product_represented_as_box_of elems =
   let rec non_void_leaves_if_no_addressable acc layout =
     match acc, layout with
     | None, _ -> None
@@ -996,12 +996,13 @@ let unboxed_product_boxed_like elems =
      [layout]). *)
   | None | Some (_ :: _ :: _) -> None
 
-let boxed_like = function
-  | Punboxed_product elements -> unboxed_product_boxed_like elements
+let layout_represented_as_box_of = function
+  | Punboxed_product elements -> unboxed_product_represented_as_box_of elements
   | layout -> if is_addressable layout then None else Some layout
 
-let record_box_layout = function
-  | Record_mixed [| layout |] when Option.is_some (boxed_like layout) ->
+let record_represented_as_box_of = function
+  | Record_mixed [| layout |]
+    when Option.is_some (layout_represented_as_box_of layout) ->
     Some layout
   | Record_mixed _ | Record_boxed | Record_unboxed | Record_inlined _
   | Record_float | Record_ufloat ->
@@ -3898,9 +3899,9 @@ let rec primitive_result_layout (p : primitive) =
        happens), we could compute more precise layouts for blocks, like that
        of a tuple. *)
     | Punboxed_product elements -> (
-      match unboxed_product_boxed_like elements with
+      match unboxed_product_represented_as_box_of elements with
       | None -> layout_block
-      | Some boxed_like -> primitive_result_layout (Pbox (boxed_like, mode)))
+      | Some box_of -> primitive_result_layout (Pbox (box_of, mode)))
     | Pvalue _
     | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
     | Punboxed_mask | Paddressable _ ->

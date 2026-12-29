@@ -1980,10 +1980,9 @@ let rec classify_layout_for_boxing ~machine_width ~prim_name (layout : L.layout)
        been rejected by [Slambda.check_box_layout]"
       prim_name Printlambda.layout layout
   | Punboxed_product _ -> (
-    match L.boxed_like layout with
-    (* Unarization erases the void components, leaving only [boxed_like]. *)
-    | Some boxed_like ->
-      classify_layout_for_boxing ~machine_width ~prim_name boxed_like
+    match L.layout_represented_as_box_of layout with
+    (* Unarization erases the void components, leaving only [box_of]. *)
+    | Some box_of -> classify_layout_for_boxing ~machine_width ~prim_name box_of
     | None -> Block [| layout |])
   | Pvalue _
   | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
