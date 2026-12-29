@@ -778,10 +778,6 @@ val unboxed_tuple_component_layout : layout -> layout
 (** Makes the layout of a record field addressable, unless it is [inherit]. *)
 val record_field_layout : inherit_flag -> layout -> layout
 
-(** [boxed_like l] is [Some layout] when [l] is boxed like [layout] is,
-    and [None] when [l] is boxed like an ordinary tag-0 block. *)
-val boxed_like : layout -> layout option
-
 (** How a layout is boxed by [Pbox] *)
 type boxing_classification =
   | Block  (** An ordinary tag-0 block *)

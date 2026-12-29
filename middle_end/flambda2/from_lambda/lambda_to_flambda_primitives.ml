@@ -1945,57 +1945,43 @@ let mixed_field_index_and_kind ~machine_width ~prim_name index shape =
   check_non_negative_imm imm prim_name;
   imm, field_kind
 
-(* Many groups of layouts are boxed similarly, so we factor out the
-   identification of those groups via [boxing_classification]s *)
-type boxing_classification =
+(* [L.boxing_classification], converted to Flambda kinds for the target *)
+type boxed_representation =
   | Block of L.mixed_block_shape (* may need unarization *)
   | Tagged of I_or_f.t
   | Boxed_number of K.Boxable_number.t
   | Void_immediate
 
-let rec classify_layout_for_boxing ~machine_width ~prim_name (layout : L.layout)
-    =
-  let tagged_if_32_bits_fit kind =
+let boxed_representation ~machine_width ~prim_name (layout : L.layout) :
+    boxed_representation =
+  (* It's fine to use a length-1 shape because unarization will flatten products
+     and erase voids anyway. *)
+  let block : boxed_representation = Block [| layout |] in
+  let tagged_if_32_bits_fit kind : boxed_representation =
     match (machine_width : Target_system.Machine_width.t) with
     | Sixty_four | Thirty_two_no_gc_tag_bit -> Tagged kind
     (* Currently unreachable, since Wasm is [Sixty_four], but keeping for
        forwards compatibility in case this changes. *)
-    | Thirty_two -> Block [| layout |]
+    | Thirty_two -> block
   in
   match layout with
-  | Pvoid -> Void_immediate
-  | Punboxed_or_untagged_integer
-      ((Untagged_int | Untagged_int8 | Untagged_int16) as i) ->
-    Tagged (standard_int_or_float_of_unboxed_integer i)
-  | Punboxed_or_untagged_integer Unboxed_int32 ->
-    tagged_if_32_bits_fit Naked_int32
-  (* CR box: on [Thirty_two_no_gc_tag_bit] (JavaScript), the reinterpret between
-     float32 and int32 goes through typed arrays at runtime, whereas a boxed
-     float32 could just be the float32 itself. *)
-  | Punboxed_float Unboxed_float64 -> Boxed_number Naked_float
-  | Punboxed_float Unboxed_float32 -> tagged_if_32_bits_fit Naked_float32
   | Punboxed_vector _ | Punboxed_mask ->
     Misc.fatal_errorf
-      "classify_layout_for_boxing: %s: vector or mask layout %a should have \
-       been rejected by [Slambda.check_box_layout]"
+      "boxed_representation: %s: vector or mask layout %a should have been \
+       rejected by [Slambda.check_box_layout]"
       prim_name Printlambda.layout layout
-  | Punboxed_product _ -> (
-    match L.boxed_like layout with
-    (* Unarization erases the void components, leaving only [boxed_like]. *)
-    | Some boxed_like ->
-      classify_layout_for_boxing ~machine_width ~prim_name boxed_like
-    | None -> Block [| layout |])
-  | Pvalue _
-  | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
-  | Paddressable _ ->
-    (* It's fine to use a length-1 shape because unarization will flatten
-       products and erase voids anyway. *)
-    Block [| layout |]
-  | Ptop ->
-    Misc.fatal_errorf "classify_layout_for_boxing: %s: Ptop layout" prim_name
-  | Pbottom ->
-    Misc.fatal_errorf "classify_layout_for_boxing: %s: Pbottom layout" prim_name
-  | Psplicevar ident -> Lambda.fatal_error_unevaluated_splice_var ident
+  | Pvoid | Pvalue _ | Punboxed_or_untagged_integer _ | Punboxed_float _
+  | Punboxed_product _ | Paddressable _ | Ptop | Pbottom | Psplicevar _ -> (
+    match L.classify_boxing layout with
+    | Void_immediate -> Void_immediate
+    | Tagged i -> Tagged (standard_int_or_float_of_unboxed_integer i)
+    | Tagged_int32_if_fits -> tagged_if_32_bits_fit Naked_int32
+    (* CR box: on [Thirty_two_no_gc_tag_bit] (JavaScript), the reinterpret
+       between float32 and int32 goes through typed arrays at runtime, whereas a
+       boxed float32 could just be the float32 itself. *)
+    | Tagged_float32_if_fits -> tagged_if_32_bits_fit Naked_float32
+    | Boxed_float -> Boxed_number Naked_float
+    | Block -> block)
 
 let convert_block_creation ~machine_width ~prim_name tag (shape : L.block_shape)
     mutability mode (args : H.simple_or_prim list) : H.expr_primitive list =
@@ -3654,7 +3640,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
         ~current_region
     in
     match
-      classify_layout_for_boxing ~machine_width ~prim_name:"Pbox" layout, args
+      boxed_representation ~machine_width ~prim_name:"Pbox" layout, args
     with
     | Tagged kind, [arg] -> [tag_naked ~prim_name:"Pbox" kind arg]
     | Boxed_number kind, [arg] -> [Unary (Box_number (kind, mode), arg)]
@@ -3675,9 +3661,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       convert_block_creation ~machine_width ~prim_name:"Pbox" Tag.Scannable.zero
         (Shape shape) mutability mode args)
   | Punbox layout, [[arg]] -> (
-    match
-      classify_layout_for_boxing ~machine_width ~prim_name:"Punbox" layout
-    with
+    match boxed_representation ~machine_width ~prim_name:"Punbox" layout with
     | Tagged kind -> [untag_naked ~prim_name:"Punbox" kind arg]
     | Boxed_number kind -> [Unary (Unbox_number kind, arg)]
     | Void_immediate -> []

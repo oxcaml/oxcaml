@@ -3667,7 +3667,7 @@ let will_be_reordered (layout : layout) =
   in
   acc.last_value_after_flat
 
-let rec primitive_result_layout (p : primitive) =
+let primitive_result_layout (p : primitive) =
   assert (Clflags.target_is_native () || Clflags.is_flambda2 ());
   match p with
   | Pphys_equal (Eq | Noteq) -> layout_int
@@ -3918,36 +3918,28 @@ let rec primitive_result_layout (p : primitive) =
   | Pget_ext_ptr (layout, _) -> layout
   | Pset_ext_ptr _ -> layout_unit
   | Pset_pinned_ptr _ -> layout_unit
-  (* This should be updated alongside [classify_layout_for_boxing] and
-     [implied_box_axes]. *)
-  | Pbox (layout, mode) -> (
-    match layout with
-    | Pvoid -> layout_unit
-    | Punboxed_or_untagged_integer
-        (Untagged_int | Untagged_int8 | Untagged_int16) ->
-      layout_int
-    | Punboxed_float Unboxed_float64 -> layout_boxed_float Boxed_float64
-    | Punboxed_vector Unboxed_vec128 -> layout_boxed_vector Boxed_vec128
-    | Punboxed_vector Unboxed_vec256 -> layout_boxed_vector Boxed_vec256
-    | Punboxed_vector Unboxed_vec512 -> layout_boxed_vector Boxed_vec512
+  (* This should be updated alongside [implied_box_axes]. *)
+  | Pbox (Punboxed_vector v, _) -> (
+    match v with
+    | Unboxed_vec128 -> layout_boxed_vector Boxed_vec128
+    | Unboxed_vec256 -> layout_boxed_vector Boxed_vec256
+    | Unboxed_vec512 -> layout_boxed_vector Boxed_vec512)
+  | Pbox
+      ( ( Pvoid | Pvalue _ | Punboxed_or_untagged_integer _ | Punboxed_float _
+        | Punboxed_product _ | Punboxed_mask | Paddressable _ | Ptop | Pbottom
+        | Psplicevar _ ) as layout,
+        _ ) -> (
+    match classify_boxing layout with
+    | Void_immediate -> layout_unit
+    | Tagged _ -> layout_int
+    | Boxed_float -> layout_boxed_float Boxed_float64
     (* CR box: If we add mutability tracking (depending on when specialization
        happens), we could compute more precise layouts for blocks, like that
        of a tuple. *)
-    | Punboxed_product elements -> (
-      match unboxed_product_boxed_like elements with
-      | None -> layout_block
-      | Some boxed_like -> primitive_result_layout (Pbox (boxed_like, mode)))
-    | Pvalue _
-    | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
-    | Punboxed_mask | Paddressable _ ->
-      layout_block
+    | Block -> layout_block
     (* Unknown how we will box: either an immediate or a block, depending on
        the target platform. *)
-    | Punboxed_or_untagged_integer Unboxed_int32
-    | Punboxed_float Unboxed_float32 ->
-      non_null_value Pgenval
-    | Ptop | Pbottom -> Misc.fatal_error "cannot box top/bottom layout"
-    | Psplicevar id -> fatal_error_unevaluated_splice_var id)
+    | Tagged_int32_if_fits | Tagged_float32_if_fits -> non_null_value Pgenval)
   | Punbox layout -> layout
 
 let array_ref_kind mode = function
