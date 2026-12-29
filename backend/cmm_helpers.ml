@@ -5622,13 +5622,11 @@ let bigarray_load ~dbg ~elt_kind ~elt_size ~elt_chunk ~bigarray ~index =
   in
   match (elt_kind : Lambda.bigarray_kind) with
   | Pbigarray_complex32 | Pbigarray_complex64 ->
-    (* The address is used twice, so its components are bound. The data pointer
-       is read last: nothing that could release the bigarray is evaluated
-       between that read and the loads.
-
-       The loads are bound too. As arguments of the [Calloc] they would be
-       evaluated after the allocation, during which the GC could release the
-       bigarray: the data pointer does not keep it alive. *)
+    (* The address is used twice, so the index and then the data pointer are
+       bound. The data pointer does not keep the bigarray alive, so nothing that
+       could run the GC may come between reading it and the loads. The loads are
+       therefore bound too: as arguments of the [Calloc], they may be evaluated
+       after the allocation. *)
     bind "index" index (fun index ->
         bind "ba_data" ba_data_p (fun ba_data_p ->
             let addr = addr ~ba_data_p ~index in
