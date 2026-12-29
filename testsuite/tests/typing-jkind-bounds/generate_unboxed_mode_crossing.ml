@@ -122,7 +122,8 @@ let print_axis_section
       Mode.Crossing.Axis.of_modality (Mode.Modality.Axis.of_value packed)
     with
     | P axis ->
-      to_string (Mode.Crossing.Per_axis.print axis)
+      to_string
+        (Mode.Crossing.Per_axis.print axis)
         (Mode.Crossing.Per_axis.min axis)
   in
   Printf.printf "\n%s\n(* %s *)\n\ntype crossing : value mod %s\n"

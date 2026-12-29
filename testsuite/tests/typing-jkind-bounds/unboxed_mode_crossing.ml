@@ -22,12 +22,22 @@
      not. *)
 
 type 'a record_u = { x : 'a } [@@unboxed]
+
 type 'a record_u_prod = #{ x : 'a }
+
 type 'a variant_u = V of 'a [@@unboxed]
+
 type 'a variant_u_record = V of { x : 'a } [@@unboxed]
-type ('a, 'b) record_u_prod2 = #{ a : 'a; b : 'b }
+
+type ('a, 'b) record_u_prod2 =
+  #{ a : 'a;
+     b : 'b
+   }
+
 type ('a, 'b) tuple_u2 = #('a * 'b)
+
 type 'a nested = 'a record_u record_u_prod variant_u variant_u_record
+
 type non_crossing
 [%%expect {|
 type 'a record_u = { x : 'a; } [@@unboxed]
@@ -44,17 +54,27 @@ type non_crossing
 (* Locality *)
 
 type crossing : value mod global
+
 let contents_cross (x : crossing @ local) : _ @ global = x
+
 let record_u_crosses (x : crossing record_u @ local) : _ @ global = x
+
 let record_u_prod_crosses (x : crossing record_u_prod @ local) : _ @ global = x
+
 let variant_u_crosses (x : crossing variant_u @ local) : _ @ global = x
-let variant_u_record_crosses (x : crossing variant_u_record @ local)
-  : _ @ global = x
+
+let variant_u_record_crosses (x : crossing variant_u_record @ local) : _
+    @ global =
+  x
+
 let nested_crosses (x : crossing nested @ local) : _ @ global = x
-let record_u_prod2_crosses (x : (crossing, crossing) record_u_prod2 @ local)
-  : _ @ global = x
-let tuple_u2_crosses (x : (crossing, crossing) tuple_u2 @ local)
-  : _ @ global = x
+
+let record_u_prod2_crosses (x : (crossing, crossing) record_u_prod2 @ local) : _
+    @ global =
+  x
+
+let tuple_u2_crosses (x : (crossing, crossing) tuple_u2 @ local) : _ @ global =
+  x
 [%%expect {|
 type crossing : value mod global
 val contents_cross : crossing @ local -> crossing = <fun>
@@ -90,8 +110,9 @@ Line 1, characters 79-80:
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 
-let record_u_prod_does_not_cross (x : non_crossing record_u_prod @ local)
-  : _ @ global = x
+let record_u_prod_does_not_cross (x : non_crossing record_u_prod @ local) : _
+    @ global =
+  x
 [%%expect {|
 Line 2, characters 17-18:
 2 |   : _ @ global = x
@@ -99,8 +120,8 @@ Line 2, characters 17-18:
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 
-let variant_u_does_not_cross (x : non_crossing variant_u @ local)
-  : _ @ global = x
+let variant_u_does_not_cross (x : non_crossing variant_u @ local) : _ @ global =
+  x
 [%%expect {|
 Line 2, characters 17-18:
 2 |   : _ @ global = x
@@ -109,7 +130,8 @@ Error: This value is "local" to the parent region but is expected to be "global"
 |}]
 
 let variant_u_record_does_not_cross (x : non_crossing variant_u_record @ local)
-  : _ @ global = x
+    : _ @ global =
+  x
 [%%expect {|
 Line 2, characters 17-18:
 2 |   : _ @ global = x
@@ -126,7 +148,8 @@ Error: This value is "local" to the parent region but is expected to be "global"
 |}]
 
 let first_field_does_not_cross
-  (x : (non_crossing, crossing) record_u_prod2 @ local) : _ @ global = x
+    (x : (non_crossing, crossing) record_u_prod2 @ local) : _ @ global =
+  x
 [%%expect {|
 Line 2, characters 71-72:
 2 |   (x : (non_crossing, crossing) record_u_prod2 @ local) : _ @ global = x
@@ -135,7 +158,8 @@ Error: This value is "local" to the parent region but is expected to be "global"
 |}]
 
 let second_field_does_not_cross
-  (x : (crossing, non_crossing) record_u_prod2 @ local) : _ @ global = x
+    (x : (crossing, non_crossing) record_u_prod2 @ local) : _ @ global =
+  x
 [%%expect {|
 Line 2, characters 71-72:
 2 |   (x : (crossing, non_crossing) record_u_prod2 @ local) : _ @ global = x
@@ -144,7 +168,8 @@ Error: This value is "local" to the parent region but is expected to be "global"
 |}]
 
 let first_element_does_not_cross (x : (non_crossing, crossing) tuple_u2 @ local)
-  : _ @ global = x
+    : _ @ global =
+  x
 [%%expect {|
 Line 2, characters 17-18:
 2 |   : _ @ global = x
@@ -153,7 +178,8 @@ Error: This value is "local" to the parent region but is expected to be "global"
 |}]
 
 let second_element_does_not_cross
-  (x : (crossing, non_crossing) tuple_u2 @ local) : _ @ global = x
+    (x : (crossing, non_crossing) tuple_u2 @ local) : _ @ global =
+  x
 [%%expect {|
 Line 2, characters 65-66:
 2 |   (x : (crossing, non_crossing) tuple_u2 @ local) : _ @ global = x
@@ -165,18 +191,30 @@ Error: This value is "local" to the parent region but is expected to be "global"
 (* Forkable *)
 
 type crossing : value mod forkable
+
 let contents_cross (x : crossing @ unforkable) : _ @ forkable = x
+
 let record_u_crosses (x : crossing record_u @ unforkable) : _ @ forkable = x
-let record_u_prod_crosses (x : crossing record_u_prod @ unforkable)
-  : _ @ forkable = x
+
+let record_u_prod_crosses (x : crossing record_u_prod @ unforkable) : _
+    @ forkable =
+  x
+
 let variant_u_crosses (x : crossing variant_u @ unforkable) : _ @ forkable = x
-let variant_u_record_crosses (x : crossing variant_u_record @ unforkable)
-  : _ @ forkable = x
+
+let variant_u_record_crosses (x : crossing variant_u_record @ unforkable) : _
+    @ forkable =
+  x
+
 let nested_crosses (x : crossing nested @ unforkable) : _ @ forkable = x
+
 let record_u_prod2_crosses
-  (x : (crossing, crossing) record_u_prod2 @ unforkable) : _ @ forkable = x
-let tuple_u2_crosses (x : (crossing, crossing) tuple_u2 @ unforkable)
-  : _ @ forkable = x
+    (x : (crossing, crossing) record_u_prod2 @ unforkable) : _ @ forkable =
+  x
+
+let tuple_u2_crosses (x : (crossing, crossing) tuple_u2 @ unforkable) : _
+    @ forkable =
+  x
 [%%expect {|
 type crossing : value mod forkable
 val contents_cross : crossing @ unforkable -> crossing = <fun>
@@ -205,8 +243,9 @@ Line 1, characters 75-76:
 Error: This value is "unforkable" but is expected to be "forkable".
 |}]
 
-let record_u_does_not_cross (x : non_crossing record_u @ unforkable)
-  : _ @ forkable = x
+let record_u_does_not_cross (x : non_crossing record_u @ unforkable) : _
+    @ forkable =
+  x
 [%%expect {|
 Line 2, characters 19-20:
 2 |   : _ @ forkable = x
@@ -214,8 +253,9 @@ Line 2, characters 19-20:
 Error: This value is "unforkable" but is expected to be "forkable".
 |}]
 
-let record_u_prod_does_not_cross (x : non_crossing record_u_prod @ unforkable)
-  : _ @ forkable = x
+let record_u_prod_does_not_cross (x : non_crossing record_u_prod @ unforkable) :
+    _ @ forkable =
+  x
 [%%expect {|
 Line 2, characters 19-20:
 2 |   : _ @ forkable = x
@@ -223,8 +263,9 @@ Line 2, characters 19-20:
 Error: This value is "unforkable" but is expected to be "forkable".
 |}]
 
-let variant_u_does_not_cross (x : non_crossing variant_u @ unforkable)
-  : _ @ forkable = x
+let variant_u_does_not_cross (x : non_crossing variant_u @ unforkable) : _
+    @ forkable =
+  x
 [%%expect {|
 Line 2, characters 19-20:
 2 |   : _ @ forkable = x
@@ -233,7 +274,8 @@ Error: This value is "unforkable" but is expected to be "forkable".
 |}]
 
 let variant_u_record_does_not_cross
-  (x : non_crossing variant_u_record @ unforkable) : _ @ forkable = x
+    (x : non_crossing variant_u_record @ unforkable) : _ @ forkable =
+  x
 [%%expect {|
 Line 2, characters 68-69:
 2 |   (x : non_crossing variant_u_record @ unforkable) : _ @ forkable = x
@@ -241,8 +283,9 @@ Line 2, characters 68-69:
 Error: This value is "unforkable" but is expected to be "forkable".
 |}]
 
-let nested_does_not_cross (x : non_crossing nested @ unforkable)
-  : _ @ forkable = x
+let nested_does_not_cross (x : non_crossing nested @ unforkable) : _ @ forkable
+    =
+  x
 [%%expect {|
 Line 2, characters 19-20:
 2 |   : _ @ forkable = x
@@ -251,7 +294,8 @@ Error: This value is "unforkable" but is expected to be "forkable".
 |}]
 
 let first_field_does_not_cross
-  (x : (non_crossing, crossing) record_u_prod2 @ unforkable) : _ @ forkable = x
+    (x : (non_crossing, crossing) record_u_prod2 @ unforkable) : _ @ forkable =
+  x
 [%%expect {|
 Line 2, characters 78-79:
 2 |   (x : (non_crossing, crossing) record_u_prod2 @ unforkable) : _ @ forkable = x
@@ -260,7 +304,8 @@ Error: This value is "unforkable" but is expected to be "forkable".
 |}]
 
 let second_field_does_not_cross
-  (x : (crossing, non_crossing) record_u_prod2 @ unforkable) : _ @ forkable = x
+    (x : (crossing, non_crossing) record_u_prod2 @ unforkable) : _ @ forkable =
+  x
 [%%expect {|
 Line 2, characters 78-79:
 2 |   (x : (crossing, non_crossing) record_u_prod2 @ unforkable) : _ @ forkable = x
@@ -269,7 +314,8 @@ Error: This value is "unforkable" but is expected to be "forkable".
 |}]
 
 let first_element_does_not_cross
-  (x : (non_crossing, crossing) tuple_u2 @ unforkable) : _ @ forkable = x
+    (x : (non_crossing, crossing) tuple_u2 @ unforkable) : _ @ forkable =
+  x
 [%%expect {|
 Line 2, characters 72-73:
 2 |   (x : (non_crossing, crossing) tuple_u2 @ unforkable) : _ @ forkable = x
@@ -278,7 +324,8 @@ Error: This value is "unforkable" but is expected to be "forkable".
 |}]
 
 let second_element_does_not_cross
-  (x : (crossing, non_crossing) tuple_u2 @ unforkable) : _ @ forkable = x
+    (x : (crossing, non_crossing) tuple_u2 @ unforkable) : _ @ forkable =
+  x
 [%%expect {|
 Line 2, characters 72-73:
 2 |   (x : (crossing, non_crossing) tuple_u2 @ unforkable) : _ @ forkable = x
@@ -290,18 +337,30 @@ Error: This value is "unforkable" but is expected to be "forkable".
 (* Yielding *)
 
 type crossing : value mod unyielding
+
 let contents_cross (x : crossing @ yielding) : _ @ unyielding = x
+
 let record_u_crosses (x : crossing record_u @ yielding) : _ @ unyielding = x
-let record_u_prod_crosses (x : crossing record_u_prod @ yielding)
-  : _ @ unyielding = x
+
+let record_u_prod_crosses (x : crossing record_u_prod @ yielding) : _
+    @ unyielding =
+  x
+
 let variant_u_crosses (x : crossing variant_u @ yielding) : _ @ unyielding = x
-let variant_u_record_crosses (x : crossing variant_u_record @ yielding)
-  : _ @ unyielding = x
+
+let variant_u_record_crosses (x : crossing variant_u_record @ yielding) : _
+    @ unyielding =
+  x
+
 let nested_crosses (x : crossing nested @ yielding) : _ @ unyielding = x
+
 let record_u_prod2_crosses (x : (crossing, crossing) record_u_prod2 @ yielding)
-  : _ @ unyielding = x
-let tuple_u2_crosses (x : (crossing, crossing) tuple_u2 @ yielding)
-  : _ @ unyielding = x
+    : _ @ unyielding =
+  x
+
+let tuple_u2_crosses (x : (crossing, crossing) tuple_u2 @ yielding) : _
+    @ unyielding =
+  x
 [%%expect {|
 type crossing : value mod unyielding
 val contents_cross : crossing @ yielding -> crossing = <fun>
@@ -330,8 +389,9 @@ Line 1, characters 75-76:
 Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 
-let record_u_does_not_cross (x : non_crossing record_u @ yielding)
-  : _ @ unyielding = x
+let record_u_does_not_cross (x : non_crossing record_u @ yielding) : _
+    @ unyielding =
+  x
 [%%expect {|
 Line 2, characters 21-22:
 2 |   : _ @ unyielding = x
@@ -339,8 +399,9 @@ Line 2, characters 21-22:
 Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 
-let record_u_prod_does_not_cross (x : non_crossing record_u_prod @ yielding)
-  : _ @ unyielding = x
+let record_u_prod_does_not_cross (x : non_crossing record_u_prod @ yielding) : _
+    @ unyielding =
+  x
 [%%expect {|
 Line 2, characters 21-22:
 2 |   : _ @ unyielding = x
@@ -348,8 +409,9 @@ Line 2, characters 21-22:
 Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 
-let variant_u_does_not_cross (x : non_crossing variant_u @ yielding)
-  : _ @ unyielding = x
+let variant_u_does_not_cross (x : non_crossing variant_u @ yielding) : _
+    @ unyielding =
+  x
 [%%expect {|
 Line 2, characters 21-22:
 2 |   : _ @ unyielding = x
@@ -358,7 +420,8 @@ Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 
 let variant_u_record_does_not_cross
-  (x : non_crossing variant_u_record @ yielding) : _ @ unyielding = x
+    (x : non_crossing variant_u_record @ yielding) : _ @ unyielding =
+  x
 [%%expect {|
 Line 2, characters 68-69:
 2 |   (x : non_crossing variant_u_record @ yielding) : _ @ unyielding = x
@@ -366,8 +429,9 @@ Line 2, characters 68-69:
 Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 
-let nested_does_not_cross (x : non_crossing nested @ yielding)
-  : _ @ unyielding = x
+let nested_does_not_cross (x : non_crossing nested @ yielding) : _ @ unyielding
+    =
+  x
 [%%expect {|
 Line 2, characters 21-22:
 2 |   : _ @ unyielding = x
@@ -376,7 +440,8 @@ Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 
 let first_field_does_not_cross
-  (x : (non_crossing, crossing) record_u_prod2 @ yielding) : _ @ unyielding = x
+    (x : (non_crossing, crossing) record_u_prod2 @ yielding) : _ @ unyielding =
+  x
 [%%expect {|
 Line 2, characters 78-79:
 2 |   (x : (non_crossing, crossing) record_u_prod2 @ yielding) : _ @ unyielding = x
@@ -385,7 +450,8 @@ Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 
 let second_field_does_not_cross
-  (x : (crossing, non_crossing) record_u_prod2 @ yielding) : _ @ unyielding = x
+    (x : (crossing, non_crossing) record_u_prod2 @ yielding) : _ @ unyielding =
+  x
 [%%expect {|
 Line 2, characters 78-79:
 2 |   (x : (crossing, non_crossing) record_u_prod2 @ yielding) : _ @ unyielding = x
@@ -394,7 +460,8 @@ Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 
 let first_element_does_not_cross
-  (x : (non_crossing, crossing) tuple_u2 @ yielding) : _ @ unyielding = x
+    (x : (non_crossing, crossing) tuple_u2 @ yielding) : _ @ unyielding =
+  x
 [%%expect {|
 Line 2, characters 72-73:
 2 |   (x : (non_crossing, crossing) tuple_u2 @ yielding) : _ @ unyielding = x
@@ -403,7 +470,8 @@ Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 
 let second_element_does_not_cross
-  (x : (crossing, non_crossing) tuple_u2 @ yielding) : _ @ unyielding = x
+    (x : (crossing, non_crossing) tuple_u2 @ yielding) : _ @ unyielding =
+  x
 [%%expect {|
 Line 2, characters 72-73:
 2 |   (x : (crossing, non_crossing) tuple_u2 @ yielding) : _ @ unyielding = x
@@ -415,15 +483,24 @@ Error: This value is "yielding" but is expected to be "unyielding".
 (* Linearity *)
 
 type crossing : value mod many
+
 let contents_cross (x : crossing @ once) : _ @ many = x
+
 let record_u_crosses (x : crossing record_u @ once) : _ @ many = x
+
 let record_u_prod_crosses (x : crossing record_u_prod @ once) : _ @ many = x
+
 let variant_u_crosses (x : crossing variant_u @ once) : _ @ many = x
-let variant_u_record_crosses (x : crossing variant_u_record @ once)
-  : _ @ many = x
+
+let variant_u_record_crosses (x : crossing variant_u_record @ once) : _ @ many =
+  x
+
 let nested_crosses (x : crossing nested @ once) : _ @ many = x
-let record_u_prod2_crosses (x : (crossing, crossing) record_u_prod2 @ once)
-  : _ @ many = x
+
+let record_u_prod2_crosses (x : (crossing, crossing) record_u_prod2 @ once) : _
+    @ many =
+  x
+
 let tuple_u2_crosses (x : (crossing, crossing) tuple_u2 @ once) : _ @ many = x
 [%%expect {|
 type crossing : value mod many
@@ -460,8 +537,9 @@ Line 1, characters 76-77:
 Error: This value is "once" but is expected to be "many".
 |}]
 
-let record_u_prod_does_not_cross (x : non_crossing record_u_prod @ once)
-  : _ @ many = x
+let record_u_prod_does_not_cross (x : non_crossing record_u_prod @ once) : _
+    @ many =
+  x
 [%%expect {|
 Line 2, characters 15-16:
 2 |   : _ @ many = x
@@ -477,8 +555,9 @@ Line 1, characters 78-79:
 Error: This value is "once" but is expected to be "many".
 |}]
 
-let variant_u_record_does_not_cross (x : non_crossing variant_u_record @ once)
-  : _ @ many = x
+let variant_u_record_does_not_cross (x : non_crossing variant_u_record @ once) :
+    _ @ many =
+  x
 [%%expect {|
 Line 2, characters 15-16:
 2 |   : _ @ many = x
@@ -495,7 +574,8 @@ Error: This value is "once" but is expected to be "many".
 |}]
 
 let first_field_does_not_cross
-  (x : (non_crossing, crossing) record_u_prod2 @ once) : _ @ many = x
+    (x : (non_crossing, crossing) record_u_prod2 @ once) : _ @ many =
+  x
 [%%expect {|
 Line 2, characters 68-69:
 2 |   (x : (non_crossing, crossing) record_u_prod2 @ once) : _ @ many = x
@@ -504,7 +584,8 @@ Error: This value is "once" but is expected to be "many".
 |}]
 
 let second_field_does_not_cross
-  (x : (crossing, non_crossing) record_u_prod2 @ once) : _ @ many = x
+    (x : (crossing, non_crossing) record_u_prod2 @ once) : _ @ many =
+  x
 [%%expect {|
 Line 2, characters 68-69:
 2 |   (x : (crossing, non_crossing) record_u_prod2 @ once) : _ @ many = x
@@ -513,7 +594,8 @@ Error: This value is "once" but is expected to be "many".
 |}]
 
 let first_element_does_not_cross (x : (non_crossing, crossing) tuple_u2 @ once)
-  : _ @ many = x
+    : _ @ many =
+  x
 [%%expect {|
 Line 2, characters 15-16:
 2 |   : _ @ many = x
@@ -522,7 +604,8 @@ Error: This value is "once" but is expected to be "many".
 |}]
 
 let second_element_does_not_cross (x : (crossing, non_crossing) tuple_u2 @ once)
-  : _ @ many = x
+    : _ @ many =
+  x
 [%%expect {|
 Line 2, characters 15-16:
 2 |   : _ @ many = x
@@ -534,18 +617,29 @@ Error: This value is "once" but is expected to be "many".
 (* Uniqueness *)
 
 type crossing : value mod aliased
+
 let contents_cross (x : crossing @ aliased) : _ @ unique = x
+
 let record_u_crosses (x : crossing record_u @ aliased) : _ @ unique = x
-let record_u_prod_crosses (x : crossing record_u_prod @ aliased)
-  : _ @ unique = x
+
+let record_u_prod_crosses (x : crossing record_u_prod @ aliased) : _ @ unique =
+  x
+
 let variant_u_crosses (x : crossing variant_u @ aliased) : _ @ unique = x
-let variant_u_record_crosses (x : crossing variant_u_record @ aliased)
-  : _ @ unique = x
+
+let variant_u_record_crosses (x : crossing variant_u_record @ aliased) : _
+    @ unique =
+  x
+
 let nested_crosses (x : crossing nested @ aliased) : _ @ unique = x
-let record_u_prod2_crosses (x : (crossing, crossing) record_u_prod2 @ aliased)
-  : _ @ unique = x
-let tuple_u2_crosses (x : (crossing, crossing) tuple_u2 @ aliased)
-  : _ @ unique = x
+
+let record_u_prod2_crosses (x : (crossing, crossing) record_u_prod2 @ aliased) :
+    _ @ unique =
+  x
+
+let tuple_u2_crosses (x : (crossing, crossing) tuple_u2 @ aliased) : _ @ unique
+    =
+  x
 [%%expect {|
 type crossing : value mod aliased
 val contents_cross : crossing -> crossing @ unique = <fun>
@@ -574,8 +668,8 @@ Line 1, characters 70-71:
 Error: This value is "aliased" but is expected to be "unique".
 |}]
 
-let record_u_does_not_cross (x : non_crossing record_u @ aliased)
-  : _ @ unique = x
+let record_u_does_not_cross (x : non_crossing record_u @ aliased) : _ @ unique =
+  x
 [%%expect {|
 Line 2, characters 17-18:
 2 |   : _ @ unique = x
@@ -583,8 +677,9 @@ Line 2, characters 17-18:
 Error: This value is "aliased" but is expected to be "unique".
 |}]
 
-let record_u_prod_does_not_cross (x : non_crossing record_u_prod @ aliased)
-  : _ @ unique = x
+let record_u_prod_does_not_cross (x : non_crossing record_u_prod @ aliased) : _
+    @ unique =
+  x
 [%%expect {|
 Line 2, characters 17-18:
 2 |   : _ @ unique = x
@@ -592,8 +687,9 @@ Line 2, characters 17-18:
 Error: This value is "aliased" but is expected to be "unique".
 |}]
 
-let variant_u_does_not_cross (x : non_crossing variant_u @ aliased)
-  : _ @ unique = x
+let variant_u_does_not_cross (x : non_crossing variant_u @ aliased) : _ @ unique
+    =
+  x
 [%%expect {|
 Line 2, characters 17-18:
 2 |   : _ @ unique = x
@@ -602,7 +698,8 @@ Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 let variant_u_record_does_not_cross
-  (x : non_crossing variant_u_record @ aliased) : _ @ unique = x
+    (x : non_crossing variant_u_record @ aliased) : _ @ unique =
+  x
 [%%expect {|
 Line 2, characters 63-64:
 2 |   (x : non_crossing variant_u_record @ aliased) : _ @ unique = x
@@ -619,7 +716,8 @@ Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 let first_field_does_not_cross
-  (x : (non_crossing, crossing) record_u_prod2 @ aliased) : _ @ unique = x
+    (x : (non_crossing, crossing) record_u_prod2 @ aliased) : _ @ unique =
+  x
 [%%expect {|
 Line 2, characters 73-74:
 2 |   (x : (non_crossing, crossing) record_u_prod2 @ aliased) : _ @ unique = x
@@ -628,7 +726,8 @@ Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 let second_field_does_not_cross
-  (x : (crossing, non_crossing) record_u_prod2 @ aliased) : _ @ unique = x
+    (x : (crossing, non_crossing) record_u_prod2 @ aliased) : _ @ unique =
+  x
 [%%expect {|
 Line 2, characters 73-74:
 2 |   (x : (crossing, non_crossing) record_u_prod2 @ aliased) : _ @ unique = x
@@ -637,7 +736,8 @@ Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 let first_element_does_not_cross
-  (x : (non_crossing, crossing) tuple_u2 @ aliased) : _ @ unique = x
+    (x : (non_crossing, crossing) tuple_u2 @ aliased) : _ @ unique =
+  x
 [%%expect {|
 Line 2, characters 67-68:
 2 |   (x : (non_crossing, crossing) tuple_u2 @ aliased) : _ @ unique = x
@@ -646,7 +746,8 @@ Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 let second_element_does_not_cross
-  (x : (crossing, non_crossing) tuple_u2 @ aliased) : _ @ unique = x
+    (x : (crossing, non_crossing) tuple_u2 @ aliased) : _ @ unique =
+  x
 [%%expect {|
 Line 2, characters 67-68:
 2 |   (x : (crossing, non_crossing) tuple_u2 @ aliased) : _ @ unique = x
@@ -658,18 +759,30 @@ Error: This value is "aliased" but is expected to be "unique".
 (* Statefulness *)
 
 type crossing : value mod stateless
+
 let contents_cross (x : crossing @ stateful) : _ @ stateless = x
+
 let record_u_crosses (x : crossing record_u @ stateful) : _ @ stateless = x
-let record_u_prod_crosses (x : crossing record_u_prod @ stateful)
-  : _ @ stateless = x
+
+let record_u_prod_crosses (x : crossing record_u_prod @ stateful) : _
+    @ stateless =
+  x
+
 let variant_u_crosses (x : crossing variant_u @ stateful) : _ @ stateless = x
-let variant_u_record_crosses (x : crossing variant_u_record @ stateful)
-  : _ @ stateless = x
+
+let variant_u_record_crosses (x : crossing variant_u_record @ stateful) : _
+    @ stateless =
+  x
+
 let nested_crosses (x : crossing nested @ stateful) : _ @ stateless = x
+
 let record_u_prod2_crosses (x : (crossing, crossing) record_u_prod2 @ stateful)
-  : _ @ stateless = x
-let tuple_u2_crosses (x : (crossing, crossing) tuple_u2 @ stateful)
-  : _ @ stateless = x
+    : _ @ stateless =
+  x
+
+let tuple_u2_crosses (x : (crossing, crossing) tuple_u2 @ stateful) : _
+    @ stateless =
+  x
 [%%expect {|
 type crossing : value mod stateless
 val contents_cross : crossing -> crossing @ stateless = <fun>
@@ -698,8 +811,9 @@ Line 1, characters 74-75:
 Error: This value is "stateful" but is expected to be "stateless".
 |}]
 
-let record_u_does_not_cross (x : non_crossing record_u @ stateful)
-  : _ @ stateless = x
+let record_u_does_not_cross (x : non_crossing record_u @ stateful) : _
+    @ stateless =
+  x
 [%%expect {|
 Line 2, characters 20-21:
 2 |   : _ @ stateless = x
@@ -707,8 +821,9 @@ Line 2, characters 20-21:
 Error: This value is "stateful" but is expected to be "stateless".
 |}]
 
-let record_u_prod_does_not_cross (x : non_crossing record_u_prod @ stateful)
-  : _ @ stateless = x
+let record_u_prod_does_not_cross (x : non_crossing record_u_prod @ stateful) : _
+    @ stateless =
+  x
 [%%expect {|
 Line 2, characters 20-21:
 2 |   : _ @ stateless = x
@@ -716,8 +831,9 @@ Line 2, characters 20-21:
 Error: This value is "stateful" but is expected to be "stateless".
 |}]
 
-let variant_u_does_not_cross (x : non_crossing variant_u @ stateful)
-  : _ @ stateless = x
+let variant_u_does_not_cross (x : non_crossing variant_u @ stateful) : _
+    @ stateless =
+  x
 [%%expect {|
 Line 2, characters 20-21:
 2 |   : _ @ stateless = x
@@ -726,7 +842,8 @@ Error: This value is "stateful" but is expected to be "stateless".
 |}]
 
 let variant_u_record_does_not_cross
-  (x : non_crossing variant_u_record @ stateful) : _ @ stateless = x
+    (x : non_crossing variant_u_record @ stateful) : _ @ stateless =
+  x
 [%%expect {|
 Line 2, characters 67-68:
 2 |   (x : non_crossing variant_u_record @ stateful) : _ @ stateless = x
@@ -734,8 +851,8 @@ Line 2, characters 67-68:
 Error: This value is "stateful" but is expected to be "stateless".
 |}]
 
-let nested_does_not_cross (x : non_crossing nested @ stateful)
-  : _ @ stateless = x
+let nested_does_not_cross (x : non_crossing nested @ stateful) : _ @ stateless =
+  x
 [%%expect {|
 Line 2, characters 20-21:
 2 |   : _ @ stateless = x
@@ -744,7 +861,8 @@ Error: This value is "stateful" but is expected to be "stateless".
 |}]
 
 let first_field_does_not_cross
-  (x : (non_crossing, crossing) record_u_prod2 @ stateful) : _ @ stateless = x
+    (x : (non_crossing, crossing) record_u_prod2 @ stateful) : _ @ stateless =
+  x
 [%%expect {|
 Line 2, characters 77-78:
 2 |   (x : (non_crossing, crossing) record_u_prod2 @ stateful) : _ @ stateless = x
@@ -753,7 +871,8 @@ Error: This value is "stateful" but is expected to be "stateless".
 |}]
 
 let second_field_does_not_cross
-  (x : (crossing, non_crossing) record_u_prod2 @ stateful) : _ @ stateless = x
+    (x : (crossing, non_crossing) record_u_prod2 @ stateful) : _ @ stateless =
+  x
 [%%expect {|
 Line 2, characters 77-78:
 2 |   (x : (crossing, non_crossing) record_u_prod2 @ stateful) : _ @ stateless = x
@@ -762,7 +881,8 @@ Error: This value is "stateful" but is expected to be "stateless".
 |}]
 
 let first_element_does_not_cross
-  (x : (non_crossing, crossing) tuple_u2 @ stateful) : _ @ stateless = x
+    (x : (non_crossing, crossing) tuple_u2 @ stateful) : _ @ stateless =
+  x
 [%%expect {|
 Line 2, characters 71-72:
 2 |   (x : (non_crossing, crossing) tuple_u2 @ stateful) : _ @ stateless = x
@@ -771,7 +891,8 @@ Error: This value is "stateful" but is expected to be "stateless".
 |}]
 
 let second_element_does_not_cross
-  (x : (crossing, non_crossing) tuple_u2 @ stateful) : _ @ stateless = x
+    (x : (crossing, non_crossing) tuple_u2 @ stateful) : _ @ stateless =
+  x
 [%%expect {|
 Line 2, characters 71-72:
 2 |   (x : (crossing, non_crossing) tuple_u2 @ stateful) : _ @ stateless = x
@@ -783,18 +904,30 @@ Error: This value is "stateful" but is expected to be "stateless".
 (* Visibility *)
 
 type crossing : value mod immutable
+
 let contents_cross (x : crossing @ immutable) : _ @ read_write = x
+
 let record_u_crosses (x : crossing record_u @ immutable) : _ @ read_write = x
-let record_u_prod_crosses (x : crossing record_u_prod @ immutable)
-  : _ @ read_write = x
+
+let record_u_prod_crosses (x : crossing record_u_prod @ immutable) : _
+    @ read_write =
+  x
+
 let variant_u_crosses (x : crossing variant_u @ immutable) : _ @ read_write = x
-let variant_u_record_crosses (x : crossing variant_u_record @ immutable)
-  : _ @ read_write = x
+
+let variant_u_record_crosses (x : crossing variant_u_record @ immutable) : _
+    @ read_write =
+  x
+
 let nested_crosses (x : crossing nested @ immutable) : _ @ read_write = x
+
 let record_u_prod2_crosses (x : (crossing, crossing) record_u_prod2 @ immutable)
-  : _ @ read_write = x
-let tuple_u2_crosses (x : (crossing, crossing) tuple_u2 @ immutable)
-  : _ @ read_write = x
+    : _ @ read_write =
+  x
+
+let tuple_u2_crosses (x : (crossing, crossing) tuple_u2 @ immutable) : _
+    @ read_write =
+  x
 [%%expect {|
 type crossing : value mod immutable
 val contents_cross : crossing @ immutable -> crossing = <fun>
@@ -823,8 +956,9 @@ Line 1, characters 76-77:
 Error: This value is "immutable" but is expected to be "read_write".
 |}]
 
-let record_u_does_not_cross (x : non_crossing record_u @ immutable)
-  : _ @ read_write = x
+let record_u_does_not_cross (x : non_crossing record_u @ immutable) : _
+    @ read_write =
+  x
 [%%expect {|
 Line 2, characters 21-22:
 2 |   : _ @ read_write = x
@@ -832,8 +966,9 @@ Line 2, characters 21-22:
 Error: This value is "immutable" but is expected to be "read_write".
 |}]
 
-let record_u_prod_does_not_cross (x : non_crossing record_u_prod @ immutable)
-  : _ @ read_write = x
+let record_u_prod_does_not_cross (x : non_crossing record_u_prod @ immutable) :
+    _ @ read_write =
+  x
 [%%expect {|
 Line 2, characters 21-22:
 2 |   : _ @ read_write = x
@@ -841,8 +976,9 @@ Line 2, characters 21-22:
 Error: This value is "immutable" but is expected to be "read_write".
 |}]
 
-let variant_u_does_not_cross (x : non_crossing variant_u @ immutable)
-  : _ @ read_write = x
+let variant_u_does_not_cross (x : non_crossing variant_u @ immutable) : _
+    @ read_write =
+  x
 [%%expect {|
 Line 2, characters 21-22:
 2 |   : _ @ read_write = x
@@ -851,7 +987,8 @@ Error: This value is "immutable" but is expected to be "read_write".
 |}]
 
 let variant_u_record_does_not_cross
-  (x : non_crossing variant_u_record @ immutable) : _ @ read_write = x
+    (x : non_crossing variant_u_record @ immutable) : _ @ read_write =
+  x
 [%%expect {|
 Line 2, characters 69-70:
 2 |   (x : non_crossing variant_u_record @ immutable) : _ @ read_write = x
@@ -859,8 +996,9 @@ Line 2, characters 69-70:
 Error: This value is "immutable" but is expected to be "read_write".
 |}]
 
-let nested_does_not_cross (x : non_crossing nested @ immutable)
-  : _ @ read_write = x
+let nested_does_not_cross (x : non_crossing nested @ immutable) : _ @ read_write
+    =
+  x
 [%%expect {|
 Line 2, characters 21-22:
 2 |   : _ @ read_write = x
@@ -869,7 +1007,8 @@ Error: This value is "immutable" but is expected to be "read_write".
 |}]
 
 let first_field_does_not_cross
-  (x : (non_crossing, crossing) record_u_prod2 @ immutable) : _ @ read_write = x
+    (x : (non_crossing, crossing) record_u_prod2 @ immutable) : _ @ read_write =
+  x
 [%%expect {|
 Line 2, characters 79-80:
 2 |   (x : (non_crossing, crossing) record_u_prod2 @ immutable) : _ @ read_write = x
@@ -878,7 +1017,8 @@ Error: This value is "immutable" but is expected to be "read_write".
 |}]
 
 let second_field_does_not_cross
-  (x : (crossing, non_crossing) record_u_prod2 @ immutable) : _ @ read_write = x
+    (x : (crossing, non_crossing) record_u_prod2 @ immutable) : _ @ read_write =
+  x
 [%%expect {|
 Line 2, characters 79-80:
 2 |   (x : (crossing, non_crossing) record_u_prod2 @ immutable) : _ @ read_write = x
@@ -887,7 +1027,8 @@ Error: This value is "immutable" but is expected to be "read_write".
 |}]
 
 let first_element_does_not_cross
-  (x : (non_crossing, crossing) tuple_u2 @ immutable) : _ @ read_write = x
+    (x : (non_crossing, crossing) tuple_u2 @ immutable) : _ @ read_write =
+  x
 [%%expect {|
 Line 2, characters 73-74:
 2 |   (x : (non_crossing, crossing) tuple_u2 @ immutable) : _ @ read_write = x
@@ -896,7 +1037,8 @@ Error: This value is "immutable" but is expected to be "read_write".
 |}]
 
 let second_element_does_not_cross
-  (x : (crossing, non_crossing) tuple_u2 @ immutable) : _ @ read_write = x
+    (x : (crossing, non_crossing) tuple_u2 @ immutable) : _ @ read_write =
+  x
 [%%expect {|
 Line 2, characters 73-74:
 2 |   (x : (crossing, non_crossing) tuple_u2 @ immutable) : _ @ read_write = x
@@ -908,18 +1050,30 @@ Error: This value is "immutable" but is expected to be "read_write".
 (* Portability *)
 
 type crossing : value mod portable
+
 let contents_cross (x : crossing @ nonportable) : _ @ portable = x
+
 let record_u_crosses (x : crossing record_u @ nonportable) : _ @ portable = x
-let record_u_prod_crosses (x : crossing record_u_prod @ nonportable)
-  : _ @ portable = x
+
+let record_u_prod_crosses (x : crossing record_u_prod @ nonportable) : _
+    @ portable =
+  x
+
 let variant_u_crosses (x : crossing variant_u @ nonportable) : _ @ portable = x
-let variant_u_record_crosses (x : crossing variant_u_record @ nonportable)
-  : _ @ portable = x
+
+let variant_u_record_crosses (x : crossing variant_u_record @ nonportable) : _
+    @ portable =
+  x
+
 let nested_crosses (x : crossing nested @ nonportable) : _ @ portable = x
+
 let record_u_prod2_crosses
-  (x : (crossing, crossing) record_u_prod2 @ nonportable) : _ @ portable = x
-let tuple_u2_crosses (x : (crossing, crossing) tuple_u2 @ nonportable)
-  : _ @ portable = x
+    (x : (crossing, crossing) record_u_prod2 @ nonportable) : _ @ portable =
+  x
+
+let tuple_u2_crosses (x : (crossing, crossing) tuple_u2 @ nonportable) : _
+    @ portable =
+  x
 [%%expect {|
 type crossing : value mod portable
 val contents_cross : crossing -> crossing @ portable = <fun>
@@ -948,8 +1102,9 @@ Line 1, characters 76-77:
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
-let record_u_does_not_cross (x : non_crossing record_u @ nonportable)
-  : _ @ portable = x
+let record_u_does_not_cross (x : non_crossing record_u @ nonportable) : _
+    @ portable =
+  x
 [%%expect {|
 Line 2, characters 19-20:
 2 |   : _ @ portable = x
@@ -958,7 +1113,8 @@ Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 let record_u_prod_does_not_cross (x : non_crossing record_u_prod @ nonportable)
-  : _ @ portable = x
+    : _ @ portable =
+  x
 [%%expect {|
 Line 2, characters 19-20:
 2 |   : _ @ portable = x
@@ -966,8 +1122,9 @@ Line 2, characters 19-20:
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
-let variant_u_does_not_cross (x : non_crossing variant_u @ nonportable)
-  : _ @ portable = x
+let variant_u_does_not_cross (x : non_crossing variant_u @ nonportable) : _
+    @ portable =
+  x
 [%%expect {|
 Line 2, characters 19-20:
 2 |   : _ @ portable = x
@@ -976,7 +1133,8 @@ Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 let variant_u_record_does_not_cross
-  (x : non_crossing variant_u_record @ nonportable) : _ @ portable = x
+    (x : non_crossing variant_u_record @ nonportable) : _ @ portable =
+  x
 [%%expect {|
 Line 2, characters 69-70:
 2 |   (x : non_crossing variant_u_record @ nonportable) : _ @ portable = x
@@ -984,8 +1142,9 @@ Line 2, characters 69-70:
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
-let nested_does_not_cross (x : non_crossing nested @ nonportable)
-  : _ @ portable = x
+let nested_does_not_cross (x : non_crossing nested @ nonportable) : _ @ portable
+    =
+  x
 [%%expect {|
 Line 2, characters 19-20:
 2 |   : _ @ portable = x
@@ -994,7 +1153,8 @@ Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 let first_field_does_not_cross
-  (x : (non_crossing, crossing) record_u_prod2 @ nonportable) : _ @ portable = x
+    (x : (non_crossing, crossing) record_u_prod2 @ nonportable) : _ @ portable =
+  x
 [%%expect {|
 Line 2, characters 79-80:
 2 |   (x : (non_crossing, crossing) record_u_prod2 @ nonportable) : _ @ portable = x
@@ -1003,7 +1163,8 @@ Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 let second_field_does_not_cross
-  (x : (crossing, non_crossing) record_u_prod2 @ nonportable) : _ @ portable = x
+    (x : (crossing, non_crossing) record_u_prod2 @ nonportable) : _ @ portable =
+  x
 [%%expect {|
 Line 2, characters 79-80:
 2 |   (x : (crossing, non_crossing) record_u_prod2 @ nonportable) : _ @ portable = x
@@ -1012,7 +1173,8 @@ Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 let first_element_does_not_cross
-  (x : (non_crossing, crossing) tuple_u2 @ nonportable) : _ @ portable = x
+    (x : (non_crossing, crossing) tuple_u2 @ nonportable) : _ @ portable =
+  x
 [%%expect {|
 Line 2, characters 73-74:
 2 |   (x : (non_crossing, crossing) tuple_u2 @ nonportable) : _ @ portable = x
@@ -1021,7 +1183,8 @@ Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 let second_element_does_not_cross
-  (x : (crossing, non_crossing) tuple_u2 @ nonportable) : _ @ portable = x
+    (x : (crossing, non_crossing) tuple_u2 @ nonportable) : _ @ portable =
+  x
 [%%expect {|
 Line 2, characters 73-74:
 2 |   (x : (crossing, non_crossing) tuple_u2 @ nonportable) : _ @ portable = x
@@ -1033,18 +1196,30 @@ Error: This value is "nonportable" but is expected to be "portable".
 (* Contention *)
 
 type crossing : value mod contended
+
 let contents_cross (x : crossing @ contended) : _ @ uncontended = x
+
 let record_u_crosses (x : crossing record_u @ contended) : _ @ uncontended = x
-let record_u_prod_crosses (x : crossing record_u_prod @ contended)
-  : _ @ uncontended = x
+
+let record_u_prod_crosses (x : crossing record_u_prod @ contended) : _
+    @ uncontended =
+  x
+
 let variant_u_crosses (x : crossing variant_u @ contended) : _ @ uncontended = x
-let variant_u_record_crosses (x : crossing variant_u_record @ contended)
-  : _ @ uncontended = x
+
+let variant_u_record_crosses (x : crossing variant_u_record @ contended) : _
+    @ uncontended =
+  x
+
 let nested_crosses (x : crossing nested @ contended) : _ @ uncontended = x
+
 let record_u_prod2_crosses (x : (crossing, crossing) record_u_prod2 @ contended)
-  : _ @ uncontended = x
-let tuple_u2_crosses (x : (crossing, crossing) tuple_u2 @ contended)
-  : _ @ uncontended = x
+    : _ @ uncontended =
+  x
+
+let tuple_u2_crosses (x : (crossing, crossing) tuple_u2 @ contended) : _
+    @ uncontended =
+  x
 [%%expect {|
 type crossing : value mod contended
 val contents_cross : crossing @ contended -> crossing = <fun>
@@ -1073,8 +1248,9 @@ Line 1, characters 77-78:
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
-let record_u_does_not_cross (x : non_crossing record_u @ contended)
-  : _ @ uncontended = x
+let record_u_does_not_cross (x : non_crossing record_u @ contended) : _
+    @ uncontended =
+  x
 [%%expect {|
 Line 2, characters 22-23:
 2 |   : _ @ uncontended = x
@@ -1082,8 +1258,9 @@ Line 2, characters 22-23:
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
-let record_u_prod_does_not_cross (x : non_crossing record_u_prod @ contended)
-  : _ @ uncontended = x
+let record_u_prod_does_not_cross (x : non_crossing record_u_prod @ contended) :
+    _ @ uncontended =
+  x
 [%%expect {|
 Line 2, characters 22-23:
 2 |   : _ @ uncontended = x
@@ -1091,8 +1268,9 @@ Line 2, characters 22-23:
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
-let variant_u_does_not_cross (x : non_crossing variant_u @ contended)
-  : _ @ uncontended = x
+let variant_u_does_not_cross (x : non_crossing variant_u @ contended) : _
+    @ uncontended =
+  x
 [%%expect {|
 Line 2, characters 22-23:
 2 |   : _ @ uncontended = x
@@ -1101,7 +1279,8 @@ Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
 let variant_u_record_does_not_cross
-  (x : non_crossing variant_u_record @ contended) : _ @ uncontended = x
+    (x : non_crossing variant_u_record @ contended) : _ @ uncontended =
+  x
 [%%expect {|
 Line 2, characters 70-71:
 2 |   (x : non_crossing variant_u_record @ contended) : _ @ uncontended = x
@@ -1109,8 +1288,9 @@ Line 2, characters 70-71:
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
-let nested_does_not_cross (x : non_crossing nested @ contended)
-  : _ @ uncontended = x
+let nested_does_not_cross (x : non_crossing nested @ contended) : _
+    @ uncontended =
+  x
 [%%expect {|
 Line 2, characters 22-23:
 2 |   : _ @ uncontended = x
@@ -1119,8 +1299,9 @@ Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
 let first_field_does_not_cross
-  (x : (non_crossing, crossing) record_u_prod2 @ contended)
-  : _ @ uncontended = x
+    (x : (non_crossing, crossing) record_u_prod2 @ contended) : _ @ uncontended
+    =
+  x
 [%%expect {|
 Line 3, characters 22-23:
 3 |   : _ @ uncontended = x
@@ -1129,8 +1310,9 @@ Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
 let second_field_does_not_cross
-  (x : (crossing, non_crossing) record_u_prod2 @ contended)
-  : _ @ uncontended = x
+    (x : (crossing, non_crossing) record_u_prod2 @ contended) : _ @ uncontended
+    =
+  x
 [%%expect {|
 Line 3, characters 22-23:
 3 |   : _ @ uncontended = x
@@ -1139,7 +1321,8 @@ Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
 let first_element_does_not_cross
-  (x : (non_crossing, crossing) tuple_u2 @ contended) : _ @ uncontended = x
+    (x : (non_crossing, crossing) tuple_u2 @ contended) : _ @ uncontended =
+  x
 [%%expect {|
 Line 2, characters 74-75:
 2 |   (x : (non_crossing, crossing) tuple_u2 @ contended) : _ @ uncontended = x
@@ -1148,7 +1331,8 @@ Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
 let second_element_does_not_cross
-  (x : (crossing, non_crossing) tuple_u2 @ contended) : _ @ uncontended = x
+    (x : (crossing, non_crossing) tuple_u2 @ contended) : _ @ uncontended =
+  x
 [%%expect {|
 Line 2, characters 74-75:
 2 |   (x : (crossing, non_crossing) tuple_u2 @ contended) : _ @ uncontended = x
@@ -1160,18 +1344,29 @@ Error: This value is "contended" but is expected to be "uncontended".
 (* Staticity *)
 
 type crossing : value mod dynamic
+
 let contents_cross (x : crossing @ dynamic) : _ @ static = x
+
 let record_u_crosses (x : crossing record_u @ dynamic) : _ @ static = x
-let record_u_prod_crosses (x : crossing record_u_prod @ dynamic)
-  : _ @ static = x
+
+let record_u_prod_crosses (x : crossing record_u_prod @ dynamic) : _ @ static =
+  x
+
 let variant_u_crosses (x : crossing variant_u @ dynamic) : _ @ static = x
-let variant_u_record_crosses (x : crossing variant_u_record @ dynamic)
-  : _ @ static = x
+
+let variant_u_record_crosses (x : crossing variant_u_record @ dynamic) : _
+    @ static =
+  x
+
 let nested_crosses (x : crossing nested @ dynamic) : _ @ static = x
-let record_u_prod2_crosses (x : (crossing, crossing) record_u_prod2 @ dynamic)
-  : _ @ static = x
-let tuple_u2_crosses (x : (crossing, crossing) tuple_u2 @ dynamic)
-  : _ @ static = x
+
+let record_u_prod2_crosses (x : (crossing, crossing) record_u_prod2 @ dynamic) :
+    _ @ static =
+  x
+
+let tuple_u2_crosses (x : (crossing, crossing) tuple_u2 @ dynamic) : _ @ static
+    =
+  x
 [%%expect {|
 type crossing : value mod dynamic
 val contents_cross : crossing -> crossing @ static = <fun>
@@ -1200,8 +1395,8 @@ Line 1, characters 70-71:
 Error: This value is "dynamic" but is expected to be "static".
 |}]
 
-let record_u_does_not_cross (x : non_crossing record_u @ dynamic)
-  : _ @ static = x
+let record_u_does_not_cross (x : non_crossing record_u @ dynamic) : _ @ static =
+  x
 [%%expect {|
 Line 2, characters 17-18:
 2 |   : _ @ static = x
@@ -1209,8 +1404,9 @@ Line 2, characters 17-18:
 Error: This value is "dynamic" but is expected to be "static".
 |}]
 
-let record_u_prod_does_not_cross (x : non_crossing record_u_prod @ dynamic)
-  : _ @ static = x
+let record_u_prod_does_not_cross (x : non_crossing record_u_prod @ dynamic) : _
+    @ static =
+  x
 [%%expect {|
 Line 2, characters 17-18:
 2 |   : _ @ static = x
@@ -1218,8 +1414,9 @@ Line 2, characters 17-18:
 Error: This value is "dynamic" but is expected to be "static".
 |}]
 
-let variant_u_does_not_cross (x : non_crossing variant_u @ dynamic)
-  : _ @ static = x
+let variant_u_does_not_cross (x : non_crossing variant_u @ dynamic) : _ @ static
+    =
+  x
 [%%expect {|
 Line 2, characters 17-18:
 2 |   : _ @ static = x
@@ -1228,7 +1425,8 @@ Error: This value is "dynamic" but is expected to be "static".
 |}]
 
 let variant_u_record_does_not_cross
-  (x : non_crossing variant_u_record @ dynamic) : _ @ static = x
+    (x : non_crossing variant_u_record @ dynamic) : _ @ static =
+  x
 [%%expect {|
 Line 2, characters 63-64:
 2 |   (x : non_crossing variant_u_record @ dynamic) : _ @ static = x
@@ -1245,7 +1443,8 @@ Error: This value is "dynamic" but is expected to be "static".
 |}]
 
 let first_field_does_not_cross
-  (x : (non_crossing, crossing) record_u_prod2 @ dynamic) : _ @ static = x
+    (x : (non_crossing, crossing) record_u_prod2 @ dynamic) : _ @ static =
+  x
 [%%expect {|
 Line 2, characters 73-74:
 2 |   (x : (non_crossing, crossing) record_u_prod2 @ dynamic) : _ @ static = x
@@ -1254,7 +1453,8 @@ Error: This value is "dynamic" but is expected to be "static".
 |}]
 
 let second_field_does_not_cross
-  (x : (crossing, non_crossing) record_u_prod2 @ dynamic) : _ @ static = x
+    (x : (crossing, non_crossing) record_u_prod2 @ dynamic) : _ @ static =
+  x
 [%%expect {|
 Line 2, characters 73-74:
 2 |   (x : (crossing, non_crossing) record_u_prod2 @ dynamic) : _ @ static = x
@@ -1263,7 +1463,8 @@ Error: This value is "dynamic" but is expected to be "static".
 |}]
 
 let first_element_does_not_cross
-  (x : (non_crossing, crossing) tuple_u2 @ dynamic) : _ @ static = x
+    (x : (non_crossing, crossing) tuple_u2 @ dynamic) : _ @ static =
+  x
 [%%expect {|
 Line 2, characters 67-68:
 2 |   (x : (non_crossing, crossing) tuple_u2 @ dynamic) : _ @ static = x
@@ -1272,7 +1473,8 @@ Error: This value is "dynamic" but is expected to be "static".
 |}]
 
 let second_element_does_not_cross
-  (x : (crossing, non_crossing) tuple_u2 @ dynamic) : _ @ static = x
+    (x : (crossing, non_crossing) tuple_u2 @ dynamic) : _ @ static =
+  x
 [%%expect {|
 Line 2, characters 67-68:
 2 |   (x : (crossing, non_crossing) tuple_u2 @ dynamic) : _ @ static = x
