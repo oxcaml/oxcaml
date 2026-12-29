@@ -80,6 +80,7 @@ let get_level_ops : type a. a t -> (module Extension_level with type t = a) =
   | Rec_type_parameters -> (module Unit)
   | Laws -> (module Unit)
   | Type_directed_scalar_literal_disambiguation -> (module Unit)
+  | Loop_control -> (module Unit)
 
 (* We'll do this in a more principled way later. *)
 (* CR layouts: Note that layouts is only "mostly" erasable, because of annoying
@@ -96,7 +97,7 @@ let is_erasable : type a. a t -> bool = function
   | Comprehensions | Include_functor | Polymorphic_parameters | Immutable_arrays
   | Module_strengthening | SIMD | Small_numbers | Instances | Let_mutable
   | Runtime_metaprogramming | Rec_type_parameters
-  | Type_directed_scalar_literal_disambiguation ->
+  | Type_directed_scalar_literal_disambiguation | Loop_control ->
     false
 
 let maturity_of_unique_for_drf = Stable
@@ -127,6 +128,7 @@ module Exist_pair = struct
     | Pair (Rec_type_parameters, ()) -> Some Stable
     | Pair (Laws, ()) -> Some Alpha
     | Pair (Type_directed_scalar_literal_disambiguation, ()) -> Some Stable
+    | Pair (Loop_control, ()) -> Some Stable
 
   let is_erasable : t -> bool = function Pair (ext, _) -> is_erasable ext
 
@@ -145,7 +147,7 @@ module Exist_pair = struct
         ( (( Comprehensions | Include_functor | Polymorphic_parameters
            | Immutable_arrays | Module_strengthening | Instances | Overwriting
            | Let_mutable | Runtime_metaprogramming | Mode_polymorphism_printing
-           | Rec_type_parameters | Laws
+           | Rec_type_parameters | Laws | Loop_control
            | Type_directed_scalar_literal_disambiguation ) as ext),
           _ ) ->
       to_string ext
@@ -191,6 +193,7 @@ module Exist_pair = struct
     | "laws" -> Some (Pair (Laws, ()))
     | "type_directed_scalar_literal_disambiguation" ->
       Some (Pair (Type_directed_scalar_literal_disambiguation, ()))
+    | "loop_control" -> Some (Pair (Loop_control, ()))
     | _ -> None
 end
 
@@ -218,7 +221,8 @@ let all_extensions =
     Pack Runtime_metaprogramming;
     Pack Rec_type_parameters;
     Pack Laws;
-    Pack Type_directed_scalar_literal_disambiguation ]
+    Pack Type_directed_scalar_literal_disambiguation;
+    Pack Loop_control ]
 
 (**********************************)
 (* string conversions *)
@@ -266,12 +270,13 @@ let equal_t (type a b) (a : a t) (b : b t) : (a, b) Misc.eq option =
   | ( Type_directed_scalar_literal_disambiguation,
       Type_directed_scalar_literal_disambiguation ) ->
     Some Refl
+  | Loop_control, Loop_control -> Some Refl
   | ( ( Comprehensions | Mode | Unique | Overwriting | Include_functor
       | Polymorphic_parameters | Immutable_arrays | Module_strengthening
       | Layouts | SIMD | Small_numbers | Instances | Let_mutable | Layout_poly
       | Runtime_metaprogramming | Mode_polymorphism | Mode_polymorphism_printing
       | Rec_type_parameters | Laws | Type_directed_scalar_literal_disambiguation
-        ),
+      | Loop_control ),
       _ ) ->
     None
 
