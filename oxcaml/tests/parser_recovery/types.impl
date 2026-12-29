@@ -92,3 +92,7 @@ type u = int
 (*** an empty type parameter list ***)
 type ( = A
 type u = int
+
+(*** noast: stray comma before > in an object type ***)
+type t = < m : int , > list
+type u = int

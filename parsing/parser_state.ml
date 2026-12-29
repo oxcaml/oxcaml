@@ -368,10 +368,6 @@ let column (pos : position) = pos.pos_cnum - pos.pos_bol
 
 let starts_line p = p.startp.pos_lnum > p.prev_endp.pos_lnum
 
-type 'a step =
-  | Continue of 'a
-  | Stop of bool
-
 (* The identifier of an attribute or an extension can be made of keywords,
    such as [end] in [[@@@end]], [[%foo.struct]] or [let%struct]. When tokens
    are scanned to match brackets, these are seen as identifiers. *)
@@ -434,54 +430,60 @@ let has_items = function
   | LBRACKETPERCENTPERCENT -> true
   | _ -> false
 
-(* Runs [step] over the tokens, from the current one (which must not be in the
-   identifier of an attribute), until the end of the input or a [;;]. The result
-   is then [at_end], or [at_inner_semisemi] at a [;;] that is in a bracket that
-   was opened during the scan and contains items ([brackets] are those
-   brackets). Such a [;;] doesn't end the phrase, so the scan goes on past it,
-   except in a toplevel phrase: the bracket may not be closed, and what follows
-   the [;;] then belongs to the next phrase. *)
-let scan ?at_inner_semisemi p ~init ~at_end ~step =
-  let rec loop i acc state brackets token startp ~previous =
-    match token with
-    | EOF -> at_end
-    | SEMISEMI when not (List.exists has_items brackets) -> at_end
-    | SEMISEMI when p.s.phrase ->
-      Option.value at_inner_semisemi ~default:at_end
-    | _ ->
-      let token, state = in_attribute_id state token in
-      match step acc token startp ~previous with
-      | Stop result -> result
-      | Continue acc ->
-        let brackets =
-          if opens token then token :: brackets
-          else if closes token then
-            match brackets with [] -> [] | _ :: rest -> rest
-          else brackets
-        in
-        match nth_ahead p i with
-        | Lexer_error _ -> at_end
-        | Lexeme { token; startp = next; _ } ->
-          loop (i + 1) acc state brackets token next ~previous:startp
+type step = Continue | Found | Absent
+
+(* Scan from the current token (which must not be in an attribute identifier).
+   [brackets] contains the brackets opened during the scan that are still open
+   before the token. Return the number of tokens up to and including the one
+   where the search succeeded, or [None] on failure. *)
+let scan p ~at_semisemi ~step =
+  let rec loop i state brackets token startp ~previous =
+    let seen, state = in_attribute_id state token in
+    let action =
+      match token with
+      | EOF -> Absent
+      | SEMISEMI -> at_semisemi brackets
+      | _ -> step ~brackets seen startp ~previous
+    in
+    match action with
+    | Found -> Some i
+    | Absent -> None
+    | Continue ->
+      let brackets =
+        if opens seen then seen :: brackets
+        else if closes seen then
+          match brackets with [] -> [] | _ :: rest -> rest
+        else brackets
+      in
+      match nth_ahead p i with
+      | Lexer_error _ -> None
+      | Lexeme { token; startp = next; _ } ->
+        loop (i + 1) state brackets token next ~previous:startp
   in
-  loop 1 init Outside [] p.token p.startp ~previous:p.prev_endp
+  loop 1 Outside [] p.token p.startp ~previous:p.prev_endp
+
+(* Scan past a [;;] inside a bracket that contains items, except in a toplevel
+   phrase: the bracket may not be closed and the next phrase unavailable. *)
+let scan_item ?(at_inner_semisemi = Absent) p ~step =
+  scan p ~step ~at_semisemi:(fun brackets ->
+    if not (List.exists has_items brackets) then Absent
+    else if p.s.phrase then at_inner_semisemi
+    else Continue)
 
 let let_has_in p =
-  (* [lets] is the number of [let] that are waiting for their [in], and [depth]
-     the number of brackets that were opened since the current token. *)
+  (* The number of [let] that are waiting for their [in]. *)
+  let lets = ref 0 in
   (* Not knowing is taken as having one, which keeps the [let] in its
      expression, as when there is no error. *)
-  scan p ~init:(0, 0) ~at_end:false ~at_inner_semisemi:true
-    ~step:(fun (lets, depth) token _ ~previous:_ ->
-      if opens token then Continue (lets, depth + 1)
-      else if closes token then
-        if depth = 0 then Stop false else Continue (lets, depth - 1)
+  scan_item p ~at_inner_semisemi:Found
+    ~step:(fun ~brackets token _ ~previous:_ ->
+      if brackets <> [] then Continue
       else
         match token with
-        | LET | LETOP _ when depth = 0 -> Continue (lets + 1, depth)
-        | IN when depth = 0 ->
-          if lets = 1 then Stop true else Continue (lets - 1, depth)
-        | _ -> Continue (lets, depth))
+        | LET | LETOP _ -> incr lets; Continue
+        | IN -> decr lets; if !lets = 0 then Found else Continue
+        | _ -> if closes token then Absent else Continue)
+  |> Option.is_some
 
 let at_item_let p =
   match p.token with
@@ -503,39 +505,30 @@ let looks_like_item p token (startp : position) ~(previous : position) =
       | CLASS | KIND | LAW -> true
       | _ -> false)
 
+let find_closer closer ~brackets token =
+  if brackets <> [] then Continue
+  (* The requested closer may also be an operator, like [>], and therefore
+     not a closing bracket in general. *)
+  else if token == closer then Found
+  else if closes token then Absent
+  else Continue
+
 let closer_ahead p closer =
-  scan p ~init:0 ~at_end:false
-    ~step:(fun depth token startp ~previous ->
-      if looks_like_item p token startp ~previous then Stop false
-      else if opens token then Continue (depth + 1)
-      else if closes token then
-        if depth = 0 then Stop (token == closer) else Continue (depth - 1)
-      else Continue depth)
+  scan_item p ~step:(fun ~brackets token startp ~previous ->
+    if looks_like_item p token startp ~previous then Absent
+    else find_closer closer ~brackets token)
+  |> Option.is_some
 
 (* Whether [closer] comes ahead, before an unmatched closing bracket, at the
    same depth of brackets. The toplevel can't read past a [;;]: if one comes
    first at the same depth, the result is [at_semisemi]. *)
 let closer_before_unmatched p ~at_semisemi closer =
-  let rec loop i depth state token =
-    match token with
-    | EOF -> false
-    | SEMISEMI when depth = 0 -> at_semisemi
-    | SEMISEMI -> true
-    | _ ->
-      let token, state = in_attribute_id state token in
-      if depth = 0 && token == closer then true
-      else if closes token && depth = 0 then false
-      else
-        let depth =
-          if opens token then depth + 1
-          else if closes token then depth - 1
-          else depth
-        in
-        match nth_ahead p i with
-        | Lexer_error _ -> false
-        | Lexeme { token; _ } -> loop (i + 1) depth state token
-  in
-  loop 1 0 Outside p.token
+  scan p
+    ~at_semisemi:(fun brackets ->
+      if brackets <> [] || at_semisemi then Found else Absent)
+    ~step:(fun ~brackets token _ ~previous:_ ->
+      find_closer closer ~brackets token)
+  |> Option.is_some
 
 let balanced_closer_ahead p closer =
   closer_before_unmatched p ~at_semisemi:true closer
@@ -667,28 +660,17 @@ let wanted p =
       p.s.frames
 
 let skip p =
-  let closed_ahead =
-    opens p.token
-    && scan p ~init:0 ~at_end:false
-         ~step:(fun depth token startp ~previous ->
-           if depth > 0 && looks_like_item p token startp ~previous
-           then Stop false
-           else if opens token then Continue (depth + 1)
-           else if closes token then
-             if depth = 1 then Stop true else Continue (depth - 1)
-           else Continue depth)
-  in
-  let rec skip_group depth state =
-    let token, state = in_attribute_id state p.token in
-    let depth =
-      if opens token then depth + 1
-      else if closes token then depth - 1
-      else depth
+  if not (opens p.token) then advance p
+  else
+    let length =
+      scan_item p ~step:(fun ~brackets token startp ~previous ->
+        match brackets with
+        | [] -> Continue
+        | _ when looks_like_item p token startp ~previous -> Absent
+        | [_] when closes token -> Found
+        | _ -> Continue)
     in
-    advance p;
-    if depth > 0 then skip_group depth state
-  in
-  if closed_ahead then skip_group 0 Outside else advance p
+    for _ = 1 to Option.value length ~default:1 do advance p done
 
 let rec resync p ~until =
   if not (until p.token || wanted p) then begin

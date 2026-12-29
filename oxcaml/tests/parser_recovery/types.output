@@ -1420,4 +1420,16 @@ type u = int
     ]
 ]
 
-==== 23 cases, 0 violations
+==== types.impl, line 97: stray comma before > in an object type [impl]
+  97 | type t = < m : int , > list
+  98 | type u = int
+---- 1 error
+File "types.impl", line 97, characters 19-20:
+97 | type t = < m : int , > list
+                        ^
+Error: Syntax error: unexpected ',', expected '>'
+---- as source, with holes as [%hole]
+type t = < m: int   >  list
+type u = int
+
+==== 24 cases, 0 violations
