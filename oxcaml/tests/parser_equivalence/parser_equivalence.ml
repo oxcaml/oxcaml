@@ -373,6 +373,8 @@ let snippets =
         "let _ = .< x >. let _ = .~ x";
         "let _ = <[ x ]> let _ = $x";
         "type t : immediate type ('a : float64) u = 'a";
+        "type t = (('a : value, string) result [@test])";
+        "type t = int -> (('x : float64, bool, 'y : value) triple)";
         "type t = int -> int @ local val f : int @ local -> int";
         "let f x = match x with exception E -> 1 | effect E, k -> 2";
         "let _ = M.(x) let _ = M.[x] let _ = M.{x} let _ = M.(+)";
@@ -454,6 +456,12 @@ let snippets =
         "module M := N";
         "type t : value mod portable";
         "val x : 'a. 'a -> 'a";
+        (* The same prefix can introduce a binder or a type argument. *)
+        "val f : ('a : value). 'a -> 'a";
+        "val f : ('a : value) 'b. ('a, 'b) result";
+        "val f : ('a : value) list";
+        "val f : ('a : value, string) result";
+        "val f : ('a : value mod portable, int) result list -> bool";
         "class c : object end";
         "module F : functor (X : S) -> S";
         "val f : ?x:int -> ~y:int -> unit";

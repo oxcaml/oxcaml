@@ -1150,7 +1150,7 @@ type paren_type_contents =
   | Paren_package of
       (string Location.loc option * attributes) * module_type * Location.t
       (** [(module S)], converted once the [)] is checked, like Menhir *)
-  | Paren_var of string * jkind_annotation  (** [('a : k)] *)
+  | Paren_var of string Location.loc * jkind_annotation  (** [('a : k)] *)
   | Paren_any of jkind_annotation  (** [(_ : k)] *)
   | Paren_of_kind of jkind_annotation  (** [(type : k)] *)
   | Paren_poly of core_type_desc  (** [('a. t)], only in a [param_type] *)
@@ -1162,8 +1162,7 @@ type poly_prefix =
   | Prefix_repr of string Location.loc list  (** [(repr_ 'a).] *)
   | Prefix_layouts of string Location.loc list  (** [layout_ l.] *)
   | Not_poly of core_type option
-      (** Not a polymorphic type, which starts with this [('a : k)] if it
-          had to be parsed to find out *)
+      (** The initial atomic type, if we parsed one to rule out a binder. *)
 
 (* Whether the current token continues a [typevar_list] after a [typevar]:
    ['a] or [('a : k)]. (No type can be followed by ['] or [(].) *)
@@ -1176,7 +1175,7 @@ let at_typevar_list p =
   p.token == QUOTE
   && (match peek p 2 with DOT | QUOTE | LPAREN -> true | _ -> false)
 
-(* [('a : k)], which is a [typevar] or an [atomic_type] *)
+(* [('a : k] can start a binder, an annotated type or an argument list. *)
 let at_jkind_typevar p =
   p.token == LPAREN && peek p 1 == QUOTE && peek p 3 == COLON
 
@@ -1819,13 +1818,10 @@ and poly_prefix p ~all_forms =
   in
   if at_typevar_list p then Prefix_vars (dot (typevar_list p))
   else if at_jkind_typevar p then begin
-    let var = typevar p in
-    if p.token == DOT || starts_typevar p then
-      Prefix_vars (dot (typevars_from p [var]))
-    else begin
-      let name, jkind = var in
-      Not_poly (Some (mktyp ~loc:(sloc p startp) (Ptyp_var (name.txt, jkind))))
-    end
+    match paren_type p ~param:false with
+    | Paren_var (name, jkind) when p.token == DOT || starts_typevar p ->
+      Prefix_vars (dot (typevars_from p [name, Some jkind]))
+    | contents -> Not_poly (Some (paren_type_head p startp contents))
   end
   else if all_forms && p.token == LPAREN && peek p 1 == REPR then
     Prefix_repr (dot (typevar_repr_list p))
@@ -2219,12 +2215,12 @@ and paren_type p ~param =
       | QUOTE when peek p 2 == COLON ->
         let startp = p.startp in
         advance p;
-        let name = ident p in
+        let name = with_rhs p ident in
         expect p COLON;
         let jkind = jkind_annotation p in
         if p.token == COMMA then
           paren_type_params p
-            (mktyp ~loc:(sloc p startp) (Ptyp_var (name, Some jkind)))
+            (mktyp ~loc:(sloc p startp) (Ptyp_var (name.txt, Some jkind)))
         else Paren_var (name, jkind)
       | _ when param -> begin
           let startp = p.startp in
@@ -2289,7 +2285,7 @@ and paren_type_head p startp contents =
   | Paren_package (ext_attrs, mty, loc) ->
     let package = package_of_module_type p mty ~loc in
     mktyp_attrs ~loc:(sloc p startp) (Ptyp_package package) ext_attrs
-  | Paren_var (name, jkind) -> mk (Ptyp_var (name, Some jkind))
+  | Paren_var (name, jkind) -> mk (Ptyp_var (name.txt, Some jkind))
   | Paren_any jkind -> mk (Ptyp_any (Some jkind))
   | Paren_of_kind jkind -> mk (Ptyp_of_kind jkind)
   | Paren_poly desc ->
