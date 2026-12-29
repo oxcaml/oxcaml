@@ -27,6 +27,7 @@ type t =
   ; output_file : string
   ; linkall : bool
   ; dynlink : bool
+  ; link_info : bool
   ; mklib : bool
   ; enable_source_maps : bool
   }
@@ -77,11 +78,41 @@ let options () =
     in
     Arg.(value & flag & info [ "dynlink"; "toplevel" ] ~doc)
   in
-  let build_t common no_sourcemap sourcemap output_file manifests files linkall dynlink mklib
-      =
+  let no_link_info =
+    let doc =
+      "Do not emit the _link_info module, which only dynlink and the toplevel use. It \
+       holds an array with an entry per compilation unit, which can exceed the size \
+       limit of array.new_fixed in large programs. Cannot be combined with \
+       $(b,--dynlink) or $(b,--toplevel)."
+    in
+    Arg.(value & flag & info [ "no-link-info" ] ~doc)
+  in
+  let build_t
+      common
+      no_sourcemap
+      sourcemap
+      output_file
+      manifests
+      files
+      linkall
+      dynlink
+      no_link_info
+      mklib =
     let enable_source_maps = (not no_sourcemap) && sourcemap in
-    `Ok
-      { common; output_file; manifests; files; linkall; dynlink; mklib; enable_source_maps }
+    if no_link_info && dynlink
+    then `Error (false, "--no-link-info cannot be combined with --dynlink or --toplevel")
+    else
+      `Ok
+        { common
+        ; output_file
+        ; manifests
+        ; files
+        ; linkall
+        ; dynlink
+        ; link_info = not no_link_info
+        ; mklib
+        ; enable_source_maps
+        }
   in
   let t =
     Term.(
@@ -94,6 +125,7 @@ let options () =
       $ files
       $ linkall
       $ dynlink
+      $ no_link_info
       $ mklib)
   in
   Term.ret t
@@ -108,13 +140,21 @@ let f
         _
         (* TODO: when [dynlink] is false, the linker could optimize references
          to globals, since the full set of modules is known at link time. *)
+    ; link_info
     ; enable_source_maps
     ; mklib
     } =
   Js_of_ocaml_compiler.Config.set_target `Wasm;
   Jsoo_cmdline.Arg.eval common;
   Js_of_ocaml_compiler.Dune_manifests_reader.set manifests;
-  Link.link ~output_file ~linkall ~mklib ~enable_source_maps ~embedded_files:[] ~files
+  Link.link
+    ~output_file
+    ~linkall
+    ~mklib
+    ~link_info
+    ~enable_source_maps
+    ~embedded_files:[]
+    ~files
 
 let info =
   Info.make
