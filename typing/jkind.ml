@@ -3902,6 +3902,7 @@ module Format_history = struct
     | Dummy_jkind ->
       format_with_notify_js ppf
         "it's assigned a dummy kind that should have been overwritten"
+    | Boxed_record -> fprintf ppf "it's a boxed record type"
 
   let format_value_or_null_creation_reason ppf ~layout_or_kind :
       History.value_or_null_creation_reason -> _ = function
@@ -5338,6 +5339,7 @@ module Debug_printers = struct
   let scannable_creation_reason ppf : History.scannable_creation_reason -> _ =
     function
     | Dummy_jkind -> fprintf ppf "Dummy_jkind"
+    | Boxed_record -> fprintf ppf "Boxed_record"
 
   let value_or_null_creation_reason ppf :
       History.value_or_null_creation_reason -> _ = function

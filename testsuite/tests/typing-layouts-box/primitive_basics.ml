@@ -30,15 +30,20 @@ let same_shape (a : Obj.t) (b : Obj.t) =
     && Obj.size a = Obj.size b
     && Obj.Uniform_or_mixed.(repr (of_block a) = repr (of_block b))
 
-let check_shape boxed record =
-  assert (same_shape (Obj.repr boxed) (Obj.repr record))
+(* Singleton [inherit] records are conservatively [value_or_null].
+   Today, we never box as null, so this is safe. *)
+external repr : ('a : value_or_null). 'a -> Obj.t = "%obj_magic"
+
+let check_shape boxed record = assert (same_shape (repr boxed) (repr record))
 [%%expect{|
 val same_shape : Obj.t -> Obj.t -> bool = <fun>
+external repr : 'a -> Obj.t = "%obj_magic"
 val check_shape : 'a -> 'b -> unit = <fun>
 |}]
 
 (* Prevents the optimizer from simplifying [unbox (box x)]. *)
-external hide : ('a[@local_opt]) -> ('a[@local_opt]) = "%opaque"
+external hide : ('a : value_or_null).
+  ('a[@local_opt]) -> ('a[@local_opt]) = "%opaque"
 [%%expect{|
 external hide : ('a [@local_opt]) -> ('a [@local_opt]) = "%opaque"
 |}]
@@ -250,16 +255,6 @@ let () =
 [%%expect{|
 |}]
 
-(* [fr] is laid out like a boxed float, so an array of them can be a flat float
-   array. *)
-type fr = { inherit f : float# }
-let () =
-  let floats = Array.make 2 (hide { f = #3.25 }) in
-  assert (float_bits_equal (box_float floats.(1).f) 3.25)
-[%%expect{|
-type fr = { inherit f : float#; }
-|}]
-
 (* Layout-polymorphic construction, projection and matching *)
 type ('a : any) binh = { inherit b : 'a }
 let () =
@@ -294,7 +289,8 @@ val ordinary : string binh = {b = "hello"}
 
 (* [stack_] is currently accepted even though this [inherit] record is an
    immediate. See the CR on [Pbox] in [Lambda.primitive_may_allocate]. *)
-external is_immediate : 'a @ local -> bool = "%obj_is_int"
+external is_immediate : ('a : value_or_null). 'a @ local -> bool
+  = "%obj_is_int"
 let () = assert (is_immediate (stack_ { b = #42s }))
 [%%expect{|
 external is_immediate : 'a @ local -> bool = "%obj_is_int"

@@ -1297,8 +1297,9 @@ let transl_declaration env sdecl (id, uid) =
               Record_dummy { represent_as_float_array },
               (match lbls' with
                | [{ Types.ld_inherit = Inherited; _ }] ->
-                 (* CR box: be more precise. *)
-                 Jkind.Builtin.value ~why:Boxed_record
+                 (* CR box: be more precise, and keep this up to date with
+                    [for_boxed_record]. *)
+                 Jkind.Builtin.scannable ~why:Boxed_record
                | _ -> Jkind.for_non_float ~why:Boxed_record)
           in
           Ttype_record lbls, Type_record(lbls', rep, None), jkind
@@ -2312,13 +2313,10 @@ let compute_record_kind (type rep) env loc (form : rep record_form)
   | Unboxed_product, _, _ ->
     let reprs, repr_summary = compute_repr_summary env lbls in
     let jkind =
-      match form, reprs with
-      | Legacy, [{ lbl = { ld_inherit = Inherited; _ }; _ }] ->
-        (* CR box: be more precise here. *)
-        Jkind.Builtin.value ~why:Boxed_record
-      | Legacy, _ ->
+      match form with
+      | Legacy ->
           Jkind.for_boxed_record (List.map (fun { lbl; _ } -> lbl) reprs)
-      | Unboxed_product, _ ->
+      | Unboxed_product ->
         let lbls_with_layouts =
           List.map
             (fun { lbl; jkind; _ } ->

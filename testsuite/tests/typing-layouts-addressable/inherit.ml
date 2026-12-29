@@ -311,15 +311,15 @@ Error: Signature mismatch:
 |}]
 
 (* The most precise kinds that these currently have. *)
-(* CR box: Boxed records with an [inherit] field get kind [value], with no mode
-   crossing. We should give them more precise kinds. *)
-type t : value (* non_pointer *) = { inherit a : int8# }
+(* CR box: Boxed records with an [inherit] field get kind [value_or_null], with
+   no mode crossing. We should give them more precise (box) kinds. *)
+type t : value_or_null (* non_pointer *) = { inherit a : int8# }
 type u : bits8 = t#
 
-type w : value (* non_pointer64 *) = { inherit w : int32_u }
+type w : value_or_null (* non_pointer64 *) = { inherit w : int32_u }
 
 (* Not a flat float record, so it has an unboxed version *)
-type tf : value = { inherit x : float }
+type tf : value_or_null = { inherit x : float }
 type uf : value = tf#
 
 [%%expect{|
@@ -336,7 +336,7 @@ type t : value non_float = { inherit x : float# }
 Line 1, characters 0-49:
 1 | type t : value non_float = { inherit x : float# }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The layout of type "t" is value
+Error: The layout of type "t" is value_or_null
          because it's a boxed record type.
        But the layout of type "t" must be a sublayout of value non_float
          because of the annotation on the declaration of the type t.
@@ -344,7 +344,25 @@ Error: The layout of type "t" is value
        the layout value non_float.
 |}]
 
-type ('a : any) tp : value (* any box *) = { inherit a : 'a }
+(* Also rejected within a recursive group, before the final kind is known *)
+type ('a : value non_float) req_nf
+type t = { inherit x : float# }
+and u = t req_nf
+[%%expect{|
+type ('a : value non_float) req_nf
+Line 2, characters 0-31:
+2 | type t = { inherit x : float# }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error:
+       The layout of t is value_or_null
+         because it's a boxed record type.
+       But the layout of t must be a sublayout of value non_float
+         because of the definition of req_nf at line 1, characters 0-34.
+       Note: The kinds mutable_data, immutable_data, and sync_data have
+       the layout value non_float.
+|}]
+
+type ('a : any) tp : value_or_null (* any box *) = { inherit a : 'a }
 type ('a : any) up : any with 'a = 'a tp#
 [%%expect{|
 type ('a : any) tp = { inherit a : 'a; }
@@ -358,8 +376,8 @@ type ti : value non_pointer = int8# tp
 Line 1, characters 0-38:
 1 | type ti : value non_pointer = int8# tp
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The layout of type "int8# tp" is value
-         because of the definition of tp at line 1, characters 0-61.
+Error: The layout of type "int8# tp" is value_or_null
+         because of the definition of tp at line 1, characters 0-69.
        But the layout of type "int8# tp" must be a sublayout of
            value non_pointer
          because of the definition of ti at line 1, characters 0-38.

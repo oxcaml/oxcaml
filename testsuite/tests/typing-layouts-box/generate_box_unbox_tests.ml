@@ -545,7 +545,14 @@ let harness =
 let check name what ok = if not ok then failwith (name ^ ": failed " ^ what)
 
 (* Prevents the optimizer from simplifying [unbox (box x)]. *)
-external hide : ('a[@local_opt]) -> ('a[@local_opt]) = "%opaque"
+external hide : ('a : value_or_null).
+  ('a[@local_opt]) -> ('a[@local_opt]) = "%opaque"
+
+(* [inh] is conservatively [value_or_null]. Today, we never use [null] in a
+   boxed representation, so this is safe. *)
+external repr : ('a : value_or_null). 'a -> Obj.t = "%obj_magic"
+external magic : ('a : value_or_null) ('b : value_or_null). 'a -> 'b
+  = "%obj_magic"
 
 (* The number of random inputs that each test runs on *)
 let num_draws = 100
@@ -571,11 +578,11 @@ let same_shape (a : Obj.t) (b : Obj.t) =
 let check_inherit name ~boxed ~inherit_u ~inherit_is_u ~unbox_is_u i =
   let r = inherit_u i in
   check name "{ a = u } has the shape of box u"
-    (same_shape (Obj.repr r) (Obj.repr boxed));
+    (same_shape (repr r) (repr boxed));
   check name "{ a = u }.a = u" (inherit_is_u (hide r) i);
   (* magic, since we don't have type equalities for [inh] *)
-  check name "(box u).a = u" (inherit_is_u (Obj.magic (hide boxed)) i);
-  check name "unbox { a = u } = u" (unbox_is_u (Obj.magic (hide r)) i)
+  check name "(box u).a = u" (inherit_is_u (magic (hide boxed)) i);
+  check name "unbox { a = u } = u" (unbox_is_u (magic (hide r)) i)
 
 (* Checks that boxing and unboxing are inverses, that boxing/unboxing is
    the same as constructing the boxed/unboxed version directly, and that
@@ -591,11 +598,11 @@ let test_pair name ~mk_b ~(eq_b : 'b @ local -> 'b @ local -> bool) ~box_u
     collect draw;
     check name "box u = b" (eq_b boxed b);
     check name "box u has the shape of b"
-      (same_shape (Obj.repr boxed) (Obj.repr b));
+      (same_shape (repr boxed) (repr b));
     check name "unbox b = u" (unbox_is_u (hide b) i);
     check name "unbox (box u) = u" (unbox_is_u boxed i);
     check_inherit name ~boxed ~inherit_u ~inherit_is_u ~unbox_is_u i;
-    check name "{ a = u } = b" (eq_b (Obj.magic (hide (inherit_u i))) b);
+    check name "{ a = u } = b" (eq_b (magic (hide (inherit_u i))) b);
     check name "unbox (box b) = b" (eq_b (unbox (hide (box b))) b);
     check_inherit (name ^ " box") ~boxed:(hide (box b))
       ~inherit_u:(fun _ -> { a = b })
