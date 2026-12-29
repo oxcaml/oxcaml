@@ -472,7 +472,7 @@ type t = A of { inherit a : int8# }
 Line 1, characters 16-33:
 1 | type t = A of { inherit a : int8# }
                     ^^^^^^^^^^^^^^^^^
-Error: "inherit" is only supported on the last field of a record
+Error: "inherit" is not supported on inlined records
 |}]
 
 type t = ..
@@ -482,7 +482,7 @@ type t = ..
 Line 2, characters 17-34:
 2 | type t += A of { inherit a : int8# }
                      ^^^^^^^^^^^^^^^^^
-Error: "inherit" is only supported on the last field of a record
+Error: "inherit" is not supported on inlined records
 |}]
 
 type t = A of { b : int; inherit a : int8# }
@@ -490,7 +490,7 @@ type t = A of { b : int; inherit a : int8# }
 Line 1, characters 25-42:
 1 | type t = A of { b : int; inherit a : int8# }
                              ^^^^^^^^^^^^^^^^^
-Error: "inherit" is only supported on the last field of a record
+Error: "inherit" is not supported on inlined records
 |}]
 
 type t = A of { inherit a : int8# } [@@unboxed]
@@ -498,7 +498,7 @@ type t = A of { inherit a : int8# } [@@unboxed]
 Line 1, characters 16-33:
 1 | type t = A of { inherit a : int8# } [@@unboxed]
                     ^^^^^^^^^^^^^^^^^
-Error: "inherit" is only supported on the last field of a record
+Error: "inherit" is not supported on inlined records
 |}]
 
 (**** [inherit] is not allowed with the flat float record attributes ****)

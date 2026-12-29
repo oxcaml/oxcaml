@@ -91,6 +91,7 @@ type error =
   | Duplicate_label of string
   | Unboxed_atomic_label
   | Inherit_unsupported
+  | Inherit_in_inlined_record
   | Inherit_mutable_label
   | Inherit_with_float_record_attribute of string
   | Recursive_abbrev of string * Env.t * reaching_type_path
@@ -600,6 +601,15 @@ let transl_labels (type rep) ~(record_form : rep record_form) ~new_var_jkind
          Error.log_and_raise loc (Duplicate_label name);
        all_labels := String.Set.add name !all_labels)
     lbls;
+  let inherit_unsupported loc =
+    let err =
+      match (kloc : jkind_sort_loc) with
+      | Inlined_record _ -> Inherit_in_inlined_record
+      | Record _ | Record_unboxed_product | Cstr_tuple _ | Mixed_product
+      | External | External_with_layout_poly -> Inherit_unsupported
+    in
+    Error.log_and_raise loc err
+  in
   let rec check_inherit_labels = function
     | [] -> ()
     | { pld_inherit = Inherited; pld_mutable = Mutable; pld_loc; _ } :: _ ->
@@ -613,10 +623,9 @@ let transl_labels (type rep) ~(record_form : rep record_form) ~new_var_jkind
          Builtin_attributes.warning_scope pld_attributes (fun () ->
            Location.prerr_warning pld_loc Warnings.Redundant_inherit)
        | Inlined_record _ | Cstr_tuple _ | Mixed_product | External
-       | External_with_layout_poly ->
-         Error.log_and_raise pld_loc Inherit_unsupported)
+       | External_with_layout_poly -> inherit_unsupported pld_loc)
     | { pld_inherit = Inherited; pld_loc; _ } :: _ ->
-      Error.log_and_raise pld_loc Inherit_unsupported
+      inherit_unsupported pld_loc
     | { pld_inherit = Not_inherited; _ } :: rest -> check_inherit_labels rest
   in
   check_inherit_labels lbls;
@@ -5738,6 +5747,10 @@ let report_error ~loc = function
   | Inherit_unsupported ->
       Location.errorf ~loc
         "%a is only supported on the last field of a record"
+        Style.inline_code "inherit"
+  | Inherit_in_inlined_record ->
+      Location.errorf ~loc
+        "%a is not supported on inlined records"
         Style.inline_code "inherit"
   | Inherit_mutable_label ->
       Location.errorf ~loc "%a fields cannot be mutable"

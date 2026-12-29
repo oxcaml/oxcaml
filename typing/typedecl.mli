@@ -185,6 +185,7 @@ type error =
   | Duplicate_label of string
   | Unboxed_atomic_label
   | Inherit_unsupported
+  | Inherit_in_inlined_record
   | Inherit_mutable_label
   | Inherit_with_float_record_attribute of string
   | Recursive_abbrev of string * Env.t * reaching_type_path
