@@ -775,8 +775,10 @@ let string_like_load ~dbg kind width ~str ~index =
     let ba_data =
       C.load ~dbg Word_out_of_heap_data_pointer Mutable ~addr:ba_data_addr
     in
-    C.bind "ba_data" ba_data (fun str ->
-        string_like_load_aux ~ptr_out_of_heap:true ~dbg width ~str ~index)
+    (* [ba_data] is not bound here, so that [index] is evaluated before it. If
+       [index] allocates, the GC could otherwise free the data: [ba_data] does
+       not keep the bigstring alive. *)
+    string_like_load_aux ~ptr_out_of_heap:true ~dbg width ~str:ba_data ~index
 
 let bytes_or_bigstring_set_aux ~ptr_out_of_heap ~dbg width ~bytes ~index
     ~new_value =
@@ -812,9 +814,9 @@ let bytes_or_bigstring_set ~dbg kind width ~bytes ~index ~new_value =
     | Bigstring ->
       let addr = C.field_address bytes 1 dbg in
       let ba_data = C.load ~dbg Word_out_of_heap_data_pointer Mutable ~addr in
-      C.bind "ba_data" ba_data (fun bytes ->
-          bytes_or_bigstring_set_aux ~ptr_out_of_heap:true ~dbg width ~bytes
-            ~index ~new_value)
+      (* As in [string_like_load], [ba_data] must be evaluated last. *)
+      bytes_or_bigstring_set_aux ~ptr_out_of_heap:true ~dbg width ~bytes:ba_data
+        ~index ~new_value
   in
   C.return_unit dbg expr
 
