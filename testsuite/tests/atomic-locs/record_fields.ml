@@ -932,7 +932,9 @@ let project (t : Mixed_blocks_rec.t) = t.field
 (let
   (project =
      (function {nlocal = 0} t : int
-       (atomic_load_mixed_field 1 (#(int,float),value<int>) t)))
+       (atomic_load_mixed_field 1 (#(addressable int,addressable float),
+                                   value<int>)
+         t)))
   (apply (field_imm 1 (global Toploop!)) "project" project))
 val project : Mixed_blocks_rec.t -> int = <fun>
 |}]
@@ -941,7 +943,9 @@ let set (t: Mixed_blocks_rec.t) = t.field <- 42
 (let
   (set =
      (function {nlocal = 0} t : int
-       (atomic_set_mixed_field 1 (#(int,float),value<int>) t 42)))
+       (atomic_set_mixed_field 1 (#(addressable int,addressable float),
+                                  value<int>)
+         t 42)))
   (apply (field_imm 1 (global Toploop!)) "set" set))
 val set : Mixed_blocks_rec.t -> unit = <fun>
 |}]

@@ -970,6 +970,8 @@ let const_path local = function
       (* The builtins store their arguments in a block of values. *)
       begin match structured_constant_layout c with
       | Pvalue _ -> true
+      (* [addressable] is never redundantly applied *)
+      | Paddressable _
       | Ptop | Punboxed_float _ | Punboxed_or_untagged_integer _
       | Punboxed_vector _ | Punboxed_mask | Pvoid | Punboxed_product _
       | Pbottom | Psplicevar _ -> false
