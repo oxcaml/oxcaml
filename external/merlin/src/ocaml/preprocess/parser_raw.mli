@@ -135,7 +135,6 @@ type token =
   | DOLLAR
   | DOCSTRING of (Docstrings.docstring)
   | DO
-  | DEREF
   | CONSTRAINT
   | COMMENT of (string * Location.t)
   | COMMA
@@ -151,6 +150,7 @@ type token =
   | BARRBRACKET
   | BARBAR
   | BAR
+  | BANGCARET
   | BANG
   | BACKQUOTE
   | ATAT
@@ -160,9 +160,9 @@ type token =
   | ANDOP of (string)
   | AND
   | AMPERSAND
+  | AMPERCARET
   | AMPERAMPER
   | ADDR_IMM
-  | ADDR
 
 (* This exception is raised by the monolithic API functions. *)
 
@@ -344,7 +344,6 @@ module MenhirInterpreter : sig
     | T_DOLLAR : unit terminal
     | T_DOCSTRING : (Docstrings.docstring) terminal
     | T_DO : unit terminal
-    | T_DEREF : unit terminal
     | T_CONSTRAINT : unit terminal
     | T_COMMENT : (string * Location.t) terminal
     | T_COMMA : unit terminal
@@ -360,6 +359,7 @@ module MenhirInterpreter : sig
     | T_BARRBRACKET : unit terminal
     | T_BARBAR : unit terminal
     | T_BAR : unit terminal
+    | T_BANGCARET : unit terminal
     | T_BANG : unit terminal
     | T_BACKQUOTE : unit terminal
     | T_ATAT : unit terminal
@@ -369,9 +369,9 @@ module MenhirInterpreter : sig
     | T_ANDOP : (string) terminal
     | T_AND : unit terminal
     | T_AMPERSAND : unit terminal
+    | T_AMPERCARET : unit terminal
     | T_AMPERAMPER : unit terminal
     | T_ADDR_IMM : unit terminal
-    | T_ADDR : unit terminal
   
   (* The indexed type of nonterminal symbols. *)
   
@@ -547,7 +547,7 @@ module MenhirInterpreter : sig
     | N_mk_longident_mod_ext_longident_type_trailing_no_hash_ : (Longident.t) nonterminal
     | N_mk_longident_mod_ext_longident_type_trailing_hash_ : (Longident.t) nonterminal
     | N_mk_longident_mod_ext_longident_ident_ : (Longident.t) nonterminal
-    | N_mk_longident_mod_ext_longident___anonymous_52_ : (Longident.t) nonterminal
+    | N_mk_longident_mod_ext_longident___anonymous_53_ : (Longident.t) nonterminal
     | N_mk_longident_mod_ext_longident_UIDENT_ : (Longident.t) nonterminal
     | N_mk_longident_mod_ext_longident_LIDENT_ : (Longident.t) nonterminal
     | N_method_ : ((string Location.loc * Asttypes.private_flag * Parsetree.class_field_kind) *
