@@ -1445,10 +1445,13 @@ let ternary_primitive _env dbg f (_x_simple : Simple.t option)
           let addr = C.add_int_ptr ~ptr_out_of_heap:false x y dbg in
           C.caml_modify ~dbg addr z
         in
-        let write_into_block x (mode : Alloc_mode.For_assignments.t) =
-          match mode with
-          | Heap -> write_into_heap x
-          | Local ->
+        let write_into_block x (init : P.Init_or_assign.t) =
+          match init with
+          | Initialization ->
+            let addr = C.add_int_ptr ~ptr_out_of_heap:false x y dbg in
+            C.caml_initialize ~dbg addr z
+          | Assignment Heap -> write_into_heap x
+          | Assignment Local ->
             (* divide to convert offset from bytes to field number *)
             C.caml_modify_local ~dbg x
               (C.lsr_int y (Cconst_int (C.log2_size_addr, dbg)) dbg)
@@ -1458,7 +1461,7 @@ let ternary_primitive _env dbg f (_x_simple : Simple.t option)
            NULL, in which case byte_offset is a pointer we store to directly.
            See comment under [Write_offset] in [flambda_primitive.mli]. *)
         match write_offset_kind with
-        | Into_block mode -> write_into_block x mode
+        | Into_block init -> write_into_block x init
         | Into_heap -> write_into_heap x
         | Into_block_or_off_heap mode ->
           (* The base is used both in the test and in one of the arms, so it is
@@ -1468,12 +1471,19 @@ let ternary_primitive _env dbg f (_x_simple : Simple.t option)
               C.ite ~dbg base_is_null
                 ~then_:
                   (C.store ~dbg memory_chunk Assignment ~addr:y ~new_value:z)
-                ~else_:(write_into_block x mode) ~then_dbg:dbg ~else_dbg:dbg
+                ~else_:(write_into_block x (Assignment mode))
+                ~then_dbg:dbg ~else_dbg:dbg
                 ~then_annots:Branch_annotations.default
                 ~else_annots:Branch_annotations.default)
       else
+        let init : Cmm.initialization_or_assignment =
+          match write_offset_kind with
+          | Into_block Initialization -> Initialization
+          | Into_block (Assignment _) | Into_block_or_off_heap _ | Into_heap ->
+            Assignment
+        in
         let addr = C.add_int_ptr ~ptr_out_of_heap:false x y dbg in
-        C.store ~dbg memory_chunk Assignment ~addr ~new_value:z
+        C.store ~dbg memory_chunk init ~addr ~new_value:z
     in
     C.return_unit dbg store
 

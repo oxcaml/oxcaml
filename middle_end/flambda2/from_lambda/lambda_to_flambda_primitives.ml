@@ -3556,9 +3556,9 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       "Closure_convertion.convert_primitive: Expected unboxed product of \
        length 2 as first arg to ptr primitive %a (%a)"
       Printlambda.primitive prim H.print_list_of_lists_of_simple_or_prim args
-  | Pset_idx (layout, mode), [[ptr]; [idx]; new_values] ->
+  | Pset_idx (layout, init), [[ptr]; [idx]; new_values] ->
     convert_pset_indirect ~machine_width ~dbg prim
-      (Into_block (Alloc_mode.For_assignments.from_lambda mode))
+      (Into_block (convert_init_or_assign init))
       layout ~ptr ~idx ~new_values
   | Pset_ptr (layout, mode), [[ptr; idx]; new_values] ->
     convert_pset_indirect ~machine_width ~dbg prim

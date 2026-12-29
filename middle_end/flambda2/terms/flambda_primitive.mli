@@ -611,7 +611,7 @@ type int_atomic_op =
 
 module Write_offset_kind : sig
   type t =
-    | Into_block of Alloc_mode.For_assignments.t
+    | Into_block of Init_or_assign.t
     | Into_block_or_off_heap of Alloc_mode.For_assignments.t
     | Into_heap
 
@@ -639,7 +639,8 @@ type ternary_primitive =
           (base + byte_offset).
 
           - If the write offset kind is [Into_block], the base must be a pointer
-            to a block.
+            to a block. [Into_block Initialization] is only valid for a field of
+            a heap block that has not yet been read, as for [caml_initialize].
           - If it is [Into_block_or_off_heap], then the base can also be NULL,
             in which case the byte_offset must be a pointer that does not point
             into the OCaml heap (as the payload will be written via a raw
