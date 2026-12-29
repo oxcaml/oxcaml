@@ -227,6 +227,7 @@ end
 let link
     ~output
     ~linkall
+    ~dynlink
     ~mklib
     ~files
     ~resolve_sourcemap_url
@@ -442,24 +443,28 @@ let link
       | None -> ()
       | Some bi ->
           Build_info.configure bi;
-          let primitives =
-            List.fold_left units ~init:StringSet.empty ~f:(fun acc (u : Unit_info.t) ->
-                List.iter u.aliases ~f:(fun (a, b) -> Primitive.alias a b);
-                StringSet.union acc (StringSet.of_list u.primitives))
-          in
-          let num_globals =
-            Ocaml_compiler.Symtable.GlobalMap.fold (fun _ n m -> max n m) !sym 0 + 1
-          in
-          let code =
-            Parse_bytecode.link_info ~symbols:!sym ~primitives ~crcs:[] ~num_globals
-          in
-          let b = Buffer.create 100 in
-          let fmt = Pretty_print.to_buffer b in
-          Driver.configure fmt;
-          Driver.f' ~standalone:false ~link:`No ~wrap_with_fun:`Iife fmt code;
-          let content = Buffer.contents b in
-          Line_writer.write_lines oc content;
-          Line_writer.write oc "");
+          (* Only Dynlink and the toplevel use the link info. [--toplevel] given
+             at compile time is recorded in the build info. *)
+          if dynlink || Config.Flag.toplevel ()
+          then (
+            let primitives =
+              List.fold_left units ~init:StringSet.empty ~f:(fun acc (u : Unit_info.t) ->
+                  List.iter u.aliases ~f:(fun (a, b) -> Primitive.alias a b);
+                  StringSet.union acc (StringSet.of_list u.primitives))
+            in
+            let num_globals =
+              Ocaml_compiler.Symtable.GlobalMap.fold (fun _ n m -> max n m) !sym 0 + 1
+            in
+            let code =
+              Parse_bytecode.link_info ~symbols:!sym ~primitives ~crcs:[] ~num_globals
+            in
+            let b = Buffer.create 100 in
+            let fmt = Pretty_print.to_buffer b in
+            Driver.configure fmt;
+            Driver.f' ~standalone:false ~link:`No ~wrap_with_fun:`Iife fmt code;
+            let content = Buffer.contents b in
+            Line_writer.write_lines oc content;
+            Line_writer.write oc ""));
       (match !sm_for_file with
       | None -> ()
       | Some x -> sm := (x, List.rev !reloc, line_offset) :: !sm);
@@ -544,8 +549,8 @@ let link
           Line_writer.write oc s);
       if times () then Format.eprintf "  sourcemap: %a@." Timer.print t
 
-let link ~output ~linkall ~mklib ~files ~resolve_sourcemap_url ~source_map =
-  try link ~output ~linkall ~mklib ~files ~resolve_sourcemap_url ~source_map
+let link ~output ~linkall ~mklib ~dynlink ~files ~resolve_sourcemap_url ~source_map =
+  try link ~output ~linkall ~dynlink ~mklib ~files ~resolve_sourcemap_url ~source_map
   with Build_info.Incompatible_build_info { key; first = f1, v1; second = f2, v2 } ->
     let string_of_v = function
       | None -> "<empty>"

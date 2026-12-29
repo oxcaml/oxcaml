@@ -73,9 +73,20 @@ let options () =
   in
   let dynlink =
     let doc =
-      "Enable dynlink/toplevel support (populate bytecode sections at link time)."
+      "Enable dynlink/toplevel support (populate bytecode sections at link time). \
+       This is the default."
     in
-    Arg.(value & flag & info [ "dynlink"; "toplevel" ] ~doc)
+    let no_doc =
+      "Disable dynlink/toplevel support: do not emit the link info used by Dynlink \
+       and the toplevel, unless the code was compiled with $(b,--toplevel)."
+    in
+    Arg.(
+      value
+      & vflag
+          true
+          [ true, info [ "dynlink"; "toplevel" ] ~doc
+          ; false, info [ "no-dynlink" ] ~doc:no_doc
+          ])
   in
   let build_t common no_sourcemap sourcemap output_file manifests files linkall dynlink mklib
       =
