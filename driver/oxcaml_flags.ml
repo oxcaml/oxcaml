@@ -40,7 +40,7 @@ module Experimental = struct
             | Human_reviewed -> true
         in
         set_enabled feature ~enabled)
-      Feature.all
+      (List.filter Feature.in_universes Feature.all)
 end
 
 let dump_cfg = ref false                (* -dcfg *)

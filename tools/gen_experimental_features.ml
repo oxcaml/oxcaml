@@ -34,8 +34,14 @@ type registration =
   { path : string;
     flag : string;
     flag_line : int;
-    level : review_level
+    level : review_level;
+    in_universes : bool
   }
+
+type key =
+  | Flag
+  | Level
+  | Universe
 
 let fatal path line fmt =
   Printf.ksprintf
@@ -73,12 +79,18 @@ let is_token token =
        (fun c -> is_lowercase_or_digit c || c = '.' || c = '-')
        token
 
+let parse_key path line = function
+  | "flag" -> Flag
+  | "level" -> Level
+  | "universe" -> Universe
+  | key -> fatal path line "unknown key %s" key
+
 let read_registration path =
   let channel = open_in path in
   Fun.protect
     ~finally:(fun () -> close_in channel)
     (fun () ->
-      let rec read ~line ~flag ~level =
+      let rec read ~line ~flag ~level ~in_universes =
         match input_line channel with
         | exception End_of_file ->
           let flag, flag_line =
@@ -91,39 +103,56 @@ let read_registration path =
             | Some level -> level
             | None -> fatal path 1 "missing level"
           in
-          { path; flag; flag_line; level }
+          let in_universes =
+            match in_universes with
+            | Some in_universes -> in_universes
+            | None -> fatal path 1 "missing universe"
+          in
+          { path; flag; flag_line; level; in_universes }
         | text -> (
           match words text with
-          | [] -> read ~line:(line + 1) ~flag ~level
-          | key :: values ->
-            (match key with
-            | "flag" ->
-              if Option.is_some flag then fatal path line "duplicate key flag"
-            | "level" ->
-              if Option.is_some level then fatal path line "duplicate key level"
-            | _ -> fatal path line "unknown key %s" key);
+          | [] -> read ~line:(line + 1) ~flag ~level ~in_universes
+          | name :: values -> (
+            let key = parse_key path line name in
+            let is_set =
+              match key with
+              | Flag -> Option.is_some flag
+              | Level -> Option.is_some level
+              | Universe -> Option.is_some in_universes
+            in
+            if is_set then fatal path line "duplicate key %s" name;
             let value =
               match values with
               | [value] when is_token value -> value
-              | _ -> fatal path line "expected %s <token>" key
+              | _ -> fatal path line "expected %s <token>" name
             in
             match key with
-            | "flag" ->
+            | Flag ->
               (match value with
               | "all" | "universe" | "optimizations" ->
                 fatal path line "reserved flag name %s" value
               | _ -> ());
               read ~line:(line + 1) ~flag:(Some (value, line)) ~level
-            | _ ->
+                ~in_universes
+            | Level ->
               let level =
                 match value with
                 | "ai-reviewed" -> Ai_reviewed
                 | "human-reviewed" -> Human_reviewed
                 | _ -> fatal path line "unknown review level %s" value
               in
-              read ~line:(line + 1) ~flag ~level:(Some level))
+              read ~line:(line + 1) ~flag ~level:(Some level) ~in_universes
+            | Universe ->
+              let in_universes =
+                match value with
+                | "included" -> true
+                | "excluded" -> false
+                | _ -> fatal path line "unknown universe value %s" value
+              in
+              read ~line:(line + 1) ~flag ~level
+                ~in_universes:(Some in_universes)))
       in
-      read ~line:1 ~flag:None ~level:None)
+      read ~line:1 ~flag:None ~level:None ~in_universes:None)
 
 let registrations paths =
   let entries =
@@ -186,7 +215,9 @@ let write_implementation channel entries =
   write_mapping channel entries ~name:"flag_name" ~result_type:"string"
     ~value:(fun entry -> Printf.sprintf "%S" entry.flag);
   write_mapping channel entries ~name:"review_level" ~result_type:"review_level"
-    ~value:(fun entry -> level_constructor entry.level)
+    ~value:(fun entry -> level_constructor entry.level);
+  write_mapping channel entries ~name:"in_universes" ~result_type:"bool"
+    ~value:(fun entry -> Bool.to_string entry.in_universes)
 
 let write_interface channel entries =
   write_types channel entries;
@@ -199,6 +230,10 @@ val all : t list
 val flag_name : t -> string
 
 val review_level : t -> review_level
+
+(** Whether [-experimental-universe] selects or deselects the feature. It is
+    [false] if SCRUTINY says [universe excluded]. *)
+val in_universes : t -> bool
 |}
 
 let write_file path write entries =
