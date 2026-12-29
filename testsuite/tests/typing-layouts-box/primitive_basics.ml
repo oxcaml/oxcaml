@@ -260,6 +260,20 @@ let () =
 type fr = { inherit f : float#; }
 |}]
 
+(* [float] is already addressable, so [inherit] has no effect: these are still
+   flat float records. *)
+type ff = { inherit f : float }
+type ff2 = { f1 : float; inherit f2 : float }
+let () =
+  let r = hide { f = 1.5 } and r2 = hide { f1 = 1.5; f2 = 2.5 } in
+  assert (Obj.tag (Obj.repr r) = Obj.double_array_tag);
+  assert (Obj.tag (Obj.repr r2) = Obj.double_array_tag);
+  assert (r.f = 1.5 && r2.f1 = 1.5 && r2.f2 = 2.5)
+[%%expect{|
+type ff = { inherit f : float; }
+type ff2 = { f1 : float; inherit f2 : float; }
+|}]
+
 (* Layout-polymorphic construction, projection and matching *)
 type ('a : any) binh = { inherit b : 'a }
 let () =

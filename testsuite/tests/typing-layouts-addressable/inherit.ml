@@ -214,16 +214,23 @@ type u : bits8 = t#
 
 type w : value (* non_pointer64 *) = { inherit w : int32_u }
 
-(* Not a flat float record, so it has an unboxed version *)
-type tf : value = { inherit x : float }
-type uf : value = tf#
-
 [%%expect{|
 type t = { inherit a : int8#; }
 type u = t#
 type w = { inherit w : int32_u; }
-type tf = { inherit x : float; }
+|}]
+
+(* [float] is already addressable, so [inherit] has no effect: this is still a
+   flat float record, which has no unboxed version. *)
+type tf : value = { inherit x : float }
 type uf = tf#
+[%%expect{|
+type tf = { inherit x : float; }
+Line 2, characters 10-13:
+2 | type uf = tf#
+              ^^^
+Error: The type "tf" has no unboxed version.
+Hint: Float records don't get unboxed versions.
 |}]
 
 (* Must be rejected *)
