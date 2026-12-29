@@ -151,6 +151,11 @@ let toplevel_skips_lexer_errors =
 let toplevel_loses_phrase =
   { name = "toplevel-loses-phrase"; parse = menhir_strict.parse }
 
+(* Menhir, read by a toplevel that forgets the comments read while skipping to
+   [;;] after an error. *)
+let toplevel_forgets_comments =
+  { name = "toplevel-forgets-comments"; parse = menhir_strict.parse }
+
 (* Default trees, for building recovering parsers from strict ones. *)
 let dummy : type a. a entry -> a =
   let open Ast_helper in

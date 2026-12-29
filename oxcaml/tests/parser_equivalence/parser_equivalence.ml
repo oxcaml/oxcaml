@@ -23,21 +23,23 @@
    comments are attached as in the compiler. .ml files are parsed as
    implementations, as [use_file], and as the toplevel reads them (phrase after
    phrase, going on after errors, with [Parse.toplevel_phrase] for the
-   hand-written parser), comparing the phrases and where reading resumes; .mli
-   files as interfaces. - Sentences generated from the LR(1) automaton of the
-   grammar (see [Generate]), which menhir describes in grammar.automaton.
-   Generation aims at covering every decision of the automaton: each (state,
-   lookahead) pair with an action in the states that consult the lookahead, each
-   state with a default reduction, and in particular every decision that was
-   resolved by a precedence declaration. Coverage is measured and printed.
-   Random walks of the automaton add longer sentences. Tokens are given
-   synthetic positions, laid out as concrete syntax, and payloads (identifiers,
-   operators, literals) are varied over the values that semantic actions test
-   (see [Tok]). - A few hand-written snippets for the semantic checks that
-   generation is unlikely to hit (e.g. the [jane.non_erasable.instances]
-   attribute). - Mutations of the above: insertion, deletion, replacement, swap
-   and splicing of tokens, including tokens that the grammar never uses, and for
-   texts, insertion of docstrings, comments and blank lines.
+   hand-written parser), comparing the phrases, where reading resumes, and the
+   comments and warnings of each phrase, also reading the input in chunks of a
+   few bytes (always for snippets, with [-chunked] for files); .mli files as
+   interfaces. - Sentences generated from the LR(1) automaton of the grammar
+   (see [Generate]), which menhir describes in grammar.automaton. Generation
+   aims at covering every decision of the automaton: each (state, lookahead)
+   pair with an action in the states that consult the lookahead, each state with
+   a default reduction, and in particular every decision that was resolved by a
+   precedence declaration. Coverage is measured and printed. Random walks of the
+   automaton add longer sentences. Tokens are given synthetic positions, laid
+   out as concrete syntax, and payloads (identifiers, operators, literals) are
+   varied over the values that semantic actions test (see [Tok]). - A few
+   hand-written snippets for the semantic checks that generation is unlikely to
+   hit (e.g. the [jane.non_erasable.instances] attribute). - Mutations of the
+   above: insertion, deletion, replacement, swap and splicing of tokens,
+   including tokens that the grammar never uses, and for texts, insertion of
+   docstrings, comments and blank lines.
 
    Failures are clustered by a key: the kind of difference and, for acceptance
    mismatches, the state of the automaton where the parsers diverge; for trees,
@@ -63,8 +65,8 @@
    generation. Synthetic token streams bypass the lexer: behaviours that depend
    on the lexer (docstrings, line directives) are only exercised by textual
    inputs. Semantic actions are compared on the payload values listed in [Tok]
-   only. The toplevel is read from a string: the interactive toplevel also
-   discards the rest of the line after an error, which is not modelled. *)
+   only. The interactive toplevel also discards the rest of the line after an
+   error, which is not modelled. *)
 
 (** Running. [make runtest] runs the bounded run (mode [ci], about 20s). The
     other modes, from the root of the tree (see [-help] for the options):
@@ -73,8 +75,8 @@
     dune build $B/parser_equivalence.exe $B/grammar.automaton
     P="$B/parser_equivalence.exe"; A="-automaton $B/grammar.automaton"
     # The long run (a few minutes each):
-    $P corpus $A .
-    $P corpus $A -mutations 3 testsuite/tests
+    $P corpus $A -chunked .
+    $P corpus $A -chunked -mutations 3 testsuite/tests
     $P generate $A -search 50 -random 20000 -random-length 80 \
       -mutations 100000 -configs all
     # One input:
@@ -120,6 +122,8 @@ let show_uncovered = ref false
 
 let quiet = ref false
 
+let chunked = ref false
+
 let subjects =
   [ "hand", hand;
     "menhir", Variants.menhir_strict;
@@ -128,7 +132,8 @@ let subjects =
     "token-bugs", Variants.token_bug;
     "lookahead-bugs", Variants.lookahead_bug;
     "toplevel-skips-lexer-errors", Variants.toplevel_skips_lexer_errors;
-    "toplevel-loses-phrase", Variants.toplevel_loses_phrase ]
+    "toplevel-loses-phrase", Variants.toplevel_loses_phrase;
+    "toplevel-forgets-comments", Variants.toplevel_forgets_comments ]
 
 let recoverings =
   [ ("hand", fun () -> hand_recovering);
@@ -155,6 +160,7 @@ let compare_input ctx (E e) ~config ~phrases input =
           toplevel_driver ~skip_lexer_errors:true p
         | "toplevel-loses-phrase" ->
           toplevel_driver ~skip_lexer_errors:true ~extra_phrases:1 p
+        | "toplevel-forgets-comments" -> toplevel_driver ~forget_comments:true p
         | _ -> toplevel_driver p
       in
       ( run_toplevel ~config (toplevel_driver (menhir.parse e)) input,
@@ -232,7 +238,7 @@ let the_configs () =
         List.concat_map
           (fun unsafe ->
             List.map
-              (fun layouts -> { app_funct; unsafe; layouts })
+              (fun layouts -> { app_funct; unsafe; layouts; chunk = None })
               [true; false])
           [true; false])
       [true; false]
@@ -504,6 +510,17 @@ let snippets =
         "(= (\n2end\nlet x = 1\nlet y = 2;;\nlet z = 3\n";
         (* A [;;] in an unclosed extension ends the phrase. *)
         "let x : type x . ( x [%% ;; [%%";
+        "(= (\n2end\nlet x = 1\nlet y = 2;;\n1;;";
+        "(= (\n2end;;\n1;;";
+        "let x : type x . ( x [%% ;; [%%\n;;1;;";
+        (* Comments and docstrings between the errors. *)
+        "let x = ) (* c *) (** d *)\n2end (* e *)\nlet y = 1;;\n(** f *) 2;;";
+        "let x = ) (* c *)\n(** d *) let y = 1;; (* e *) 2;;";
+        (* Lexer errors that the skipping goes over. *)
+        "let x = ) \001 let y = 1;;\n2;;";
+        "let x = ) \"abc;; 1;;";
+        "let x = ) (* abc;; 1;;";
+        "let x = ) (* \"abc *) 2;; 3;;";
         "[%%foo let x = ;; let y = 1;;";
         "1 +;; (= (\n2end;; let y = 2;; 3;;";
         "let x = (1;; 2end ;; let y = 2;;" ] );
@@ -532,6 +549,10 @@ let snippets =
     "parse_any_longident", ["x"; "M.x"; "A"; "M.(+)"; "F(X).t"];
     "parse_unprefixed_compilation_unit", ["M"; "M.N"; "M[X]"; "m"] ]
 
+(* A configuration, and the same reading the toplevel input in chunks. *)
+let with_chunks config =
+  config :: List.map (fun n -> { config with chunk = Some n }) [1; 2; 3; 7]
+
 let test_snippets ctx =
   let configs = the_configs () in
   List.iter
@@ -547,8 +568,11 @@ let test_snippets ctx =
               test ctx ~source:("snippet: " ^ ename) entry config input;
               match e with
               | Toplevel_phrase ->
-                test ctx ~source:("snippet: " ^ ename) ~phrases:true entry
-                  config input
+                List.iter
+                  (fun config ->
+                    test ctx ~source:("snippet: " ^ ename) ~phrases:true entry
+                      config input)
+                  (with_chunks config)
               | _ -> ())
             configs)
         texts)
@@ -587,7 +611,10 @@ let test_file ctx ?(source = "corpus") ~mutate rs path =
     List.iter
       (fun config ->
         List.iter
-          (fun (entry, phrases) -> test ctx ~source ~phrases entry config input)
+          (fun (entry, phrases) ->
+            List.iter
+              (fun config -> test ctx ~source ~phrases entry config input)
+              (if phrases && !chunked then with_chunks config else [config]))
           entries)
       configs
   in
@@ -871,7 +898,8 @@ let selftest paths =
       "lookahead-bugs", Some "none", false, true, None;
       "menhir", Some "buggy", false, true, None;
       "toplevel-skips-lexer-errors", Some "none", false, true, None;
-      "toplevel-loses-phrase", Some "none", false, true, None ]
+      "toplevel-loses-phrase", Some "none", false, true, None;
+      "toplevel-forgets-comments", Some "none", false, true, None ]
   in
   let ok = ref checks_ok in
   List.iter
@@ -971,6 +999,10 @@ let () =
         ( "-known-as-failures",
           Arg.Set known_as_failures,
           " report the known, accepted differences as failures" );
+        ( "-chunked",
+          Arg.Set chunked,
+          " also read files as the toplevel does in chunks of 1, 2, 3 and 7 \
+           bytes (always done for the snippets)" );
         "-quiet", Arg.Set quiet, " no progress messages" ]
   in
   let usage =

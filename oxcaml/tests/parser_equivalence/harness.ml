@@ -260,12 +260,17 @@ let of_tokens toks = Tokens (snd (Tok.layout toks))
 type config =
   { app_funct : bool;
     unsafe : bool;
-    layouts : bool
+    layouts : bool;
+    chunk : int option
+        (* For the toplevel: the size of the chunks in which the input is read,
+           so that refills of the lexer fall between and inside tokens. *)
   }
 
-let default_config = { app_funct = true; unsafe = false; layouts = true }
+let default_config =
+  { app_funct = true; unsafe = false; layouts = true; chunk = None }
 
-let alt_config = { app_funct = false; unsafe = true; layouts = false }
+let alt_config =
+  { app_funct = false; unsafe = true; layouts = false; chunk = None }
 
 let config_name c =
   if c = default_config
@@ -276,7 +281,10 @@ let config_name c =
          (fun (b, s) -> if b then Some s else None)
          [ not c.app_funct, "-no-app-funct";
            c.unsafe, "-unsafe";
-           not c.layouts, "-no-extension layouts" ])
+           not c.layouts, "-no-extension layouts";
+           ( c.chunk <> None,
+             Printf.sprintf "read in chunks of %d bytes"
+               (Option.value c.chunk ~default:0) ) ])
 
 let apply_config c =
   Clflags.applicative_functors := c.app_funct;
@@ -445,7 +453,7 @@ let run_parser (type a) ~config (e : a entry) (p : a parser) input =
    other parsers, a copy of what [Parse.wrap] does when the input is the
    toplevel: after a syntax error, skip to the next [;;]. *)
 let toplevel_driver ?(skip_lexer_errors = false) ?(extra_phrases = 0)
-    (p : Parsetree.toplevel_phrase parser) =
+    ?(forget_comments = false) (p : Parsetree.toplevel_phrase parser) =
   let open Parser_token in
   let last_token = ref EOF in
   let token lexbuf =
@@ -466,12 +474,14 @@ let toplevel_driver ?(skip_lexer_errors = false) ?(extra_phrases = 0)
       skip_phrase lexbuf
     | exception Lexer.Error _ when skip_lexer_errors -> skip_phrase lexbuf
   in
-  (* For the self-tests: skip more phrases than the toplevel does. *)
+  (* For the self-tests: skip more phrases than the toplevel does, or forget the
+     comments read. *)
   let skip_phrase lexbuf =
     skip_phrase lexbuf;
     for _ = 1 to extra_phrases do
       if !last_token <> EOF then skip_phrase lexbuf
-    done
+    done;
+    if forget_comments then Lexer.init ()
   in
   let maybe_skip_phrase lexbuf =
     match !last_token with SEMISEMI | EOF -> () | _ -> skip_phrase lexbuf
@@ -509,7 +519,9 @@ let fmt_resume ppf (p : Lexing.position) =
 
 (* Read a text as the toplevel does: phrase after phrase until [End_of_file],
    going on after errors. The result is the list of phrases and errors, each
-   with the position where reading resumes. *)
+   with the position where reading resumes, the comments that the lexer recorded
+   ([Lexer.comments], reset with each phrase: a token lexed twice or a lexer
+   error lost while skipping shows there) and the warnings emitted. *)
 let run_toplevel ~config (driver : Lexing.lexbuf -> Parsetree.toplevel_phrase)
     input =
   apply_config config;
@@ -519,7 +531,17 @@ let run_toplevel ~config (driver : Lexing.lexbuf -> Parsetree.toplevel_phrase)
   let contents = input_text input in
   let saved_input_name = !Location.input_name in
   Location.input_name := "//toplevel//";
-  let lexbuf = Lexing.from_string contents in
+  let lexbuf =
+    match config.chunk with
+    | None -> Lexing.from_string contents
+    | Some n ->
+      let pos = ref 0 in
+      Lexing.from_function (fun buf len ->
+          let k = min (min n len) (String.length contents - !pos) in
+          Bytes.blit_string contents !pos buf 0 k;
+          pos := !pos + k;
+          k)
+  in
   Location.init lexbuf "//toplevel//";
   let outcome, stderr =
     capturing (fun warnings ->
@@ -527,30 +549,58 @@ let run_toplevel ~config (driver : Lexing.lexbuf -> Parsetree.toplevel_phrase)
           if n > 1000
           then List.rev acc
           else
+            let before = List.length !warnings in
+            (* The comments and warnings of the phrase. *)
+            let extra () =
+              ( Lexer.comments (),
+                List.rev
+                  (List.filteri
+                     (fun i _ -> i < List.length !warnings - before)
+                     !warnings) )
+            in
             match with_timeout (fun () -> driver lexbuf) with
-            | ph -> loop (Phrase (ph, lexbuf.lex_curr_p) :: acc) (n + 1)
+            | ph ->
+              loop ((Phrase (ph, lexbuf.lex_curr_p), extra ()) :: acc) (n + 1)
             | exception End_of_file -> List.rev acc
             | exception Timeout ->
-              List.rev (Failed ("Timeout", lexbuf.lex_curr_p) :: acc)
+              let step = Failed ("Timeout", lexbuf.lex_curr_p) in
+              List.rev ((step, extra ()) :: acc)
             | exception e -> (
-              let step = Failed (exn_name_of e, lexbuf.lex_curr_p) in
+              let step = Failed (exn_name_of e, lexbuf.lex_curr_p), extra () in
               match acc with
-              | Failed (_, p) :: _ when p = lexbuf.lex_curr_p ->
+              | (Failed (_, p), _) :: _ when p = lexbuf.lex_curr_p ->
                 (* No progress. *)
                 List.rev (step :: acc)
               | _ -> loop (step :: acc) (n + 1))
         in
         let steps = loop [] 0 in
         let print ppf =
+          let pos (p : Lexing.position) =
+            Printf.sprintf "%d:%d" p.pos_lnum (p.pos_cnum - p.pos_bol)
+          in
+          let loc (l : Location.t) = pos l.loc_start ^ "-" ^ pos l.loc_end in
           List.iteri
-            (fun i -> function
+            (fun i (step, (comments, warnings)) ->
+              (match step with
               | Phrase (ph, p) ->
                 Format.fprintf ppf "step %d: phrase, then resumes at %a@\n"
                   (i + 1) fmt_resume p;
                 Printast.top_phrase ppf ph
               | Failed (e, p) ->
                 Format.fprintf ppf "step %d: %s, then resumes at %a@\n" (i + 1)
-                  e fmt_resume p)
+                  e fmt_resume p);
+              List.iter
+                (fun (c, l) ->
+                  Format.fprintf ppf "  comment %S at %s@\n" c (loc l))
+                comments;
+              List.iter
+                (fun ((l : Location.t), w) ->
+                  Format.fprintf ppf "  warning %s at %s@\n"
+                    (match Warnings.report w with
+                    | `Active { Warnings.id; _ } -> id
+                    | `Inactive -> "inactive")
+                    (loc l))
+                warnings)
             steps
         in
         Accept { tree = Obj.repr steps; print; warnings = List.rev !warnings })
