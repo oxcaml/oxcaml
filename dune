@@ -654,7 +654,10 @@
   (ocamlcommon.cmxa as compiler-libs/ocamlcommon.cmxa)
   (ocamlbytecomp.cma as compiler-libs/ocamlbytecomp.cma)
   (ocamlfrontend.cma as compiler-libs/ocamlfrontend.cma)
-  (ocamlcommon.cma as compiler-libs/ocamlcommon.cma))
+  (ocamlcommon.cma as compiler-libs/ocamlcommon.cma)
+  (ocamlmenhirparser.a as compiler-libs/ocamlmenhirparser.a)
+  (ocamlmenhirparser.cmxa as compiler-libs/ocamlmenhirparser.cmxa)
+  (ocamlmenhirparser.cma as compiler-libs/ocamlmenhirparser.cma))
  (section lib)
  (package ocaml))
 
@@ -1307,6 +1310,10 @@
    (.ocamlcommon.objs/byte/*.{cmi,cmo,cmt,cmti} with_prefix compiler-libs))
   (glob_files
    (.ocamlcommon.objs/native/*.cmx with_prefix compiler-libs))
+  (glob_files
+   (.ocamlmenhirparser.objs/byte/*.{cmi,cmo,cmt,cmti} with_prefix compiler-libs))
+  (glob_files
+   (.ocamlmenhirparser.objs/native/*.cmx with_prefix compiler-libs))
   (glob_files
    (.ocamloptcomp.objs/byte/*.{cmi,cmo,cmt,cmti} with_prefix compiler-libs))
   (glob_files
