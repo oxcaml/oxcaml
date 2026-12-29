@@ -77,6 +77,9 @@
 #include "../runtime/caml/domain_state.tbl"
 #undef DOMAIN_STATE
 
+#define CAML_CONFIG_H_NO_TYPEDEFS
+#include "../runtime/caml/config.h"     /* for Stack_threshold_words */
+
 #define Caml_state(var) [DOMAIN_STATE_PTR, 8*domain_field_caml_##var]
 
 /* Globals and labels */
@@ -388,6 +391,18 @@ G(name):
 8:      str     TMP, Caml_state(tls_state)
 .endm
 
+/* Set [Caml_state->stack_limit] for the stack \stk, which has just become the
+   current one. Clobbers \tmp. */
+#ifdef STACK_CHECKS_ENABLED
+.macro UPDATE_STACK_LIMIT stk, tmp
+        add     \tmp, \stk, #((Stack_ctx_words + Stack_threshold_words) * 8)
+        str     \tmp, Caml_state(stack_limit)
+.endm
+#else
+.macro UPDATE_STACK_LIMIT stk, tmp
+.endm
+#endif
+
 /* Updates the oldest saved frame pointer in the target fiber.
 
    A fiber stack may need to grow, causing the reallocation of the entire fiber,
@@ -560,6 +575,7 @@ FUNCTION(caml_call_realloc_stack)
     /* Save all registers (including ALLOC_PTR & TRAP_PTR) */
         SAVE_ALL_REGS
         ldr     C_ARG_1, [sp, 16] /* argument */
+L(realloc_stack):
         SWITCH_OCAML_TO_C
         bl      G(caml_try_realloc_stack)
         SWITCH_C_TO_OCAML
@@ -568,6 +584,7 @@ FUNCTION(caml_call_realloc_stack)
     /* Free stack space and return to caller */
         LEAVE_FUNCTION
         ret
+        CFI_ADJUST(16) /* undo the effect of LEAVE_FUNCTION */
 1:  /* Restore the gc_regs bucket popped by SAVE_ALL_REGS */
         ldr     TMP, Caml_state(gc_regs)
         sub     TMP, TMP, #16
@@ -575,13 +592,24 @@ FUNCTION(caml_call_realloc_stack)
         str     TMP2, [TMP, 0]  /* next ptr */
         str     TMP, Caml_state(gc_regs_buckets)
     /* Raise the Stack_overflow exception */
-        LEAVE_FUNCTION
-        add     sp, sp, 16 /* pop argument */
         SWITCH_OCAML_TO_C
         ADDRGLOBAL(x0, caml_exn_Stack_overflow)
         b       G(caml_raise_async)
         CFI_ENDPROC
 END_FUNCTION(caml_call_realloc_stack)
+
+/* For callers that need at most [Stack_threshold] in addition to the threshold
+   itself. No stack is smaller than twice the threshold, so doubling the stack
+   always suffices and there is no need to pass the exact amount. */
+FUNCTION(caml_call_realloc_stack_small)
+        CFI_STARTPROC
+        CFI_SIGNAL_FRAME
+        ENTER_FUNCTION
+        SAVE_ALL_REGS
+        mov     C_ARG_1, #(2 * Stack_threshold_words)
+        b       L(realloc_stack)
+        CFI_ENDPROC
+END_FUNCTION(caml_call_realloc_stack_small)
 
 /* Raise a Stack_overflow exception after a guard-page fault.
    SP here may point into a guard page, so we have to check and fix
@@ -1200,6 +1228,7 @@ END_FUNCTION(caml_callback3_asm)
         str     TMP, Stack_local_sp(\old_stack)
     /* switch stacks */
         str     \new_stack, Caml_state(current_stack)
+        UPDATE_STACK_LIMIT \new_stack, TMP
         ldr     TMP, Stack_sp(\new_stack)
         mov     sp, TMP
     /* restore exn_handler for new stack */
@@ -1661,6 +1690,7 @@ FUNCTION(caml_runstack)
         ldr     TMP, Stack_handler(x0)
         str     x8, Handler_parent(TMP)
         str     x0, Caml_state(current_stack)
+        UPDATE_STACK_LIMIT x0, TMP
         ldr     x9, Stack_sp(x0) /* x9 := sp of new stack */
     /* Load all local allocations state for the new stack */
         ldr     TMP, Stack_local_sp(x0)
@@ -1718,6 +1748,7 @@ L(frame_runstack):
     /* restore parent stack and exn_handler into Caml_state */
         ldr     TMP, Handler_parent(x8)
         str     TMP, Caml_state(current_stack)
+        UPDATE_STACK_LIMIT TMP, TMP2
         ldr     TRAP_PTR, Stack_exception(TMP)
         str     TRAP_PTR, Caml_state(exn_handler)
     /* Restore all local allocations state for the new stack.

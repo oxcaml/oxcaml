@@ -14,8 +14,6 @@
 /*                                                                        */
 /**************************************************************************/
 
-val stack_ctx_words : int
-
 (* Minimum size in bytes of the guard page below each stack when stack checks
    are disabled (zero otherwise); see runtime/caml/config.h. *)
 val stack_guard_stride : int

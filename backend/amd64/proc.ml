@@ -753,9 +753,9 @@ let destroyed_at_basic (basic : Cfg_intf.S.basic) =
   | Poptrap _ | Prologue | Epilogue ->
     if fp then destroyed_rbp else [||]
   | Stack_check _ ->
-    (* This case is used by [Cfg_available_regs].  r10 is actually saved and
-       restored by the sequence to which [Stack_check] is expanded, but it may
-       be clobbered in the middle. *)
+    (* This case is used by [Cfg_available_regs].  The sequence to which
+       [Stack_check] is expanded saves and restores r10 if it is live, but it
+       may be clobbered in the middle, or by the end if it is not live. *)
     destroyed_r10
 
 (* note: keep this function in sync with `is_destruction_point` below. *)

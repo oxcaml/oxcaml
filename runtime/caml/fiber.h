@@ -185,6 +185,18 @@ struct stack_info {
 #define Stack_threshold_ptr(stk) \
   (Stack_base(stk) + Stack_threshold / sizeof(value))
 #define Stack_high(stk) ((value*)stk->handler - Stack_padding_word)
+
+/* Make [stk], which must not be NULL, the current stack of [state]. */
+#ifdef STACK_CHECKS_ENABLED
+#define caml_set_current_stack(state, stk) do {                 \
+    struct stack_info* caml__stk = (stk);                       \
+    (state)->current_stack = caml__stk;                         \
+    (state)->stack_limit = Stack_threshold_ptr(caml__stk);      \
+  } while (0)
+#else
+#define caml_set_current_stack(state, stk) ((state)->current_stack = (stk))
+#endif
+
 #define Stack_handle_value(stk) (stk)->handler->handle_value
 #define Stack_handle_exception(stk) (stk)->handler->handle_exn
 #define Stack_handle_effect(stk) (stk)->handler->handle_effect

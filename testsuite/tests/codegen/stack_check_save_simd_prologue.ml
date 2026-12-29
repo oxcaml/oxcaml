@@ -9,13 +9,14 @@
    block, and dies at that block's first "real" instruction. The prologue is
    shrink-wrapped into that block (the [then] branch needs no frame), and the
    block is also the lowest common dominator of the two call-containing
-   sub-branches, so the stack check is inserted at its start, before the
-   [Prologue] instruction and before the last use of [x]. The stack-realloc
-   handler must therefore preserve xmm registers: it must call
-   [caml_call_realloc_stack_sse], not the plain [caml_call_realloc_stack].
-   This is a regression test for [Cfg_stack_checks] recovering the block's
-   live-in by skipping the [Prologue] instruction, whose [live] field does not
-   account for registers dying at the following instruction. *)
+   sub-branches, so the stack check is inserted there, after the [Prologue]
+   instruction and before the last use of [x]. The stack-realloc handler must
+   therefore preserve xmm registers: it must call
+   [caml_call_realloc_stack_small_sse], not the plain
+   [caml_call_realloc_stack_small].
+   This is a regression test for [Cfg_stack_checks] not relying on the [live]
+   field of the [Prologue] instruction, which does not account for registers
+   dying at the following instruction. *)
 
 external to_float : float# -> float = "%box_float"
 
@@ -33,13 +34,10 @@ f:
   movq  %rbx, %rax
   cmpq  $1, %rdi
   jne   .L6
-  pushq %r10
-  leaq  -472(%rsp), %r10
-  cmpq  40(%r14), %r10
-  popq  %r10
+  subq  $8, %rsp
+  cmpq  112(%r14), %rsp
   jb    .L11
 .L0:
-  subq  $8, %rsp
   vaddsd %xmm0, %xmm0, %xmm0
   cmpq  $1, %rax
   jle   .L3
@@ -93,8 +91,6 @@ f:
 .L10:
   jmp   .L2
 .L11:
-  push  $34
-  call  caml_call_realloc_stack_sse@PLT
-  addq  $8, %rsp
+  call  caml_call_realloc_stack_small_sse@PLT
   jmp   .L0
 |}]

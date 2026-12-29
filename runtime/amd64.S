@@ -351,6 +351,17 @@ X(16) X(17) X(18) X(19) X(20) X(21) X(22) X(23) X(24) X(25) X(26) X(27) X(28) X(
 #define TSAN_EXIT_FUNCTION
 #endif
 
+/* Set [Caml_state->stack_limit] for the stack [reg_stk], which has just become
+   the current one. Clobbers [reg_tmp]. */
+#ifdef STACK_CHECKS_ENABLED
+#define STACK_LIMIT_OFFSET ((Stack_ctx_words + Stack_threshold_words) * 8)
+#define UPDATE_STACK_LIMIT(reg_stk, reg_tmp)              \
+        leaq    STACK_LIMIT_OFFSET(reg_stk), reg_tmp;     \
+        movq    reg_tmp, Caml_state(stack_limit)
+#else
+#define UPDATE_STACK_LIMIT(reg_stk, reg_tmp)
+#endif
+
 /* Switch between OCaml stacks. Clobbers %r12.
    Expects old stack in %rsi and target stack in %r10.
    Leaves old stack in %rsi and target stack in %r10. */
@@ -366,6 +377,7 @@ X(16) X(17) X(18) X(19) X(20) X(21) X(22) X(23) X(24) X(25) X(26) X(27) X(28) X(
         movq    %r12, Stack_local_sp(%rsi);               \
     /* switch stacks */                                   \
         movq    %r10, Caml_state(current_stack);          \
+        UPDATE_STACK_LIMIT(%r10, %r12);                   \
         movq    Stack_sp(%r10), %rsp;                     \
         CFI_DEF_CFA_OFFSET(8);                            \
     /* restore exn_handler for new stack */               \
@@ -709,13 +721,14 @@ G(caml_system__code_begin):
 #define TSAN_RESTORE_CALLER_REGS
 #endif
 
-#define Make_call_realloc_stack(suffix, simd)        \
-    FUNCTION(caml_call_realloc_stack ## suffix)      \
+/* [required_space] is the argument for [caml_try_realloc_stack]. */
+#define Make_call_realloc_stack(name, required_space, simd) \
+    FUNCTION(name)                                   \
     CFI_STARTPROC                                  ; \
         CFI_SIGNAL_FRAME;                            \
         ENTER_FUNCTION;                              \
         SAVE_ALL_REGS(simd);                         \
-        movq    RETADDR_ENTRY_SIZE(%rsp), C_ARG_1; /* argument */ \
+        movq    required_space, C_ARG_1;             \
         SWITCH_OCAML_TO_C;                           \
         C_call  (GCALL(caml_try_realloc_stack));     \
         SWITCH_C_TO_OCAML;                           \
@@ -732,13 +745,26 @@ G(caml_system__code_begin):
         LEA_VAR(caml_exn_Stack_overflow, %rdi);      \
         C_call  (GCALL(caml_raise_async));           \
     CFI_ENDPROC                          ;           \
-    END_FUNCTION(caml_call_realloc_stack ## suffix)
+    END_FUNCTION(name)
 
+/* The caller pushes the space it needs, in words. */
+#define REQUIRED_ON_STACK RETADDR_ENTRY_SIZE(%rsp)
+Make_call_realloc_stack(caml_call_realloc_stack, REQUIRED_ON_STACK, NO)
+Make_call_realloc_stack(caml_call_realloc_stack_sse, REQUIRED_ON_STACK, XMM)
+Make_call_realloc_stack(caml_call_realloc_stack_avx, REQUIRED_ON_STACK, YMM)
+Make_call_realloc_stack(caml_call_realloc_stack_avx512, REQUIRED_ON_STACK, ZMM)
+#undef REQUIRED_ON_STACK
 
-Make_call_realloc_stack(, NO)
-Make_call_realloc_stack(_sse, XMM)
-Make_call_realloc_stack(_avx, YMM)
-Make_call_realloc_stack(_avx512, ZMM)
+/* For callers that need at most [Stack_threshold] in addition to the threshold
+   itself. No stack is smaller than twice the threshold, so doubling the stack
+   always suffices and there is no need to pass the exact amount. */
+#define REQUIRED_SMALL $(2 * Stack_threshold_words)
+Make_call_realloc_stack(caml_call_realloc_stack_small, REQUIRED_SMALL, NO)
+Make_call_realloc_stack(caml_call_realloc_stack_small_sse, REQUIRED_SMALL, XMM)
+Make_call_realloc_stack(caml_call_realloc_stack_small_avx, REQUIRED_SMALL, YMM)
+Make_call_realloc_stack(caml_call_realloc_stack_small_avx512, \
+                        REQUIRED_SMALL, ZMM)
+#undef REQUIRED_SMALL
 
 #define Make_call_gc(suffix, simd)                   \
     FUNCTION(caml_call_gc##suffix) ;                 \
@@ -1802,6 +1828,7 @@ CFI_STARTPROC
         movq    Stack_handler(%rax), %r11
         movq    %rcx, Handler_parent(%r11)
         movq    %rax, Caml_state(current_stack)
+        UPDATE_STACK_LIMIT(%rax, %r11)
         movq    Stack_sp(%rax), %r11
 #if Stack_padding_word
     /* If the stack has a padding word, advance an additional word so that it
@@ -1872,6 +1899,7 @@ LBL(frame_runstack):
         movq    Stack_exception(%r10), %r11
         movq    %r10, Caml_state(current_stack)
         movq    %r11, Caml_state(exn_handler)
+        UPDATE_STACK_LIMIT(%r10, %r11)
     /* Restore all local allocations state for the new stack */
         movq    Stack_local_sp(%r10), %r11
         movq    %r11, Caml_state(local_sp)
@@ -1944,7 +1972,15 @@ CFI_STARTPROC
         cmp     $((Stack_threshold_words + Stack_ctx_words - 2)*8), %r10
         jge     1f
         int3
-1:      ret
+1:
+#ifdef STACK_CHECKS_ENABLED
+        leaq    STACK_LIMIT_OFFSET(%r11), %r10
+        cmpq    Caml_state(stack_limit), %r10
+        je      2f
+        int3
+2:
+#endif
+        ret
 CFI_ENDPROC
 END_FUNCTION(caml_assert_stack_invariants)
 

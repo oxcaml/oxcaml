@@ -340,7 +340,7 @@ static void restore_runtime_state(caml_thread_t th)
 {
   CAMLassert(th != NULL);
   Active_thread = th;
-  Caml_state->current_stack = th->current_stack;
+  caml_set_current_stack(Caml_state, th->current_stack);
   caml_use_local_arenas(th->current_stack->local_arenas, th->current_stack->local_sp);
   Caml_state->c_stack = th->c_stack;
   Caml_state->gc_regs = th->gc_regs;
