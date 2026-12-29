@@ -47,9 +47,8 @@
 
    Known differences are reported as information, with a count per class, and as
    failures with [-known-as-failures]; the predicates that recognise them are
-   narrow, and checked by [selftest] (see [Harness]): (B) where the toplevel
-   resumes after a lexer error that follows a syntax error; (C) Menhir crashing
-   on duplicate instance arguments of a compilation unit; (R3) the recovering
+   narrow, and checked by [selftest] (see [Harness]): (C) Menhir crashing on
+   duplicate instance arguments of a compilation unit; (R3) the recovering
    parser ending an unclosed construct at a line start, before the error that
    the strict parser reports at the end of the input or at [;;], or that the
    recovering parser also reports, or that is in a definition that starts the
@@ -174,7 +173,7 @@ let compare_input ctx (E e) ~config ~phrases input =
   in
   (* Accepted differences, reported as information. *)
   let accepted_info =
-    match f, known_difference ~phrases e m s with
+    match f, known_difference e m s with
     | Some f, Some (key, kind) -> Some { f with kind; key }
     | _ -> None
   in
@@ -501,12 +500,20 @@ let snippets =
         "1 2 3 4 5 6 7 8 9 10 ;; ) ;; 11;;";
         (* A lexer error between a syntax error and the next [;;]. *)
         "(= (\n2end;;\nlet x = 1;;\n";
+        (* The toplevel resumes after the lexer error, not at the [;;]. *)
+        "(= (\n2end\nlet x = 1\nlet y = 2;;\nlet z = 3\n";
+        (* A [;;] in an unclosed extension ends the phrase. *)
+        "let x : type x . ( x [%% ;; [%%";
+        "[%%foo let x = ;; let y = 1;;";
         "1 +;; (= (\n2end;; let y = 2;; 3;;";
         "let x = (1;; 2end ;; let y = 2;;" ] );
     ( "parse_expression",
       [ "x + y * z";
         "f x ~y";
         "let x = 1 in x";
+        (* An infix operator after [function ... -> .] in a chain. *)
+        "x || y || function _ -> . + z";
+        "x :: y :: function _ -> . ^ z";
         "(x : int)";
         "x.y <- z";
         "-1";
@@ -620,9 +627,7 @@ let print_known_counts (info : Report.t) =
   in
   Format.printf "Known differences (accepted, as information): %s@."
     (String.concat ", "
-       (List.map
-          (fun c -> Printf.sprintf "%s: %d" c (total c))
-          ["B"; "C"; "R3"]));
+       (List.map (fun c -> Printf.sprintf "%s: %d" c (total c)) ["C"; "R3"]));
   Hashtbl.fold (fun k n acc -> (k, n) :: acc) info.known []
   |> List.sort compare
   |> List.iter (fun ((c, entry, source), n) ->
@@ -680,23 +685,14 @@ let check_known_differences () =
     { Location.loc_start = pos a; loc_end = pos b; loc_ghost = false }
   in
   let syntax_error a = Syntaxerr.Error (Syntaxerr.Other (loc a (a + 1))) in
-  let lexer_error b =
-    Lexer.Error (Lexer.Invalid_literal "2end", loc b (b + 4))
-  in
-  let empty_phrase = Parsetree.Ptop_def [] in
-  let phrase =
-    Parsetree.Ptop_def [Ast_helper.Str.eval (Ast_helper.Exp.unreachable ())]
-  in
   let run ?(stderr = "") outcome =
-    { outcome; consumed = 0; tokens = []; stderr; step_exns = [] }
+    { outcome; consumed = 0; tokens = []; stderr }
   in
   let fatal =
     run ~stderr:">> Fatal error: Names of instance arguments must be unique"
       (Crash Misc.Fatal_error)
   in
   let rejects = run (Reject (syntax_error 0)) in
-  let lexer_first m = Failed ("Lexer.Error", pos m) in
-  let syntax_first p = Failed ("Syntaxerr.Error", pos p) in
   (* Tokens on lines: (token, length, line, column), lines of 20 characters. *)
   let lines toks =
     List.map
@@ -788,42 +784,16 @@ let check_known_differences () =
     [ ( "duplicate instances in a compilation unit: accepted",
         true,
         Option.is_some
-          (known_difference ~phrases:false Unprefixed_compilation_unit fatal
-             rejects) );
+          (known_difference Unprefixed_compilation_unit fatal rejects) );
       ( "Misc.Fatal_error in another entry point: failure",
         false,
-        Option.is_some
-          (known_difference ~phrases:false Implementation fatal rejects) );
+        Option.is_some (known_difference Implementation fatal rejects) );
       ( "another Misc.Fatal_error in a compilation unit: failure",
         false,
         Option.is_some
-          (known_difference ~phrases:false Unprefixed_compilation_unit
+          (known_difference Unprefixed_compilation_unit
              (run ~stderr:">> Fatal error: other" (Crash Misc.Fatal_error))
              rejects) );
-      ( "syntax error, lexer error, then the ;; skipped: accepted",
-        true,
-        toplevel_lexer_error_pattern
-          [ lexer_first 9, Some (lexer_error 5);
-            Phrase (empty_phrase, pos 12), None ]
-          [syntax_first 12, Some (syntax_error 3)] );
-      ( "the subject also skips a valid phrase: failure",
-        false,
-        toplevel_lexer_error_pattern
-          [ lexer_first 9, Some (lexer_error 5);
-            Phrase (empty_phrase, pos 12), None;
-            Phrase (phrase, pos 22), None ]
-          [syntax_first 22, Some (syntax_error 3)] );
-      ( "Menhir parses a phrase before the subject resumes: failure",
-        false,
-        toplevel_lexer_error_pattern
-          [lexer_first 9, Some (lexer_error 5); Phrase (phrase, pos 12), None]
-          [syntax_first 12, Some (syntax_error 3)] );
-      ( "the lexer error precedes the syntax error: failure",
-        false,
-        toplevel_lexer_error_pattern
-          [ lexer_first 9, Some (lexer_error 1);
-            Phrase (empty_phrase, pos 12), None ]
-          [syntax_first 12, Some (syntax_error 3)] );
       ( "recovery at a line start, strict error at the end: accepted",
         true,
         r3 unclosed ~strict:23 ~first:20 );
@@ -873,8 +843,7 @@ let check_known_differences () =
     checks;
   known_as_failures := true;
   let strict =
-    known_difference ~phrases:false Unprefixed_compilation_unit fatal rejects
-    = None
+    known_difference Unprefixed_compilation_unit fatal rejects = None
     && not (r3 unclosed ~strict:23 ~first:20)
   in
   known_as_failures := false;
@@ -901,12 +870,7 @@ let selftest paths =
       "token-bugs", Some "none", false, true, None;
       "lookahead-bugs", Some "none", false, true, None;
       "menhir", Some "buggy", false, true, None;
-      ( "toplevel-skips-lexer-errors",
-        Some "none",
-        false,
-        false,
-        Some "toplevel resumption" );
-      "toplevel-skips-lexer-errors", Some "none", true, true, None;
+      "toplevel-skips-lexer-errors", Some "none", false, true, None;
       "toplevel-loses-phrase", Some "none", false, true, None ]
   in
   let ok = ref checks_ok in

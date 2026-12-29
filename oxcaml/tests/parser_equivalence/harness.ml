@@ -323,9 +323,7 @@ type run =
   { outcome : outcome;
     consumed : int; (* number of calls to the token function *)
     tokens : Tok.located list; (* the tokens returned, in order *)
-    stderr : string; (* what was printed, e.g. by [Misc.fatal_error] *)
-    step_exns : exn option list
-        (* for toplevel readings, the exception of each step *)
+    stderr : string (* what was printed, e.g. by [Misc.fatal_error] *)
   }
 
 let drain_lexer () =
@@ -441,12 +439,7 @@ let run_parser (type a) ~config (e : a entry) (p : a parser) input =
         | exception exn -> Crash exn)
   in
   drain_lexer ();
-  { outcome;
-    consumed = !count;
-    tokens = List.rev !tokens;
-    stderr;
-    step_exns = []
-  }
+  { outcome; consumed = !count; tokens = List.rev !tokens; stderr }
 
 (* The toplevel: [Parse.toplevel_phrase] for the hand-written parser, and for
    other parsers, a copy of what [Parse.wrap] does when the input is the
@@ -528,7 +521,6 @@ let run_toplevel ~config (driver : Lexing.lexbuf -> Parsetree.toplevel_phrase)
   Location.input_name := "//toplevel//";
   let lexbuf = Lexing.from_string contents in
   Location.init lexbuf "//toplevel//";
-  let exns = ref [] in
   let outcome, stderr =
     capturing (fun warnings ->
         let rec loop acc n =
@@ -536,15 +528,11 @@ let run_toplevel ~config (driver : Lexing.lexbuf -> Parsetree.toplevel_phrase)
           then List.rev acc
           else
             match with_timeout (fun () -> driver lexbuf) with
-            | ph ->
-              exns := None :: !exns;
-              loop (Phrase (ph, lexbuf.lex_curr_p) :: acc) (n + 1)
+            | ph -> loop (Phrase (ph, lexbuf.lex_curr_p) :: acc) (n + 1)
             | exception End_of_file -> List.rev acc
             | exception Timeout ->
-              exns := Some Timeout :: !exns;
               List.rev (Failed ("Timeout", lexbuf.lex_curr_p) :: acc)
             | exception e -> (
-              exns := Some e :: !exns;
               let step = Failed (exn_name_of e, lexbuf.lex_curr_p) in
               match acc with
               | Failed (_, p) :: _ when p = lexbuf.lex_curr_p ->
@@ -569,7 +557,7 @@ let run_toplevel ~config (driver : Lexing.lexbuf -> Parsetree.toplevel_phrase)
   in
   Location.input_name := saved_input_name;
   drain_lexer ();
-  { outcome; consumed = 0; tokens = []; stderr; step_exns = List.rev !exns }
+  { outcome; consumed = 0; tokens = []; stderr }
 
 (* Describing outcomes and differences. *)
 
@@ -960,59 +948,6 @@ let error_distance ~(menhir : run) ~(subject : run) em es =
 
 let known_as_failures = ref false
 
-(* (B) The hand-written parser reads ahead after a syntax error, up to [;;], to
-   choose its message. In the toplevel, Menhir's reading raises instead a lexer
-   error met while skipping to [;;] after the syntax error, and resumes reading
-   after it. Two readings differ only in this way if, at each difference, the
-   subject has a syntax error and Menhir a lexer error, the syntax error
-   precedes the lexer error, which precedes the position [p] where the subject
-   resumes, and Menhir's next steps up to [p] are all failures, except possibly
-   the empty phrase made of the [;;] that ends at [p]: no phrase that Menhir
-   parses is ignored. *)
-let toplevel_lexer_error_pattern (m : (step * exn option) list)
-    (s : (step * exn option) list) =
-  let same (x, _) (y, _) = try x = y with Invalid_argument _ -> false in
-  let resume = function Phrase (_, p) | Failed (_, p) -> p in
-  let start e =
-    Option.map
-      (fun (l : Location.t) -> l.loc_start.pos_cnum)
-      (Option.bind e error_location)
-  in
-  let rec align found m s =
-    match m, s with
-    | [], [] -> found
-    | ( (Failed ("Lexer.Error", q0), lexer_error) :: m_rest,
-        (Failed ("Syntaxerr.Error", p), syntax_error) :: s' ) -> (
-      let ordered =
-        match start syntax_error, start lexer_error with
-        | Some a, Some b -> a < b && b <= p.pos_cnum
-        | _ -> false
-      in
-      let rec drop = function
-        | [] -> None
-        | (x, _) :: rest -> (
-          let q = resume x in
-          match x with
-          | _ when q.pos_cnum > p.pos_cnum -> None
-          | Failed _ -> if q = p then Some rest else drop rest
-          | Phrase (Parsetree.Ptop_def [], _) when q = p -> Some rest
-          | Phrase _ -> None)
-      in
-      let m' =
-        if not ordered
-        then None
-        else if q0 = p
-        then Some m_rest
-        else if q0.pos_cnum > p.pos_cnum
-        then None
-        else drop m_rest
-      in
-      match m' with Some m' -> align true m' s' | None -> false)
-    | x :: m', y :: s' when same x y -> align found m' s'
-    | _ -> false
-  in
-  align false m s
-
 (* (C) In [parse_unprefixed_compilation_unit], Menhir checks that the names of
    instance arguments are unique when it reduces, before it finds a later syntax
    error, while the hand-written parser reports the syntax error. *)
@@ -1029,32 +964,14 @@ let duplicate_instance_pattern (type a) (e : a entry) (m : run) (s : run) =
     contains m.stderr "Names of instance arguments must be unique"
   | _ -> false
 
-let known_difference (type a) ~phrases (e : a entry) (m : run) (s : run) =
-  if !known_as_failures
+let known_difference (type a) (e : a entry) (m : run) (s : run) =
+  if !known_as_failures || not (duplicate_instance_pattern e m s)
   then None
   else
-    match e, m.outcome, s.outcome with
-    | Toplevel_phrase, Accept mt, Accept st
-      when phrases
-           && List.length m.step_exns
-              = List.length (Obj.obj mt.tree : step list)
-           && List.length s.step_exns
-              = List.length (Obj.obj st.tree : step list)
-           && toplevel_lexer_error_pattern
-                (List.combine (Obj.obj mt.tree) m.step_exns)
-                (List.combine (Obj.obj st.tree) s.step_exns) ->
-      Some
-        ( "toplevel resumption",
-          "known difference (B): the toplevel resumes after a lexer error that \
-           follows a syntax error (the subject reads ahead after errors)" )
-    | _ ->
-      if duplicate_instance_pattern e m s
-      then
-        Some
-          ( "menhir crashes",
-            "known difference (C): menhir crashes on duplicate instance \
-             arguments where the subject reports a syntax error" )
-      else None
+    Some
+      ( "menhir crashes",
+        "known difference (C): menhir crashes on duplicate instance arguments \
+         where the subject reports a syntax error" )
 
 (* Located tokens of a text, as the lexer produces them, if it lexes. *)
 let lex_text name contents =
