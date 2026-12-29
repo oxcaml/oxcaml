@@ -2758,7 +2758,7 @@ let get_expr_args_record ~scopes head
     Translrepr.transl_record_representation_and_sorts head.pat_env
       head.pat_loc ~labels:all_labels repres
   in
-  let box_layout = Lambda.record_represented_as_box_of lbl_repres in
+  let rep_as_box_of = Lambda.record_represented_as_box_of lbl_repres in
   let rec make_args pos =
     if pos >= Array.length all_labels then
       rem
@@ -2776,7 +2776,7 @@ let get_expr_args_record ~scopes head
       let ubr = Translmode.transl_unique_barrier head.pat_unique_barrier in
       let sem = add_barrier_to_read ubr sem in
       let access, sort, layout =
-        match box_layout with
+        match rep_as_box_of with
         (* CR box: When [Punbox] tracks read semantics, pass [sem] here and
            in [Translcore] for [Texp_field]. *)
         | Some layout -> Lprim (Punbox layout, [arg], loc), lbl_sort, lbl_layout
@@ -2823,7 +2823,11 @@ let get_expr_args_record ~scopes head
         in
         match lbl_repres with
         | Record_boxed -> in_block (Value_field lbl.lbl_pos)
-        | Record_mixed _ when Option.is_some box_layout -> None
+        (* If we represent as [Pbox] of something, then the subpattern may not
+           be in a block... *)
+        | Record_mixed _ when Option.is_some rep_as_box_of -> None
+        (* ... but if [rep_as_box_of] is [None], we box with [Pmakeblock] and
+           the subpattern definitely is in a block. *)
         | Record_mixed shape -> in_block (Mixed_field (shape, lbl.lbl_pos))
         | Record_unboxed -> deref_address
         | Record_inlined _ | Record_float | Record_ufloat -> None

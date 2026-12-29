@@ -1135,9 +1135,6 @@ let rec is_addressable_element = function
   | Product elts -> Array.for_all is_addressable_element elts
   | Addressable _ -> true
 
-let addressable_element elt =
-  if is_addressable_element elt then elt else Addressable elt
-
 (* The scannable axes in the resulting [mixed_block_element] are always [max] *)
 let rec mixed_block_element_of_const_sort (sort : Jkind_types.Sort.Const.t) =
   match sort with
@@ -1150,7 +1147,7 @@ let rec mixed_block_element_of_const_sort (sort : Jkind_types.Sort.Const.t) =
   | Product sorts ->
     Product (Array.map mixed_block_element_of_const_sort (Array.of_list sorts))
   | Addressable sort ->
-    addressable_element (mixed_block_element_of_const_sort sort)
+    Addressable (mixed_block_element_of_const_sort sort)
   | Univar _ -> Misc.fatal_error "mixed_block_element_of_const_sort: Univar"
   | Genvar _ -> Misc.fatal_error "mixed_block_element_of_const_sort: Genvar"
 
@@ -1165,7 +1162,7 @@ let rec mixed_block_element_of_const_layout
       (Misc.Stdlib.Array.of_list_map mixed_block_element_of_const_layout ls)
     |> Option.map (fun elts -> Product elts)
   | Addressable layout ->
-    Option.map addressable_element
+    Option.map (fun elt -> Addressable elt)
       (mixed_block_element_of_const_layout layout)
   | Univar _ -> Misc.fatal_error "mixed_block_element_of_const_layout: Univar"
 

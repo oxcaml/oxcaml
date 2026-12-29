@@ -288,7 +288,7 @@ val ordinary : string binh = {b = "hello"}
 |}]
 
 (* [stack_] is currently accepted even though this [inherit] record is an
-   immediate. See the CR on [Pbox] in [Lambda.primitive_may_allocate]. *)
+   immediate. See the CR on [repres_might_allocate] in [Typecore]. *)
 external is_immediate : ('a : value_or_null). 'a @ local -> bool
   = "%obj_is_int"
 let () = assert (is_immediate (stack_ { b = #42s }))

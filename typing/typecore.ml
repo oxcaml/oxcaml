@@ -1827,6 +1827,10 @@ let check_block_path ~loc ~env kind ba uas =
     Error.log_and_raise lid.loc env err
   in
   let check_label_access lid (label : _ gen_label_description) =
+    (* CR address-patterns: We ban all deref patterns through inherit fields.
+       This is over-approximate: we can support deref patterns for all
+       positions that are addressably _stored_, e.g. for an inherit field
+       containing something of addressable kind. *)
     (match label.lbl_inherit with
      | Inherited -> error lid (Block_path_inherit_field (kind, lid.txt))
      | Not_inherited -> ());
@@ -7772,7 +7776,11 @@ and type_expect_
           | Record_unboxed
           | Record_inlined (_, _, (Variant_unboxed | Variant_with_null))
             -> false
-          | Record_boxed | Record_float | Record_ufloat | Record_mixed _
+          | Record_mixed _ ->
+            (* CR box: this is imprecise, since singleton [inherit] records
+               may not allocate. As a result, [stack_] is accepted too often. *)
+            true
+          | Record_boxed | Record_float | Record_ufloat
           | Record_inlined (_, _, (Variant_boxed _ | Variant_extensible))
           | Record_undetermined | Record_variable _
             -> true

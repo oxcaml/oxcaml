@@ -1257,7 +1257,7 @@ and value_kind_tuple env ~loc ~visited ~depth ~num_nodes_visited elements =
   in
   match
     Typedecl.compute_block_shape env
-      (List.map (fun ty -> ty, Jkind_types.Kind_operator.Id) types)
+      (List.map (fun ty -> ty, Jkind_types.Kind_operator.Addressable) types)
   with
   | `Undetermined ->
     (* Some element's layout is unknown (e.g. [any]), so we can't know whether
