@@ -67,8 +67,11 @@
         # OXCAML_LLDB/OXCAML_CLANG, ...) and the `configurePhase` advertised by
         # the shellHook behaves exactly like the nix build. withMerlin only
         # extends its inputs with what `make merlin-build` / `make merlin-test`
-        # need.
+        # need. It leaves out src and gitRev, so that an edit or a commit doesn't
+        # change the shell and make `nix develop` build its environment again.
         devShells.default = oxcaml.override {
+          src = null;
+          gitRev = null;
           withMerlin = true;
           withJsooTestSources = true;
         };
