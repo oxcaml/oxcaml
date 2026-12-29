@@ -1176,6 +1176,14 @@ let rec is_scannable_element = function
   | Vec512 | Mask | Word | Untagged_immediate | Void | Product _ ->
     false
 
+let record_may_use_box_primitives = function
+  | Record_mixed [| elt |] -> not (is_addressable_element elt)
+  | Record_variable [| _ |] -> true
+  | Record_mixed _ | Record_variable _ | Record_unboxed | Record_inlined _
+  | Record_boxed | Record_float | Record_ufloat | Record_dummy _
+  | Record_undetermined ->
+    false
+
 let dummy_constructor_representation = Constructor_mixed [| Float32 |]
 
 let inherit_kind_operator : inherit_flag -> Jkind_types.Kind_operator.t =

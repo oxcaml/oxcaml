@@ -8018,7 +8018,7 @@ and type_expect_
         match record_form with
         | Legacy ->
           (match overwrite with
-           | Overwriting _ when record_has_inherited_field fields ->
+           | Overwriting _ when record_may_use_box_primitives representation ->
                Error.log_and_raise loc env Overwrite_of_invalid_term
            | Overwriting _ | No_overwrite | Assigning _ -> ());
           let extended_expression =

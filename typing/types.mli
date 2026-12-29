@@ -1131,6 +1131,11 @@ val inherit_kind_operator : inherit_flag -> Jkind_types.Kind_operator.t
 val field_kind_operator :
   label_declaration -> Jkind_types.Kind_operator.t
 
+(** Whether a record might use the box primitives for introduction or
+    elimination. This is conservative: may say that the box primitives
+    are used when they actually are not. *)
+val record_may_use_box_primitives : record_representation -> bool
+
 (* Returns the inner type, its modalities, its mutability, and the kind
    operator the declaration applies to it, if unboxed. *)
 val find_unboxed_type : type_declaration ->

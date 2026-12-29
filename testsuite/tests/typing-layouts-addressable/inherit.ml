@@ -544,13 +544,39 @@ type boxed = { inherit f : float#; }
 type tagged = { inherit i : int8#; }
 |}]
 
-(* CR zeisbach: update value rec check to use record representation *)
-type t = { next : t; inherit i : int }
-let rec x = { next = x; i = 1 }
+(* [inherit] is redundant here, so this is accepted...  *)
+type t = { inherit i : int }
+let rec f = fun () -> x
+and x = { i = (let _ = f in 3) }
 [%%expect{|
-type t = { next : t; inherit i : int; }
-Line 2, characters 12-31:
-2 | let rec x = { next = x; i = 1 }
-                ^^^^^^^^^^^^^^^^^^^
+type t = { inherit i : int; }
+val f : unit -> t = <fun>
+val x : t = {i = 3}
+|}]
+
+(* ...but not when [inherit] is applied to something not addressable.
+   This is conservative, since this might still be boxed as a block. *)
+type t = { inherit i : float# }
+let rec f = fun () -> x
+and x = { i = (let _ = f in #3.0) }
+[%%expect{|
+type t = { inherit i : float#; }
+Line 3, characters 8-35:
+3 | and x = { i = (let _ = f in #3.0) }
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec"
+|}]
+
+(* A layout variable might be instantiated to a non-value, so we are
+   conservative. *)
+type ('a : any) t = { inherit x : 'a }
+type r = R of r t
+let rec x = { x = R x }
+[%%expect{|
+type ('a : any) t = { inherit x : 'a; }
+type r = R of r t
+Line 3, characters 12-23:
+3 | let rec x = { x = R x }
+                ^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
