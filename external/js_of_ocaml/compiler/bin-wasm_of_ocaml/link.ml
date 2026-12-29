@@ -77,9 +77,10 @@ let options () =
        is the default."
     in
     let no_doc =
-      "Disable dynlink/toplevel support. Programs with about 10,000 compilation units or \
-       more need this, since the table used by dynlink and the toplevel would exceed the \
-       size limit of array.new_fixed."
+      "Disable dynlink/toplevel support, unless the runtime was built with \
+       $(b,--toplevel). Programs with about 10,000 compilation units or more need this, \
+       since the table used by dynlink and the toplevel would exceed the size limit of \
+       array.new_fixed."
     in
     Arg.(
       value

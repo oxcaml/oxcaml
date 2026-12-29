@@ -922,8 +922,6 @@ let link ~output_file ~linkall ~dynlink ~enable_source_maps ~embedded_files ~fil
             "The first input file should be a runtime built using 'wasm_of_ocaml \
              build-runtime'.");
       Build_info.configure bi;
-      if (not dynlink) && Config.Flag.toplevel ()
-      then failwith "--no-dynlink cannot be used with files compiled with --toplevel.";
       ignore
         (List.fold_left
            ~init:bi
@@ -1027,8 +1025,10 @@ let link ~output_file ~linkall ~dynlink ~enable_source_maps ~embedded_files ~fil
                 List.fold_left unit_info.Unit_info.primitives ~init:acc ~f:(fun acc p ->
                     StringSet.add p acc)))
       in
+      (* Only Dynlink and the toplevel use the link info. [--toplevel] given
+         at compile time is recorded in the build info. *)
       let link_info_modules =
-        if dynlink
+        if dynlink || Config.Flag.toplevel ()
         then (
           let link_info_wasm = build_dynlink_init ~to_link ~all_primitives in
           let link_info_module = "_link_info" in
