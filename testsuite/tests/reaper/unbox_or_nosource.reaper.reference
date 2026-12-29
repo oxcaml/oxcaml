@@ -39,7 +39,7 @@ and code rec loopify(never) size(18)
       g_2_1 (n : imm tagged) my_closure &my_alloc_region my_depth =
   let prim = %int_comp.gt (n, 0) in
   switch prim
-    | 0 -> exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1460_42)
+    | 0 -> exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1462_42)
     | 1 -> k
     where k =
       let int_sub = %int_barith.sub (n, 1) in
@@ -92,7 +92,7 @@ let code inline(never) loopify(never) size(50)
     where k exn (`exn` : val) =
       let `unit` = %end_try_region (try_region) in
       let unit_1 = %end_try_ghost_region (try_ghost_region) in
-      let prim = %phys_eq (`exn`, $Stdlib.camlStdlib__Exit1460_42) in
+      let prim = %phys_eq (`exn`, $Stdlib.camlStdlib__Exit1462_42) in
       (switch prim
          | 0 -> exn pop(reraise exn) (`exn`)
          | 1 -> k
