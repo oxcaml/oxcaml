@@ -97,6 +97,8 @@
          (func $val_portable_int (param i64) (result (ref eq))))
       (import "bindings" "number_as_int"
          (func $number_as_int (param anyref) (result f64)))
+      (import "fail" "caml_invalid_argument"
+         (func $caml_invalid_argument (param (ref eq))))
    ))
    (import "fail" "javascript_exception"
       (tag $javascript_exception (param externref)))
@@ -141,9 +143,10 @@
 (@then
    (type $ocaml_large_int (struct (field i64)))
 
-   ;; JavaScript numbers are converted to OCaml integers when they are
-   ;; integral and in range (the engine does it for numbers that fit in 31
-   ;; bits), and conversely
+   ;; JavaScript numbers are converted to OCaml integers when they are safe
+   ;; integers (the engine does it for numbers that fit in 31 bits), and
+   ;; conversely. Other numbers stay JavaScript values, so they round-trip
+   ;; unchanged.
    (func $wrap (export "wrap") (param $v anyref) (result (ref eq))
       (local $f f64)
       (block $is_eq (result (ref eq))
@@ -157,11 +160,25 @@
                      (i64.trunc_sat_f64_s (local.get $f))))))
          (return (struct.new $js (local.get $v)))))
 
+   (@string $integer_not_safe
+      "integer does not fit in a JavaScript safe integer")
+
+   ;; Integers beyond 2^53 - 1 in absolute value cannot all be represented
+   ;; exactly as JavaScript numbers. Rather than silently rounding them, fail.
+   (func $safe_integer_to_float (param $n i64) (result f64)
+      (if (i64.gt_u
+             (i64.add (local.get $n) (i64.const 0x1FFFFFFFFFFFFF))
+             (i64.const 0x3FFFFFFFFFFFFE))
+         (then
+            (call $caml_invalid_argument
+               (global.get $integer_not_safe))))
+      (f64.convert_i64_s (local.get $n)))
+
    (func $unwrap (export "unwrap") (param $v (ref eq)) (result anyref)
       (drop (block $not_large_int (result (ref eq))
          (return
             (call $from_float
-               (f64.convert_i64_s
+               (call $safe_integer_to_float
                   (struct.get $ocaml_large_int 0
                      (br_on_cast_fail $not_large_int
                         (ref eq) (ref $ocaml_large_int) (local.get $v))))))))
@@ -256,7 +273,8 @@
       (@then
          (return_call $wrap
             (call $from_float
-               (f64.convert_i64_s (call $Nativeint_val (local.get $v))))))
+               (call $safe_integer_to_float
+                  (call $Nativeint_val (local.get $v))))))
       (@else
       (return_call $wrap (call $from_int32 (call $Nativeint_val (local.get $v)))))
       ))
