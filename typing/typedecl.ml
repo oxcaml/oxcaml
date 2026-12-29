@@ -93,7 +93,7 @@ type error =
   | Inherit_unsupported
   | Inherit_in_inlined_record
   | Inherit_mutable_label
-  | Inherit_with_float_record_attribute of string
+  | Inherit_with_represent_as_float_array
   | Recursive_abbrev of string * Env.t * reaching_type_path
   | Cycle_in_def of string * Env.t * reaching_type_path
   | Unboxed_recursion of string * Env.t * reaching_type_path
@@ -1073,24 +1073,9 @@ let transl_declaration env sdecl (id, uid) =
     | Ptype_record_unboxed_product _ -> false, false
     | _ -> false, false (* Not unboxable, mark as boxed *)
   in
-  (* Records with [inherit] fields are laid out like [box]es of their unboxed
-     layout, which is incompatible with the flat float representations. *)
-  let check_no_inherit_labels ~attr lbls =
-    match
-      List.find_opt
-        (function
-          | { pld_inherit = Inherited; _ } -> true
-          | { pld_inherit = Not_inherited; _ } -> false)
-        lbls
-    with
-    | Some { pld_loc; _ } ->
-      Error.log_and_raise pld_loc (Inherit_with_float_record_attribute attr)
-    | None -> ()
-  in
   if represent_as_float_array then begin
     match sdecl.ptype_kind with
-    | Ptype_record lbls when not unbox ->
-      check_no_inherit_labels ~attr:"[@@represent_as_float_array]" lbls
+    | Ptype_record _ when not unbox -> ()
     | _ ->
       Error.log_and_raise sdecl.ptype_loc Bad_represent_as_float_array_attribute
   end;
@@ -2145,7 +2130,7 @@ type unrepresentable_record =
 
 let compute_record_repr
     loc lbl_reprs ~warn
-    ~values ~floats ~atomic_floats ~float64s ~non_float64_unboxed_fields
+    ~values ~floats ~atomic_floats ~addressable_float64s ~other_unboxed_fields
     ~voids ~first_any
     ~represent_as_float_array
   =
@@ -2165,13 +2150,13 @@ let compute_record_repr
   in
   match
     ( ~values, ~floats, ~atomic_floats,
-      ~float64s, ~non_float64_unboxed_fields, ~voids,
+      ~addressable_float64s, ~other_unboxed_fields, ~voids,
       ~first_any )
   with
   | ~first_any:(Some id), .. ->
     Result.Error (Unrepresentable_field (Ident.name id))
   | ~values:false, ~floats:false, ~atomic_floats:false,
-    ~float64s:true, ~non_float64_unboxed_fields:false,
+    ~addressable_float64s:true, ~other_unboxed_fields:false,
     ~voids:false, ~first_any:None ->
     if represent_as_float_array then
       Ok Record_ufloat
@@ -2181,17 +2166,17 @@ let compute_record_repr
       only when they're unboxed.
   *)
   | ~voids:true, ..
-  | ~floats:true, ~float64s:true, ..
-  | ~values:true, ~float64s:true, ..
-  | ~non_float64_unboxed_fields:true, .. ->
+  | ~floats:true, ~addressable_float64s:true, ..
+  | ~values:true, ~addressable_float64s:true, ..
+  | ~other_unboxed_fields:true, .. ->
     mixed_record ()
   (* value-only records are stored as boxed records *)
-  | ~values:true, ~float64s:false, ~non_float64_unboxed_fields:false,
+  | ~values:true, ~addressable_float64s:false, ~other_unboxed_fields:false,
       ~voids:false, .. ->
     Ok Record_boxed
   (* All-nonatomic-float records are stored as flat float records. *)
   | ~values:false, ~floats:true, ~atomic_floats:false,
-      ~float64s:false, ~non_float64_unboxed_fields:false,
+      ~addressable_float64s:false, ~other_unboxed_fields:false,
       ~voids:false, ~first_any:None ->
     Ok Record_float
   (* Records with atomic float fields cannot use flat representation *)
@@ -2200,12 +2185,12 @@ let compute_record_repr
     then Location.prerr_warning loc Warnings.Atomic_float_record_boxed;
     Ok Record_boxed
   | ~values:false, ~floats:false, ~atomic_floats:false,
-      ~float64s:false, ~non_float64_unboxed_fields:false,
+      ~addressable_float64s:false, ~other_unboxed_fields:false,
       ~voids:false, ~first_any:None ->
     Misc.fatal_error "Typedecl.compute_record_repr: empty record"
 
 (* For tracking what types appear in record blocks. All product layouts
-   count only as a [non_float64_unboxed_field], even if it's a
+   count only as an [other_unboxed_field], even if it's a
    [float64 & float64] or [void & void].
 *)
 type element_repr_summary =
@@ -2215,8 +2200,10 @@ type element_repr_summary =
         has layout value and is known to be a float.
      *)
      mutable atomic_floats : bool;
-     mutable float64s : bool;
-     mutable non_float64_unboxed_fields : bool;
+     mutable addressable_float64s : bool;
+     (* An [inherit] field of layout [float64] isn't made addressable, so it is
+        an [other_unboxed_field] instead. *)
+     mutable other_unboxed_fields : bool;
      (* Includes product containing void *)
      mutable voids : bool;
      mutable first_any : Ident.t option;
@@ -2235,7 +2222,7 @@ let compute_repr_summary env lbls =
   in
   let repr_summary =
     { values = false; floats = false; atomic_floats = false;
-      float64s = false; non_float64_unboxed_fields = false; voids = false;
+      addressable_float64s = false; other_unboxed_fields = false; voids = false;
       first_any = None;
     }
   in
@@ -2250,11 +2237,12 @@ let compute_repr_summary env lbls =
         | None -> add_any lbl.Types.ld_id
         | Some elt -> begin
           let rec summarize : mixed_block_element -> unit = function
-            | Float64 -> repr_summary.float64s <- true
-            | Float32 | Bits8 | Bits16 | Bits32 | Bits64
+            | Addressable Float64 ->
+                repr_summary.addressable_float64s <- true
+            | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
             | Vec128 | Vec256 | Vec512 | Mask | Word
             | Untagged_immediate | Product _ ->
-                repr_summary.non_float64_unboxed_fields <- true
+                repr_summary.other_unboxed_fields <- true
             | Scannable _ ->
                 (* Fields of type [float] are tracked separately so that
                    all-float records can be [Record_float]. *)
@@ -2305,8 +2293,8 @@ let compute_record_kind (type rep) env loc (form : rep record_form)
     let reprs, repr_summary = compute_repr_summary env lbls in
     let rep : (rep, _) Result.t =
       (* CR layouts: improve the readability of this match *)
-      let { values; floats; atomic_floats; float64s;
-             non_float64_unboxed_fields; voids; first_any } = repr_summary
+      let { values; floats; atomic_floats; addressable_float64s;
+             other_unboxed_fields; voids; first_any } = repr_summary
       in
       match form with
       | Legacy ->
@@ -2318,12 +2306,21 @@ let compute_record_kind (type rep) env loc (form : rep record_form)
         in
         let rep =
           compute_record_repr loc reprs ~represent_as_float_array ~warn
-            ~values ~floats ~atomic_floats ~float64s ~non_float64_unboxed_fields
-            ~voids ~first_any
+            ~values ~floats ~atomic_floats ~addressable_float64s
+            ~other_unboxed_fields ~voids ~first_any
         in
-        if represent_as_float_array && rep <> Ok Record_ufloat then
+        if represent_as_float_array && rep <> Ok Record_ufloat then begin
+          List.iter
+            (fun { lbl; repr; _ } ->
+              match repr, lbl.Types.ld_inherit with
+              | Some Float64, Inherited ->
+                Error.log_and_raise lbl.ld_loc
+                  Inherit_with_represent_as_float_array
+              | _ -> ())
+            reprs;
           Error.log_and_raise loc
-            (Bad_represent_as_float_array_attribute);
+            (Bad_represent_as_float_array_attribute)
+        end;
         rep
       | Unboxed_product ->
         (match first_any with
@@ -5742,9 +5739,10 @@ let report_error ~loc = function
   | Inherit_mutable_label ->
       Location.errorf ~loc "%a fields cannot be mutable"
         Style.inline_code "inherit"
-  | Inherit_with_float_record_attribute attr ->
+  | Inherit_with_represent_as_float_array ->
       Location.errorf ~loc "%a fields are not allowed in records with %a"
-        Style.inline_code "inherit" Style.inline_code attr
+        Style.inline_code "inherit"
+        Style.inline_code "[@@represent_as_float_array]"
   | Recursive_abbrev (s, env, reaching_path) ->
       let reaching_path = Reaching_path.simplify reaching_path in
       Printtyp.wrap_printing_env ~error:true env @@ fun () ->

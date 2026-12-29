@@ -187,7 +187,7 @@ type error =
   | Inherit_unsupported
   | Inherit_in_inlined_record
   | Inherit_mutable_label
-  | Inherit_with_float_record_attribute of string
+  | Inherit_with_represent_as_float_array
   | Recursive_abbrev of string * Env.t * reaching_type_path
   | Cycle_in_def of string * Env.t * reaching_type_path
   | Unboxed_recursion of string * Env.t * reaching_type_path
