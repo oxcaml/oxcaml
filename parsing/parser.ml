@@ -2075,15 +2075,8 @@ and atomic_type p =
 (* [atomic_type tconstr], [atomic_type #clty] *)
 and atomic_type_suffix p startp ty =
   match p.token with
-  | LIDENT _ | UIDENT _ ->
-    let tid = with_rhs p type_longident_maybe_unboxed in
-    atomic_type_suffix p startp
-      (mktyp ~loc:(sloc p startp) (Ptyp_constr (tid, [ty])))
-  | HASH ->
-    advance p;
-    let cid = with_rhs p clty_longident in
-    atomic_type_suffix p startp
-      (mktyp ~loc:(sloc p startp) (Ptyp_class (cid, [ty])))
+  | LIDENT _ | UIDENT _ | HASH ->
+    atomic_type_suffix p startp (type_application p startp [ty])
   | _ -> ty
 
 (* An [atomic_type] without its postfix applications *)
@@ -2095,9 +2088,7 @@ and atomic_type_head p =
       | LPAREN -> paren_type_head p startp (paren_type p ~param:false)
       | LESS -> object_type p
       | token when starts_extension token -> extension_type p
-      | LIDENT _ ->
-        let tid = with_rhs p type_longident_maybe_unboxed in
-        mk (Ptyp_constr (tid, []))
+      | LIDENT _ | HASH -> type_application p startp []
       | UIDENT _ ->
         let path = mod_ext_longident_prefix p in
         let path_loc = sloc p startp in
@@ -2119,10 +2110,6 @@ and atomic_type_head p =
           in
           mk (Ptyp_constr (mkrhs lid (sloc p startp), []))
         end
-      | HASH ->
-        advance p;
-        let cid = with_rhs p clty_longident in
-        mk (Ptyp_class (cid, []))
       | QUOTE ->
         advance p;
         let name = ident p in
@@ -2267,8 +2254,8 @@ and paren_type_head p startp contents =
     mk desc
   | Paren_params tys -> type_application p startp tys
 
-(* [(t1, ..., tn) tconstr] or [(t1, ..., tn) #clty]: the parameters, which
-   started at [startp], are parsed. *)
+(* Apply [tconstr] or [#clty] to the already parsed arguments [tys],
+   which may be empty. [startp] is the start of the whole type. *)
 and type_application p startp tys =
   let mk desc = mktyp ~loc:(sloc p startp) desc in
   match p.token with
