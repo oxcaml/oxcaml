@@ -17,6 +17,9 @@
 
 open Harness
 
+(* Match testsuite/tests/parsetree/test.ml: source.ml uses effect patterns. *)
+let keyword_edition = "5.3"
+
 let seed = ref 0
 
 let mutants = ref 20
@@ -139,7 +142,7 @@ let random_mutation g tokens text =
 (* The spans of the tokens of a text, or [None] if it can't be lexed *)
 let tokenize ~file text =
   let lexbuf = lexbuf_of (whole_file ~file text) in
-  Lexer.init ();
+  Lexer.init ~keyword_edition:(Clflags.parse_keyword_edition keyword_edition) ();
   let rec loop acc =
     match Lexer.token lexbuf with
     | Parser.EOF -> Some (Array.of_list (List.rev acc))
@@ -406,6 +409,7 @@ let () =
         "LIST read the file names from LIST" ) ]
     (fun f -> files := f :: !files)
     "fuzz.exe [options] FILES...";
+  Clflags.keyword_edition := Some keyword_edition;
   setup ();
   List.iter fuzz_file (List.rev !files);
   fuzz_soups ();
