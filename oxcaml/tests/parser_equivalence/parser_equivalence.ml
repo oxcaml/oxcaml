@@ -742,6 +742,17 @@ let check_known_differences () =
           LIDENT "t", 1, 3, 5;
           EOF, 0, 3, 6 ]
 
+    (* ;; let x = let ) *)
+    let earlier_semisemi =
+      lines
+        [ SEMISEMI, 2, 1, 0;
+          LET, 3, 1, 3;
+          LIDENT "x", 1, 1, 7;
+          EQUAL, 1, 1, 9;
+          LET, 3, 2, 0;
+          RPAREN, 1, 3, 0;
+          EOF, 0, 3, 1 ]
+
     (* let x = y *)
     let indented = lines (let_x @ [LIDENT "y", 1, 2, 2; EOF, 0, 2, 3])
 
@@ -836,6 +847,9 @@ let check_known_differences () =
       ( "recovery after the strict error: failure",
         false,
         r3 unclosed ~strict:20 ~first:23 );
+      ( "an invalid definition at the line start, after a ;;: failure",
+        false,
+        r3 earlier_semisemi ~strict:40 ~first:20 );
       ( "strict error in a valid definition at the line start: accepted",
         true,
         r3 valid_inside ~strict:40 ~first:20 );

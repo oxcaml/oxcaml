@@ -1127,20 +1127,24 @@ let line_start_recovery (type a) ~config (e : a entry) ~input
     match all with
     | None -> false
     | Some all -> (
-      let rec span acc k =
-        if k >= Array.length all || all.(k).Tok.tok = SEMISEMI
-        then List.rev acc
-        else if all.(k).startp.pos_cnum >= c
-        then span (all.(k) :: acc) (k + 1)
-        else span acc (k + 1)
+      let n = Array.length all in
+      let rec start k =
+        if k < n && all.(k).Tok.startp.pos_cnum < c then start (k + 1) else k
       in
-      match
-        (run_parser ~config e (menhir.parse e)
-           (Tokens (Array.of_list (span [] 0))))
-          .outcome
-      with
-      | Accept _ -> true
-      | Reject _ | Eof | Crash _ -> false)
+      let rec span acc k =
+        if k >= n || all.(k).Tok.tok = SEMISEMI
+        then List.rev acc
+        else span (all.(k) :: acc) (k + 1)
+      in
+      match span [] (start 0) with
+      | [] -> false
+      | toks -> (
+        match
+          (run_parser ~config e (menhir.parse e) (Tokens (Array.of_list toks)))
+            .outcome
+        with
+        | Accept _ -> true
+        | Reject _ | Eof | Crash _ -> false))
   in
   let matches =
     match e, errors with
