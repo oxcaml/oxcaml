@@ -248,15 +248,12 @@ let rec classify ~classify_product env ty layout : _ classification =
           match (Env.find_type p env).type_kind with
           | Type_abstract _ ->
               Any
-          | Type_record (_, Record_mixed [| Float64 |], _) -> Float
-          | Type_record
-              (_, Record_mixed [| Void | Bits8 | Bits16 | Untagged_immediate |],
-               _) ->
-              Immediate
-          | Type_record (_, Record_mixed _, _) -> Addr
-          | Type_record
-              ([{ ld_inherit = Inherited }], Record_undetermined, _) ->
-              Any
+          | Type_record (_, Record_mixed shape, _) ->
+              (match Lambda.classify_record_boxing shape with
+               | Void_immediate | Tagged _ -> Immediate
+               | Boxed_float -> Float
+               | Block | Tagged_int32_if_fits | Tagged_float32_if_fits -> Addr)
+          | Type_record (_, Record_undetermined, _) -> Any
           | Type_record _ | Type_variant _ | Type_open ->
               Addr
           | Type_record_unboxed_product _ ->
@@ -1176,20 +1173,14 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
     of_shape num_nodes_visited fields
   in
   match rep with
-  | Record_mixed [| Float64 |] ->
-      num_nodes_visited, non_nullable (Pboxedfloatval Boxed_float64)
-  | Record_mixed [| Void | Bits8 | Bits16 | Untagged_immediate |] ->
-      num_nodes_visited, non_nullable Pintval
-  | Record_mixed [| Float32 | Bits32 |] ->
-      num_nodes_visited, non_nullable Pgenval
-  | Record_mixed [| Product _ as elt |]
-    when Option.is_some
-           (Lambda.layout_represented_as_box_of
-              (Lambda.transl_mixed_product_element elt)) ->
-      (* CR box: Bytecode still boxes all products as blocks, so we have to give
-         [Pgenval]. By the time this branch is reachable (i.e. with multiple
-         [inherit] fields), hopefully bytecode is gone and we can do better. *)
-      num_nodes_visited, non_nullable Pgenval
+  | Record_mixed shape ->
+      (match Lambda.classify_record_boxing shape with
+       | Void_immediate | Tagged _ -> num_nodes_visited, non_nullable Pintval
+       | Tagged_int32_if_fits | Tagged_float32_if_fits ->
+           num_nodes_visited, non_nullable Pgenval
+       | Boxed_float ->
+           num_nodes_visited, non_nullable (Pboxedfloatval Boxed_float64)
+       | Block -> mixed_block shape)
   | Record_undetermined ->
       recompute ~get_operator:Types.field_kind_operator (function
         | `Not_mixed -> Types.Record_boxed
@@ -1222,7 +1213,7 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
     Misc.fatal_error
       "Typeopt.value_kind_record: unexpected variable representation"
   | Record_inlined (_, _, Variant_with_null) -> assert false
-  | Record_mixed shape | Record_inlined (_, Constructor_mixed shape, _) ->
+  | Record_inlined (_, Constructor_mixed shape, _) ->
       mixed_block shape
   | Record_inlined (_, Constructor_immediate_all_void, _) -> assert false
   | Record_inlined (_, Constructor_uniform_value, _)

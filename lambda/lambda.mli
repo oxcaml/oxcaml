@@ -785,6 +785,18 @@ val unboxed_tuple_component_layout : layout -> layout
 (** Makes the layout of a record field addressable, unless it is [inherit]. *)
 val record_field_layout : inherit_flag -> layout -> layout
 
+(** How a layout is boxed by [Pbox], independent of the target platform. *)
+type boxing_classification =
+  | Block  (** An ordinary tag-0 block *)
+  | Tagged of unboxed_or_untagged_integer
+  | Tagged_int32_if_fits
+      (** Tagged if 32 bits fit in an immediate, and otherwise a tag-0 block *)
+  | Tagged_float32_if_fits
+  | Boxed_float
+  | Void_immediate
+
+val classify_boxing : layout -> boxing_classification
+
 val print_boxed_vector : Format.formatter -> boxed_vector -> unit
 
 val equal_ignorable_product_element_kind :
@@ -1402,6 +1414,11 @@ val pointerness_of_separability
 val transl_mixed_product_element : Types.mixed_block_element -> layout
 
 val transl_mixed_product_shape : Types.mixed_product_shape -> mixed_block_shape
+
+(** How a [Record_mixed] record with the given shape is boxed. A record is boxed
+    like its field if it has only one, and otherwise like the product of its
+    fields. *)
+val classify_record_boxing : Types.mixed_product_shape -> boxing_classification
 
 val block_shape_of_value_kinds : value_kind list option -> block_shape
 

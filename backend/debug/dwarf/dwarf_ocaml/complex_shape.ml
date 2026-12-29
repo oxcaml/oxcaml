@@ -542,31 +542,16 @@ let unboxed_record_layout fields =
   | [(_, _, _, layout)] -> layout
   | _ -> Layout.product (List.map (fun (_, _, _, ly) -> ly) fields)
 
-(* Returns whether a singleton [Record_mixed [| layout |]] is represented as a
-   block, as opposed to a tagged immediate. *)
-let layout_boxes_as_block (layout : Layout.t) =
-  let layout =
-    Lambda.transl_mixed_product_element
-      (Types.mixed_block_element_of_const_sort layout)
-  in
-  match Lambda.layout_represented_as_box_of layout with
-  | None -> true
-  (* A boxed float, which is a block with [Double_tag] *)
-  | Some (Punboxed_float Unboxed_float64) -> true
-  | Some
-      ( Punboxed_float Unboxed_float32
-      | Punboxed_or_untagged_integer Unboxed_int32 ) ->
-    Arch.size_addr < 8
-  | Some
-      ( Pvoid
-      | Punboxed_or_untagged_integer
-          (Untagged_int | Untagged_int8 | Untagged_int16) ) ->
-    false
-  | Some
-      ( Pvalue _ | Paddressable _ | Punboxed_product _
-      | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
-      | Punboxed_vector _ | Punboxed_mask | Ptop | Pbottom | Psplicevar _ ) ->
-    Misc.fatal_error "layout_boxes_as_block: unexpected box layout"
+(* Returns whether a [Record_mixed layouts] is represented as a block, as
+   opposed to a tagged immediate. *)
+let record_boxes_as_block (layouts : Layout.t array) =
+  match
+    Lambda.classify_record_boxing
+      (Array.map Types.mixed_block_element_of_const_sort layouts)
+  with
+  | Block | Boxed_float -> true
+  | Tagged_int32_if_fits | Tagged_float32_if_fits -> Arch.size_addr < 8
+  | Tagged _ | Void_immediate -> false
 
 let rec type_shape_to_complex_shape_exn ~cache ~rec_env (type_shape : Shape.t)
     (type_layout : Layout.t option) : t =
@@ -797,9 +782,9 @@ let rec type_shape_to_complex_shape_exn ~cache ~rec_env (type_shape : Shape.t)
         f "unboxed record expected to be of layout %a, but got: %a" pp_layout
           (unboxed_record_layout fields)
           pp_layout ly)
-  | ( Record { fields = _; kind = Record_mixed [| layout |] },
+  | ( Record { fields = _; kind = Record_mixed layouts },
       (None | Some (Base Scannable)) )
-    when not (layout_boxes_as_block layout) ->
+    when not (record_boxes_as_block layouts) ->
     (* CR box: Represent tagged-immediate singleton [inherit] records more
        precisely in DWARF shapes, alongside general [box] support. *)
     runtime (RS.unknown Value)
