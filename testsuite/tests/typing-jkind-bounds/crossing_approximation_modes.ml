@@ -81,9 +81,10 @@ end
 module Crossing_table = struct
   (* The table has three columns: the axes crossed at least, those crossed at
      most in addition, and those not crossed even at most. Each axis is in one
-     column, except that an axis crossed only part of the way shows the mode it
-     crosses to, e.g. [contention(shared)], and is also in the second column if
-     it may be crossed further. *)
+     column, except an axis crossed only part of the way. That axis is shown
+     with the kind modifier that gives the same crossing: e.g.
+     [contention(shared)] is the crossing of [value mod shared]. It is also in
+     the second column if it may be crossed further. *)
 
   module Cell = struct
     type t =
@@ -98,8 +99,8 @@ module Crossing_table = struct
       (* Neither the full crossing nor none. *)
       not (le axis crossing (min axis) || le axis (max axis) crossing)
 
-    (* The axis name, with the mode it crosses to if it crosses only part of the
-       way. *)
+    (* The axis name, with the modifier of the crossing in brackets if the axis
+       is crossed only part of the way. *)
     let to_string (Cell { axis; crossing } as cell) =
       let (Mode.With_regionality.Axis.P ax) =
         Mode.Modality.Axis.to_value
@@ -307,7 +308,7 @@ type ('a, 'b) eq = Refl : ('a, 'a) eq
 
 (***************************** Not known exactly ******************************)
 (* Abstract types, type variables, open polymorphic variants, first-class
-   modules and existentials. *)
+   modules and existentials, and types that contain them. *)
 
 type probe
 
@@ -375,6 +376,31 @@ type probe = float w
 |                  | portability          |                |
 |                  | contention           |                |
 |                  | staticity            |                |
+|----------------------------------------------------------|
+|}]
+
+(* [wrap] is abstract, so its kind is only a bound: [float wrap] crosses at
+   least what [immutable_data with float] crosses, and at most everything. *)
+type 'a wrap : immutable_data with 'a
+
+type probe = float wrap
+
+let () = test_probe_crossing ()
+
+[%%expect{|
+type 'a wrap : immutable_data with 'a
+type probe = float wrap
+
+|----------------------------------------------------------|
+| at least crosses | at most also crosses | does not cross |
+|----------------------------------------------------------|
+| forkable         | locality             |                |
+| yielding         | uniqueness           |                |
+| linearity        | staticity            |                |
+| statefulness     |                      |                |
+| visibility       |                      |                |
+| portability      |                      |                |
+| contention       |                      |                |
 |----------------------------------------------------------|
 |}]
 
@@ -628,6 +654,91 @@ type any = Any : 'a -> any
 |                  | portability          |                |
 |                  | contention           |                |
 |                  | staticity            |                |
+|----------------------------------------------------------|
+|}]
+
+(* [x] is at the join of the record's mode and [shared]. That is the same for a
+   [shared] record as for an [uncontended] one, and for a [contended] record as
+   for a [corrupted] one, so the record crosses those two steps, i.e. it has the
+   crossing of [mod shared]. It crosses contention fully, and crosses
+   visibility, only if ['a] does. The function rules out the other axes. *)
+type 'a probe =
+  { x : 'a @@ shared;
+    f : unit -> unit
+  }
+
+let () = test_probe_crossing ()
+
+[%%expect{|
+type 'a probe = { x : 'a @@ shared; f : unit -> unit; }
+
+|------------------------------------------------------------|
+| at least crosses   | at most also crosses | does not cross |
+|------------------------------------------------------------|
+| contention(shared) | visibility           | locality       |
+|                    | contention           | forkable       |
+|                    |                      | yielding       |
+|                    |                      | linearity      |
+|                    |                      | uniqueness     |
+|                    |                      | statefulness   |
+|                    |                      | portability    |
+|                    |                      | staticity      |
+|------------------------------------------------------------|
+|}]
+
+(* The function field and the [int ref] field together rule out every axis, so
+   the unknown ['a] changes nothing. *)
+type 'a probe =
+  { x : 'a;
+    f : unit -> unit;
+    r : int ref
+  }
+
+let () = test_probe_crossing ()
+
+[%%expect{|
+type 'a probe = { x : 'a; f : unit -> unit; r : int ref; }
+
+|----------------------------------------------------------|
+| at least crosses | at most also crosses | does not cross |
+|----------------------------------------------------------|
+|                  |                      | locality       |
+|                  |                      | forkable       |
+|                  |                      | yielding       |
+|                  |                      | linearity      |
+|                  |                      | uniqueness     |
+|                  |                      | statefulness   |
+|                  |                      | visibility     |
+|                  |                      | portability    |
+|                  |                      | contention     |
+|                  |                      | staticity      |
+|----------------------------------------------------------|
+|}]
+
+(* A boxed variant does not cross locality, uniqueness or staticity. The other
+   axes depend on the abstract [t]. *)
+type t
+
+type probe =
+  | Foo of int
+  | Bar of t
+
+let () = test_probe_crossing ()
+
+[%%expect{|
+type t
+type probe = Foo of int | Bar of t
+
+|----------------------------------------------------------|
+| at least crosses | at most also crosses | does not cross |
+|----------------------------------------------------------|
+|                  | forkable             | locality       |
+|                  | yielding             | uniqueness     |
+|                  | linearity            | staticity      |
+|                  | statefulness         |                |
+|                  | visibility           |                |
+|                  | portability          |                |
+|                  | contention           |                |
 |----------------------------------------------------------|
 |}]
 
