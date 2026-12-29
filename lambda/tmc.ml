@@ -646,8 +646,13 @@ let rec outlives_region ctx lam =
   match lam with
   | Lvar id -> Ident.Set.mem id ctx.outlives_region
   | Lconst _ -> true
-  | Lfunction { mode; _ } -> is_heap_mode mode
-  | Lapply { ap_mode; _ } -> Lambda.is_not_alloc_stack ap_mode
+  | Lfunction { mode; _ }
+  | Lkindtemplate { ktmpl_body = { mode; _ }; _ }
+  | Ltemplate { mode; _ } -> is_heap_mode mode
+  | Lapply { ap_mode; _ }
+  | Linstantiate { ap_mode; _ }
+  | Lkindinstantiate { kinst_mode = ap_mode; _ } ->
+      Lambda.is_not_alloc_stack ap_mode
   | Lprim ((Pgetglobal _ | Pgetpredef _), _, _) -> true
   | Lprim ((Pfield _ | Pmixedfield _), [arg], _) -> outlives_region ctx arg
   | Lprim (Pfloatfield (_, _, mode), _, _) -> is_heap_mode mode
@@ -697,7 +702,9 @@ let rec choice ctx t =
   let rec choice ctx ~tail ~region_depth t =
     match t with
     | (Lvar _ | Lmutvar _ | Lconst _ | Lfunction _ | Lsend _
-      | Lassign _ | Lfor _ | Lwhile _) ->
+      | Lassign _ | Lfor _ | Lwhile _
+      | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
+      | Linstantiate _) ->
         let t = traverse ctx t in
         Choice.lambda t
 
@@ -803,9 +810,6 @@ let rec choice ctx t =
     | Lexclave lam ->
         let+ lam = choice ctx ~tail ~region_depth:(region_depth - 1) lam in
         Lexclave lam
-    | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
-    | Linstantiate _ ->
-      fatal_error_invalid_constructor t
 
   and choice_apply ctx ~tail ~region_depth apply =
     let exception No_tmc in
