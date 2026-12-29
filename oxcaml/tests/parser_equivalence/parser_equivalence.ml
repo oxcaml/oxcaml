@@ -600,12 +600,13 @@ let test_file ctx ?(source = "corpus") ~mutate rs path =
   end
 
 let test_corpus ctx ~mutate paths =
-  let rs = Random.State.make [| !seed; 2 |] in
   let files = List.concat_map files_of paths in
   progress "corpus: %d files" (List.length files);
   List.iteri
     (fun i f ->
       if i mod 500 = 0 && i > 0 then progress "  %d files done" i;
+      (* The mutations of a file do not depend on the other files. *)
+      let rs = Random.State.make [| !seed; 2; Hashtbl.hash (read_file f) |] in
       test_file ctx ~mutate rs f)
     files
 
