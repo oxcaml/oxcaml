@@ -27,7 +27,6 @@ type t =
   ; output_file : string
   ; linkall : bool
   ; dynlink : bool
-  ; link_info : bool
   ; mklib : bool
   ; enable_source_maps : bool
   }
@@ -74,45 +73,27 @@ let options () =
   in
   let dynlink =
     let doc =
-      "Enable dynlink/toplevel support (populate bytecode sections at link time)."
+      "Enable dynlink/toplevel support (populate bytecode sections at link time). This \
+       is the default."
     in
-    Arg.(value & flag & info [ "dynlink"; "toplevel" ] ~doc)
-  in
-  let no_link_info =
-    let doc =
-      "Do not emit the _link_info module, which only dynlink and the toplevel use. It \
-       holds an array with an entry per compilation unit, which can exceed the size \
-       limit of array.new_fixed in large programs. Cannot be combined with \
-       $(b,--dynlink) or $(b,--toplevel)."
+    let no_doc =
+      "Disable dynlink/toplevel support. Programs with about 10,000 compilation units or \
+       more need this, since the table used by dynlink and the toplevel would exceed the \
+       size limit of array.new_fixed."
     in
-    Arg.(value & flag & info [ "no-link-info" ] ~doc)
+    Arg.(
+      value
+      & vflag
+          true
+          [ true, info [ "dynlink"; "toplevel" ] ~doc
+          ; false, info [ "no-dynlink" ] ~doc:no_doc
+          ])
   in
-  let build_t
-      common
-      no_sourcemap
-      sourcemap
-      output_file
-      manifests
-      files
-      linkall
-      dynlink
-      no_link_info
-      mklib =
+  let build_t common no_sourcemap sourcemap output_file manifests files linkall dynlink mklib
+      =
     let enable_source_maps = (not no_sourcemap) && sourcemap in
-    if no_link_info && dynlink
-    then `Error (false, "--no-link-info cannot be combined with --dynlink or --toplevel")
-    else
-      `Ok
-        { common
-        ; output_file
-        ; manifests
-        ; files
-        ; linkall
-        ; dynlink
-        ; link_info = not no_link_info
-        ; mklib
-        ; enable_source_maps
-        }
+    `Ok
+      { common; output_file; manifests; files; linkall; dynlink; mklib; enable_source_maps }
   in
   let t =
     Term.(
@@ -125,7 +106,6 @@ let options () =
       $ files
       $ linkall
       $ dynlink
-      $ no_link_info
       $ mklib)
   in
   Term.ret t
@@ -136,11 +116,9 @@ let f
     ; manifests
     ; files
     ; linkall
-    ; dynlink =
-        _
-        (* TODO: when [dynlink] is false, the linker could optimize references
+    ; dynlink
+      (* TODO: when [dynlink] is false, the linker could optimize references
          to globals, since the full set of modules is known at link time. *)
-    ; link_info
     ; enable_source_maps
     ; mklib
     } =
@@ -151,7 +129,7 @@ let f
     ~output_file
     ~linkall
     ~mklib
-    ~link_info
+    ~dynlink
     ~enable_source_maps
     ~embedded_files:[]
     ~files

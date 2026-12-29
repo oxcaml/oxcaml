@@ -1,5 +1,5 @@
 With separate compilation, the linker emits the _link_info module, used by
-Dynlink and the toplevel, unless linking with --no-link-info. It holds an
+Dynlink and the toplevel, unless linking with --no-dynlink. It holds an
 array with an entry per compilation unit, which large programs can make exceed
 the size limit of array.new_fixed.
 
@@ -16,7 +16,7 @@ the size limit of array.new_fixed.
   $ node prog.js
   ok
 
-  $ wasm_of_ocaml link --no-link-info runtime.wasma stdlib.wasma prog.wasmo std_exit.wasmo -o prog.js
+  $ wasm_of_ocaml link --no-dynlink runtime.wasma stdlib.wasma prog.wasmo std_exit.wasmo -o prog.js
   $ test -f prog.assets/_link_info.wasm && echo present || echo absent
   absent
   $ node prog.js

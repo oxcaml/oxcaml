@@ -907,7 +907,7 @@ let link_to_module ~to_link ~files_to_link ~files ~enable_source_maps:_ ~dir =
        ~filter_export:(fun nm -> String.equal nm "_start" || String.equal nm "memory")
        ~output_file:(Filename.concat dir "code.wasm"))
 
-let link ~output_file ~linkall ~link_info ~enable_source_maps ~embedded_files ~files =
+let link ~output_file ~linkall ~dynlink ~enable_source_maps ~embedded_files ~files =
   if times () then Format.eprintf "linking@.";
   let t = Timer.make () in
   let embedded_files = embedded_files @ List.concat_map ~f:read_embedded_files files in
@@ -922,8 +922,8 @@ let link ~output_file ~linkall ~link_info ~enable_source_maps ~embedded_files ~f
             "The first input file should be a runtime built using 'wasm_of_ocaml \
              build-runtime'.");
       Build_info.configure bi;
-      if (not link_info) && Config.Flag.toplevel ()
-      then failwith "--no-link-info cannot be used with files compiled with --toplevel.";
+      if (not dynlink) && Config.Flag.toplevel ()
+      then failwith "--no-dynlink cannot be used with files compiled with --toplevel.";
       ignore
         (List.fold_left
            ~init:bi
@@ -1028,7 +1028,7 @@ let link ~output_file ~linkall ~link_info ~enable_source_maps ~embedded_files ~f
                     StringSet.add p acc)))
       in
       let link_info_modules =
-        if link_info
+        if dynlink
         then (
           let link_info_wasm = build_dynlink_init ~to_link ~all_primitives in
           let link_info_module = "_link_info" in
@@ -1197,18 +1197,12 @@ let make_library ~linkall ~output_file ~enable_source_maps ~files =
   if enable_source_maps then add_source_map files z output_sourcemap;
   Zip.close_out z
 
-let link
-    ~output_file
-    ~linkall
-    ~mklib
-    ~link_info
-    ~enable_source_maps
-    ~embedded_files
-    ~files =
+let link ~output_file ~linkall ~mklib ~dynlink ~enable_source_maps ~embedded_files ~files
+    =
   try
     if mklib
     then make_library ~linkall ~output_file ~enable_source_maps ~files
-    else link ~output_file ~linkall ~link_info ~enable_source_maps ~embedded_files ~files
+    else link ~output_file ~linkall ~dynlink ~enable_source_maps ~embedded_files ~files
   with Build_info.Incompatible_build_info { key; first = f1, v1; second = f2, v2 } ->
     let string_of_v = function
       | None -> "<empty>"
