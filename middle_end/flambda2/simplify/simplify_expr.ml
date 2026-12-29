@@ -238,6 +238,8 @@ let rec simplify_expr dacc expr ~down_to_up :
 and simplify_function_body dacc expr ~return_continuation ~return_arity
     ~exn_continuation ~(loopify_state : Loopify_state.t) ~params
     ~implicit_params =
+  let alloc_region = Simplify_common.get_my_alloc_region dacc in
+  let expr = Boxed_param_reconstruction.rewrite_function ~alloc_region expr in
   match loopify_state with
   | Do_not_loopify ->
     simplify_toplevel_common dacc
