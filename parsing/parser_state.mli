@@ -78,8 +78,11 @@ type t = private
             token, or -1. See {!set_item_column}. *)
     s : internal }
 
-(** If not [recovering], the first error is raised. *)
-val create : recovering:bool -> (Lexing.lexbuf -> token) -> Lexing.lexbuf -> t
+(** If not [recovering], the first error is raised. [phrase] is for toplevel
+    phrases. *)
+val create :
+  ?phrase:bool -> recovering:bool -> (Lexing.lexbuf -> token) -> Lexing.lexbuf
+  -> t
 
 (** {1 Tokens} *)
 

@@ -5855,27 +5855,36 @@ and expr_binary_operation p ~startp left prec assoc =
     let build = operator () in
     build ~startp left (expr_prec p ~allow_function:true prec)
   | Right_assoc ->
-    (* [operands]: the left operands and operators so far, the last first *)
-    let rec run operands =
+    (* [operands]: the left operands and operators before the current one
+       ([startp], [left], [build]), the last first *)
+    let rec run operands ~startp left build =
       let right_startp = p.startp in
-      (* A [function] (whose cases end with [-> .] if an operator follows) is
-         not a [fun_expr]: it can't be the left operand of the next operator,
-         which applies to the whole operation instead. (If the function is
-         the head of a tuple, [function_tuple] already took the operators
-         that apply to the tuple.) *)
       let is_function = starts_function p in
       let right = expr_prec p ~allow_function:true ~strict:true prec in
+      if is_function then begin
+        (* A [function] (whose cases end with [-> .] if an operator follows)
+           is not a [fun_expr]: it can't be the left operand of the next
+           operator, which applies to the current operation instead, the
+           right operand of the previous one. (If the function is the head
+           of a tuple, [function_tuple] already took the operators that
+           apply to the tuple.) *)
+        let e = build ~startp left right in
+        let e = expr_operators p ~startp ~tuple:true ~strict:true prec e in
+        next operands ~startp e
+      end
+      else next ((startp, left, build) :: operands) ~startp:right_startp right
+    and next operands ~startp right =
       match expr_binary_operator p.token with
-      | Some (_, prec', _) when prec' = prec && not is_function ->
+      | Some (_, prec', _) when prec' = prec ->
         let build = operator () in
-        run ((right_startp, right, build) :: operands)
+        run operands ~startp right build
       | _ ->
         List.fold_left
           (fun right (startp, left, build) -> build ~startp left right)
           right operands
     in
     let build = operator () in
-    run [startp, left, build]
+    run [] ~startp left build
 
 (* A [fun_expr] that doesn't start with another [fun_expr], i.e. without the
    operators that may follow it. *)
@@ -7428,18 +7437,18 @@ let parse_any_longident p =
 let parse_unprefixed_compilation_unit p =
   at_eof ~continuations:[LBRACKET] unprefixed_compilation_unit p
 
-let strict entry next_token lexbuf =
-  entry (create ~recovering:false next_token lexbuf)
+let strict ?phrase entry next_token lexbuf =
+  entry (create ?phrase ~recovering:false next_token lexbuf)
 
-let recovering entry next_token lexbuf =
-  let p = create ~recovering:true next_token lexbuf in
+let recovering ?phrase entry next_token lexbuf =
+  let p = create ?phrase ~recovering:true next_token lexbuf in
   let x = entry p in
   x, errors p
 
 module Recovering = struct
   let implementation = recovering implementation
   let interface = recovering interface
-  let toplevel_phrase = recovering toplevel_phrase
+  let toplevel_phrase = recovering ~phrase:true toplevel_phrase
   let use_file = recovering use_file
   let parse_module_type = recovering parse_module_type
   let parse_module_expr = recovering parse_module_expr
@@ -7458,7 +7467,7 @@ end
 
 let implementation = strict implementation
 let interface = strict interface
-let toplevel_phrase = strict toplevel_phrase
+let toplevel_phrase = strict ~phrase:true toplevel_phrase
 let use_file = strict use_file
 let parse_module_type = strict parse_module_type
 let parse_module_expr = strict parse_module_expr

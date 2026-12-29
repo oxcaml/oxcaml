@@ -232,7 +232,10 @@ type internal =
     (* With the offset where they are shown, the last one first *)
     mutable errors : (int * exn) list;
     (* The index of the token of the last error that was reported *)
-    mutable error_index : int }
+    mutable error_index : int;
+    (* Whether the input is a toplevel phrase, which is read up to its [;;]
+       while the rest of the input may not be available yet *)
+    phrase : bool }
 
 type t =
   { recovering : bool;
@@ -291,7 +294,7 @@ and fetch p =
     p.endp <- p.s.lexbuf.lex_curr_p
   end
 
-let create ~recovering next_token (lexbuf : Lexing.lexbuf) =
+let create ?(phrase = false) ~recovering next_token (lexbuf : Lexing.lexbuf) =
   let initial = lexbuf.lex_curr_p in
   let p =
     { recovering;
@@ -303,7 +306,8 @@ let create ~recovering next_token (lexbuf : Lexing.lexbuf) =
           ahead = [||]; ahead_first = 0; ahead_last = 0;
           frames = [];
           errors = [];
-          error_index = -1 } }
+          error_index = -1;
+          phrase } }
   in
   fetch p;
   p
@@ -343,6 +347,38 @@ let push_ahead p lexeme =
 let nth_ahead p n =
   if p.s.ahead_first + n > p.s.ahead_last then push_ahead p (read p);
   p.s.ahead.(p.s.ahead_first + n - 1)
+
+(* The same, when reading ahead to choose an error message or to recover. The
+   strict parser must not read further than the Menhir parser: if reading a
+   token fails, the lexer is put back before it, so that the error is found
+   again when the token is reached, or by the toplevel, which resumes after it
+   when it skips the rest of the phrase after a syntax error. *)
+let scan_ahead p n =
+  if p.recovering || p.s.ahead_first + n <= p.s.ahead_last then nth_ahead p n
+  else begin
+    let lexbuf = p.s.lexbuf in
+    let buffer = lexbuf.lex_buffer
+    and abs_pos = lexbuf.lex_abs_pos
+    and start_pos = lexbuf.lex_start_pos
+    and curr_pos = lexbuf.lex_curr_pos
+    and last_pos = lexbuf.lex_last_pos
+    and last_action = lexbuf.lex_last_action
+    and start_p = lexbuf.lex_start_p
+    and curr_p = lexbuf.lex_curr_p in
+    match read p with
+    | Lexer_error _ as lexeme
+      when lexbuf.lex_buffer == buffer && lexbuf.lex_abs_pos = abs_pos ->
+      lexbuf.lex_start_pos <- start_pos;
+      lexbuf.lex_curr_pos <- curr_pos;
+      lexbuf.lex_last_pos <- last_pos;
+      lexbuf.lex_last_action <- last_action;
+      lexbuf.lex_start_p <- start_p;
+      lexbuf.lex_curr_p <- curr_p;
+      lexeme
+    | lexeme ->
+      push_ahead p lexeme;
+      lexeme
+  end
 
 let is_last = function
   | EOF | SEMISEMI -> true
@@ -431,14 +467,19 @@ let has_items = function
   | _ -> false
 
 (* Runs [step] over the tokens, from the current one (which must not be in the
-   identifier of an attribute), until the end of the input or the end of the
-   phrase: a [;;] that isn't in a bracket opened during the scan that contains
-   items. [brackets] are the brackets opened during the scan. *)
-let scan p ~init ~at_end ~step =
+   identifier of an attribute), until the end of the input or a [;;]. The result
+   is then [at_end], or [at_inner_semisemi] at a [;;] that is in a bracket that
+   was opened during the scan and contains items ([brackets] are those
+   brackets). Such a [;;] doesn't end the phrase, so the recovering parser
+   scans past it, except in a toplevel phrase: it may not be closed, and what
+   follows the [;;] belongs to the next phrase. *)
+let scan ?at_inner_semisemi p ~init ~at_end ~step =
   let rec loop i acc state brackets token startp ~previous =
     match token with
     | EOF -> at_end
     | SEMISEMI when not (List.exists has_items brackets) -> at_end
+    | SEMISEMI when not p.recovering || p.s.phrase ->
+      Option.value at_inner_semisemi ~default:at_end
     | _ ->
       let token, state = in_attribute_id state token in
       match step acc token startp ~previous with
@@ -450,7 +491,7 @@ let scan p ~init ~at_end ~step =
             match brackets with [] -> [] | _ :: rest -> rest
           else brackets
         in
-        match nth_ahead p i with
+        match scan_ahead p i with
         | Lexer_error _ -> at_end
         | Lexeme { token; startp = next; _ } ->
           loop (i + 1) acc state brackets token next ~previous:startp
@@ -460,7 +501,9 @@ let scan p ~init ~at_end ~step =
 let let_has_in p =
   (* [lets] is the number of [let] that are waiting for their [in], and [depth]
      the number of brackets that were opened since the current token. *)
-  scan p ~init:(0, 0) ~at_end:false
+  (* Not knowing is taken as having one, which keeps the [let] in its
+     expression, as when there is no error. *)
+  scan p ~init:(0, 0) ~at_end:false ~at_inner_semisemi:true
     ~step:(fun (lets, depth) token _ ~previous:_ ->
       if opens token then Continue (lets, depth + 1)
       else if closes token then
@@ -520,7 +563,7 @@ let closer_before_unmatched p ~at_semisemi closer =
           else if closes token then depth - 1
           else depth
         in
-        match nth_ahead p i with
+        match scan_ahead p i with
         | Lexer_error _ -> false
         | Lexeme { token; _ } -> loop (i + 1) depth state token
   in
