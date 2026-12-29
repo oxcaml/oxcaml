@@ -147,9 +147,6 @@ let rec declare_const acc dbg (const : Lambda.structured_constant) =
       Targetint_32_64.of_int64 (Acc.machine_width acc) (Targetint.to_int64 c)
     in
     register_const acc dbg (SC.boxed_nativeint (Const c)) "nativeint"
-  | Const_base (Const_untagged_char c) ->
-    let c = Numeric_types.Int8.of_int_exn (Numbers.Int8.to_int c) in
-    acc, reg_width (RWC.naked_int8 c), "untagged_char"
   | Const_base (Const_untagged_int c) ->
     ( acc,
       reg_width

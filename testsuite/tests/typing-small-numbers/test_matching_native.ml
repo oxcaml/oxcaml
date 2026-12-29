@@ -7,85 +7,6 @@
  }
 *)
 
-(* untagged char *)
-
-let zero =
-  match #'c' with
-  | _ -> 0
-;;
-
-let one =
-  match #'c' with
-  | #'c' -> 1
-  | _ -> 2
-;;
-
-let three_redundant =
-  match #'c' with
-  | #'c' -> 3
-  | #'c' -> 4
-  | _ -> 5
-
-let thirty =
-  match #'A' with
-  | #'0' -> 10
-  | #'c' -> 20
-  | #'A' -> 30
-  | _ -> 40
-;;
-
-let forty =
-  match #'a' with
-  | #'0' -> 10
-  | #'c' -> 20
-  | #'A' -> 30
-  | _ -> 40
-;;
-
-let fifty_partial_overlap =
-  match #'m' with
-  | #'a'..#'t' -> 50
-  | #'f'..#'z' -> 60
-  | _ -> 70
-;;
-
-let eighty =
-  match #'m' with
-  | #'t'..#'a' -> 80
-  | _ -> 90
-;;
-
-let one_hundred =
-  match #'m' with
-  | #'m'..#'m' -> 100
-  | _ -> 110
-;;
-
-let two_hundred_full_overlap =
-  match #'m' with
-  | #'a'..#'z' -> 200
-  | #'f'..#'t' -> 300
-  | _ -> 400
-;;
-
-let five_hundred_partial =
-  match #'m' with
-  | #'a'..#'z' -> 500
-;;
-
-let seven_hundred =
-  match #'\x99' with
-  | #'\x00'..#'\x80' -> 600
-  | #'\x81'..#'\xff' -> 700
-;;
-
-let nine_hundred_redundant_wildcard =
-  match #'\x99' with
-  | #'\x00'..#'\x80' -> 800
-  | #'\x81'..#'\xff' -> 900
-  | _ -> 1000
-;;
-
 (* int8 *)
 
 let zero =
@@ -244,19 +165,4 @@ let forty =
 let five_hundred_partial =
   match #6S with
   | #0S | #1S | #2S | #3S | #4S | #5S | #6S | #7S | #8S | #9S | #10S -> 500
-;;
-
-external int8_u_of_int : int -> int8# = "%int8#_of_int"
-external char_u_of_int8_u : int8# -> char# = "%identity"
-
-let char_u_of_code code = char_u_of_int8_u (int8_u_of_int code)
-
-let[@inline never] f_count_in_hexstring = function
-  | #'\x00' -> 0
-  | #'\xf0' -> 1
-  | #'\xff' -> 2
-  | _ -> failwith "not implemented"
-
-let f_count_in_0xff = f_count_in_hexstring (char_u_of_code 0xff)
-let f_count_in_'xff' = f_count_in_hexstring #'\xff'
 ;;

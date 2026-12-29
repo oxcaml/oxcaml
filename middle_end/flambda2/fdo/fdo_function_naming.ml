@@ -73,10 +73,9 @@ module Leading_tokens = struct
       (* CR yusumez: Other types of constants? *)
       | Lconst
           (Const_base
-             ( Const_char _ | Const_untagged_char _ | Const_string _
-             | Const_float _ | Const_float32 _ | Const_unboxed_float _
-             | Const_unboxed_float32 _ | Const_int8 _ | Const_int16 _
-             | Const_int32 _ | Const_int64 _ | Const_nativeint _
+             ( Const_char _ | Const_string _ | Const_float _ | Const_float32 _
+             | Const_unboxed_float _ | Const_unboxed_float32 _ | Const_int8 _
+             | Const_int16 _ | Const_int32 _ | Const_int64 _ | Const_nativeint _
              | Const_untagged_int _ | Const_untagged_int8 _
              | Const_untagged_int16 _ | Const_unboxed_int32 _
              | Const_unboxed_int64 _ | Const_unboxed_nativeint _

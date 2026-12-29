@@ -414,7 +414,6 @@ and path_mask = Pident ident_mask
 let path_unboxed_float = Path.unboxed_version path_float
 and path_unboxed_unit = Path.unboxed_version path_unit
 and path_unboxed_bool = Path.unboxed_version path_bool
-and path_unboxed_char = Path.unboxed_version path_char
 and path_unboxed_int = Path.unboxed_version path_int
 and path_unboxed_int8 = Path.unboxed_version path_int8
 and path_unboxed_int16 = Path.unboxed_version path_int16
@@ -476,7 +475,6 @@ and type_expr t = tconstr path_expr [t]
 and type_unboxed_unit = tconstr path_unboxed_unit []
 and type_unboxed_bool = tconstr path_unboxed_bool []
 and type_unboxed_float = tconstr path_unboxed_float []
-and type_unboxed_char = tconstr path_unboxed_char []
 and type_unboxed_int = tconstr path_unboxed_int []
 and type_unboxed_int8 = tconstr path_unboxed_int8 []
 and type_unboxed_int16 = tconstr path_unboxed_int16 []
@@ -845,8 +843,7 @@ let decl_of_type_constr type_constr =
     decl0 ~jkind:(builtin Jkind.Const.Builtin.immediate)
        ~unboxed_jkind:Jkind.Const.Builtin.kind_of_untagged_int ()
   | `Char ->
-    decl0 ~jkind:(builtin Jkind.Const.Builtin.immediate)
-      ~unboxed_jkind:Jkind.Const.Builtin.kind_of_unboxed_int8 ()
+    decl0 ~jkind:(builtin Jkind.Const.Builtin.immediate) ()
   | `String ->
     decl0 ~jkind:(builtin Jkind.Const.Builtin.immutable_data) ()
   | `Bytes ->
