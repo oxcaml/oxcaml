@@ -237,35 +237,76 @@ let is_uident = function UIDENT _ -> true | _ -> false
 
 let is_ident = function LIDENT _ | UIDENT _ -> true | _ -> false
 
-(* Operators: [operator] without the [DOTOP] forms *)
+(* Expressions are parsed by precedence climbing. These are the levels of the
+   precedence declarations of parser.mly (lines 1185-1236) that matter for
+   expressions, from low to high; only their order is significant.
+
+   A construct whose last part is an expression has the precedence of its last
+   token (or of its %prec annotation): [e1 + e2] has the precedence of [+], [if
+   e then e1 else e2] that of [else], [- e] that of [prec_unary_minus]. When
+   that last expression could be continued by an operator, Menhir shifts the
+   operator (which extends the last expression) if its precedence is higher
+   than the construct's, or the same and the operator is right-associative;
+   otherwise the construct ends there. The last expression of a construct is
+   therefore parsed with the construct's precedence as the minimum, see
+   [expr_prec]. *)
+let prec_lowest = 0 (* No construct: every operator continues *)
+let prec_below_semi = 2
+let prec_with = 6
+let prec_then = 8
+let prec_else = 9
+let prec_lessminus = 10
+let prec_colonequal = 11
+let prec_comma = 15
+let prec_barbar = 19
+let prec_amperamper = 21
+let prec_infixop0 = 23
+let prec_infixop1 = 24
+let prec_lbracketat = 26
+let prec_coloncolon = 27
+let prec_infixop2 = 28
+let prec_infixop3 = 29
+let prec_infixop4 = 30
+let prec_unary_minus = 33
+
+type operator_assoc = Left_assoc | Right_assoc
 
 let infix_operator = function
-  | INFIXOP0 op | INFIXOP1 op | INFIXOP2 op | INFIXOP3 op | INFIXOP4 op ->
-    Some op
-  | AT -> Some "@"
-  | ATAT -> Some "@@"
-  | MOD -> Some "mod"
-  | PLUS -> Some "+"
-  | PLUSDOT -> Some "+."
-  | PLUSEQ -> Some "+="
-  | MINUS -> Some "-"
-  | MINUSDOT -> Some "-."
-  | STAR -> Some "*"
-  | PERCENT -> Some "%"
-  | EQUAL -> Some "="
-  | LESS -> Some "<"
-  | GREATER -> Some ">"
-  | OR -> Some "or"
-  | BARBAR -> Some "||"
-  | AMPERSAND -> Some "&"
-  | AMPERAMPER -> Some "&&"
-  | COLONEQUAL -> Some ":="
+  | COLONEQUAL -> Some (":=", prec_colonequal, Right_assoc)
+  | OR -> Some ("or", prec_barbar, Right_assoc)
+  | BARBAR -> Some ("||", prec_barbar, Right_assoc)
+  | AMPERSAND -> Some ("&", prec_amperamper, Right_assoc)
+  | AMPERAMPER -> Some ("&&", prec_amperamper, Right_assoc)
+  | INFIXOP0 op -> Some (op, prec_infixop0, Left_assoc)
+  | EQUAL -> Some ("=", prec_infixop0, Left_assoc)
+  | LESS -> Some ("<", prec_infixop0, Left_assoc)
+  | GREATER -> Some (">", prec_infixop0, Left_assoc)
+  | INFIXOP1 op -> Some (op, prec_infixop1, Right_assoc)
+  | AT -> Some ("@", prec_infixop1, Right_assoc)
+  | ATAT -> Some ("@@", prec_infixop1, Right_assoc)
+  | INFIXOP2 op -> Some (op, prec_infixop2, Left_assoc)
+  | PLUS -> Some ("+", prec_infixop2, Left_assoc)
+  | PLUSDOT -> Some ("+.", prec_infixop2, Left_assoc)
+  | PLUSEQ -> Some ("+=", prec_infixop2, Left_assoc)
+  | MINUS -> Some ("-", prec_infixop2, Left_assoc)
+  | MINUSDOT -> Some ("-.", prec_infixop2, Left_assoc)
+  | INFIXOP3 op -> Some (op, prec_infixop3, Left_assoc)
+  | MOD -> Some ("mod", prec_infixop3, Left_assoc)
+  | PERCENT -> Some ("%", prec_infixop3, Left_assoc)
+  | STAR -> Some ("*", prec_infixop3, Left_assoc)
+  | INFIXOP4 op -> Some (op, prec_infixop4, Right_assoc)
   | _ -> None
 
+(* [::] builds a constructor, so it is not a [simple_operator]. *)
+let expr_binary_operator = function
+  | COLONCOLON -> Some ("::", prec_coloncolon, Right_assoc)
+  | token -> infix_operator token
+
+(* [operator] without the [DOTOP] forms *)
 let simple_operator = function
   | PREFIXOP op | LETOP op | ANDOP op | HASHOP op -> Some op
   | BANG -> Some "!"
-  | token -> infix_operator token
+  | token -> Option.map (fun (name, _, _) -> name) (infix_operator token)
 
 let starts_operator = function
   | DOTOP _ -> true
@@ -1474,69 +1515,6 @@ let pattern_exn_note () =
   note "Exception and effect patterns are not allowed in let bindings."
 
 
-
-(* Expressions are parsed by precedence climbing. These are the levels of the
-   precedence declarations of parser.mly (lines 1185-1236) that matter for
-   expressions, from low to high; only their order is significant.
-
-   A construct whose last part is an expression has the precedence of its last
-   token (or of its %prec annotation): [e1 + e2] has the precedence of [+], [if
-   e then e1 else e2] that of [else], [- e] that of [prec_unary_minus]. When
-   that last expression could be continued by an operator, Menhir shifts the
-   operator (which extends the last expression) if its precedence is higher
-   than the construct's, or the same and the operator is right-associative;
-   otherwise the construct ends there. The last expression of a construct is
-   therefore parsed with the construct's precedence as the minimum, see
-   [expr_prec]. *)
-let prec_lowest = 0 (* No construct: every operator continues *)
-let prec_below_semi = 2
-let prec_with = 6
-let prec_then = 8
-let prec_else = 9
-let prec_lessminus = 10
-let prec_colonequal = 11
-let prec_comma = 15
-let prec_barbar = 19
-let prec_amperamper = 21
-let prec_infixop0 = 23
-let prec_infixop1 = 24
-let prec_lbracketat = 26
-let prec_coloncolon = 27
-let prec_infixop2 = 28
-let prec_infixop3 = 29
-let prec_infixop4 = 30
-let prec_unary_minus = 33
-
-type operator_assoc = Left_assoc | Right_assoc
-
-(* The binary operators of [fun_expr]: [infix_operator] (the name of the
-   function it applies), and [::] (which builds a constructor). *)
-let expr_binary_operator = function
-  | COLONEQUAL -> Some (":=", prec_colonequal, Right_assoc)
-  | OR -> Some ("or", prec_barbar, Right_assoc)
-  | BARBAR -> Some ("||", prec_barbar, Right_assoc)
-  | AMPERSAND -> Some ("&", prec_amperamper, Right_assoc)
-  | AMPERAMPER -> Some ("&&", prec_amperamper, Right_assoc)
-  | INFIXOP0 op -> Some (op, prec_infixop0, Left_assoc)
-  | EQUAL -> Some ("=", prec_infixop0, Left_assoc)
-  | LESS -> Some ("<", prec_infixop0, Left_assoc)
-  | GREATER -> Some (">", prec_infixop0, Left_assoc)
-  | INFIXOP1 op -> Some (op, prec_infixop1, Right_assoc)
-  | AT -> Some ("@", prec_infixop1, Right_assoc)
-  | ATAT -> Some ("@@", prec_infixop1, Right_assoc)
-  | COLONCOLON -> Some ("::", prec_coloncolon, Right_assoc)
-  | INFIXOP2 op -> Some (op, prec_infixop2, Left_assoc)
-  | PLUS -> Some ("+", prec_infixop2, Left_assoc)
-  | PLUSDOT -> Some ("+.", prec_infixop2, Left_assoc)
-  | PLUSEQ -> Some ("+=", prec_infixop2, Left_assoc)
-  | MINUS -> Some ("-", prec_infixop2, Left_assoc)
-  | MINUSDOT -> Some ("-.", prec_infixop2, Left_assoc)
-  | INFIXOP3 op -> Some (op, prec_infixop3, Left_assoc)
-  | MOD -> Some ("mod", prec_infixop3, Left_assoc)
-  | PERCENT -> Some ("%", prec_infixop3, Left_assoc)
-  | STAR -> Some ("*", prec_infixop3, Left_assoc)
-  | INFIXOP4 op -> Some (op, prec_infixop4, Right_assoc)
-  | _ -> None
 
 (* Whether an operator of the given precedence and associativity extends the
    last expression of a construct of precedence [min]. *)
@@ -5759,10 +5737,10 @@ and expr_operators p ~startp ~tuple ?(strict = false) min left =
     expr_operators p ~startp ~tuple min e
   | token ->
     match expr_binary_operator token with
-    | Some (_, prec, assoc)
+    | Some (name, prec, assoc)
       when continues_construct ~min prec assoc && not (strict && prec = min)
       ->
-      let e = expr_binary_operation p ~startp left prec assoc in
+      let e = expr_binary_operation p ~startp left name prec assoc in
       expr_operators p ~startp ~tuple ~strict min e
     | _ -> left
 
@@ -5770,15 +5748,10 @@ and expr_operators p ~startp ~tuple ?(strict = false) min left =
    of right-associative operators of the same precedence, [e1 op1 e2 op2 e3
    ...], is folded without recursion, so that long lists [e1 :: e2 :: ...]
    don't make the stack deep. *)
-and expr_binary_operation p ~startp left prec assoc =
+and expr_binary_operation p ~startp left name prec assoc =
   (* The operator, as a function that builds the operation *)
-  let operator () =
+  let operator name =
     let token = p.token in
-    let name =
-      match expr_binary_operator token with
-      | Some (name, _, _) -> name
-      | None -> hole_name
-    in
     let op_startp = p.startp in
     advance p;
     let op_loc = sloc p op_startp in
@@ -5790,9 +5763,9 @@ and expr_binary_operation p ~startp left prec assoc =
           (ghexp ~loc (Pexp_tuple [None, left; None, right]))
       | _ -> mkexp ~loc (mkinfix left (mkoperator ~loc:op_loc name) right)
   in
+  let build = operator name in
   match assoc with
   | Left_assoc ->
-    let build = operator () in
     build ~startp left (expr_prec p ~allow_function:true prec)
   | Right_assoc ->
     (* [operands]: the left operands and operators before the current one
@@ -5815,15 +5788,14 @@ and expr_binary_operation p ~startp left prec assoc =
       else next ((startp, left, build) :: operands) ~startp:right_startp right
     and next operands ~startp right =
       match expr_binary_operator p.token with
-      | Some (_, prec', _) when prec' = prec ->
-        let build = operator () in
+      | Some (name, prec', _) when prec' = prec ->
+        let build = operator name in
         run operands ~startp right build
       | _ ->
         List.fold_left
           (fun right (startp, left, build) -> build ~startp left right)
           right operands
     in
-    let build = operator () in
     run [] ~startp left build
 
 (* A [fun_expr] that doesn't start with another [fun_expr], i.e. without the
