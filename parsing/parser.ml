@@ -1155,37 +1155,25 @@ type paren_type_contents =
   | Paren_of_kind of jkind_annotation  (** [(type : k)] *)
   | Paren_poly of core_type_desc  (** [('a. t)], only in a [param_type] *)
 
-(* The beginning of a polymorphic type, up to its [.] *)
-type poly_prefix =
-  | Prefix_vars of (string Location.loc * jkind_annotation option) list
+(* The beginning of a polymorphic type or a GADT constructor's arguments. *)
+type typevar_prefix =
+  | Bound_vars of (string Location.loc * jkind_annotation option) list
       (** ['a 'b.] *)
+  | Type_head of core_type
+      (** The initial atomic type, parsed to rule out a binder. *)
+  | No_prefix  (** Nothing consumed. *)
+
+type poly_prefix =
+  | Ordinary of typevar_prefix
   | Prefix_repr of string Location.loc list  (** [(repr_ 'a).] *)
   | Prefix_layouts of string Location.loc list  (** [layout_ l.] *)
-  | Not_poly of core_type option
-      (** The initial atomic type, if we parsed one to rule out a binder. *)
 
-(* Whether the current token continues a [typevar_list] after a [typevar]:
-   ['a] or [('a : k)]. (No type can be followed by ['] or [(].) *)
-let starts_typevar p = p.token == QUOTE || p.token == LPAREN
+let starts_typevar = function QUOTE | LPAREN -> true | _ -> false
 
-(* Whether the current token starts a [typevar_list] followed by [.], rather
-   than a type: ['a] followed by [.], ['] or [(]. A first [('a : k)] can't be
-   decided before its end. *)
-let at_typevar_list p =
-  p.token == QUOTE
-  && (match peek p 2 with DOT | QUOTE | LPAREN -> true | _ -> false)
-
-(* [('a : k] can start a binder, an annotated type or an argument list. *)
-let at_jkind_typevar p =
-  p.token == LPAREN && peek p 1 == QUOTE && peek p 3 == COLON
+(* A type, unlike a binder, can't be followed by [.], ['] or [(]. *)
+let follows_binder token = token == DOT || starts_typevar token
 
 
-
-(* The start of the arguments of a GADT constructor: a bound type variable
-   that can also start a type, or a type. *)
-type gadt_head =
-  | Gadt_typevar of (string Location.loc * jkind_annotation option) * core_type
-  | Gadt_type of core_type
 
 (* The result of a [type] item, which is only known once its name is
    parsed. *)
@@ -1215,16 +1203,6 @@ let at_type_representation ~ambiguous p =
   | BAR | DOTDOT | LBRACE | HASHLBRACE -> true
   | token ->
     if ambiguous then at_constr_ident p else starts_constr_ident token
-
-(* In a GADT constructor, [C : 'a 'b. ...] or [C : ('a : k). ...]: a type
-   variable that can start the list of bound variables, but also the argument
-   or result type. *)
-let at_gadt_typevar p =
-  match p.token with
-  | QUOTE -> true
-  | LPAREN ->
-    peek p 1 == QUOTE && is_ident (peek p 2) && peek p 3 == COLON
-  | _ -> false
 
 let report_nonrec_flag p = function
   | None -> ()
@@ -1761,28 +1739,51 @@ and attr_payload p =
 
 (* Polymorphic types *)
 
+and quoted_typevar p =
+  expect p QUOTE;
+  with_rhs p ident
+
 (* [typevar]: ['a] or [('a : k)] *)
 and typevar p =
   match p.token with
   | LPAREN ->
     delimited p ~opening:"(" RPAREN (fun p ->
-        expect p QUOTE;
-        let name = with_rhs p ident in
-        expect p COLON;
-        let jkind = jkind_annotation p in
+        let name = quoted_typevar p in
+        let jkind = jkind_constraint p in
         name, Some jkind)
-  | _ ->
-    expect p QUOTE;
-    let name = with_rhs p ident in
-    name, None
+  | _ -> quoted_typevar p, None
 
-and typevar_list p = typevars_from p [typevar p]
-
-(* The rest of a [typevar_list] whose first elements, in reverse order, are
-   [rev_vars]. *)
-and typevars_from p rev_vars =
-  if starts_typevar p then typevars_from p (typevar p :: rev_vars)
-  else List.rev rev_vars
+(* [typevar_list DOT] or the beginning of a type. A comma in [('a : k, ...)]
+   rules out a binder before we reach the closing parenthesis. *)
+and typevar_prefix p ~gadt =
+  let startp = p.startp in
+  let bind first =
+    let rest = repeat p ~starts:starts_typevar typevar in
+    expect p DOT;
+    Bound_vars (first :: rest)
+  in
+  match p.token with
+  | QUOTE when gadt ->
+    (* In a GADT we decide after parsing the name, which may be missing. *)
+    let name = quoted_typevar p in
+    if follows_binder p.token then bind (name, None)
+    else Type_head (mktyp ~loc:(sloc p startp) (Ptyp_var (name.txt, None)))
+  | QUOTE when follows_binder (peek p 2) -> bind (typevar p)
+  | LPAREN
+    when peek p 1 == QUOTE && (not gadt || is_ident (peek p 2))
+         && peek p 3 == COLON -> begin
+      (* In a GADT a comma can be skipped when recovering a missing kind.
+         In a polymorphic type [paren_type] preserves it as a separator. *)
+      let contents =
+        if gadt then delimited p ~opening:"(" RPAREN paren_typevar
+        else paren_type p ~param:false
+      in
+      match contents with
+      | Paren_var (name, jkind) when follows_binder p.token ->
+        bind (name, Some jkind)
+      | contents -> Type_head (paren_type_head p startp contents)
+    end
+  | _ -> No_prefix
 
 (* [typevar_repr]: [(repr_ 'a)] *)
 and typevar_repr p =
@@ -1811,25 +1812,17 @@ and newlayouts p =
 (* The variables of a polymorphic type and its [.]: [typevar_list] and, with
    [~all_forms], [typevar_repr_list] or [LAYOUT newlayouts]. *)
 and poly_prefix p ~all_forms =
-  let startp = p.startp in
   let dot vars =
     expect p DOT;
     vars
   in
-  if at_typevar_list p then Prefix_vars (dot (typevar_list p))
-  else if at_jkind_typevar p then begin
-    match paren_type p ~param:false with
-    | Paren_var (name, jkind) when p.token == DOT || starts_typevar p ->
-      Prefix_vars (dot (typevars_from p [name, Some jkind]))
-    | contents -> Not_poly (Some (paren_type_head p startp contents))
-  end
-  else if all_forms && p.token == LPAREN && peek p 1 == REPR then
+  if all_forms && p.token == LPAREN && peek p 1 == REPR then
     Prefix_repr (dot (typevar_repr_list p))
   else if all_forms && p.token == LAYOUT then begin
     advance p;
     Prefix_layouts (dot (newlayouts p))
   end
-  else Not_poly None
+  else Ordinary (typevar_prefix p ~gadt:false)
 
 (* [possibly_poly(X)], where [X] is [core_type] (with [~attrs]) or
    [core_type_no_attr], and, with [~modes_ok], [tuple_type at_mode_expr].
@@ -1841,7 +1834,7 @@ and possibly_poly p ~all_forms ~attrs ~modes_ok =
     mktyp ~loc:(startp, ty_end) (desc ty), modes, ty_end
   in
   match poly_prefix p ~all_forms with
-  | Prefix_vars vars ->
+  | Ordinary (Bound_vars vars) ->
     poly (fun ty -> Ptyp_poly (vars, ty)) (core_type_gen p ~attrs ~modes_ok)
   | Prefix_repr vars ->
     poly (fun ty -> Ptyp_repr (vars, ty)) (core_type_gen p ~attrs ~modes_ok)
@@ -1849,8 +1842,9 @@ and possibly_poly p ~all_forms ~attrs ~modes_ok =
     poly
       (fun ty -> Ptyp_newlayout (names, ty))
       (possibly_poly p ~all_forms:false ~attrs ~modes_ok)
-  | Not_poly (Some head) -> core_type_from_atomic p startp head ~attrs ~modes_ok
-  | Not_poly None -> core_type_gen p ~attrs ~modes_ok
+  | Ordinary (Type_head head) ->
+    core_type_from_atomic p startp head ~attrs ~modes_ok
+  | Ordinary No_prefix -> core_type_gen p ~attrs ~modes_ok
 
 and poly_type p =
   let ty, _, _ = possibly_poly p ~all_forms:true ~attrs:true ~modes_ok:false in
@@ -2212,31 +2206,33 @@ and paren_type p ~param =
           paren_type_params p
             (mktyp ~loc:(sloc p startp) (Ptyp_any (Some jkind)))
         else Paren_any jkind
-      | QUOTE when peek p 2 == COLON ->
-        let startp = p.startp in
-        advance p;
-        let name = with_rhs p ident in
-        expect p COLON;
-        let jkind = jkind_annotation p in
-        if p.token == COMMA then
-          paren_type_params p
-            (mktyp ~loc:(sloc p startp) (Ptyp_var (name.txt, Some jkind)))
-        else Paren_var (name, jkind)
+      | QUOTE when peek p 2 == COLON -> paren_typevar p
       | _ when param -> begin
           let startp = p.startp in
           match poly_prefix p ~all_forms:true with
-          | Prefix_vars vars -> Paren_poly (Ptyp_poly (vars, core_type p))
+          | Ordinary (Bound_vars vars) ->
+            Paren_poly (Ptyp_poly (vars, core_type p))
           | Prefix_repr vars -> Paren_poly (Ptyp_repr (vars, core_type p))
           | Prefix_layouts names ->
             Paren_poly (Ptyp_newlayout (names, core_type p))
-          | Not_poly (Some head) ->
+          | Ordinary (Type_head head) ->
             let ty, _, _ =
               core_type_from_atomic p startp head ~attrs:true ~modes_ok:false
             in
             paren_type_end p ty
-          | Not_poly None -> paren_type_end p (core_type p)
+          | Ordinary No_prefix -> paren_type_end p (core_type p)
         end
       | _ -> paren_type_end p (core_type p))
+
+(* The contents of [('a : k)] or [('a : k, ...)]. *)
+and paren_typevar p =
+  let startp = p.startp in
+  let name = quoted_typevar p in
+  let jkind = jkind_constraint p in
+  if p.token == COMMA then
+    paren_type_params p
+      (mktyp ~loc:(sloc p startp) (Ptyp_var (name.txt, Some jkind)))
+  else Paren_var (name, jkind)
 
 (* [(module ext_attributes package_type_)]: the current token is [module] *)
 and paren_package p =
@@ -3119,72 +3115,20 @@ and constructor_arguments_after p first =
        advance p;
        constructor_argument p)
 
-(* A type variable in [C : 'a 'b. ...]: ['a] or [('a : k)], which can also
-   start the argument or result type. Returns the bound variable and the same
-   as a type. If [params], [('a : k, ...)] can also be the parameters of a type
-   constructor, and then the application is returned. *)
-and gadt_typevar p ~params =
-  let startp = p.startp in
-  match p.token with
-  | QUOTE ->
-    advance p;
-    let name = name_rhs p ident in
-    let ty = mktyp ~loc:(sloc p startp) (Ptyp_var (name.txt, None)) in
-    Gadt_typevar ((name, None), ty)
-  | _ ->
-    let contents =
-      delimited p ~opening:"(" RPAREN (fun p ->
-        let quote_startp = p.startp in
-        expect p QUOTE;
-        let name = expecting p (is_token COLON) (fun p -> name_rhs p ident) in
-        expect p COLON;
-        let jkind = jkind_annotation p in
-        if params && p.token == COMMA then
-          let first =
-            mktyp ~loc:(sloc p quote_startp) (Ptyp_var (name.txt, Some jkind))
-          in
-          `Params (type_parameters_of_several_from p first)
-        else `Typevar (name, jkind))
-    in
-    match contents with
-    | `Typevar (name, jkind) ->
-      let ty = mktyp ~loc:(sloc p startp) (Ptyp_var (name.txt, Some jkind)) in
-      Gadt_typevar ((name, Some jkind), ty)
-    | `Params tys -> Gadt_type (type_application p startp tys)
-
 (* After [C :] *)
 and gadt_constructor_arguments p =
-  if at_gadt_typevar p then begin
-    let startp = p.startp in
-    let from_type ty =
-      let ty = atomic_type_suffix p startp ty in
-      let args, res = gadt_arguments_and_result_after p startp ty in
-      [], args, res
-    in
-    match gadt_typevar p ~params:true with
-    | Gadt_type ty -> from_type ty
-    | Gadt_typevar (var, ty) ->
-      match p.token with
-      | DOT | QUOTE | LPAREN ->
-        let rec vars acc =
-          match p.token with
-          | QUOTE | LPAREN ->
-            begin match gadt_typevar p ~params:false with
-            | Gadt_typevar (var, _) -> vars (var :: acc)
-            | Gadt_type _ -> (* Not without [~params] *) vars acc
-            end
-          | _ -> List.rev acc
-        in
-        let vars = vars [var] in
-        expect p DOT;
-        let args, res = gadt_arguments_and_result p in
-        vars, args, res
-      | _ -> from_type ty
-  end
-  else begin
+  let startp = p.startp in
+  match typevar_prefix p ~gadt:true with
+  | Bound_vars vars ->
+    let args, res = gadt_arguments_and_result p in
+    vars, args, res
+  | No_prefix ->
     let args, res = gadt_arguments_and_result p in
     [], args, res
-  end
+  | Type_head head ->
+    let ty = atomic_type_suffix p startp head in
+    let args, res = gadt_arguments_and_result_after p startp ty in
+    [], args, res
 
 (* [constructor_arguments MINUSGREATER atomic_type] or [atomic_type] *)
 and gadt_arguments_and_result p =
