@@ -538,6 +538,9 @@ let makearray_dynamic_scannable_unboxed_product env
       Misc.fatal_errorf
         "%s: should have been sent to [makearray_dynamic_singleton]"
         (Printlambda.array_kind lambda_array_kind)
+    | Ptemplatearray _ ->
+      Misc.fatal_error
+        "makearray_dynamic_scannable_unboxed_product: Ptemplatearray"
     | Punspecializedarray ->
       Misc.fatal_error
         "makearray_dynamic_scannable_unboxed_product: Punspecializedarray"
@@ -580,6 +583,9 @@ let makearray_dynamic0 env (lambda_array_kind : L.array_kind)
            initializer:@ %a"
           (Printlambda.array_kind lambda_array_kind)
           Debuginfo.print_compact dbg
+      | Ptemplatearray _ ->
+        Misc.fatal_error
+          "makearray_dynamic0: Pmakearray_dynamic on Ptemplatearray"
       | Punspecializedarray ->
         Misc.fatal_error
           "makearray_dynamic0: Pmakearray_dynamic on Punspecializedarray")
@@ -680,6 +686,7 @@ let makearray_dynamic0 env (lambda_array_kind : L.array_kind)
     in
     makearray_dynamic_non_scannable_unboxed_product env lambda_array_kind mode
       ~length ~init loc
+  | Ptemplatearray _ -> Misc.fatal_error "makearray_dynamic0: Ptemplatearray"
   | Punspecializedarray ->
     Misc.fatal_error "makearray_dynamic0: Punspecializedarray"
 
@@ -873,6 +880,7 @@ let arrayblit env ~src_mutability ~(dst_array_set_kind : L.array_set_kind) args
   | Punboxedmaskarray_set | Pgcscannableproductarray_set _
   | Pgcignorableproductarray_set _ ->
     arrayblit_expanded env ~src_mutability ~dst_array_set_kind args loc
+  | Ptemplatearray_set _ -> Misc.fatal_error "arrayblit: Ptemplatearray_set"
   | Punspecializedarray_set _ ->
     Misc.fatal_error "arrayblit: Punspecializedarray_set"
 
