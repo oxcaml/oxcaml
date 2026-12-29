@@ -51,3 +51,9 @@ utils/target_system.ml* merlin-exclude
 utils/terminfo.ml* merlin-exclude
 utils/id_counter.ml merlin-exclude
 utils/id_counter.mli merlin-exclude
+parsing/parser.ml merlin-exclude
+parsing/parser.mli merlin-exclude
+parsing/parser_actions.ml merlin-exclude
+parsing/parser_state.ml merlin-exclude
+parsing/parser_state.mli merlin-exclude
+parsing/parser_token.ml merlin-exclude

@@ -1,0 +1,163 @@
+Errors inside nested constructs: the error must stay confined to the
+innermost construct, and the enclosing module, class, record, match or
+function must be kept with its other parts.
+
+(*** error in a nested module keeps the other items of both modules ***)
+module A = struct
+  let a = 1
+  module B = struct
+    let b = (2
+    let c = 3
+  end
+  let d = 4
+end
+let e = 5
+
+(*** error in a functor body ***)
+module F (X : sig type t end) = struct
+  type t = X.t
+  let f (x : t) = x +
+  let g = 1
+end
+module G = F (Int)
+
+(*** error in a functor parameter ***)
+module F (X : sig type t = end) = struct
+  let f x = x
+end
+let y = 1
+
+(*** error in a module type inside a signature ***)
+module type S = sig
+  module type T = sig
+    val x : -> int
+    val y : int
+  end
+  val z : int
+end
+
+(*** error in one record field keeps the other fields ***)
+let r = { a = 1 + ; b = 2; c = 3 }
+let s = 4
+
+(*** error in one record field declaration keeps the other fields ***)
+type t = { a : int -> ; b : string; mutable c : float }
+type u = int
+
+(*** error in one list element ***)
+let l = [1; 2 +; 3; 4]
+let m = 5
+
+(*** error in one tuple component ***)
+let t = (1, (2 + ), 3)
+let u = 4
+
+(*** error in one match case keeps the other cases ***)
+let f x =
+  match x with
+  | A -> 1 +
+  | B -> 2
+  | C -> 3
+let g = 4
+
+(*** error in a case pattern keeps the other cases ***)
+let f x =
+  match x with
+  | A (1, ) -> 1
+  | B -> 2
+  | C -> 3
+let g = 4
+
+(*** error in a when guard ***)
+let f x =
+  match x with
+  | A y when y > -> 1
+  | B -> 2
+let g = 4
+
+(*** error in a nested match ***)
+let f x y =
+  match x with
+  | A ->
+    (match y with
+     | C -> (1
+     | D -> 2)
+  | B -> 3
+let g = 4
+
+(*** error in a function argument keeps the other arguments ***)
+let x = f a (b + ) c ~d:(1 +) ~e
+let y = 4
+
+(*** error in a let binding of a let ... and ... ***)
+let x = 1 + and y = 2 and z = 3
+let w = 4
+
+(*** error in a method keeps the other methods ***)
+class c = object
+  val x = 1
+  method m = x +
+  method n = 2
+end
+let y = 3
+
+(*** error in a class type ***)
+class type ct = object
+  method m : int ->
+  method n : int
+end
+let y = 3
+
+(*** error in an object expression ***)
+let o = object (self)
+  method m = (1
+  method n = 2
+end
+let y = 3
+
+(*** error deep inside nested parentheses ***)
+let x = (((1 + ) * 2) - 3)
+let y = 4
+
+(*** error in a local module ***)
+let f () =
+  let module M = struct
+    let x = (1
+    let y = 2
+  end in
+  M.y
+let g = 3
+
+(*** error in a first-class module ***)
+let m = (module struct let x = end : S)
+let y = 3
+
+(*** error in an if branch keeps the else ***)
+let f x = if x then (1 + ) else 2
+let g = 3
+
+(*** error in a sequence keeps the other elements ***)
+let f () =
+  print_string "a";
+  print_string (;
+  print_string "c"
+let g = 3
+
+(*** error in a variant type keeps the other constructors ***)
+type t =
+  | A of int *
+  | B of string
+  | C
+type u = int
+
+(*** error in a polymorphic variant type ***)
+type t = [ `A of int | `B of | `C ]
+type u = int
+
+(*** error in an object type ***)
+type t = < m : int ; n : ; o : string >
+type u = int
+
+(*** a begin without a body before then ***)
+let f x = if x begin then 1 else 2
+let g = 3

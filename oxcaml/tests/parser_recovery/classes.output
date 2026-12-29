@@ -1,0 +1,890 @@
+==== classes.impl, line 4: class without a name [impl]
+   4 | class = object end
+   5 | class d = object end
+---- 1 error
+File "classes.impl", line 4, characters 6-7:
+4 | class = object end
+          ^
+Error: Syntax error: unexpected '=', expected a class name
+---- as source, with holes as [%hole]
+class _ = object  end
+class d = object  end
+---- parsetree
+[
+  structure_item (classes.impl[4,76+0]..[4,76+18])
+    Pstr_class
+    [
+      class_declaration (classes.impl[4,76+0]..[4,76+18])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "_" (classes.impl[4,76+5]..[4,76+5]) ghost
+        pci_expr =
+          class_expr (classes.impl[4,76+8]..[4,76+18])
+            Pcl_structure
+            class_structure
+              pattern (classes.impl[4,76+14]..[4,76+14]) ghost
+                Ppat_any
+              []
+    ]
+  structure_item (classes.impl[5,95+0]..[5,95+20])
+    Pstr_class
+    [
+      class_declaration (classes.impl[5,95+0]..[5,95+20])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "d" (classes.impl[5,95+6]..[5,95+7])
+        pci_expr =
+          class_expr (classes.impl[5,95+10]..[5,95+20])
+            Pcl_structure
+            class_structure
+              pattern (classes.impl[5,95+16]..[5,95+16]) ghost
+                Ppat_any
+              []
+    ]
+]
+
+==== classes.impl, line 8: class with a missing = [impl]
+   8 | class c object method m = 1 end
+   9 | class d = object end
+---- 1 error
+File "classes.impl", line 8, characters 8-14:
+8 | class c object method m = 1 end
+            ^^^^^^
+Error: Syntax error: unexpected keyword object, expected '=', ':' or a parameter
+---- as source, with holes as [%hole]
+class c = object method m = 1 end
+class d = object  end
+---- parsetree
+[
+  structure_item (classes.impl[8,150+0]..[8,150+31])
+    Pstr_class
+    [
+      class_declaration (classes.impl[8,150+0]..[8,150+31])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "c" (classes.impl[8,150+6]..[8,150+7])
+        pci_expr =
+          class_expr (classes.impl[8,150+8]..[8,150+31])
+            Pcl_structure
+            class_structure
+              pattern (classes.impl[8,150+14]..[8,150+14]) ghost
+                Ppat_any
+              [
+                class_field (classes.impl[8,150+15]..[8,150+27])
+                  Pcf_method Public
+                    "m" (classes.impl[8,150+22]..[8,150+23])
+                    Concrete Fresh
+                    expression (classes.impl[8,150+26]..[8,150+27]) ghost
+                      Pexp_poly
+                      expression (classes.impl[8,150+26]..[8,150+27])
+                        Pexp_constant
+                        constant (classes.impl[8,150+26]..[8,150+27])
+                          PConst_int (1,None)
+                      None
+              ]
+    ]
+  structure_item (classes.impl[9,182+0]..[9,182+20])
+    Pstr_class
+    [
+      class_declaration (classes.impl[9,182+0]..[9,182+20])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "d" (classes.impl[9,182+6]..[9,182+7])
+        pci_expr =
+          class_expr (classes.impl[9,182+10]..[9,182+20])
+            Pcl_structure
+            class_structure
+              pattern (classes.impl[9,182+16]..[9,182+16]) ghost
+                Ppat_any
+              []
+    ]
+]
+
+==== classes.impl, line 12: missing end of object [impl]
+  12 | class c = object
+  13 |   method m = 1
+  14 | class d = object end
+---- 1 error
+File "classes.impl", line 14, characters 0-5:
+14 | class d = object end
+     ^^^^^
+Error: Syntax error: end expected
+File "classes.impl", line 12, characters 10-16:
+12 | class c = object
+               ^^^^^^
+  This object might be unmatched
+---- as source, with holes as [%hole]
+class c = object method m = 1 end
+class d = object  end
+---- parsetree
+[
+  structure_item (classes.impl[12,236+0]..[13,253+14])
+    Pstr_class
+    [
+      class_declaration (classes.impl[12,236+0]..[13,253+14])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "c" (classes.impl[12,236+6]..[12,236+7])
+        pci_expr =
+          class_expr (classes.impl[12,236+10]..[13,253+14])
+            Pcl_structure
+            class_structure
+              pattern (classes.impl[12,236+16]..[12,236+16]) ghost
+                Ppat_any
+              [
+                class_field (classes.impl[13,253+2]..[13,253+14])
+                  Pcf_method Public
+                    "m" (classes.impl[13,253+9]..[13,253+10])
+                    Concrete Fresh
+                    expression (classes.impl[13,253+13]..[13,253+14]) ghost
+                      Pexp_poly
+                      expression (classes.impl[13,253+13]..[13,253+14])
+                        Pexp_constant
+                        constant (classes.impl[13,253+13]..[13,253+14])
+                          PConst_int (1,None)
+                      None
+              ]
+    ]
+  structure_item (classes.impl[14,268+0]..[14,268+20])
+    Pstr_class
+    [
+      class_declaration (classes.impl[14,268+0]..[14,268+20])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "d" (classes.impl[14,268+6]..[14,268+7])
+        pci_expr =
+          class_expr (classes.impl[14,268+10]..[14,268+20])
+            Pcl_structure
+            class_structure
+              pattern (classes.impl[14,268+16]..[14,268+16]) ghost
+                Ppat_any
+              []
+    ]
+]
+
+==== classes.impl, line 17: stray token among methods [impl]
+  17 | class c = object
+  18 |   method m = 1
+  19 |   )
+  20 |   method n = 2
+  21 | end
+---- 1 error
+File "classes.impl", line 19, characters 2-3:
+19 |   )
+       ^
+Error: Syntax error: unexpected ')', expected a class field or 'end'
+File "classes.impl", line 17, characters 10-16:
+17 | class c = object
+               ^^^^^^
+  This object might be unmatched
+---- as source, with holes as [%hole]
+class c = object method m = 1 method n = 2 end
+---- parsetree
+[
+  structure_item (classes.impl[17,326+0]..[21,377+3])
+    Pstr_class
+    [
+      class_declaration (classes.impl[17,326+0]..[21,377+3])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "c" (classes.impl[17,326+6]..[17,326+7])
+        pci_expr =
+          class_expr (classes.impl[17,326+10]..[21,377+3])
+            Pcl_structure
+            class_structure
+              pattern (classes.impl[17,326+16]..[17,326+16]) ghost
+                Ppat_any
+              [
+                class_field (classes.impl[18,343+2]..[18,343+14])
+                  Pcf_method Public
+                    "m" (classes.impl[18,343+9]..[18,343+10])
+                    Concrete Fresh
+                    expression (classes.impl[18,343+13]..[18,343+14]) ghost
+                      Pexp_poly
+                      expression (classes.impl[18,343+13]..[18,343+14])
+                        Pexp_constant
+                        constant (classes.impl[18,343+13]..[18,343+14])
+                          PConst_int (1,None)
+                      None
+                class_field (classes.impl[20,362+2]..[20,362+14])
+                  Pcf_method Public
+                    "n" (classes.impl[20,362+9]..[20,362+10])
+                    Concrete Fresh
+                    expression (classes.impl[20,362+13]..[20,362+14]) ghost
+                      Pexp_poly
+                      expression (classes.impl[20,362+13]..[20,362+14])
+                        Pexp_constant
+                        constant (classes.impl[20,362+13]..[20,362+14])
+                          PConst_int (2,None)
+                      None
+              ]
+    ]
+]
+
+==== classes.impl, line 24: method without a name [impl]
+  24 | class c = object
+  25 |   method = 1
+  26 |   method n = 2
+  27 | end
+---- 1 error
+File "classes.impl", line 25, characters 9-10:
+25 |   method = 1
+              ^
+Error: Syntax error: unexpected '=', expected an identifier
+---- as source, with holes as [%hole]
+class c = object method _ = 1 method n = 2 end
+---- parsetree
+[
+  structure_item (classes.impl[24,414+0]..[27,459+3])
+    Pstr_class
+    [
+      class_declaration (classes.impl[24,414+0]..[27,459+3])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "c" (classes.impl[24,414+6]..[24,414+7])
+        pci_expr =
+          class_expr (classes.impl[24,414+10]..[27,459+3])
+            Pcl_structure
+            class_structure
+              pattern (classes.impl[24,414+16]..[24,414+16]) ghost
+                Ppat_any
+              [
+                class_field (classes.impl[25,431+2]..[25,431+12])
+                  Pcf_method Public
+                    "_" (classes.impl[25,431+8]..[25,431+8]) ghost
+                    Concrete Fresh
+                    expression (classes.impl[25,431+11]..[25,431+12]) ghost
+                      Pexp_poly
+                      expression (classes.impl[25,431+11]..[25,431+12])
+                        Pexp_constant
+                        constant (classes.impl[25,431+11]..[25,431+12])
+                          PConst_int (1,None)
+                      None
+                class_field (classes.impl[26,444+2]..[26,444+14])
+                  Pcf_method Public
+                    "n" (classes.impl[26,444+9]..[26,444+10])
+                    Concrete Fresh
+                    expression (classes.impl[26,444+13]..[26,444+14]) ghost
+                      Pexp_poly
+                      expression (classes.impl[26,444+13]..[26,444+14])
+                        Pexp_constant
+                        constant (classes.impl[26,444+13]..[26,444+14])
+                          PConst_int (2,None)
+                      None
+              ]
+    ]
+]
+
+==== classes.impl, line 30: method without a body [impl]
+  30 | class c = object
+  31 |   method m
+  32 |   method n = 2
+  33 | end
+---- 1 error
+File "classes.impl", line 32, characters 2-8:
+32 |   method n = 2
+       ^^^^^^
+Error: Syntax error: unexpected keyword method, expected '=' or a parameter
+---- as source, with holes as [%hole]
+class c = object method m = [%hole ] method n = 2 end
+---- parsetree
+[
+  structure_item (classes.impl[30,496+0]..[33,539+3])
+    Pstr_class
+    [
+      class_declaration (classes.impl[30,496+0]..[33,539+3])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "c" (classes.impl[30,496+6]..[30,496+7])
+        pci_expr =
+          class_expr (classes.impl[30,496+10]..[33,539+3])
+            Pcl_structure
+            class_structure
+              pattern (classes.impl[30,496+16]..[30,496+16]) ghost
+                Ppat_any
+              [
+                class_field (classes.impl[31,513+2]..[31,513+10])
+                  Pcf_method Public
+                    "m" (classes.impl[31,513+9]..[31,513+10])
+                    Concrete Fresh
+                    expression (classes.impl[31,513+10]..[31,513+10]) ghost
+                      Pexp_poly
+                      expression (classes.impl[31,513+10]..[31,513+10]) ghost
+                        Pexp_hole                      None
+                class_field (classes.impl[32,524+2]..[32,524+14])
+                  Pcf_method Public
+                    "n" (classes.impl[32,524+9]..[32,524+10])
+                    Concrete Fresh
+                    expression (classes.impl[32,524+13]..[32,524+14]) ghost
+                      Pexp_poly
+                      expression (classes.impl[32,524+13]..[32,524+14])
+                        Pexp_constant
+                        constant (classes.impl[32,524+13]..[32,524+14])
+                          PConst_int (2,None)
+                      None
+              ]
+    ]
+]
+
+==== classes.impl, line 36: val without = [impl]
+  36 | class c = object
+  37 |   val x 1
+  38 |   val y = 2
+  39 | end
+---- 1 error
+File "classes.impl", line 37, characters 8-9:
+37 |   val x 1
+             ^
+Error: Syntax error: unexpected integer 1, expected '=' or ':'
+---- as source, with holes as [%hole]
+class c = object val x = 1 val y = 2 end
+---- parsetree
+[
+  structure_item (classes.impl[36,568+0]..[39,607+3])
+    Pstr_class
+    [
+      class_declaration (classes.impl[36,568+0]..[39,607+3])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "c" (classes.impl[36,568+6]..[36,568+7])
+        pci_expr =
+          class_expr (classes.impl[36,568+10]..[39,607+3])
+            Pcl_structure
+            class_structure
+              pattern (classes.impl[36,568+16]..[36,568+16]) ghost
+                Ppat_any
+              [
+                class_field (classes.impl[37,585+2]..[37,585+9])
+                  Pcf_val Immutable
+                    "x" (classes.impl[37,585+6]..[37,585+7])
+                    Concrete Fresh
+                    expression (classes.impl[37,585+8]..[37,585+9])
+                      Pexp_constant
+                      constant (classes.impl[37,585+8]..[37,585+9])
+                        PConst_int (1,None)
+                class_field (classes.impl[38,595+2]..[38,595+11])
+                  Pcf_val Immutable
+                    "y" (classes.impl[38,595+6]..[38,595+7])
+                    Concrete Fresh
+                    expression (classes.impl[38,595+10]..[38,595+11])
+                      Pexp_constant
+                      constant (classes.impl[38,595+10]..[38,595+11])
+                        PConst_int (2,None)
+              ]
+    ]
+]
+
+==== classes.impl, line 42: inherit without a class [impl]
+  42 | class c = object
+  43 |   inherit
+  44 |   method n = 2
+  45 | end
+---- 1 error
+File "classes.impl", line 44, characters 2-8:
+44 |   method n = 2
+       ^^^^^^
+Error: Syntax error: unexpected keyword method, expected a class expression
+---- as source, with holes as [%hole]
+class c = object inherit  object  end method n = 2 end
+---- parsetree
+[
+  structure_item (classes.impl[42,646+0]..[45,688+3])
+    Pstr_class
+    [
+      class_declaration (classes.impl[42,646+0]..[45,688+3])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "c" (classes.impl[42,646+6]..[42,646+7])
+        pci_expr =
+          class_expr (classes.impl[42,646+10]..[45,688+3])
+            Pcl_structure
+            class_structure
+              pattern (classes.impl[42,646+16]..[42,646+16]) ghost
+                Ppat_any
+              [
+                class_field (classes.impl[43,663+2]..[43,663+9])
+                  Pcf_inherit Fresh
+                    class_expr (classes.impl[43,663+9]..[43,663+9]) ghost
+                      Pcl_structure
+                      class_structure
+                        pattern (classes.impl[43,663+9]..[43,663+9]) ghost
+                          Ppat_any
+                        []
+                    None
+                class_field (classes.impl[44,673+2]..[44,673+14])
+                  Pcf_method Public
+                    "n" (classes.impl[44,673+9]..[44,673+10])
+                    Concrete Fresh
+                    expression (classes.impl[44,673+13]..[44,673+14]) ghost
+                      Pexp_poly
+                      expression (classes.impl[44,673+13]..[44,673+14])
+                        Pexp_constant
+                        constant (classes.impl[44,673+13]..[44,673+14])
+                          PConst_int (2,None)
+                      None
+              ]
+    ]
+]
+
+==== classes.impl, line 48: initializer without an expression [impl]
+  48 | class c = object
+  49 |   initializer
+  50 |   method n = 2
+  51 | end
+---- 1 error
+File "classes.impl", line 50, characters 2-8:
+50 |   method n = 2
+       ^^^^^^
+Error: Syntax error: unexpected keyword method, expected an expression
+---- as source, with holes as [%hole]
+class c = object initializer [%hole ] method n = 2 end
+---- parsetree
+[
+  structure_item (classes.impl[48,737+0]..[51,783+3])
+    Pstr_class
+    [
+      class_declaration (classes.impl[48,737+0]..[51,783+3])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "c" (classes.impl[48,737+6]..[48,737+7])
+        pci_expr =
+          class_expr (classes.impl[48,737+10]..[51,783+3])
+            Pcl_structure
+            class_structure
+              pattern (classes.impl[48,737+16]..[48,737+16]) ghost
+                Ppat_any
+              [
+                class_field (classes.impl[49,754+2]..[49,754+13])
+                  Pcf_initializer
+                    expression (classes.impl[49,754+13]..[49,754+13]) ghost
+                      Pexp_hole                class_field (classes.impl[50,768+2]..[50,768+14])
+                  Pcf_method Public
+                    "n" (classes.impl[50,768+9]..[50,768+10])
+                    Concrete Fresh
+                    expression (classes.impl[50,768+13]..[50,768+14]) ghost
+                      Pexp_poly
+                      expression (classes.impl[50,768+13]..[50,768+14])
+                        Pexp_constant
+                        constant (classes.impl[50,768+13]..[50,768+14])
+                          PConst_int (2,None)
+                      None
+              ]
+    ]
+]
+
+==== classes.impl, line 54: constraint without = [impl]
+  54 | class c = object
+  55 |   constraint 'a int
+  56 |   method n = 2
+  57 | end
+---- 1 error
+File "classes.impl", line 56, characters 2-8:
+56 |   method n = 2
+       ^^^^^^
+Error: Syntax error: unexpected keyword method, expected '='
+---- as source, with holes as [%hole]
+class c = object constraint 'a int = [%hole ] method n = 2 end
+---- parsetree
+[
+  structure_item (classes.impl[54,819+0]..[57,871+3])
+    Pstr_class
+    [
+      class_declaration (classes.impl[54,819+0]..[57,871+3])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "c" (classes.impl[54,819+6]..[54,819+7])
+        pci_expr =
+          class_expr (classes.impl[54,819+10]..[57,871+3])
+            Pcl_structure
+            class_structure
+              pattern (classes.impl[54,819+16]..[54,819+16]) ghost
+                Ppat_any
+              [
+                class_field (classes.impl[55,836+2]..[55,836+19])
+                  Pcf_constraint
+                    core_type (classes.impl[55,836+13]..[55,836+19])
+                      Ptyp_constr "int" (classes.impl[55,836+16]..[55,836+19])
+                      [
+                        core_type (classes.impl[55,836+13]..[55,836+15])
+                          Ptyp_var a
+                      ]
+                    core_type (classes.impl[55,836+19]..[55,836+19]) ghost
+                      Ptyp_any
+                class_field (classes.impl[56,856+2]..[56,856+14])
+                  Pcf_method Public
+                    "n" (classes.impl[56,856+9]..[56,856+10])
+                    Concrete Fresh
+                    expression (classes.impl[56,856+13]..[56,856+14]) ghost
+                      Pexp_poly
+                      expression (classes.impl[56,856+13]..[56,856+14])
+                        Pexp_constant
+                        constant (classes.impl[56,856+13]..[56,856+14])
+                          PConst_int (2,None)
+                      None
+              ]
+    ]
+]
+
+==== classes.impl, line 60: class with parameters and a broken body [impl]
+  60 | class c x y = let z = x + in object method m = z end
+  61 | class d = object end
+---- 1 error
+File "classes.impl", line 60, characters 26-28:
+60 | class c x y = let z = x + in object method m = z end
+                               ^^
+Error: Syntax error: unexpected keyword in, expected an expression
+---- as source, with holes as [%hole]
+class c x y = let z = x + ([%hole ]) in object method m = z end
+class d = object  end
+---- parsetree
+[
+  structure_item (classes.impl[60,926+0]..[60,926+52])
+    Pstr_class
+    [
+      class_declaration (classes.impl[60,926+0]..[60,926+52])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "c" (classes.impl[60,926+6]..[60,926+7])
+        pci_expr =
+          class_expr (classes.impl[60,926+8]..[60,926+52])
+            Pcl_fun
+            Nolabel
+            None
+            pattern (classes.impl[60,926+8]..[60,926+9])
+              Ppat_var "x" (classes.impl[60,926+8]..[60,926+9])
+            class_expr (classes.impl[60,926+10]..[60,926+52])
+              Pcl_fun
+              Nolabel
+              None
+              pattern (classes.impl[60,926+10]..[60,926+11])
+                Ppat_var "y" (classes.impl[60,926+10]..[60,926+11])
+              class_expr (classes.impl[60,926+14]..[60,926+52])
+                Pcl_let Nonrec
+                [
+                  <def>
+                    pattern (classes.impl[60,926+18]..[60,926+19])
+                      Ppat_var "z" (classes.impl[60,926+18]..[60,926+19])
+                    expression (classes.impl[60,926+22]..[60,926+25])
+                      Pexp_apply
+                      expression (classes.impl[60,926+24]..[60,926+25])
+                        Pexp_ident "+" (classes.impl[60,926+24]..[60,926+25])
+                      [
+                        <arg>
+                        Nolabel
+                          expression (classes.impl[60,926+22]..[60,926+23])
+                            Pexp_ident "x" (classes.impl[60,926+22]..[60,926+23])
+                        <arg>
+                        Nolabel
+                          expression (classes.impl[60,926+25]..[60,926+25]) ghost
+                            Pexp_hole                      ]
+                ]
+                class_expr (classes.impl[60,926+29]..[60,926+52])
+                  Pcl_structure
+                  class_structure
+                    pattern (classes.impl[60,926+35]..[60,926+35]) ghost
+                      Ppat_any
+                    [
+                      class_field (classes.impl[60,926+36]..[60,926+48])
+                        Pcf_method Public
+                          "m" (classes.impl[60,926+43]..[60,926+44])
+                          Concrete Fresh
+                          expression (classes.impl[60,926+47]..[60,926+48]) ghost
+                            Pexp_poly
+                            expression (classes.impl[60,926+47]..[60,926+48])
+                              Pexp_ident "z" (classes.impl[60,926+47]..[60,926+48])
+                            None
+                    ]
+    ]
+  structure_item (classes.impl[61,979+0]..[61,979+20])
+    Pstr_class
+    [
+      class_declaration (classes.impl[61,979+0]..[61,979+20])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "d" (classes.impl[61,979+6]..[61,979+7])
+        pci_expr =
+          class_expr (classes.impl[61,979+10]..[61,979+20])
+            Pcl_structure
+            class_structure
+              pattern (classes.impl[61,979+16]..[61,979+16]) ghost
+                Ppat_any
+              []
+    ]
+]
+
+==== classes.impl, line 64: class type with a broken method type [impl]
+  64 | class type ct = object
+  65 |   method m : int -> -> int
+  66 |   method n : int
+  67 | end
+  68 | class type cu = object end
+---- 1 error
+File "classes.impl", line 65, characters 20-22:
+65 |   method m : int -> -> int
+                         ^^
+Error: Syntax error: unexpected '->', expected a type
+---- as source, with holes as [%hole]
+class type ct = object method  m : int -> [%hole ] -> int method  n : int end
+class type cu = object  end
+---- parsetree
+[
+  structure_item (classes.impl[64,1048+0]..[67,1115+3])
+    Pstr_class_type
+    [
+      class_type_declaration (classes.impl[64,1048+0]..[67,1115+3])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "ct" (classes.impl[64,1048+11]..[64,1048+13])
+        pci_expr =
+          class_type (classes.impl[64,1048+16]..[67,1115+3])
+            Pcty_signature
+            class_signature
+              core_type (classes.impl[64,1048+22]..[64,1048+22]) ghost
+                Ptyp_any
+              [
+                class_type_field (classes.impl[65,1071+2]..[65,1071+26])
+                  Pctf_method "m" Public Concrete
+                    core_type (classes.impl[65,1071+13]..[65,1071+26])
+                      Ptyp_arrow
+                      Nolabel
+                      core_type (classes.impl[65,1071+13]..[65,1071+16])
+                        Ptyp_constr "int" (classes.impl[65,1071+13]..[65,1071+16])
+                        []
+                      core_type (classes.impl[65,1071+20]..[65,1071+26])
+                        Ptyp_arrow
+                        Nolabel
+                        core_type (classes.impl[65,1071+19]..[65,1071+19]) ghost
+                          Ptyp_any
+                        core_type (classes.impl[65,1071+23]..[65,1071+26])
+                          Ptyp_constr "int" (classes.impl[65,1071+23]..[65,1071+26])
+                          []
+                class_type_field (classes.impl[66,1098+2]..[66,1098+16])
+                  Pctf_method "n" Public Concrete
+                    core_type (classes.impl[66,1098+13]..[66,1098+16])
+                      Ptyp_constr "int" (classes.impl[66,1098+13]..[66,1098+16])
+                      []
+              ]
+    ]
+  structure_item (classes.impl[68,1119+0]..[68,1119+26])
+    Pstr_class_type
+    [
+      class_type_declaration (classes.impl[68,1119+0]..[68,1119+26])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "cu" (classes.impl[68,1119+11]..[68,1119+13])
+        pci_expr =
+          class_type (classes.impl[68,1119+16]..[68,1119+26])
+            Pcty_signature
+            class_signature
+              core_type (classes.impl[68,1119+22]..[68,1119+22]) ghost
+                Ptyp_any
+              []
+    ]
+]
+
+==== classes.impl, line 71: class description in a signature [impl]
+  71 | module type S = sig
+  72 |   class c : object method m : end
+  73 |   val x : int
+  74 | end
+---- 1 error
+File "classes.impl", line 72, characters 30-33:
+72 |   class c : object method m : end
+                                   ^^^
+Error: Syntax error: unexpected keyword end, expected a type
+---- as source, with holes as [%hole]
+module type S  =
+  sig class c : object method  m : [%hole ] end val x : int end
+---- parsetree
+[
+  structure_item (classes.impl[71,1190+0]..[74,1258+3])
+    Pstr_modtype "S" (classes.impl[71,1190+12]..[71,1190+13])
+      module_type (classes.impl[71,1190+16]..[74,1258+3])
+        Pmty_signature
+        [
+          signature_item (classes.impl[72,1210+2]..[72,1210+33])
+            Psig_class
+            [
+              class_description (classes.impl[72,1210+2]..[72,1210+33])
+                pci_virt = Concrete
+                pci_params =
+                  []
+                pci_name = "c" (classes.impl[72,1210+8]..[72,1210+9])
+                pci_expr =
+                  class_type (classes.impl[72,1210+12]..[72,1210+33])
+                    Pcty_signature
+                    class_signature
+                      core_type (classes.impl[72,1210+18]..[72,1210+18]) ghost
+                        Ptyp_any
+                      [
+                        class_type_field (classes.impl[72,1210+19]..[72,1210+29])
+                          Pctf_method "m" Public Concrete
+                            core_type (classes.impl[72,1210+29]..[72,1210+29]) ghost
+                              Ptyp_any
+                      ]
+            ]
+          signature_item (classes.impl[73,1244+2]..[73,1244+13])
+            Psig_value
+            value_description "x" (classes.impl[73,1244+6]..[73,1244+7]) (classes.impl[73,1244+2]..[73,1244+13])
+              core_type (classes.impl[73,1244+10]..[73,1244+13])
+                Ptyp_constr "int" (classes.impl[73,1244+10]..[73,1244+13])
+                []
+              []
+        ]
+]
+
+==== classes.impl, line 77: method call on a broken expression [impl]
+  77 | let x = (o # ) m
+  78 | let y = (o #m 1 + )
+  79 | let z = 3
+---- 2 errors
+File "classes.impl", line 77, characters 13-14:
+77 | let x = (o # ) m
+                  ^
+Error: Syntax error: unexpected ')', expected a method name
+File "classes.impl", line 78, characters 18-19:
+78 | let y = (o #m 1 + )
+                       ^
+Error: Syntax error: unexpected ')', expected an expression
+---- as source, with holes as [%hole]
+let x = o#_ m
+let y = (o#m 1) + ([%hole ])
+let z = 3
+---- parsetree
+[
+  structure_item (classes.impl[77,1308+0]..[77,1308+16])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (classes.impl[77,1308+4]..[77,1308+5])
+          Ppat_var "x" (classes.impl[77,1308+4]..[77,1308+5])
+        expression (classes.impl[77,1308+8]..[77,1308+16])
+          Pexp_apply
+          expression (classes.impl[77,1308+8]..[77,1308+14])
+            Pexp_send "_"
+            expression (classes.impl[77,1308+9]..[77,1308+10])
+              Pexp_ident "o" (classes.impl[77,1308+9]..[77,1308+10])
+          [
+            <arg>
+            Nolabel
+              expression (classes.impl[77,1308+15]..[77,1308+16])
+                Pexp_ident "m" (classes.impl[77,1308+15]..[77,1308+16])
+          ]
+    ]
+  structure_item (classes.impl[78,1325+0]..[78,1325+19])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (classes.impl[78,1325+4]..[78,1325+5])
+          Ppat_var "y" (classes.impl[78,1325+4]..[78,1325+5])
+        expression (classes.impl[78,1325+8]..[78,1325+19])
+          Pexp_apply
+          expression (classes.impl[78,1325+16]..[78,1325+17])
+            Pexp_ident "+" (classes.impl[78,1325+16]..[78,1325+17])
+          [
+            <arg>
+            Nolabel
+              expression (classes.impl[78,1325+9]..[78,1325+15])
+                Pexp_apply
+                expression (classes.impl[78,1325+9]..[78,1325+13])
+                  Pexp_send "m"
+                  expression (classes.impl[78,1325+9]..[78,1325+10])
+                    Pexp_ident "o" (classes.impl[78,1325+9]..[78,1325+10])
+                [
+                  <arg>
+                  Nolabel
+                    expression (classes.impl[78,1325+14]..[78,1325+15])
+                      Pexp_constant
+                      constant (classes.impl[78,1325+14]..[78,1325+15])
+                        PConst_int (1,None)
+                ]
+            <arg>
+            Nolabel
+              expression (classes.impl[78,1325+17]..[78,1325+17]) ghost
+                Pexp_hole          ]
+    ]
+  structure_item (classes.impl[79,1345+0]..[79,1345+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (classes.impl[79,1345+4]..[79,1345+5])
+          Ppat_var "z" (classes.impl[79,1345+4]..[79,1345+5])
+        expression (classes.impl[79,1345+8]..[79,1345+9])
+          Pexp_constant
+          constant (classes.impl[79,1345+8]..[79,1345+9])
+            PConst_int (3,None)
+    ]
+]
+
+==== classes.impl, line 82: object copy with a broken field [impl]
+  82 | class c = object (self)
+  83 |   val x = 1
+  84 |   method copy = {< x = ; >}
+  85 | end
+---- 1 error
+File "classes.impl", line 84, characters 23-24:
+84 |   method copy = {< x = ; >}
+                            ^
+Error: Syntax error: unexpected ';', expected an expression
+---- as source, with holes as [%hole]
+class c = object (self) val x = 1 method copy = {<x = [%hole ]>} end
+---- parsetree
+[
+  structure_item (classes.impl[82,1398+0]..[85,1462+3])
+    Pstr_class
+    [
+      class_declaration (classes.impl[82,1398+0]..[85,1462+3])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "c" (classes.impl[82,1398+6]..[82,1398+7])
+        pci_expr =
+          class_expr (classes.impl[82,1398+10]..[85,1462+3])
+            Pcl_structure
+            class_structure
+              pattern (classes.impl[82,1398+17]..[82,1398+23])
+                Ppat_var "self" (classes.impl[82,1398+18]..[82,1398+22])
+              [
+                class_field (classes.impl[83,1422+2]..[83,1422+11])
+                  Pcf_val Immutable
+                    "x" (classes.impl[83,1422+6]..[83,1422+7])
+                    Concrete Fresh
+                    expression (classes.impl[83,1422+10]..[83,1422+11])
+                      Pexp_constant
+                      constant (classes.impl[83,1422+10]..[83,1422+11])
+                        PConst_int (1,None)
+                class_field (classes.impl[84,1434+2]..[84,1434+27])
+                  Pcf_method Public
+                    "copy" (classes.impl[84,1434+9]..[84,1434+13])
+                    Concrete Fresh
+                    expression (classes.impl[84,1434+16]..[84,1434+27]) ghost
+                      Pexp_poly
+                      expression (classes.impl[84,1434+16]..[84,1434+27])
+                        Pexp_override
+                        [
+                          <override> "x" (classes.impl[84,1434+19]..[84,1434+20])
+                            expression (classes.impl[84,1434+22]..[84,1434+22]) ghost
+                              Pexp_hole                        ]
+                      None
+              ]
+    ]
+]
+
+==== 15 cases, 0 violations

@@ -16,7 +16,7 @@ Warning 1 [comment-start]: this (* is the start of a comment.
 #   Line 2, characters 9-11:
 2 | 8;; let 9;; 10;; (* Syntax error in second phrase. *)
              ^^
-Error: Syntax error
+Error: Syntax error: unexpected ';;', expected '='
 #   - : int = 11
 Line 2, characters 16-20:
 2 | 11;; let x = 12+true;; 13;; (* Type error in second phrase. *)

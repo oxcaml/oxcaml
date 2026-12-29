@@ -1,0 +1,1263 @@
+==== truncated.impl, line 6: after let [impl]
+   6 | let x = 1
+   7 | let
+---- 1 error
+File "truncated.impl", line 9, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a pattern
+---- as source, with holes as [%hole]
+let x = 1
+let [%hole ] = [%hole ]
+---- parsetree
+[
+  structure_item (truncated.impl[6,197+0]..[6,197+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[6,197+4]..[6,197+5])
+          Ppat_var "x" (truncated.impl[6,197+4]..[6,197+5])
+        expression (truncated.impl[6,197+8]..[6,197+9])
+          Pexp_constant
+          constant (truncated.impl[6,197+8]..[6,197+9])
+            PConst_int (1,None)
+    ]
+  structure_item (truncated.impl[7,207+0]..[7,207+3])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[7,207+3]..[7,207+3]) ghost
+          Ppat_any
+        expression (truncated.impl[7,207+3]..[7,207+3]) ghost
+          Pexp_hole    ]
+]
+
+==== truncated.impl, line 10: after let x [impl]
+  10 | let x = 1
+  11 | let y
+---- 1 error
+File "truncated.impl", line 13, characters 0-0:
+Error: Syntax error: unexpected end of input, expected '='
+Hint: A let binding without '=' is only allowed with an extension node, as in 'let%ext x in'.
+---- as source, with holes as [%hole]
+let x = 1
+let y = [%hole ]
+---- parsetree
+[
+  structure_item (truncated.impl[10,234+0]..[10,234+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[10,234+4]..[10,234+5])
+          Ppat_var "x" (truncated.impl[10,234+4]..[10,234+5])
+        expression (truncated.impl[10,234+8]..[10,234+9])
+          Pexp_constant
+          constant (truncated.impl[10,234+8]..[10,234+9])
+            PConst_int (1,None)
+    ]
+  structure_item (truncated.impl[11,244+0]..[11,244+5])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[11,244+4]..[11,244+5])
+          Ppat_var "y" (truncated.impl[11,244+4]..[11,244+5])
+        expression (truncated.impl[11,244+5]..[11,244+5]) ghost
+          Pexp_hole    ]
+]
+
+==== truncated.impl, line 14: after = [impl]
+  14 | let x = 1
+  15 | let y =
+---- 1 error
+File "truncated.impl", line 17, characters 0-0:
+Error: Syntax error: unexpected end of input, expected an expression
+---- as source, with holes as [%hole]
+let x = 1
+let y = [%hole ]
+---- parsetree
+[
+  structure_item (truncated.impl[14,269+0]..[14,269+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[14,269+4]..[14,269+5])
+          Ppat_var "x" (truncated.impl[14,269+4]..[14,269+5])
+        expression (truncated.impl[14,269+8]..[14,269+9])
+          Pexp_constant
+          constant (truncated.impl[14,269+8]..[14,269+9])
+            PConst_int (1,None)
+    ]
+  structure_item (truncated.impl[15,279+0]..[15,279+7])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[15,279+4]..[15,279+5])
+          Ppat_var "y" (truncated.impl[15,279+4]..[15,279+5])
+        expression (truncated.impl[15,279+7]..[15,279+7]) ghost
+          Pexp_hole    ]
+]
+
+==== truncated.impl, line 18: after an operator [impl]
+  18 | let x = 1 +
+---- 1 error
+File "truncated.impl", line 20, characters 0-0:
+Error: Syntax error: unexpected end of input, expected an expression
+---- as source, with holes as [%hole]
+let x = 1 + ([%hole ])
+---- parsetree
+[
+  structure_item (truncated.impl[18,316+0]..[18,316+11])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[18,316+4]..[18,316+5])
+          Ppat_var "x" (truncated.impl[18,316+4]..[18,316+5])
+        expression (truncated.impl[18,316+8]..[18,316+11])
+          Pexp_apply
+          expression (truncated.impl[18,316+10]..[18,316+11])
+            Pexp_ident "+" (truncated.impl[18,316+10]..[18,316+11])
+          [
+            <arg>
+            Nolabel
+              expression (truncated.impl[18,316+8]..[18,316+9])
+                Pexp_constant
+                constant (truncated.impl[18,316+8]..[18,316+9])
+                  PConst_int (1,None)
+            <arg>
+            Nolabel
+              expression (truncated.impl[18,316+11]..[18,316+11]) ghost
+                Pexp_hole          ]
+    ]
+]
+
+==== truncated.impl, line 21: after a dot [impl]
+  21 | let x = List.
+---- 1 error
+File "truncated.impl", line 23, characters 0-0:
+Error: Syntax error: unexpected end of input, expected an identifier
+---- as source, with holes as [%hole]
+let x = List._
+---- parsetree
+[
+  structure_item (truncated.impl[21,351+0]..[21,351+13])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[21,351+4]..[21,351+5])
+          Ppat_var "x" (truncated.impl[21,351+4]..[21,351+5])
+        expression (truncated.impl[21,351+8]..[21,351+13])
+          Pexp_ident "List._" (truncated.impl[21,351+8]..[21,351+13])
+    ]
+]
+
+==== truncated.impl, line 24: after a field dot [impl]
+  24 | let x = r.
+---- 1 error
+File "truncated.impl", line 26, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a field name, '(', '[' or '{'
+---- as source, with holes as [%hole]
+let x = r._
+---- parsetree
+[
+  structure_item (truncated.impl[24,394+0]..[24,394+10])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[24,394+4]..[24,394+5])
+          Ppat_var "x" (truncated.impl[24,394+4]..[24,394+5])
+        expression (truncated.impl[24,394+8]..[24,394+10])
+          Pexp_field
+          expression (truncated.impl[24,394+8]..[24,394+9])
+            Pexp_ident "r" (truncated.impl[24,394+8]..[24,394+9])
+          "_" (truncated.impl[24,394+10]..[24,394+10]) ghost
+    ]
+]
+
+==== truncated.impl, line 27: after a module path dot in a type [impl]
+  27 | type t = Stdlib.
+---- 1 error
+File "truncated.impl", line 29, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a type constructor or '('
+---- as source, with holes as [%hole]
+type t = Stdlib._
+---- parsetree
+[
+  structure_item (truncated.impl[27,450+0]..[27,450+16])
+    Pstr_type Rec
+    [
+      type_declaration "t" (truncated.impl[27,450+5]..[27,450+6]) (truncated.impl[27,450+0]..[27,450+16])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (truncated.impl[27,450+9]..[27,450+16])
+              Ptyp_constr "Stdlib._" (truncated.impl[27,450+9]..[27,450+16])
+              []
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== truncated.impl, line 30: after fun [impl]
+  30 | let f = fun
+---- 1 error
+File "truncated.impl", line 32, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a parameter
+---- as source, with holes as [%hole]
+let f = [%hole ]
+---- parsetree
+[
+  structure_item (truncated.impl[30,488+0]..[30,488+11])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[30,488+4]..[30,488+5])
+          Ppat_var "f" (truncated.impl[30,488+4]..[30,488+5])
+        expression (truncated.impl[30,488+11]..[30,488+11]) ghost
+          Pexp_hole    ]
+]
+
+==== truncated.impl, line 33: after fun x [impl]
+  33 | let f = fun x
+---- 1 error
+File "truncated.impl", line 35, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a parameter, ':' or '->'
+---- as source, with holes as [%hole]
+let f x = [%hole ]
+---- parsetree
+[
+  structure_item (truncated.impl[33,523+0]..[33,523+13])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[33,523+4]..[33,523+5])
+          Ppat_var "f" (truncated.impl[33,523+4]..[33,523+5])
+        expression (truncated.impl[33,523+8]..[33,523+13])
+          Pexp_function
+          [
+            Pparam_val (truncated.impl[33,523+12]..[33,523+13])
+              Nolabel
+              None
+              pattern (truncated.impl[33,523+12]..[33,523+13])
+                Ppat_var "x" (truncated.impl[33,523+12]..[33,523+13])
+          ]
+          None
+          Pfunction_body
+            expression (truncated.impl[33,523+13]..[33,523+13]) ghost
+              Pexp_hole    ]
+]
+
+==== truncated.impl, line 36: after fun x -> [impl]
+  36 | let f = fun x ->
+---- 1 error
+File "truncated.impl", line 38, characters 0-0:
+Error: Syntax error: unexpected end of input, expected an expression
+---- as source, with holes as [%hole]
+let f x = [%hole ]
+---- parsetree
+[
+  structure_item (truncated.impl[36,563+0]..[36,563+16])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[36,563+4]..[36,563+5])
+          Ppat_var "f" (truncated.impl[36,563+4]..[36,563+5])
+        expression (truncated.impl[36,563+8]..[36,563+16])
+          Pexp_function
+          [
+            Pparam_val (truncated.impl[36,563+12]..[36,563+13])
+              Nolabel
+              None
+              pattern (truncated.impl[36,563+12]..[36,563+13])
+                Ppat_var "x" (truncated.impl[36,563+12]..[36,563+13])
+          ]
+          None
+          Pfunction_body
+            expression (truncated.impl[36,563+16]..[36,563+16]) ghost
+              Pexp_hole    ]
+]
+
+==== truncated.impl, line 39: after match [impl]
+  39 | let f x = match
+---- 1 error
+File "truncated.impl", line 41, characters 0-0:
+Error: Syntax error: unexpected end of input, expected an expression
+---- as source, with holes as [%hole]
+let f x = match [%hole ] with | [%hole ] -> [%hole ]
+---- parsetree
+[
+  structure_item (truncated.impl[39,603+0]..[39,603+15])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[39,603+4]..[39,603+5])
+          Ppat_var "f" (truncated.impl[39,603+4]..[39,603+5])
+        expression (truncated.impl[39,603+6]..[39,603+15]) ghost
+          Pexp_function
+          [
+            Pparam_val (truncated.impl[39,603+6]..[39,603+7])
+              Nolabel
+              None
+              pattern (truncated.impl[39,603+6]..[39,603+7])
+                Ppat_var "x" (truncated.impl[39,603+6]..[39,603+7])
+          ]
+          None
+          Pfunction_body
+            expression (truncated.impl[39,603+10]..[39,603+15])
+              Pexp_match
+              expression (truncated.impl[39,603+15]..[39,603+15]) ghost
+                Pexp_hole              [
+                <case>
+                  pattern (truncated.impl[39,603+15]..[39,603+15]) ghost
+                    Ppat_any
+                  expression (truncated.impl[39,603+15]..[39,603+15]) ghost
+                    Pexp_hole              ]
+    ]
+]
+
+==== truncated.impl, line 42: after match x with [impl]
+  42 | let f x = match x with
+---- 1 error
+File "truncated.impl", line 44, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a pattern
+---- as source, with holes as [%hole]
+let f x = match x with | [%hole ] -> [%hole ]
+---- parsetree
+[
+  structure_item (truncated.impl[42,649+0]..[42,649+22])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[42,649+4]..[42,649+5])
+          Ppat_var "f" (truncated.impl[42,649+4]..[42,649+5])
+        expression (truncated.impl[42,649+6]..[42,649+22]) ghost
+          Pexp_function
+          [
+            Pparam_val (truncated.impl[42,649+6]..[42,649+7])
+              Nolabel
+              None
+              pattern (truncated.impl[42,649+6]..[42,649+7])
+                Ppat_var "x" (truncated.impl[42,649+6]..[42,649+7])
+          ]
+          None
+          Pfunction_body
+            expression (truncated.impl[42,649+10]..[42,649+22])
+              Pexp_match
+              expression (truncated.impl[42,649+16]..[42,649+17])
+                Pexp_ident "x" (truncated.impl[42,649+16]..[42,649+17])
+              [
+                <case>
+                  pattern (truncated.impl[42,649+22]..[42,649+22]) ghost
+                    Ppat_any
+                  expression (truncated.impl[42,649+22]..[42,649+22]) ghost
+                    Pexp_hole              ]
+    ]
+]
+
+==== truncated.impl, line 45: after a case bar [impl]
+  45 | let f x = match x with |
+---- 1 error
+File "truncated.impl", line 47, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a pattern
+---- as source, with holes as [%hole]
+let f x = match x with | [%hole ] -> [%hole ]
+---- parsetree
+[
+  structure_item (truncated.impl[45,700+0]..[45,700+24])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[45,700+4]..[45,700+5])
+          Ppat_var "f" (truncated.impl[45,700+4]..[45,700+5])
+        expression (truncated.impl[45,700+6]..[45,700+24]) ghost
+          Pexp_function
+          [
+            Pparam_val (truncated.impl[45,700+6]..[45,700+7])
+              Nolabel
+              None
+              pattern (truncated.impl[45,700+6]..[45,700+7])
+                Ppat_var "x" (truncated.impl[45,700+6]..[45,700+7])
+          ]
+          None
+          Pfunction_body
+            expression (truncated.impl[45,700+10]..[45,700+24])
+              Pexp_match
+              expression (truncated.impl[45,700+16]..[45,700+17])
+                Pexp_ident "x" (truncated.impl[45,700+16]..[45,700+17])
+              [
+                <case>
+                  pattern (truncated.impl[45,700+24]..[45,700+24]) ghost
+                    Ppat_any
+                  expression (truncated.impl[45,700+24]..[45,700+24]) ghost
+                    Pexp_hole              ]
+    ]
+]
+
+==== truncated.impl, line 48: after a case pattern [impl]
+  48 | let f x = match x with | A
+---- 1 error
+File "truncated.impl", line 50, characters 0-0:
+Error: Syntax error: unexpected end of input, expected '->' or 'when'
+---- as source, with holes as [%hole]
+let f x = match x with | A -> [%hole ]
+---- parsetree
+[
+  structure_item (truncated.impl[48,757+0]..[48,757+26])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[48,757+4]..[48,757+5])
+          Ppat_var "f" (truncated.impl[48,757+4]..[48,757+5])
+        expression (truncated.impl[48,757+6]..[48,757+26]) ghost
+          Pexp_function
+          [
+            Pparam_val (truncated.impl[48,757+6]..[48,757+7])
+              Nolabel
+              None
+              pattern (truncated.impl[48,757+6]..[48,757+7])
+                Ppat_var "x" (truncated.impl[48,757+6]..[48,757+7])
+          ]
+          None
+          Pfunction_body
+            expression (truncated.impl[48,757+10]..[48,757+26])
+              Pexp_match
+              expression (truncated.impl[48,757+16]..[48,757+17])
+                Pexp_ident "x" (truncated.impl[48,757+16]..[48,757+17])
+              [
+                <case>
+                  pattern (truncated.impl[48,757+25]..[48,757+26])
+                    Ppat_construct "A" (truncated.impl[48,757+25]..[48,757+26])
+                    None
+                  expression (truncated.impl[48,757+26]..[48,757+26]) ghost
+                    Pexp_hole              ]
+    ]
+]
+
+==== truncated.impl, line 51: after if [impl]
+  51 | let f x = if
+---- 1 error
+File "truncated.impl", line 53, characters 0-0:
+Error: Syntax error: unexpected end of input, expected an expression
+---- as source, with holes as [%hole]
+let f x = if [%hole ] then [%hole ]
+---- parsetree
+[
+  structure_item (truncated.impl[51,804+0]..[51,804+12])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[51,804+4]..[51,804+5])
+          Ppat_var "f" (truncated.impl[51,804+4]..[51,804+5])
+        expression (truncated.impl[51,804+6]..[51,804+12]) ghost
+          Pexp_function
+          [
+            Pparam_val (truncated.impl[51,804+6]..[51,804+7])
+              Nolabel
+              None
+              pattern (truncated.impl[51,804+6]..[51,804+7])
+                Ppat_var "x" (truncated.impl[51,804+6]..[51,804+7])
+          ]
+          None
+          Pfunction_body
+            expression (truncated.impl[51,804+10]..[51,804+12])
+              Pexp_ifthenelse
+              expression (truncated.impl[51,804+12]..[51,804+12]) ghost
+                Pexp_hole              expression (truncated.impl[51,804+12]..[51,804+12]) ghost
+                Pexp_hole              None
+    ]
+]
+
+==== truncated.impl, line 54: after then [impl]
+  54 | let f x = if x then
+---- 1 error
+File "truncated.impl", line 56, characters 0-0:
+Error: Syntax error: unexpected end of input, expected an expression
+---- as source, with holes as [%hole]
+let f x = if x then [%hole ]
+---- parsetree
+[
+  structure_item (truncated.impl[54,839+0]..[54,839+19])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[54,839+4]..[54,839+5])
+          Ppat_var "f" (truncated.impl[54,839+4]..[54,839+5])
+        expression (truncated.impl[54,839+6]..[54,839+19]) ghost
+          Pexp_function
+          [
+            Pparam_val (truncated.impl[54,839+6]..[54,839+7])
+              Nolabel
+              None
+              pattern (truncated.impl[54,839+6]..[54,839+7])
+                Ppat_var "x" (truncated.impl[54,839+6]..[54,839+7])
+          ]
+          None
+          Pfunction_body
+            expression (truncated.impl[54,839+10]..[54,839+19])
+              Pexp_ifthenelse
+              expression (truncated.impl[54,839+13]..[54,839+14])
+                Pexp_ident "x" (truncated.impl[54,839+13]..[54,839+14])
+              expression (truncated.impl[54,839+19]..[54,839+19]) ghost
+                Pexp_hole              None
+    ]
+]
+
+==== truncated.impl, line 57: after else [impl]
+  57 | let f x = if x then 1 else
+---- 1 error
+File "truncated.impl", line 59, characters 0-0:
+Error: Syntax error: unexpected end of input, expected an expression
+---- as source, with holes as [%hole]
+let f x = if x then 1 else [%hole ]
+---- parsetree
+[
+  structure_item (truncated.impl[57,881+0]..[57,881+26])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[57,881+4]..[57,881+5])
+          Ppat_var "f" (truncated.impl[57,881+4]..[57,881+5])
+        expression (truncated.impl[57,881+6]..[57,881+26]) ghost
+          Pexp_function
+          [
+            Pparam_val (truncated.impl[57,881+6]..[57,881+7])
+              Nolabel
+              None
+              pattern (truncated.impl[57,881+6]..[57,881+7])
+                Ppat_var "x" (truncated.impl[57,881+6]..[57,881+7])
+          ]
+          None
+          Pfunction_body
+            expression (truncated.impl[57,881+10]..[57,881+26])
+              Pexp_ifthenelse
+              expression (truncated.impl[57,881+13]..[57,881+14])
+                Pexp_ident "x" (truncated.impl[57,881+13]..[57,881+14])
+              expression (truncated.impl[57,881+20]..[57,881+21])
+                Pexp_constant
+                constant (truncated.impl[57,881+20]..[57,881+21])
+                  PConst_int (1,None)
+              Some
+                expression (truncated.impl[57,881+26]..[57,881+26]) ghost
+                  Pexp_hole    ]
+]
+
+==== truncated.impl, line 60: after let ... in [impl]
+  60 | let f x = let y = x in
+---- 1 error
+File "truncated.impl", line 62, characters 0-0:
+Error: Syntax error: unexpected end of input, expected an expression
+---- as source, with holes as [%hole]
+let f x = let y = x in [%hole ]
+---- parsetree
+[
+  structure_item (truncated.impl[60,936+0]..[60,936+22])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[60,936+4]..[60,936+5])
+          Ppat_var "f" (truncated.impl[60,936+4]..[60,936+5])
+        expression (truncated.impl[60,936+6]..[60,936+22]) ghost
+          Pexp_function
+          [
+            Pparam_val (truncated.impl[60,936+6]..[60,936+7])
+              Nolabel
+              None
+              pattern (truncated.impl[60,936+6]..[60,936+7])
+                Ppat_var "x" (truncated.impl[60,936+6]..[60,936+7])
+          ]
+          None
+          Pfunction_body
+            expression (truncated.impl[60,936+10]..[60,936+22])
+              Pexp_let Immutable Nonrec
+              [
+                <def>
+                  pattern (truncated.impl[60,936+14]..[60,936+15])
+                    Ppat_var "y" (truncated.impl[60,936+14]..[60,936+15])
+                  expression (truncated.impl[60,936+18]..[60,936+19])
+                    Pexp_ident "x" (truncated.impl[60,936+18]..[60,936+19])
+              ]
+              expression (truncated.impl[60,936+22]..[60,936+22]) ghost
+                Pexp_hole    ]
+]
+
+==== truncated.impl, line 63: after type t [impl]
+  63 | type t
+---- no errors
+---- as source, with holes as [%hole]
+type t
+---- parsetree
+[
+  structure_item (truncated.impl[63,983+0]..[63,983+6])
+    Pstr_type Rec
+    [
+      type_declaration "t" (truncated.impl[63,983+5]..[63,983+6]) (truncated.impl[63,983+0]..[63,983+6])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== truncated.impl, line 66: after type t = [impl]
+  66 | type t =
+---- 1 error
+File "truncated.impl", line 68, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a type, a constructor, '{' or '..'
+---- as source, with holes as [%hole]
+type t = [%hole ]
+---- parsetree
+[
+  structure_item (truncated.impl[66,1016+0]..[66,1016+8])
+    Pstr_type Rec
+    [
+      type_declaration "t" (truncated.impl[66,1016+5]..[66,1016+6]) (truncated.impl[66,1016+0]..[66,1016+8])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (truncated.impl[66,1016+8]..[66,1016+8]) ghost
+              Ptyp_any
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== truncated.impl, line 69: after type t = | [impl]
+  69 | type t = |
+---- no errors
+---- as source, with holes as [%hole]
+type t = |
+---- parsetree
+[
+  structure_item (truncated.impl[69,1053+0]..[69,1053+10])
+    Pstr_type Rec
+    [
+      type_declaration "t" (truncated.impl[69,1053+5]..[69,1053+6]) (truncated.impl[69,1053+0]..[69,1053+10])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_variant
+            []
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== truncated.impl, line 72: after a record field [impl]
+  72 | type t = { a : int;
+---- 1 error
+File "truncated.impl", line 74, characters 0-0:
+Error: Syntax error: } expected
+File "truncated.impl", line 72, characters 9-10:
+72 | type t = { a : int;
+              ^
+  This { might be unmatched
+---- as source, with holes as [%hole]
+type t = {
+  a: int }
+---- parsetree
+[
+  structure_item (truncated.impl[72,1096+0]..[72,1096+19])
+    Pstr_type Rec
+    [
+      type_declaration "t" (truncated.impl[72,1096+5]..[72,1096+6]) (truncated.impl[72,1096+0]..[72,1096+19])
+        ptype_params =
+          []
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_record
+            [
+              (truncated.impl[72,1096+11]..[72,1096+19])
+                Immutable
+                "a" (truncated.impl[72,1096+11]..[72,1096+12])                core_type (truncated.impl[72,1096+15]..[72,1096+18])
+                  Ptyp_constr "int" (truncated.impl[72,1096+15]..[72,1096+18])
+                  []
+            ]
+        ptype_private = Public
+        ptype_manifest =
+          None
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== truncated.impl, line 75: after module M = [impl]
+  75 | module M =
+---- 1 error
+File "truncated.impl", line 77, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a module expression
+---- as source, with holes as [%hole]
+module M = [%hole ]
+---- parsetree
+[
+  structure_item (truncated.impl[75,1144+0]..[75,1144+10])
+    Pstr_module
+    "M" (truncated.impl[75,1144+7]..[75,1144+8])
+      module_expr (truncated.impl[75,1144+10]..[75,1144+10]) ghost
+        Pmod_hole
+]
+
+==== truncated.impl, line 78: after module M = struct [impl]
+  78 | module M = struct
+---- 1 error
+File "truncated.impl", line 80, characters 0-0:
+Error: Syntax error: end expected
+File "truncated.impl", line 78, characters 11-17:
+78 | module M = struct
+                ^^^^^^
+  This struct might be unmatched
+---- as source, with holes as [%hole]
+module M = struct  end
+---- parsetree
+[
+  structure_item (truncated.impl[78,1190+0]..[78,1190+17])
+    Pstr_module
+    "M" (truncated.impl[78,1190+7]..[78,1190+8])
+      module_expr (truncated.impl[78,1190+11]..[78,1190+17])
+        Pmod_structure
+        []
+]
+
+==== truncated.impl, line 81: after module M : [impl]
+  81 | module M :
+---- 1 error
+File "truncated.impl", line 83, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a module type
+---- as source, with holes as [%hole]
+module M = ([%hole ] : [%hole ])
+---- parsetree
+[
+  structure_item (truncated.impl[81,1236+0]..[81,1236+10])
+    Pstr_module
+    "M" (truncated.impl[81,1236+7]..[81,1236+8])
+      module_expr (truncated.impl[81,1236+9]..[81,1236+10])
+        Pmod_constraint
+        module_expr (truncated.impl[81,1236+10]..[81,1236+10]) ghost
+          Pmod_hole
+        module_type (truncated.impl[81,1236+10]..[81,1236+10]) ghost
+          Pmty_signature
+          []
+]
+
+==== truncated.impl, line 84: after module type S = sig val x : [impl]
+  84 | module type S = sig val x :
+---- 1 error
+File "truncated.impl", line 86, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a type
+File "truncated.impl", line 84, characters 16-19:
+84 | module type S = sig val x :
+                     ^^^
+  This sig might be unmatched
+---- as source, with holes as [%hole]
+module type S  = sig val x : [%hole ] end
+---- parsetree
+[
+  structure_item (truncated.impl[84,1292+0]..[84,1292+27])
+    Pstr_modtype "S" (truncated.impl[84,1292+12]..[84,1292+13])
+      module_type (truncated.impl[84,1292+16]..[84,1292+27])
+        Pmty_signature
+        [
+          signature_item (truncated.impl[84,1292+20]..[84,1292+27])
+            Psig_value
+            value_description "x" (truncated.impl[84,1292+24]..[84,1292+25]) (truncated.impl[84,1292+20]..[84,1292+27])
+              core_type (truncated.impl[84,1292+27]..[84,1292+27]) ghost
+                Ptyp_any
+              []
+        ]
+]
+
+==== truncated.impl, line 87: after open [impl]
+  87 | open
+---- 1 error
+File "truncated.impl", line 89, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a module expression
+---- as source, with holes as [%hole]
+open [%hole ]
+---- parsetree
+[
+  structure_item (truncated.impl[87,1342+0]..[87,1342+4])
+    Pstr_open Fresh
+    module_expr (truncated.impl[87,1342+4]..[87,1342+4]) ghost
+      Pmod_hole
+]
+
+==== truncated.impl, line 90: after a functor arrow [impl]
+  90 | module F = functor (X : S) ->
+---- 1 error
+File "truncated.impl", line 92, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a module expression
+---- as source, with holes as [%hole]
+module F(X:S) = [%hole ]
+---- parsetree
+[
+  structure_item (truncated.impl[90,1380+0]..[90,1380+29])
+    Pstr_module
+    "F" (truncated.impl[90,1380+7]..[90,1380+8])
+      module_expr (truncated.impl[90,1380+19]..[90,1380+29])
+        Pmod_functor "X" (truncated.impl[90,1380+20]..[90,1380+21])
+        module_type (truncated.impl[90,1380+24]..[90,1380+25])
+          Pmty_ident "S" (truncated.impl[90,1380+24]..[90,1380+25])
+        module_expr (truncated.impl[90,1380+29]..[90,1380+29]) ghost
+          Pmod_hole
+]
+
+==== truncated.impl, line 93: after class c = object [impl]
+  93 | class c = object
+---- 1 error
+File "truncated.impl", line 95, characters 0-0:
+Error: Syntax error: end expected
+File "truncated.impl", line 93, characters 10-16:
+93 | class c = object
+               ^^^^^^
+  This object might be unmatched
+---- as source, with holes as [%hole]
+class c = object  end
+---- parsetree
+[
+  structure_item (truncated.impl[93,1444+0]..[93,1444+16])
+    Pstr_class
+    [
+      class_declaration (truncated.impl[93,1444+0]..[93,1444+16])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "c" (truncated.impl[93,1444+6]..[93,1444+7])
+        pci_expr =
+          class_expr (truncated.impl[93,1444+10]..[93,1444+16])
+            Pcl_structure
+            class_structure
+              pattern (truncated.impl[93,1444+16]..[93,1444+16]) ghost
+                Ppat_any
+              []
+    ]
+]
+
+==== truncated.impl, line 96: after a method [impl]
+  96 | class c = object method m =
+---- 1 error
+File "truncated.impl", line 98, characters 0-0:
+Error: Syntax error: unexpected end of input, expected an expression
+File "truncated.impl", line 96, characters 10-16:
+96 | class c = object method m =
+               ^^^^^^
+  This object might be unmatched
+---- as source, with holes as [%hole]
+class c = object method m = [%hole ] end
+---- parsetree
+[
+  structure_item (truncated.impl[96,1487+0]..[96,1487+27])
+    Pstr_class
+    [
+      class_declaration (truncated.impl[96,1487+0]..[96,1487+27])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "c" (truncated.impl[96,1487+6]..[96,1487+7])
+        pci_expr =
+          class_expr (truncated.impl[96,1487+10]..[96,1487+27])
+            Pcl_structure
+            class_structure
+              pattern (truncated.impl[96,1487+16]..[96,1487+16]) ghost
+                Ppat_any
+              [
+                class_field (truncated.impl[96,1487+17]..[96,1487+27])
+                  Pcf_method Public
+                    "m" (truncated.impl[96,1487+24]..[96,1487+25])
+                    Concrete Fresh
+                    expression (truncated.impl[96,1487+27]..[96,1487+27]) ghost
+                      Pexp_poly
+                      expression (truncated.impl[96,1487+27]..[96,1487+27]) ghost
+                        Pexp_hole                      None
+              ]
+    ]
+]
+
+==== truncated.impl, line 99: after [ [impl]
+  99 | let l = [
+---- 1 error
+File "truncated.impl", line 101, characters 0-0:
+Error: Syntax error: unexpected end of input, expected an expression
+File "truncated.impl", line 99, characters 8-9:
+99 | let l = [
+             ^
+  This [ might be unmatched
+---- as source, with holes as [%hole]
+let l = [[%hole ]]
+---- parsetree
+[
+  structure_item (truncated.impl[99,1534+0]..[99,1534+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[99,1534+4]..[99,1534+5])
+          Ppat_var "l" (truncated.impl[99,1534+4]..[99,1534+5])
+        expression (truncated.impl[99,1534+8]..[99,1534+9])
+          Pexp_construct "::" (truncated.impl[99,1534+9]..[99,1534+9]) ghost
+          Some
+            expression (truncated.impl[99,1534+9]..[99,1534+9]) ghost
+              Pexp_tuple
+              [
+                None
+                expression (truncated.impl[99,1534+9]..[99,1534+9]) ghost
+                  Pexp_hole                None
+                expression (truncated.impl[99,1534+9]..[99,1534+9]) ghost
+                  Pexp_construct "[]" (truncated.impl[99,1534+9]..[99,1534+9]) ghost
+                  None
+              ]
+    ]
+]
+
+==== truncated.impl, line 102: after [1; [impl]
+ 102 | let l = [1;
+---- 1 error
+File "truncated.impl", line 104, characters 0-0:
+Error: Syntax error: ] expected
+File "truncated.impl", line 102, characters 8-9:
+102 | let l = [1;
+              ^
+  This [ might be unmatched
+---- as source, with holes as [%hole]
+let l = [1]
+---- parsetree
+[
+  structure_item (truncated.impl[102,1565+0]..[102,1565+11])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[102,1565+4]..[102,1565+5])
+          Ppat_var "l" (truncated.impl[102,1565+4]..[102,1565+5])
+        expression (truncated.impl[102,1565+8]..[102,1565+11])
+          Pexp_construct "::" (truncated.impl[102,1565+9]..[102,1565+11]) ghost
+          Some
+            expression (truncated.impl[102,1565+9]..[102,1565+11]) ghost
+              Pexp_tuple
+              [
+                None
+                expression (truncated.impl[102,1565+9]..[102,1565+10])
+                  Pexp_constant
+                  constant (truncated.impl[102,1565+9]..[102,1565+10])
+                    PConst_int (1,None)
+                None
+                expression (truncated.impl[102,1565+11]..[102,1565+11]) ghost
+                  Pexp_construct "[]" (truncated.impl[102,1565+11]..[102,1565+11]) ghost
+                  None
+              ]
+    ]
+]
+
+==== truncated.impl, line 105: after { [impl]
+ 105 | let r = {
+---- 1 error
+File "truncated.impl", line 107, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a label
+File "truncated.impl", line 105, characters 8-9:
+105 | let r = {
+              ^
+  This { might be unmatched
+---- as source, with holes as [%hole]
+let r = { _ = ([%hole ]) }
+---- parsetree
+[
+  structure_item (truncated.impl[105,1596+0]..[105,1596+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[105,1596+4]..[105,1596+5])
+          Ppat_var "r" (truncated.impl[105,1596+4]..[105,1596+5])
+        expression (truncated.impl[105,1596+8]..[105,1596+9])
+          Pexp_record
+          [
+            "_" (truncated.impl[105,1596+9]..[105,1596+9]) ghost
+              expression (truncated.impl[105,1596+9]..[105,1596+9]) ghost
+                Pexp_hole          ]
+          None
+    ]
+]
+
+==== truncated.impl, line 108: after { a = [impl]
+ 108 | let r = { a =
+---- 1 error
+File "truncated.impl", line 110, characters 0-0:
+Error: Syntax error: unexpected end of input, expected an expression
+File "truncated.impl", line 108, characters 8-9:
+108 | let r = { a =
+              ^
+  This { might be unmatched
+---- as source, with holes as [%hole]
+let r = { a = ([%hole ]) }
+---- parsetree
+[
+  structure_item (truncated.impl[108,1629+0]..[108,1629+13])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[108,1629+4]..[108,1629+5])
+          Ppat_var "r" (truncated.impl[108,1629+4]..[108,1629+5])
+        expression (truncated.impl[108,1629+8]..[108,1629+13])
+          Pexp_record
+          [
+            "a" (truncated.impl[108,1629+10]..[108,1629+11])
+              expression (truncated.impl[108,1629+13]..[108,1629+13]) ghost
+                Pexp_hole          ]
+          None
+    ]
+]
+
+==== truncated.impl, line 111: after a label ~ [impl]
+ 111 | let x = f ~
+---- 1 error
+File "truncated.impl", line 113, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a label
+---- as source, with holes as [%hole]
+let x = f ~_:([%hole ])
+---- parsetree
+[
+  structure_item (truncated.impl[111,1670+0]..[111,1670+11])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[111,1670+4]..[111,1670+5])
+          Ppat_var "x" (truncated.impl[111,1670+4]..[111,1670+5])
+        expression (truncated.impl[111,1670+8]..[111,1670+11])
+          Pexp_apply
+          expression (truncated.impl[111,1670+8]..[111,1670+9])
+            Pexp_ident "f" (truncated.impl[111,1670+8]..[111,1670+9])
+          [
+            <arg>
+            Labelled "_"
+              expression (truncated.impl[111,1670+11]..[111,1670+11]) ghost
+                Pexp_hole          ]
+    ]
+]
+
+==== truncated.impl, line 114: after a type annotation colon [impl]
+ 114 | let x : 
+---- 1 error
+File "truncated.impl", line 116, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a type
+---- as source, with holes as [%hole]
+let x : [%hole ] = [%hole ]
+---- parsetree
+[
+  structure_item (truncated.impl[114,1723+0]..[114,1723+7])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[114,1723+4]..[114,1723+5])
+          Ppat_var "x" (truncated.impl[114,1723+4]..[114,1723+5])
+        core_type (truncated.impl[114,1723+7]..[114,1723+7]) ghost
+          Ptyp_any
+        expression (truncated.impl[114,1723+7]..[114,1723+7]) ghost
+          Pexp_hole    ]
+]
+
+==== truncated.impl, line 117: after a type arrow [impl]
+ 117 | let x : int ->
+---- 1 error
+File "truncated.impl", line 119, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a type
+---- as source, with holes as [%hole]
+let x : int -> [%hole ] = [%hole ]
+---- parsetree
+[
+  structure_item (truncated.impl[117,1762+0]..[117,1762+14])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[117,1762+4]..[117,1762+5])
+          Ppat_var "x" (truncated.impl[117,1762+4]..[117,1762+5])
+        core_type (truncated.impl[117,1762+8]..[117,1762+14])
+          Ptyp_arrow
+          Nolabel
+          core_type (truncated.impl[117,1762+8]..[117,1762+11])
+            Ptyp_constr "int" (truncated.impl[117,1762+8]..[117,1762+11])
+            []
+          core_type (truncated.impl[117,1762+14]..[117,1762+14]) ghost
+            Ptyp_any
+        expression (truncated.impl[117,1762+14]..[117,1762+14]) ghost
+          Pexp_hole    ]
+]
+
+==== truncated.impl, line 120: after an attribute opening [impl]
+ 120 | let x = 1 [@
+---- 1 error
+File "truncated.impl", line 122, characters 0-0:
+Error: Syntax error: unexpected end of input, expected an attribute name
+File "truncated.impl", line 120, characters 10-12:
+120 | let x = 1 [@
+                ^^
+  This [@ might be unmatched
+---- as source, with holes as [%hole]
+let x = ((1)[@_ ])
+---- parsetree
+[
+  structure_item (truncated.impl[120,1815+0]..[120,1815+12])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[120,1815+4]..[120,1815+5])
+          Ppat_var "x" (truncated.impl[120,1815+4]..[120,1815+5])
+        expression (truncated.impl[120,1815+8]..[120,1815+9])
+          attribute "_"
+            []
+          Pexp_constant
+          constant (truncated.impl[120,1815+8]..[120,1815+9])
+            PConst_int (1,None)
+    ]
+]
+
+==== truncated.impl, line 123: after exception [impl]
+ 123 | exception
+---- 1 error
+File "truncated.impl", line 125, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a constructor
+---- as source, with holes as [%hole]
+exception _ 
+---- parsetree
+[
+  structure_item (truncated.impl[123,1855+0]..[123,1855+9])
+    Pstr_exception
+    type_exception
+      ptyext_constructor =
+        extension_constructor (truncated.impl[123,1855+0]..[123,1855+9])
+          pext_name = "_"
+          pext_kind =
+            Pext_decl
+              []
+              []
+              None
+]
+
+==== truncated.impl, line 126: after external f : int [impl]
+ 126 | external f : int
+---- 1 error
+File "truncated.impl", line 128, characters 0-0:
+Error: Syntax error: unexpected end of input, expected '='
+---- as source, with holes as [%hole]
+external f : int
+---- parsetree
+[
+  structure_item (truncated.impl[126,1899+0]..[126,1899+16])
+    Pstr_primitive
+    value_description "f" (truncated.impl[126,1899+9]..[126,1899+10]) (truncated.impl[126,1899+0]..[126,1899+16])
+      core_type (truncated.impl[126,1899+13]..[126,1899+16])
+        Ptyp_constr "int" (truncated.impl[126,1899+13]..[126,1899+16])
+        []
+      []
+]
+
+==== truncated.impl, line 129: after a quote in a type [impl]
+ 129 | type 'a t = 'a -> '
+---- 1 error
+File "truncated.impl", line 131, characters 0-0:
+Error: Syntax error: unexpected end of input, expected an identifier
+---- as source, with holes as [%hole]
+type 'a t = 'a -> _
+---- parsetree
+[
+  structure_item (truncated.impl[129,1951+0]..[129,1951+19])
+    Pstr_type Rec
+    [
+      type_declaration "t" (truncated.impl[129,1951+8]..[129,1951+9]) (truncated.impl[129,1951+0]..[129,1951+19])
+        ptype_params =
+          [
+            core_type (truncated.impl[129,1951+5]..[129,1951+7])
+              Ptyp_var a
+          ]
+        ptype_cstrs =
+          []
+        ptype_kind =
+          Ptype_abstract
+        ptype_private = Public
+        ptype_manifest =
+          Some
+            core_type (truncated.impl[129,1951+12]..[129,1951+19])
+              Ptyp_arrow
+              Nolabel
+              core_type (truncated.impl[129,1951+12]..[129,1951+14])
+                Ptyp_var a
+              core_type (truncated.impl[129,1951+18]..[129,1951+19])
+                Ptyp_var _
+        ptype_jkind_annotation =
+          None
+    ]
+]
+
+==== truncated.impl, line 132: empty file [impl]
+---- no errors
+---- as source, with holes as [%hole]
+---- parsetree
+[]
+
+==== truncated.impl, line 134: only a comment [impl]
+ 134 | (* nothing here *)
+---- no errors
+---- as source, with holes as [%hole]
+---- parsetree
+[]
+
+==== truncated.impl, line 137: only a docstring [impl]
+ 137 | (** Documentation of nothing *)
+---- no errors
+---- as source, with holes as [%hole]
+[@@@ocaml.text " Documentation of nothing "]
+---- parsetree
+[
+  structure_item (truncated.impl[137,2066+0]..[137,2066+31])
+    Pstr_attribute "ocaml.text"
+    [
+      structure_item (truncated.impl[137,2066+0]..[137,2066+31])
+        Pstr_eval
+        expression (truncated.impl[137,2066+0]..[137,2066+31])
+          Pexp_constant
+          constant (truncated.impl[137,2066+0]..[137,2066+31])
+            PConst_string(" Documentation of nothing ",(truncated.impl[137,2066+0]..[137,2066+31]),None)
+    ]
+]
+
+==== truncated.impl, line 140: after begin [impl]
+ 140 | let () = begin
+---- 1 error
+File "truncated.impl", line 141, characters 0-0:
+Error: Syntax error: unexpected end of input, expected an expression
+File "truncated.impl", line 140, characters 9-14:
+140 | let () = begin
+               ^^^^^
+  This begin might be unmatched
+---- as source, with holes as [%hole]
+let () = _
+---- parsetree
+[
+  structure_item (truncated.impl[140,2121+0]..[140,2121+14])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (truncated.impl[140,2121+4]..[140,2121+6])
+          Ppat_construct "()" (truncated.impl[140,2121+4]..[140,2121+6])
+          None
+        expression (truncated.impl[140,2121+9]..[140,2121+14]) ghost
+          Pexp_hole    ]
+]
+
+==== 45 cases, 0 violations

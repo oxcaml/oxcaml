@@ -288,8 +288,6 @@ ocaml/primitives.new
 /otherlibs/dynlink/native/dynlink.mli
 /otherlibs/unix/unix.ml
 
-/parsing/parser.ml
-/parsing/parser.mli
 /parsing/lexer.ml
 /parsing/lexer_tmp.mll
 /parsing/lexer_tmp.ml

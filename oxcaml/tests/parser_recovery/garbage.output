@@ -1,0 +1,705 @@
+==== garbage.impl, line 5: only closing brackets [impl]
+   5 | ) ] } end done |] >}
+---- 1 error
+File "garbage.impl", line 5, characters 0-1:
+5 | ) ] } end done |] >}
+    ^
+Error: Syntax error: unexpected ')', expected a definition
+---- as source, with holes as [%hole]
+---- parsetree
+[]
+
+==== garbage.impl, line 8: only operators [impl]
+   8 | + - * / :: @ ^ || && < >
+---- 1 error
+File "garbage.impl", line 8, characters 4-5:
+8 | + - * / :: @ ^ || && < >
+        ^
+Error: Syntax error: unexpected '*', expected an expression
+---- as source, with holes as [%hole]
+;;+ (- ([%hole ]))
+---- parsetree
+[
+  structure_item (garbage.impl[8,224+0]..[8,224+24])
+    Pstr_eval
+    expression (garbage.impl[8,224+0]..[8,224+24])
+      Pexp_apply
+      expression (garbage.impl[8,224+0]..[8,224+1])
+        Pexp_ident "~+" (garbage.impl[8,224+0]..[8,224+1])
+      [
+        <arg>
+        Nolabel
+          expression (garbage.impl[8,224+2]..[8,224+24])
+            Pexp_apply
+            expression (garbage.impl[8,224+2]..[8,224+3])
+              Pexp_ident "~-" (garbage.impl[8,224+2]..[8,224+3])
+            [
+              <arg>
+              Nolabel
+                expression (garbage.impl[8,224+24]..[8,224+24]) ghost
+                  Pexp_hole            ]
+      ]
+]
+
+==== garbage.impl, line 11: only keywords [impl]
+  11 | then else in with of to do done when as
+---- 1 error
+File "garbage.impl", line 11, characters 0-4:
+11 | then else in with of to do done when as
+     ^^^^
+Error: Syntax error: unexpected keyword then, expected a definition
+---- as source, with holes as [%hole]
+---- parsetree
+[]
+
+==== garbage.impl, line 14: only separators [impl]
+  14 | ; , ;; ; ,, | ||
+---- 2 errors
+File "garbage.impl", line 14, characters 0-1:
+14 | ; , ;; ; ,, | ||
+     ^
+Error: Syntax error: unexpected ';', expected a definition
+File "garbage.impl", line 14, characters 7-8:
+14 | ; , ;; ; ,, | ||
+            ^
+Error: Syntax error: unexpected ';', expected a definition
+---- as source, with holes as [%hole]
+---- parsetree
+[]
+
+==== garbage.impl, line 17: many ;; [impl]
+  17 | ;; ;; ;; ;;
+  18 | let x = 1
+  19 | ;; ;;
+---- no errors
+---- as source, with holes as [%hole]
+let x = 1
+---- parsetree
+[
+  structure_item (garbage.impl[18,389+0]..[18,389+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (garbage.impl[18,389+4]..[18,389+5])
+          Ppat_var "x" (garbage.impl[18,389+4]..[18,389+5])
+        expression (garbage.impl[18,389+8]..[18,389+9])
+          Pexp_constant
+          constant (garbage.impl[18,389+8]..[18,389+9])
+            PConst_int (1,None)
+    ]
+]
+
+==== garbage.impl, line 22: a valid definition surrounded by garbage [impl]
+  22 | ) ) )
+  23 | let x = 1
+  24 | ] ] ]
+---- 2 errors
+File "garbage.impl", line 22, characters 0-1:
+22 | ) ) )
+     ^
+Error: Syntax error: unexpected ')', expected a definition
+File "garbage.impl", line 24, characters 0-1:
+24 | ] ] ]
+     ^
+Error: Syntax error: unexpected ']', expected a definition
+---- as source, with holes as [%hole]
+let x = 1
+---- parsetree
+[
+  structure_item (garbage.impl[23,463+0]..[23,463+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (garbage.impl[23,463+4]..[23,463+5])
+          Ppat_var "x" (garbage.impl[23,463+4]..[23,463+5])
+        expression (garbage.impl[23,463+8]..[23,463+9])
+          Pexp_constant
+          constant (garbage.impl[23,463+8]..[23,463+9])
+            PConst_int (1,None)
+    ]
+]
+
+==== garbage.impl, line 27: a sentence in English [impl]
+  27 | This is not OCaml, but it has to be parsed anyway.
+  28 | let x = 1
+---- 1 error
+File "garbage.impl", line 27, characters 8-11:
+27 | This is not OCaml, but it has to be parsed anyway.
+             ^^^
+Error: Syntax error: unexpected identifier not, expected a definition
+---- as source, with holes as [%hole]
+;;This is
+let x = 1
+---- parsetree
+[
+  structure_item (garbage.impl[27,512+0]..[27,512+7])
+    Pstr_eval
+    expression (garbage.impl[27,512+0]..[27,512+7])
+      Pexp_construct "This" (garbage.impl[27,512+0]..[27,512+4])
+      Some
+        expression (garbage.impl[27,512+5]..[27,512+7])
+          Pexp_ident "is" (garbage.impl[27,512+5]..[27,512+7])
+  structure_item (garbage.impl[28,563+0]..[28,563+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (garbage.impl[28,563+4]..[28,563+5])
+          Ppat_var "x" (garbage.impl[28,563+4]..[28,563+5])
+        expression (garbage.impl[28,563+8]..[28,563+9])
+          Pexp_constant
+          constant (garbage.impl[28,563+8]..[28,563+9])
+            PConst_int (1,None)
+    ]
+]
+
+==== garbage.impl, line 31: C code [impl]
+  31 | int main(void) { printf("hello\n"); return 0; }
+  32 | let x = 1
+---- 2 errors
+File "garbage.impl", line 31, characters 23-24:
+31 | int main(void) { printf("hello\n"); return 0; }
+                            ^
+Error: Syntax error: unexpected '(', expected '=', ';', '}', ':', ':>' or 'with'
+File "garbage.impl", line 31, characters 43-44:
+31 | int main(void) { printf("hello\n"); return 0; }
+                                                ^
+Error: Syntax error: unexpected integer 0, expected '=', ';', '}', ':' or ':>'
+---- as source, with holes as [%hole]
+;;int main void { printf; return }
+let x = 1
+---- parsetree
+[
+  structure_item (garbage.impl[31,591+0]..[31,591+47])
+    Pstr_eval
+    expression (garbage.impl[31,591+0]..[31,591+47])
+      Pexp_apply
+      expression (garbage.impl[31,591+0]..[31,591+3])
+        Pexp_ident "int" (garbage.impl[31,591+0]..[31,591+3])
+      [
+        <arg>
+        Nolabel
+          expression (garbage.impl[31,591+4]..[31,591+8])
+            Pexp_ident "main" (garbage.impl[31,591+4]..[31,591+8])
+        <arg>
+        Nolabel
+          expression (garbage.impl[31,591+8]..[31,591+14])
+            Pexp_ident "void" (garbage.impl[31,591+9]..[31,591+13])
+        <arg>
+        Nolabel
+          expression (garbage.impl[31,591+15]..[31,591+47])
+            Pexp_record
+            [
+              "printf" (garbage.impl[31,591+17]..[31,591+23]) ghost
+                expression (garbage.impl[31,591+17]..[31,591+23])
+                  Pexp_ident "printf" (garbage.impl[31,591+17]..[31,591+23])
+              "return" (garbage.impl[31,591+36]..[31,591+42]) ghost
+                expression (garbage.impl[31,591+36]..[31,591+42])
+                  Pexp_ident "return" (garbage.impl[31,591+36]..[31,591+42])
+            ]
+            None
+      ]
+  structure_item (garbage.impl[32,639+0]..[32,639+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (garbage.impl[32,639+4]..[32,639+5])
+          Ppat_var "x" (garbage.impl[32,639+4]..[32,639+5])
+        expression (garbage.impl[32,639+8]..[32,639+9])
+          Pexp_constant
+          constant (garbage.impl[32,639+8]..[32,639+9])
+            PConst_int (1,None)
+    ]
+]
+
+==== garbage.impl, line 35: JSON [impl]
+  35 | { "a": [1, 2, {"b": null}], "c": true }
+  36 | let x = 1
+---- 1 error
+File "garbage.impl", line 35, characters 5-6:
+35 | { "a": [1, 2, {"b": null}], "c": true }
+          ^
+Error: Syntax error: unexpected ':', expected '.' or 'with'
+---- as source, with holes as [%hole]
+;;{ "a" with  }
+let x = 1
+---- parsetree
+[
+  structure_item (garbage.impl[35,665+0]..[35,665+39])
+    Pstr_eval
+    expression (garbage.impl[35,665+0]..[35,665+39])
+      Pexp_record
+      []
+      Some
+        expression (garbage.impl[35,665+2]..[35,665+5])
+          Pexp_constant
+          constant (garbage.impl[35,665+2]..[35,665+5])
+            PConst_string("a",(garbage.impl[35,665+3]..[35,665+4]),None)
+  structure_item (garbage.impl[36,705+0]..[36,705+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (garbage.impl[36,705+4]..[36,705+5])
+          Ppat_var "x" (garbage.impl[36,705+4]..[36,705+5])
+        expression (garbage.impl[36,705+8]..[36,705+9])
+          Pexp_constant
+          constant (garbage.impl[36,705+8]..[36,705+9])
+            PConst_int (1,None)
+    ]
+]
+
+==== garbage.impl, line 39: Haskell-like [impl]
+  39 | main :: IO ()
+  40 | main = do
+  41 |   putStrLn "hello"
+  42 | let x = 1
+---- 1 error
+File "garbage.impl", line 40, characters 0-4:
+40 | main = do
+     ^^^^
+Error: Syntax error: unexpected identifier main, expected a definition
+---- as source, with holes as [%hole]
+;;main :: (IO ())
+let x = 1
+---- parsetree
+[
+  structure_item (garbage.impl[39,739+0]..[39,739+13])
+    Pstr_eval
+    expression (garbage.impl[39,739+0]..[39,739+13])
+      Pexp_construct "::" (garbage.impl[39,739+5]..[39,739+7])
+      Some
+        expression (garbage.impl[39,739+0]..[39,739+13]) ghost
+          Pexp_tuple
+          [
+            None
+            expression (garbage.impl[39,739+0]..[39,739+4])
+              Pexp_ident "main" (garbage.impl[39,739+0]..[39,739+4])
+            None
+            expression (garbage.impl[39,739+8]..[39,739+13])
+              Pexp_construct "IO" (garbage.impl[39,739+8]..[39,739+10])
+              Some
+                expression (garbage.impl[39,739+11]..[39,739+13])
+                  Pexp_construct "()" (garbage.impl[39,739+11]..[39,739+13])
+                  None
+          ]
+  structure_item (garbage.impl[42,782+0]..[42,782+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (garbage.impl[42,782+4]..[42,782+5])
+          Ppat_var "x" (garbage.impl[42,782+4]..[42,782+5])
+        expression (garbage.impl[42,782+8]..[42,782+9])
+          Pexp_constant
+          constant (garbage.impl[42,782+8]..[42,782+9])
+            PConst_int (1,None)
+    ]
+]
+
+==== garbage.impl, line 45: a lone opening bracket [impl]
+  45 | (
+---- 1 error
+File "garbage.impl", line 47, characters 0-0:
+Error: Syntax error: unexpected end of input, expected an expression, an operator or ')'
+File "garbage.impl", line 45, characters 0-1:
+45 | (
+     ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+;;_
+---- parsetree
+[
+  structure_item (garbage.impl[45,826+0]..[45,826+1]) ghost
+    Pstr_eval
+    expression (garbage.impl[45,826+0]..[45,826+1]) ghost
+      Pexp_hole]
+
+==== garbage.impl, line 48: opening brackets [impl]
+  48 | ( [ { begin struct sig object [| {<
+---- 3 errors
+File "garbage.impl", line 48, characters 12-18:
+48 | ( [ { begin struct sig object [| {<
+                 ^^^^^^
+Error: Syntax error: unexpected keyword struct, expected an expression
+File "garbage.impl", line 48, characters 6-11:
+48 | ( [ { begin struct sig object [| {<
+           ^^^^^
+  This begin might be unmatched
+File "garbage.impl", line 48, characters 30-32:
+48 | ( [ { begin struct sig object [| {<
+                                   ^^
+Error: Syntax error: unexpected '[|', expected a class field or 'end'
+File "garbage.impl", line 48, characters 23-29:
+48 | ( [ { begin struct sig object [| {<
+                            ^^^^^^
+  This object might be unmatched
+File "garbage.impl", line 50, characters 0-0:
+Error: Syntax error: end expected
+File "garbage.impl", line 48, characters 23-29:
+48 | ( [ { begin struct sig object [| {<
+                            ^^^^^^
+  This object might be unmatched
+---- as source, with holes as [%hole]
+;;[{ (object  end) with  }]
+---- parsetree
+[
+  structure_item (garbage.impl[48,856+0]..[48,856+35])
+    Pstr_eval
+    expression (garbage.impl[48,856+0]..[48,856+35])
+      Pexp_construct "::" (garbage.impl[48,856+4]..[48,856+35]) ghost
+      Some
+        expression (garbage.impl[48,856+4]..[48,856+35]) ghost
+          Pexp_tuple
+          [
+            None
+            expression (garbage.impl[48,856+4]..[48,856+35])
+              Pexp_record
+              []
+              Some
+                expression (garbage.impl[48,856+6]..[48,856+35])
+                  Pexp_object
+                  class_structure
+                    pattern (garbage.impl[48,856+29]..[48,856+29]) ghost
+                      Ppat_any
+                    []
+            None
+            expression (garbage.impl[48,856+35]..[48,856+35]) ghost
+              Pexp_construct "[]" (garbage.impl[48,856+35]..[48,856+35]) ghost
+              None
+          ]
+]
+
+==== garbage.impl, line 51: alternating brackets [impl]
+  51 | ( ] ( ] ( ] [ ) [ ) { end
+---- 6 errors
+File "garbage.impl", line 51, characters 2-3:
+51 | ( ] ( ] ( ] [ ) [ ) { end
+       ^
+Error: Syntax error: unexpected ']', expected an expression, an operator or ')'
+File "garbage.impl", line 51, characters 0-1:
+51 | ( ] ( ] ( ] [ ) [ ) { end
+     ^
+  This ( might be unmatched
+File "garbage.impl", line 51, characters 6-7:
+51 | ( ] ( ] ( ] [ ) [ ) { end
+           ^
+Error: Syntax error: unexpected ']', expected an expression, an operator or ')'
+File "garbage.impl", line 51, characters 4-5:
+51 | ( ] ( ] ( ] [ ) [ ) { end
+         ^
+  This ( might be unmatched
+File "garbage.impl", line 51, characters 10-11:
+51 | ( ] ( ] ( ] [ ) [ ) { end
+               ^
+Error: Syntax error: unexpected ']', expected an expression, an operator or ')'
+File "garbage.impl", line 51, characters 8-9:
+51 | ( ] ( ] ( ] [ ) [ ) { end
+             ^
+  This ( might be unmatched
+File "garbage.impl", line 51, characters 14-15:
+51 | ( ] ( ] ( ] [ ) [ ) { end
+                   ^
+Error: Syntax error: unexpected ')', expected an expression
+File "garbage.impl", line 51, characters 12-13:
+51 | ( ] ( ] ( ] [ ) [ ) { end
+                 ^
+  This [ might be unmatched
+File "garbage.impl", line 51, characters 18-19:
+51 | ( ] ( ] ( ] [ ) [ ) { end
+                       ^
+Error: Syntax error: unexpected ')', expected an expression
+File "garbage.impl", line 51, characters 16-17:
+51 | ( ] ( ] ( ] [ ) [ ) { end
+                     ^
+  This [ might be unmatched
+File "garbage.impl", line 51, characters 22-25:
+51 | ( ] ( ] ( ] [ ) [ ) { end
+                           ^^^
+Error: Syntax error: unexpected keyword end, expected a label
+File "garbage.impl", line 51, characters 20-21:
+51 | ( ] ( ] ( ] [ ) [ ) { end
+                         ^
+  This { might be unmatched
+---- as source, with holes as [%hole]
+;;([[%hole ]] [[%hole ]]) { _ = ([%hole ]) }
+---- parsetree
+[
+  structure_item (garbage.impl[51,924+0]..[51,924+21])
+    Pstr_eval
+    expression (garbage.impl[51,924+0]..[51,924+21])
+      Pexp_apply
+      expression (garbage.impl[51,924+4]..[51,924+19])
+        Pexp_apply
+        expression (garbage.impl[51,924+8]..[51,924+15])
+          Pexp_construct "::" (garbage.impl[51,924+13]..[51,924+13]) ghost
+          Some
+            expression (garbage.impl[51,924+13]..[51,924+13]) ghost
+              Pexp_tuple
+              [
+                None
+                expression (garbage.impl[51,924+13]..[51,924+13]) ghost
+                  Pexp_hole                None
+                expression (garbage.impl[51,924+13]..[51,924+13]) ghost
+                  Pexp_construct "[]" (garbage.impl[51,924+13]..[51,924+13]) ghost
+                  None
+              ]
+        [
+          <arg>
+          Nolabel
+            expression (garbage.impl[51,924+16]..[51,924+17])
+              Pexp_construct "::" (garbage.impl[51,924+17]..[51,924+17]) ghost
+              Some
+                expression (garbage.impl[51,924+17]..[51,924+17]) ghost
+                  Pexp_tuple
+                  [
+                    None
+                    expression (garbage.impl[51,924+17]..[51,924+17]) ghost
+                      Pexp_hole                    None
+                    expression (garbage.impl[51,924+17]..[51,924+17]) ghost
+                      Pexp_construct "[]" (garbage.impl[51,924+17]..[51,924+17]) ghost
+                      None
+                  ]
+        ]
+      [
+        <arg>
+        Nolabel
+          expression (garbage.impl[51,924+20]..[51,924+21])
+            Pexp_record
+            [
+              "_" (garbage.impl[51,924+21]..[51,924+21]) ghost
+                expression (garbage.impl[51,924+21]..[51,924+21]) ghost
+                  Pexp_hole            ]
+            None
+      ]
+]
+
+==== garbage.impl, line 54: keywords that open constructs [impl]
+  54 | let match if fun function try while for module type class
+---- 4 errors
+File "garbage.impl", line 54, characters 4-9:
+54 | let match if fun function try while for module type class
+         ^^^^^
+Error: Syntax error: unexpected keyword match, expected a pattern
+File "garbage.impl", line 54, characters 17-25:
+54 | let match if fun function try while for module type class
+                      ^^^^^^^^
+Error: Syntax error: unexpected keyword function, expected a parameter
+File "garbage.impl", line 54, characters 52-57:
+54 | let match if fun function try while for module type class
+                                                         ^^^^^
+Error: Syntax error: unexpected keyword class, expected an expression
+File "garbage.impl", line 56, characters 0-0:
+Error: Syntax error: unexpected end of input, expected a class name
+---- as source, with holes as [%hole]
+let [%hole ] = match if [%hole ] then [%hole ] with | [%hole ] -> [%hole ]
+class _ = object  end
+---- parsetree
+[
+  structure_item (garbage.impl[54,991+0]..[54,991+51])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (garbage.impl[54,991+3]..[54,991+3]) ghost
+          Ppat_any
+        expression (garbage.impl[54,991+4]..[54,991+51])
+          Pexp_match
+          expression (garbage.impl[54,991+10]..[54,991+51])
+            Pexp_ifthenelse
+            expression (garbage.impl[54,991+51]..[54,991+51]) ghost
+              Pexp_hole            expression (garbage.impl[54,991+51]..[54,991+51]) ghost
+              Pexp_hole            None
+          [
+            <case>
+              pattern (garbage.impl[54,991+51]..[54,991+51]) ghost
+                Ppat_any
+              expression (garbage.impl[54,991+51]..[54,991+51]) ghost
+                Pexp_hole          ]
+    ]
+  structure_item (garbage.impl[54,991+52]..[54,991+57])
+    Pstr_class
+    [
+      class_declaration (garbage.impl[54,991+52]..[54,991+57])
+        pci_virt = Concrete
+        pci_params =
+          []
+        pci_name = "_" (garbage.impl[54,991+57]..[54,991+57]) ghost
+        pci_expr =
+          class_expr (garbage.impl[54,991+57]..[54,991+57]) ghost
+            Pcl_structure
+            class_structure
+              pattern (garbage.impl[54,991+57]..[54,991+57]) ghost
+                Ppat_any
+              []
+    ]
+]
+
+==== garbage.impl, line 57: repeated let [impl]
+  57 | let let let let let x = 1
+  58 | let y = 2
+---- 5 errors
+File "garbage.impl", line 57, characters 4-7:
+57 | let let let let let x = 1
+         ^^^
+Error: Syntax error: unexpected keyword let, expected a pattern
+File "garbage.impl", line 57, characters 8-11:
+57 | let let let let let x = 1
+             ^^^
+Error: Syntax error: unexpected keyword let, expected a pattern
+File "garbage.impl", line 57, characters 12-15:
+57 | let let let let let x = 1
+                 ^^^
+Error: Syntax error: unexpected keyword let, expected a pattern
+File "garbage.impl", line 57, characters 16-19:
+57 | let let let let let x = 1
+                     ^^^
+Error: Syntax error: unexpected keyword let, expected a pattern
+File "garbage.impl", line 58, characters 0-3:
+58 | let y = 2
+     ^^^
+Error: Syntax error: unexpected keyword let, expected 'in'
+---- as source, with holes as [%hole]
+let [%hole ] =
+  let [%hole ] =
+    let [%hole ] = let [%hole ] = let x = 1 in [%hole ] in [%hole ] in
+    [%hole ] in
+  [%hole ]
+let y = 2
+---- parsetree
+[
+  structure_item (garbage.impl[57,1073+0]..[57,1073+25])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (garbage.impl[57,1073+3]..[57,1073+3]) ghost
+          Ppat_any
+        expression (garbage.impl[57,1073+4]..[57,1073+25])
+          Pexp_let Immutable Nonrec
+          [
+            <def>
+              pattern (garbage.impl[57,1073+7]..[57,1073+7]) ghost
+                Ppat_any
+              expression (garbage.impl[57,1073+8]..[57,1073+25])
+                Pexp_let Immutable Nonrec
+                [
+                  <def>
+                    pattern (garbage.impl[57,1073+11]..[57,1073+11]) ghost
+                      Ppat_any
+                    expression (garbage.impl[57,1073+12]..[57,1073+25])
+                      Pexp_let Immutable Nonrec
+                      [
+                        <def>
+                          pattern (garbage.impl[57,1073+15]..[57,1073+15]) ghost
+                            Ppat_any
+                          expression (garbage.impl[57,1073+16]..[57,1073+25])
+                            Pexp_let Immutable Nonrec
+                            [
+                              <def>
+                                pattern (garbage.impl[57,1073+20]..[57,1073+21])
+                                  Ppat_var "x" (garbage.impl[57,1073+20]..[57,1073+21])
+                                expression (garbage.impl[57,1073+24]..[57,1073+25])
+                                  Pexp_constant
+                                  constant (garbage.impl[57,1073+24]..[57,1073+25])
+                                    PConst_int (1,None)
+                            ]
+                            expression (garbage.impl[57,1073+25]..[57,1073+25]) ghost
+                              Pexp_hole                      ]
+                      expression (garbage.impl[57,1073+25]..[57,1073+25]) ghost
+                        Pexp_hole                ]
+                expression (garbage.impl[57,1073+25]..[57,1073+25]) ghost
+                  Pexp_hole          ]
+          expression (garbage.impl[57,1073+25]..[57,1073+25]) ghost
+            Pexp_hole    ]
+  structure_item (garbage.impl[58,1099+0]..[58,1099+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (garbage.impl[58,1099+4]..[58,1099+5])
+          Ppat_var "y" (garbage.impl[58,1099+4]..[58,1099+5])
+        expression (garbage.impl[58,1099+8]..[58,1099+9])
+          Pexp_constant
+          constant (garbage.impl[58,1099+8]..[58,1099+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== garbage.impl, line 61: repeated = [impl]
+  61 | let x = = = = 1
+  62 | let y = 2
+---- 1 error
+File "garbage.impl", line 61, characters 8-9:
+61 | let x = = = = 1
+             ^
+Error: Syntax error: unexpected '=', expected an expression
+---- as source, with holes as [%hole]
+let x = 1
+let y = 2
+---- parsetree
+[
+  structure_item (garbage.impl[61,1131+0]..[61,1131+15])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (garbage.impl[61,1131+4]..[61,1131+5])
+          Ppat_var "x" (garbage.impl[61,1131+4]..[61,1131+5])
+        expression (garbage.impl[61,1131+14]..[61,1131+15])
+          Pexp_constant
+          constant (garbage.impl[61,1131+14]..[61,1131+15])
+            PConst_int (1,None)
+    ]
+  structure_item (garbage.impl[62,1147+0]..[62,1147+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (garbage.impl[62,1147+4]..[62,1147+5])
+          Ppat_var "y" (garbage.impl[62,1147+4]..[62,1147+5])
+        expression (garbage.impl[62,1147+8]..[62,1147+9])
+          Pexp_constant
+          constant (garbage.impl[62,1147+8]..[62,1147+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== garbage.impl, line 65: a definition with attributes everywhere [impl]
+  65 | let [@a] x [@b] = [@c] 1 [@d] [@@e]
+  66 | let y = 2
+---- 1 error
+File "garbage.impl", line 65, characters 18-20:
+65 | let [@a] x [@b] = [@c] 1 [@d] [@@e]
+                       ^^
+Error: Syntax error: unexpected '[@', expected an expression
+---- as source, with holes as [%hole]
+let ((x)[@b ]) = ((1)[@d ])[@@a ][@@e ]
+let y = 2
+---- parsetree
+[
+  structure_item (garbage.impl[65,1208+0]..[65,1208+35])
+    Pstr_value Nonrec
+    [
+      <def>
+          attribute "a"
+            []
+          attribute "e"
+            []
+        pattern (garbage.impl[65,1208+9]..[65,1208+10])
+          attribute "b"
+            []
+          Ppat_var "x" (garbage.impl[65,1208+9]..[65,1208+10])
+        expression (garbage.impl[65,1208+23]..[65,1208+24])
+          attribute "d"
+            []
+          Pexp_constant
+          constant (garbage.impl[65,1208+23]..[65,1208+24])
+            PConst_int (1,None)
+    ]
+  structure_item (garbage.impl[66,1244+0]..[66,1244+9])
+    Pstr_value Nonrec
+    [
+      <def>
+        pattern (garbage.impl[66,1244+4]..[66,1244+5])
+          Ppat_var "y" (garbage.impl[66,1244+4]..[66,1244+5])
+        expression (garbage.impl[66,1244+8]..[66,1244+9])
+          Pexp_constant
+          constant (garbage.impl[66,1244+8]..[66,1244+9])
+            PConst_int (2,None)
+    ]
+]
+
+==== 17 cases, 0 violations

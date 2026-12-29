@@ -1,0 +1,85 @@
+Errors in classes, class types and objects.
+
+(*** class without a name ***)
+class = object end
+class d = object end
+
+(*** class with a missing = ***)
+class c object method m = 1 end
+class d = object end
+
+(*** missing end of object ***)
+class c = object
+  method m = 1
+class d = object end
+
+(*** stray token among methods ***)
+class c = object
+  method m = 1
+  )
+  method n = 2
+end
+
+(*** method without a name ***)
+class c = object
+  method = 1
+  method n = 2
+end
+
+(*** method without a body ***)
+class c = object
+  method m
+  method n = 2
+end
+
+(*** val without = ***)
+class c = object
+  val x 1
+  val y = 2
+end
+
+(*** inherit without a class ***)
+class c = object
+  inherit
+  method n = 2
+end
+
+(*** initializer without an expression ***)
+class c = object
+  initializer
+  method n = 2
+end
+
+(*** constraint without = ***)
+class c = object
+  constraint 'a int
+  method n = 2
+end
+
+(*** class with parameters and a broken body ***)
+class c x y = let z = x + in object method m = z end
+class d = object end
+
+(*** class type with a broken method type ***)
+class type ct = object
+  method m : int -> -> int
+  method n : int
+end
+class type cu = object end
+
+(*** class description in a signature ***)
+module type S = sig
+  class c : object method m : end
+  val x : int
+end
+
+(*** method call on a broken expression ***)
+let x = (o # ) m
+let y = (o #m 1 + )
+let z = 3
+
+(*** object copy with a broken field ***)
+class c = object (self)
+  val x = 1
+  method copy = {< x = ; >}
+end

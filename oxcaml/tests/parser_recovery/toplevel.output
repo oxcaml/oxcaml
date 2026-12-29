@@ -1,0 +1,1143 @@
+==== toplevel.top, line 6: an error in the first phrase, the second is fine [top]
+   6 | let x = 1 + ;;
+   7 | let y = 2;;
+---- 1 error
+File "toplevel.top", line 6, characters 12-14:
+6 | let x = 1 + ;;
+                ^^
+Error: Syntax error: unexpected ';;', expected an expression
+---- as source, with holes as [%hole]
+let x = 1 + ([%hole ])
+let y = 2
+---- parsetree
+Ptop_def
+  [
+    structure_item (toplevel.top[6,272+0]..[6,272+11])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[6,272+4]..[6,272+5])
+            Ppat_var "x" (toplevel.top[6,272+4]..[6,272+5])
+          expression (toplevel.top[6,272+8]..[6,272+11])
+            Pexp_apply
+            expression (toplevel.top[6,272+10]..[6,272+11])
+              Pexp_ident "+" (toplevel.top[6,272+10]..[6,272+11])
+            [
+              <arg>
+              Nolabel
+                expression (toplevel.top[6,272+8]..[6,272+9])
+                  Pexp_constant
+                  constant (toplevel.top[6,272+8]..[6,272+9])
+                    PConst_int (1,None)
+              <arg>
+              Nolabel
+                expression (toplevel.top[6,272+11]..[6,272+11]) ghost
+                  Pexp_hole            ]
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[7,287+0]..[7,287+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[7,287+4]..[7,287+5])
+            Ppat_var "y" (toplevel.top[7,287+4]..[7,287+5])
+          expression (toplevel.top[7,287+8]..[7,287+9])
+            Pexp_constant
+            constant (toplevel.top[7,287+8]..[7,287+9])
+              PConst_int (2,None)
+      ]
+  ]
+
+
+==== toplevel.top, line 10: a valid phrase, then a broken one, then a valid one [top]
+  10 | let x = 1;;
+  11 | let y = (2;;
+  12 | let z = 3;;
+---- 1 error
+File "toplevel.top", line 11, characters 10-12:
+11 | let y = (2;;
+               ^^
+Error: Syntax error: ) expected
+File "toplevel.top", line 11, characters 8-9:
+11 | let y = (2;;
+             ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+let x = 1
+let y = 2
+let z = 3
+---- parsetree
+Ptop_def
+  [
+    structure_item (toplevel.top[10,362+0]..[10,362+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[10,362+4]..[10,362+5])
+            Ppat_var "x" (toplevel.top[10,362+4]..[10,362+5])
+          expression (toplevel.top[10,362+8]..[10,362+9])
+            Pexp_constant
+            constant (toplevel.top[10,362+8]..[10,362+9])
+              PConst_int (1,None)
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[11,374+0]..[11,374+10])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[11,374+4]..[11,374+5])
+            Ppat_var "y" (toplevel.top[11,374+4]..[11,374+5])
+          expression (toplevel.top[11,374+8]..[11,374+10])
+            Pexp_constant
+            constant (toplevel.top[11,374+9]..[11,374+10])
+              PConst_int (2,None)
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[12,387+0]..[12,387+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[12,387+4]..[12,387+5])
+            Ppat_var "z" (toplevel.top[12,387+4]..[12,387+5])
+          expression (toplevel.top[12,387+8]..[12,387+9])
+            Pexp_constant
+            constant (toplevel.top[12,387+8]..[12,387+9])
+              PConst_int (3,None)
+      ]
+  ]
+
+
+==== toplevel.top, line 15: an expression phrase with an error [top]
+  15 | print_int (1 + );;
+  16 | print_int 2;;
+---- 1 error
+File "toplevel.top", line 15, characters 15-16:
+15 | print_int (1 + );;
+                    ^
+Error: Syntax error: unexpected ')', expected an expression
+---- as source, with holes as [%hole]
+;;print_int (1 + ([%hole ]))
+;;print_int 2
+---- parsetree
+Ptop_def
+  [
+    structure_item (toplevel.top[15,445+0]..[15,445+16])
+      Pstr_eval
+      expression (toplevel.top[15,445+0]..[15,445+16])
+        Pexp_apply
+        expression (toplevel.top[15,445+0]..[15,445+9])
+          Pexp_ident "print_int" (toplevel.top[15,445+0]..[15,445+9])
+        [
+          <arg>
+          Nolabel
+            expression (toplevel.top[15,445+10]..[15,445+16])
+              Pexp_apply
+              expression (toplevel.top[15,445+13]..[15,445+14])
+                Pexp_ident "+" (toplevel.top[15,445+13]..[15,445+14])
+              [
+                <arg>
+                Nolabel
+                  expression (toplevel.top[15,445+11]..[15,445+12])
+                    Pexp_constant
+                    constant (toplevel.top[15,445+11]..[15,445+12])
+                      PConst_int (1,None)
+                <arg>
+                Nolabel
+                  expression (toplevel.top[15,445+14]..[15,445+14]) ghost
+                    Pexp_hole              ]
+        ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[16,464+0]..[16,464+11])
+      Pstr_eval
+      expression (toplevel.top[16,464+0]..[16,464+11])
+        Pexp_apply
+        expression (toplevel.top[16,464+0]..[16,464+9])
+          Pexp_ident "print_int" (toplevel.top[16,464+0]..[16,464+9])
+        [
+          <arg>
+          Nolabel
+            expression (toplevel.top[16,464+10]..[16,464+11])
+              Pexp_constant
+              constant (toplevel.top[16,464+10]..[16,464+11])
+                PConst_int (2,None)
+        ]
+  ]
+
+
+==== toplevel.top, line 19: a phrase without ;; at the end [top]
+  19 | let x = 1;;
+  20 | let y = 2
+---- 1 error
+File "toplevel.top", line 22, characters 0-0:
+Error: Syntax error: unexpected end of input, expected ';;'
+---- as source, with holes as [%hole]
+let x = 1
+let y = 2
+---- parsetree
+Ptop_def
+  [
+    structure_item (toplevel.top[19,520+0]..[19,520+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[19,520+4]..[19,520+5])
+            Ppat_var "x" (toplevel.top[19,520+4]..[19,520+5])
+          expression (toplevel.top[19,520+8]..[19,520+9])
+            Pexp_constant
+            constant (toplevel.top[19,520+8]..[19,520+9])
+              PConst_int (1,None)
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[20,532+0]..[20,532+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[20,532+4]..[20,532+5])
+            Ppat_var "y" (toplevel.top[20,532+4]..[20,532+5])
+          expression (toplevel.top[20,532+8]..[20,532+9])
+            Pexp_constant
+            constant (toplevel.top[20,532+8]..[20,532+9])
+              PConst_int (2,None)
+      ]
+  ]
+
+
+==== toplevel.top, line 23: a broken phrase without ;; at the end [top]
+  23 | let x = 1;;
+  24 | let y = (2
+---- 1 error
+File "toplevel.top", line 26, characters 0-0:
+Error: Syntax error: ) expected
+File "toplevel.top", line 24, characters 8-9:
+24 | let y = (2
+             ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+let x = 1
+let y = 2
+---- parsetree
+Ptop_def
+  [
+    structure_item (toplevel.top[23,591+0]..[23,591+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[23,591+4]..[23,591+5])
+            Ppat_var "x" (toplevel.top[23,591+4]..[23,591+5])
+          expression (toplevel.top[23,591+8]..[23,591+9])
+            Pexp_constant
+            constant (toplevel.top[23,591+8]..[23,591+9])
+              PConst_int (1,None)
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[24,603+0]..[24,603+10])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[24,603+4]..[24,603+5])
+            Ppat_var "y" (toplevel.top[24,603+4]..[24,603+5])
+          expression (toplevel.top[24,603+8]..[24,603+10])
+            Pexp_constant
+            constant (toplevel.top[24,603+9]..[24,603+10])
+              PConst_int (2,None)
+      ]
+  ]
+
+
+==== toplevel.top, line 27: several definitions in one phrase, one broken [top]
+  27 | let x = 1
+  28 | let y = (2
+  29 | let z = 3;;
+  30 | let w = 4;;
+---- 1 error
+File "toplevel.top", line 29, characters 0-3:
+29 | let z = 3;;
+     ^^^
+Error: Syntax error: ) expected
+File "toplevel.top", line 28, characters 8-9:
+28 | let y = (2
+             ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+let x = 1 let y = 2 let z = 3
+let w = 4
+---- parsetree
+Ptop_def
+  [
+    structure_item (toplevel.top[27,671+0]..[27,671+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[27,671+4]..[27,671+5])
+            Ppat_var "x" (toplevel.top[27,671+4]..[27,671+5])
+          expression (toplevel.top[27,671+8]..[27,671+9])
+            Pexp_constant
+            constant (toplevel.top[27,671+8]..[27,671+9])
+              PConst_int (1,None)
+      ]
+    structure_item (toplevel.top[28,681+0]..[28,681+10])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[28,681+4]..[28,681+5])
+            Ppat_var "y" (toplevel.top[28,681+4]..[28,681+5])
+          expression (toplevel.top[28,681+8]..[28,681+10])
+            Pexp_constant
+            constant (toplevel.top[28,681+9]..[28,681+10])
+              PConst_int (2,None)
+      ]
+    structure_item (toplevel.top[29,692+0]..[29,692+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[29,692+4]..[29,692+5])
+            Ppat_var "z" (toplevel.top[29,692+4]..[29,692+5])
+          expression (toplevel.top[29,692+8]..[29,692+9])
+            Pexp_constant
+            constant (toplevel.top[29,692+8]..[29,692+9])
+              PConst_int (3,None)
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[30,704+0]..[30,704+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[30,704+4]..[30,704+5])
+            Ppat_var "w" (toplevel.top[30,704+4]..[30,704+5])
+          expression (toplevel.top[30,704+8]..[30,704+9])
+            Pexp_constant
+            constant (toplevel.top[30,704+8]..[30,704+9])
+              PConst_int (4,None)
+      ]
+  ]
+
+
+==== toplevel.top, line 33: directives [top]
+  33 | #use "file.ml";;
+  34 | #directory;;
+  35 | #load 1 2;;
+  36 | let x = 1;;
+---- 1 error
+File "toplevel.top", line 35, characters 8-9:
+35 | #load 1 2;;
+             ^
+Error: Syntax error: unexpected integer 2, expected ';;'
+---- as source, with holes as [%hole]
+#use  "file.ml"
+#directory
+#load  1
+let x = 1
+---- parsetree
+Ptop_dir "use"
+Pdir_string "file.ml"
+
+Ptop_dir "directory"
+
+Ptop_dir "load"
+Pdir_int 1
+
+Ptop_def
+  [
+    structure_item (toplevel.top[36,780+0]..[36,780+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[36,780+4]..[36,780+5])
+            Ppat_var "x" (toplevel.top[36,780+4]..[36,780+5])
+          expression (toplevel.top[36,780+8]..[36,780+9])
+            Pexp_constant
+            constant (toplevel.top[36,780+8]..[36,780+9])
+              PConst_int (1,None)
+      ]
+  ]
+
+
+==== toplevel.top, line 39: a directive without ;; then a definition [top]
+  39 | #show x
+  40 | let y = 1;;
+---- 1 error
+File "toplevel.top", line 40, characters 0-3:
+40 | let y = 1;;
+     ^^^
+Error: Syntax error: unexpected keyword let, expected ';;'
+---- as source, with holes as [%hole]
+#show  x
+---- parsetree
+Ptop_dir "show"
+Pdir_ident "x"
+
+
+==== toplevel.top, line 43: only ;; [top]
+  43 | ;;
+---- no errors
+---- as source, with holes as [%hole]
+
+---- parsetree
+Ptop_def
+  []
+
+
+==== toplevel.top, line 46: empty phrases [top]
+  46 | ;; ;; let x = 1;; ;;
+---- no errors
+---- as source, with holes as [%hole]
+
+
+let x = 1
+
+---- parsetree
+Ptop_def
+  []
+
+Ptop_def
+  []
+
+Ptop_def
+  [
+    structure_item (toplevel.top[46,911+6]..[46,911+15])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[46,911+10]..[46,911+11])
+            Ppat_var "x" (toplevel.top[46,911+10]..[46,911+11])
+          expression (toplevel.top[46,911+14]..[46,911+15])
+            Pexp_constant
+            constant (toplevel.top[46,911+14]..[46,911+15])
+              PConst_int (1,None)
+      ]
+  ]
+
+Ptop_def
+  []
+
+
+==== toplevel.top, line 49: a lexer error in a phrase [top]
+  49 | let x = "abc\q";;
+  50 | let y = 2;;
+---- no errors
+---- as source, with holes as [%hole]
+let x = "abc\\q"
+let y = 2
+---- parsetree
+Ptop_def
+  [
+    structure_item (toplevel.top[49,969+0]..[49,969+15])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[49,969+4]..[49,969+5])
+            Ppat_var "x" (toplevel.top[49,969+4]..[49,969+5])
+          expression (toplevel.top[49,969+8]..[49,969+15])
+            Pexp_constant
+            constant (toplevel.top[49,969+8]..[49,969+15])
+              PConst_string("abc\\q",(toplevel.top[49,969+9]..[49,969+14]),None)
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[50,987+0]..[50,987+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[50,987+4]..[50,987+5])
+            Ppat_var "y" (toplevel.top[50,987+4]..[50,987+5])
+          expression (toplevel.top[50,987+8]..[50,987+9])
+            Pexp_constant
+            constant (toplevel.top[50,987+8]..[50,987+9])
+              PConst_int (2,None)
+      ]
+  ]
+
+
+==== toplevel.top, line 53: an unterminated comment swallows the rest [top]
+  53 | let x = 1;;
+  54 | (* let y = 2;;
+  55 | let z = 3;;
+---- 1 error
+File "toplevel.top", line 54, characters 0-2:
+54 | (* let y = 2;;
+     ^^
+Error: Comment not terminated
+---- as source, with holes as [%hole]
+let x = 1
+
+---- parsetree
+Ptop_def
+  [
+    structure_item (toplevel.top[53,1052+0]..[53,1052+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[53,1052+4]..[53,1052+5])
+            Ppat_var "x" (toplevel.top[53,1052+4]..[53,1052+5])
+          expression (toplevel.top[53,1052+8]..[53,1052+9])
+            Pexp_constant
+            constant (toplevel.top[53,1052+8]..[53,1052+9])
+              PConst_int (1,None)
+      ]
+  ]
+
+Ptop_def
+  []
+
+
+==== toplevel.top, line 58: an unclosed struct across ;; [top]
+  58 | module M = struct let x = 1;;
+  59 | let y = 2;;
+---- 1 error
+File "toplevel.top", line 61, characters 0-0:
+Error: Syntax error: end expected
+File "toplevel.top", line 58, characters 11-17:
+58 | module M = struct let x = 1;;
+                ^^^^^^
+  This struct might be unmatched
+---- as source, with holes as [%hole]
+module M = struct let x = 1
+                  let y = 2 end
+---- parsetree
+Ptop_def
+  [
+    structure_item (toplevel.top[58,1131+0]..[59,1161+11])
+      Pstr_module
+      "M" (toplevel.top[58,1131+7]..[58,1131+8])
+        module_expr (toplevel.top[58,1131+11]..[59,1161+11])
+          Pmod_structure
+          [
+            structure_item (toplevel.top[58,1131+18]..[58,1131+27])
+              Pstr_value Nonrec
+              [
+                <def>
+                  pattern (toplevel.top[58,1131+22]..[58,1131+23])
+                    Ppat_var "x" (toplevel.top[58,1131+22]..[58,1131+23])
+                  expression (toplevel.top[58,1131+26]..[58,1131+27])
+                    Pexp_constant
+                    constant (toplevel.top[58,1131+26]..[58,1131+27])
+                      PConst_int (1,None)
+              ]
+            structure_item (toplevel.top[59,1161+0]..[59,1161+9])
+              Pstr_value Nonrec
+              [
+                <def>
+                  pattern (toplevel.top[59,1161+4]..[59,1161+5])
+                    Ppat_var "y" (toplevel.top[59,1161+4]..[59,1161+5])
+                  expression (toplevel.top[59,1161+8]..[59,1161+9])
+                    Pexp_constant
+                    constant (toplevel.top[59,1161+8]..[59,1161+9])
+                      PConst_int (2,None)
+              ]
+          ]
+  ]
+
+
+==== toplevel.top, line 62: resumption after bad phrases [top]
+  62 | let a = 1;;
+  63 | let b = (2;;
+  64 | let c = 3 +;;
+  65 | let d = "x\q" ^ ¤ "y";;
+  66 | let e = 5;;
+  67 | #show e;;
+  68 | let f = 6 6 6 ) ;;
+  69 | let g = 7;;
+---- 4 errors
+File "toplevel.top", line 63, characters 10-12:
+63 | let b = (2;;
+               ^^
+Error: Syntax error: ) expected
+File "toplevel.top", line 63, characters 8-9:
+63 | let b = (2;;
+             ^
+  This ( might be unmatched
+File "toplevel.top", line 64, characters 11-13:
+64 | let c = 3 +;;
+                ^^
+Error: Syntax error: unexpected ';;', expected an expression
+File "toplevel.top", line 65, characters 16-18:
+65 | let d = "x\q" ^ ¤ "y";;
+                     ^^
+Error: Invalid character U+00A4 in identifier
+File "toplevel.top", line 68, characters 14-15:
+68 | let f = 6 6 6 ) ;;
+                   ^
+Error: Syntax error: unexpected ')', expected a definition or ';;'
+---- as source, with holes as [%hole]
+let a = 1
+let b = 2
+let c = 3 + ([%hole ])
+let d = "x\\q" ^ "y"
+let e = 5
+#show  e
+let f = 6 6 6
+let g = 7
+---- parsetree
+Ptop_def
+  [
+    structure_item (toplevel.top[62,1213+0]..[62,1213+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[62,1213+4]..[62,1213+5])
+            Ppat_var "a" (toplevel.top[62,1213+4]..[62,1213+5])
+          expression (toplevel.top[62,1213+8]..[62,1213+9])
+            Pexp_constant
+            constant (toplevel.top[62,1213+8]..[62,1213+9])
+              PConst_int (1,None)
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[63,1225+0]..[63,1225+10])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[63,1225+4]..[63,1225+5])
+            Ppat_var "b" (toplevel.top[63,1225+4]..[63,1225+5])
+          expression (toplevel.top[63,1225+8]..[63,1225+10])
+            Pexp_constant
+            constant (toplevel.top[63,1225+9]..[63,1225+10])
+              PConst_int (2,None)
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[64,1238+0]..[64,1238+11])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[64,1238+4]..[64,1238+5])
+            Ppat_var "c" (toplevel.top[64,1238+4]..[64,1238+5])
+          expression (toplevel.top[64,1238+8]..[64,1238+11])
+            Pexp_apply
+            expression (toplevel.top[64,1238+10]..[64,1238+11])
+              Pexp_ident "+" (toplevel.top[64,1238+10]..[64,1238+11])
+            [
+              <arg>
+              Nolabel
+                expression (toplevel.top[64,1238+8]..[64,1238+9])
+                  Pexp_constant
+                  constant (toplevel.top[64,1238+8]..[64,1238+9])
+                    PConst_int (3,None)
+              <arg>
+              Nolabel
+                expression (toplevel.top[64,1238+11]..[64,1238+11]) ghost
+                  Pexp_hole            ]
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[65,1252+0]..[65,1252+22])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[65,1252+4]..[65,1252+5])
+            Ppat_var "d" (toplevel.top[65,1252+4]..[65,1252+5])
+          expression (toplevel.top[65,1252+8]..[65,1252+22])
+            Pexp_apply
+            expression (toplevel.top[65,1252+14]..[65,1252+15])
+              Pexp_ident "^" (toplevel.top[65,1252+14]..[65,1252+15])
+            [
+              <arg>
+              Nolabel
+                expression (toplevel.top[65,1252+8]..[65,1252+13])
+                  Pexp_constant
+                  constant (toplevel.top[65,1252+8]..[65,1252+13])
+                    PConst_string("x\\q",(toplevel.top[65,1252+9]..[65,1252+12]),None)
+              <arg>
+              Nolabel
+                expression (toplevel.top[65,1252+19]..[65,1252+22])
+                  Pexp_constant
+                  constant (toplevel.top[65,1252+19]..[65,1252+22])
+                    PConst_string("y",(toplevel.top[65,1252+20]..[65,1252+21]),None)
+            ]
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[66,1277+0]..[66,1277+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[66,1277+4]..[66,1277+5])
+            Ppat_var "e" (toplevel.top[66,1277+4]..[66,1277+5])
+          expression (toplevel.top[66,1277+8]..[66,1277+9])
+            Pexp_constant
+            constant (toplevel.top[66,1277+8]..[66,1277+9])
+              PConst_int (5,None)
+      ]
+  ]
+
+Ptop_dir "show"
+Pdir_ident "e"
+
+Ptop_def
+  [
+    structure_item (toplevel.top[68,1299+0]..[68,1299+13])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[68,1299+4]..[68,1299+5])
+            Ppat_var "f" (toplevel.top[68,1299+4]..[68,1299+5])
+          expression (toplevel.top[68,1299+8]..[68,1299+13])
+            Pexp_apply
+            expression (toplevel.top[68,1299+8]..[68,1299+9])
+              Pexp_constant
+              constant (toplevel.top[68,1299+8]..[68,1299+9])
+                PConst_int (6,None)
+            [
+              <arg>
+              Nolabel
+                expression (toplevel.top[68,1299+10]..[68,1299+11])
+                  Pexp_constant
+                  constant (toplevel.top[68,1299+10]..[68,1299+11])
+                    PConst_int (6,None)
+              <arg>
+              Nolabel
+                expression (toplevel.top[68,1299+12]..[68,1299+13])
+                  Pexp_constant
+                  constant (toplevel.top[68,1299+12]..[68,1299+13])
+                    PConst_int (6,None)
+            ]
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[69,1318+0]..[69,1318+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[69,1318+4]..[69,1318+5])
+            Ppat_var "g" (toplevel.top[69,1318+4]..[69,1318+5])
+          expression (toplevel.top[69,1318+8]..[69,1318+9])
+            Pexp_constant
+            constant (toplevel.top[69,1318+8]..[69,1318+9])
+              PConst_int (7,None)
+      ]
+  ]
+
+
+==== toplevel.top, line 72: resumption after bad phrases, as the toplevel does (strict parser, then skipping to ;;) [toplevel]
+  72 | let a = 1;;
+  73 | let b = (2;;
+  74 | let c = 3 +;;
+  75 | let d = "x\q" ^ ¤ "y";;
+  76 | let e = 5;;
+  77 | #show e;;
+  78 | let f = 6 6 6 ) ;;
+  79 | let g = 7;;
+---- 4 errors
+File "toplevel.top", line 73, characters 10-12:
+Error: Syntax error: ) expected
+File "toplevel.top", line 73, characters 8-9:
+  This ( might be unmatched
+File "toplevel.top", line 74, characters 11-13:
+Error: Syntax error: unexpected ';;', expected an expression
+File "toplevel.top", line 75, characters 16-18:
+Error: Invalid character U+00A4 in identifier
+File "toplevel.top", line 78, characters 14-15:
+Error: Syntax error: unexpected ')', expected a definition or ';;'
+---- as source, with holes as [%hole]
+let a = 1
+;;"y"
+let e = 5
+#show  e
+let g = 7
+---- parsetree
+Ptop_def
+  [
+    structure_item (toplevel.top[72,1439+0]..[72,1439+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[72,1439+4]..[72,1439+5])
+            Ppat_var "a" (toplevel.top[72,1439+4]..[72,1439+5])
+          expression (toplevel.top[72,1439+8]..[72,1439+9])
+            Pexp_constant
+            constant (toplevel.top[72,1439+8]..[72,1439+9])
+              PConst_int (1,None)
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[75,1478+19]..[75,1478+22])
+      Pstr_eval
+      expression (toplevel.top[75,1478+19]..[75,1478+22])
+        Pexp_constant
+        constant (toplevel.top[75,1478+19]..[75,1478+22])
+          PConst_string("y",(toplevel.top[75,1478+20]..[75,1478+21]),None)
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[76,1503+0]..[76,1503+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[76,1503+4]..[76,1503+5])
+            Ppat_var "e" (toplevel.top[76,1503+4]..[76,1503+5])
+          expression (toplevel.top[76,1503+8]..[76,1503+9])
+            Pexp_constant
+            constant (toplevel.top[76,1503+8]..[76,1503+9])
+              PConst_int (5,None)
+      ]
+  ]
+
+Ptop_dir "show"
+Pdir_ident "e"
+
+Ptop_def
+  [
+    structure_item (toplevel.top[79,1544+0]..[79,1544+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[79,1544+4]..[79,1544+5])
+            Ppat_var "g" (toplevel.top[79,1544+4]..[79,1544+5])
+          expression (toplevel.top[79,1544+8]..[79,1544+9])
+            Pexp_constant
+            constant (toplevel.top[79,1544+8]..[79,1544+9])
+              PConst_int (7,None)
+      ]
+  ]
+
+
+==== toplevel.top, line 82: resumption after bad phrases, as #use does [use]
+  82 | let a = 1;;
+  83 | let b = (2;;
+  84 | let c = 3 +;;
+  85 | let d = "x\q" ^ ¤ "y";;
+  86 | let e = 5;;
+  87 | #show e;;
+  88 | let f = 6 6 6 ) ;;
+  89 | let g = 7;;
+---- 4 errors
+File "toplevel.top", line 83, characters 10-12:
+83 | let b = (2;;
+               ^^
+Error: Syntax error: ) expected
+File "toplevel.top", line 83, characters 8-9:
+83 | let b = (2;;
+             ^
+  This ( might be unmatched
+File "toplevel.top", line 84, characters 11-13:
+84 | let c = 3 +;;
+                ^^
+Error: Syntax error: unexpected ';;', expected an expression
+File "toplevel.top", line 85, characters 16-18:
+85 | let d = "x\q" ^ ¤ "y";;
+                     ^^
+Error: Invalid character U+00A4 in identifier
+File "toplevel.top", line 88, characters 14-15:
+88 | let f = 6 6 6 ) ;;
+                   ^
+Error: Syntax error: unexpected ')', expected a definition or ';;'
+---- as source, with holes as [%hole]
+let a = 1
+let b = 2
+let c = 3 + ([%hole ])
+let d = "x\\q" ^ "y"
+let e = 5
+#show  e
+let f = 6 6 6
+let g = 7
+---- parsetree
+Ptop_def
+  [
+    structure_item (toplevel.top[82,1615+0]..[82,1615+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[82,1615+4]..[82,1615+5])
+            Ppat_var "a" (toplevel.top[82,1615+4]..[82,1615+5])
+          expression (toplevel.top[82,1615+8]..[82,1615+9])
+            Pexp_constant
+            constant (toplevel.top[82,1615+8]..[82,1615+9])
+              PConst_int (1,None)
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[83,1627+0]..[83,1627+10])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[83,1627+4]..[83,1627+5])
+            Ppat_var "b" (toplevel.top[83,1627+4]..[83,1627+5])
+          expression (toplevel.top[83,1627+8]..[83,1627+10])
+            Pexp_constant
+            constant (toplevel.top[83,1627+9]..[83,1627+10])
+              PConst_int (2,None)
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[84,1640+0]..[84,1640+11])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[84,1640+4]..[84,1640+5])
+            Ppat_var "c" (toplevel.top[84,1640+4]..[84,1640+5])
+          expression (toplevel.top[84,1640+8]..[84,1640+11])
+            Pexp_apply
+            expression (toplevel.top[84,1640+10]..[84,1640+11])
+              Pexp_ident "+" (toplevel.top[84,1640+10]..[84,1640+11])
+            [
+              <arg>
+              Nolabel
+                expression (toplevel.top[84,1640+8]..[84,1640+9])
+                  Pexp_constant
+                  constant (toplevel.top[84,1640+8]..[84,1640+9])
+                    PConst_int (3,None)
+              <arg>
+              Nolabel
+                expression (toplevel.top[84,1640+11]..[84,1640+11]) ghost
+                  Pexp_hole            ]
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[85,1654+0]..[85,1654+22])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[85,1654+4]..[85,1654+5])
+            Ppat_var "d" (toplevel.top[85,1654+4]..[85,1654+5])
+          expression (toplevel.top[85,1654+8]..[85,1654+22])
+            Pexp_apply
+            expression (toplevel.top[85,1654+14]..[85,1654+15])
+              Pexp_ident "^" (toplevel.top[85,1654+14]..[85,1654+15])
+            [
+              <arg>
+              Nolabel
+                expression (toplevel.top[85,1654+8]..[85,1654+13])
+                  Pexp_constant
+                  constant (toplevel.top[85,1654+8]..[85,1654+13])
+                    PConst_string("x\\q",(toplevel.top[85,1654+9]..[85,1654+12]),None)
+              <arg>
+              Nolabel
+                expression (toplevel.top[85,1654+19]..[85,1654+22])
+                  Pexp_constant
+                  constant (toplevel.top[85,1654+19]..[85,1654+22])
+                    PConst_string("y",(toplevel.top[85,1654+20]..[85,1654+21]),None)
+            ]
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[86,1679+0]..[86,1679+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[86,1679+4]..[86,1679+5])
+            Ppat_var "e" (toplevel.top[86,1679+4]..[86,1679+5])
+          expression (toplevel.top[86,1679+8]..[86,1679+9])
+            Pexp_constant
+            constant (toplevel.top[86,1679+8]..[86,1679+9])
+              PConst_int (5,None)
+      ]
+  ]
+
+Ptop_dir "show"
+Pdir_ident "e"
+
+Ptop_def
+  [
+    structure_item (toplevel.top[88,1701+0]..[88,1701+13])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[88,1701+4]..[88,1701+5])
+            Ppat_var "f" (toplevel.top[88,1701+4]..[88,1701+5])
+          expression (toplevel.top[88,1701+8]..[88,1701+13])
+            Pexp_apply
+            expression (toplevel.top[88,1701+8]..[88,1701+9])
+              Pexp_constant
+              constant (toplevel.top[88,1701+8]..[88,1701+9])
+                PConst_int (6,None)
+            [
+              <arg>
+              Nolabel
+                expression (toplevel.top[88,1701+10]..[88,1701+11])
+                  Pexp_constant
+                  constant (toplevel.top[88,1701+10]..[88,1701+11])
+                    PConst_int (6,None)
+              <arg>
+              Nolabel
+                expression (toplevel.top[88,1701+12]..[88,1701+13])
+                  Pexp_constant
+                  constant (toplevel.top[88,1701+12]..[88,1701+13])
+                    PConst_int (6,None)
+            ]
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[89,1720+0]..[89,1720+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[89,1720+4]..[89,1720+5])
+            Ppat_var "g" (toplevel.top[89,1720+4]..[89,1720+5])
+          expression (toplevel.top[89,1720+8]..[89,1720+9])
+            Pexp_constant
+            constant (toplevel.top[89,1720+8]..[89,1720+9])
+              PConst_int (7,None)
+      ]
+  ]
+
+
+==== toplevel.top, line 92: resumption after a lexer error that ends the input [top]
+  92 | let a = 1;;
+  93 | let b = 'ab';;
+  94 | let c = 3;;
+  95 | let d = "unterminated;;
+  96 | let e = 5;;
+---- 2 errors
+File "toplevel.top", line 93, characters 8-9:
+93 | let b = 'ab';;
+             ^
+Error: Syntax error: unexpected `'`, expected an expression
+File "toplevel.top", line 95, characters 8-9:
+95 | let d = "unterminated;;
+             ^
+Error: String literal not terminated
+---- as source, with holes as [%hole]
+let a = 1
+let b = ab'
+let c = 3
+let d = [%hole ]
+---- parsetree
+Ptop_def
+  [
+    structure_item (toplevel.top[92,1794+0]..[92,1794+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[92,1794+4]..[92,1794+5])
+            Ppat_var "a" (toplevel.top[92,1794+4]..[92,1794+5])
+          expression (toplevel.top[92,1794+8]..[92,1794+9])
+            Pexp_constant
+            constant (toplevel.top[92,1794+8]..[92,1794+9])
+              PConst_int (1,None)
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[93,1806+0]..[93,1806+12])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[93,1806+4]..[93,1806+5])
+            Ppat_var "b" (toplevel.top[93,1806+4]..[93,1806+5])
+          expression (toplevel.top[93,1806+9]..[93,1806+12])
+            Pexp_ident "ab'" (toplevel.top[93,1806+9]..[93,1806+12])
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[94,1821+0]..[94,1821+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[94,1821+4]..[94,1821+5])
+            Ppat_var "c" (toplevel.top[94,1821+4]..[94,1821+5])
+          expression (toplevel.top[94,1821+8]..[94,1821+9])
+            Pexp_constant
+            constant (toplevel.top[94,1821+8]..[94,1821+9])
+              PConst_int (3,None)
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[95,1833+0]..[95,1833+7])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[95,1833+4]..[95,1833+5])
+            Ppat_var "d" (toplevel.top[95,1833+4]..[95,1833+5])
+          expression (toplevel.top[95,1833+7]..[95,1833+7]) ghost
+            Pexp_hole      ]
+  ]
+
+
+==== toplevel.top, line 99: resumption after a lexer error that ends the input [toplevel]
+  99 | let a = 1;;
+ 100 | let b = 'ab';;
+ 101 | let c = 3;;
+ 102 | let d = "unterminated;;
+ 103 | let e = 5;;
+---- 2 errors
+File "toplevel.top", line 100, characters 8-9:
+Error: Syntax error: unexpected `'`, expected an expression
+File "toplevel.top", line 102, characters 8-9:
+Error: String literal not terminated
+---- as source, with holes as [%hole]
+let a = 1
+let c = 3
+---- parsetree
+Ptop_def
+  [
+    structure_item (toplevel.top[99,1941+0]..[99,1941+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[99,1941+4]..[99,1941+5])
+            Ppat_var "a" (toplevel.top[99,1941+4]..[99,1941+5])
+          expression (toplevel.top[99,1941+8]..[99,1941+9])
+            Pexp_constant
+            constant (toplevel.top[99,1941+8]..[99,1941+9])
+              PConst_int (1,None)
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (toplevel.top[101,1968+0]..[101,1968+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (toplevel.top[101,1968+4]..[101,1968+5])
+            Ppat_var "c" (toplevel.top[101,1968+4]..[101,1968+5])
+          expression (toplevel.top[101,1968+8]..[101,1968+9])
+            Pexp_constant
+            constant (toplevel.top[101,1968+8]..[101,1968+9])
+              PConst_int (3,None)
+      ]
+  ]
+
+
+==== 18 cases, 0 violations

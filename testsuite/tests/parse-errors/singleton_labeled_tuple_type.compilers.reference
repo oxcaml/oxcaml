@@ -1,4 +1,5 @@
 File "singleton_labeled_tuple_type.ml", line 7, characters 26-27:
 7 | let foo (just_x : (x : int)) = just_x
                               ^
-Error: Syntax error
+Error: Syntax error: unexpected ')', expected '->' or '*'
+Hint: a labeled tuple type needs at least two components.

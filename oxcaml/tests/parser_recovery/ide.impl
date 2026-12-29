@@ -1,0 +1,87 @@
+Incomplete code as it is typed in an editor, where tools such as Merlin
+need a parsetree for everything around the cursor.
+
+(*** incomplete field access in the middle of a file ***)
+let a = 1
+let x = r.
+let b = 2
+
+(*** incomplete module path in an application ***)
+let x = List.map List. l
+let b = 2
+
+(*** incomplete lambda in an application ***)
+let x = List.map (fun x -> ) l
+let b = 2
+
+(*** incomplete record update ***)
+let x = { r with a = }
+let b = 2
+
+(*** incomplete match case among complete ones ***)
+let f x = match x with
+  | A -> 1
+  | B ->
+  | C -> 3
+let b = 2
+
+(*** incomplete let ... in inside a function ***)
+let f x =
+  let y = in
+  y + x
+let b = 2
+
+(*** incomplete if inside a sequence ***)
+let f x =
+  print_string "a";
+  if x then
+  print_string "c"
+let b = 2
+
+(*** incomplete pipeline ***)
+let x = l |> List.map f |>
+let b = 2
+
+(*** incomplete labelled argument ***)
+let x = f ~label: ()
+let b = 2
+
+(*** incomplete type annotation in a let ***)
+let x : = 1
+let b = 2
+
+(*** incomplete method call ***)
+let x = obj#
+let b = 2
+
+(*** incomplete local open ***)
+let x = M.(
+let b = 2
+
+(*** incomplete string ***)
+let a = 1
+let x = "abc
+let b = 2
+
+(*** incomplete comment, then more code ***)
+let a = 1
+(* TODO: finish
+let b = 2
+
+(*** incomplete module in the middle of a file ***)
+let a = 1
+module M = struct
+  let x = 
+end
+let b = 2
+
+(*** incomplete signature in an interface-like module type ***)
+module type S = sig
+  val x :
+  val y : int
+end
+let b = 2
+
+(*** a label without a name ***)
+let x = f ~ ()
+let b = 2

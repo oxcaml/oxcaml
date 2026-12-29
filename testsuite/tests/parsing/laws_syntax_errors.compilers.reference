@@ -1,49 +1,48 @@
 Line 8, characters 40-48:
 8 | law_? nested (a : bool) (b : bool) : (a implies_ b);;
                                             ^^^^^^^^
-Error: Syntax error: ) expected
-Line 8, characters 37-38:
-8 | law_? nested (a : bool) (b : bool) : (a implies_ b);;
-                                         ^
-  This ( might be unmatched
+Error: Syntax error: unexpected keyword implies_, expected ')'
 Line 4, characters 41-42:
 4 | law_? seq (n : int) (a : bool) : ignore n; a implies_ a;;
                                              ^
-Error: Syntax error
+Error: Syntax error: unexpected ';', expected 'implies_'
+The clauses of a law are expressions, not sequences: parenthesize the sequence.
 Line 4, characters 6-7:
 4 | law_? : true;;
           ^
-Error: Syntax error
+Error: Syntax error: unexpected ':', expected a law name
 Line 2, characters 6-9:
 2 | law_? Foo : true;;
           ^^^
-Error: Syntax error
+Error: Syntax error: unexpected identifier Foo, expected a law name
 Line 4, characters 10-14:
 4 | law_? foo true;;
               ^^^^
-Error: Syntax error
+Error: Syntax error: unexpected keyword true, expected a parameter or ':'
 Line 2, characters 23-25:
 2 | law_? foo : a implies_ ;;
                            ^^
-Error: Syntax error
+Error: Syntax error: unexpected ';;', expected an expression
 Line 4, characters 12-13:
 4 | law_? foo (x, y) : true;;
                 ^
-Error: Syntax error
+Error: Syntax error: unexpected ',', expected ':'
 Line 2, characters 10-11:
 2 | law_? foo ~x : true;;
               ^
-Error: Syntax error
+Error: Syntax error: unexpected '~', expected a parameter or ':'
 Line 2, characters 10-11:
 2 | law_? foo _ : true;;
               ^
-Error: Syntax error
+Error: Syntax error: unexpected '_', expected a parameter or ':'
 Line 4, characters 4-9:
 4 | law_?foo: true;;
         ^^^^^
-Error: Syntax error
+Error: Syntax error: unexpected label ?foo:, expected '?'
+Hint: '?foo:' is read as an optional label: write 'law_? foo :'.
 Line 2, characters 5-10:
 2 | law_ ?foo: true;;
          ^^^^^
-Error: Syntax error
+Error: Syntax error: unexpected label ?foo:, expected '?'
+Hint: '?foo:' is read as an optional label: write 'law_? foo :'.
 

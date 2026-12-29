@@ -1,0 +1,86 @@
+Errors in interfaces (Parse.Recovering.interface).
+
+(*** val without a type ***)
+val x
+val y : int
+
+(*** val without : ***)
+val x int
+val y : int
+
+(*** val with a broken type ***)
+val f : int -> -> int
+val g : int
+
+(*** val with an expression ***)
+val x = 1
+val y : int
+
+(*** let in an interface ***)
+let x = 1
+val y : int
+
+(*** missing end of a nested sig ***)
+module M : sig
+  val x : int
+module N : sig val y : int end
+val z : int
+
+(*** error in a module type keeps the other specifications ***)
+module type S = sig
+  type t
+  val f : t -> 
+  val g : t
+end
+val z : int
+
+(*** type with a broken definition ***)
+type t = A of | B
+type u
+
+(*** stray tokens between specifications ***)
+val x : int
+) ) )
+val y : int
+
+(*** a struct in an interface ***)
+module M = struct let x = 1 end
+val y : int
+
+(*** module alias without a path ***)
+module M =
+val y : int
+
+(*** external without a primitive ***)
+external f : int -> int =
+val y : int
+
+(*** truncated: val x : ***)
+val x :
+
+(*** truncated: module M : sig ***)
+module M : sig
+
+(*** include without a module type ***)
+include
+val y : int
+
+(*** functor type with a broken parameter ***)
+module F : functor (X : ) -> sig end
+val y : int
+
+(*** class description with a broken type ***)
+class c : object method m : end
+val y : int
+
+(*** module type of without a module ***)
+module M : module type of
+val y : int
+
+(*** a val operator with a broken name ***)
+val ( (A | B) ) : t
+val y : int
+
+(*** a with type constraint with a keyword as name ***)
+include S with type M.and = int
+val y : int

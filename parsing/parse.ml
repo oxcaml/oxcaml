@@ -19,10 +19,20 @@
 
 let last_token = ref Parser.EOF
 
+(* The last error of the lexer. After a syntax error, the parser may have read
+   ahead to choose its message, up to a token that the lexer failed to read: the
+   Menhir parser didn't, and [skip_phrase] would have met the error. *)
+let lexer_error = ref None
+
 let token lexbuf =
-  let token = Lexer.token lexbuf in
-  last_token := token;
-  token
+  match Lexer.token lexbuf with
+  | token ->
+      last_token := token;
+      token
+  | exception ((Stack_overflow | Out_of_memory | Sys.Break) as exn) -> raise exn
+  | exception exn ->
+      lexer_error := Some exn;
+      raise exn
 
 let rec skip_phrase lexbuf =
   match token lexbuf with
@@ -36,22 +46,37 @@ let rec skip_phrase lexbuf =
       skip_phrase lexbuf
 
 let maybe_skip_phrase lexbuf =
-  match !last_token with
-  | Parser.SEMISEMI | Parser.EOF -> ()
-  | _ -> skip_phrase lexbuf
+  match !lexer_error with
+  | Some exn ->
+      (* What [skip_phrase] would have done on reaching the error *)
+      lexer_error := None;
+      (match exn with
+       | Lexer.Error (Lexer.Unterminated_comment _, _)
+       | Lexer.Error (Lexer.Unterminated_string, _)
+       | Lexer.Error (Lexer.Reserved_sequence _, _)
+       | Lexer.Error (Lexer.Unterminated_string_in_comment _, _)
+       | Lexer.Error (Lexer.Illegal_character _, _) -> skip_phrase lexbuf
+       | _ -> raise exn)
+  | None ->
+      match !last_token with
+      | Parser.SEMISEMI | Parser.EOF -> ()
+      | _ -> skip_phrase lexbuf
 
 type 'a parser =
   (Lexing.lexbuf -> Parser.token) -> Lexing.lexbuf -> 'a
 
+let init () =
+  Docstrings.init ();
+  let keyword_edition =
+    Clflags.(Option.map parse_keyword_edition !keyword_edition)
+  in
+  Lexer.init ?keyword_edition ()
+
 let wrap (parser : 'a parser) lexbuf : 'a =
+  lexer_error := None;
   try
-    Docstrings.init ();
-    let keyword_edition =
-      Clflags.(Option.map parse_keyword_edition !keyword_edition)
-    in
-    Lexer.init ?keyword_edition ();
+    init ();
     let ast = parser token lexbuf in
-    Parsing.clear_parser();
     Docstrings.warn_bad_docstrings ();
     last_token := Parser.EOF;
     ast
@@ -64,32 +89,6 @@ let wrap (parser : 'a parser) lexbuf : 'a =
     when !Location.input_name = "//toplevel//" ->
       maybe_skip_phrase lexbuf;
       raise err
-  | Parsing.Parse_error | Syntaxerr.Escape_error ->
-      let loc = Location.curr lexbuf in
-      if !Location.input_name = "//toplevel//"
-      then maybe_skip_phrase lexbuf;
-      raise(Syntaxerr.Error(Syntaxerr.Other loc))
-
-(* We pass [--strategy simplified] to Menhir, which means that we wish to use
-   its "simplified" strategy for handling errors. When a syntax error occurs,
-   the current token is replaced with an [error] token. The parser then
-   continues shifting and reducing, as far as possible. After (possibly)
-   shifting the [error] token, though, the parser remains in error-handling
-   mode, and does not request the next token, so the current token remains
-   [error].
-
-   In OCaml's grammar, the [error] token always appears at the end of a
-   production, and this production always raises an exception. In such
-   a situation, the strategy described above means that:
-
-   - either the parser will not be able to shift [error],
-     and will raise [Parser.Error];
-
-   - or it will be able to shift [error] and will then reduce
-     a production whose semantic action raises an exception.
-
-   In either case, the parser will not attempt to read one token past
-   the syntax error. *)
 
 let implementation = wrap Parser.implementation
 and interface = wrap Parser.interface
@@ -110,10 +109,62 @@ let type_ident = wrap Parser.parse_mty_longident
 let unprefixed_compilation_unit =
   wrap Parser.parse_unprefixed_compilation_unit
 
+module Recovering = struct
+  let wrap parser lexbuf =
+    lexer_error := None;
+    init ();
+    let ast, errors = parser token lexbuf in
+    Docstrings.warn_bad_docstrings ();
+    last_token := Parser.EOF;
+    ast, errors
+
+  let implementation = wrap Parser.Recovering.implementation
+  let interface = wrap Parser.Recovering.interface
+  let toplevel_phrase = wrap Parser.Recovering.toplevel_phrase
+  let use_file = wrap Parser.Recovering.use_file
+  let core_type = wrap Parser.Recovering.parse_core_type
+  let expression = wrap Parser.Recovering.parse_expression
+  let pattern = wrap Parser.Recovering.parse_pattern
+  let module_type = wrap Parser.Recovering.parse_module_type
+  let module_expr = wrap Parser.Recovering.parse_module_expr
+  let longident = wrap Parser.Recovering.parse_any_longident
+  let val_ident = wrap Parser.Recovering.parse_val_longident
+  let constr_ident = wrap Parser.Recovering.parse_constr_longident
+  let extended_module_path = wrap Parser.Recovering.parse_mod_ext_longident
+  let simple_module_path = wrap Parser.Recovering.parse_mod_longident
+  let type_ident = wrap Parser.Recovering.parse_mty_longident
+  let unprefixed_compilation_unit =
+    wrap Parser.Recovering.parse_unprefixed_compilation_unit
+end
+
 (* Error reporting for Syntaxerr *)
 (* The code has been moved here so that one can reuse Pprintast.tyvar *)
 
 module Style = Misc.Style
+
+(* Symbols are quoted, since punctuation is hard to read in a sentence. The
+   quote symbol itself is quoted with backquotes. *)
+let pp_symbol ppf s =
+  if String.contains s '\'' then
+    Format_doc.fprintf ppf "`%a`" Style.inline_code s
+  else Format_doc.fprintf ppf "'%a'" Style.inline_code s
+
+let pp_found ppf : Syntaxerr.found -> unit = function
+  | End_of_input -> Format_doc.fprintf ppf "end of input"
+  | Found { category = ""; text } -> pp_symbol ppf text
+  | Found { category; text } ->
+      Format_doc.fprintf ppf "%s %a" category Style.inline_code text
+
+let pp_expected ppf : Syntaxerr.expected -> unit = function
+  | Construct s -> Format_doc.pp_print_string ppf s
+  | Symbol s -> pp_symbol ppf s
+
+let rec pp_alternatives ppf = function
+  | [] -> ()
+  | [x] -> pp_expected ppf x
+  | [x; y] -> Format_doc.fprintf ppf "%a or %a" pp_expected x pp_expected y
+  | x :: rest ->
+      Format_doc.fprintf ppf "%a, %a" pp_expected x pp_alternatives rest
 
 let prepare_error err =
   let open Syntaxerr in
@@ -207,6 +258,13 @@ let prepare_error err =
          @{<hint>Hint@}: If you really want a mutable function variable, \
          use the de-sugared syntax:\n  %a"
          Style.inline_code "let mutable f = fun x -> .."
+  | Unexpected { loc; found; expected = []; notes } ->
+      Location.errorf ~loc ~sub:notes
+        "Syntax error: unexpected %a" pp_found found
+  | Unexpected { loc; found; expected; notes } ->
+      Location.errorf ~loc ~sub:notes
+        "Syntax error: unexpected %a, expected %a"
+        pp_found found pp_alternatives expected
   | Block_access_bad_paren loc ->
       Location.errorf ~loc
         "Syntax error: A parenthesis here can only follow %a, %a, or %a."

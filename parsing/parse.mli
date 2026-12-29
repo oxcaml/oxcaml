@@ -116,3 +116,33 @@ val unprefixed_compilation_unit: Lexing.lexbuf -> Compilation_unit.t
    [F[P:A][Q:G[R:B]]] are valid, but [Pack.A], [F[A]] and [F[P.Q:A]] are
    rejected.
 *)
+
+(** {1 Recovering entry points}
+
+    These functions never fail because of a syntax error, so that tools such as
+    editors can work on incomplete or erroneous code. They return a parsetree
+    for the whole input, in which what is missing or erroneous is represented
+    by holes with ghost locations, and the errors that were found, in source
+    order: mostly [Syntaxerr.Error] and [Lexer.Error], which
+    [Location.error_of_exn] can report. The parsetree is the one that the
+    corresponding function above returns if and only if there are no errors.
+    See {!Parser.Recovering}. *)
+module Recovering : sig
+  val implementation : Lexing.lexbuf -> Parsetree.structure * exn list
+  val interface : Lexing.lexbuf -> Parsetree.signature * exn list
+  val toplevel_phrase : Lexing.lexbuf -> Parsetree.toplevel_phrase * exn list
+  val use_file : Lexing.lexbuf -> Parsetree.toplevel_phrase list * exn list
+  val core_type : Lexing.lexbuf -> Parsetree.core_type * exn list
+  val expression : Lexing.lexbuf -> Parsetree.expression * exn list
+  val pattern : Lexing.lexbuf -> Parsetree.pattern * exn list
+  val module_type : Lexing.lexbuf -> Parsetree.module_type * exn list
+  val module_expr : Lexing.lexbuf -> Parsetree.module_expr * exn list
+  val longident : Lexing.lexbuf -> Longident.t * exn list
+  val val_ident : Lexing.lexbuf -> Longident.t * exn list
+  val constr_ident : Lexing.lexbuf -> Longident.t * exn list
+  val extended_module_path : Lexing.lexbuf -> Longident.t * exn list
+  val simple_module_path : Lexing.lexbuf -> Longident.t * exn list
+  val type_ident : Lexing.lexbuf -> Longident.t * exn list
+  val unprefixed_compilation_unit :
+    Lexing.lexbuf -> Compilation_unit.t * exn list
+end

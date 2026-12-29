@@ -89,9 +89,39 @@
 
 (copy_files# printer/*.ml{,i})
 
+; The Menhir grammar is no longer used by the compiler, whose parser is written
+; by hand in parsing/parser.ml. It is the reference that the tests in
+; oxcaml/tests/parser_equivalence compare that parser with, and ppxlib's
+; lrgrep rules are written against it.
+
+; With --inspection, the external token module must also define the GADT of
+; terminals, which Menhir generates from the grammar.
+
+(rule
+ (targets menhir_parser_token.ml)
+ (deps parser.mly)
+ (action
+  (progn
+   (run
+    %{bin:menhir}
+    --only-tokens
+    --table
+    --inspection
+    --base
+    menhir_parser_token_raw
+    parser.mly)
+   (with-stdout-to
+    menhir_parser_token.ml
+    (progn
+     (echo "include Parser_token\n\n")
+     (run sed -n "/^module MenhirInterpreter/,$p" menhir_parser_token_raw.ml))))))
+
 (menhir
  (modules parser)
+ (merge_into menhir_parser)
  (flags
+  --external-tokens
+  Menhir_parser_token
   --lalr
   --explain
   --dump
@@ -113,6 +143,24 @@
   --inspection))
 
 (library
+ (name ocamlmenhirparser)
+ (public_name compiler-libs.menhir-parser)
+ (wrapped false)
+ (flags
+  (:standard
+   -w
+   -67))
+ (libraries ocamlcommon)
+ (preprocess
+  (per_module
+   ((action
+     (progn
+      (echo "module MenhirLib = CamlinternalMenhirLib")
+      (run cat %{input-file})))
+    menhir_parser)))
+ (modules menhir_parser menhir_parser_token))
+
+(library
  (name ocamlcommon)
  (public_name compiler-libs.common)
  (wrapped false)
@@ -124,7 +172,6 @@
    -strict-formats
    -w
    -67-47
-   ; remove -w -67 by adding the camlinternalMenhirLib hack like the Makefile
    ; -47 needed because [@inline available] is not recognized by the system compiler
    ))
  ; FIXME dallsopp: comprmarsh_flags.sexp contains -cclib flags which are for
@@ -139,11 +186,6 @@
    (:include comprmarsh_flags.sexp)))
  (preprocess
   (per_module
-   ((action
-     (progn
-      (echo "module MenhirLib = CamlinternalMenhirLib")
-      (run cat %{input-file})))
-    parser)
    ((action
      (run sed -f %{dep:boot_primitives.sed} %{input-file}))
     profile)))
@@ -222,6 +264,9 @@
   builtin_attributes
   ast_invariants
   depend
+  parser_token
+  parser_state
+  parser_actions
   parser_types
   unit_info
   language_extension
@@ -609,7 +654,10 @@
   (ocamlcommon.cmxa as compiler-libs/ocamlcommon.cmxa)
   (ocamlbytecomp.cma as compiler-libs/ocamlbytecomp.cma)
   (ocamlfrontend.cma as compiler-libs/ocamlfrontend.cma)
-  (ocamlcommon.cma as compiler-libs/ocamlcommon.cma))
+  (ocamlcommon.cma as compiler-libs/ocamlcommon.cma)
+  (ocamlmenhirparser.a as compiler-libs/ocamlmenhirparser.a)
+  (ocamlmenhirparser.cmxa as compiler-libs/ocamlmenhirparser.cmxa)
+  (ocamlmenhirparser.cma as compiler-libs/ocamlmenhirparser.cma))
  (section lib)
  (package ocaml))
 
@@ -1262,6 +1310,10 @@
    (.ocamlcommon.objs/byte/*.{cmi,cmo,cmt,cmti} with_prefix compiler-libs))
   (glob_files
    (.ocamlcommon.objs/native/*.cmx with_prefix compiler-libs))
+  (glob_files
+   (.ocamlmenhirparser.objs/byte/*.{cmi,cmo,cmt,cmti} with_prefix compiler-libs))
+  (glob_files
+   (.ocamlmenhirparser.objs/native/*.cmx with_prefix compiler-libs))
   (glob_files
    (.ocamloptcomp.objs/byte/*.{cmi,cmo,cmt,cmti} with_prefix compiler-libs))
   (glob_files

@@ -1,0 +1,95 @@
+Lexer errors: they are reported, and parsing resumes after them.
+
+(*** illegal character between definitions ***)
+let x = 1
+let y = 2 § 3
+let z = 3
+
+(*** illegal character inside an expression ***)
+let x = 1 + ¤ 2
+let y = 3
+
+(*** control character ***)
+let x = 1
+let y = 2  3
+let z = 3
+
+(*** several illegal characters in a row ***)
+let x = ¤¤¤ 1
+let y = 2
+
+(*** illegal escape in a string ***)
+let s = "a\qb"
+let y = 2
+
+(*** illegal escape in a character ***)
+let c = '\q'
+let y = 2
+
+(*** unterminated string ***)
+let x = 1
+let s = "abc
+let y = 2
+
+(*** unterminated comment ***)
+let x = 1
+(* comment
+let y = 2
+
+(*** unterminated nested comment ***)
+let x = 1
+(* outer (* inner *)
+let y = 2
+
+(*** unterminated string in a comment ***)
+let x = 1
+(* "abc *)
+let y = 2
+
+(*** unterminated quoted string ***)
+let x = 1
+let s = {|abc
+let y = 2
+
+(*** unterminated quoted extension ***)
+let x = 1
+let s = {%ext|abc
+let y = 2
+
+(*** invalid integer literal ***)
+let x = 1x
+let y = 2
+
+(*** invalid float literal suffix ***)
+let x = 1.5z
+let y = 2
+
+(*** unboxed integer literal without a width suffix ***)
+let x = #1
+let y = 2
+
+(*** invalid character literal ***)
+let c = 'ab'
+let y = 2
+
+(*** a lone backslash ***)
+let x = \ 1
+let y = 2
+
+(*** a lone quote ***)
+let x = ' 1
+let y = 2
+
+(*** an unknown escape in a quoted string id ***)
+let s = {a b|x|a b}
+let y = 2
+
+(*** a lexer error at the very end ***)
+let x = 1
+let y = "
+
+(*** a token split by the lexer (float#) right after an error ***)
+open float#
+
+(*** the previous case must not leak into this one ***)
+let x = 1

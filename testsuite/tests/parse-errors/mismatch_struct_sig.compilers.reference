@@ -10,14 +10,14 @@ Line 3, characters 13-19:
 3 |   module M : struct end
                  ^^^^^^
 Error: Syntax error: sig expected.
-Line 3, characters 11-12:
+Line 3, characters 13-19:
 3 |   module M = struct end
-               ^
-Error: Syntax error: : expected.
+                 ^^^^^^
+Error: Syntax error: unexpected keyword struct, expected a module path
 Line 3, characters 0-2:
 3 | ;;
     ^^
-Error: Syntax error
+Error: Syntax error: unexpected ';;', expected '='
 Line 2, characters 11-17:
 2 | module M : struct end
                ^^^^^^

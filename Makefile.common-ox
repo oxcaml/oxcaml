@@ -312,7 +312,8 @@ endif
 	  cp -f _install/lib/ocaml/compiler-libs/$${file}dirs.{cmi,mli,cmt,cmti} _install/lib/ocaml; \
 	done
 	mkdir _install/lib/stublibs
-	cp _build/main/parser.cmly _install/lib/ocaml/compiler-libs/
+	cp _build/main/menhir_parser.cmly \
+	  _install/lib/ocaml/compiler-libs/parser.cmly
 # Dune cannot yet build the C stub libraries suffixed (cf. MKLIB -suffixed in
 # otherlibs/Makefile.otherlibs.common), so the installed ones are renamed and
 # the bytecode libraries and executables changed to match. ocamlfilt.byte is

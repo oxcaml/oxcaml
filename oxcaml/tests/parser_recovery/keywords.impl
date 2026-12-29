@@ -1,0 +1,160 @@
+Missing keywords and separators: in, then, ->, with, do, done, =, of. Each
+error must be reported once, at the right place, and the rest kept.
+
+(*** missing in, followed by a definition ***)
+let f x =
+  let y = x + 1
+  y * 2
+let g = 3
+
+(*** missing in, next line starts a let at column 0 ***)
+let f x =
+  let y = x + 1
+let g = 3
+
+(*** missing in, in a nested let ***)
+let f x =
+  let y =
+    let z = x
+    z + 1
+  in
+  y
+
+(*** missing in after a let open ***)
+let f x =
+  let open List
+  length x
+
+(*** missing in after let module ***)
+let f x =
+  let module M = Map.Make (String)
+  M.empty
+
+(*** missing then ***)
+let f x = if x > 0 1 else 2
+let g = 3
+
+(*** missing then, newline ***)
+let f x =
+  if x > 0
+    print_string "positive"
+  else print_string "other"
+let g = 3
+
+(*** missing else branch ***)
+let f x = if x then 1 else
+let g = 3
+
+(*** missing -> in a match case ***)
+let f = function
+  | A -> 1
+  | B print_string "b"
+  | C -> 3
+let g = 4
+
+(*** missing -> in a match case, then a when ***)
+let f x = match x with
+  | A y when y > 0 y
+  | _ -> 0
+let g = 4
+
+(*** missing case expression ***)
+let f x = match x with
+  | A ->
+  | B -> 2
+let g = 4
+
+(*** missing with in match ***)
+let f x = match x
+  | A -> 1
+  | B -> 2
+let g = 4
+
+(*** missing with in try ***)
+let f x = try g x
+  | Not_found -> 0
+let g = 4
+
+(*** missing -> in fun ***)
+let f = fun x x + 1
+let g = List.map (fun x x) l
+let h = 4
+
+(*** missing do in for ***)
+let f () = for i = 1 to 3 print_int i done
+let g = 4
+
+(*** missing to in for ***)
+let f () = for i = 1 3 do print_int i done
+let g = 4
+
+(*** missing do and done in while ***)
+let f () = while true print_int 1
+let g = 4
+
+(*** missing = in let ***)
+let x 1
+let y = 2
+
+(*** missing = in let with parameters ***)
+let f x y x + y
+let g = 2
+
+(*** missing = in type ***)
+type t int
+type u = A
+
+(*** missing of in a constructor ***)
+type t = A int | B
+type u = C
+
+(*** missing : in a record field declaration ***)
+type t = { a int; b : string }
+type u = int
+
+(*** missing = in a record expression ***)
+let r = { a 1; b = 2 }
+let y = 3
+
+(*** valid: a missing ; between record fields makes an application ***)
+let r = { a = 1 b = 2 }
+let y = 3
+
+(*** missing struct ***)
+module M =
+  let x = 1
+end
+let y = 2
+
+(*** missing = in module binding ***)
+module M struct let x = 1 end
+let y = 2
+
+(*** missing : in val (impl, inside a sig) ***)
+module type S = sig
+  val x int
+  val y : string
+end
+
+(*** valid: a missing and after let rec makes an application ***)
+let rec f x = g x
+    g x = f x
+let h = 1
+
+(*** missing operand ***)
+let x = 1 +
+let y = 2
+
+(*** missing operand before in ***)
+let x =
+  let y = 1 * in
+  y
+let z = 2
+
+(*** missing expression after ; ***)
+let f () = a; b;
+let g = 2
+
+(*** missing expression between ;; ***)
+let f () = a; ; b
+let g = 2

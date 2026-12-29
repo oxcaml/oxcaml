@@ -85,7 +85,11 @@ let parse_empty_val = Parse.longident (Lexing.from_string "")
 type parse_result = { flat : L.t; spec : L.t; any_is_correct : bool; }
 val test : (Lexing.lexbuf -> L.t) -> string -> parse_result = <fun>
 val parse_empty : L.t = L.Lident ""
-Exception: Syntaxerr.Error (Syntaxerr.Other Line 1, characters 0-0).
+Exception:
+Syntaxerr.Error
+ (Syntaxerr.Unexpected
+   {Syntaxerr.loc = Line 1, characters 0-0; found = Syntaxerr.End_of_input;
+    expected = [Syntaxerr.Construct "an identifier"]; notes = []}).
 |}]
 let parse_ident = test Parse.val_ident "foo"
 [%%expect {|

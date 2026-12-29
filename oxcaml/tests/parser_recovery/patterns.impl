@@ -1,0 +1,77 @@
+Errors in patterns.
+
+(*** missing ) in a pattern ***)
+let (x, y = (1, 2)
+let z = 3
+
+(*** missing pattern in a tuple ***)
+let (x, , y) = (1, 2, 3)
+let z = 3
+
+(*** missing pattern after as ***)
+let f = function A as -> 1 | B -> 2
+let z = 3
+
+(*** missing pattern after | in an or-pattern ***)
+let f = function A | -> 1 | B -> 2
+let z = 3
+
+(*** missing pattern after :: ***)
+let f = function x :: -> 1 | [] -> 2
+let z = 3
+
+(*** a record pattern with a missing = ***)
+let f { a ; b = } = a
+let z = 3
+
+(*** a record pattern with a missing } ***)
+let f { a; b = 1 = a
+let z = 3
+
+(*** an expression in a pattern ***)
+let f = function x + 1 -> 1 | _ -> 2
+let z = 3
+
+(*** a lazy pattern without a pattern ***)
+let f = function lazy -> 1 | _ -> 2
+let z = 3
+
+(*** an exception pattern without a pattern ***)
+let f x = match x with exception -> 1 | _ -> 2
+let z = 3
+
+(*** a constraint pattern with a broken type ***)
+let f (x : ) = x
+let z = 3
+
+(*** a labelled parameter with a broken default ***)
+let f ?(x = ) () = x
+let z = 3
+
+(*** a labelled parameter with a broken pattern ***)
+let f ~x:( , ) = x
+let z = 3
+
+(*** an array pattern with a missing |] ***)
+let f [| x; y = x
+let z = 3
+
+(*** a range pattern with a missing bound ***)
+let f = function 'a' .. -> 1 | _ -> 2
+let z = 3
+
+(*** a polymorphic variant pattern with a missing tag ***)
+let f = function ` -> 1 | _ -> 2
+let z = 3
+
+(*** a local open pattern with a missing ) ***)
+let f = function M.(A -> 1 | _ -> 2
+let z = 3
+
+(*** a punned record pattern field with a missing label ***)
+let f { M. ; b } = b
+let z = 3
+
+(*** a parenthesized fun as a parameter ***)
+let f (fun _ -> ()) = 1
+let z = 3

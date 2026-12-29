@@ -1,0 +1,106 @@
+Valid inputs where the heuristics of the recovery could go wrong (a let at
+the start of a line, item keywords inside expressions...). The recovering
+parser must return no errors and exactly the strict parsetree; the driver
+checks this ("!!!" otherwise). The same constructs after an error must be
+parsed as when there is no error.
+
+(*** noast: let ... in chains at column 0 ***)
+let f x =
+let y = x in
+let z = y in
+z
+let g = 1
+
+(*** noast: let at column 0 in a sequence ***)
+let f () =
+  print_string "a";
+let x = 1 in
+x
+
+(*** noast: item keywords inside expressions ***)
+let f (type a) (x : a) =
+  let module M = struct type t = a end in
+  let open M in
+  let exception E of t in
+  match (module M : S) with
+  | exception E _ -> ()
+  | _ -> ignore x
+
+(*** noast: open!, include and module types inside a structure ***)
+module M = struct
+  open! List
+  include struct let x = 1 end
+  module type S = sig type t val x : t end
+end
+
+(*** noast: deeply indented definitions ***)
+module A = struct
+      let x = 1
+  let y = 2
+          let z = 3
+end
+
+(*** noast: let at column 0 after a match ***)
+let f x =
+  match x with
+  | A -> 1
+  | B ->
+let y = 2 in
+y
+
+(*** noast: a class with let and val ***)
+class c =
+  let x = 1 in
+  object
+    val y = x
+    method m = y
+  end
+
+(*** noast: the same constructs after an error ***)
+let broken = (1
+let f x =
+let y = x in
+y
+let g (type a) (x : a) =
+  let module M = struct type t = a end in
+  let open M in
+  x
+
+(*** noast: docstrings and attributes ***)
+(** Documentation *)
+let x = 1 [@@inline]
+
+(** More *)
+type t = A (** of A *) | B (** of B *)
+[@@deriving sexp]
+
+(*** noast: toplevel expressions with ;; ***)
+;; print_int 1
+;; let x = 1 in x
+;; let y = 2
+
+(*** noast: keywords as extension names do not open brackets ***)
+let f =
+let%struct _ = 1 in
+let%begin.in _ = 2 in
+1
+let g = 2
+
+(*** noast: the infix operator % before keywords that open brackets ***)
+let a =
+let x = 1 % begin 2 end in
+let y = (1 % object end) in
+let z = [ 1 % begin 2 end ] in
+x
+let b =
+let x = (1; %e 2) in
+x
+let c =
+let open! %begin M in
+1
+
+(*** noast: semicolons inside attribute payloads ***)
+let f =
+let y = 1 [@a ;; ] in
+y
+let g = 2

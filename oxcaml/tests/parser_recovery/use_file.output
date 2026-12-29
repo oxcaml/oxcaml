@@ -1,0 +1,269 @@
+==== use_file.use, line 4: an error in an expression phrase [use]
+   4 | let x = 1;;
+   5 | print_int (x + );;
+   6 | let y = 2;;
+---- 1 error
+File "use_file.use", line 5, characters 15-16:
+5 | print_int (x + );;
+                   ^
+Error: Syntax error: unexpected ')', expected an expression
+---- as source, with holes as [%hole]
+let x = 1
+;;print_int (x + ([%hole ]))
+let y = 2
+---- parsetree
+Ptop_def
+  [
+    structure_item (use_file.use[4,112+0]..[4,112+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (use_file.use[4,112+4]..[4,112+5])
+            Ppat_var "x" (use_file.use[4,112+4]..[4,112+5])
+          expression (use_file.use[4,112+8]..[4,112+9])
+            Pexp_constant
+            constant (use_file.use[4,112+8]..[4,112+9])
+              PConst_int (1,None)
+      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (use_file.use[5,124+0]..[5,124+16])
+      Pstr_eval
+      expression (use_file.use[5,124+0]..[5,124+16])
+        Pexp_apply
+        expression (use_file.use[5,124+0]..[5,124+9])
+          Pexp_ident "print_int" (use_file.use[5,124+0]..[5,124+9])
+        [
+          <arg>
+          Nolabel
+            expression (use_file.use[5,124+10]..[5,124+16])
+              Pexp_apply
+              expression (use_file.use[5,124+13]..[5,124+14])
+                Pexp_ident "+" (use_file.use[5,124+13]..[5,124+14])
+              [
+                <arg>
+                Nolabel
+                  expression (use_file.use[5,124+11]..[5,124+12])
+                    Pexp_ident "x" (use_file.use[5,124+11]..[5,124+12])
+                <arg>
+                Nolabel
+                  expression (use_file.use[5,124+14]..[5,124+14]) ghost
+                    Pexp_hole              ]
+        ]
+  ]
+
+Ptop_def
+  [
+    structure_item (use_file.use[6,143+0]..[6,143+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (use_file.use[6,143+4]..[6,143+5])
+            Ppat_var "y" (use_file.use[6,143+4]..[6,143+5])
+          expression (use_file.use[6,143+8]..[6,143+9])
+            Pexp_constant
+            constant (use_file.use[6,143+8]..[6,143+9])
+              PConst_int (2,None)
+      ]
+  ]
+
+
+==== use_file.use, line 9: a missing ;; between an expression and a definition [use]
+   9 | print_int 1
+  10 | let x = 2;;
+---- no errors
+---- as source, with holes as [%hole]
+;;print_int 1
+let x = 2
+---- parsetree
+Ptop_def
+  [
+    structure_item (use_file.use[9,218+0]..[9,218+11])
+      Pstr_eval
+      expression (use_file.use[9,218+0]..[9,218+11])
+        Pexp_apply
+        expression (use_file.use[9,218+0]..[9,218+9])
+          Pexp_ident "print_int" (use_file.use[9,218+0]..[9,218+9])
+        [
+          <arg>
+          Nolabel
+            expression (use_file.use[9,218+10]..[9,218+11])
+              Pexp_constant
+              constant (use_file.use[9,218+10]..[9,218+11])
+                PConst_int (1,None)
+        ]
+  ]
+
+Ptop_def
+  [
+    structure_item (use_file.use[10,230+0]..[10,230+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (use_file.use[10,230+4]..[10,230+5])
+            Ppat_var "x" (use_file.use[10,230+4]..[10,230+5])
+          expression (use_file.use[10,230+8]..[10,230+9])
+            Pexp_constant
+            constant (use_file.use[10,230+8]..[10,230+9])
+              PConst_int (2,None)
+      ]
+  ]
+
+
+==== use_file.use, line 13: directives and errors [use]
+  13 | #directory "foo";;
+  14 | let x = (1;;
+  15 | #use "bar.ml";;
+  16 | let y = 2;;
+---- 1 error
+File "use_file.use", line 14, characters 10-12:
+14 | let x = (1;;
+               ^^
+Error: Syntax error: ) expected
+File "use_file.use", line 14, characters 8-9:
+14 | let x = (1;;
+             ^
+  This ( might be unmatched
+---- as source, with holes as [%hole]
+#directory  "foo"
+let x = 1
+#use  "bar.ml"
+let y = 2
+---- parsetree
+Ptop_dir "directory"
+Pdir_string "foo"
+
+Ptop_def
+  [
+    structure_item (use_file.use[14,294+0]..[14,294+10])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (use_file.use[14,294+4]..[14,294+5])
+            Ppat_var "x" (use_file.use[14,294+4]..[14,294+5])
+          expression (use_file.use[14,294+8]..[14,294+10])
+            Pexp_constant
+            constant (use_file.use[14,294+9]..[14,294+10])
+              PConst_int (1,None)
+      ]
+  ]
+
+Ptop_dir "use"
+Pdir_string "bar.ml"
+
+Ptop_def
+  [
+    structure_item (use_file.use[16,323+0]..[16,323+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (use_file.use[16,323+4]..[16,323+5])
+            Ppat_var "y" (use_file.use[16,323+4]..[16,323+5])
+          expression (use_file.use[16,323+8]..[16,323+9])
+            Pexp_constant
+            constant (use_file.use[16,323+8]..[16,323+9])
+              PConst_int (2,None)
+      ]
+  ]
+
+
+==== use_file.use, line 19: a broken directive [use]
+  19 | #use let;;
+  20 | let y = 2;;
+---- 1 error
+File "use_file.use", line 19, characters 8-10:
+19 | #use let;;
+             ^^
+Error: Syntax error: unexpected ';;', expected a pattern
+---- as source, with holes as [%hole]
+#use
+let [%hole ] = [%hole ]
+let y = 2
+---- parsetree
+Ptop_dir "use"
+
+Ptop_def
+  [
+    structure_item (use_file.use[19,365+5]..[19,365+8])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (use_file.use[19,365+8]..[19,365+8]) ghost
+            Ppat_any
+          expression (use_file.use[19,365+8]..[19,365+8]) ghost
+            Pexp_hole      ]
+  ]
+
+Ptop_def
+  [
+    structure_item (use_file.use[20,376+0]..[20,376+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (use_file.use[20,376+4]..[20,376+5])
+            Ppat_var "y" (use_file.use[20,376+4]..[20,376+5])
+          expression (use_file.use[20,376+8]..[20,376+9])
+            Pexp_constant
+            constant (use_file.use[20,376+8]..[20,376+9])
+              PConst_int (2,None)
+      ]
+  ]
+
+
+==== use_file.use, line 23: an expression without ;; at the start [use]
+  23 | 1 +
+  24 | let x = 2;;
+---- 1 error
+File "use_file.use", line 24, characters 0-3:
+24 | let x = 2;;
+     ^^^
+Error: Syntax error: unexpected keyword let, expected an expression
+---- as source, with holes as [%hole]
+;;1 + ([%hole ])
+let x = 2
+---- parsetree
+Ptop_def
+  [
+    structure_item (use_file.use[23,437+0]..[23,437+3])
+      Pstr_eval
+      expression (use_file.use[23,437+0]..[23,437+3])
+        Pexp_apply
+        expression (use_file.use[23,437+2]..[23,437+3])
+          Pexp_ident "+" (use_file.use[23,437+2]..[23,437+3])
+        [
+          <arg>
+          Nolabel
+            expression (use_file.use[23,437+0]..[23,437+1])
+              Pexp_constant
+              constant (use_file.use[23,437+0]..[23,437+1])
+                PConst_int (1,None)
+          <arg>
+          Nolabel
+            expression (use_file.use[23,437+3]..[23,437+3]) ghost
+              Pexp_hole        ]
+  ]
+
+Ptop_def
+  [
+    structure_item (use_file.use[24,441+0]..[24,441+9])
+      Pstr_value Nonrec
+      [
+        <def>
+          pattern (use_file.use[24,441+4]..[24,441+5])
+            Ppat_var "x" (use_file.use[24,441+4]..[24,441+5])
+          expression (use_file.use[24,441+8]..[24,441+9])
+            Pexp_constant
+            constant (use_file.use[24,441+8]..[24,441+9])
+              PConst_int (2,None)
+      ]
+  ]
+
+---- the strict parser fails differently:
+File "use_file.use", line 24, characters 9-11:
+24 | let x = 2;;
+              ^^
+Error: Syntax error: unexpected ';;', expected 'in'
+
+==== 5 cases, 0 violations

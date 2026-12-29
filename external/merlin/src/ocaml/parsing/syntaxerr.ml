@@ -23,6 +23,20 @@ type invalid_package_type =
   | Neither_identifier_nor_with_type
   | Misplaced_attribute
 
+type found =
+  | End_of_input
+  | Found of { category : string; text : string }
+
+type expected =
+  | Construct of string
+  | Symbol of string
+
+type unexpected =
+  { loc : Location.t;
+    found : found;
+    expected : expected list;
+    notes : Location.msg list }
+
 type error =
     Unclosed of Location.t * string * Location.t * string
   | Expecting of Location.t * string
@@ -41,6 +55,7 @@ type error =
   | Let_mutable_not_allowed_in_class_definition of Location.t
   | Let_mutable_not_allowed_with_function_bindings of Location.t
   | Block_access_bad_paren of Location.t
+  | Unexpected of unexpected
 
 exception Error of error
 exception Escape_error
@@ -63,6 +78,7 @@ let location_of_error = function
   | Let_mutable_not_allowed_in_class_definition l -> l
   | Let_mutable_not_allowed_with_function_bindings l -> l
   | Block_access_bad_paren l -> l
+  | Unexpected { loc; _ } -> loc
 
 let ill_formed_ast loc s =
   raise (Error (Ill_formed_ast (loc, s)))

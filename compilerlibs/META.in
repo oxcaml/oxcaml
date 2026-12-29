@@ -11,6 +11,14 @@ package "common" (
   archive(native) = "ocamlcommon.cmxa"
 )
 
+package "menhir-parser" (
+  requires = "compiler-libs.common"
+  version = "@VERSION@"
+  description = "The Menhir grammar of the compiler, which it doesn't use"
+  archive(byte) = "ocamlmenhirparser.cma"
+  archive(native) = "ocamlmenhirparser.cmxa"
+)
+
 package "frontend" (
   requires = "compiler-libs compiler-libs.common"
   version = "@VERSION@"

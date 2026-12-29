@@ -1,0 +1,111 @@
+The other entry points: expressions, patterns, types, module types, module
+expressions, longidents and compilation units. Trailing garbage after a
+valid construct must be reported, and the construct kept.
+
+(*** missing operand ***)
+1 +
+
+(*** trailing garbage after an expression ***)
+f x )
+
+(*** trailing ;; after an expression ***)
+f x ;;
+
+(*** a definition where an expression is expected ***)
+let x = 1
+
+(*** an expression with an error in the middle ***)
+f (a + ) b
+
+(*** an empty expression ***)
+
+(*** pat: missing ) ***)
+(x, y
+
+(*** pat: trailing garbage ***)
+Some x -> y
+
+(*** pat: a pattern with an expression ***)
+x + 1
+
+(*** pat: an or-pattern with a missing alternative ***)
+A | | B
+
+(*** type: missing result type ***)
+int ->
+
+(*** type: trailing garbage ***)
+int list )
+
+(*** type: broken tuple ***)
+int * * string
+
+(*** type: unclosed polymorphic variant ***)
+[ `A | `B
+
+(*** type: empty ***)
+
+(*** mty: missing end ***)
+sig val x : int
+
+(*** mty: broken with constraint ***)
+S with type t =
+
+(*** mty: functor type without a result ***)
+functor (X : S) ->
+
+(*** mexp: missing end ***)
+struct let x = 1
+
+(*** mexp: broken functor application ***)
+F (X
+
+(*** mexp: trailing garbage ***)
+M.N )
+
+(*** longident: trailing dot ***)
+M.N.
+
+(*** longident: lowercase module ***)
+m.x
+
+(*** longident: empty ***)
+
+(*** val_ident: an operator ***)
+M.( + )
+
+(*** val_ident: a constructor ***)
+M.A
+
+(*** val_ident: unclosed operator ***)
+M.( +
+
+(*** constr_ident: a value ***)
+M.x
+
+(*** constr_ident: trailing garbage ***)
+M.A B
+
+(*** extended_module_path: unclosed application ***)
+F(X
+
+(*** extended_module_path: lowercase ***)
+F(X).y
+
+(*** simple_module_path: an application ***)
+F(X)
+
+(*** type_ident: trailing dot ***)
+M.
+
+(*** type_ident: application path ***)
+F(X).t
+
+(*** unprefixed_compilation_unit: bad instance ***)
+F[P:
+
+(*** unprefixed_compilation_unit: dotted ***)
+Pack.A
+
+(*** unprefixed_compilation_unit: valid ***)
+F[P:A][Q:B]

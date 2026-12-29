@@ -1,0 +1,154 @@
+; Equivalence tests of the hand-written parser (parsing/parser.ml) with the
+; Menhir grammar (parsing/parser.mly). See parser_equivalence.ml.
+
+; The LR(1) automaton of the grammar, before and after conflict resolution,
+; for the generation of sentences. The flags that affect its construction are
+; those of the menhir stanza in the root dune file.
+
+(rule
+ (targets grammar.automaton grammar.automaton.resolved grammar.ml grammar.mli)
+ (deps
+  (:mly %{project_root}/parsing/parser.mly))
+ (action
+  (progn
+   (copy %{mly} grammar.mly)
+   (run
+    %{bin:menhir}
+    --external-tokens
+    Parser_token
+    --lalr
+    --table
+    --dump
+    --dump-resolved
+    --unused-token
+    COMMENT
+    --unused-token
+    DOCSTRING
+    --unused-token
+    EOL
+    --unused-token
+    GREATERRBRACKET
+    grammar.mly))))
+
+; A variant of the grammar with two precedence changes, to check that the tests
+; detect them: INFIXOP2 and PLUS become right-associative, and COLONCOLON
+; left-associative.
+
+(rule
+ (targets parser_mutant.mly)
+ (deps
+  (:mly %{project_root}/parsing/parser.mly))
+ (action
+  (with-stdout-to
+   parser_mutant.mly
+   (run
+    sed
+    -e
+    "s/^%left     INFIXOP2 PLUS PLUSDOT/%right    INFIXOP2 PLUS PLUSDOT/"
+    -e
+    "s/^%right    COLONCOLON /%left     COLONCOLON /"
+    %{mly}))))
+
+(menhir
+ (modules parser_mutant)
+ (flags
+  --external-tokens
+  Parser_token
+  --lalr
+  --table
+  --fixed-exception
+  --strategy
+  simplified
+  --unused-token
+  COMMENT
+  --unused-token
+  DOCSTRING
+  --unused-token
+  EOL
+  --unused-token
+  GREATERRBRACKET))
+
+(library
+ (name parser_mutant)
+ (modules parser_mutant)
+ (flags
+  (:standard -w -67))
+ (libraries ocamlcommon)
+ (preprocess
+  (per_module
+   ((action
+     (progn
+      (echo "module MenhirLib = CamlinternalMenhirLib")
+      (run cat %{input-file})))
+    parser_mutant))))
+
+(executable
+ (name parser_equivalence)
+ (modules
+  tok
+  automaton
+  lr
+  harness
+  generate
+  mutate
+  shrink
+  report
+  variants
+  parser_equivalence)
+ (libraries ocamlcommon ocamlmenhirparser parser_mutant)
+ (foreign_stubs
+  (language c)
+  (names alarm_stubs)))
+
+; The bounded deterministic run, part of [make runtest]: generation from the
+; automaton, random sentences, mutations, snippets, and a corpus of tests of
+; the syntax (with mutations).
+
+(rule
+ (alias runtest)
+ (deps
+  grammar.automaton
+  grammar.automaton.resolved
+  (source_tree %{project_root}/testsuite/tests/parsing)
+  (source_tree %{project_root}/testsuite/tests/parse-errors)
+  (source_tree %{project_root}/testsuite/tests/tool-ocamldoc)
+  (source_tree %{project_root}/testsuite/tests/typing-local)
+  (source_tree %{project_root}/testsuite/tests/typing-labeled-tuples)
+  (source_tree %{project_root}/testsuite/tests/quotation)
+  (source_tree %{project_root}/testsuite/tests/let-syntax)
+  (source_tree %{project_root}/testsuite/tests/comprehensions))
+ (action
+  (run
+   %{exe:parser_equivalence.exe}
+   ci
+   -quiet
+   -automaton
+   grammar.automaton
+   %{project_root}/testsuite/tests/parsing
+   %{project_root}/testsuite/tests/parse-errors
+   %{project_root}/testsuite/tests/tool-ocamldoc
+   %{project_root}/testsuite/tests/typing-local
+   %{project_root}/testsuite/tests/typing-labeled-tuples
+   %{project_root}/testsuite/tests/quotation
+   %{project_root}/testsuite/tests/let-syntax
+   %{project_root}/testsuite/tests/comprehensions)))
+
+; Checks of the tests themselves: Menhir against itself and against broken
+; variants of it (see variants.ml). Not part of runtest.
+
+(rule
+ (alias parser-equivalence-selftest)
+ (deps
+  grammar.automaton
+  grammar.automaton.resolved
+  (source_tree %{project_root}/testsuite/tests/parsing))
+ (action
+  (run
+   %{exe:parser_equivalence.exe}
+   selftest
+   -quiet
+   -max-clusters
+   10
+   -automaton
+   grammar.automaton
+   %{project_root}/testsuite/tests/parsing)))
