@@ -1027,15 +1027,10 @@ let rec classify_boxing = function
   | Pvalue _ | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
   | Punboxed_vector _ | Punboxed_mask | Paddressable _ ->
     Block
-  | Punboxed_product elements ->
-    (* CR zeisbach: this is still suspicious! *)
-    (* Bytecode boxes all products as blocks *)
-    if not (Clflags.is_flambda2 ())
-    then Block
-    else (
-      match unboxed_product_represented_as_box_of elements with
-      | None -> Block
-      | Some box_of -> classify_boxing box_of)
+  | Punboxed_product elements -> (
+    match unboxed_product_represented_as_box_of elements with
+    | None -> Block
+    | Some box_of -> classify_boxing box_of)
   | Ptop -> Misc.fatal_error "Lambda.classify_boxing: Ptop layout"
   | Pbottom -> Misc.fatal_error "Lambda.classify_boxing: Pbottom layout"
   | Psplicevar ident -> fatal_error_unevaluated_splice_var ident

@@ -381,8 +381,21 @@ let classify_boxing ~prim_name (layout : Lambda.layout) =
       "Blambda_of_lambda: %s: vector or mask layout %a should have been \
        rejected by [Slambda.check_box_layout]"
       prim_name Printlambda.layout layout
+  | Punboxed_product _ -> (
+    match Lambda.classify_boxing layout with
+    | Block as boxing -> boxing
+    | Tagged _ | Tagged_int32_if_fits | Tagged_float32_if_fits | Boxed_float
+    | Void_immediate ->
+      (* CR box: We would like to support multiple [inherit] fields and box
+         products like [bits8 inherit & empty] as tagged immediates. In such
+         cases, products might not be classified as [Block]s.
+         For now, every product has an addressable component, so this error
+         is not reachable (which is why it is still an error, for now). *)
+      Misc.fatal_errorf
+        "Blambda_of_lambda: %s: product layout %a should be boxed as a block."
+        prim_name Printlambda.layout layout)
   | Pvoid | Pvalue _ | Punboxed_or_untagged_integer _ | Punboxed_float _
-  | Punboxed_product _ | Paddressable _ | Ptop | Pbottom | Psplicevar _ ->
+  | Paddressable _ | Ptop | Pbottom | Psplicevar _ ->
     Lambda.classify_boxing layout
 
 (** [in_place_copy_array_slice ~length ~offset ~array ~elt] evaluates [length],
