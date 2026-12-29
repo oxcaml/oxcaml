@@ -522,10 +522,9 @@ end = struct
                     Printcfg.basic_desc basic.desc cur_stack_offset
                     (Label.to_string lbl_handler)
                     handler_block.stack_offset);
-            cur_stack_offset + Proc.trap_size_in_bytes ()
+            cur_stack_offset + Proc.trap_size_in_bytes
           | Poptrap { lbl_handler = _ } ->
-            check_new_stack_offset
-              (cur_stack_offset - Proc.trap_size_in_bytes ())
+            check_new_stack_offset (cur_stack_offset - Proc.trap_size_in_bytes)
           | Op (Stackoffset n) -> check_new_stack_offset (cur_stack_offset + n)
           | Op
               ( Move | Spill | Reload | Const_int _ | Const_float _

@@ -216,12 +216,16 @@ jobs:
             oxcaml_llvm_source_branch: oxcaml-llvm-plugin
             sysdeps: gdb
 
+          # CR yusumez: llvmize doesn't need frame pointers anymore, so the name
+          # is misleading.
+          # CR-someday yusumez: It might be nice to have a separate frame
+          # pointer configuration for llvmize tests.
           - name: frame-pointers llvmize-tests (x86_64-linux)
-            config: --enable-frame-pointers
+            config: --enable-multidomain --enable-poll-insertion
             os: warp-ubuntu-latest-x64-8x
             llvmize_tests_only: true
-            oxcaml_llvm_tag: oxcaml-llvmize-16.0.6-minus4
-            oxcaml_llvm_source_branch: llvmize-oxcaml
+            oxcaml_llvm_tag: oxcaml-llvmize-21.1.0+oxcaml1
+            oxcaml_llvm_source_branch: llvmize-oxcaml-v2
             sysdeps: gdb
 
           - name: musl (x86_64-linux)

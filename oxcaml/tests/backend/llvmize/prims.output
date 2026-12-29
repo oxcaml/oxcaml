@@ -1,0 +1,21 @@
+== float32_bits
+3fc00000
+bf800000
+3.141593
+2.500000
+3.500000
+== nothing_return
+1.500000
+fail
+== domain_state
+dls: true true
+tls: true true
+domain index: true
+thread id: true
+== noalloc
+add: 42
+scale: 6.0
+sum8: 87654321
+fill: .xx.
+sum3: 256
+fill_loop: ..y.

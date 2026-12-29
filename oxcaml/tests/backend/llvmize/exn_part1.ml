@@ -17,9 +17,6 @@ let[@inline never] [@local never] raise_exn1_catch_exn2_from_ocaml () =
 
 let[@inline never] [@local never] secret x = x + 1
 
-(* This is because we don't have frametables now and external C calls might
-   trigger the GC, which will try to look up the frametable at the callsite and
-   fail. *)
 let[@inline never] [@local never] my_print_int n =
   print_int n;
   print_newline ()
