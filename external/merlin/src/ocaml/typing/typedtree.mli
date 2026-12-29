@@ -711,7 +711,8 @@ and expression_desc =
   | Texp_while of {
       wh_cond : expression;
       wh_body : expression;
-      wh_body_sort : Jkind.sort
+      wh_body_sort : Jkind.sort;
+      wh_label : Ident.t;
     }
   | Texp_for of {
       for_id  : Ident.t;
@@ -722,6 +723,7 @@ and expression_desc =
       for_dir  : direction_flag;
       for_body : expression;
       for_body_sort : Jkind.sort;
+      for_label : Ident.t;
     }
   | Texp_send of expression * meth * apply_position
   | Texp_new of
@@ -768,6 +770,7 @@ and expression_desc =
       placeholder. This is in contrast to a Texp_hole, which is used in overwrite
       expressions *)
   | Texp_typed_hole
+  | Texp_break of Ident.t
 
 and meth =
     Tmeth_name of string
