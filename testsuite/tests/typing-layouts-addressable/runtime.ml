@@ -94,3 +94,24 @@ let () =
   let #(a, b) = #(F64a.of_float_u #10.5, F64a.of_float_u #11.5) in
   check a 10.5;
   check b 11.5
+
+(* Multi-field records with an [inherit] last field *)
+
+type inh = { s : string; f : float#; inherit p : #(float# * string) }
+
+let () =
+  let r = Sys.opaque_identity { s = "a"; f = #1.5; p = #(#2.5, "b") } in
+  let r = Sys.opaque_identity { r with s = "c" } in
+  assert (String.equal r.s "c");
+  assert (Float_u.to_float r.f = 1.5);
+  let #(x, t) = r.p in
+  assert (Float_u.to_float x = 2.5);
+  assert (String.equal t "b")
+
+let () =
+  match Sys.opaque_identity { s = "d"; f = #3.5; p = #(#4.5, "e") } with
+  | { s; f; p = #(x, t) } ->
+    assert (String.equal s "d");
+    assert (Float_u.to_float f = 3.5);
+    assert (Float_u.to_float x = 4.5);
+    assert (String.equal t "e")

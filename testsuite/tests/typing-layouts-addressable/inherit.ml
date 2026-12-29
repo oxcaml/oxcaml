@@ -206,6 +206,110 @@ Error: This variant or record definition does not match that of type "t"
        This is an inherit field and the original is not.
 |}]
 
+module M : sig
+  type t = { inherit a : int8# }
+end = struct
+  type t = { a : int8# }
+end
+[%%expect{|
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type t = { a : int8# }
+5 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig type t = { a : int8#; } end
+       is not included in
+         sig type t = { inherit a : int8#; } end
+       Type declarations do not match:
+         type t = { a : int8#; }
+       is not included in
+         type t = { inherit a : int8#; }
+       Fields do not match:
+         "a : int8#;"
+       is not the same as:
+         "inherit a : int8#;"
+       The second is an inherit field and the first is not.
+|}]
+
+module M : sig
+  type t = { a : int8# }
+end = struct
+  type t = { inherit a : int8# }
+end
+[%%expect{|
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type t = { inherit a : int8# }
+5 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig type t = { inherit a : int8#; } end
+       is not included in
+         sig type t = { a : int8#; } end
+       Type declarations do not match:
+         type t = { inherit a : int8#; }
+       is not included in
+         type t = { a : int8#; }
+       Fields do not match:
+         "inherit a : int8#;"
+       is not the same as:
+         "a : int8#;"
+       The first is an inherit field and the second is not.
+|}]
+
+module M : sig
+  type t = { x : int; inherit a : int8# }
+end = struct
+  type t = { x : int; a : int8# }
+end
+[%%expect{|
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type t = { x : int; a : int8# }
+5 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig type t = { x : int; a : int8#; } end
+       is not included in
+         sig type t = { x : int; inherit a : int8#; } end
+       Type declarations do not match:
+         type t = { x : int; a : int8#; }
+       is not included in
+         type t = { x : int; inherit a : int8#; }
+       Fields do not match:
+         "a : int8#;"
+       is not the same as:
+         "inherit a : int8#;"
+       The second is an inherit field and the first is not.
+|}]
+
+module M : sig
+  type t = { x : int; a : int8# }
+end = struct
+  type t = { x : int; inherit a : int8# }
+end
+[%%expect{|
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type t = { x : int; inherit a : int8# }
+5 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig type t = { x : int; inherit a : int8#; } end
+       is not included in
+         sig type t = { x : int; a : int8#; } end
+       Type declarations do not match:
+         type t = { x : int; inherit a : int8#; }
+       is not included in
+         type t = { x : int; a : int8#; }
+       Fields do not match:
+         "inherit a : int8#;"
+       is not the same as:
+         "a : int8#;"
+       The first is an inherit field and the second is not.
+|}]
+
 (* The most precise kinds that these currently have. *)
 (* CR box: Boxed records with an [inherit] field get kind [value], with no mode
    crossing. We should give them more precise kinds. *)
@@ -262,9 +366,22 @@ Error: The layout of type "int8# tp" is value
        Note: The layout of immediate is value non_pointer.
 |}]
 
-type t = { a : int; inherit b : int8# }
+(* Boxed records with more than one field are still blocks *)
+type t : immutable_data = { a : int; inherit b : int8# }
+type u : immediate & bits8 inherit = t#
+
+type tf : immutable_data = { a : float; inherit b : float# }
+type uf : value & float64 inherit = tf#
+
+type ('a : any) tp : immutable_data with 'a = { a : int; inherit b : 'a }
+type ('a : any) up : immediate & any inherit with 'a = 'a tp#
 [%%expect{|
 type t = { a : int; inherit b : int8#; }
+type u = t#
+type tf = { a : float; inherit b : float#; }
+type uf = tf#
+type ('a : any) tp = { a : int; inherit b : 'a; }
+type ('a : any) up = 'a tp#
 |}]
 
 type t : value & bits8 inherit = #{ a : int; inherit b : int8# }
@@ -408,4 +525,32 @@ Line 4, characters 18-19:
 4 | let bad () = (.b.#a.#i)
                       ^
 Error: Block indices cannot go through the "inherit" field "a".
+|}]
+
+(**** Recursive definitions ****)
+
+(* Records with [inherit] fields are not pre-allocated *)
+type boxed = { inherit f : float# }
+type tagged = { inherit i : int8# }
+let () =
+  let rec get () = b, t
+  and b = { f = #1.0 }
+  and t = { i = #3s } in
+  match get () with
+  | { f = #1.0 }, { i = #3s } -> ()
+  | _ -> assert false
+[%%expect{|
+type boxed = { inherit f : float#; }
+type tagged = { inherit i : int8#; }
+|}]
+
+(* CR zeisbach: update value rec check to use record representation *)
+type t = { next : t; inherit i : int }
+let rec x = { next = x; i = 1 }
+[%%expect{|
+type t = { next : t; inherit i : int; }
+Line 2, characters 12-31:
+2 | let rec x = { next = x; i = 1 }
+                ^^^^^^^^^^^^^^^^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
