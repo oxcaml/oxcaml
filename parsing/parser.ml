@@ -3682,20 +3682,12 @@ and expr_colon_package_type p =
     expecting p (fun token -> token == COLON || token == COLONGREATER) expr
   in
   match p.token with
-  | COLON ->
-    advance p;
-    let ty =
-      expecting p (is_token COLONGREATER) package_type
-    in
-    if accept p COLONGREATER then begin
-      let ty' = package_type p in
-      ghexp ~loc:(sloc p startp) (Pexp_coerce (e, Some ty, ty'))
-    end
-    else ghexp_constraint ~loc:(sloc p startp) ~exp:e ~cty:(Some ty) ~modes:[]
-  | COLONGREATER ->
-    advance p;
-    let ty = package_type p in
-    ghexp ~loc:(sloc p startp) (Pexp_coerce (e, None, ty))
+  | COLON | COLONGREATER ->
+    let after_colon p = expecting p (is_token COLONGREATER) package_type, [] in
+    let target p = package_type p, [] in
+    let constr, modes = type_constraint_gen p ~after_colon ~target in
+    mkexp_type_constraint_with_modes ~ghost:true ~loc:(sloc p startp) ~modes
+      e constr
   | _ -> e
 
 (* [module_constraint], at [:] or [@] *)
@@ -6320,33 +6312,18 @@ and let_binding_body_ident p ~poly ~startp name modes0 =
         ~modes:[]
     in
     pat, exp, None, modes0 @ modes1, false, poly
-  | COLON ->
-    advance p;
-    let typ, modes1 =
-      expecting p (is_token EQUAL) poly_type_with_optional_modes
+  | COLON | COLONGREATER ->
+    let constr, modes1 =
+      expecting p (is_token EQUAL) (fun p ->
+          type_constraint_gen p ~after_colon:poly_type_with_optional_modes
+            ~target:core_type_with_optional_modes)
     in
-    if
-      modes1 = [] && p.token == COLONGREATER
-      && not (is_strictly_poly_type typ)
-    then begin
-      advance p;
-      let coercion, modes1 =
-        expecting p (is_token EQUAL) core_type_with_optional_modes
-      in
-      with_constraint
-        (Some (Pvc_coercion { ground = Some typ; coercion }))
-        modes1
-    end
-    else
-      with_constraint
-        (Some (Pvc_constraint { locally_abstract_univars = []; typ }))
-        modes1
-  | COLONGREATER ->
-    advance p;
-    let coercion, modes1 =
-      expecting p (is_token EQUAL) core_type_with_optional_modes
+    let constr =
+      match constr with
+      | Pconstraint typ -> Pvc_constraint { locally_abstract_univars = []; typ }
+      | Pcoerce (ground, coercion) -> Pvc_coercion { ground; coercion }
     in
-    with_constraint (Some (Pvc_coercion { ground = None; coercion })) modes1
+    with_constraint (Some constr) modes1
   | AT ->
     let modes1 = at_mode_expr p in
     with_constraint None modes1
@@ -6567,36 +6544,36 @@ and match_case_body p =
 
 (* Type constraints *)
 
-and type_constraint p =
+(* [: t], [: t :> u] or [:> u]. Only the final type may carry modes, and
+   the strictly polymorphic types allowed after [:] in a let binding cannot
+   be the source of a coercion. *)
+and type_constraint_gen p ~after_colon ~target =
   match p.token with
   | COLON ->
     advance p;
-    let ty = core_type p in
-    if accept p COLONGREATER then Pcoerce (Some ty, core_type p)
-    else Pconstraint ty
-  | COLONGREATER ->
-    advance p;
-    Pcoerce (None, core_type p)
-  | _ ->
-    unexpected p [sym COLON; sym COLONGREATER];
-    Pconstraint (typ_hole p)
-
-and type_constraint_with_modes p =
-  match p.token with
-  | COLON ->
-    advance p;
-    let ty, modes = core_type_with_optional_modes p in
-    if modes = [] && accept p COLONGREATER then
-      let ty', modes = core_type_with_optional_modes p in
-      Pcoerce (Some ty, ty'), modes
-    else Pconstraint ty, modes
-  | COLONGREATER ->
-    advance p;
-    let ty, modes = core_type_with_optional_modes p in
-    Pcoerce (None, ty), modes
+    type_constraint_rest p (after_colon p) ~target
+  | COLONGREATER -> coercion p None ~target
   | _ ->
     unexpected p [sym COLON; sym COLONGREATER];
     Pconstraint (typ_hole p), []
+
+and type_constraint_rest p (ty, modes) ~target =
+  if p.token == COLONGREATER && modes = [] && not (is_strictly_poly_type ty)
+  then coercion p (Some ty) ~target
+  else Pconstraint ty, modes
+
+and coercion p ground ~target =
+  advance p;
+  let ty, modes = target p in
+  Pcoerce (ground, ty), modes
+
+and type_constraint p =
+  let ty p = core_type p, [] in
+  fst (type_constraint_gen p ~after_colon:ty ~target:ty)
+
+and type_constraint_with_modes p =
+  type_constraint_gen p ~after_colon:core_type_with_optional_modes
+    ~target:core_type_with_optional_modes
 
 (* [constraint_]: a type constraint and/or modes. *)
 and constraint_ p =
@@ -6953,25 +6930,16 @@ and paren_seq_expr ~unit p =
 
 (* At a [:] or a [:>] *)
 and opt_type_constraint_with_modes p =
+  let with_type (constr, modes) = Some constr, modes in
   match p.token with
   | COLON ->
     advance p;
     if p.token == AT then None, at_mode_expr p
-    else begin
-      let ty, modes =
-        expecting p (is_token COLONGREATER) core_type_with_optional_modes
-      in
-      match p.token, modes with
-      | COLONGREATER, [] ->
-        advance p;
-        let ty', modes = core_type_with_optional_modes p in
-        Some (Pcoerce (Some ty, ty')), modes
-      | _ -> Some (Pconstraint ty), modes
-    end
-  | _ ->
-    expect p COLONGREATER;
-    let ty, modes = core_type_with_optional_modes p in
-    Some (Pcoerce (None, ty)), modes
+    else
+      let parse_type = core_type_with_optional_modes in
+      let ty = expecting p (is_token COLONGREATER) parse_type in
+      with_type (type_constraint_rest p ty ~target:parse_type)
+  | _ -> with_type (type_constraint_with_modes p)
 
 (* [(.l ...)] and [(.idx_imm(e) ...)], after the [(] *)
 and block_access p =
