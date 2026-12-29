@@ -329,15 +329,22 @@ type w = { inherit w : int32_u; }
 type t : immutable_data = { inherit i : int }
 type ('a : value) tp : immutable_data with 'a = { inherit a : 'a list }
 
-(* Not a flat float record, so it has an unboxed version *)
-type tf : immutable_data = { inherit x : float }
-type uf : value = tf#
-
 [%%expect{|
 type t = { inherit i : int; }
 type 'a tp = { inherit a : 'a list; }
-type tf = { inherit x : float; }
+|}]
+
+(* [float] is already addressable, so [inherit] has no effect: this is still a
+   flat float record, which has no unboxed version. *)
+type tf : immutable_data = { inherit x : float }
 type uf = tf#
+[%%expect{|
+type tf = { inherit x : float; }
+Line 2, characters 10-13:
+2 | type uf = tf#
+              ^^^
+Error: The type "tf" has no unboxed version.
+Hint: Float records don't get unboxed versions.
 |}]
 
 (* Must be rejected *)

@@ -2189,24 +2189,11 @@ let compute_record_repr
   | ~values:true, ~float64s:false, ~non_float64_unboxed_fields:false,
       ~voids:false, .. ->
     Ok Record_boxed
-  (* All-nonatomic-float records are stored as flat float records,
-     unless there is an [inherit] field, to preserve the boxing invariant.
-
-     With [[@@represent_as_float_array]], all-nonatomic-float64 records are
-     stored as flat float records as well (and cannot have [inherit] fields).
-  *)
+  (* All-nonatomic-float records are stored as flat float records. *)
   | ~values:false, ~floats:true, ~atomic_floats:false,
       ~float64s:false, ~non_float64_unboxed_fields:false,
       ~voids:false, ~first_any:None ->
-    let has_inherit =
-      List.exists
-        (fun { lbl; _ } ->
-          match lbl.Types.ld_inherit with
-          | Inherited -> true
-          | Not_inherited -> false)
-        lbl_reprs
-    in
-    if has_inherit then Ok Record_boxed else Ok Record_float
+    Ok Record_float
   (* Records with atomic float fields cannot use flat representation *)
   | ~atomic_floats:true, ~first_any:None, .. ->
     if warn && floats && not values
