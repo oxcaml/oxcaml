@@ -23,6 +23,8 @@ let () =
   let n : int = Js.Unsafe.eval_string "-(2**31)" in
   Printf.printf "%d\n" (n - 1);
   Printf.printf "%.1f\n" (Js.float_of_number (Js.Unsafe.eval_string "2**40 + 0.5"));
+  let z = Js.float_of_number (Js.Unsafe.eval_string "-0") in
+  print_endline (if Float.sign_bit z then "-0" else "0");
   let s : Js.js_string Js.t =
     Js.Unsafe.meth_call
       (Js.string "hello")
