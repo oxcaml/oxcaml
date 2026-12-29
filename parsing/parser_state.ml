@@ -438,15 +438,15 @@ let has_items = function
    identifier of an attribute), until the end of the input or a [;;]. The result
    is then [at_end], or [at_inner_semisemi] at a [;;] that is in a bracket that
    was opened during the scan and contains items ([brackets] are those
-   brackets). Such a [;;] doesn't end the phrase, so the recovering parser
-   scans past it, except in a toplevel phrase: it may not be closed, and what
-   follows the [;;] belongs to the next phrase. *)
+   brackets). Such a [;;] doesn't end the phrase, so the scan goes on past it,
+   except in a toplevel phrase: the bracket may not be closed, and what follows
+   the [;;] then belongs to the next phrase. *)
 let scan ?at_inner_semisemi p ~init ~at_end ~step =
   let rec loop i acc state brackets token startp ~previous =
     match token with
     | EOF -> at_end
     | SEMISEMI when not (List.exists has_items brackets) -> at_end
-    | SEMISEMI when not p.recovering || p.s.phrase ->
+    | SEMISEMI when p.s.phrase ->
       Option.value at_inner_semisemi ~default:at_end
     | _ ->
       let token, state = in_attribute_id state token in
