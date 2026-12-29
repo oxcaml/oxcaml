@@ -310,6 +310,59 @@ Error: Signature mismatch:
        The first is an inherit field and the second is not.
 |}]
 
+(* [inherit] must agree even when it has no effect *)
+module M : sig
+  type t = { inherit i : int }
+end = struct
+  type t = { i : int }
+end
+[%%expect{|
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type t = { i : int }
+5 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig type t = { i : int; } end
+       is not included in
+         sig type t = { inherit i : int; } end
+       Type declarations do not match:
+         type t = { i : int; }
+       is not included in
+         type t = { inherit i : int; }
+       Fields do not match:
+         "i : int;"
+       is not the same as:
+         "inherit i : int;"
+       The second is an inherit field and the first is not.
+|}]
+
+module M : sig
+  type t = { i : int }
+end = struct
+  type t = { inherit i : int }
+end
+[%%expect{|
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type t = { inherit i : int }
+5 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig type t = { inherit i : int; } end
+       is not included in
+         sig type t = { i : int; } end
+       Type declarations do not match:
+         type t = { inherit i : int; }
+       is not included in
+         type t = { i : int; }
+       Fields do not match:
+         "inherit i : int;"
+       is not the same as:
+         "i : int;"
+       The first is an inherit field and the second is not.
+|}]
+
 (* The most precise kinds that these currently have. *)
 (* CR box: Boxed records with an [inherit] field get kind [value_or_null], with
    no mode crossing. We should give them more precise (box) kinds. *)
@@ -461,15 +514,30 @@ Line 1, characters 12-39:
 Error: The label "a" must be mutable to be declared atomic.
 |}]
 
+(* [inherit] is not supported in [@@unboxed] records. *)
+
 type t = { inherit a : int8# } [@@unboxed]
 [%%expect{|
 Line 1, characters 11-28:
 1 | type t = { inherit a : int8# } [@@unboxed]
                ^^^^^^^^^^^^^^^^^
-Warning 223 [redundant-inherit]: Redundant "inherit" field:
-  an "[@@unboxed]" record does not make its field addressable.
+Error: "inherit" is not supported on "[@@unboxed]" records
+|}]
 
-type t = { inherit a : int8#; } [@@unboxed]
+type t = { inherit s : string } [@@unboxed]
+[%%expect{|
+Line 1, characters 11-29:
+1 | type t = { inherit s : string } [@@unboxed]
+               ^^^^^^^^^^^^^^^^^^
+Error: "inherit" is not supported on "[@@unboxed]" records
+|}]
+
+type t = { inherit a : int8# } [@@ocaml.unboxed]
+[%%expect{|
+Line 1, characters 11-28:
+1 | type t = { inherit a : int8# } [@@ocaml.unboxed]
+               ^^^^^^^^^^^^^^^^^
+Error: "inherit" is not supported on "[@@unboxed]" records
 |}]
 
 (* [inherit] is not supported in any constructors. *)

@@ -92,6 +92,7 @@ type error =
   | Unboxed_atomic_label
   | Inherit_unsupported
   | Inherit_in_inlined_record
+  | Inherit_in_unboxed_record
   | Inherit_mutable_label
   | Inherit_with_represent_as_float_array
   | Recursive_abbrev of string * Env.t * reaching_type_path
@@ -605,8 +606,10 @@ let transl_labels (type rep) ~(record_form : rep record_form) ~new_var_jkind
     let err =
       match (kloc : jkind_sort_loc) with
       | Inlined_record _ -> Inherit_in_inlined_record
-      | Record _ | Record_unboxed_product | Cstr_tuple _ | Mixed_product
-      | External | External_with_layout_poly -> Inherit_unsupported
+      | Record { unboxed = true } -> Inherit_in_unboxed_record
+      | Record { unboxed = false } | Record_unboxed_product | Cstr_tuple _
+      | Mixed_product | External | External_with_layout_poly ->
+        Inherit_unsupported
     in
     Error.log_and_raise loc err
   in
@@ -616,14 +619,12 @@ let transl_labels (type rep) ~(record_form : rep record_form) ~new_var_jkind
       Error.log_and_raise pld_loc Inherit_mutable_label
     (* [inherit] (without [mutable]) is allowed on only the last field of a
        non-[@@unboxed] record. *)
-    | [{ pld_inherit = Inherited; pld_loc; pld_attributes; _ }] ->
+    | [{ pld_inherit = Inherited; pld_loc; _ }] ->
       (match (kloc : jkind_sort_loc) with
        | Record { unboxed = false } | Record_unboxed_product -> ()
-       | Record { unboxed = true } ->
-         Builtin_attributes.warning_scope pld_attributes (fun () ->
-           Location.prerr_warning pld_loc Warnings.Redundant_inherit)
-       | Inlined_record _ | Cstr_tuple _ | Mixed_product | External
-       | External_with_layout_poly -> inherit_unsupported pld_loc)
+       | Record { unboxed = true } | Inlined_record _ | Cstr_tuple _
+       | Mixed_product | External | External_with_layout_poly ->
+         inherit_unsupported pld_loc)
     | { pld_inherit = Inherited; pld_loc; _ } :: _ ->
       inherit_unsupported pld_loc
     | { pld_inherit = Not_inherited; _ } :: rest -> check_inherit_labels rest
@@ -5736,6 +5737,10 @@ let report_error ~loc = function
       Location.errorf ~loc
         "%a is not supported on inlined records"
         Style.inline_code "inherit"
+  | Inherit_in_unboxed_record ->
+      Location.errorf ~loc
+        "%a is not supported on %a records"
+        Style.inline_code "inherit" Style.inline_code "[@@unboxed]"
   | Inherit_mutable_label ->
       Location.errorf ~loc "%a fields cannot be mutable"
         Style.inline_code "inherit"
