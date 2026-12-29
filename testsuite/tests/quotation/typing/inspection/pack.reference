@@ -10,23 +10,21 @@ Stdlib.ignore
 
 Stdlib.ignore
   ((fun x -> x)
-     (fun (type a) (((module M) : (module Pack_types.S with type t = a)) :
-        (module Pack_types.S with type t = a)) -> M.x)
+     (fun (type a) ((module M) : (module Pack_types.S with type t = a)) ->
+        M.x)
   : (module Pack_types.S with type t = 'a) -> 'a)
 
 Stdlib.ignore
   ((fun x -> x)
-     (fun (((module M) : (module Pack_types.S with type t = string)) :
-        (module Pack_types.S with type t = string)) -> ((module M) : (module
-        Pack_types.S with type t = string)))
+     (fun ((module M) : (module Pack_types.S with type t = string)) ->
+        ((module M) : (module Pack_types.S with type t = string)))
   : (module Pack_types.S with type t = string) -> (module
   Pack_types.S with type t = string))
 
 Stdlib.ignore
   ((fun x -> x)
-     (fun (type a) (((module M) : (module Pack_types.S with type t = a)) :
-        (module Pack_types.S with type t = a)) -> ((module M) : (module
-        Pack_types.S with type t = a)))
+     (fun (type a) ((module M) : (module Pack_types.S with type t = a)) ->
+        ((module M) : (module Pack_types.S with type t = a)))
   : (module Pack_types.S with type t = 'a) -> (module
   Pack_types.S with type t = 'a))
 

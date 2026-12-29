@@ -410,10 +410,7 @@ let e = Stdlib.Obj.magic_many <[ Stdlib.raise (Failure "") ]> in
 <[ fun (module Stdlib : S) -> $e ]>
 [%%expect {|
 - : <[(module S) -> $('a)]> expr =
-<[
-  fun (((module Stdlib) : (module S)) : (module S)) ->
-    Stdlib.raise (Failure "")
-]>
+<[fun ((module Stdlib) : (module S)) -> Stdlib.raise (Failure "")]>
 |}];;
 (* CR jbachurski: This is wrong -- the inner exn should refer to the
    global [Stdlib], not the extension.

@@ -23,19 +23,16 @@ module type S = sig type t val x : t val i : int end
 let _ = <[ fun (module M : S with type t = T.t) -> M.x ]>
 [%%expect {|
 - : <[(module S with type t = T.t) -> T.t]> expr =
-<[
-  fun (((module M) : (module S with type t = T.t)) : (module
-    S with type t = T.t)) -> M.x
-]>
+<[fun ((module M) : (module S with type t = T.t)) -> M.x]>
 |}]
 
 (* Not fine -- there's a wildcard, which is a type variable under the hood,
    and unpacking needs to have package constraints with closed types *)
 let _ = <[ fun (module M : S with type t = _) -> M.x ]>
 [%%expect {|
-Line 1, characters 23-24:
+Line 1, characters 15-45:
 1 | let _ = <[ fun (module M : S with type t = _) -> M.x ]>
-                           ^
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The type of this packed module contains variables:
        "(module S with type t = 'a)"
 |}]
@@ -46,7 +43,7 @@ Error: The type of this packed module contains variables:
    See ticket 7081. *)
 let _ = <[ fun (module M : S with type t = $T.t) -> M.x ]>
 [%%expect {|
->> Fatal error: Translquote [at line 1, characters 23-24]:
+>> Fatal error: Translquote [at line 1, characters 15-48]:
 Splices cannot appear in type annotations inserted in quotations
 for higher-rank or package types.
 Uncaught exception: Misc.Fatal_error
@@ -55,7 +52,7 @@ Uncaught exception: Misc.Fatal_error
 
 let _ = <[ <[ fun (module M : S with type t = $T.t) -> M.x ]> ]>
 [%%expect {|
->> Fatal error: Translquote [at line 1, characters 26-27]:
+>> Fatal error: Translquote [at line 1, characters 18-51]:
 Splices cannot appear in type annotations inserted in quotations
 for higher-rank or package types.
 Uncaught exception: Misc.Fatal_error

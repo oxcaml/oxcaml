@@ -2502,7 +2502,9 @@ let quote_nonopt loc (lbl : string option) =
   | Some s -> Label.Nonoptional.labelled loc s |> Label.Nonoptional.wrap
 
 let is_module pat =
-  List.mem Tpat_unpack (List.map (fun (extra, _, _) -> extra) pat.pat_extra)
+  List.exists
+    (fun (extra, _, _) -> match extra with Tpat_unpack _ -> true | _ -> false)
+    pat.pat_extra
 
 let rec with_new_idents_pat pat =
   match pat.pat_desc with
@@ -2759,7 +2761,7 @@ let type_for_annotation ~env ~loc typ =
           let lident = Untypeast.lident_of_path Predef.path_eval in
           Ttyp_constr
             (Predef.path_eval, mkloc lident loc, [go (Btype.new_quote_ty ty)])
-        | Tpackage { pack_path; pack_cstrs } ->
+        | Tpackage ({ pack_path; pack_cstrs } as pack) ->
           Ttyp_package
             { tpt_path = pack_path;
               tpt_cstrs =
@@ -2767,7 +2769,7 @@ let type_for_annotation ~env ~loc typ =
                   (fun (parts, ty) ->
                     mkloc (Longident.unflatten parts |> Option.get) loc, go ty)
                   pack_cstrs;
-              tpt_type = Mty_ident pack_path;
+              tpt_type = pack;
               tpt_txt = mkloc (Untypeast.lident_of_path pack_path) loc
             }
         | Tlink _ | Tsubst _ | Tfield _ | Tnil ->
@@ -2805,7 +2807,7 @@ and quote_pat_extra ~env ~scopes loc pat_lam extra =
       (quote_core_type ~scopes ty)
       (quote_modes loc ms)
     |> Pat.wrap
-  | Tpat_unpack -> pat_lam (* handled elsewhere *)
+  | Tpat_unpack _ -> pat_lam (* handled elsewhere *)
   | Tpat_type _ ->
     fatal_errorf "Translquote [at %a]: [#tconst] not implemented."
       Location.print_loc (to_location loc)
@@ -3085,7 +3087,7 @@ and quote_core_type ~scopes ty =
     without_idents_poly names;
     Type.poly loc (quote_loc loc) names_lam body |> Type.wrap
   | Ttyp_package package ->
-    let { tpt_path; tpt_cstrs; tpt_type = _; tpt_txt = _ } = package in
+    let { tpt_path; tpt_cstrs; tpt_txt = _ } = package in
     let mod_type = module_type_for_path loc env tpt_path
     and with_types =
       List.map

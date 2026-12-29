@@ -439,12 +439,22 @@ type filtered_arrow =
     ret_mode : Mode.With_locality.lr
   }
 
+type filter_arrow_failure =
+  | Unification_error of Errortrace.unification_error
+  | Label_mismatch of
+      { got           : arg_label
+      ; expected      : arg_label
+      ; expected_type : type_expr
+      }
+  | Not_a_function
+  | Jkind_error of type_expr * Jkind.Violation.t
+
 val filter_arrow: Env.t -> type_expr -> arg_label -> force_tpoly:bool ->
-                  filtered_arrow
+                  (filtered_arrow, filter_arrow_failure) result
         (* A special case of unification (with l:'a -> 'b). If
            [force_poly] is false then the usual invariant that the
-           argument type be a [Tpoly] node is not enforced. Raises
-           [Filter_arrow_failed] instead of [Unify].  *)
+           argument type be a [Tpoly] node is not enforced. Returns a
+           result instead of raising [Unify].  *)
 val filter_mono: type_expr -> type_expr
         (* A special case of unification (with Tpoly('a, [])). Can
            only be called on [Tpoly] nodes. Raises [Filter_mono_failed]
@@ -495,18 +505,6 @@ val reify_univars : Env.t -> Types.type_expr -> Types.type_expr
         (* Replaces all the variables of a type by a univar. *)
 
 (* Exceptions for special cases of unify *)
-
-type filter_arrow_failure =
-  | Unification_error of Errortrace.unification_error
-  | Label_mismatch of
-      { got           : arg_label
-      ; expected      : arg_label
-      ; expected_type : type_expr
-      }
-  | Not_a_function
-  | Jkind_error of type_expr * Jkind.Violation.t
-
-exception Filter_arrow_failed of filter_arrow_failure
 
 exception Filter_mono_failed
 exception Filter_arrow_mono_failed

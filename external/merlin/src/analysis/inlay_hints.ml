@@ -10,10 +10,11 @@ let pattern_has_constraint (type a) (pattern : a Typedtree.general_pattern) =
   List.exists
     ~f:(fun (extra, _, _) ->
       match extra with
-      | Typedtree.Tpat_constraint _ -> true
+      | Typedtree.Tpat_constraint _ | Typedtree.Tpat_unpack (Some _) -> true
       | Typedtree.Tpat_type (_, _)
       | Typedtree.Tpat_open (_, _, _)
-      | Typedtree.Tpat_unpack | Typedtree.Tpat_inspected_type _ -> false)
+      | Typedtree.Tpat_unpack None
+      | Typedtree.Tpat_inspected_type _ -> false)
     pattern.pat_extra
 
 let structure_iterator hint_let_binding hint_pattern_binding
