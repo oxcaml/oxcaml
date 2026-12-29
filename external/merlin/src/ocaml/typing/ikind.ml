@@ -232,8 +232,8 @@ module Solver = struct
     | Some { parent; kinds } ->
       Hashtbl.replace kinds (~type_id:(Types.get_id ty), ~parent) kind
 
-  (* The node that stands for [name] under [mode]. [name] is not forced when
-  the resulting node does not refer to it. *)
+  (* The node that stands for [name] under [mode]. [name] is not forced when the
+     resulting node does not refer to it. *)
   let rounded_node (mode : mode) (name : Ldd.Name.t Lazy.t) : Ldd.node =
     match mode with
     | Normal -> Ldd.node_of_var (Ldd.rigid (Lazy.force name))

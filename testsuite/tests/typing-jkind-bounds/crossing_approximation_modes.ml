@@ -35,7 +35,7 @@ module Probe = struct
       Ctype.with_local_level_generalize ~before_generalize:ignore
         apply_to_params
     in
-    (env, ty)
+    env, ty
 
   (* Types that exist only inside an expression (a GADT equation, an
      existential, a type not yet principal) are probed by a value named [probe]
@@ -47,7 +47,7 @@ module Probe = struct
     let expr self (e : Typedtree.expression) =
       (match Env.find_value_by_name (Longident.Lident "probe") e.exp_env with
       | _, vd when Option.is_none !found ->
-          found := Some (e.exp_env, vd.val_type)
+        found := Some (e.exp_env, vd.val_type)
       | _ | (exception Not_found) -> ());
       Tast_iterator.default_iterator.expr self e
     in
@@ -63,7 +63,10 @@ module Probe = struct
 end
 
 module Crossing_results = struct
-  type t = { at_least : Mode.Crossing.t; at_most : Mode.Crossing.t }
+  type t =
+    { at_least : Mode.Crossing.t;
+      at_most : Mode.Crossing.t
+    }
 
   let of_probe (env, ty) =
     let crossing approximation_mode =
@@ -83,7 +86,12 @@ module Crossing_table = struct
      it may be crossed further. *)
 
   module Cell = struct
-    type t = Cell : { axis : 'a Mode.Crossing.Axis.t; crossing : 'a } -> t
+    type t =
+      | Cell :
+          { axis : 'a Mode.Crossing.Axis.t;
+            crossing : 'a
+          }
+          -> t
 
     let is_partial_crossing (Cell { axis; crossing }) =
       let open Mode.Crossing.Per_axis in
@@ -98,18 +106,19 @@ module Crossing_table = struct
           (Mode.Crossing.Axis.to_modality (Mode.Crossing.Axis.P axis))
       in
       let name = Format_doc.asprintf "%a" Mode.With_regionality.Axis.print ax in
-      if is_partial_crossing cell then
+      if is_partial_crossing cell
+      then
         Format_doc.asprintf "%s(%a)" name
           (Mode.Crossing.Per_axis.print axis)
           crossing
       else name
   end
 
-  type t = {
-    crossed_at_least : Cell.t list;
-    crossed_at_most_also : Cell.t list;
-    not_crossed : Cell.t list;
-  }
+  type t =
+    { crossed_at_least : Cell.t list;
+      crossed_at_most_also : Cell.t list;
+      not_crossed : Cell.t list
+    }
 
   let of_results (results : Crossing_results.t) =
     let open Mode.Crossing in
@@ -122,25 +131,22 @@ module Crossing_table = struct
         let add_if cond crossing cells =
           if cond then Cell.Cell { axis = a; crossing } :: cells else cells
         in
-        {
-          crossed_at_least = add_if (crosses least) least t.crossed_at_least;
+        { crossed_at_least = add_if (crosses least) least t.crossed_at_least;
           crossed_at_most_also =
             add_if (not (Per_axis.le a least most)) most t.crossed_at_most_also;
-          not_crossed = add_if (not (crosses most)) most t.not_crossed;
+          not_crossed = add_if (not (crosses most)) most t.not_crossed
         })
       Mode.With_regionality.Axis.all
       { crossed_at_least = []; crossed_at_most_also = []; not_crossed = [] }
 
   let print t =
     let column header cells =
-      (header, [ String.concat "\n" (List.map Cell.to_string cells) ])
+      header, [String.concat "\n" (List.map Cell.to_string cells)]
     in
     Format.printf "@.%a@?" Misc.pp_table
-      [
-        column "at least crosses" t.crossed_at_least;
+      [ column "at least crosses" t.crossed_at_least;
         column "at most also crosses" t.crossed_at_most_also;
-        column "does not cross" t.not_crossed;
-      ]
+        column "does not cross" t.not_crossed ]
 end
 
 let test_probe_crossing () =
@@ -188,6 +194,7 @@ val test_probe_crossing : unit -> unit = <fun>
    locality: the box may be on the stack, so a local value must not be used as
    global. They also do not cross uniqueness or staticity. *)
 type probe = float
+
 let () = test_probe_crossing ()
 
 [%%expect{|
@@ -207,6 +214,7 @@ type probe = float
 |}]
 
 type probe = private float
+
 let () = test_probe_crossing ()
 
 [%%expect{|
@@ -228,6 +236,7 @@ type probe = private float
 (* The [global] modality adds [global], and also [aliased], as [global] implies
    [aliased] (see [Typemode.implied_modalities]); the rest is as for [float]. *)
 type probe = { g : float @@ global } [@@unboxed]
+
 let () = test_probe_crossing ()
 
 [%%expect{|
@@ -248,7 +257,11 @@ type probe = { g : float @@ global; } [@@unboxed]
 |----------------------------------------------------------|
 |}]
 
-type probe = { b : float; c : float }
+type probe =
+  { b : float;
+    c : float
+  }
+
 let () = test_probe_crossing ()
 
 [%%expect{|
@@ -268,8 +281,11 @@ type probe = { b : float; c : float; }
 |}]
 
 type ('a, 'b) eq = Refl : ('a, 'a) eq
+
 let () =
-  let _f (type a) (Refl : (a, float) eq) (x : a) = let probe = x in ignore probe
+  let _f (type a) (Refl : (a, float) eq) (x : a) =
+    let probe = x in
+    ignore probe
   in
   test_probe_crossing ()
 
@@ -294,6 +310,7 @@ type ('a, 'b) eq = Refl : ('a, 'a) eq
    modules and existentials. *)
 
 type probe
+
 let () = test_probe_crossing ()
 
 [%%expect{|
@@ -317,6 +334,7 @@ type probe
 
 (* [forkable], [unyielding] and [aliased] are implied by [global]. *)
 type probe : value mod global
+
 let () = test_probe_crossing ()
 
 [%%expect{|
@@ -335,7 +353,9 @@ type probe : value mod global
 |}]
 
 type 'a w
+
 type probe = float w
+
 let () = test_probe_crossing ()
 
 [%%expect{|
@@ -361,6 +381,7 @@ type probe = float w
 (* [immediate] crosses everything except staticity. The type is abstract, so its
    real kind may be a subkind of [immediate] that crosses staticity too. *)
 type probe : immediate
+
 let () = test_probe_crossing ()
 
 [%%expect{|
@@ -382,6 +403,7 @@ type probe : immediate
 |}]
 
 type 'a probe = 'a
+
 let () = test_probe_crossing ()
 
 [%%expect{|
@@ -404,6 +426,7 @@ type 'a probe = 'a
 |}]
 
 type 'a probe = { id : 'a } [@@unboxed]
+
 let () = test_probe_crossing ()
 
 [%%expect{|
@@ -427,6 +450,7 @@ type 'a probe = { id : 'a; } [@@unboxed]
 
 (* As for [type probe : immediate] above. *)
 type ('a : immediate) probe = 'a
+
 let () = test_probe_crossing ()
 
 [%%expect{|
@@ -451,7 +475,8 @@ type ('a : immediate) probe = 'a
    unknown (see the CR in [Ikind]). No instance of the variant can cross more
    than the constructor [`A of float] alone, so [global], [aliased] and
    [dynamic] are over-estimates. *)
-type 'a probe = 'a constraint 'a = [> `A of float ]
+type 'a probe = 'a constraint 'a = [> `A of float]
+
 let () = test_probe_crossing ()
 
 [%%expect{|
@@ -473,8 +498,12 @@ type 'a probe = 'a constraint 'a = [> `A of float ]
 |----------------------------------------------------------|
 |}]
 
-module type S = sig type t end
+module type S = sig
+  type t
+end
+
 type probe = (module S)
+
 let () = test_probe_crossing ()
 
 [%%expect{|
@@ -501,6 +530,7 @@ type probe = (module S)
    modelled like an open row, so at most it crosses everything; its signature
    and type equations are not looked at. *)
 type probe = (module S with type t = float)
+
 let () = test_probe_crossing ()
 
 [%%expect{|
@@ -524,6 +554,7 @@ type probe = (module S with type t = float)
 
 (* A record holding a function crosses only visibility and contention. *)
 type probe = { f : unit -> unit }
+
 let () = test_probe_crossing ()
 
 [%%expect{|
@@ -544,8 +575,12 @@ type probe = { f : unit -> unit; }
 |}]
 
 (* A package holding the same function may, at most, cross every axis. *)
-module type Fun_field = sig val f : unit -> unit end
+module type Fun_field = sig
+  val f : unit -> unit
+end
+
 type probe = (module Fun_field)
+
 let () = test_probe_crossing ()
 
 [%%expect{|
@@ -569,8 +604,11 @@ type probe = (module Fun_field)
 |}]
 
 type any = Any : 'a -> any
+
 let () =
-  let _f (Any y) = let probe = y in ignore probe
+  let _f (Any y) =
+    let probe = y in
+    ignore probe
   in
   test_probe_crossing ()
 
@@ -599,8 +637,12 @@ type any = Any : 'a -> any
    at most). *)
 
 let r = ref None
+
 let () =
-  let _f x = let probe = x in r := Some probe; ignore (probe +. 1.)
+  let _f x =
+    let probe = x in
+    r := Some probe;
+    ignore (probe +. 1.)
   in
   test_probe_crossing ()
 
@@ -638,9 +680,14 @@ val r : '_weak1 option ref = {contents = None}
 |}]
 
 type t = { g : float @@ global } [@@unboxed]
+
 let r = ref None
+
 let () =
-  let _f x = let probe = x in r := Some probe; ignore (probe.g +. 1.)
+  let _f x =
+    let probe = x in
+    r := Some probe;
+    ignore (probe.g +. 1.)
   in
   test_probe_crossing ()
 
