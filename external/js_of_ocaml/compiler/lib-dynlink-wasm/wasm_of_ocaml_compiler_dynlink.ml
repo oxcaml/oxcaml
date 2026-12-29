@@ -74,6 +74,8 @@ let toplevel_hook = ref run
 let set_toplevel_hook f = toplevel_hook := f
 
 let () =
+  (* Compile with the integer representation of the running program *)
+  if Sys.int_size > 31 then Config.Flag.enable "portable-int";
   Config.set_target `Wasm;
   Config.set_effects_backend (Jsoo_runtime.Sys.Config.effects ());
   Wasm_of_ocaml_compiler.Generate.init ();
