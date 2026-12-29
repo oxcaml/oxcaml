@@ -1283,7 +1283,8 @@ let type_decl_rhs_kind_poly (ctx : Solver.ctx) (decl : Types.type_declaration) :
        body. *)
     | _ when type_decl_allows_any_crossing decl -> use_decl_jkind ()
     | Types.Type_abstract _ | Types.Type_open -> use_decl_jkind ()
-    | Types.Type_record ([{ ld_inherit = Inherited; _ }], _, _) ->
+    | Types.Type_record (lbls, rep, _)
+      when Types.record_may_use_box_primitives lbls rep ->
       (* CR box: Be more precise than just [value_or_null] when we give boxed
          records [box] kinds. *)
       use_decl_jkind ()

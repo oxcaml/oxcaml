@@ -762,7 +762,8 @@ module Jkind0 : sig
 
     val for_non_float : why:Jkind_intf.History.value_creation_reason -> 'd jkind
 
-    val for_boxed_record : label_declaration list -> jkind_l
+    val for_boxed_record :
+      label_declaration list -> record_representation -> jkind_l
 
     (* Shared type-level implementation of Steps B1-B4 from
        Note [With-bounds for GADTs].  Callers choose the projection target via

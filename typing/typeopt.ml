@@ -1151,12 +1151,10 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
         in
         match Typedecl.compute_block_shape env fields with
         | `Undetermined ->
-            (match rep, labels with
-             | Record_undetermined, [{ ld_inherit = Inherited }] ->
-                 num_nodes_visited, non_nullable Pgenval
-             | _ ->
-                 of_shape num_nodes_visited
-                   Lambda.Constructor_shape_undetermined)
+            if Types.record_may_use_box_primitives labels rep then
+              num_nodes_visited, non_nullable Pgenval
+            else
+              of_shape num_nodes_visited Lambda.Constructor_shape_undetermined
         | (`Not_mixed | `Mixed _) as shape ->
             value_kind_immutable_record env ~loc ~visited ~depth
               ~num_nodes_visited ~params ~args labels (make_rep shape)

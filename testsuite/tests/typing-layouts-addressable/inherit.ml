@@ -318,14 +318,24 @@ type u : bits8 = t#
 
 type w : value_or_null (* non_pointer64 *) = { inherit w : int32_u }
 
-(* Not a flat float record, so it has an unboxed version *)
-type tf : value_or_null = { inherit x : float }
-type uf : value = tf#
-
 [%%expect{|
 type t = { inherit a : int8#; }
 type u = t#
 type w = { inherit w : int32_u; }
+|}]
+
+(* [inherit] on an addressable field is a no-op, so these get the same kinds as
+   they would without [inherit]. *)
+type t : immutable_data = { inherit i : int }
+type ('a : value) tp : immutable_data with 'a = { inherit a : 'a list }
+
+(* Not a flat float record, so it has an unboxed version *)
+type tf : immutable_data = { inherit x : float }
+type uf : value = tf#
+
+[%%expect{|
+type t = { inherit i : int; }
+type 'a tp = { inherit a : 'a list; }
 type tf = { inherit x : float; }
 type uf = tf#
 |}]

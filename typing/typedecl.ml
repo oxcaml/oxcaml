@@ -1294,13 +1294,8 @@ let transl_declaration env sdecl (id, uid) =
               Jkind.Builtin.any ~why:Old_style_unboxed_type
             else
               (* See Note [Record_dummy] in [typing/types.mli] *)
-              Record_dummy { represent_as_float_array },
-              (match lbls' with
-               | [{ Types.ld_inherit = Inherited; _ }] ->
-                 (* CR box: be more precise, and keep this up to date with
-                    [for_boxed_record]. *)
-                 Jkind.Builtin.scannable ~why:Boxed_record
-               | _ -> Jkind.for_non_float ~why:Boxed_record)
+              let rep = Record_dummy { represent_as_float_array } in
+              rep, Jkind.for_boxed_record lbls' rep
           in
           Ttype_record lbls, Type_record(lbls', rep, None), jkind
       | Ptype_record_unboxed_product lbls ->
@@ -2312,25 +2307,6 @@ let compute_record_kind (type rep) env loc (form : rep record_form)
   | Legacy, _, Record_dummy _
   | Unboxed_product, _, _ ->
     let reprs, repr_summary = compute_repr_summary env lbls in
-    let jkind =
-      match form with
-      | Legacy ->
-          Jkind.for_boxed_record (List.map (fun { lbl; _ } -> lbl) reprs)
-      | Unboxed_product ->
-        let lbls_with_layouts =
-          List.map
-            (fun { lbl; jkind; _ } ->
-                let layout =
-                  match Jkind.extract_layout env jkind with
-                  | Ok layout -> layout
-                  | Error _ ->
-                      Jkind.Layout.Any Jkind_types.Scannable_axes.max
-                in
-                lbl, layout)
-            reprs
-        in
-        Jkind.for_unboxed_record lbls_with_layouts
-    in
     let rep : (rep, _) Result.t =
       (* CR layouts: improve the readability of this match *)
       let { values; floats; atomic_floats; float64s;
@@ -2367,7 +2343,26 @@ let compute_record_kind (type rep) env loc (form : rep record_form)
          | Legacy -> Record_undetermined
          | Unboxed_product -> Record_unboxed_product_undetermined)
     in
-    List.map (fun { lbl; _ } -> lbl) reprs, rep, jkind
+    let lbls = List.map (fun { lbl; _ } -> lbl) reprs in
+    let jkind =
+      match form with
+      | Legacy -> Jkind.for_boxed_record lbls rep
+      | Unboxed_product ->
+        let lbls_with_layouts =
+          List.map
+            (fun { lbl; jkind; _ } ->
+                let layout =
+                  match Jkind.extract_layout env jkind with
+                  | Ok layout -> layout
+                  | Error _ ->
+                      Jkind.Layout.Any Jkind_types.Scannable_axes.max
+                in
+                lbl, layout)
+            reprs
+        in
+        Jkind.for_unboxed_record lbls_with_layouts
+    in
+    lbls, rep, jkind
   | Legacy, _,
     (Record_boxed | Record_inlined _ | Record_float | Record_mixed _
           | Record_ufloat | Record_unboxed | Record_undetermined

@@ -123,6 +123,13 @@ let is_abstracted_arg : arg_label * apply_arg -> bool = function
   | (_, Omitted _) -> true
   | (_, Arg _) -> false
 
+let label_declarations_of_fields fields =
+  Array.to_list
+    (Array.map
+       (fun (lbl, _, _) ->
+          Data_types.label_declaration_of_label_description lbl)
+       fields)
+
 let classify_expression : Typedtree.expression -> sd =
   (* We need to keep track of the size of expressions
       bound by local declarations, to be able to predict
@@ -182,8 +189,9 @@ let classify_expression : Typedtree.expression -> sd =
     | Texp_record { representation = Record_unboxed;
                     fields = [| _, _, Overridden (_,e) |] } ->
         classify_expression env e
-    | Texp_record { representation; _ }
-      when record_may_use_box_primitives representation ->
+    | Texp_record { representation; fields; _ }
+      when record_may_use_box_primitives (label_declarations_of_fields fields)
+             representation ->
         (* CR box: support pre-allocation of some boxes when possible. *)
         Dynamic
     | Texp_record { representation = Record_ufloat; _ } ->
@@ -831,7 +839,8 @@ let rec expression : Typedtree.expression -> term_judg =
         let field_mode =
           match rep with
           | Record_unboxed | Record_inlined (_, _, Variant_unboxed) -> Return
-          | _ when record_may_use_box_primitives rep ->
+          | _ when record_may_use_box_primitives
+                     (label_declarations_of_fields es) rep ->
               (* CR box: consider supporting this. *)
               Dereference
           | Record_float -> Dereference
