@@ -6,14 +6,21 @@
 
 open Bigarray
 
+(* Make the test fail even if freeing the memory leaves its contents as they
+   were. *)
+let overwrite_when_unreachable a =
+  Gc.finalise (fun a -> Array1.fill a Complex.zero) a
+
 let[@inline never] complex32_round_trip x =
   let a = Array1.create complex32 c_layout 1 in
   a.{0} <- x;
+  overwrite_when_unreachable a;
   a.{0}
 
 let[@inline never] complex64_round_trip x =
   let a = Array1.create complex64 c_layout 1 in
   a.{0} <- x;
+  overwrite_when_unreachable a;
   a.{0}
 
 let () =
