@@ -242,7 +242,7 @@ let x =
     done;
     found
   in
-  find [| 0; 2; 3; 5; 6 |] (fun n -> n mod 2 != 0)
+  find [| 0; 2; 3; 5; 6 |] (fun n -> n mod 2 <> 0)
 [%%expect {|
 val x : int option = Some 3
 |}]
@@ -256,7 +256,7 @@ let x =
     while i < Array.length m do
       let mutable j = 0 in
       while j < Array.length m.(i) do
-        if m.(i).(j) == 0 then break_;
+        if m.(i).(j) = 0 then break_;
         sum <- sum + m.(i).(j);
         j <- j + 1
       done;
