@@ -70,22 +70,22 @@ module Entry = struct
   type t =
     { entry_counter : Fdo_counter.t;
       body_hash : Fdo_counter.Body_hash.t;
-      annotation : annotation
+      other_counters : annotation
     }
 
-  let counters { entry_counter; body_hash = _; annotation } =
-    combine (singleton entry_counter) annotation
+  let counters { entry_counter; body_hash = _; other_counters } =
+    combine (singleton entry_counter) other_counters
 
-  let map { entry_counter; body_hash; annotation } ~f =
+  let map { entry_counter; body_hash; other_counters } ~f =
     { entry_counter = f entry_counter;
       body_hash;
-      annotation = map f annotation
+      other_counters = map f other_counters
     }
 
   let equal t1 t2 =
     Fdo_counter.equal t1.entry_counter t2.entry_counter
     && Fdo_counter.Body_hash.equal t1.body_hash t2.body_hash
-    && equal t1.annotation t2.annotation
+    && equal t1.other_counters t2.other_counters
 
   let print ppf t =
     print_words ppf
