@@ -3,7 +3,8 @@
 `ocamlopt` accepts Lean source files. A Lean module is compiled to an
 OxCaml compilation unit with a typed interface, and linked into an OxCaml
 program as any unit is. The backend is a prototype: read "Limitations"
-before relying on it.
+before relying on it. It is therefore enabled only by the option
+`-experimental-lean`: see "Enabling the backend".
 
 ## Quick start
 
@@ -16,7 +17,7 @@ def main (args : List String) : IO UInt32 := do
 ```
 
 ```
-ocamlopt -O3 Hello.lean -o hello
+ocamlopt -experimental-lean -O3 Hello.lean -o hello
 ./hello world
 ```
 
@@ -40,7 +41,7 @@ let () =
 ```
 
 ```
-ocamlopt -O3 Hi.lean main.ml -o hi
+ocamlopt -experimental-lean -O3 Hi.lean main.ml -o hi
 ./hi
 ```
 
@@ -58,8 +59,9 @@ ocamlopt -O3 Hi.lean main.ml -o hi
   directories, and those of the Lean files already compiled, are added
   to the include path of the later files of the command (with
   `-lean-library`, of the OxCaml files only).
-- `ocamlopt -c Hi.lean` writes `Hi.cmi`, `Hi.cmx` and `Hi.o`. An OxCaml
-  file compiled separately needs `-I +lean_runtime -I _lean`.
+- `ocamlopt -experimental-lean -c Hi.lean` writes `Hi.cmi`, `Hi.cmx` and
+  `Hi.o`. An OxCaml file compiled separately needs `-I +lean_runtime -I
+  _lean`, and not `-experimental-lean`.
 
 ## What you need
 
@@ -105,10 +107,10 @@ directory, which is the directory of the file unless `-lean-root` names
 another. With `-lean-root .`, `Render/Vec3.lean` is the module
 `Render.Vec3`, of unit `Render__Vec3` (see "Module names").
 
-`ocamlopt -c Foo.lean` writes `Foo.cmi`, `Foo.cmx` and `Foo.o` at the
-output prefix, as for an `.ml` file. An output named with `-o` must have
-the name of the unit, or that name with a lower-case first letter
-(`models__Foo.cmx`, as dune names object files). The other files are
+The compilation of `Foo.lean` with `-c` writes `Foo.cmi`, `Foo.cmx` and
+`Foo.o` at the output prefix, as for an `.ml` file. An output named with
+`-o` must have the name of the unit, or that name with a lower-case first
+letter (`models__Foo.cmx`, as dune names object files). The other files are
 written in the Lean directory, among them the generated interface
 `Foo.mli` and the record `Foo.lean-user`, which identifies this
 compilation and those of the user modules that the module imports. No
@@ -537,6 +539,7 @@ tasks run in fibers.
 
 | Option | Meaning |
 |---|---|
+| `-experimental-lean` | enable the backend (default: `-no-experimental-lean`) |
 | `-lean <command>` | the Lean executable (default `lean`) |
 | `-leanopt <opt>` | pass `<opt>` to each run of Lean that elaborates a `.lean` file of the command, and to no other. A command that is given a `.lean` file is rejected unless each `<opt>` has the form `-Dname=value`, which sets an option of Lean, with a name that is not empty. Any other command ignores `-leanopt` |
 | `-lean-allow-unsupported-options` | accept any argument of `-leanopt` (see "What is not checked") |
@@ -557,13 +560,31 @@ tasks run in fibers.
 
 `LEAN-BUILD-RULES.md` describes the last eight options.
 
-`OCAMLPARAM` accepts four of these options, without the initial dash:
-`lean=<command>`, `lean-root=<dir>`, `lean-allow-unsafe-casts=1` and
-`lean-stub-missing-externs=1`. An option on the command line overrides a
-setting before the `_`, but no option turns `-lean-allow-unsafe-casts` off
-again. A setting after the `_` overrides the command line, but is read only
-when a file is compiled or a program is linked: `-lean-deps`,
-`-lean-make-library` and `-lean-export-library` do not see it.
+`OCAMLPARAM` accepts five of these options, without the initial dash:
+`experimental-lean=1`, `lean=<command>`, `lean-root=<dir>`,
+`lean-allow-unsafe-casts=1` and `lean-stub-missing-externs=1`. An option
+on the command line overrides a setting before the `_`, but no option
+turns `-lean-allow-unsafe-casts` off again. A setting after the `_`
+overrides the command line, but is read only when a file is compiled or a
+program is linked: `-lean-deps`, `-lean-make-library` and
+`-lean-export-library` do not see it.
+
+### Enabling the backend
+
+Without `-experimental-lean`, `ocamlopt` rejects:
+
+- a `.lean` or `.lcnf` file;
+- `-lean-deps`, `-lean-make-library` and `-lean-export-library`;
+- a link that is given a unit compiled from Lean, or an archive or a pack
+  that contains one, and a link with `-lean-task-fibers`.
+
+Other commands do not need the option, even if they read files made from
+Lean code: the compilation of OxCaml code that uses a Lean module, `-a`,
+`-pack` and `-shared`. Neither does `-lean-version`.
+
+The backend is an experimental feature, in the sense of
+`scrutiny/README.md`. `-experimental-universe=ai-reviewed` therefore
+enables it too, and so does `experimental-lean=1` in `OCAMLPARAM`.
 
 ### Missing primitives
 
@@ -649,11 +670,6 @@ Some options are treated differently for a Lean file.
   `-extension-universe no_extensions`,
   `-extension-universe upstream_compatible` or `-disable-all-extensions`
   (also as `disable-all-extensions=1` in `OCAMLPARAM`).
-- **Without effect**: `-experimental-lean-driver`,
-  `-experimental-lean-from-lcnf`, `-experimental-lean-lcnf`,
-  `-experimental-lean-runtime` and their `-no-` forms, which the help
-  lists. They record the state of review of the four directories of the
-  backend, and enable and disable nothing.
 
 ## What works
 

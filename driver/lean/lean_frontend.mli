@@ -48,6 +48,10 @@
     followed by its directory, unless the comment of the constructor says
     otherwise. The string of a constructor with one string is [file]. *)
 type error =
+  | Not_enabled of string
+      (** The string is a Lean file, or one of the options [-lean-deps],
+          [-lean-export-library] and [-lean-make-library], and
+          [-experimental-lean] is not given. *)
   | Needed_unit_not_found of { file : string; unit : string; cmx : string }
       (** The module of [file] needs the Lean module of [unit], and the load
           path does not have [cmx], the [.cmx] file of that unit. *)
@@ -347,6 +351,9 @@ val compile :
     compiled again, and so are the units of the Lean directory that depend on
     it.
 
+    The function fails unless [-experimental-lean] is given (see
+    {!Lean_link.enabled}).
+
     Errors that can be detected before anything is run are reported before
     anything is written. If a compilation fails later, the record of the unit is
     left empty, so that the files that an earlier compilation wrote at the
@@ -417,10 +424,14 @@ val start :
     [Compenv.compile_lean_file] and calls {!check_flags} with the files of
     [Compenv.input_files], which are those that the driver compiles, however the
     command line gives them. With [-lean-deps], [-lean-export-library] or
-    [-lean-make-library], it then calls {!print_dependencies},
-    {!export_library}, or {!make_library} or {!make_library_from_export}, and
-    raises [Compenv.Exit_with_status 0], since such a command does nothing else.
-    [realpath], [readlink] and [symlink] are as for {!compile}. *)
+    [-lean-make-library], it fails unless [-experimental-lean] is given, and
+    otherwise calls {!print_dependencies}, {!export_library}, or {!make_library}
+    or {!make_library_from_export}, and raises [Compenv.Exit_with_status 0],
+    since such a command does nothing else. A setting of [OCAMLPARAM] that
+    follows the [_] is read when a file is compiled or a program is linked, so
+    {!compile} and {!link_inputs} see [experimental-lean=1] there, and these
+    options do not. [realpath], [readlink] and [symlink] are as for {!compile}.
+*)
 
 val link_inputs :
   realpath:(string -> string option) ->
@@ -447,6 +458,9 @@ val link_inputs :
     says whether it has a member compiled from Lean. No record is read for such
     a unit or member, so the link does not check its files, and does not run its
     [main].
+
+    A link with such a unit fails unless [-experimental-lean] is given, and so
+    does a link with [-lean-task-fibers].
 
     If no file has a unit compiled from Lean, the files are returned unchanged,
     and neither a record nor a Lean runtime is read, whatever the modules of the

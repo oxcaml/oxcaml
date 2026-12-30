@@ -944,8 +944,8 @@ let process_action
       else if is_lean_file name then begin
         match !compile_lean_file with
         | None ->
-          fatalf "%s: this compiler cannot compile Lean files: use ocamlopt, \
-                  which compiles them to native code" name
+          fatalf "%s: this compiler cannot compile Lean files: use ocamlopt \
+                  -experimental-lean, which compiles them to native code" name
         | Some compile ->
           readenv ppf (Before_compile name);
           Location.input_name := name;

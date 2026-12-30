@@ -19,7 +19,9 @@ tools is a copy of its exporter.
   $ cp -R "$OCAMLLIB/lean_export/." tools
   $ chmod -R u+w tools
   $ library=$(cd ../small_library && pwd)
-  $ compile () { ocamlopt -O3 -lean-library "$library" "$@"; }
+  $ compile () {
+  >   ocamlopt -experimental-lean -O3 -lean-library "$library" "$@"
+  > }
   $ link () { compile -I +unix -I +lean_runtime "$@"; }
 
 The module is compiled beside its source, in the directory of the exporter.

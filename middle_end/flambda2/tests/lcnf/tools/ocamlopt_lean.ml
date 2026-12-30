@@ -92,7 +92,8 @@ let exporter =
    that compiles the units of a Lean library does so after every unit, and
    spends most of its time in the collector. *)
 let options =
-  [ "-I";
+  [ "-experimental-lean";
+    "-I";
     library "unix";
     "-I";
     library "lean_runtime";

@@ -24,6 +24,7 @@ library/installed_compiler.sh), whose standard library has both.
   $ cp "$where/lean_runtime/lean_runtime.a" rtlink/renamed.a
   $ (cd rtlink/unused && ocamlopt -a -o lean_runtime.cmxa)
   $ search="-I rtlink/unused -I +unix -I +lean_runtime -O3 -I _lean"
+  $ search="-experimental-lean $search"
   $ ocamlopt $search unix.cmxa rtlink/renamed.cmxa _lean/lean_lib.cmxa \
   >   Rtlink.cmx -o rtlink.exe
   $ ./rtlink.exe
@@ -38,8 +39,8 @@ library/installed_compiler.sh), whose standard library has both.
   $ echo 'let x = 99' > rtlink/shadow/lean_from_lcnf.ml
   $ (cd rtlink/shadow && ocamlopt -c lean_from_lcnf.ml)
   $ (cd rtlink/shadow && ocamlopt -a lean_from_lcnf.cmx -o lean_runtime.cmxa)
-  $ ocamlopt -I rtlink/shadow -I +unix -I +lean_runtime -O3 -I _lean \
-  >   Rtlink.cmx -o rtlink.exe > shadow.log 2>&1
+  $ ocamlopt -experimental-lean -I rtlink/shadow -I +unix \
+  >   -I +lean_runtime -O3 -I _lean Rtlink.cmx -o rtlink.exe > shadow.log 2>&1
   [2]
   $ grep -o -F 'Lean runtime than rtlink/shadow/lean_runtime.cmxa, which' \
   >   shadow.log
@@ -50,7 +51,7 @@ library/installed_compiler.sh), whose standard library has both.
   >   fi
   > done
   $ OCAMLLIB="$PWD/rtlink/lib" ocamlopt -I +unix -I +lean_runtime -O3 \
-  >   -I _lean Rtlink.cmx -o rtlink.exe > absent.log 2>&1
+  >   -experimental-lean -I _lean Rtlink.cmx -o rtlink.exe > absent.log 2>&1
   [2]
   $ grep -o -F 'the link has no Lean runtime' absent.log
   the link has no Lean runtime
@@ -61,7 +62,8 @@ linked where there is no Lean runtime either.
   $ mkdir -p rtlink/moved
   $ cp Rtlink.cmx Rtlink.cmi Rtlink.o rtlink/moved
   $ (lib="$PWD/rtlink/lib" && cd rtlink/moved && OCAMLLIB="$lib" ocamlopt \
-  >   -I +unix -I +lean_runtime Rtlink.cmx -o moved.exe) > moved.log 2>&1
+  >   -experimental-lean -I +unix -I +lean_runtime Rtlink.cmx \
+  >   -o moved.exe) > moved.log 2>&1
   [2]
   $ grep -o -F 'Rtlink.lean-user, the record of how it was compiled, is' \
   >   moved.log
@@ -70,8 +72,8 @@ linked where there is no Lean runtime either.
 The same with the runtime given under another name. The record is required.
 
   $ (lib="$PWD/rtlink/lib" && cd rtlink/moved && OCAMLLIB="$lib" ocamlopt \
-  >   -I +unix -I +lean_runtime unix.cmxa ../renamed.cmxa Rtlink.cmx \
-  >   -o moved.exe) > renamed.log 2>&1
+  >   -experimental-lean -I +unix -I +lean_runtime unix.cmxa \
+  >   ../renamed.cmxa Rtlink.cmx -o moved.exe) > renamed.log 2>&1
   [2]
   $ grep -o -F 'Rtlink.lean-user, the record of how it was compiled, is' \
   >   renamed.log
@@ -87,8 +89,8 @@ Lean_from_lcnf, or an archive of that unit.
   $ (cd rtlink/part && ocamlopt -a lean_from_lcnf.cmx -o part.cmxa)
   $ for entry in ../part/lean_from_lcnf.cmx ../part/part.cmxa; do
   >   (lib="$PWD/rtlink/lib" && cd rtlink/moved && OCAMLLIB="$lib" ocamlopt \
-  >     -I +unix -I +lean_runtime "$entry" Rtlink.cmx -o moved.exe) \
-  >     > part.log 2>&1
+  >     -experimental-lean -I +unix -I +lean_runtime "$entry" Rtlink.cmx \
+  >     -o moved.exe) > part.log 2>&1
   >   echo "exit $?"
   >   grep -o -F 'Rtlink.lean-user, the record of how it was compiled, is' \
   >     part.log

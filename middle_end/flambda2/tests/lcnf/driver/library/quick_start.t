@@ -41,17 +41,17 @@ Init, which provides string interpolation.
   > END
   > done
   $ cd quick/cache
-  $ ocamlopt -O3 Hello.lean -o hello
+  $ ocamlopt -experimental-lean -O3 Hello.lean -o hello
   $ ./hello world
   hello, [world]
-  $ ocamlopt -O3 Hi.lean main.ml -o hi
+  $ ocamlopt -experimental-lean -O3 Hi.lean main.ml -o hi
   $ ./hi
   hello, OxCaml
   832040
   $ rm Hi.cm* Hi.o main.cm* main.o hi
-  $ ocamlopt -c Hi.lean
+  $ ocamlopt -experimental-lean -c Hi.lean
   $ ocamlopt -c -I +lean_runtime -I _lean main.ml
-  $ ocamlopt Hi.cmx main.cmx -o hi
+  $ ocamlopt -experimental-lean Hi.cmx main.cmx -o hi
   $ ./hi
   hello, OxCaml
   832040
@@ -59,20 +59,20 @@ Init, which provides string interpolation.
 The archive of the Lean directory is found without the current directory
 in the search path.
 
-  $ ocamlopt -nocwd ./Hi.cmx ./main.cmx -o hi_nocwd
+  $ ocamlopt -experimental-lean -nocwd ./Hi.cmx ./main.cmx -o hi_nocwd
   $ ./hi_nocwd
   hello, OxCaml
   832040
   $ cd ../library
   $ lib=../../small_library
-  $ ocamlopt -O3 -lean-library "$lib" Hi.lean main.ml -o hi
+  $ ocamlopt -experimental-lean -O3 -lean-library "$lib" Hi.lean main.ml -o hi
   $ ./hi
   "OxCaml"
   832040
   $ rm Hi.cm* Hi.o main.cm* main.o hi
-  $ ocamlopt -O3 -c -lean-library "$lib" Hi.lean
+  $ ocamlopt -experimental-lean -O3 -c -lean-library "$lib" Hi.lean
   $ ocamlopt -c -I +lean_runtime -I "$lib" main.ml
-  $ ocamlopt -lean-library "$lib" Hi.cmx main.cmx -o hi
+  $ ocamlopt -experimental-lean -lean-library "$lib" Hi.cmx main.cmx -o hi
   $ ./hi
   "OxCaml"
   832040

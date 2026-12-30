@@ -20,12 +20,12 @@ fails, and its program for -lean-deps prints one line.
   >   > other/LcnfDeps.lean
   $ printf '%s\n' prelude 'import Init.Prelude' 'def one : Nat := 1' \
   >   > One.lean
-  $ ocamlopt -O3 -I other -c One.lean
-  $ ocamlopt -I other -lean-deps One.lean
+  $ ocamlopt -experimental-lean -O3 -I other -c One.lean
+  $ ocamlopt -experimental-lean -I other -lean-deps One.lean
   One.lean: Init.Prelude
 
 Without the tools in the standard library, those of -I are used.
 
   $ mv installed/lib/ocaml/lean_export saved
-  $ ocamlopt -I other -lean-deps One.lean
+  $ ocamlopt -experimental-lean -I other -lean-deps One.lean
   the tools of another compiler

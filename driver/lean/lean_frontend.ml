@@ -32,6 +32,7 @@
 let ( / ) = Filename.concat
 
 type error =
+  | Not_enabled of string
   | Needed_unit_not_found of { file : string; unit : string; cmx : string }
   | Needed_unit_unfinished of { file : string; unit : string; record : string }
   | Needed_unit_stale of {
@@ -1098,7 +1099,13 @@ let compile_library_unit compilers file =
     cmx
   with Sys_error message -> raise (Error (System_error { file; message }))
 
+(* Fails for [input], a Lean file or an option that runs Lean, unless
+   -experimental-lean is given. *)
+let require_enabled input =
+  if not (Lean_link.enabled ()) then raise (Error (Not_enabled input))
+
 let compile ~realpath ~readlink ~symlink compilers file =
+  require_enabled file;
   if !Oxcaml_flags.Lean.library_unit then compile_library_unit compilers file
   else if Filename.check_suffix file Lean_records.ext_lcnf then (
     let output_prefix = Compenv.output_prefix file in
@@ -1391,6 +1398,11 @@ let start ~realpath ~readlink ~symlink compilers =
   Compenv.compile_lean_file :=
     Some (compile ~realpath ~readlink ~symlink compilers);
   let inputs = Compenv.input_files () in
+  if !Oxcaml_flags.Lean.deps then require_enabled "-lean-deps";
+  if Option.is_some !Oxcaml_flags.Lean.export_library then
+    require_enabled "-lean-export-library";
+  if Option.is_some !Oxcaml_flags.Lean.make_library then
+    require_enabled "-lean-make-library";
   check_flags ~inputs;
   if !Oxcaml_flags.Lean.deps then (
     print_dependencies inputs;
@@ -1418,6 +1430,10 @@ let link_inputs ~realpath ~readlink compilers objects =
     ~obj_ext:compilers.obj_ext ~lib_ext:compilers.lib_ext objects
 
 let report_error_doc ppf = function
+  | Not_enabled input ->
+      Format_doc.fprintf ppf
+        "%s: support for Lean is experimental, and requires -experimental-lean."
+        input
   | Needed_unit_not_found { file; unit; cmx } ->
       Format_doc.fprintf ppf
         "%s: the module needs the Lean module of unit %s, and %s is in none of \

@@ -15,9 +15,10 @@ The compiler is run as an installed one (see installed_compiler.sh).
   >   'def answer (n : Nat) : Nat := n' > old/Answer.lean
   $ printf '%s\n' prelude 'import Init.Data.Repr' \
   >   'def answer (n : Nat) : Nat := n + n' > Answer.lean
-  $ ocamlopt -O3 -lean-library ../small_library -c old/Answer.lean
-  $ ocamlopt -O3 -lean-library ../small_library -o new/Answer.cmx \
-  >   -c Answer.lean
+  $ ocamlopt -experimental-lean -O3 -lean-library ../small_library \
+  >   -c old/Answer.lean
+  $ ocamlopt -experimental-lean -O3 -lean-library ../small_library \
+  >   -o new/Answer.cmx -c Answer.lean
   $ export_answer () {
   >   LEAN_PATH=old:new:../small_library "${LEAN:-lean}" --run \
   >     "$OCAMLLIB/lean_export/LcnfExport.lean" --only out/Answer.lcnf \
@@ -64,8 +65,8 @@ is not the file of the command.
   >   printf '%s\n' module prelude 'public import Init.Data.Repr' \
   >     "@[noinline] public def answer (_ : Unit) : String := \"$version\"" \
   >     > Answer.lean
-  >   ocamlopt -O3 -lean-library ../small_library -lean-module \
-  >     -o $version/Answer.cmx -c Answer.lean
+  >   ocamlopt -experimental-lean -O3 -lean-library ../small_library \
+  >     -lean-module -o $version/Answer.cmx -c Answer.lean
   > done
   $ cmp old/Answer.olean new/Answer.olean
   $ cmp -s old/Answer.ir new/Answer.ir

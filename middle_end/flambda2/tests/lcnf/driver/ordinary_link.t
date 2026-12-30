@@ -1,5 +1,5 @@
-A link without any unit compiled from Lean does not depend on the Lean
-runtime. It succeeds when the installed runtime lacks its interfaces. It
+A link without any unit compiled from Lean does not need -experimental-lean
+and does not depend on the Lean runtime. It succeeds when the installed runtime lacks its interfaces. It
 looks up its files as the linker alone does: a library that is found by
 the automatic inclusion of its directory gives one alert, and a hidden
 manifest that no file is looked up in is not read, also when an archive

@@ -31,7 +31,13 @@
 
 let ( / ) = Filename.concat
 
+let enabled () =
+  Oxcaml_flags.Experimental.is_enabled
+    Experimental_feature_registry.Feature_lean
+
 type error =
+  | Not_enabled of string
+  | Task_fibers_not_enabled
   | Inconsistent_units of { file : string; other_file : string; unit : string }
   | Missing_record of {
       file : string;
@@ -494,6 +500,33 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
       (function Unit unit -> Some unit | Pack _ | Other_file -> None)
       cmx_files
   in
+  let bundles =
+    List.map2
+      (fun library cmx_file ->
+        match (library, cmx_file) with
+        | Some info, _ -> archive_bundle info
+        | None, Pack pack -> pack
+        | None, (Unit _ | Other_file) -> no_bundle)
+      libraries cmx_files
+  in
+  (* No record is read, and nothing is written, for a link that is refused
+     because support for Lean is not enabled. *)
+  if not (enabled ()) then (
+    List.iter2
+      (fun file (unit_file, bundle) ->
+        let from_lean =
+          has_lean_code bundle
+          ||
+          match unit_file with
+          | Some { compiled_from_lean; _ } -> compiled_from_lean
+          | None -> false
+        in
+        if from_lean then raise (Error (Not_enabled file)))
+      objects
+      (List.combine unit_files bundles);
+    match !Oxcaml_flags.Lean.task_fibers with
+    | Set true -> raise (Error Task_fibers_not_enabled)
+    | Set false | Default -> ());
   let recorded =
     List.map2
       (fun requested unit_file ->
@@ -512,15 +545,6 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
     List.map2
       (fun requested recorded -> (requested, Option.map fst recorded))
       objects recorded
-  in
-  let bundles =
-    List.map2
-      (fun library cmx_file ->
-        match (library, cmx_file) with
-        | Some info, _ -> archive_bundle info
-        | None, Pack pack -> pack
-        | None, (Unit _ | Other_file) -> no_bundle)
-      libraries cmx_files
   in
   let has_lean_file =
     List.exists (fun (_, unit) -> Option.is_some unit) found
@@ -748,6 +772,15 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
       @ entry
 
 let report_error_doc ppf = function
+  | Not_enabled file ->
+      Format_doc.fprintf ppf
+        "Cannot link %s: it has code compiled from Lean. Support for Lean is \
+         experimental, and requires -experimental-lean."
+        file
+  | Task_fibers_not_enabled ->
+      Format_doc.fprintf ppf
+        "-lean-task-fibers: support for Lean is experimental, and requires \
+         -experimental-lean."
   | Inconsistent_units { file; other_file; unit } ->
       Format_doc.fprintf ppf
         "Cannot link %s with %s: %s was compiled against a version of unit %s \

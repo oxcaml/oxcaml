@@ -94,7 +94,7 @@ the compiler is run as an installed one (see installed_compiler.sh).
 
   $ . ../installed_compiler.sh
   $ ocamlopt -I project -I +unix -I +lean_runtime -O3 -lean "${LEAN:-lean}" \
-  >   -lean-library ../small_library -c Opq.lean > ../project.log 2>&1
+  >   -experimental-lean -lean-library ../small_library -c Opq.lean > ../project.log 2>&1
   [2]
   $ grep -o 'Lean_from_lcnf is a module of the Lean runtime' ../project.log
   Lean_from_lcnf is a module of the Lean runtime
@@ -106,7 +106,7 @@ finds. Here the archive is without the interfaces of the runtime.
 
   $ cp "$(ocamlopt -where)/lean_runtime/lean_runtime.cmxa" bundle
   $ ocamlopt -I bundle -I +unix -I +lean_runtime -O3 -lean "${LEAN:-lean}" \
-  >   -lean-library ../small_library Opq.cmx -o reloc.exe \
+  >   -experimental-lean -lean-library ../small_library Opq.cmx -o reloc.exe \
   >   > ../bundle.log 2>&1
   [2]
   $ grep -o -F \

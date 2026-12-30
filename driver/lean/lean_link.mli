@@ -26,10 +26,14 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5, ai:opus-5.6
     OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
 
 (** The link of a program that contains units compiled from Lean. *)
+
+val enabled : unit -> bool
+(** Whether support for Lean is enabled, by [-experimental-lean] or by a
+    universe of experimental features that contains it. *)
 
 (** The errors of a link that has units compiled from Lean, and of the output of
     any link with [-lean-library]. [file] and [other_file] are files of the
@@ -37,6 +41,12 @@
     [record] is the record ([.lean-user]) of the unit of [file], which was
     compiled from Lean. *)
 type error =
+  | Not_enabled of string
+      (** The file of this name is a [.cmx] file or an archive with code that
+          was compiled from Lean, and support for Lean is not {!enabled}. *)
+  | Task_fibers_not_enabled
+      (** [-lean-task-fibers] is given, and support for Lean is not {!enabled}.
+      *)
   | Inconsistent_units of { file : string; other_file : string; unit : string }
       (** [file] was compiled against another version of the unit [unit] than
           that of [other_file]. *)

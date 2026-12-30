@@ -29,6 +29,10 @@ does not detect ("What is not checked").
 
 ## Commands
 
+Every command that is given Lean code, and every link of units compiled
+from Lean, needs `-experimental-lean` (see "Enabling the backend" in the
+guide), which the table leaves out.
+
 | Command | Reads | Writes |
 |---|---|---|
 | `-lean-version` | nothing: it needs neither Lean nor a library | nothing: it prints the name of the toolchain, in the form that Lean's tools take |
@@ -77,7 +81,8 @@ does not detect ("What is not checked").
 ## Making the library
 
 ```
-ocamlopt -O3 -lean-make-library lean_lib -lean-modules Init
+ocamlopt -experimental-lean -O3 -lean-make-library lean_lib \
+  -lean-modules Init
 ```
 
 `-lean-modules` names the modules of Lean's libraries that user modules
@@ -99,7 +104,8 @@ unit: `Init` at `-O3` then takes about 3 minutes with 8 processes.
 ### Exporting the units
 
 ```
-ocamlopt -lean-export-library lean_export -lean-modules Init
+ocamlopt -experimental-lean -lean-export-library lean_export \
+  -lean-modules Init
 ```
 
 The command fails as the command of "Making the library" does. It writes
@@ -121,7 +127,7 @@ file of `E`.
 ### Compiling a unit
 
 ```
-ocamlopt -O3 -c -lean-library-unit -I obj \
+ocamlopt -experimental-lean -O3 -c -lean-library-unit -I obj \
   -o obj/init__Core.cmx lean_export/Init__Core.lcnf
 ```
 
@@ -149,7 +155,8 @@ and so does `P.cmti` with `-bin-annot`, unless the environment variable
 ### Making the library from the compiled units
 
 ```
-ocamlopt -lean-make-library lean_lib -lean-from-export lean_export -I obj
+ocamlopt -experimental-lean -lean-make-library lean_lib \
+  -lean-from-export lean_export -I obj
 ```
 
 The command looks for the four files of each unit, under either name, in
@@ -163,7 +170,7 @@ units that depend on it. If it fails after it has begun to write, remove
 ## Imports of a file
 
 ```
-ocamlopt -lean-deps -lean-root src \
+ocamlopt -experimental-lean -lean-deps -lean-root src \
   src/Models/Shape.lean src/Models/Report.lean
 ```
 
@@ -188,7 +195,7 @@ must be in the library.
 ## Compiling a module
 
 ```
-ocamlopt -O3 -c -lean-library lean_lib -lean-root src \
+ocamlopt -experimental-lean -O3 -c -lean-library lean_lib -lean-root src \
   -o obj/models__Report.cmx src/Models/Report.lean
 ```
 
@@ -348,13 +355,13 @@ ocamlopt -a obj/models__Shape.cmx -o obj/models.cmxa
 
 Units compiled from Lean are archived as any others are, and nothing is
 checked: `P.cmx` is archived with the file `P.o` beside it. The command
-needs neither `-lean-library` nor `P.lean-user`. List a unit after the
-units of the modules that its module imports.
+needs none of `-experimental-lean`, `-lean-library` and `P.lean-user`.
+List a unit after the units of the modules that its module imports.
 
 ## Linking
 
 ```
-ocamlopt -lean-library lean_lib obj/models__Shape.cmx \
+ocamlopt -experimental-lean -lean-library lean_lib obj/models__Shape.cmx \
   obj/models__Report.cmx -o prog
 ```
 
