@@ -580,13 +580,36 @@ let own_modtype_idents : Ident.t list ref = ref []
 let own_item_stack : string list ref = ref []
 let own_failed_item : string list option ref = ref None
 
+(* [!own_module_idents], for lookups. *)
+let own_module_set : (Ident.t, unit) Hashtbl.t = Hashtbl.create 64
+
+let is_own_module id = Hashtbl.mem own_module_set id
+
+let rec mentions_own_module : Path.t -> bool = function
+  | Pident id -> is_own_module id
+  | Pdot (p, _) | Pextra_ty (p, _) -> mentions_own_module p
+  | Papply (f, a) -> mentions_own_module f || mentions_own_module a
+
+let add_own_module_idents ids =
+  List.iter (fun id ->
+      if not (is_own_module id) then begin
+        Hashtbl.replace own_module_set id ();
+        own_module_idents := id :: !own_module_idents
+      end)
+    ids
+
+let reset_own_module_idents ids =
+  Hashtbl.reset own_module_set;
+  own_module_idents := [];
+  add_own_module_idents (List.rev ids)
+
 let applies_own_module (p : Path.t) =
   !removing_own_applications
   &&
   let rec go : Path.t -> bool = function
     | Pident _ -> false
     | Pdot (p, _) | Pextra_ty (p, _) -> go p
-    | Papply (f, a) -> Path.exists_free !own_module_idents a || go f || go a
+    | Papply (f, a) -> mentions_own_module a || go f || go a
   in
   go p
 
@@ -600,6 +623,10 @@ let () = Ctype.nondep_extra_bad_path := applies_own_module
    paths are relative to the signature being cleaned; the first type found
    for a path is used. *)
 let own_type_replacements : (Path.t * Path.t) list ref = ref []
+
+(* The number of types or module types that cleaning can still add (each
+   addition retries an item). *)
+let synth_budget = ref 0
 
 (* The same for module type paths (in package types). *)
 let own_modtype_replacements : (Path.t * Path.t) list ref = ref []
@@ -616,7 +643,7 @@ let own_module_copies : (string list * Path.t) list ref = ref []
 (* The names of the own modules from the result's root, and of the
    signature being cleaned ([None] if it is not reached by names, e.g. in a
    functor result). *)
-let own_module_names : (Ident.t * string list) list ref = ref []
+let own_module_names : (Ident.t, string list) Hashtbl.t = Hashtbl.create 64
 let current_names : string list option ref = ref None
 
 let resolve_own_copies (p : Path.t) =
@@ -624,10 +651,7 @@ let resolve_own_copies (p : Path.t) =
   else
     let rec names (q : Path.t) =
       match q with
-      | Pident id ->
-          List.find_map
-            (fun (id', n) -> if Ident.same id id' then Some n else None)
-            !own_module_names
+      | Pident id -> Hashtbl.find_opt own_module_names id
       | Pdot (q, s) -> Option.map (fun n -> n @ [s]) (names q)
       | Papply _ | Pextra_ty _ -> None
     in
@@ -777,7 +801,7 @@ let rec nondep_mty_with_presence env va ids pres mty =
                   && (match p with
                       | Pident id ->
                           List.exists (Ident.same id) !own_modtype_idents
-                      | _ -> Path.exists_free !own_module_idents p) ->
+                      | _ -> mentions_own_module p) ->
           (* A module type of the result, cleaned itself: modules of this
              type have their own names. *)
           pres, mty
@@ -928,16 +952,13 @@ and nondep_sig env va ids sg =
         | _ -> ())
       sg;
   if !removing_own_applications && !binding_own_modules then begin
-    let own = !own_module_idents in
-    own_module_idents := add_own_modules own sg;
+    add_own_module_idents (add_own_modules [] sg);
     match !current_names with
     | None -> ()
     | Some n ->
         List.iter (function
-            | Sig_module (id, _, _, _, _, _)
-              when List.exists (Ident.same id) !own_module_idents ->
-                own_module_names :=
-                  (id, n @ [Ident.name id]) :: !own_module_names
+            | Sig_module (id, _, _, _, _, _) when is_own_module id ->
+                Hashtbl.replace own_module_names id (n @ [Ident.name id])
             | _ -> ())
           sg
   end;
@@ -945,14 +966,20 @@ and nondep_sig env va ids sg =
   own_module_being_cleaned := None;
   let saved = !own_type_replacements in
   let saved_modtypes = !own_modtype_replacements in
-  let sg' = List.concat_map (nondep_sig_item_synth env va ids) sg in
+  let sg' =
+    try List.concat_map (nondep_sig_item_synth env va ids) sg
+    with exn ->
+      (* Replacements of a failed attempt don't apply outside it. *)
+      own_type_replacements := saved;
+      own_modtype_replacements := saved_modtypes;
+      raise exn
+  in
   begin match md with
   | Some md when !removing_own_applications && !binding_own_modules ->
-      let rec added saved l =
-        if l == saved then [] else
-        match l with
-        | [] -> []
-        | x :: l -> x :: added saved l
+      (* The replacements added to the front of [l] since [saved]. *)
+      let added saved l =
+        let n = List.length l - List.length saved in
+        List.filteri (fun i _ -> i < n) l
       in
       let bound = List.map signature_item_id sg' in
       own_type_replacements :=
@@ -1039,17 +1066,11 @@ and nondep_sig_item_synth env va ids item =
   else
     let rec attempt synthesized fuel =
       Ctype.nondep_last_bad_path := None;
-      (* Not the replacement of a path by this item itself, from an earlier
-         attempt. *)
-      let self = signature_item_id item in
-      own_type_replacements :=
-        List.filter
-          (fun (_, (p' : Path.t)) ->
-             match p' with Pident id -> not (Ident.same id self) | _ -> true)
-          !own_type_replacements;
       match nondep_sig_item_with_row env va ids item with
       | items -> List.rev_append synthesized items
-      | exception (Ctype.Nondep_cannot_erase _ as exn) when fuel > 0 ->
+      | exception (Ctype.Nondep_cannot_erase _ as exn)
+        when fuel > 0 && !synth_budget > 0 ->
+          decr synth_budget;
           begin match !Ctype.nondep_last_bad_path with
           | None -> raise exn
           | Some p ->
@@ -1073,12 +1094,17 @@ and synthesize env ids (p : Path.t) =
     match Env.find_type p env with
     | decl ->
         let id = Ident.create_local name in
-        own_type_replacements := (p, Path.Pident id) :: !own_type_replacements;
-        let decl =
+        let saved = !own_type_replacements in
+        own_type_replacements := (p, Path.Pident id) :: saved;
+        begin match
           Ctype.nondep_type_decl env ids true
             { decl with type_manifest = None }
-        in
-        Some (Sig_type (id, decl, Trec_not, Exported))
+        with
+        | decl -> Some (Sig_type (id, decl, Trec_not, Exported))
+        | exception Ctype.Nondep_cannot_erase _ ->
+            own_type_replacements := saved;
+            None
+        end
     | exception Not_found ->
         match Env.find_modtype p env with
         | { mtd_type = Some mty; _ } as mtd ->
@@ -1119,21 +1145,22 @@ exception Cannot_remove_own_application of Path.t option * string option
 let remove_own_applications ?(copies = []) env mty =
   let saved_modtypes = !own_modtype_idents in
   own_modtype_idents := [];
+  synth_budget := 500;
   own_item_stack := [];
   own_failed_item := None;
   Ctype.nondep_last_bad_path := None;
   let saved_copies = !own_module_copies in
-  let saved_names = !own_module_names in
+  let saved_names = Hashtbl.copy own_module_names in
   let saved_current = !current_names in
   own_module_copies := copies;
-  own_module_names := [];
+  Hashtbl.reset own_module_names;
   current_names := Some [];
   let saved_removing = !removing_own_applications in
   let saved_binding = !binding_own_modules in
   let saved_own = !own_module_idents in
   removing_own_applications := true;
   binding_own_modules := true;
-  own_module_idents := [];
+  reset_own_module_idents [];
   let saved_replacements = !own_type_replacements in
   let saved_modtype_replacements = !own_modtype_replacements in
   own_type_replacements := [];
@@ -1143,12 +1170,13 @@ let remove_own_applications ?(copies = []) env mty =
     ~always:(fun () ->
       removing_own_applications := saved_removing;
       binding_own_modules := saved_binding;
-      own_module_idents := saved_own;
+      reset_own_module_idents saved_own;
       own_type_replacements := saved_replacements;
       own_modtype_replacements := saved_modtype_replacements;
       own_module_being_cleaned := None;
       own_module_copies := saved_copies;
-      own_module_names := saved_names;
+      Hashtbl.reset own_module_names;
+      Hashtbl.iter (Hashtbl.replace own_module_names) saved_names;
       current_names := saved_current;
       own_modtype_idents := saved_modtypes;
       own_item_stack := [])

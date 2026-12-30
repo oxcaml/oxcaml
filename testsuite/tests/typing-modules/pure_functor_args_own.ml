@@ -424,6 +424,45 @@ module HI2 :
     end
 |}]
 
+(* The same with shadowing (the body is then wrapped in a constraint) *)
+module type ArgP = sig
+  module A : sig module Key : S module M : sig type t = G(Key).t end end
+  module P : S
+end
+module HSh (M : ArgP) = struct
+  include M
+  module P = M.P
+  module Arg = M
+  let r = ref 0
+end
+[%%expect{|
+module type ArgP =
+  sig
+    module A : sig module Key : S module M : sig type t = G(Key).t end end
+    module P : S
+  end
+module HSh :
+  functor (M : ArgP) ->
+    sig
+      module A :
+        sig
+          module Key : sig type t = M.A.Key.t end
+          module M : sig type t = G(M.A.Key).t end
+        end
+      module P : sig type t = M.P.t end
+      module Arg :
+        sig
+          module A :
+            sig
+              module Key : sig type t = M.A.Key.t end
+              module M : sig type t = G(M.A.Key).t end
+            end
+          module P : sig type t = M.P.t end
+        end
+      val r : int ref
+    end
+|}]
+
 (* Values and package types that can't be cleaned get a type or module type
    of their own, defined as the path *)
 module Q (X : sig type 'a t end) = struct

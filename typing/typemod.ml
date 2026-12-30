@@ -1764,6 +1764,13 @@ let module_copies_in_functor_body env (body : Typedtree.module_expr) =
         | Papply (f, a) -> Papply (subst copies f, subst copies a)
         | Pextra_ty (q, e) -> Pextra_ty (subst copies q, e)
   in
+  (* Structures with shadowed items are wrapped in an implicit constraint. *)
+  let rec structure_of (me : Typedtree.module_expr) =
+    match me.mod_desc with
+    | Tmod_structure str -> Some str
+    | Tmod_constraint (me, _, Tmodtype_implicit, _) -> structure_of me
+    | _ -> None
+  in
   let rec structure prefix copies (str : Typedtree.structure) =
     List.fold_left (fun copies (item : Typedtree.structure_item) ->
         match item.str_desc with
@@ -1776,9 +1783,9 @@ let module_copies_in_functor_body env (body : Typedtree.module_expr) =
               | _ -> copies
             in
             idents := (id, names) :: !idents;
-            begin match mb_expr.mod_desc with
-            | Tmod_structure str -> structure names copies str
-            | _ -> copies
+            begin match structure_of mb_expr with
+            | Some str -> structure names copies str
+            | None -> copies
             end
         | Tstr_recmodule mbs ->
             List.fold_left (fun copies (mb : Typedtree.module_binding) ->
@@ -1813,9 +1820,9 @@ let module_copies_in_functor_body env (body : Typedtree.module_expr) =
         | _ -> copies)
       copies str.str_items
   in
-  match body.mod_desc with
-  | Tmod_structure str -> structure [] [] str
-  | _ -> []
+  match structure_of body with
+  | Some str -> structure [] [] str
+  | None -> []
 
 (* -pure-functor-args: the result of an impure functor (definition or functor
    type) loses the paths that apply functors to its own modules (see
