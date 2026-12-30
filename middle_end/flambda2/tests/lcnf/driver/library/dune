@@ -3,14 +3,16 @@
 ; (see ../dune), and depends on small_library. There is no setup script: a
 ; check that also compiles with a Lean directory copies ../lean_seed itself.
 ; A check of how an installed compiler is run sources installed_compiler.sh
-; and runs ocamlopt.
+; and runs ocamlopt. The checks are under the alias runtest-lean, as those of
+; ../library_steps are, and not under runtest-lean-driver: the two aliases then
+; take about the same time.
 ;
 ; This directory must have no other cram stanza (see ../dune).
 
 (cram
  (enabled_if
   (= %{context_name} main))
- (alias runtest-lean-driver)
+ (alias runtest-lean)
  (runtest_alias false)
  (timeout 1800)
  (deps

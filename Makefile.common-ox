@@ -186,10 +186,10 @@ runtest-sancov: compiler
 # The tests are dune rules and cram tests, in two parts of about the same
 # length. LEAN_TESTS lists the parts to run, by default both:
 #   programs  the test modules and their stress runs, the checks of the
-#             runtime and of the externs, and the demos, under the alias
-#             runtest-lean;
-#   driver    the checks of the driver and the programs of Lean's repository,
-#             under the alias runtest-lean-driver.
+#             runtime and of the externs, the checks of the driver that use a
+#             Lean library, and the demos, under the alias runtest-lean;
+#   driver    the other checks of the driver and the programs of Lean's
+#             repository, under the alias runtest-lean-driver.
 # See middle_end/flambda2/tests/lcnf/dune. The tests use the compiler, the
 # runtime and the exporter of the build. LEAN_TEST_SEED is the seed of the
 # randomised checks of runtime_checks.ml. A failure of these checks reports

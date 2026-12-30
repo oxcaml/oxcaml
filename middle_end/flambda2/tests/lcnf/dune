@@ -1,7 +1,7 @@
 ; The tests of the Lean backend: Lean code compiled by OxCaml, compared with
 ; the same code compiled by Lean's native backend. They run in the main
-; context, under the alias runtest-lean or, in the directories driver and
-; lean_repository, under the alias runtest-lean-driver. There are two aliases
+; context, under the alias runtest-lean or, for most checks of the driver and
+; in lean_repository, under the alias runtest-lean-driver. There are two aliases
 ; so that two machines can share the tests: each takes about half of the time.
 ; No Lean library is needed by both. The tests need the Lean toolchain named in
 ; lean/VERSION: LEAN is its lean executable (by default lean) and
