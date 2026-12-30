@@ -47,6 +47,10 @@
 #define Stack_dirty_minor_cycle_offset  88
 #define Stack_id_offset                 96
 #define Stack_mark_cycle_offset         120
+#define Stack_dirty_next_offset         160
+
+/* struct caml_minor_tables (minor_gc.h) */
+#define Minor_tables_dirty_suspended_stacks_offset 224
 
 /* The handler field as addressed from a tagged continuation-fiber
    pointer. */
@@ -61,7 +65,8 @@
 /* dynamic_cache_s (dynamic.h).  If you change Dynamic_cache_entries
    (DYNAMIC_CACHE_BITS in dynamic.h), you must also update
    FLUSH_DYNAMIC_CACHE in the assembly stubs. */
-#define Dynamic_cache             0     /* offsetof(dynamic_cache_s, tbl) */
+#define Dynamic_cache_dirty       0     /* offsetof(dynamic_cache_s, dirty) */
+#define Dynamic_cache             8     /* offsetof(dynamic_cache_s, tbl) */
 #define Dynamic_binding_size      (2*8) /* dyn, val */
 #define Dynamic_binding_var       0     /* offset of var within a binding */
 #define Dynamic_cache_entries     8     /* DYNAMIC_CACHE_SIZE */

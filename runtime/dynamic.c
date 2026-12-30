@@ -26,6 +26,7 @@
 
 static void dynamic_cache_flush(dynamic_cache_t cache)
 {
+  cache->dirty = 0;
   for(size_t i = 0; i < DYNAMIC_CACHE_SIZE; ++i) {
     cache->tbl[i].dyn = Val_null;
   }
@@ -70,6 +71,9 @@ CAMLexport void caml_dynamic_cache_scan_roots(dynamic_cache_t cache,
                                               scanning_action_flags fflags,
                                               void *fdata)
 {
+  if(!cache->dirty) {
+    return;
+  }
   for(size_t i = 0; i < DYNAMIC_CACHE_SIZE; ++i) {
     if(Is_this(cache->tbl[i].dyn)) {
       f(fdata, cache->tbl[i].dyn, &cache->tbl[i].dyn);
@@ -129,6 +133,7 @@ CAMLprim value caml_dynamic_get(value dyn)
 
   entry->dyn = dyn;
   entry->val = val;
+  Caml_state->dynamic_bindings->dirty = 1;
   return val;
 }
 
@@ -150,6 +155,7 @@ CAMLprim value caml_dynamic_push(value dyn, value val)
   dynamic_binding_t entry = dynamic_cache_entry(dyn);
   entry->dyn = dyn;
   entry->val = val;
+  Caml_state->dynamic_bindings->dirty = 1;
 
   CAMLreturn(Val_unit);
 }

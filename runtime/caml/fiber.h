@@ -65,7 +65,9 @@ struct stack_info {
      or [Val_ptr(NULL)] when the stack is running or consumed. */
   value cont_last_fiber;
 
-  /* Saved register buffer for a preemption continuation, or NULL. */
+  /* Saved register buffer for a suspended preemption continuation, or
+     NULL. Set only by [caml_preempt] and cleared before the stack runs
+     again, so [caml_perform] can assume it is already NULL. */
   value* cont_gc_regs;
 
   union {
