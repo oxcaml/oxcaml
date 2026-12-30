@@ -955,7 +955,7 @@ let output_test_zero arg =
 (* Output a floating-point compare and branch *)
 
 let emit_float_test (width : Cmm.float_width) (cmp : Cmm.float_comparison) i
-    ~(taken : X86_ast.condition -> unit) =
+    ~(taken : X86_ast.condition -> unit) ~(skipped : unit -> unit) =
   (*= Effect of comisd on flags and conditional branches:
                      ZF PF CF  cond. branches taken
         unordered     1  1  1  je, jb, jbe, jp
@@ -982,6 +982,7 @@ let emit_float_test (width : Cmm.float_width) (cmp : Cmm.float_comparison) i
     ucomi (arg i 1) (arg i 0);
     I.jp (emit_asm_label_arg next);
     (* skip if unordered *)
+    skipped ();
     taken E;
     (* branch taken if x=y *)
     D.define_label next
@@ -1022,7 +1023,9 @@ let emit_float_test (width : Cmm.float_width) (cmp : Cmm.float_comparison) i
     (* swap compare *)
     taken B (* taken if unordered or x<y i.e. !(x>=y) *)
 
-let emit_test i ~(taken : X86_ast.condition -> unit) = function
+(* [taken c] emits the conditional jump or move on [c]. [skipped ()] is called
+   just after a jump from the test straight to the code that follows it. *)
+let emit_test i ~(taken : X86_ast.condition -> unit) ~skipped = function
   | Itruetest ->
     output_test_zero i.arg.(0);
     taken NE
@@ -1040,7 +1043,7 @@ let emit_test i ~(taken : X86_ast.condition -> unit) = function
         n ) ->
     I.cmp (int n) (arg i 0);
     taken (cond cmp)
-  | Ifloattest (width, cmp) -> emit_float_test width cmp i ~taken
+  | Ifloattest (width, cmp) -> emit_float_test width cmp i ~taken ~skipped
   | Ioddtest ->
     I.test (int 1) (arg8 i 0);
     taken NE
@@ -1746,6 +1749,187 @@ end = struct
             Byte_unsigned)
 end
 
+(* Records instrumented instructions during emission and encodes them with
+   [Fdo_metadata_encode]. Does nothing without [-fdo-metadata]. *)
+module Fdo : sig
+  (** Reset state for a new compilation unit. *)
+  val reset : unit -> unit
+
+  val begin_function : Linear.fundecl -> start:L.t -> unit
+
+  val record_call : tail:bool -> Fdo_counter.t option -> unit
+
+  val record_jump_table : Linear.successor array -> unit
+
+  val record_handler : L.t -> unit
+
+  (** A sequence of conditional jumps emitted for a single instruction. *)
+  module Jumps : sig
+    type t
+
+    val create : unit -> t
+
+    val add : t -> taken:Fdo_annotation.t -> unit
+
+    (** [fallthrough] only goes on the last jump. *)
+    val record : t -> fallthrough:Fdo_annotation.t -> unit
+  end
+
+  val end_function : unit -> unit
+
+  val emit_section : unit -> unit
+end = struct
+  module Instruction = struct
+    type t =
+      | Call of Fdo_counter.t
+      | Tail_call of Fdo_counter.t
+      | Conditional_branch of
+          { taken : Fdo_annotation.t;
+            fallthrough : Fdo_annotation.t
+          }
+      | Jump_table of (Label.t * Fdo_annotation.t) list
+  end
+
+  type function_state =
+    { metadata : Fdo_metadata_encode.function_metadata;
+      mutable rev_instructions : (X86_proc.output_pos * Instruction.t) list;
+      mutable handlers : L.t list
+    }
+
+  let unit_metadata : Fdo_metadata_encode.t option ref = ref None
+
+  let current : function_state option ref = ref None
+
+  let reset () =
+    unit_metadata
+      := if !Oxcaml_flags.fdo_metadata
+         then
+           Some
+             (Fdo_metadata_encode.create
+                ~record_names:!Oxcaml_flags.fdo_metadata_names)
+         else None;
+    current := None
+
+  let begin_function (fundecl : Linear.fundecl) ~start =
+    current
+      := Option.map
+           (fun unit_metadata ->
+             { metadata =
+                 Fdo_metadata_encode.begin_function unit_metadata ~start
+                   fundecl.fun_fdo_entry_annotation;
+               rev_instructions = [];
+               handlers = []
+             })
+           !unit_metadata
+
+  let record pos instruction =
+    Option.iter
+      (fun fn ->
+        fn.rev_instructions <- (pos, instruction) :: fn.rev_instructions)
+      !current
+
+  let record_here instruction =
+    record (X86_proc.current_output_pos ()) instruction
+
+  let record_call ~tail callsite_counter =
+    Option.iter
+      (fun counter ->
+        record_here (if tail then Tail_call counter else Call counter))
+      callsite_counter
+
+  let record_jump_table (jumptbl : Linear.successor array) =
+    let targets =
+      Array.fold_left
+        (fun targets ({ target; fdo_annotation } : Linear.successor) ->
+          if Fdo_annotation.is_empty fdo_annotation
+          then targets
+          else
+            Label.Map.update target
+              (function
+                | None -> Some fdo_annotation
+                | Some annotation ->
+                  Some (Fdo_annotation.combine annotation fdo_annotation))
+              targets)
+        Label.Map.empty jumptbl
+    in
+    if not (Label.Map.is_empty targets)
+    then record_here (Jump_table (Label.Map.bindings targets))
+
+  let record_handler label =
+    Option.iter (fun fn -> fn.handlers <- label :: fn.handlers) !current
+
+  module Jumps = struct
+    type t =
+      { mutable rev_jumps : (X86_proc.output_pos * Fdo_annotation.t) list }
+
+    let create () = { rev_jumps = [] }
+
+    let add t ~taken =
+      t.rev_jumps <- (X86_proc.current_output_pos (), taken) :: t.rev_jumps
+
+    let record_jump ~fallthrough (pos, taken) =
+      if
+        not
+          (Fdo_annotation.is_empty taken && Fdo_annotation.is_empty fallthrough)
+      then record pos (Conditional_branch { taken; fallthrough })
+
+    let record t ~fallthrough =
+      match t.rev_jumps with
+      | [] -> ()
+      | last :: rev_earlier ->
+        List.iter
+          (record_jump ~fallthrough:Fdo_annotation.empty)
+          (List.rev rev_earlier);
+        record_jump ~fallthrough last
+  end
+
+  (* Use the DWARF label counter rather than the code label counter. Allocating
+     code labels here would shift label numbers in later functions, which can
+     change code generation. *)
+  let new_label () = L.create_int Text (Label.to_int (Label.new_dwarf_label ()))
+
+  let add_instruction fn pos (instruction : Instruction.t) =
+    let label = new_label () in
+    X86_proc.insert_label_before pos label;
+    match instruction with
+    | Call counter ->
+      let return_address = new_label () in
+      X86_proc.insert_label_after pos return_address;
+      Fdo_metadata_encode.add_call fn.metadata label ~return_address counter
+    | Tail_call counter ->
+      Fdo_metadata_encode.add_tail_call fn.metadata label counter
+    | Conditional_branch { taken; fallthrough } ->
+      Fdo_metadata_encode.add_branch fn.metadata label ~taken ~fallthrough
+    | Jump_table targets ->
+      List.iter
+        (fun (target, taken) ->
+          Fdo_metadata_encode.add_indirect_jump fn.metadata label
+            ~target:(L.create_int Text (Label.to_int target))
+            ~taken)
+        targets
+
+  let end_function () =
+    Option.iter
+      (fun fn ->
+        List.sort_uniq
+          (fun a b -> String.compare (L.encode a) (L.encode b))
+          fn.handlers
+        |> List.iter (Fdo_metadata_encode.add_handler fn.metadata);
+        List.iter
+          (fun (pos, instruction) ->
+            if not (X86_proc.deleted pos)
+            then add_instruction fn pos instruction)
+          (List.rev fn.rev_instructions);
+        let finish = new_label () in
+        D.define_label finish;
+        Fdo_metadata_encode.end_function fn.metadata ~finish)
+      !current;
+    current := None
+
+  let emit_section () =
+    Option.iter Fdo_metadata_encode.emit_section !unit_metadata
+end
+
 let emit_atomic instr (op : Cmm.atomic_op) (size : Cmm.atomic_bitwidth) addr =
   let first_memory_arg_index =
     match op with
@@ -2295,15 +2479,19 @@ let emit_instr ~first ~last ~fallthrough i =
   | Lop (Const_symbol s) ->
     add_used_symbol s.sym_name;
     load_symbol_addr s (res i 0)
-  | Lcall_op (Lcall_ind _) ->
+  | Lcall_op (Lcall_ind { callsite_counter }) ->
     I.call (arg i 0);
+    Fdo.record_call ~tail:false callsite_counter;
     record_frame i.live (Dbg_other i.dbg)
-  | Lcall_op (Lcall_imm { func; callsite_counter = _ }) ->
+  | Lcall_op (Lcall_imm { func; callsite_counter }) ->
     add_used_symbol func.sym_name;
     emit_call func;
+    Fdo.record_call ~tail:false callsite_counter;
     record_frame i.live (Dbg_other i.dbg)
-  | Lcall_op (Ltailcall_ind _) -> I.jmp (arg i 0)
-  | Lcall_op (Ltailcall_imm { func; callsite_counter = _ }) ->
+  | Lcall_op (Ltailcall_ind { callsite_counter }) ->
+    I.jmp (arg i 0);
+    Fdo.record_call ~tail:true callsite_counter
+  | Lcall_op (Ltailcall_imm { func; callsite_counter }) ->
     if String.equal func.sym_name !function_name
     then
       match !tailrec_entry_point with
@@ -2312,7 +2500,8 @@ let emit_instr ~first ~last ~fallthrough i =
         I.jmp (emit_label_arg ~section:Text tailrec_entry_point)
     else (
       add_used_symbol func.sym_name;
-      emit_jump func)
+      emit_jump func;
+      Fdo.record_call ~tail:true callsite_counter)
   | Lcall_op (Lextcall { func; alloc; stack_ofs; stack_align; ty_args; _ }) ->
     (* Fuse each fat-pointer argument, adding its offset register into its base
        register, as part of emitting the call itself, so no GC safepoint can
@@ -2711,7 +2900,7 @@ let emit_instr ~first ~last ~fallthrough i =
     let ifnot = i.arg.(len - 1) in
     assert (Reg.same_loc ifnot i.res.(0));
     let taken c = I.cmov c (reg ifso) (res i 0) in
-    emit_test i tst ~taken
+    emit_test i tst ~taken ~skipped:ignore
   | Lop (Specific Irdtsc) ->
     I.rdtsc ();
     emit_combine_edx_eax i.res.(0)
@@ -2817,22 +3006,26 @@ let emit_instr ~first ~last ~fallthrough i =
     emit_linear_label ~fallthrough ~is_dwarf_only_label:true
       ~is_loop_header:false label
   | Lbranch lbl -> I.jmp (emit_label_arg ~section:Text lbl)
-  | Lcondbranch { test = tst; taken; fallthrough_annotation = _ } ->
-    emit_test i tst ~taken:(fun c ->
-        I.j c (emit_label_arg ~section:Text taken.target))
-  | Lcondbranch3 { lt; eq; gt; fallthrough_annotation = _ } -> (
-    let target = Option.map (fun (s : Linear.successor) -> s.target) in
-    let lbl0 = target lt and lbl1 = target eq and lbl2 = target gt in
+  | Lcondbranch { test = tst; taken; fallthrough_annotation } ->
+    let jumps = Fdo.Jumps.create () in
+    emit_test i tst
+      ~taken:(fun c ->
+        I.j c (emit_label_arg ~section:Text taken.target);
+        Fdo.Jumps.add jumps ~taken:taken.fdo_annotation)
+      ~skipped:(fun () -> Fdo.Jumps.add jumps ~taken:fallthrough_annotation);
+    Fdo.Jumps.record jumps ~fallthrough:fallthrough_annotation
+  | Lcondbranch3 { lt; eq; gt; fallthrough_annotation } ->
     I.cmp (int 1) (arg i 0);
-    (match lbl0 with
-    | None -> ()
-    | Some lbl -> I.jb (emit_label_arg ~section:Text lbl));
-    (match lbl1 with
-    | None -> ()
-    | Some lbl -> I.je (emit_label_arg ~section:Text lbl));
-    match lbl2 with
-    | None -> ()
-    | Some lbl -> I.ja (emit_label_arg ~section:Text lbl))
+    let jumps = Fdo.Jumps.create () in
+    let branch jcc =
+      Option.iter (fun ({ target; fdo_annotation } : Linear.successor) ->
+          jcc (emit_label_arg ~section:Text target);
+          Fdo.Jumps.add jumps ~taken:fdo_annotation)
+    in
+    branch I.jb lt;
+    branch I.je eq;
+    branch I.ja gt;
+    Fdo.Jumps.record jumps ~fallthrough:fallthrough_annotation
   | Lswitch jumptbl ->
     let lbl = L.create Text in
     (* rax and rdx are clobbered by the Lswitch, meaning that no variable that
@@ -2850,6 +3043,7 @@ let emit_instr ~first ~last ~fallthrough i =
       (reg tmp2);
     I.add (reg tmp2) (reg tmp1);
     I.jmp (reg tmp1);
+    Fdo.record_jump_table jumptbl;
     let table =
       { table_lbl = lbl;
         elems = Array.map (fun (s : Linear.successor) -> s.target) jumptbl
@@ -2881,6 +3075,7 @@ let emit_instr ~first ~last ~fallthrough i =
     I.push (domain_field Domainstate.Domain_exn_handler);
     D.cfi_adjust_cfa_offset ~bytes:8;
     I.mov rsp (domain_field Domainstate.Domain_exn_handler);
+    Fdo.record_handler lbl_handler;
     stack_offset := !stack_offset + 16
   | Lpoptrap _ ->
     emit_pop_trap_label ();
@@ -3046,6 +3241,8 @@ let fundecl fundecl =
          ...
   *)
   D.define_joint_label_and_symbol ~section:Text fundecl_sym;
+  Fdo.begin_function fundecl
+    ~start:(L.create_label_for_local_symbol Text fundecl_sym);
   emit_debug_info fundecl.fun_dbg;
   D.cfi_startproc ();
   D.comment ("LLVM-MCA-BEGIN " ^ !function_name);
@@ -3063,6 +3260,7 @@ let fundecl fundecl =
   emit_call_safety_errors ();
   emit_stack_realloc ();
   let fun_end = current_output_pos () in
+  Fdo.end_function ();
   (* [record_for_expect_asm] runs after the trailing out-of-line code so the
      [%%expect_asm_full] variant can include it (e.g. the stack-realloc
      handler). For the plain variant the body still stops at [fun_body_end] and
@@ -3106,6 +3304,7 @@ let data l =
 
 let reset_all () =
   X86_proc.reset_asm_code ();
+  Fdo.reset ();
   Emitaux.reset ();
   reset_debug_info ();
   (* PR#5603 *)
@@ -3536,6 +3735,7 @@ let end_assembly () =
   D.size frametable_sym;
   D.data ();
   Probe_emission.emit_probe_notes ~add_def_symbol;
+  Fdo.emit_section ();
   emit_trap_notes ();
   D.mark_stack_non_executable ();
   (* Note that [mark_stack_non_executable] switches the section on Linux. *)
