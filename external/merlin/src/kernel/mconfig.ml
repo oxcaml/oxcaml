@@ -15,6 +15,7 @@ type ocaml =
     threads : [ `None | `Threads | `Vmthreads ];
     recursive_types : bool;
     strict_sequence : bool;
+    allow_laws : bool;
     applicative_functors : bool;
     nopervasives : bool;
     strict_formats : bool;
@@ -53,6 +54,7 @@ let dump_ocaml x =
       ("real_paths", `Bool x.real_paths);
       ("recursive_types", `Bool x.recursive_types);
       ("strict_sequence", `Bool x.strict_sequence);
+      ("allow_laws", `Bool x.allow_laws);
       ("applicative_functors", `Bool x.applicative_functors);
       ("nopervasives", `Bool x.nopervasives);
       ("strict_formats", `Bool x.strict_formats);
@@ -1121,6 +1123,9 @@ let ocaml_flags =
     ( "-strict-sequence",
       Marg.unit (fun ocaml -> { ocaml with strict_sequence = true }),
       " Left-hand part of a sequence must have type unit" );
+    ( "-allow-laws",
+      Marg.unit (fun ocaml -> { ocaml with allow_laws = true }),
+      " Allow laws in structures" );
     ( "-no-app-funct",
       Marg.unit (fun ocaml -> { ocaml with applicative_functors = false }),
       " Deactivate applicative functors" );
@@ -1291,6 +1296,7 @@ let initial =
         threads = `None;
         recursive_types = false;
         strict_sequence = false;
+        allow_laws = false;
         applicative_functors = true;
         nopervasives = false;
         strict_formats = false;

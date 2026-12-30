@@ -1,6 +1,6 @@
 (* TEST
  setup-ocamlopt.opt-build-env;
- flags = "-extension laws -for-pack Packed";
+ flags = "-extension laws -allow-laws -for-pack Packed";
  module = "gen_pack.ml";
  ocamlopt.opt;
  unset module;

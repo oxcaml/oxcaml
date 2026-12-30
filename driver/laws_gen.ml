@@ -29,5 +29,6 @@
 let generate_laws (impl : Typedtree.implementation) = impl.laws
 
 let generate impl =
-  if Language_extension.is_enabled Laws then generate_laws impl
+  if Language_extension.is_enabled Laws && !Clflags.allow_laws then
+    generate_laws impl
   else Laws_data.none

@@ -1,10 +1,10 @@
 (* TEST
  setup-ocamlopt.opt-build-env;
  module = "roundtrip.ml";
- flags = "-extension laws -i";
+ flags = "-extension laws -allow-laws -i";
  compiler_output2 = "roundtrip.mli";
  ocamlopt.opt;
- flags = "-extension laws";
+ flags = "-extension laws -allow-laws";
  compiler_output2 = "compiler-output";
  module = "roundtrip.mli";
  ocamlopt.opt;

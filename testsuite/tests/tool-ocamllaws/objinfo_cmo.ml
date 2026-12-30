@@ -1,6 +1,6 @@
 (* TEST
  setup-ocamlc.byte-build-env;
- flags = "-extension laws";
+ flags = "-extension laws -allow-laws";
  module = "objinfo_cmo.ml";
  ocamlc.byte;
  script = "sh -c '${ocamlrun} ${ocamlsrcdir}/tools/ocamlobjinfo \

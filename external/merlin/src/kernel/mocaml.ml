@@ -61,6 +61,7 @@ let setup_reader_config config =
   real_paths := ocaml.real_paths;
   recursive_types := ocaml.recursive_types;
   strict_sequence := ocaml.strict_sequence;
+  allow_laws := ocaml.allow_laws;
   applicative_functors := ocaml.applicative_functors;
   nopervasives := ocaml.nopervasives;
   strict_formats := ocaml.strict_formats;
