@@ -244,6 +244,12 @@ let check_module_name ~file ~unit components =
 let module_extensions =
   [ ext_olean ^ ".server"; ext_olean ^ ".private"; ".ir"; ".ir.sig" ]
 
+(* The directories known to be on a file system that does not distinguish case.
+   There, both names of a file of a unit exist whenever one does. A directory
+   that contains a library has thousands of files, so it is not listed each time
+   that a file is looked up. *)
+let dirs_that_ignore_case = Hashtbl.create 8
+
 let unit_file ~dir unit extension =
   let upper = unit ^ extension in
   let lower = String.uncapitalize_ascii upper in
@@ -252,14 +258,13 @@ let unit_file ~dir unit extension =
   | true, false -> Some (dir / upper)
   | false, true -> Some (dir / lower)
   | true, true ->
-      (* On a file system that does not distinguish case, the two names denote
-         one file. *)
-      let entries = try Sys.readdir dir with Sys_error _ -> [||] in
-      if
-        (not (String.equal upper lower))
-        && Array.mem upper entries && Array.mem lower entries
-      then raise (Error (Two_spellings { dir; upper; lower }))
-      else Some (dir / upper)
+      if not (String.equal upper lower || Hashtbl.mem dirs_that_ignore_case dir)
+      then (
+        let entries = try Sys.readdir dir with Sys_error _ -> [||] in
+        if Array.mem upper entries && Array.mem lower entries then
+          raise (Error (Two_spellings { dir; upper; lower }));
+        Hashtbl.replace dirs_that_ignore_case dir ());
+      Some (dir / upper)
 
 let check_no_colon ~what dir =
   if String.contains dir ':' then raise (Error (Colon_in_name { what; dir }))
