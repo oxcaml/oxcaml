@@ -1,0 +1,644 @@
+(executable (name fdo_counters) (modules fdo_counters) (libraries ocamlcommon))
+
+(rule
+ (enabled_if (= %{context_name} "main"))
+ (action
+  (with-stdout-to fdo_counters.output.corrected (run ./fdo_counters.exe))))
+
+(rule
+ (alias runtest)
+ (enabled_if (= %{context_name} "main"))
+ (deps fdo_counters.output fdo_counters.output.corrected)
+ (action (diff fdo_counters.output fdo_counters.output.corrected)))
+
+(rule
+ (enabled_if (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   function_ids.output.corrected
+   (progn
+    (run %{bin:ocamlopt.opt} -c -fdo-counters -fexpr-print-fdo-counters
+     -fexpr-print-branch-annotations -dflambda-heavy-invariants
+     -dfexpr-annot-after raw -color never %{dep:function_ids.ml})
+    (run %{bin:ocamlopt.opt} -c -fdo-counters -fexpr-print-fdo-counters
+     -fexpr-print-branch-annotations -dflambda-heavy-invariants
+     -dfexpr-annot-after raw -color never -o function_ids.edited.cmx
+     %{dep:function_ids_edited.ml})
+    (run %{exe:tools/fdo_annotations.exe} compare-entries function_ids.raw.fl
+     function_ids.edited.raw.fl)))))
+
+(rule
+ (alias runtest)
+ (enabled_if (= %{context_name} "main"))
+ (deps function_ids.output function_ids.output.corrected)
+ (action (diff function_ids.output function_ids.output.corrected)))
+
+(rule
+ (enabled_if (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   body_hash.output.corrected
+   (progn
+    (run %{bin:ocamlopt.opt} -c -fdo-counters -fexpr-print-fdo-counters
+     -fexpr-print-branch-annotations -dflambda-heavy-invariants
+     -dfexpr-annot-after raw -color never %{dep:body_hash.ml})
+    (run %{bin:ocamlopt.opt} -c -fdo-counters -fexpr-print-fdo-counters
+     -fexpr-print-branch-annotations -dflambda-heavy-invariants
+     -dfexpr-annot-after raw -color never -o body_hash.edited.cmx
+     %{dep:body_hash_edited.ml})
+    (run %{exe:tools/fdo_annotations.exe} compare-entries body_hash.raw.fl
+     body_hash.edited.raw.fl)
+    (run %{exe:tools/fdo_annotations.exe} compare-counters body_hash.raw.fl
+     body_hash.edited.raw.fl)))))
+
+(rule
+ (alias runtest)
+ (enabled_if (= %{context_name} "main"))
+ (deps body_hash.output body_hash.output.corrected)
+ (action (diff body_hash.output body_hash.output.corrected)))
+
+(rule
+ (enabled_if (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   instrumentation.output.corrected
+   (progn
+    (run %{bin:ocamlopt.opt} -c -fdo-counters -fexpr-print-fdo-counters
+     -fexpr-print-branch-annotations -dflambda-heavy-invariants
+     -dfexpr-annot-after raw -color never %{dep:instrumentation.ml})
+    (run %{exe:tools/fdo_annotations.exe} list instrumentation.raw.fl)))))
+
+(rule
+ (alias runtest)
+ (enabled_if (= %{context_name} "main"))
+ (deps instrumentation.output instrumentation.output.corrected)
+ (action (diff instrumentation.output instrumentation.output.corrected)))
+
+(rule
+ (enabled_if (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   simplify.output.corrected
+   (progn
+    (run %{bin:ocamlopt.opt} -c -fdo-counters -fexpr-print-fdo-counters
+     -fexpr-print-branch-annotations -dflambda-heavy-invariants
+     -dfexpr-annot-after simplify -color never %{dep:simplify.ml})
+    (run %{exe:tools/fdo_annotations.exe} list simplify.simplify.fl)))))
+
+(rule
+ (alias runtest)
+ (enabled_if (= %{context_name} "main"))
+ (deps simplify.output simplify.output.corrected)
+ (action (diff simplify.output simplify.output.corrected)))
+
+(rule
+ (enabled_if (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   simplify_o3_reaper.output.corrected
+   (progn
+    (run mkdir -p o3_reaper)
+    (run %{bin:ocamlopt.opt} -c -O3 -flambda2-reaper -no-reaper-local-fields
+     -fdo-counters -fexpr-print-fdo-counters -fexpr-print-branch-annotations
+     -dflambda-heavy-invariants -dfexpr-annot-after reaper -color never -o
+     o3_reaper/simplify.cmx %{dep:simplify.ml})
+    (run %{exe:tools/fdo_annotations.exe} list o3_reaper/simplify.reaper.fl)))))
+
+(rule
+ (alias runtest)
+ (enabled_if (= %{context_name} "main"))
+ (deps simplify_o3_reaper.output simplify_o3_reaper.output.corrected)
+ (action (diff simplify_o3_reaper.output simplify_o3_reaper.output.corrected)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_default_without)
+   (run %{bin:ocamlopt.opt} -c -color never -o
+    codegen_default_without/body_hash.cmx %{dep:body_hash.ml})
+   (with-stdout-to
+    body_hash.default.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_default_without/body_hash.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_default_with)
+   (run %{bin:ocamlopt.opt} -c -fdo-counters -color never -o
+    codegen_default_with/body_hash.cmx %{dep:body_hash.ml})
+   (with-stdout-to
+    body_hash.default.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_default_with/body_hash.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action (diff body_hash.default.without.code body_hash.default.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_default_without)
+   (run %{bin:ocamlopt.opt} -c -color never -o
+    codegen_default_without/function_ids.cmx %{dep:function_ids.ml})
+   (with-stdout-to
+    function_ids.default.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_default_without/function_ids.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_default_with)
+   (run %{bin:ocamlopt.opt} -c -fdo-counters -color never -o
+    codegen_default_with/function_ids.cmx %{dep:function_ids.ml})
+   (with-stdout-to
+    function_ids.default.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_default_with/function_ids.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (diff function_ids.default.without.code function_ids.default.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_default_without)
+   (run %{bin:ocamlopt.opt} -c -color never -o
+    codegen_default_without/instrumentation.cmx %{dep:instrumentation.ml})
+   (with-stdout-to
+    instrumentation.default.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_default_without/instrumentation.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_default_with)
+   (run %{bin:ocamlopt.opt} -c -fdo-counters -color never -o
+    codegen_default_with/instrumentation.cmx %{dep:instrumentation.ml})
+   (with-stdout-to
+    instrumentation.default.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_default_with/instrumentation.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (diff instrumentation.default.without.code instrumentation.default.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_default_without)
+   (run %{bin:ocamlopt.opt} -c -color never -o
+    codegen_default_without/simplify.cmx %{dep:simplify.ml})
+   (with-stdout-to
+    simplify.default.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_default_without/simplify.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_default_with)
+   (run %{bin:ocamlopt.opt} -c -fdo-counters -color never -o
+    codegen_default_with/simplify.cmx %{dep:simplify.ml})
+   (with-stdout-to
+    simplify.default.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_default_with/simplify.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action (diff simplify.default.without.code simplify.default.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_o3_without)
+   (run %{bin:ocamlopt.opt} -c -O3 -color never -o
+    codegen_o3_without/body_hash.cmx %{dep:body_hash.ml})
+   (with-stdout-to
+    body_hash.o3.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_without/body_hash.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_o3_with)
+   (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -color never -o
+    codegen_o3_with/body_hash.cmx %{dep:body_hash.ml})
+   (with-stdout-to
+    body_hash.o3.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_with/body_hash.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action (diff body_hash.o3.without.code body_hash.o3.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_o3_without)
+   (run %{bin:ocamlopt.opt} -c -O3 -color never -o
+    codegen_o3_without/function_ids.cmx %{dep:function_ids.ml})
+   (with-stdout-to
+    function_ids.o3.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_without/function_ids.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_o3_with)
+   (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -color never -o
+    codegen_o3_with/function_ids.cmx %{dep:function_ids.ml})
+   (with-stdout-to
+    function_ids.o3.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_with/function_ids.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action (diff function_ids.o3.without.code function_ids.o3.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_o3_without)
+   (run %{bin:ocamlopt.opt} -c -O3 -color never -o
+    codegen_o3_without/instrumentation.cmx %{dep:instrumentation.ml})
+   (with-stdout-to
+    instrumentation.o3.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_without/instrumentation.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_o3_with)
+   (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -color never -o
+    codegen_o3_with/instrumentation.cmx %{dep:instrumentation.ml})
+   (with-stdout-to
+    instrumentation.o3.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_with/instrumentation.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action (diff instrumentation.o3.without.code instrumentation.o3.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_o3_without)
+   (run %{bin:ocamlopt.opt} -c -O3 -color never -o
+    codegen_o3_without/simplify.cmx %{dep:simplify.ml})
+   (with-stdout-to
+    simplify.o3.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_without/simplify.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_o3_with)
+   (run %{bin:ocamlopt.opt} -c -O3 -fdo-counters -color never -o
+    codegen_o3_with/simplify.cmx %{dep:simplify.ml})
+   (with-stdout-to
+    simplify.o3.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_with/simplify.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action (diff simplify.o3.without.code simplify.o3.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_ssa_without)
+   (run %{bin:ocamlopt.opt} -c -use-ssa -color never -o
+    codegen_ssa_without/body_hash.cmx %{dep:body_hash.ml})
+   (with-stdout-to
+    body_hash.ssa.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_ssa_without/body_hash.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_ssa_with)
+   (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-counters -color never -o
+    codegen_ssa_with/body_hash.cmx %{dep:body_hash.ml})
+   (with-stdout-to
+    body_hash.ssa.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_ssa_with/body_hash.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action (diff body_hash.ssa.without.code body_hash.ssa.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_ssa_without)
+   (run %{bin:ocamlopt.opt} -c -use-ssa -color never -o
+    codegen_ssa_without/function_ids.cmx %{dep:function_ids.ml})
+   (with-stdout-to
+    function_ids.ssa.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_ssa_without/function_ids.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_ssa_with)
+   (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-counters -color never -o
+    codegen_ssa_with/function_ids.cmx %{dep:function_ids.ml})
+   (with-stdout-to
+    function_ids.ssa.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_ssa_with/function_ids.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action (diff function_ids.ssa.without.code function_ids.ssa.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_ssa_without)
+   (run %{bin:ocamlopt.opt} -c -use-ssa -color never -o
+    codegen_ssa_without/instrumentation.cmx %{dep:instrumentation.ml})
+   (with-stdout-to
+    instrumentation.ssa.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_ssa_without/instrumentation.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_ssa_with)
+   (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-counters -color never -o
+    codegen_ssa_with/instrumentation.cmx %{dep:instrumentation.ml})
+   (with-stdout-to
+    instrumentation.ssa.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_ssa_with/instrumentation.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action (diff instrumentation.ssa.without.code instrumentation.ssa.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_ssa_without)
+   (run %{bin:ocamlopt.opt} -c -use-ssa -color never -o
+    codegen_ssa_without/simplify.cmx %{dep:simplify.ml})
+   (with-stdout-to
+    simplify.ssa.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_ssa_without/simplify.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_ssa_with)
+   (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-counters -color never -o
+    codegen_ssa_with/simplify.cmx %{dep:simplify.ml})
+   (with-stdout-to
+    simplify.ssa.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_ssa_with/simplify.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action (diff simplify.ssa.without.code simplify.ssa.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_o3_ssa_without)
+   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -color never -o
+    codegen_o3_ssa_without/body_hash.cmx %{dep:body_hash.ml})
+   (with-stdout-to
+    body_hash.o3_ssa.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_ssa_without/body_hash.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_o3_ssa_with)
+   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-counters -color never -o
+    codegen_o3_ssa_with/body_hash.cmx %{dep:body_hash.ml})
+   (with-stdout-to
+    body_hash.o3_ssa.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_ssa_with/body_hash.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action (diff body_hash.o3_ssa.without.code body_hash.o3_ssa.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_o3_ssa_without)
+   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -color never -o
+    codegen_o3_ssa_without/function_ids.cmx %{dep:function_ids.ml})
+   (with-stdout-to
+    function_ids.o3_ssa.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_ssa_without/function_ids.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_o3_ssa_with)
+   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-counters -color never -o
+    codegen_o3_ssa_with/function_ids.cmx %{dep:function_ids.ml})
+   (with-stdout-to
+    function_ids.o3_ssa.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_ssa_with/function_ids.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action (diff function_ids.o3_ssa.without.code function_ids.o3_ssa.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_o3_ssa_without)
+   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -color never -o
+    codegen_o3_ssa_without/instrumentation.cmx %{dep:instrumentation.ml})
+   (with-stdout-to
+    instrumentation.o3_ssa.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_ssa_without/instrumentation.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_o3_ssa_with)
+   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-counters -color never -o
+    codegen_o3_ssa_with/instrumentation.cmx %{dep:instrumentation.ml})
+   (with-stdout-to
+    instrumentation.o3_ssa.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_ssa_with/instrumentation.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (diff instrumentation.o3_ssa.without.code instrumentation.o3_ssa.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_o3_ssa_without)
+   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -color never -o
+    codegen_o3_ssa_without/simplify.cmx %{dep:simplify.ml})
+   (with-stdout-to
+    simplify.o3_ssa.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_ssa_without/simplify.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_o3_ssa_with)
+   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-counters -color never -o
+    codegen_o3_ssa_with/simplify.cmx %{dep:simplify.ml})
+   (with-stdout-to
+    simplify.o3_ssa.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_ssa_with/simplify.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action (diff simplify.o3_ssa.without.code simplify.o3_ssa.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_o3_merge_blocks_without)
+   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -color never -o
+    codegen_o3_merge_blocks_without/body_hash.cmx %{dep:body_hash.ml})
+   (with-stdout-to
+    body_hash.o3_merge_blocks.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_merge_blocks_without/body_hash.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_o3_merge_blocks_with)
+   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -color never
+    -o codegen_o3_merge_blocks_with/body_hash.cmx %{dep:body_hash.ml})
+   (with-stdout-to
+    body_hash.o3_merge_blocks.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_merge_blocks_with/body_hash.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (diff body_hash.o3_merge_blocks.without.code
+   body_hash.o3_merge_blocks.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_o3_merge_blocks_without)
+   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -color never -o
+    codegen_o3_merge_blocks_without/function_ids.cmx %{dep:function_ids.ml})
+   (with-stdout-to
+    function_ids.o3_merge_blocks.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_merge_blocks_without/function_ids.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_o3_merge_blocks_with)
+   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -color never
+    -o codegen_o3_merge_blocks_with/function_ids.cmx %{dep:function_ids.ml})
+   (with-stdout-to
+    function_ids.o3_merge_blocks.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_merge_blocks_with/function_ids.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (diff function_ids.o3_merge_blocks.without.code
+   function_ids.o3_merge_blocks.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_o3_merge_blocks_without)
+   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -color never -o
+    codegen_o3_merge_blocks_without/instrumentation.cmx
+    %{dep:instrumentation.ml})
+   (with-stdout-to
+    instrumentation.o3_merge_blocks.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_merge_blocks_without/instrumentation.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_o3_merge_blocks_with)
+   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -color never
+    -o codegen_o3_merge_blocks_with/instrumentation.cmx
+    %{dep:instrumentation.ml})
+   (with-stdout-to
+    instrumentation.o3_merge_blocks.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_merge_blocks_with/instrumentation.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (diff instrumentation.o3_merge_blocks.without.code
+   instrumentation.o3_merge_blocks.with.code)))
+
+(rule
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (progn
+   (run mkdir -p codegen_o3_merge_blocks_without)
+   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -color never -o
+    codegen_o3_merge_blocks_without/simplify.cmx %{dep:simplify.ml})
+   (with-stdout-to
+    simplify.o3_merge_blocks.without.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_merge_blocks_without/simplify.o)
+     (run sed "/file format/d")))
+   (run mkdir -p codegen_o3_merge_blocks_with)
+   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-counters -color never
+    -o codegen_o3_merge_blocks_with/simplify.cmx %{dep:simplify.ml})
+   (with-stdout-to
+    simplify.o3_merge_blocks.with.code
+    (pipe-stdout
+     (run objdump -dr codegen_o3_merge_blocks_with/simplify.o)
+     (run sed "/file format/d"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
+ (action
+  (diff simplify.o3_merge_blocks.without.code
+   simplify.o3_merge_blocks.with.code)))

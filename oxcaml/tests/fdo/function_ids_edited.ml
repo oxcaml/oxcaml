@@ -1,5 +1,5 @@
-(* function_ids.ml with some insertions, and an optional argument added to
-   [opt]. *)
+(* function_ids.ml with some insertions, an optional argument added to [opt],
+   and the second [shadowing] removed. *)
 
 let[@inline never] apply f x = f x
 
