@@ -40,7 +40,7 @@ module T = Flow_types
 
 (* CR-someday yusumez: This is the only place in which we reattach orphaned
    counters. Later passes can still drop some counters (for instance, switches
-   taht become a table lookup in [To_cmm]). The main reason we bother here is
+   that become a table lookup in [To_cmm]). The main reason we bother here is
    because inlined callsite/entry counters are important to preserve context.
    The rest of these counters don't seem to matter much. *)
 
