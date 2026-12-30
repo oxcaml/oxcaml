@@ -1,0 +1,159 @@
+Labels: entry = 1, A = 100, B = 101, C = 102, D = 103
+
+truth test, followed by A:
+    if not anon:I/0 goto L101 fdo_annotation("Test.f":0:00000001:2:branch) fallthrough_annotation("Test.f":0:00000001:1:branch)
+  lost:
+
+truth test, followed by B:
+    if anon:I/0 goto L100 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_annotation("Test.f":0:00000001:2:branch)
+  lost:
+
+truth test, followed by C:
+    if anon:I/0 goto L100 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_annotation("Test.f":0:00000001:2:branch)
+    goto L101
+  lost:
+
+truth test, followed by D:
+    if anon:I/0 goto L100 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_annotation("Test.f":0:00000001:2:branch)
+    goto L101
+  lost:
+
+parity test, followed by A:
+    if anon:I/0 & 1 == 1 goto L101 fdo_annotation("Test.f":0:00000001:2:branch) fallthrough_annotation("Test.f":0:00000001:1:branch)
+  lost:
+
+parity test, followed by B:
+    if anon:I/0 & 1 == 0 goto L100 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_annotation("Test.f":0:00000001:2:branch)
+  lost:
+
+parity test, followed by C:
+    if anon:I/0 & 1 == 0 goto L100 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_annotation("Test.f":0:00000001:2:branch)
+    goto L101
+  lost:
+
+parity test, followed by D:
+    if anon:I/0 & 1 == 0 goto L100 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_annotation("Test.f":0:00000001:2:branch)
+    goto L101
+  lost:
+
+int test with two targets, followed by A:
+    if anon:I/0 == 0 goto L101 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_annotation("Test.f":0:00000001:0:branch "Test.f":0:00000001:2:branch)
+  lost:
+
+int test with two targets, followed by B:
+    if anon:I/0 != 0 goto L100 fdo_annotation("Test.f":0:00000001:0:branch "Test.f":0:00000001:2:branch) fallthrough_annotation("Test.f":0:00000001:1:branch)
+  lost:
+
+int test with two targets, followed by C:
+    if anon:I/0 == 0 goto L101 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_annotation("Test.f":0:00000001:0:branch "Test.f":0:00000001:2:branch)
+    goto L100
+  lost:
+
+int test with two targets, followed by D:
+    if anon:I/0 == 0 goto L101 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_annotation("Test.f":0:00000001:0:branch "Test.f":0:00000001:2:branch)
+    goto L100
+  lost:
+
+int test with three targets, followed by A:
+    if anon:I/0 >s 0 goto L102 fdo_annotation("Test.f":0:00000001:2:branch)
+    if anon:I/0 == 0 goto L101 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_annotation("Test.f":0:00000001:0:branch)
+  lost:
+
+int test with three targets, followed by B:
+    if anon:I/0 >s 0 goto L102 fdo_annotation("Test.f":0:00000001:2:branch)
+    if anon:I/0 <s 0 goto L100 fdo_annotation("Test.f":0:00000001:0:branch) fallthrough_annotation("Test.f":0:00000001:1:branch)
+  lost:
+
+int test with three targets, followed by C:
+    if anon:I/0 == 0 goto L101 fdo_annotation("Test.f":0:00000001:1:branch)
+    if anon:I/0 <s 0 goto L100 fdo_annotation("Test.f":0:00000001:0:branch) fallthrough_annotation("Test.f":0:00000001:2:branch)
+  lost:
+
+int test with three targets, followed by D:
+    if anon:I/0 >s 0 goto L102 fdo_annotation("Test.f":0:00000001:2:branch)
+    if anon:I/0 == 0 goto L101 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_annotation("Test.f":0:00000001:0:branch)
+    goto L100
+  lost:
+
+int test with three targets, against 1 unsigned, followed by A:
+    switch3 anon:I/0 fallthrough_annotation("Test.f":0:00000001:0:branch)
+    case 1: goto L101 fdo_annotation("Test.f":0:00000001:1:branch)
+    case 2: goto L102 fdo_annotation("Test.f":0:00000001:2:branch)
+    endswitch
+  lost:
+
+int test with three targets, against 1 unsigned, followed by B:
+    switch3 anon:I/0 fallthrough_annotation("Test.f":0:00000001:1:branch)
+    case 0: goto L100 fdo_annotation("Test.f":0:00000001:0:branch)
+    case 2: goto L102 fdo_annotation("Test.f":0:00000001:2:branch)
+    endswitch
+  lost:
+
+int test with three targets, against 1 unsigned, followed by C:
+    switch3 anon:I/0 fallthrough_annotation("Test.f":0:00000001:2:branch)
+    case 0: goto L100 fdo_annotation("Test.f":0:00000001:0:branch)
+    case 1: goto L101 fdo_annotation("Test.f":0:00000001:1:branch)
+    endswitch
+  lost:
+
+int test with three targets, against 1 unsigned, followed by D:
+    switch3 anon:I/0
+    case 0: goto L100 fdo_annotation("Test.f":0:00000001:0:branch)
+    case 1: goto L101 fdo_annotation("Test.f":0:00000001:1:branch)
+    case 2: goto L102 fdo_annotation("Test.f":0:00000001:2:branch)
+    endswitch
+  lost:
+
+float test with two targets, followed by A:
+    if anon:I/0 == anon:I/0 goto L101 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_annotation("Test.f":0:00000001:0:branch "Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch)
+  lost:
+
+float test with two targets, followed by B:
+    if anon:I/0 != anon:I/0 goto L100 fdo_annotation("Test.f":0:00000001:0:branch "Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch) fallthrough_annotation("Test.f":0:00000001:1:branch)
+  lost:
+
+float test with two targets, followed by C:
+    if anon:I/0 == anon:I/0 goto L101 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_annotation("Test.f":0:00000001:0:branch "Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch)
+    goto L100
+  lost:
+
+float test with two targets, followed by D:
+    if anon:I/0 == anon:I/0 goto L101 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_annotation("Test.f":0:00000001:0:branch "Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch)
+    goto L100
+  lost:
+
+float test with three targets, followed by A:
+    if anon:I/0 !<= anon:I/0 goto L102 fdo_annotation("Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch)
+    if anon:I/0 == anon:I/0 goto L101 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_annotation("Test.f":0:00000001:0:branch)
+  lost:
+
+float test with three targets, followed by B:
+    if anon:I/0 !<= anon:I/0 goto L102 fdo_annotation("Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch)
+    if anon:I/0 < anon:I/0 goto L100 fdo_annotation("Test.f":0:00000001:0:branch) fallthrough_annotation("Test.f":0:00000001:1:branch)
+  lost:
+
+float test with three targets, followed by C:
+    if anon:I/0 == anon:I/0 goto L101 fdo_annotation("Test.f":0:00000001:1:branch)
+    if anon:I/0 < anon:I/0 goto L100 fdo_annotation("Test.f":0:00000001:0:branch) fallthrough_annotation("Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch)
+  lost:
+
+float test with three targets, followed by D:
+    if anon:I/0 !<= anon:I/0 goto L102 fdo_annotation("Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch)
+    if anon:I/0 == anon:I/0 goto L101 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_annotation("Test.f":0:00000001:0:branch)
+    goto L100
+  lost:
+
+switch, followed by A:
+    switch anon:I/0
+    case 0: goto L100 fdo_annotation("Test.f":0:00000001:0:branch)
+    case 1: goto L101 fdo_annotation("Test.f":0:00000001:1:branch)
+    case 2: goto L100 fdo_annotation("Test.f":0:00000001:2:branch)
+    case 3: goto L102 fdo_annotation("Test.f":0:00000001:3:branch)
+    endswitch
+  lost:
+
+call, followed by A:
+    {}
+    call "g" anon:I/0 anon:I/0 callsite_counter("Test.f":0:00000001:1:call)
+  lost:
+

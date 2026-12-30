@@ -41,3 +41,13 @@ let rec loop n = if n > 0 then loop (side n - n - n - n - 1) else n
 
 (* Each outcome of a comparison has the counters of its branch. *)
 let[@inline never] compare x y = if x < y then side 1 else side 2
+
+type abc =
+  | A
+  | B
+  | C
+
+(* A three-way switch becomes a single comparison, with a jump for each case
+   other than the one that falls through. *)
+let[@inline never] three_way v =
+  match v with A -> side 1 | B -> side 2 | C -> side 3
