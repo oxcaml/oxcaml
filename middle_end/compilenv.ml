@@ -392,6 +392,15 @@ let save_unit_info filename ~main_module_block_format ~static_data =
   let current_unit =
     build_unit_info ~main_module_block_format ~static_data
   in
+  (* Like the export info, zero-alloc summaries describe the implementation, so
+     they must not be visible to dependents of an opaque unit. *)
+  let current_unit =
+    if !Clflags.opaque
+      && Option.is_none current_unit.ui_export_info
+      && Option.is_none current_unit.ui_lto_info
+    then { current_unit with ui_zero_alloc_info = Zero_alloc_info.create () }
+    else current_unit
+  in
   write_unit_info current_unit filename
 
 let new_const_symbol () =
