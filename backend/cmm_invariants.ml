@@ -239,6 +239,7 @@ let static_cast_arg_type : Cmm.static_cast -> Cmm.machtype = function
 
 type expected_arg_type =
   | Exactly of Cmm.machtype
+  | One_of of Cmm.machtype list
   | Any_machtype
       (** For argument slots whose machtype is not determined by the operation,
           e.g. arguments to an application whose signature is not known. *)
@@ -266,7 +267,7 @@ let oper_arg_types : Cmm.operation -> expected_arg_types = function
       (List.concat_map
          (fun (ty_arg : Cmm.exttype) ->
            match ty_arg with
-           | XInt -> [Exactly Cmm.typ_val]
+           | XInt -> [One_of [Cmm.typ_val; Cmm.typ_code_pointer]]
            | XInt8 | XInt16 | XInt32 | XInt64 | XMask | XFloat32 | XFloat
            | XVec128 | XVec256 | XVec512 ->
              [Exactly (Cmm.machtype_of_exttype ty_arg)]
@@ -373,33 +374,53 @@ let dbg_suffix dbg =
   then ""
   else Format.asprintf " at %a" Debuginfo.print_compact dbg
 
+let is_machtype_compatible ~(expected : Cmm.machtype) (actual : Cmm.machtype) =
+  Array.length expected = Array.length actual
+  && Array.for_all2
+       (fun expected_comp actual_comp ->
+          Cmm.ge_component_bool expected_comp actual_comp
+          ||
+          (* [Int], [Val], and [Static_block] are treated as compatible. See
+             the doc comment for [check_machtypes]. *)
+          ( ( Cmm.equal_machtype_component expected_comp Int
+              || Cmm.equal_machtype_component expected_comp Static_block )
+            &&
+            ( Cmm.equal_machtype_component actual_comp Int
+              || Cmm.equal_machtype_component actual_comp Val
+              || Cmm.equal_machtype_component actual_comp Static_block ) ))
+       expected actual
+
 (* [what] is only evaluated on error. *)
 let check_machtype ~dbg ~(what : unit -> string) ~(expected : Cmm.machtype)
       (actual : inferred_machtype) =
   match actual with
   | Never_returns -> ()
   | Machtype actual ->
-    let compatible =
-      Array.length expected = Array.length actual
-      && Array.for_all2
-           (fun expected_comp actual_comp ->
-              Cmm.ge_component_bool expected_comp actual_comp
-              ||
-              (* [Int], [Val], and [Static_block] are treated as compatible. See
-                 the doc comment for [check_machtypes]. *)
-              ( ( Cmm.equal_machtype_component expected_comp Int
-                  || Cmm.equal_machtype_component expected_comp Static_block )
-                &&
-                ( Cmm.equal_machtype_component actual_comp Int
-                  || Cmm.equal_machtype_component actual_comp Val
-                  || Cmm.equal_machtype_component actual_comp Static_block ) ))
-           expected actual
-    in
-    if not compatible
+    if not (is_machtype_compatible ~expected actual)
     then
       Misc.fatal_errorf
         "Cmm machtype check failed%s:\n  %s has machtype %a but %a was expected"
         (dbg_suffix dbg) (what ()) Printcmm.machtype actual Printcmm.machtype
+        expected
+
+let check_machtype_one_of ~dbg ~(what : unit -> string)
+      ~(expected : Cmm.machtype list) (actual : inferred_machtype) =
+  match actual with
+  | Never_returns -> ()
+  | Machtype actual ->
+    if
+      not
+        (List.exists
+           (fun expected -> is_machtype_compatible ~expected actual)
+           expected)
+    then
+      Misc.fatal_errorf
+        "Cmm machtype check failed%s:\n  %s has machtype %a but one of [%a] \
+         was expected"
+        (dbg_suffix dbg) (what ()) Printcmm.machtype actual
+        (Format.pp_print_list
+           ~pp_sep:(fun ppf () -> Format.pp_print_string ppf "; ")
+           Printcmm.machtype)
         expected
 
 let join_inferred_machtypes ~dbg ty1 ty2 : inferred_machtype =
@@ -553,17 +574,19 @@ and typecheck_cop env (op : Cmm.operation) (args : Cmm.expression list) dbg
     : inferred_machtype =
   let arg_tys = List.map (infer_machtype env) args in
   let check_arg arg_index expected actual =
+    let what () =
+      Format.asprintf
+        "operation: %s\n  argument machtypes: [%a]\n  argument %d"
+        (Printcmm.operation dbg op)
+        (Format.pp_print_list
+           ~pp_sep:(fun ppf () -> Format.pp_print_string ppf "; ")
+           print_inferred_machtype)
+        arg_tys (arg_index + 1)
+    in
     match expected with
     | Any_machtype -> ()
-    | Exactly expected ->
-      check_machtype ~dbg ~expected actual ~what:(fun () ->
-          Format.asprintf
-            "operation: %s\n  argument machtypes: [%a]\n  argument %d"
-            (Printcmm.operation dbg op)
-            (Format.pp_print_list
-               ~pp_sep:(fun ppf () -> Format.pp_print_string ppf "; ")
-               print_inferred_machtype)
-            arg_tys (arg_index + 1))
+    | Exactly expected -> check_machtype ~dbg ~expected actual ~what
+    | One_of expected -> check_machtype_one_of ~dbg ~expected actual ~what
   in
   let arity_error expected_arity =
     Misc.fatal_errorf

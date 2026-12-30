@@ -40,6 +40,8 @@ struct stack_handler {
   value handle_effect;
   value handle_tick; /* tick handler callback, or NULL. */
   struct stack_info* parent; /* parent OCaml stack if any */
+  void* apply_effect; /* result-typed apply stub for handle_effect */
+  uintnat is_handled; /* 1 if handle_effect uses the 4-arg handled protocol */
 };
 
 /* stack_info describes the OCaml stack. It is used for:
@@ -190,6 +192,8 @@ struct stack_info {
 #define Stack_handle_effect(stk) (stk)->handler->handle_effect
 #define Stack_handle_tick(stk) (stk)->handler->handle_tick
 #define Stack_parent(stk) (stk)->handler->parent
+#define Stack_handle_apply(stk) (stk)->handler->apply_effect
+#define Stack_is_handled(stk) (stk)->handler->is_handled
 #define Stack_is_preemptible(stk) ((stk)->tls_state != Val_null)
 
 /* Stack layout for native code. Stack grows downwards.
@@ -313,15 +317,22 @@ struct c_stack_link {
  *  -----------
  *
  * In native compilation the stack switching primitives
- * Pwith_stack/Pwith_stack_preemptible, Pperform, Preperform, Pcontinue,
- * Pdiscontinue and Pdiscontinue_with_backtrace make use of
- * corresponding functions implemented in the assembly files for an architecture
- * (such as runtime/amd64.S).
+ * Pwith_stack/Pwith_stack_preemptible, Pwith_stack_handled/
+ * Pwith_stack_preemptible_handled, Pperform, Pperform_handled, Preperform,
+ * Preperform_handled, Pcontinue, Pdiscontinue and Pdiscontinue_with_backtrace
+ * make use of corresponding functions implemented in the assembly files for an
+ * architecture (such as runtime/amd64.S).
  *
  * A continuation object represents a suspended OCaml stack. It contains
  * the stack pointer tagged as an integer to avoid being followed by the GC.
  * In the code the tagged pointer can be referred to as a 'fiber':
  *     fiber := Val_ptr(stack)
+ *
+ * Each stack handler stores an [apply_effect] stub pointer (an OCaml apply
+ * stub matching the return layout and 3- or 4-argument arity of
+ * [handle_effect]) and an [is_handled] flag (1 for stacks allocated via
+ * [caml_alloc_stack_handled] / [caml_alloc_stack_preemptible_handled], 0
+ * otherwise).
  *
  * caml_runstack new_stack function argument
  *  caml_runstack launches a function (with an argument) in a new OCaml
@@ -329,20 +340,33 @@ struct c_stack_link {
  *  stack and installs an exception handler. On return the new OCaml stack
  *  is freed, the stack is restored to the parent OCaml stack and the
  *  handle_value/handle_exn function is executed on the parent OCaml stack.
- *  The Pwith_stack primitive is compiled to caml_runstack, with the first
- *  argument being the result of caml_alloc_stack.
+ *  The Pwith_stack* primitives are compiled to caml_runstack, with the first
+ *  argument being the result of caml_alloc_stack, caml_alloc_stack_preemptible,
+ *  caml_alloc_stack_handled, or caml_alloc_stack_preemptible_handled.
  *
  * caml_perform effect continuation
  *  caml_perform captures the current OCaml stack in the continuation object
  *  provided and raises the effect by switching to the parent OCaml stack and
- *  then executing the handle_effect function. Should there be no parent OCaml
- *  stack then the Effect.Unhandled exception is raised.
+ *  then executing the handle_effect function via its [apply_effect] stub. When
+ *  [is_handled] is set on the handler, the 3 arguments are promoted to 4 with
+ *  [Val_null] as the second argument. Should there be no parent OCaml stack
+ *  then the Effect.Unhandled exception is raised.
  *
  * caml_reperform effect continuation last_fiber
  *  caml_reperform is used to walk up the parent OCaml stacks to execute the
  *  next effect handler installed in the chain. This function is implemented
  *  by setting up the required registers then jumping into caml_perform which
  *  does the switch to the parent and execution of the handle_effect function.
+ *
+ * caml_perform_handled handler op
+ * caml_reperform_handled handler op continuation last_fiber
+ *  Two-argument variants of caml_perform and caml_reperform for handled
+ *  effects. When [is_handled] is set on the current stack's handler, these
+ *  switch directly to the parent stack and invoke the 4-argument
+ *  [handle_effect] closure via [apply_effect] without allocation. Otherwise
+ *  (non-handled handler, main stack, or C callback barrier), they box
+ *  (handler, op) into an internal envelope via caml_box_handled_effect and
+ *  delegate to caml_perform / caml_reperform.
  *
  * caml_continue continuation value
  * caml_discontinue continuation exn
@@ -503,8 +527,20 @@ void caml_scan_stack(
   scanning_action f, scanning_action_flags fflags, void* fdata,
   struct stack_info* stack, value* v_gc_regs);
 
+#ifdef NATIVE_CODE
+value caml_alloc_stack(value hval, value hexn, value heff, void* happly);
+value caml_alloc_stack_preemptible(value hval, value hexn, value heff,
+                                   value htick, void* happly);
+value caml_alloc_stack_handled(value hval, value hexn, value heff,
+                               void* happly);
+value caml_alloc_stack_preemptible_handled(value hval, value hexn, value heff,
+                                           value htick, void* happly);
+CAMLextern value caml_box_handled_effect_reperform(value h, value op,
+                                                   value cont);
+#else
 value caml_alloc_stack(value hval, value hexn, value heff);
 value caml_alloc_stack_preemptible(value hval, value hexn, value heff, value htick);
+#endif
 
 /* try to grow the stack until at least required_size words are available.
    returns nonzero on success */
@@ -645,6 +681,8 @@ CAMLnoret CAMLextern void caml_raise_resume_failure (void);
 CAMLnoret CAMLextern void caml_raise_unhandled_effect (value effect);
 
 value caml_make_unhandled_effect_exn (value effect);
+
+CAMLextern value caml_box_handled_effect(value h, value op);
 
 #endif /* CAML_INTERNALS */
 

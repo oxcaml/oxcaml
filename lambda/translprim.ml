@@ -1333,14 +1333,19 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
     | "%unsafe_atomic_lxor_ext_ptr" ->
       Atomic(Lxor, Idx_like (Ext_ptr, int_layout))
     | "%cpu_relax" -> Primitive (Pcpu_relax, 1)
-    | "%with_stack" -> Primitive (Pwith_stack, 5)
-    | "%with_stack_preemptible" -> Primitive (Pwith_stack_preemptible, 6)
-    | "%reperform" -> Primitive (Preperform, 3)
+    | "%with_stack" -> Primitive (Pwith_stack layout, 5)
+    | "%with_stack_preemptible" -> Primitive (Pwith_stack_preemptible layout, 6)
+    | "%with_stack_handled" -> Primitive (Pwith_stack_handled layout, 5)
+    | "%with_stack_preemptible_handled" ->
+      Primitive (Pwith_stack_preemptible_handled layout, 6)
+    | "%reperform" -> Primitive (Preperform layout, 3)
+    | "%reperform_handled" -> Primitive (Preperform_handled layout, 4)
     | "%perform" -> Primitive (Pperform, 1)
-    | "%continue" -> Primitive (Pcontinue, 2)
-    | "%discontinue" -> Primitive (Pdiscontinue, 2)
+    | "%perform_handled" -> Primitive (Pperform_handled, 2)
+    | "%continue" -> Primitive (Pcontinue layout, 2)
+    | "%discontinue" -> Primitive (Pdiscontinue layout, 2)
     | "%discontinue_with_backtrace" ->
-      Primitive (Pdiscontinue_with_backtrace, 3)
+      Primitive (Pdiscontinue_with_backtrace layout, 3)
     | "%dls_get" -> Primitive (Pdls_get, 1)
     | "%tls_get" -> Primitive (Ptls_get, 1)
     | "%domain_index" -> Primitive (Pdomain_index, 1)
@@ -2499,6 +2504,45 @@ let caml_restore_raw_backtrace =
   Lambda.simple_prim_on_values ~name:"caml_restore_raw_backtrace" ~arity:2
     ~alloc:false
 
+let caml_box_handled_effect =
+  Lambda.simple_prim_on_values ~name:"caml_box_handled_effect" ~arity:2
+    ~alloc:true
+
+let wrap_handled_effc_for_jsir ~layout ~loc effc =
+  let effc_id = Ident.create_local "handled_effc" in
+  let e_id = Ident.create_local "e" in
+  let k_id = Ident.create_local "k" in
+  let lf_id = Ident.create_local "lf" in
+  let mk_param name =
+    { name;
+      debug_uid = Lambda.debug_uid_none;
+      layout = Lambda.layout_any_value;
+      attributes = Lambda.default_param_attribute;
+      mode = alloc_heap }
+  in
+  Llet (Strict, Lambda.layout_any_value, effc_id, Lambda.debug_uid_none, effc,
+    lfunction
+      ~kind:(Curried { nlocal = 0 })
+      ~params:[mk_param e_id; mk_param k_id; mk_param lf_id]
+      ~return:layout
+      ~attr:default_stub_attribute
+      ~loc
+      ~body:
+        (Lapply
+          { ap_func = Lvar effc_id;
+            ap_args = [Lvar e_id; Lconst Const_null; Lvar k_id; Lvar lf_id];
+            ap_result_layout = layout;
+            ap_region_close = Rc_normal;
+            ap_mode = not_alloc_stack;
+            ap_yielding = May_yield;
+            ap_loc = loc;
+            ap_tailcall = Default_tailcall;
+            ap_inlined = Default_inlined;
+            ap_specialised = Default_specialise;
+            ap_probe = None })
+      ~mode:alloc_heap
+      ~ret_mode:not_alloc_stack)
+
 let try_ids = Hashtbl.create 8
 
 let add_exception_ident id =
@@ -2509,6 +2553,23 @@ let remove_exception_ident id =
 
 let lambda_of_prim prim_name prim ~yielding loc args arg_exps =
   match prim, args with
+  | Primitive (Pperform_handled, 2), [h; op] when Clflags.target_is_jsir () ->
+      let env = Lprim(Pccall caml_box_handled_effect, [h; op], loc) in
+      Lprim(Pperform, [env], loc)
+  | Primitive (Preperform_handled layout, 4), [h; op; k; lf]
+    when Clflags.target_is_jsir () ->
+      let env = Lprim(Pccall caml_box_handled_effect, [h; op], loc) in
+      Lprim(Preperform layout, [env; k; lf], loc)
+  | Primitive (Pwith_stack_handled layout, 5), [valc; exnc; effc; f; arg]
+    when Clflags.target_is_jsir () ->
+      let effc = wrap_handled_effc_for_jsir ~layout ~loc effc in
+      Lprim(Pwith_stack layout, [valc; exnc; effc; f; arg], loc)
+  | Primitive (Pwith_stack_preemptible_handled layout, 6),
+    [valc; exnc; effc; tickc; f; arg]
+    when Clflags.target_is_jsir () ->
+      let effc = wrap_handled_effc_for_jsir ~layout ~loc effc in
+      Lprim(Pwith_stack_preemptible layout,
+            [valc; exnc; effc; tickc; f; arg], loc)
   | Primitive (prim, arity), args when arity = List.length args ->
       Lprim(prim, args, loc)
   | Sys_argv, [] ->
@@ -2885,9 +2946,10 @@ let lambda_primitive_needs_event_after = function
   | Pget_idx _ | Pset_idx _
   | Pget_ptr _ | Pset_ptr _
   | Pget_ext_ptr _ | Pset_ext_ptr _ | Pset_pinned_ptr _
-  | Pwith_stack | Pwith_stack_preemptible
-  | Pperform | Preperform
-  | Pcontinue | Pdiscontinue | Pdiscontinue_with_backtrace
+  | Pwith_stack _ | Pwith_stack_preemptible _
+  | Pwith_stack_handled _ | Pwith_stack_preemptible_handled _
+  | Pperform | Pperform_handled | Preperform _ | Preperform_handled _
+  | Pcontinue _ | Pdiscontinue _ | Pdiscontinue_with_backtrace _
   | Ppoll | Pobj_dup | Pget_header _
   | Pbox _ -> true
   (* In general, [Punbox] may allocate in bytecode, since unboxed structures

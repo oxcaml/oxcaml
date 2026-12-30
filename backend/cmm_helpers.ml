@@ -6016,11 +6016,30 @@ let perform ~dbg ~returns eff =
       [Cconst_symbol (sym, dbg); eff],
       dbg )
 
-let with_stack ~dbg ~valuec ~exnc ~effc ~f ~arg ~returns =
-  let sym = Cmm.global_symbol ~ty:typ_code_pointer "caml_runstack" in
+let perform_handled ~dbg ~returns ~handler ~op =
+  let sym = Cmm.global_symbol ~ty:typ_code_pointer "caml_perform_handled" in
   Cop
     ( Capply
         { result_type = typ_val;
+          region = Rc_nontail;
+          callees = Some [sym];
+          returns
+        },
+      [Cconst_symbol (sym, dbg); handler; op],
+      dbg )
+
+let with_stack ~dbg ~return_ty ~valuec ~exnc ~effc ~f ~arg ~returns =
+  let sym = Cmm.global_symbol ~ty:typ_code_pointer "caml_runstack" in
+  let eff_apply_sym =
+    apply_function_sym
+      [ Extended_machtype.typ_val;
+        Extended_machtype.typ_val;
+        Extended_machtype.typ_val ]
+      return_ty Cmx_format.Not_alloc_stack
+  in
+  Cop
+    ( Capply
+        { result_type = Extended_machtype.to_machtype return_ty;
           region = Rc_normal;
           callees = Some [sym];
           returns
@@ -6036,20 +6055,27 @@ let with_stack ~dbg ~valuec ~exnc ~effc ~f ~arg ~returns =
                 returns = true;
                 effects = Arbitrary_effects;
                 coeffects = Has_coeffects;
-                ty_args = [XInt; XInt; XInt]
+                ty_args = [XInt; XInt; XInt; XInt]
               },
-            [valuec; exnc; effc],
+            [valuec; exnc; effc; Cconst_symbol (eff_apply_sym, dbg)],
             dbg );
         f;
         arg ],
       dbg )
 
-let with_stack_preemptible ~dbg ~valuec ~exnc ~effc ~handle_tick ~f ~arg
-    ~returns =
+let with_stack_preemptible ~dbg ~return_ty ~valuec ~exnc ~effc ~handle_tick ~f
+    ~arg ~returns =
   let sym = Cmm.global_symbol ~ty:typ_code_pointer "caml_runstack" in
+  let eff_apply_sym =
+    apply_function_sym
+      [ Extended_machtype.typ_val;
+        Extended_machtype.typ_val;
+        Extended_machtype.typ_val ]
+      return_ty Cmx_format.Not_alloc_stack
+  in
   Cop
     ( Capply
-        { result_type = typ_val;
+        { result_type = Extended_machtype.to_machtype return_ty;
           region = Rc_normal;
           callees = Some [sym];
           returns
@@ -6065,9 +6091,82 @@ let with_stack_preemptible ~dbg ~valuec ~exnc ~effc ~handle_tick ~f ~arg
                 returns = true;
                 effects = Arbitrary_effects;
                 coeffects = Has_coeffects;
+                ty_args = [XInt; XInt; XInt; XInt; XInt]
+              },
+            [valuec; exnc; effc; handle_tick; Cconst_symbol (eff_apply_sym, dbg)],
+            dbg );
+        f;
+        arg ],
+      dbg )
+
+let with_stack_handled ~dbg ~return_ty ~valuec ~exnc ~effc ~f ~arg ~returns =
+  let sym = Cmm.global_symbol ~ty:typ_code_pointer "caml_runstack" in
+  let eff_apply_sym =
+    apply_function_sym
+      [ Extended_machtype.typ_val;
+        Extended_machtype.typ_val;
+        Extended_machtype.typ_val;
+        Extended_machtype.typ_val ]
+      return_ty Cmx_format.Not_alloc_stack
+  in
+  Cop
+    ( Capply
+        { result_type = Extended_machtype.to_machtype return_ty;
+          region = Rc_normal;
+          callees = Some [sym];
+          returns
+        },
+      [ Cconst_symbol
+          (Cmm.global_symbol ~ty:typ_code_pointer "caml_runstack", dbg);
+        Cop
+          ( Cextcall
+              { func = "caml_alloc_stack_handled";
+                ty = typ_val;
+                alloc = true;
+                builtin = false;
+                returns = true;
+                effects = Arbitrary_effects;
+                coeffects = Has_coeffects;
                 ty_args = [XInt; XInt; XInt; XInt]
               },
-            [valuec; exnc; effc; handle_tick],
+            [valuec; exnc; effc; Cconst_symbol (eff_apply_sym, dbg)],
+            dbg );
+        f;
+        arg ],
+      dbg )
+
+let with_stack_preemptible_handled ~dbg ~return_ty ~valuec ~exnc ~effc
+    ~handle_tick ~f ~arg ~returns =
+  let sym = Cmm.global_symbol ~ty:typ_code_pointer "caml_runstack" in
+  let eff_apply_sym =
+    apply_function_sym
+      [ Extended_machtype.typ_val;
+        Extended_machtype.typ_val;
+        Extended_machtype.typ_val;
+        Extended_machtype.typ_val ]
+      return_ty Cmx_format.Not_alloc_stack
+  in
+  Cop
+    ( Capply
+        { result_type = Extended_machtype.to_machtype return_ty;
+          region = Rc_normal;
+          callees = Some [sym];
+          returns
+        },
+      [ Cconst_symbol
+          (Cmm.global_symbol ~ty:typ_code_pointer "caml_runstack", dbg);
+        Cop
+          ( Cextcall
+              { func = "caml_alloc_stack_preemptible_handled";
+                ty = typ_val;
+                alloc = true;
+                builtin = false;
+                returns = true;
+                effects = Arbitrary_effects;
+                coeffects = Has_coeffects;
+                ty_args = [XInt; XInt; XInt; XInt; XInt]
+              },
+            [valuec; exnc; effc; handle_tick; Cconst_symbol (eff_apply_sym, dbg)],
             dbg );
         f;
         arg ],
@@ -6078,56 +6177,46 @@ let with_stack_preemptible ~dbg ~valuec ~exnc ~effc ~handle_tick ~f ~arg
    repeated resumes, and these should consume O(1) stack space by tail-calling
    the runtime resume function. *)
 
-let continue ~dbg ~cont ~value ~returns =
+let continue ~dbg ~result_type ~cont ~value ~returns =
   let sym = Cmm.global_symbol ~ty:typ_code_pointer "caml_continue" in
   Cop
-    ( Capply
-        { result_type = typ_val;
-          region = Rc_normal;
-          callees = Some [sym];
-          returns
-        },
+    ( Capply { result_type; region = Rc_normal; callees = Some [sym]; returns },
       [Cconst_symbol (sym, dbg); cont; value],
       dbg )
 
-let discontinue ~dbg ~cont ~exn ~returns =
+let discontinue ~dbg ~result_type ~cont ~exn ~returns =
   let sym = Cmm.global_symbol ~ty:typ_code_pointer "caml_discontinue" in
   Cop
-    ( Capply
-        { result_type = typ_val;
-          region = Rc_normal;
-          callees = Some [sym];
-          returns
-        },
+    ( Capply { result_type; region = Rc_normal; callees = Some [sym]; returns },
       [Cconst_symbol (sym, dbg); cont; exn],
       dbg )
 
-let discontinue_with_backtrace ~dbg ~cont ~exn ~bt ~returns =
+let discontinue_with_backtrace ~dbg ~result_type ~cont ~exn ~bt ~returns =
   let sym =
     Cmm.global_symbol ~ty:typ_code_pointer "caml_discontinue_with_backtrace"
   in
   Cop
-    ( Capply
-        { result_type = typ_val;
-          region = Rc_normal;
-          callees = Some [sym];
-          returns
-        },
+    ( Capply { result_type; region = Rc_normal; callees = Some [sym]; returns },
       [Cconst_symbol (sym, dbg); cont; exn; bt],
       dbg )
 
-let reperform ~dbg ~eff ~cont ~last_fiber ~returns =
+let reperform ~dbg ~result_type ~eff ~cont ~last_fiber ~returns =
   (* Rc_normal is required here, this is used in tail position and should tail
      call. *)
   let sym = Cmm.global_symbol ~ty:typ_code_pointer "caml_reperform" in
   Cop
-    ( Capply
-        { result_type = typ_val;
-          region = Rc_normal;
-          callees = Some [sym];
-          returns
-        },
+    ( Capply { result_type; region = Rc_normal; callees = Some [sym]; returns },
       [Cconst_symbol (sym, dbg); eff; cont; last_fiber],
+      dbg )
+
+let reperform_handled ~dbg ~result_type ~handler ~op ~cont ~last_fiber ~returns
+    =
+  (* Rc_normal is required here, this is used in tail position and should tail
+     call. *)
+  let sym = Cmm.global_symbol ~ty:typ_code_pointer "caml_reperform_handled" in
+  Cop
+    ( Capply { result_type; region = Rc_normal; callees = Some [sym]; returns },
+      [Cconst_symbol (sym, dbg); handler; op; cont; last_fiber],
       dbg )
 
 let poll ~dbg = return_unit dbg (Cop (Cpoll, [], dbg))

@@ -3432,7 +3432,8 @@ and transl_handler ~scopes ~return_layout ~body_layout e body
        ~body ~mode:alloc_heap ~ret_mode:not_alloc_stack,
      Lconst(Const_base(Const_int 0)))
   in
-  Lprim(Pwith_stack, [val_fun; exn_fun; eff_fun; body_fun; arg],
+  Lprim(Pwith_stack Lambda.layout_any_value,
+        [val_fun; exn_fun; eff_fun; body_fun; arg],
         of_location ~scopes e.exp_loc)
 
 and transl_letop ~scopes loc env let_ ands param param_debug_uid param_sort case

@@ -50,8 +50,18 @@ end
 module Effect : sig
   type t = private
     | Perform of { eff : Simple.t }
+    | Perform_handled of
+        { handler : Simple.t;
+          op : Simple.t
+        }
     | Reperform of
         { eff : Simple.t;
+          cont : Simple.t;
+          last_fiber : Simple.t
+        }
+    | Reperform_handled of
+        { handler : Simple.t;
+          op : Simple.t;
           cont : Simple.t;
           last_fiber : Simple.t
         }
@@ -63,6 +73,21 @@ module Effect : sig
           arg : Simple.t
         }
     | With_stack_preemptible of
+        { valuec : Simple.t;
+          exnc : Simple.t;
+          effc : Simple.t;
+          handle_tick : Simple.t;
+          f : Simple.t;
+          arg : Simple.t
+        }
+    | With_stack_handled of
+        { valuec : Simple.t;
+          exnc : Simple.t;
+          effc : Simple.t;
+          f : Simple.t;
+          arg : Simple.t
+        }
+    | With_stack_preemptible_handled of
         { valuec : Simple.t;
           exnc : Simple.t;
           effc : Simple.t;
@@ -88,7 +113,12 @@ module Effect : sig
 
   val perform : eff:Simple.t -> t
 
+  val perform_handled : handler:Simple.t -> op:Simple.t -> t
+
   val reperform : eff:Simple.t -> cont:Simple.t -> last_fiber:Simple.t -> t
+
+  val reperform_handled :
+    handler:Simple.t -> op:Simple.t -> cont:Simple.t -> last_fiber:Simple.t -> t
 
   val with_stack :
     valuec:Simple.t ->
@@ -99,6 +129,23 @@ module Effect : sig
     t
 
   val with_stack_preemptible :
+    valuec:Simple.t ->
+    exnc:Simple.t ->
+    effc:Simple.t ->
+    handle_tick:Simple.t ->
+    f:Simple.t ->
+    arg:Simple.t ->
+    t
+
+  val with_stack_handled :
+    valuec:Simple.t ->
+    exnc:Simple.t ->
+    effc:Simple.t ->
+    f:Simple.t ->
+    arg:Simple.t ->
+    t
+
+  val with_stack_preemptible_handled :
     valuec:Simple.t ->
     exnc:Simple.t ->
     effc:Simple.t ->

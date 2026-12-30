@@ -1266,8 +1266,16 @@ val emit_gc_roots_table : symbols:symbol list -> phrase list -> phrase list
 
 val perform : dbg:Debuginfo.t -> returns:bool -> expression -> expression
 
+val perform_handled :
+  dbg:Debuginfo.t ->
+  returns:bool ->
+  handler:expression ->
+  op:expression ->
+  expression
+
 val with_stack :
   dbg:Debuginfo.t ->
+  return_ty:Extended_machtype.t ->
   valuec:expression ->
   exnc:expression ->
   effc:expression ->
@@ -1278,6 +1286,30 @@ val with_stack :
 
 val with_stack_preemptible :
   dbg:Debuginfo.t ->
+  return_ty:Extended_machtype.t ->
+  valuec:expression ->
+  exnc:expression ->
+  effc:expression ->
+  handle_tick:expression ->
+  f:expression ->
+  arg:expression ->
+  returns:bool ->
+  expression
+
+val with_stack_handled :
+  dbg:Debuginfo.t ->
+  return_ty:Extended_machtype.t ->
+  valuec:expression ->
+  exnc:expression ->
+  effc:expression ->
+  f:expression ->
+  arg:expression ->
+  returns:bool ->
+  expression
+
+val with_stack_preemptible_handled :
+  dbg:Debuginfo.t ->
+  return_ty:Extended_machtype.t ->
   valuec:expression ->
   exnc:expression ->
   effc:expression ->
@@ -1289,6 +1321,7 @@ val with_stack_preemptible :
 
 val continue :
   dbg:Debuginfo.t ->
+  result_type:machtype ->
   cont:expression ->
   value:expression ->
   returns:bool ->
@@ -1296,6 +1329,7 @@ val continue :
 
 val discontinue :
   dbg:Debuginfo.t ->
+  result_type:machtype ->
   cont:expression ->
   exn:expression ->
   returns:bool ->
@@ -1303,6 +1337,7 @@ val discontinue :
 
 val discontinue_with_backtrace :
   dbg:Debuginfo.t ->
+  result_type:machtype ->
   cont:expression ->
   exn:expression ->
   bt:expression ->
@@ -1311,7 +1346,18 @@ val discontinue_with_backtrace :
 
 val reperform :
   dbg:Debuginfo.t ->
+  result_type:machtype ->
   eff:expression ->
+  cont:expression ->
+  last_fiber:expression ->
+  returns:bool ->
+  expression
+
+val reperform_handled :
+  dbg:Debuginfo.t ->
+  result_type:machtype ->
+  handler:expression ->
+  op:expression ->
   cont:expression ->
   last_fiber:expression ->
   returns:bool ->

@@ -50,23 +50,28 @@
  * callbacks, by saving and restoring exception and effect handlers.
  */
 Caml_inline void save_stack_handlers(caml_domain_state* domain_state,
-                                     value* hexn, value* heff)
+                                     value* hexn, value* heff,
+                                     uintnat* his_handled)
 {
   struct stack_info* stk = domain_state->current_stack;
   *hexn = Stack_handle_exception(stk);
   *heff = Stack_handle_effect(stk);
+  *his_handled = Stack_is_handled(stk);
   Stack_handle_exception(stk) = Val_unit;
   Stack_handle_effect(stk) = Val_unit;
+  Stack_is_handled(stk) = 0;
 }
 
 Caml_inline void restore_stack_handlers(caml_domain_state* domain_state,
-                                        value hexn, value heff)
+                                        value hexn, value heff,
+                                        uintnat his_handled)
 {
   struct stack_info* stk = domain_state->current_stack;
   CAMLassert(Stack_handle_exception(stk) == Val_unit);
   CAMLassert(Stack_handle_effect(stk) == Val_unit);
   Stack_handle_exception(stk) = hexn;
   Stack_handle_effect(stk) = heff;
+  Stack_is_handled(stk) = his_handled;
 }
 
 static value raise_if_exception(value res)
@@ -131,7 +136,8 @@ static value caml_callbackN_exn0(value closure, int narg, value args[])
   domain_state->current_stack->sp[narg + 1] = Val_unit;    /* environment */
   domain_state->current_stack->sp[narg + 2] = Val_long(0); /* extra args */
 
-  save_stack_handlers(domain_state, &hexn, &heff);
+  uintnat his_handled;
+  save_stack_handlers(domain_state, &hexn, &heff, &his_handled);
 
   caml_update_young_limit_after_c_call(domain_state);
   res = caml_bytecode_interpreter(Code_val(closure), 0 /* unknown size */,
@@ -140,7 +146,7 @@ static value caml_callbackN_exn0(value closure, int narg, value args[])
   if (Is_exception_result(res))
     domain_state->current_stack->sp += narg + 3; /* PR#3419 */
 
-  restore_stack_handlers(domain_state, hexn, heff);
+  restore_stack_handlers(domain_state, hexn, heff, his_handled);
 
   CAMLreturn (res);
 }
@@ -239,15 +245,16 @@ static value callback(value closure, value arg)
 
   if (Stack_parent(domain_state->current_stack)) {
     value hexn, heff, res;
+    uintnat his_handled;
 
-    save_stack_handlers(domain_state, &hexn, &heff);
+    save_stack_handlers(domain_state, &hexn, &heff, &his_handled);
 
     Begin_roots2(hexn, heff);
     caml_update_young_limit_after_c_call(domain_state);
     res = caml_callback_asm(domain_state, closure, &arg);
     End_roots();
 
-    restore_stack_handlers(domain_state, hexn, heff);
+    restore_stack_handlers(domain_state, hexn, heff, his_handled);
 
     return res;
   } else {
@@ -266,8 +273,9 @@ static value callback2(value closure, value arg1, value arg2)
 
   if (Stack_parent(domain_state->current_stack)) {
     value hexn, heff, res;
+    uintnat his_handled;
 
-    save_stack_handlers(domain_state, &hexn, &heff);
+    save_stack_handlers(domain_state, &hexn, &heff, &his_handled);
 
     Begin_roots2(hexn, heff);
     value args[] = {arg1, arg2};
@@ -275,7 +283,7 @@ static value callback2(value closure, value arg1, value arg2)
     res = caml_callback2_asm(domain_state, closure, args);
     End_roots();
 
-    restore_stack_handlers(domain_state, hexn, heff);
+    restore_stack_handlers(domain_state, hexn, heff, his_handled);
 
     return res;
   } else {
@@ -293,9 +301,10 @@ static value callback3(value closure, value arg1, value arg2, value arg3)
 
   if (Stack_parent(domain_state->current_stack))  {
     value hexn, heff, res;
+    uintnat his_handled;
 
     /* Root registration policy: see caml_callback_exn. */
-    save_stack_handlers(domain_state, &hexn, &heff);
+    save_stack_handlers(domain_state, &hexn, &heff, &his_handled);
 
     Begin_roots2(hexn, heff);
     value args[] = {arg1, arg2, arg3};
@@ -303,7 +312,7 @@ static value callback3(value closure, value arg1, value arg2, value arg3)
     res = caml_callback3_asm(domain_state, closure, args);
     End_roots();
 
-    restore_stack_handlers(domain_state, hexn, heff);
+    restore_stack_handlers(domain_state, hexn, heff, his_handled);
 
     return res;
   } else {

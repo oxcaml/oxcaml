@@ -636,7 +636,10 @@ module Instruction_name : sig
           * [`Reg of [`Neon of [`Vector of 'v * 'w]]]
           * [`Reg of [`Neon of [`Vector of 'v * 'w]]] )
         t
-    | ADR : (pair, [`Reg of [`GP of [`X]]] * [`Imm of [`Sym of [`Nineteen]]]) t
+    | ADR :
+        ( pair,
+          [`Reg of [`GP of [< `X | `LR]]] * [`Imm of [`Sym of [`Nineteen]]] )
+        t
     | ADRP :
         (pair, [`Reg of [`GP of [`X]]] * [`Imm of [`Sym of [`Twenty_one]]]) t
         (** Note: A W-form of AND_immediate exists but is not modelled here.

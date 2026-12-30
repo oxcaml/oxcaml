@@ -1432,8 +1432,15 @@ let simplify_effect_op dacc apply (op : Call_kind.Effect.t) ~down_to_up =
     in
     match op with
     | Perform { eff } -> E.perform ~eff:(simplify_simple eff)
+    | Perform_handled { handler; op } ->
+      E.perform_handled ~handler:(simplify_simple handler)
+        ~op:(simplify_simple op)
     | Reperform { eff; cont; last_fiber } ->
       E.reperform ~eff:(simplify_simple eff) ~cont:(simplify_simple cont)
+        ~last_fiber:(simplify_simple last_fiber)
+    | Reperform_handled { handler; op; cont; last_fiber } ->
+      E.reperform_handled ~handler:(simplify_simple handler)
+        ~op:(simplify_simple op) ~cont:(simplify_simple cont)
         ~last_fiber:(simplify_simple last_fiber)
     | With_stack { valuec; exnc; effc; f; arg } ->
       E.with_stack ~valuec:(simplify_simple valuec) ~exnc:(simplify_simple exnc)
@@ -1441,6 +1448,16 @@ let simplify_effect_op dacc apply (op : Call_kind.Effect.t) ~down_to_up =
         ~arg:(simplify_simple arg)
     | With_stack_preemptible { valuec; exnc; effc; handle_tick; f; arg } ->
       E.with_stack_preemptible ~valuec:(simplify_simple valuec)
+        ~exnc:(simplify_simple exnc) ~effc:(simplify_simple effc)
+        ~handle_tick:(simplify_simple handle_tick)
+        ~f:(simplify_simple f) ~arg:(simplify_simple arg)
+    | With_stack_handled { valuec; exnc; effc; f; arg } ->
+      E.with_stack_handled ~valuec:(simplify_simple valuec)
+        ~exnc:(simplify_simple exnc) ~effc:(simplify_simple effc)
+        ~f:(simplify_simple f) ~arg:(simplify_simple arg)
+    | With_stack_preemptible_handled { valuec; exnc; effc; handle_tick; f; arg }
+      ->
+      E.with_stack_preemptible_handled ~valuec:(simplify_simple valuec)
         ~exnc:(simplify_simple exnc) ~effc:(simplify_simple effc)
         ~handle_tick:(simplify_simple handle_tick)
         ~f:(simplify_simple f) ~arg:(simplify_simple arg)

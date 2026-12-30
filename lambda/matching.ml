@@ -4731,7 +4731,7 @@ type failer_kind =
 let failure_handler ~scopes loc ~failer () =
   match failer with
   | Reperform_noloc reperform_lst ->
-    Lprim (Preperform, reperform_lst, Loc_unknown)
+    Lprim (Preperform Lambda.layout_any_value, reperform_lst, Loc_unknown)
   | Reraise_noloc exn_lam ->
     (* Loc_unknown is intentional: we must not include location
        information in the reraise to avoid showing this silent reraise

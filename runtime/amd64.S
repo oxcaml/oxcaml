@@ -144,6 +144,8 @@ G(name):
 #define Handler_exception        Handler_exception_offset
 #define Handler_effect           Handler_effect_offset
 #define Handler_parent           Handler_parent_offset
+#define Handler_apply            Handler_apply_offset
+#define Handler_is_handled       Handler_is_handled_offset
 #define Cstack_stack             Cstack_stack_offset
 #define Cstack_sp                Cstack_sp_offset
 #define Cstack_prev              Cstack_prev_offset
@@ -1432,10 +1434,23 @@ LBL(do_perform):
         movq    %r10, %rcx
         UPDATE_TLS_CACHE(%rcx, %rdx)
 6:
+        cmpq    $0, Handler_is_handled(%r11)
+        jne     LBL(perform_promote_to_handled)
         movq    Handler_effect(%r11), %rsi  /* %rsi := effect handler */
+        movq    Handler_apply(%r11), %r10   /* %r10 := apply stub */
+        FLUSH_DYNAMIC_CACHE(%r11)
+        jmp     LBL(caml_perform_enter)
+LBL(perform_promote_to_handled):
+    /* Promote 3-arg (eff, cont, last_fiber) to 4-arg
+       (eff, Val_null, cont, last_fiber) for handled handlers. */
+        movq    %rdi, %rsi                  /* arg 4: last_fiber */
+        movq    %rbx, %rdi                  /* arg 3: cont */
+        xorl    %ebx, %ebx                  /* arg 2: Val_null */
+        movq    Handler_effect(%r11), %rdx  /* closure: effect handler */
+        movq    Handler_apply(%r11), %r10   /* %r10 := 4-arg apply stub */
         FLUSH_DYNAMIC_CACHE(%r11)
 LBL(caml_perform_enter):
-        jmp     GCALL(caml_apply3)
+        jmp     *%r10
 LBL(112):
     /* Switch back to original performer before raising Effect.Unhandled
        (no-op unless this is a reperform). Save a valid suspension frame
@@ -1574,6 +1589,177 @@ LBL(reperform_append):
 CFI_ENDPROC
 END_FUNCTION(caml_reperform)
 
+FUNCTION(caml_perform_handled)
+CFI_STARTPROC
+    /*  %rax: handler
+        %rbx: op */
+        movq    Caml_state(current_stack), %rsi /* %rsi := old stack */
+        movq    Stack_handler(%rsi), %r11
+        cmpq    $0, Handler_is_handled(%r11)
+        je      LBL(perform_handled_slow)
+        LEA_VAR(caml_minor_cycles_started, %r11)
+        movq    (%r11), %r11
+        cmpq    %r11, Stack_dirty_minor_cycle(%rsi)
+        je      LBL(perform_handled_dirty_recorded)
+        CFI_REMEMBER_STATE
+        ENTER_FUNCTION
+        movq    %rax, %r12                      /* save handler across C call */
+        movq    %rsi, %r13                      /* save old stack across C call */
+        movq    %rsi, C_ARG_1
+        SWITCH_OCAML_TO_C
+        C_call  (GCALL(caml_record_dirty_suspended_stack))
+        SWITCH_C_TO_OCAML
+        LEAVE_FUNCTION
+        CFI_RESTORE_STATE
+        movq    %r12, %rax
+        movq    %r13, %rsi
+LBL(perform_handled_dirty_recorded):
+        movq    %rsp, Stack_sp(%rsi)
+        leaq    Stack_cont_last_fiber(%rsi), %rdi /* %rdi := cont */
+        movq    $0, Cont_gc_regs(%rdi)
+LBL(do_perform_handled):
+    /*  %rax: handler
+        %rbx: op
+        %rdi: continuation
+        %rsi: old stack */
+#if defined(WITH_THREAD_SANITIZER)
+        ENTER_FUNCTION
+        TSAN_SAVE_CALLER_REGS
+        movq    STACK_RETADDR(%rsp), C_ARG_1
+        leaq    STACK_ARG_1(%rsp), C_ARG_2
+        SWITCH_OCAML_TO_C
+        C_call  (GCALL(caml_tsan_exit_on_perform))
+        SWITCH_C_TO_OCAML
+        TSAN_RESTORE_CALLER_REGS
+        LEAVE_FUNCTION
+#endif
+        cmpb    $0, G(caml_cpu_ptwrite)(%rip)
+        je      1f
+        ptwriteq Stack_id(%rsi)
+1:      leaq    1(%rsi), %rcx
+        movq    %rcx, Cont_last_fiber(%rdi) /* Set last fiber in continuation */
+        movq    Stack_handler(%rsi), %r11   /* %r11 := old stack -> handler */
+        movq    Handler_parent(%r11), %r10  /* %r10 := parent stack */
+#if defined(WITH_THREAD_SANITIZER)
+        pushq   %rax; CFI_ADJUST(8);
+        pushq   %rdi; CFI_ADJUST(8);
+        pushq   %rsi; CFI_ADJUST(8);
+        pushq   %r10; CFI_ADJUST(8);
+        pushq   %r11; CFI_ADJUST(8);
+        TSAN_EXIT_FUNCTION
+        popq    %r11; CFI_ADJUST(-8);
+        popq    %r10; CFI_ADJUST(-8);
+        popq    %rsi; CFI_ADJUST(-8);
+        popq    %rdi; CFI_ADJUST(-8);
+        popq    %rax; CFI_ADJUST(-8);
+#endif
+        CFI_REMEMBER_STATE
+        SWITCH_OCAML_STACKS /* preserves r11 and rsi */
+        movq    $0, Handler_parent(%r11)    /* Set parent of performer to NULL */
+        cmpq    $0, Stack_tls_state(%rsi)
+        je      6f
+        movq    %r10, %rcx
+        UPDATE_TLS_CACHE(%rcx, %rdx)
+6:
+        addq    $1, %rsi                    /* arg 4: last_fiber := Val_ptr(old) */
+        movq    Handler_effect(%r11), %rdx  /* closure: effect handler */
+        movq    Handler_apply(%r11), %r10   /* %r10 := 4-arg apply stub */
+        FLUSH_DYNAMIC_CACHE(%r11)
+        jmp     LBL(caml_perform_enter)
+LBL(perform_handled_slow):
+        CFI_RESTORE_STATE
+    /* Current stack is not a handled handler (mixed Stdlib.Effect, main stack,
+       or C callback barrier). Box into the internal handled-effect envelope
+       and perform via caml_perform. */
+        ENTER_FUNCTION
+        movq    %rax, C_ARG_1
+        movq    %rbx, C_ARG_2
+        SWITCH_OCAML_TO_C
+        movq    %r15, Caml_state(young_ptr)
+        C_call  (GCALL(caml_box_handled_effect))
+        movq    Caml_state(young_ptr), %r15
+        SWITCH_C_TO_OCAML
+        LEAVE_FUNCTION
+        jmp     G(caml_perform)
+CFI_ENDPROC
+END_FUNCTION(caml_perform_handled)
+
+FUNCTION(caml_reperform_handled)
+CFI_STARTPROC
+    /*  %rax: handler
+        %rbx: op
+        %rdi: continuation
+        %rsi: last_fiber */
+        cmpq    $1, Cont_last_fiber(%rdi)
+        je      LBL(raise_resume_failure)
+        movq    Caml_state(current_stack), %r10
+        movq    Stack_handler(%r10), %r11
+        cmpq    $0, Handler_is_handled(%r11)
+        je      LBL(reperform_handled_slow)
+        leaq    -Stack_cont_last_fiber(%rdi), %r10 /* %r10 := head stack */
+        cmpq    $0, Stack_idled_from_high(%r10)
+        je      LBL(reperform_handled_check_dirty)
+        CFI_REMEMBER_STATE
+        ENTER_FUNCTION
+        movq    %rax, %r12
+        movq    %rdi, %r13
+        movq    %rdi, C_ARG_1
+        SWITCH_OCAML_TO_C
+        C_call  (GCALL(caml_cont_wake_stacks))
+        movq    %rax, %r10
+        SWITCH_C_TO_OCAML
+        LEAVE_FUNCTION
+        CFI_RESTORE_STATE
+        movq    %r12, %rax
+        movq    %r13, %rdi
+        testq   %r10, %r10
+        jz      LBL(raise_resume_failure)
+        movq    Cont_last_fiber(%rdi), %rsi
+        leaq    -Stack_cont_last_fiber(%rdi), %r10 /* %r10 := head stack */
+LBL(reperform_handled_check_dirty):
+        LEA_VAR(caml_minor_cycles_started, %r11)
+        movq    (%r11), %r11
+        cmpq    %r11, Stack_dirty_minor_cycle(%r10)
+        je      LBL(reperform_handled_append)
+        CFI_REMEMBER_STATE
+        ENTER_FUNCTION
+        movq    %rax, %r12
+        movq    %rdi, %r13
+        movq    %r10, C_ARG_1
+        SWITCH_OCAML_TO_C
+        C_call  (GCALL(caml_record_dirty_suspended_stack))
+        SWITCH_C_TO_OCAML
+        LEAVE_FUNCTION
+        CFI_RESTORE_STATE
+        movq    %r12, %rax
+        movq    %r13, %rdi
+        movq    Cont_last_fiber(%rdi), %rsi
+LBL(reperform_handled_append):
+        movq    %rsi, %r10                       /* %r10 := last_fiber */
+        movq    Caml_state(current_stack), %rsi  /* %rsi := old stack */
+        movq    Stack_handler_from_cont(%r10), %r10
+        movq    %rsi, Handler_parent(%r10)       /* Append to last_fiber */
+        UPDATE_BASE_POINTER(%r10)
+        jmp     LBL(do_perform_handled)
+LBL(reperform_handled_slow):
+        ENTER_FUNCTION
+        movq    %rdi, %r12                       /* save cont */
+        movq    %rsi, %r13                       /* save last_fiber */
+        movq    %rax, C_ARG_1
+        movq    %rbx, C_ARG_2
+        movq    %r12, C_ARG_3
+        SWITCH_OCAML_TO_C
+        movq    %r15, Caml_state(young_ptr)
+        C_call  (GCALL(caml_box_handled_effect_reperform))
+        movq    Caml_state(young_ptr), %r15
+        SWITCH_C_TO_OCAML
+        LEAVE_FUNCTION
+        movq    %r12, %rbx                       /* arg 2: cont */
+        movq    %r13, %rdi                       /* arg 3: last_fiber */
+        jmp     G(caml_reperform)
+CFI_ENDPROC
+END_FUNCTION(caml_reperform_handled)
+
 /* Perform a preemption.
    Called from [caml_do_call_gc] after [caml_garbage_collection] and
    before restoring registers, when [Caml_state->preemption_pending] is
@@ -1705,8 +1891,26 @@ CFI_STARTPROC
     /* %rax -> continuation, %rbx -> value */
         DO_RESUME_SWITCH
 LBL(caml_continue_enter):
-    /* Return the value to the perform site on the resumed stack. */
+    /* Return the value to the perform site on the resumed stack.
+
+       Handled fibers usually enter [caml_perform_handled] with [push]
+       and [jmp] rather than [call], so we resume them with [pop] and
+       [jmp] to leave the hardware return stack buffer
+       undisturbed. Ordinary fibers usually enter [caml_perform] with
+       [call], so we resume them with [ret]. Either sequence jumps to
+       the same address when an effect crosses between the two handler
+       kinds. */
         movq    %rbx, %rax
+        movq    Stack_handler(%r10), %rcx
+        cmpq    $0, Handler_is_handled(%rcx)
+        je      LBL(caml_continue_ret)
+        CFI_REMEMBER_STATE
+        popq    %rcx
+        CFI_ADJUST(-8)
+        CFI_REGISTER(rip, rcx)
+        jmp     *%rcx
+LBL(caml_continue_ret):
+        CFI_RESTORE_STATE
         ret
 LBL(resume_preemption): /* %rdx -> gc_regs */
         /* This continuation represents a preemption, meaning we have to restore

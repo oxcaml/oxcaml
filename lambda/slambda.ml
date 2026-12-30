@@ -112,7 +112,16 @@ let assert_primitive_contains_no_splices (prim : Lambda.primitive) =
   | Pset_ext_ptr (layout, _)
   | Pset_pinned_ptr layout
   | Pbox (layout, _)
-  | Punbox layout ->
+  | Punbox layout
+  | Pwith_stack layout
+  | Pwith_stack_preemptible layout
+  | Pwith_stack_handled layout
+  | Pwith_stack_preemptible_handled layout
+  | Pcontinue layout
+  | Pdiscontinue layout
+  | Pdiscontinue_with_backtrace layout
+  | Preperform layout
+  | Preperform_handled layout ->
     assert_layout_contains_no_splices layout
   | Pmake_unboxed_product layouts | Punboxed_product_field (_, layouts) ->
     Iarray.iter assert_layout_contains_no_splices layouts
@@ -1633,18 +1642,59 @@ and eval_prim ?name ctx env old_lambda old_prim old_args loc =
            ~loc:(Debuginfo.Scoped_location.to_location loc)
            ~is_unboxing:true new_layout;
          Punbox new_layout))
+  | Pwith_stack old_layout ->
+    let new_layout = eval_layout env old_layout in
+    dyn (if new_layout == old_layout then old_prim else Pwith_stack new_layout)
+  | Pwith_stack_preemptible old_layout ->
+    let new_layout = eval_layout env old_layout in
+    dyn
+      (if new_layout == old_layout
+       then old_prim
+       else Pwith_stack_preemptible new_layout)
+  | Pcontinue old_layout ->
+    let new_layout = eval_layout env old_layout in
+    dyn (if new_layout == old_layout then old_prim else Pcontinue new_layout)
+  | Pdiscontinue old_layout ->
+    let new_layout = eval_layout env old_layout in
+    dyn (if new_layout == old_layout then old_prim else Pdiscontinue new_layout)
+  | Pdiscontinue_with_backtrace old_layout ->
+    let new_layout = eval_layout env old_layout in
+    dyn
+      (if new_layout == old_layout
+       then old_prim
+       else Pdiscontinue_with_backtrace new_layout)
+  | Pwith_stack_handled old_layout ->
+    let new_layout = eval_layout env old_layout in
+    dyn
+      (if new_layout == old_layout
+       then old_prim
+       else Pwith_stack_handled new_layout)
+  | Pwith_stack_preemptible_handled old_layout ->
+    let new_layout = eval_layout env old_layout in
+    dyn
+      (if new_layout == old_layout
+       then old_prim
+       else Pwith_stack_preemptible_handled new_layout)
+  | Preperform old_layout ->
+    let new_layout = eval_layout env old_layout in
+    dyn (if new_layout == old_layout then old_prim else Preperform new_layout)
+  | Preperform_handled old_layout ->
+    let new_layout = eval_layout env old_layout in
+    dyn
+      (if new_layout == old_layout
+       then old_prim
+       else Preperform_handled new_layout)
   | Pbytes_to_string | Pbytes_of_string | Pignore
   | Pgetglobal (_, Dynamic)
   | Pgetpredef _ | Pmakefloatblock _ | Pmakeufloatblock _ | Pmakelazyblock _
   | Pfield (_, _, Reads_vary)
   | Pfield_computed _ | Psetfield _ | Psetfield_computed _ | Pfloatfield _
   | Psetfloatfield _ | Psetufloatfield _ | Pufloatfield _
-  | Parray_element_size_in_bytes _ | Pmake_idx_field _ | Pwith_stack
-  | Pwith_stack_preemptible | Pperform | Pcontinue | Pdiscontinue
-  | Pdiscontinue_with_backtrace | Preperform | Pccall _ | Praise _ | Psequand
-  | Psequor | Pnot | Pphys_equal _ | Pscalar _ | Poffsetref _ | Pstringlength
-  | Pstringrefu | Pstringrefs | Pbyteslength | Pbytesrefu | Pbytessetu
-  | Pbytesrefs | Pbytessets | Pmakearray _ | Pmakearray_dynamic _ | Pduparray _
+  | Parray_element_size_in_bytes _ | Pmake_idx_field _ | Pperform
+  | Pperform_handled | Pccall _ | Praise _ | Psequand | Psequor | Pnot
+  | Pphys_equal _ | Pscalar _ | Poffsetref _ | Pstringlength | Pstringrefu
+  | Pstringrefs | Pbyteslength | Pbytesrefu | Pbytessetu | Pbytesrefs
+  | Pbytessets | Pmakearray _ | Pmakearray_dynamic _ | Pduparray _
   | Parrayblit _ | Parraylength _ | Parrayrefu _ | Parraysetu _ | Parrayrefs _
   | Parraysets _ | Pisint _ | Pisnull | Pisout | Pbigarrayref _ | Pbigarrayset _
   | Pbigarraydim _ | Pstring_load_i8 _ | Pstring_load_i16 _ | Pstring_load_16 _
