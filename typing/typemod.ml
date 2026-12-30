@@ -1690,18 +1690,102 @@ let check_destructive_module_substitution ~loc ~lid env paths path sg =
     ~error:(fun path inner ->
       With_makes_impure_functor_argument (lid.txt, path, inner))
 
+(* The modules of a functor body (a structure, with [env] its environment)
+   defined as module paths outside it, by their names: [module X = P] for a
+   functor parameter [P] (a copy of [P], not an alias), or [module W = M (P)]
+   for a pure [M]. Such a module is the module of that path: [P] itself, or
+   the same result as any other application of the pure [M] to [P]. Sealed
+   modules ([module X = (P : S)]) and modules of signatures (e.g.
+   [S with module X = P], whose implementation may differ) don't count. *)
+let module_copies_in_functor_body env (body : Typedtree.module_expr) =
+  let rec copy_path (me : Typedtree.module_expr) : Path.t option =
+    match me.mod_desc with
+    | Tmod_ident (p, _) -> Some p
+    | Tmod_constraint (me, _, Tmodtype_implicit, _) -> copy_path me
+    | Tmod_apply (f, arg, _, _, _) when !Clflags.applicative_functors ->
+        let pure =
+          match Mtype.scrape_alias env f.mod_type with
+          | Mty_functor (_, _, _, kind) -> Functor_kind.is_pure kind
+          | _ -> false
+          | exception Not_found -> false
+        in
+        if not pure then None
+        else begin match copy_path f, copy_path arg with
+          | Some f, Some arg -> Some (Path.Papply (f, arg))
+          | _ -> None
+        end
+    | Tmod_constraint _ | Tmod_structure _ | Tmod_functor _ | Tmod_apply _
+    | Tmod_apply_unit _ | Tmod_unpack _ -> None
+  in
+  let outside p =
+    List.for_all (fun id ->
+        match Env.find_module (Pident id) env with
+        | _ -> true
+        | exception Not_found -> false)
+      (Path.heads p)
+  in
+  let remove names copies =
+    let rec prefix l1 l2 =
+      match l1, l2 with
+      | [], _ -> true
+      | x :: l1, y :: l2 -> String.equal x y && prefix l1 l2
+      | _ :: _, [] -> false
+    in
+    List.filter (fun (n, _) -> not (prefix names n)) copies
+  in
+  let remove_sig prefix sg copies =
+    List.fold_left (fun copies -> function
+        | Sig_module (id, _, _, _, _, _) ->
+            remove (prefix @ [Ident.name id]) copies
+        | _ -> copies)
+      copies sg
+  in
+  let rec structure prefix copies (str : Typedtree.structure) =
+    List.fold_left (fun copies (item : Typedtree.structure_item) ->
+        match item.str_desc with
+        | Tstr_module { mb_id = Some id; mb_expr; _ } ->
+            let names = prefix @ [Ident.name id] in
+            let copies = remove names copies in
+            let copies =
+              match copy_path mb_expr with
+              | Some p when outside p -> (names, p) :: copies
+              | _ -> copies
+            in
+            begin match mb_expr.mod_desc with
+            | Tmod_structure str -> structure names copies str
+            | _ -> copies
+            end
+        | Tstr_recmodule mbs ->
+            List.fold_left (fun copies (mb : Typedtree.module_binding) ->
+                match mb.mb_id with
+                | Some id -> remove (prefix @ [Ident.name id]) copies
+                | None -> copies)
+              copies mbs
+        | Tstr_include incl -> remove_sig prefix incl.incl_type copies
+        | _ -> copies)
+      copies str.str_items
+  in
+  match body.mod_desc with
+  | Tmod_structure str -> structure [] [] str
+  | _ -> []
+
 (* -pure-functor-args: the result of an impure functor (definition or functor
    type) loses the paths that apply functors to its own modules (see
    [Mtype.remove_own_applications]): otherwise [F(A).u] could expand to
    [G(F(A).N).t]. *)
-let clean_impure_functor_result ~loc env (kind : Functor_kind.t) mty =
+let clean_impure_functor_result ?body ~loc env (kind : Functor_kind.t) mty =
   if not (Env.enforcing_pure_functor_args ()) || Functor_kind.is_pure kind
   then mty
   else
     match Mtype.find_own_application env mty with
     | None -> mty
     | Some path ->
-        match Mtype.remove_own_applications env mty with
+        let copies =
+          match body with
+          | None -> []
+          | Some body -> module_copies_in_functor_body env body
+        in
+        match Mtype.remove_own_applications ~copies env mty with
         | mty -> mty
         | exception Ctype.Nondep_cannot_erase _ ->
             Error.log_and_raise loc env
@@ -4646,7 +4730,7 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
       let purity = functor_purity_of_body newenv pf_info body.mod_type in
       let res_type =
         if named then
-          clean_impure_functor_result ~loc:smod.pmod_loc newenv
+          clean_impure_functor_result ~body ~loc:smod.pmod_loc newenv
             (Functor_kind.make staticity purity) body.mod_type
         else body.mod_type
       in

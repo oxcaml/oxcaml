@@ -74,8 +74,11 @@ val sig_make_manifest : signature -> signature
 val find_own_application:
   Env.t -> ?own:Ident.t list -> ?bind:bool -> module_type -> Path.t option
 (* [mty] without those paths (types become abstract). Raises
-   [Ctype.Nondep_cannot_erase] if they can't be removed. *)
-val remove_own_applications: Env.t -> module_type -> module_type
+   [Ctype.Nondep_cannot_erase] if they can't be removed. [copies] are the
+   modules of the result (by their names from its root) defined as module
+   paths outside it, which replace them in those paths. *)
+val remove_own_applications:
+  ?copies:(string list * Path.t) list -> Env.t -> module_type -> module_type
 val nondep_supertype: Env.t -> Ident.t list -> module_type -> module_type
         (* Return the smallest supertype of the given type
            in which none of the given idents appears.

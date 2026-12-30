@@ -601,11 +601,62 @@ let own_type_replacements : (Path.t * Path.t) list ref = ref []
 (* The module whose signature [nondep_sig] cleans next, if any. *)
 let own_module_being_cleaned : Ident.t option ref = ref None
 
+(* Modules of the result defined, in the functor body, as module paths
+   outside it ([module X = P] for a parameter [P], or [module W = M (P)] for
+   a pure [M]), by their names from the result's root. They are the same
+   modules, so [G(X)] can be replaced with [G(P)]. *)
+let own_module_copies : (string list * Path.t) list ref = ref []
+
+(* The names of the own modules from the result's root, and of the
+   signature being cleaned ([None] if it is not reached by names, e.g. in a
+   functor result). *)
+let own_module_names : (Ident.t * string list) list ref = ref []
+let current_names : string list option ref = ref None
+
+let resolve_own_copies (p : Path.t) =
+  if !own_module_copies = [] then p
+  else
+    let rec names (q : Path.t) =
+      match q with
+      | Pident id ->
+          List.find_map
+            (fun (id', n) -> if Ident.same id id' then Some n else None)
+            !own_module_names
+      | Pdot (q, s) -> Option.map (fun n -> n @ [s]) (names q)
+      | Papply _ | Pextra_ty _ -> None
+    in
+    let copy q =
+      match names q with
+      | None -> None
+      | Some n -> List.assoc_opt n !own_module_copies
+    in
+    let rec subst (q : Path.t) : Path.t =
+      match copy q with
+      | Some p -> p
+      | None ->
+          match q with
+          | Pident _ -> q
+          | Pdot (q, s) -> Pdot (subst q, s)
+          | Papply (f, a) -> Papply (subst f, subst a)
+          | Pextra_ty (q, e) -> Pextra_ty (subst q, e)
+    in
+    subst p
+
+(* [p] (a type or module path applying functors to own modules) with the
+   copies replaced, if that removes those applications. *)
+let replace_own_copies p =
+  let p' = resolve_own_copies p in
+  if p' != p && not (applies_own_module p') then Some p' else None
+
 let replace_own_application p =
   if not !removing_own_applications then None
   else
-    List.find_map (fun (p0, p') -> if Path.same p0 p then Some p' else None)
-      !own_type_replacements
+    match replace_own_copies p with
+    | Some _ as res -> res
+    | None ->
+        List.find_map
+          (fun (p0, p') -> if Path.same p0 p then Some p' else None)
+          !own_type_replacements
 
 let () = Ctype.nondep_replace_path := replace_own_application
 
@@ -647,8 +698,12 @@ let reroot_own_type_replacements md bound new_ =
 (* Replacements found in a functor result are not valid outside it. *)
 let in_functor f =
   let saved = !own_type_replacements in
+  let saved_names = !current_names in
   own_module_being_cleaned := None;
-  Misc.try_finally f ~always:(fun () -> own_type_replacements := saved)
+  current_names := None;
+  Misc.try_finally f ~always:(fun () ->
+    own_type_replacements := saved;
+    current_names := saved_names)
 
 let () =
   Env.own_application_in_result :=
@@ -731,9 +786,15 @@ let rec nondep_mty_with_presence env va ids pres mty =
       let pres,mty = nondep_mty_with_presence env va ids pres mty
       in
       let mty =
-        if Ctype.nondep_exists_free ids p
-          then mty
-          else strengthen ~aliasable:(Aliasability.is_aliasable a) mty p
+        if Ctype.nondep_exists_free ids p then
+          match
+            if ids = [] && !removing_own_applications
+            then replace_own_copies p else None
+          with
+          | Some p ->
+              strengthen ~aliasable:(Aliasability.is_aliasable a) mty p
+          | None -> mty
+        else strengthen ~aliasable:(Aliasability.is_aliasable a) mty p
       in
       pres,mty
 
@@ -753,7 +814,14 @@ and nondep_sig_item env va ids = function
       Sig_typext(id, Ctype.nondep_extension_constructor env ids ext, es, vis)
   | Sig_module(id, pres, md, rs, vis, ment) ->
       own_module_being_cleaned := Some id;
-      let pres, mty = nondep_mty_with_presence env va ids pres md.md_type in
+      let saved_names = !current_names in
+      current_names :=
+        Option.map (fun n -> n @ [Ident.name id]) saved_names;
+      let pres, mty =
+        Misc.try_finally
+          ~always:(fun () -> current_names := saved_names)
+          (fun () -> nondep_mty_with_presence env va ids pres md.md_type)
+      in
       own_module_being_cleaned := None;
       Sig_module(id, pres, {md with md_type = mty}, rs, vis, ment)
   | Sig_modtype(id, d, vis) ->
@@ -768,8 +836,20 @@ and nondep_sig_item env va ids = function
 and nondep_sig env va ids sg =
   let scope = Ctype.create_scope () in
   let sg, env = Env.enter_signature ~scope sg env in
-  if !removing_own_applications && !binding_own_modules then
-    own_module_idents := add_own_modules !own_module_idents sg;
+  if !removing_own_applications && !binding_own_modules then begin
+    let own = !own_module_idents in
+    own_module_idents := add_own_modules own sg;
+    match !current_names with
+    | None -> ()
+    | Some n ->
+        List.iter (function
+            | Sig_module (id, _, _, _, _, _)
+              when List.exists (Ident.same id) !own_module_idents ->
+                own_module_names :=
+                  (id, n @ [Ident.name id]) :: !own_module_names
+            | _ -> ())
+          sg
+  end;
   let md = !own_module_being_cleaned in
   own_module_being_cleaned := None;
   let saved = !own_type_replacements in
@@ -805,7 +885,13 @@ let nondep_supertype env ids = nondep_mty env Co ids
    avoid them become abstract. Raises [Ctype.Nondep_cannot_erase] if they
    can't be removed (e.g. from functor parameters or module type
    definitions). *)
-let remove_own_applications env mty =
+let remove_own_applications ?(copies = []) env mty =
+  let saved_copies = !own_module_copies in
+  let saved_names = !own_module_names in
+  let saved_current = !current_names in
+  own_module_copies := copies;
+  own_module_names := [];
+  current_names := Some [];
   let saved_removing = !removing_own_applications in
   let saved_binding = !binding_own_modules in
   let saved_own = !own_module_idents in
@@ -821,7 +907,10 @@ let remove_own_applications env mty =
       binding_own_modules := saved_binding;
       own_module_idents := saved_own;
       own_type_replacements := saved_replacements;
-      own_module_being_cleaned := None)
+      own_module_being_cleaned := None;
+      own_module_copies := saved_copies;
+      own_module_names := saved_names;
+      current_names := saved_current)
     (fun () -> nondep_supertype env [] mty)
 let nondep_sig env ids = nondep_sig env Co ids
 let nondep_sig_item env ids = nondep_sig_item env Co ids

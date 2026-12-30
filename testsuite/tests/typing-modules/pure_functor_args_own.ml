@@ -283,6 +283,81 @@ module HA2 :
     sig val r : int ref module C : sig type t = B.t end type u end
 |}]
 
+(* A module of the body defined as a parameter (a copy, not an alias) is
+   that parameter, and one defined as a pure application of parameters is
+   that application: they replace it instead *)
+module Imp (X : S) = struct let r = ref 0 type t end
+module HC (X : S) = struct
+  let r = ref 0
+  module P = X
+  module GP = G (P)
+  type u = G(P).t
+  module Q = struct module P2 = X end
+  type v = G(Q.P2).t
+  module W = GL (X)
+  type w = G(W).t
+end
+module MC = HC (B)
+let f (x : MC.u) : G(B).t = x
+let g (x : MC.v) : G(B).t = x
+let h (x : MC.w) : G(GL(B)).t = x
+let k (x : MC.GP.t) : G(B).t = x
+[%%expect{|
+module Imp : functor (X : S) -> sig val r : int ref type t end
+module HC :
+  functor (X : S) ->
+    sig
+      val r : int ref
+      module P : sig type t = X.t end
+      module GP : sig type t = G(X).t end
+      type u = G(X).t
+      module Q : sig module P2 : sig type t = X.t end end
+      type v = G(X).t
+      module W : sig type t = X.t list end
+      type w = G(GL(X)).t
+    end
+module MC :
+  sig
+    val r : int ref
+    module P : sig type t = B.t end
+    module GP : sig type t = G(B).t end
+    type u = G(B).t
+    module Q : sig module P2 : sig type t = B.t end end
+    type v = G(B).t
+    module W : sig type t = B.t list end
+    type w = G(GL(B)).t
+  end
+val f : MC.u -> G(B).t = <fun>
+val g : MC.v -> G(B).t = <fun>
+val h : MC.w -> G(GL(B)).t = <fun>
+val k : MC.GP.t -> G(B).t = <fun>
+|}]
+
+(* But not sealed modules, impure applications, or modules of signatures,
+   whose implementations may differ *)
+module HC2 (X : S) = struct
+  let r = ref 0
+  module Sealed = (X : S)
+  type s = G(Sealed).t
+  module I = Imp (X)
+  type i = G(I).t
+end
+module type FC =
+  functor (X : S) -> sig module P : S with type t = X.t type u = G(P).t end
+[%%expect{|
+module HC2 :
+  functor (X : S) ->
+    sig
+      val r : int ref
+      module Sealed : S
+      type s
+      module I : sig val r : int ref type t = Imp(X).t end
+      type i
+    end
+module type FC =
+  functor (X : S) -> sig module P : sig type t = X.t end type u end
+|}]
+
 (* Types defined in inner functors are not used for later occurrences *)
 module H13 (X : S) = struct
   let r = ref 0
