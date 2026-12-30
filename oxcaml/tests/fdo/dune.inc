@@ -1,11 +1,11 @@
 (executables
  (names fdo_counters cmm_switch_counters selection_counters
   simplify_terminator_counters ssa_counters cfg_to_linear_counters
-  metadata_format)
+  metadata_format perf_script_parsing)
  (modules test_ir fdo_counters cmm_switch_counters selection_counters
   simplify_terminator_counters ssa_counters cfg_to_linear_counters
-  metadata_format)
- (libraries ocamloptcomp))
+  metadata_format perf_script_parsing)
+ (libraries ocamloptcomp fdo_decode))
 
 (rule
  (enabled_if (= %{context_name} "main"))
@@ -95,6 +95,19 @@
  (enabled_if (= %{context_name} "main"))
  (deps metadata_format.output metadata_format.output.corrected)
  (action (diff metadata_format.output metadata_format.output.corrected)))
+
+(rule
+ (enabled_if (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   perf_script_parsing.output.corrected
+   (run ./perf_script_parsing.exe))))
+
+(rule
+ (alias runtest)
+ (enabled_if (= %{context_name} "main"))
+ (deps perf_script_parsing.output perf_script_parsing.output.corrected)
+ (action (diff perf_script_parsing.output perf_script_parsing.output.corrected)))
 
 (rule
  (enabled_if (= %{context_name} "main"))
@@ -448,6 +461,42 @@
    (= %{architecture} "amd64")))
  (deps metadata.output metadata.output.corrected)
  (action (diff metadata.output metadata.output.corrected)))
+
+(rule
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (action
+  (with-stdout-to
+   decode_trace.output.corrected
+   (progn
+    (run mkdir -p decode_trace)
+    (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+     -no-cfg-stack-checks -O3 -color never -o decode_trace/decode_trace_fold.cmx
+     %{dep:decode_trace_fold.ml})
+    (run mkdir -p decode_trace)
+    (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+     -no-cfg-stack-checks -O3 -fdo-metadata -fdo-metadata-names -I decode_trace
+     -color never -o decode_trace/decode_trace.cmx %{dep:decode_trace.ml})
+    (run %{bin:ocamlopt.opt} -disable-poll-insertion -fno-asan
+     -no-cfg-stack-checks -ccopt -no-pie -o decode_trace/decode_trace.exe
+     %{dep:tools/singlestep_profiler.o} decode_trace/decode_trace_fold.cmx
+     decode_trace/decode_trace.cmx)
+    (system "./decode_trace/decode_trace.exe decode_trace/decode_trace.lbr")
+    (run %{bin:oxcaml-fdo-decode} -dump-trace -perf-script-output
+     decode_trace/decode_trace.lbr -binary decode_trace/decode_trace.exe)))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (deps decode_trace.output decode_trace.output.corrected)
+ (action (diff decode_trace.output decode_trace.output.corrected)))
 
 (rule
  (enabled_if

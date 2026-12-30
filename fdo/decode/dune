@@ -1,4 +1,5 @@
-; oxcaml-fdo-decode: reads the FDO metadata of OxCaml executables.
+; oxcaml-fdo-decode: decodes Linux perf LBR profiles of OxCaml executables with
+; their FDO metadata.
 ;
 ; We also build in the boot context ("default") for Merlin. There, [unix] is
 ; not in [libraries], as that would build otherlibs/unix/ with the system
@@ -11,7 +12,7 @@
  (flags
   (:standard -w +a-40-41-42 -I %{ocaml_where}/unix))
  (libraries ocamlcommon compiler_owee)
- (modules elf_info fdo_metadata_decode)
+ (modules elf_info fdo_metadata_decode perf_script fdo_sample_decode)
  (enabled_if
   (= %{context_name} "default")))
 
@@ -21,7 +22,7 @@
  (flags
   (:standard -w +a-40-41-42))
  (libraries ocamlcommon compiler_owee unix)
- (modules elf_info fdo_metadata_decode)
+ (modules elf_info fdo_metadata_decode perf_script fdo_sample_decode)
  (enabled_if
   (= %{context_name} "main")))
 
