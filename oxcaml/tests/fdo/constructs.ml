@@ -38,3 +38,6 @@ let[@inline never] too_many_arguments f =
 let[@inline never] method_call o = o#m 1 + 1
 
 let rec loop n = if n > 0 then loop (side n - n - n - n - 1) else n
+
+(* Each outcome of a comparison has the counters of its branch. *)
+let[@inline never] compare x y = if x < y then side 1 else side 2
