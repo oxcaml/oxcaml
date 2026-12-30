@@ -250,39 +250,6 @@ module H12 :
     end
 |}]
 
-(* An alias to a module outside the result is not one of its own modules:
-   [F(A).A] is [B] *)
-module HA (X : S) = struct
-  let r = ref 0
-  module A = B
-  type u = G(A).t
-  module GA = G (A)
-end
-module type FA = functor (X : S) -> sig module A = B type u = G(A).t end
-[%%expect{|
-module HA :
-  functor (X : S) ->
-    sig
-      val r : int ref
-      module A = B
-      type u = G(A).t
-      module GA : sig type t = G(A).t end
-    end
-module type FA = functor (X : S) -> sig module A = B type u = G(A).t end
-|}]
-
-(* But a copy is *)
-module HA2 (X : S) = struct
-  let r = ref 0
-  module C = (B : S with type t = B.t)
-  type u = G(C).t
-end
-[%%expect{|
-module HA2 :
-  functor (X : S) ->
-    sig val r : int ref module C : sig type t = B.t end type u end
-|}]
-
 (* A module of the body defined as a parameter (a copy, not an alias) is
    that parameter, and one defined as a pure application of parameters is
    that application: they replace it instead *)

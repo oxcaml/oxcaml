@@ -488,12 +488,9 @@ type variance = Co | Contra | Strict
    would turn [G(N)] into [G(F(A).N)], with the impure [F(A)] in a functor
    argument. *)
 
-(* [own] with the modules bound in [sg]. An alias to a module outside the
-   result is not its own: [F(A).M] for [module M = P] is [P]. *)
+(* [own] with the modules bound in [sg]. *)
 let add_own_modules own sg =
   List.fold_left (fun own -> function
-      | Sig_module (_, _, { md_type = Mty_alias p; _ }, _, _, _)
-        when not (Path.exists_free own p) -> own
       | Sig_module (id, _, _, _, _, _) -> id :: own
       | _ -> own)
     own sg
