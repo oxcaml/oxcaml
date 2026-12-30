@@ -88,8 +88,18 @@ let options =
     Arg.(value & flag & info [ "a" ] ~doc)
   in
   let dynlink =
-    let doc = "Enable dynlink/toplevel support." in
-    Arg.(value & flag & info [ "dynlink"; "toplevel" ] ~doc)
+    let doc = "Enable dynlink/toplevel support (the default)." in
+    let no_doc =
+      "Disable dynlink/toplevel support: do not emit the link info used by Dynlink \
+       and the toplevel, unless the runtime was built with $(b,--toplevel)."
+    in
+    Arg.(
+      value
+      & vflag
+          true
+          [ true, info [ "dynlink"; "toplevel" ] ~doc
+          ; false, info [ "no-dynlink" ] ~doc:no_doc
+          ])
   in
   let build_t
       common
@@ -170,15 +180,13 @@ let f
     ; js_files
     ; linkall
     ; mklib
-    ; dynlink =
-        _
-        (* TODO: when [dynlink] (i.e. --dynlink/--toplevel) is false, the linker
-         could optimize global references. Currently, [caml_register_global] and
-         [caml_get_global] use string-keyed lookups on [caml_global_data]. Since
-         the linker already knows the full symbol table, it could replace these
-         with index-based accesses ([caml_register_global_by_index]) and skip
-         emitting [caml_set_link_info] entirely. *)
+    ; dynlink
     } =
+  (* TODO: when [dynlink] (i.e. --dynlink/--toplevel) is false, the linker could
+     optimize global references. Currently, [caml_register_global] and
+     [caml_get_global] use string-keyed lookups on [caml_global_data]. Since the
+     linker already knows the full symbol table, it could replace these with
+     index-based accesses ([caml_register_global_by_index]). *)
   Config.set_target `JavaScript;
   Jsoo_cmdline.Arg.eval common;
   Dune_manifests_reader.set manifests;
@@ -193,6 +201,7 @@ let f
         ~output
         ~linkall
         ~mklib
+        ~dynlink
         ~files:js_files
         ~source_map
         ~resolve_sourcemap_url)

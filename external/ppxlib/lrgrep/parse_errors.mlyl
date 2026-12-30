@@ -99,7 +99,6 @@
   | Parser.EFFECT -> Some "effect"
   | Parser.BORROW -> Some "borrow_"
   | Parser.ADDR_IMM -> Some "addr_imm_"
-  | Parser.ADDR -> Some "addr_"
   | _ -> None
 }
 

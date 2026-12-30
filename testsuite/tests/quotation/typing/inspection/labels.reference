@@ -14,7 +14,7 @@ Stdlib.ignore
 
 Stdlib.ignore
   ((fun x -> x)
-     (function | ({Labels_types.foo=foo; _} : Labels_types.rcd) -> foo)
+     (function | ({Labels_types.foo = foo; _} : Labels_types.rcd) -> foo)
   : Labels_types.rcd -> int)
 
 Stdlib.ignore

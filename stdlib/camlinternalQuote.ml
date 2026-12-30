@@ -1521,7 +1521,7 @@ module Ast = struct
       pp fmt "{@[";
       List.iter
         (fun (field, pat) ->
-          pp fmt "%a=%a;@ " (print_field env) field (print_pat env) pat)
+          pp fmt "@[%a@ =@ %a;@]@ " (print_field env) field (print_pat env) pat)
         entries;
       if rec_flag = OpenRec then pp fmt "_";
       pp fmt "@]}"
@@ -1541,12 +1541,12 @@ module Ast = struct
           pp fmt "%a@ :@ %a%a" (print_pat env) pat (print_core_type env) ty
             print_mode_constraint modes)
     | PatAddr (pat, mutable_) ->
-      pp fmt "%s@ (%a)"
-        (if mutable_ then "addr_" else "addr_imm_")
+      pp fmt "%s(%a)"
+        (if mutable_ then "&^" else "addr_imm_ ")
         (print_pat env) pat
-    | PatDeref pat -> pp fmt "deref_@ (%a)" (print_pat env) pat
+    | PatDeref pat -> pp fmt "!^(%a)" (print_pat env) pat
     | PatAliasDeref (pat, v) ->
-      pp fmt "%a@ as@ deref_@ %a" (print_pat env) pat (print_value_var env) v
+      pp fmt "%a@ as@ !^%a" (print_pat env) pat (print_value_var env) v
     | PatLazy pat -> pp fmt "lazy@ (%a)" (print_pat env) pat
     | PatAnyModule -> pp fmt "module _"
     | PatUnpack v -> pp fmt "(module@ %a)" (Var.Module.print env) v

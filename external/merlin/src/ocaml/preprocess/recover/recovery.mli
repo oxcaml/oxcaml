@@ -9,4 +9,4 @@ module type S = sig
   val report : Format.formatter -> unit
 end
 
-module Make (G : GRAMMAR) (S : Synthesis.S with module G = G) : S with module G = G
+module Make (G : GRAMMAR) (_ : Synthesis.S with module G = G) : S with module G = G

@@ -37,12 +37,7 @@ type item =
   | Comment of (string * Location.t)
   | Error of Lexer_raw.error * Location.t
 
-type t =
-  { keywords : keywords;
-    config : Mconfig.t;
-    source : Msource.t;
-    items : item list
-  }
+type t = { keywords : keywords; config : Mconfig.t; items : item list }
 
 let get_tokens keywords pos text =
   let state = Lexer_raw.make keywords in
@@ -81,7 +76,7 @@ let make warnings keywords config source =
   let items =
     get_tokens keywords (initial_position config) (Msource.text source) []
   in
-  { keywords; items; config; source }
+  { keywords; items; config }
 
 let item_start = function
   | Triple (_, s, _) -> s
@@ -135,6 +130,7 @@ let is_operator = function
   | INFIXOP3 s
   | INFIXOP4 s -> Some s
   | BANG -> Some "!"
+  | BANGCARET -> Some "!^"
   | PERCENT -> Some "%"
   | PLUS -> Some "+"
   | PLUSDOT -> Some "+."
@@ -148,6 +144,7 @@ let is_operator = function
   | BARBAR -> Some "||"
   | AMPERSAND -> Some "&"
   | AMPERAMPER -> Some "&&"
+  | AMPERCARET -> Some "&^"
   | COLONEQUAL -> Some ":="
   | PLUSEQ -> Some "+="
   | _ -> None

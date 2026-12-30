@@ -55,12 +55,12 @@ let make () =
 
 (* Reading values of various layouts *)
 
-let get_int (addr_ x) = x
-let get_str (addr_ x) = x
-let get_float (addr_ (x : float#)) = x
-let get_i64 (addr_ (x : int64_u)) = x
-let get_pair (addr_ #{ a; b }) = #(a, b)
-let get_b (addr_ #{ b; _ }) = b
+let get_int (&^x) = x
+let get_str (&^x) = x
+let get_float (&^(x : float#)) = x
+let get_i64 (&^(x : int64_u)) = x
+let get_pair (&^#{ a; b }) = #(a, b)
+let get_b (&^#{ b; _ }) = b
 
 let get_int_imm (addr_imm_ x) = x
 let get_str_imm (addr_imm_ x) = x
@@ -95,16 +95,16 @@ let () =
 
 type 'a addr_variant = Mut of 'a addr | Imm of 'a addr_imm
 
-let variant = function Mut (addr_ x) | Imm (addr_imm_ x) -> x
+let variant = function Mut (&^x) | Imm (addr_imm_ x) -> x
 
 let let_bound a =
-  let addr_ x = a in
+  let &^x = a in
   let addr_imm_ y = Addr_imm.of_idx (make ()) (.i_str) in
   x ^ y
 
-let nested (addr_ (addr_ x)) = x
+let nested (&^(&^x)) = x
 
-let unboxed_tuple #(addr_ x, addr_imm_ y) = x + y
+let unboxed_tuple #(&^x, addr_imm_ y) = x + y
 
 let () =
   print_endline "positions";
@@ -121,9 +121,9 @@ let () =
 (* Matching on the value at an address *)
 
 let describe = function
-  | addr_ (Some 0) -> "zero"
-  | addr_ (Some x) -> string_of_int x
-  | addr_ None -> "none"
+  | &^(Some 0) -> "zero"
+  | &^(Some x) -> string_of_int x
+  | &^None -> "none"
 
 let describe_imm = function
   | addr_imm_ (Some 0) -> "zero"
@@ -133,9 +133,9 @@ let describe_imm = function
 (* Wildcards in between address patterns *)
 let with_wildcard a b =
   match #(a, b) with
-  | #(addr_ (Some x), true) -> string_of_int x
+  | #(&^(Some x), true) -> string_of_int x
   | #(_, false) -> "false"
-  | #(addr_ None, _) -> "none"
+  | #(&^None, _) -> "none"
 
 let with_wildcard_imm a b =
   match #(a, b) with
@@ -169,13 +169,13 @@ let () =
 (* Mutation *)
 
 let read_twice a =
-  let addr_ x = a in
+  let &^x = a in
   Addr.set a (x + 1);
-  let addr_ y = a in
+  let &^y = a in
   x, y
 
 let read_then_write a =
-  let addr_ x = a in
+  let &^x = a in
   Addr.set a 0;
   x
 
@@ -183,7 +183,7 @@ let read_in_loop a =
   let acc = ref 0 in
   for _ = 1 to 3 do
     match a with
-    | addr_ x ->
+    | &^x ->
       acc := !acc + x;
       Addr.set a (x * 2)
   done;
@@ -228,13 +228,13 @@ let () =
         m_addr = Addr.of_idx (ref 8) (.contents)
       }
   in
-  let addr_ x = Addr.of_idx_local r (.m_int) in
+  let &^x = Addr.of_idx_local r (.m_int) in
   print_int_ln x;
-  let addr_ #{ a; _ } = Addr.of_idx_local r (.m_pair) in
+  let &^#{ a; _ } = Addr.of_idx_local r (.m_pair) in
   print_i64_ln a;
   (match Addr.of_idx_local r (.m_opt) with
-   | addr_ (Some x) -> print_int_ln x
-   | addr_ None -> print_endline "none");
+   | &^(Some x) -> print_int_ln x
+   | &^None -> print_endline "none");
   let addr_imm_ s = Addr_imm.of_idx_local r (.i_str) in
   print_endline s;
   print_newline ()
@@ -253,7 +253,7 @@ let () =
   print_endline "deref record fields";
   let v = { vx = 1; vy = "vy" } in
   (match v with
-   | { vx = deref_ vx; vy = deref_ vy } ->
+   | { vx = !^vx; vy = !^vy } ->
      print_int_ln (Addr.get vx);
      print_endline (Addr_imm.get vy);
      Addr.set vx 2);
@@ -261,8 +261,8 @@ let () =
   print_endline v.vy;
   let r = make () in
   (match r with
-   | { m_int = deref_ m_int; i_str = deref_ i_str; m_float = deref_ m_float;
-       i_pair = deref_ i_pair; m_addr = deref_ m_addr; _ } ->
+   | { m_int = !^m_int; i_str = !^i_str; m_float = !^m_float;
+       i_pair = !^i_pair; m_addr = !^m_addr; _ } ->
      print_int_ln (Addr.get m_int);
      print_endline (Addr_imm.get i_str);
      print_float_ln (Addr.get m_float);
@@ -317,7 +317,7 @@ let () =
   print_endline "deref unboxed";
   let w = { w_ub = { ub = 1 }; w_s1 = #{ s = 2 } } in
   (match w with
-   | { w_ub = { ub = deref_ ub }; w_s1 = #{ s = deref_ s } } ->
+   | { w_ub = { ub = !^ub }; w_s1 = #{ s = !^s } } ->
      print_int_ln (Addr.get ub);
      print_int_ln (Addr.get s);
      Addr.set ub 10;
@@ -326,14 +326,14 @@ let () =
   print_int_ln w.w_s1.#s;
   let u = make_u () in
   (match u with
-   | { m_ub = { ub = deref_ m_ub }; i_ub = { ub = deref_ i_ub };
-       m_s1 = #{ s = deref_ m_s1 };
-       m_ut = #(deref_ m_ut_i, deref_ m_ut_s);
-       i_ut = #(deref_ i_ut_i, deref_ i_ut_s);
+   | { m_ub = { ub = !^m_ub }; i_ub = { ub = !^i_ub };
+       m_s1 = #{ s = !^m_s1 };
+       m_ut = #(!^m_ut_i, !^m_ut_s);
+       i_ut = #(!^i_ut_i, !^i_ut_s);
        m_outer =
-         #{ oa = deref_ m_oa; ob = #{ ia = deref_ m_ia; ib = deref_ m_ib } };
+         #{ oa = !^m_oa; ob = #{ ia = !^m_ia; ib = !^m_ib } };
        i_outer =
-         #{ oa = deref_ i_oa; ob = #{ ia = deref_ i_ia; ib = deref_ i_ib } }
+         #{ oa = !^i_oa; ob = #{ ia = !^i_ia; ib = !^i_ib } }
      } ->
      print_int_ln (Addr.get m_ub);
      print_int_ln (Addr_imm.get i_ub);
@@ -368,23 +368,23 @@ let () =
   print_endline "deref tuples";
   let t = (1, "one") in
   (match t with
-   | (deref_ a, deref_ b) ->
+   | (!^a, !^b) ->
      print_int_ln (Addr_imm.get a);
      print_endline (Addr_imm.get b));
   let nested = ((2, "two"), 3) in
   (match nested with
-   | ((deref_ a, deref_ b), deref_ c) ->
+   | ((!^a, !^b), !^c) ->
      print_int_ln (Addr_imm.get a);
      print_endline (Addr_imm.get b);
      print_int_ln (Addr_imm.get c));
   let local = stack_ (4, 5) in
   (match local with
-   | (deref_ a, deref_ b) ->
+   | (!^a, !^b) ->
      print_int_ln (Addr_imm.get a);
      print_int_ln (Addr_imm.get b));
   let mixed = (#6.0, "six") in
   (match mixed with
-   | (deref_ a, deref_ b) ->
+   | (!^a, !^b) ->
      print_float_ln (get_float_imm a);
      print_endline (Addr_imm.get b));
   print_newline ()
@@ -395,21 +395,21 @@ let () =
   print_endline "deref below addr";
   let r = make () in
   (match Addr.of_idx r (.m_int) with
-   | addr_ (deref_ a) ->
+   | &^(!^a) ->
      print_int_ln (Addr.get a);
      Addr.set a 10);
   (match Addr_imm.of_idx r (.i_int) with
-   | addr_imm_ (deref_ a) -> print_int_ln (Addr_imm.get a));
+   | addr_imm_ (!^a) -> print_int_ln (Addr_imm.get a));
   (match Addr.of_idx r (.m_pair) with
-   | addr_ #{ a = deref_ a; b = deref_ b } ->
+   | &^#{ a = !^a; b = !^b } ->
      print_pair_ln #{ a = Addr.get a; b = Addr.get b };
      Addr.set a #30L;
      Addr.set b #20L);
   (match Addr_imm.of_idx r (.i_pair) with
-   | addr_imm_ #{ a = deref_ a; b = deref_ b } ->
+   | addr_imm_ #{ a = !^a; b = !^b } ->
      print_pair_ln #{ a = Addr_imm.get a; b = Addr_imm.get b });
   (match Addr.of_idx r (.m_addr) with
-   | addr_ (addr_ (deref_ a)) ->
+   | &^(&^(!^a)) ->
      print_int_ln (Addr.get a);
      Addr.set a 70);
   print_int_ln r.m_int;
@@ -419,27 +419,27 @@ let () =
   print_int_ln (Addr.get r.m_addr);
   let u = make_u () in
   (match Addr.of_idx u (.m_ub) with
-   | addr_ { ub = deref_ a } ->
+   | &^{ ub = !^a } ->
      print_int_ln (Addr.get a);
      Addr.set a 30);
   (match Addr.of_idx u (.m_s1) with
-   | addr_ #{ s = deref_ a } ->
+   | &^#{ s = !^a } ->
      print_int_ln (Addr.get a);
      Addr.set a 50);
   (match Addr.of_idx u (.m_ut) with
-   | addr_ #(deref_ a, deref_ b) ->
+   | &^#(!^a, !^b) ->
      print_ut_ln #(Addr.get a, Addr.get b);
      Addr.set a 60;
      Addr.set b "SIX");
   (match Addr.of_idx u (.m_outer) with
-   | addr_ #{ oa = deref_ oa; ob = #{ ia = deref_ ia; ib = deref_ ib } } ->
+   | &^#{ oa = !^oa; ob = #{ ia = !^ia; ib = !^ib } } ->
      print_outer_ln
        #{ oa = Addr.get oa; ob = #{ ia = Addr.get ia; ib = Addr.get ib } };
      Addr.set oa "EIGHT";
      Addr.set ia 90;
      Addr.set ib #100.5);
   (match Addr_imm.of_idx u (.i_outer) with
-   | addr_imm_ #{ oa = deref_ oa; ob = #{ ia = deref_ ia; ib = deref_ ib } } ->
+   | addr_imm_ #{ oa = !^oa; ob = #{ ia = !^ia; ib = !^ib } } ->
      print_outer_ln
        #{ oa = Addr_imm.get oa;
           ob = #{ ia = Addr_imm.get ia; ib = Addr_imm.get ib } });
@@ -457,43 +457,43 @@ let get_set (a @ local) x =
   Addr.set a x;
   before
 
-let param { vx = deref_ a; _ } x = get_set a x
+let param { vx = !^a; _ } x = get_set a x
 
-let optional ?v:({ vx = deref_ a; _ } = { vx = 0; vy = "" }) x = get_set a x
+let optional ?v:({ vx = !^a; _ } = { vx = 0; vy = "" }) x = get_set a x
 
 let ( let* ) v f = f v
 
 let binding_sites : (string * (v -> int -> int)) list =
-  [ ("match", fun v x -> match v with { vx = deref_ a; _ } -> get_set a x);
-    ("let", fun v x -> let { vx = deref_ a; _ } = v in get_set a x);
+  [ ("match", fun v x -> match v with { vx = !^a; _ } -> get_set a x);
+    ("let", fun v x -> let { vx = !^a; _ } = v in get_set a x);
     ("parameter", param);
     ( "function",
-      fun v x -> (function { vx = deref_ a; _ } -> get_set a x) v );
+      fun v x -> (function { vx = !^a; _ } -> get_set a x) v );
     ("optional argument default", fun v x -> optional ~v x);
-    ("let-operator", fun v x -> let* { vx = deref_ a; _ } = v in get_set a x);
+    ("let-operator", fun v x -> let* { vx = !^a; _ } = v in get_set a x);
     ( "match with an exception case",
       fun v x ->
         match v with
-        | { vx = deref_ a; _ } -> get_set a x
+        | { vx = !^a; _ } -> get_set a x
         | exception Exit -> 0 );
     ( "guard",
       fun v x ->
         let before = ref 0 in
         (match v with
-         | { vx = deref_ a; _ } when (before := get_set a x; false) -> ()
+         | { vx = !^a; _ } when (before := get_set a x; false) -> ()
          | _ -> ());
         !before );
     ( "or-pattern",
       fun v x ->
         match v with
-        | { vx = deref_ a; vy = "" } | { vx = deref_ a; _ } -> get_set a x );
+        | { vx = !^a; vy = "" } | { vx = !^a; _ } -> get_set a x );
     ( "constructor argument",
       fun v x ->
         match Some v with
-        | Some { vx = deref_ a; _ } -> get_set a x
+        | Some { vx = !^a; _ } -> get_set a x
         | None -> 0 );
     ( "syntactic tuple element",
-      fun v x -> match v, 0 with { vx = deref_ a; _ }, _ -> get_set a x )
+      fun v x -> match v, 0 with { vx = !^a; _ }, _ -> get_set a x )
   ]
 
 let () =
@@ -506,7 +506,7 @@ let () =
     binding_sites;
   let v = stack_ { vx = 1; vy = "" } in
   (match v with
-   | { vx = deref_ a; _ } -> Printf.printf "local: %d -> " (get_set a 2));
+   | { vx = !^a; _ } -> Printf.printf "local: %d -> " (get_set a 2));
   print_int_ln v.vx;
   print_newline ()
 
@@ -515,35 +515,35 @@ let () =
 
 let get2 (addr_imm_ a) (addr_imm_ b) = a ^ b
 
-let tupled (deref_ a, deref_ b) = get2 a b
+let tupled (!^a, !^b) = get2 a b
 
 let syntactic_tuples : (string * (string -> string -> string)) list =
-  [ ("match", fun x y -> match x, y with deref_ a, deref_ b -> get2 a b);
+  [ ("match", fun x y -> match x, y with !^a, !^b -> get2 a b);
     ( "match with an exception case",
       fun x y ->
-        match x, y with deref_ a, deref_ b -> get2 a b | exception Exit -> "" );
+        match x, y with !^a, !^b -> get2 a b | exception Exit -> "" );
     ( "match with several rows",
       fun x y ->
         match x, y with
-        | deref_ a, "" -> Addr_imm.get a
-        | deref_ a, deref_ b -> get2 a b );
+        | !^a, "" -> Addr_imm.get a
+        | !^a, !^b -> get2 a b );
     ( "match with an alias",
       fun x y ->
-        match x, y with (deref_ a, deref_ b) as t -> get2 a b ^ fst t ^ snd t );
+        match x, y with (!^a, !^b) as t -> get2 a b ^ fst t ^ snd t );
     ( "match on a nested tuple",
-      fun x y -> match (x, 0), y with (deref_ a, _), deref_ b -> get2 a b );
-    ("let", fun x y -> let (deref_ a, deref_ b) = (x, y) in get2 a b);
+      fun x y -> match (x, 0), y with (!^a, _), !^b -> get2 a b );
+    ("let", fun x y -> let (!^a, !^b) = (x, y) in get2 a b);
     ( "let of a nested tuple",
       fun x y ->
-        let ((deref_ a, _), deref_ b) = ((x, 0), y) in
+        let ((!^a, _), !^b) = ((x, 0), y) in
         get2 a b );
     ( "let of a constant",
-      fun _ _ -> let (deref_ a, deref_ b) = ("x", "y") in get2 a b );
+      fun _ _ -> let (!^a, !^b) = ("x", "y") in get2 a b );
     ("tupled function", fun x y -> tupled (x, y))
   ]
 
 let mixed_syntactic_tuple (x : float#) y =
-  match x, y with deref_ a, deref_ b -> #(get_float_imm a, Addr_imm.get b)
+  match x, y with !^a, !^b -> #(get_float_imm a, Addr_imm.get b)
 
 let () =
   print_endline "deref syntactic tuples";
@@ -559,16 +559,16 @@ let () =
 type two = { mutable p : int; mutable q : int; sel : bool }
 
 let pick = function
-  | { sel = true; p = deref_ a; _ } | { sel = false; q = deref_ a; _ } -> a
+  | { sel = true; p = !^a; _ } | { sel = false; q = !^a; _ } -> a
 
 let choose b x y =
   match b, x, y with
-  | true, deref_ a, _ | false, _, deref_ a -> Addr_imm.get a
+  | true, !^a, _ | false, _, !^a -> Addr_imm.get a
 
 (* The second alternative of the first case is kept in the default matrix of
    the other cases. *)
 let default = function
-  | (1, (deref_ _a, _)) | (_, (deref_ _a, 1)) -> 1
+  | (1, (!^_a, _)) | (_, (!^_a, 1)) -> 1
   | (2, (_, 2)) -> 2
   | _ -> 3
 
@@ -596,25 +596,25 @@ let () =
   print_endline "deref evaluation order";
   (match say "a", say "b" with _ -> ());
   print_string " ";
-  (match say "a", say "b" with (deref_ a, _) -> Addr_imm.get a);
+  (match say "a", say "b" with (!^a, _) -> Addr_imm.get a);
   print_newline ();
   (match say "a", say "b" with _ -> () | exception _ -> ());
   print_string " ";
   (match say "a", say "b" with
-   | (deref_ a, _) -> Addr_imm.get a
+   | (!^a, _) -> Addr_imm.get a
    | exception _ -> ());
   print_newline ();
   (let (_, _) = (say "a", say "b") in ());
   print_string " ";
-  (let (deref_ a, _) = (say "a", say "b") in Addr_imm.get a);
+  (let (!^a, _) = (say "a", say "b") in Addr_imm.get a);
   print_newline ();
   print_newline ()
 
 (* Alias dereference patterns *)
 
 let describe_opt = function
-  | { m_opt = (Some n as deref_ a); _ } -> Addr.set a None; n
-  | { m_opt = (None as deref_ a); _ } -> Addr.set a (Some 0); -1
+  | { m_opt = (Some n as !^a); _ } -> Addr.set a None; n
+  | { m_opt = (None as !^a); _ } -> Addr.set a (Some 0); -1
 
 let () =
   print_endline "alias deref record fields";
@@ -623,9 +623,9 @@ let () =
   print_int_ln (describe_opt r);
   print_int_ln (describe_opt r);
   (match r with
-   | { m_int = (x as deref_ m_int); i_str = (s as deref_ i_str);
-       m_float = (f as deref_ m_float);
-       i_pair = (#{ a; _ } as deref_ i_pair); _ } ->
+   | { m_int = (x as !^m_int); i_str = (s as !^i_str);
+       m_float = (f as !^m_float);
+       i_pair = (#{ a; _ } as !^i_pair); _ } ->
      print_int_ln x;
      print_endline (s ^ Addr_imm.get i_str);
      print_float_ln f;
@@ -641,9 +641,9 @@ let () =
   print_endline "alias deref unboxed";
   let u = make_u () in
   (match u with
-   | { m_ub = { ub = (n as deref_ m_ub) };
-       m_ut = #((i as deref_ m_ut_i), s);
-       i_outer = #{ ob = (#{ ia; _ } as deref_ i_ob); _ };
+   | { m_ub = { ub = (n as !^m_ub) };
+       m_ut = #((i as !^m_ut_i), s);
+       i_outer = #{ ob = (#{ ia; _ } as !^i_ob); _ };
        _ } ->
      Addr.set m_ub (n * 10);
      Addr.set m_ut_i (i + String.length s);
@@ -654,8 +654,8 @@ let () =
   print_newline ()
 
 let tuple_alias = function
-  | ((0 as deref_ _a), s) -> "zero " ^ s
-  | ((n as deref_ a), (s as deref_ b)) ->
+  | ((0 as !^_a), s) -> "zero " ^ s
+  | ((n as !^a), (s as !^b)) ->
     string_of_int (n + Addr_imm.get a) ^ " " ^ s ^ Addr_imm.get b
 
 let () =
@@ -663,10 +663,10 @@ let () =
   print_endline (tuple_alias (0, "a"));
   print_endline (tuple_alias (2, "b"));
   (match 3, "c" with
-   | ((n as deref_ a), _) -> print_int_ln (n + Addr_imm.get a));
+   | ((n as !^a), _) -> print_int_ln (n + Addr_imm.get a));
   let nested = ((4, "d"), 5) in
   (match nested with
-   | (((i, deref_ s) as deref_ p), _) ->
+   | (((i, !^s) as !^p), _) ->
      print_int_ln (i + fst (Addr_imm.get p));
      print_endline (Addr_imm.get s));
   print_newline ()
@@ -675,13 +675,13 @@ let () =
   print_endline "alias deref below addr";
   let r = make () in
   (match Addr.of_idx r (.m_int) with
-   | addr_ (x as deref_ a) -> Addr.set a (x * 3));
+   | &^(x as !^a) -> Addr.set a (x * 3));
   (match Addr.of_idx r (.m_pair) with
-   | addr_ #{ a = (x as deref_ a); b = (y as deref_ b) } ->
+   | &^#{ a = (x as !^a); b = (y as !^b) } ->
      Addr.set a y;
      Addr.set b x);
   (match Addr.of_idx r (.m_addr) with
-   | addr_ ((addr_ (x as deref_ a)) as deref_ b) ->
+   | &^((&^(x as !^a)) as !^b) ->
      Addr.set a (x + 1);
      print_int_ln (Addr.get (Addr.get b)));
   print_int_ln r.m_int;
@@ -689,8 +689,8 @@ let () =
   print_newline ()
 
 let pick_alias = function
-  | { sel = true; p = (x as deref_ a); _ }
-  | { sel = false; q = (x as deref_ a); _ } ->
+  | { sel = true; p = (x as !^a); _ }
+  | { sel = false; q = (x as !^a); _ } ->
     Addr.set a (x + 1)
 
 let () =
@@ -702,7 +702,7 @@ let () =
   Printf.printf "%d %d %d %d\n" t1.p t1.q t2.p t2.q;
   let r = make () in
   (match r with
-   | { m_str = (deref_ a as deref_ b); _ } ->
+   | { m_str = (!^a as !^b); _ } ->
      Addr.set a "x";
      print_endline (Addr.get b));
   print_newline ()

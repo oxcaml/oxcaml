@@ -186,19 +186,30 @@ Error: Type "int ptr_imm" is not a subtype of "int addr_imm"
 (******************************************)
 (* Basic typechecking of address patterns *)
 
-let f (addr_ x) = x
+let f (&^x) = x
 let f_imm (addr_imm_ x) = x
 [%%expect{|
 val f : 'a addr -> 'a = <fun>
 val f_imm : 'a addr_imm -> 'a = <fun>
 |}]
 
+let param &^x = x
+let params &^x &^y = x + y
+let lambda = fun &^x -> x
+let below_address &^ &^x = x
+[%%expect{|
+val param : 'a addr -> 'a = <fun>
+val params : int addr -> int addr -> int = <fun>
+val lambda : 'a addr -> 'a = <fun>
+val below_address : 'a addr addr -> 'a = <fun>
+|}]
+
 (* Address patterns can contain arbitrary patterns *)
-let tuple (addr_ (x, y)) = x + y
+let tuple (&^(x, y)) = x + y
 let tuple_imm (addr_imm_ (x, y)) = x + y
-let option = function addr_ (Some x) -> x | addr_ None -> 0
+let option = function &^(Some x) -> x | &^None -> 0
 let option_imm = function addr_imm_ (Some x) -> x | addr_imm_ None -> 0
-let alias (addr_ (_ as x)) = x
+let alias (&^(_ as x)) = x
 let alias_imm (addr_imm_ (_ as x)) = x
 [%%expect{|
 val tuple : (int * int) addr -> int = <fun>
@@ -210,17 +221,17 @@ val alias_imm : 'a addr_imm -> 'a = <fun>
 |}]
 
 (* Address patterns can be nested *)
-let nested (addr_ (addr_imm_ x)) = x
-let nested_imm (addr_imm_ (addr_ x)) = x
+let nested (&^(addr_imm_ x)) = x
+let nested_imm (addr_imm_ (&^x)) = x
 [%%expect{|
 val nested : 'a addr_imm addr -> 'a = <fun>
 val nested_imm : 'a addr addr_imm -> 'a = <fun>
 |}]
 
 (* Or-patterns inside and around address patterns *)
-let or_inside = function addr_ (`A x | `B x) -> x
+let or_inside = function &^(`A x | `B x) -> x
 let or_inside_imm = function addr_imm_ (`A x | `B x) -> x
-let or_around = function addr_ (Some x) | addr_ (None as x) -> x
+let or_around = function &^(Some x) | &^(None as x) -> x
 let or_around_imm = function addr_imm_ (Some x) | addr_imm_ (None as x) -> x
 [%%expect{|
 val or_inside : [< `A of 'a | `B of 'a ] addr -> 'a = <fun>
@@ -231,9 +242,9 @@ val or_around_imm : ('a : any). 'a option option addr_imm -> 'a option =
 |}]
 
 (* Type annotations inside and around address patterns *)
-let annot_inside (addr_ (x : int)) = x
+let annot_inside (&^(x : int)) = x
 let annot_inside_imm (addr_imm_ (x : int)) = x
-let annot_around (addr_ x : int addr) = x
+let annot_around (&^x : int addr) = x
 let annot_around_imm (addr_imm_ x : int addr_imm) = x
 [%%expect{|
 val annot_inside : int addr -> int = <fun>
@@ -243,7 +254,7 @@ val annot_around_imm : int addr_imm -> int = <fun>
 |}]
 
 (* Address patterns in let bindings *)
-let let_bound a = let addr_ x = a in x
+let let_bound a = let &^x = a in x
 let let_bound_imm a = let addr_imm_ x = a in x
 [%%expect{|
 val let_bound : 'a addr -> 'a = <fun>
@@ -254,9 +265,9 @@ val let_bound_imm : 'a addr_imm -> 'a = <fun>
 type 'a addr_variant = Mut of 'a addr | Imm of 'a addr_imm
 type 'a addr_record = { mut : 'a addr; imm : 'a addr_imm }
 
-let variant = function Mut addr_ x | Imm addr_imm_ x -> x
-let record { mut = addr_ x; imm = addr_imm_ y } = x + y
-let unboxed_tuple #(addr_ x, addr_imm_ y) = x + y
+let variant = function Mut &^x | Imm addr_imm_ x -> x
+let record { mut = &^x; imm = addr_imm_ y } = x + y
+let unboxed_tuple #(&^x, addr_imm_ y) = x + y
 [%%expect{|
 type 'a addr_variant = Mut of 'a addr | Imm of 'a addr_imm
 type 'a addr_record = { mut : 'a addr; imm : 'a addr_imm; }
@@ -276,7 +287,7 @@ type s = A | C
 |}]
 
 (* The type of the value at an address disambiguates constructors *)
-let f (a : t addr) = match a with addr_ A -> 0 | addr_ B -> 1
+let f (a : t addr) = match a with &^A -> 0 | &^B -> 1
 let f_imm (a : t addr_imm) = match a with addr_imm_ A -> 0 | addr_imm_ B -> 1
 [%%expect{|
 val f : t addr -> int = <fun>
@@ -284,18 +295,18 @@ val f_imm : t addr_imm -> int = <fun>
 |}]
 
 (* Without an annotation, the last definition is used *)
-let f = function addr_ A -> 0 | addr_ C -> 1
+let f = function &^A -> 0 | &^C -> 1
 let f_imm = function addr_imm_ A -> 0 | addr_imm_ C -> 1
 [%%expect{|
 val f : s addr -> int = <fun>
 val f_imm : s addr_imm -> int = <fun>
 |}]
 
-let bad (a : t addr) = match a with addr_ C -> 0 | _ -> 1
+let bad (a : t addr) = match a with &^C -> 0 | _ -> 1
 [%%expect{|
-Line 1, characters 42-43:
-1 | let bad (a : t addr) = match a with addr_ C -> 0 | _ -> 1
-                                              ^
+Line 1, characters 38-39:
+1 | let bad (a : t addr) = match a with &^C -> 0 | _ -> 1
+                                          ^
 Error: This variant pattern is expected to have type "t"
        There is no constructor "C" within type "t"
 |}]
@@ -303,13 +314,13 @@ Error: This variant pattern is expected to have type "t"
 (***************)
 (* Type errors *)
 
-(* [addr_] only matches mutable addresses and [addr_imm_] only matches immutable
+(* [&^] only matches mutable addresses and [addr_imm_] only matches immutable
    addresses *)
-let bad (addr_ x : int addr_imm) = x
+let bad (&^x : int addr_imm) = x
 [%%expect{|
-Line 1, characters 9-16:
-1 | let bad (addr_ x : int addr_imm) = x
-             ^^^^^^^
+Line 1, characters 9-12:
+1 | let bad (&^x : int addr_imm) = x
+             ^^^
 Error: This pattern matches values of type "'a addr"
        but a pattern was expected which matches values of type "int addr_imm"
 |}]
@@ -323,21 +334,21 @@ Error: This pattern matches values of type "'a addr_imm"
        but a pattern was expected which matches values of type "int addr"
 |}]
 
-let bad = function addr_ x | addr_imm_ x -> x
+let bad = function &^x | addr_imm_ x -> x
 [%%expect{|
-Line 1, characters 29-40:
-1 | let bad = function addr_ x | addr_imm_ x -> x
-                                 ^^^^^^^^^^^
+Line 1, characters 25-36:
+1 | let bad = function &^x | addr_imm_ x -> x
+                             ^^^^^^^^^^^
 Error: This pattern matches values of type "'a addr_imm"
        but a pattern was expected which matches values of type "'b addr"
 |}]
 
 (* Address patterns only match addresses *)
-let bad (addr_ x : int ref) = x
+let bad (&^x : int ref) = x
 [%%expect{|
-Line 1, characters 9-16:
-1 | let bad (addr_ x : int ref) = x
-             ^^^^^^^
+Line 1, characters 9-12:
+1 | let bad (&^x : int ref) = x
+             ^^^
 Error: This pattern matches values of type "'a addr"
        but a pattern was expected which matches values of type "int ref"
 |}]
@@ -352,11 +363,11 @@ Error: This pattern matches values of type "'a addr_imm"
 |}]
 
 (* The type of the value at an address must match the inner pattern *)
-let bad (addr_ (x : string) : int addr) = x
+let bad (&^(x : string) : int addr) = x
 [%%expect{|
-Line 1, characters 15-27:
-1 | let bad (addr_ (x : string) : int addr) = x
-                   ^^^^^^^^^^^^
+Line 1, characters 11-23:
+1 | let bad (&^(x : string) : int addr) = x
+               ^^^^^^^^^^^^
 Error: This pattern matches values of type "string"
        but a pattern was expected which matches values of type "int"
 |}]
@@ -374,13 +385,13 @@ Error: This pattern matches values of type "string"
 (* Layouts *)
 
 (* The value at an address can have any representable layout *)
-let float (addr_ (x : float#)) = x
+let float (&^(x : float#)) = x
 let float_imm (addr_imm_ (x : float#)) = x
-let bits64 (addr_ (x : int64_u)) = x
+let bits64 (&^(x : int64_u)) = x
 let bits64_imm (addr_imm_ (x : int64_u)) = x
-let or_null (addr_ (x : int or_null)) = x
+let or_null (&^(x : int or_null)) = x
 let or_null_imm (addr_imm_ (x : int or_null)) = x
-let product (addr_ #(x, y)) = #(x + 1, y +. 1.)
+let product (&^#(x, y)) = #(x + 1, y +. 1.)
 let product_imm (addr_imm_ #(x, y)) = #(x + 1, y +. 1.)
 [%%expect{|
 val float : float# addr -> float# = <fun>
@@ -393,10 +404,10 @@ val product : #(int * float) addr -> #(int * float) = <fun>
 val product_imm : #(int * float) addr_imm -> #(int * float) = <fun>
 |}]
 
-let poly : ('a : bits64). 'a addr -> 'a = fun (addr_ x) -> x
+let poly : ('a : bits64). 'a addr -> 'a = fun (&^x) -> x
 let poly_imm : ('a : bits64). 'a addr_imm -> 'a = fun (addr_imm_ x) -> x
 let poly_product : ('a : value & float64). 'a addr -> 'a =
-  fun (addr_ x) -> x
+  fun (&^x) -> x
 let poly_product_imm : ('a : value & float64). 'a addr_imm -> 'a =
   fun (addr_imm_ x) -> x
 [%%expect{|
@@ -407,11 +418,11 @@ val poly_product_imm : ('a : value & float64). 'a addr_imm -> 'a = <fun>
 |}]
 
 (* ...but not [any] *)
-let bad : ('a : any). 'a addr -> unit = fun (addr_ _) -> ()
+let bad : ('a : any). 'a addr -> unit = fun (&^_) -> ()
 [%%expect{|
-Line 1, characters 40-59:
-1 | let bad : ('a : any). 'a addr -> unit = fun (addr_ _) -> ()
-                                            ^^^^^^^^^^^^^^^^^^^
+Line 1, characters 40-55:
+1 | let bad : ('a : any). 'a addr -> unit = fun (&^_) -> ()
+                                            ^^^^^^^^^^^^^^^
 Error: This definition has type "'b addr -> unit" which is less general than
          "('a : any). 'a addr -> unit"
        The layout of 'a is any
@@ -440,11 +451,11 @@ type t_any : any
 type t_any : any
 |}]
 
-let bad (addr_ _ : t_any addr) = ()
+let bad (&^_ : t_any addr) = ()
 [%%expect{|
-Line 1, characters 9-16:
-1 | let bad (addr_ _ : t_any addr) = ()
-             ^^^^^^^
+Line 1, characters 9-12:
+1 | let bad (&^_ : t_any addr) = ()
+             ^^^
 Error: This pattern matches values of type "'a addr"
        but a pattern was expected which matches values of type "t_any addr"
        The layout of t_any is any
@@ -470,7 +481,7 @@ Error: This pattern matches values of type "'a addr_imm"
 
 (* Sort variable inference *)
 module M = struct
-  let get a = match a with addr_ x -> x
+  let get a = match a with &^x -> x
   let f (a : int32_u addr) = get a
   let g (a : int64_u addr) = get a
 end
@@ -483,7 +494,7 @@ Error: The value "a" has type "int64_u addr"
        The layout of int64_u is bits64
          because it is the primitive type int64_u.
        But the layout of int64_u must be a sublayout of bits32
-         because of the definition of get at line 2, characters 10-39.
+         because of the definition of get at line 2, characters 10-35.
 |}]
 
 module M = struct
@@ -719,11 +730,11 @@ val ok_wildcard_immutable : int ref addr_imm @ immutable -> unit = <fun>
 (* Mutable addresses cannot be read at contended or corrupted modes *)
 let bad_contended (a : int addr @ contended) =
   match a with
-  | addr_ _ -> ()
+  | &^_ -> ()
 [%%expect{|
-Line 3, characters 4-11:
-3 |   | addr_ _ -> ()
-        ^^^^^^^
+Line 3, characters 4-7:
+3 |   | &^_ -> ()
+        ^^^
 Error: This value is "contended"
        but is expected to be "shared" or "uncontended"
          because the value it points to is being read.
@@ -731,11 +742,11 @@ Error: This value is "contended"
 
 let bad_corrupted (a : int addr @ corrupted) =
   match a with
-  | addr_ _ -> ()
+  | &^_ -> ()
 [%%expect{|
-Line 3, characters 4-11:
-3 |   | addr_ _ -> ()
-        ^^^^^^^
+Line 3, characters 4-7:
+3 |   | &^_ -> ()
+        ^^^
 Error: This value is "corrupted"
        but is expected to be "shared" or "uncontended"
          because the value it points to is being read.
@@ -743,7 +754,7 @@ Error: This value is "corrupted"
 
 let ok_shared (a : int addr @ shared) =
   match a with
-  | addr_ _ -> ()
+  | &^_ -> ()
 [%%expect{|
 val ok_shared : int addr @ shared -> unit = <fun>
 |}]
@@ -751,11 +762,11 @@ val ok_shared : int addr @ shared -> unit = <fun>
 (* Mutable addresses cannot be read at immutable or write visibility *)
 let bad_immutable (a : int addr @ immutable) =
   match a with
-  | addr_ _ -> ()
+  | &^_ -> ()
 [%%expect{|
-Line 3, characters 4-11:
-3 |   | addr_ _ -> ()
-        ^^^^^^^
+Line 3, characters 4-7:
+3 |   | &^_ -> ()
+        ^^^
 Error: This value is "immutable"
        but is expected to be "read" or "read_write"
          because the value it points to is being read.
@@ -763,11 +774,11 @@ Error: This value is "immutable"
 
 let bad_write (a : int addr @ write) =
   match a with
-  | addr_ _ -> ()
+  | &^_ -> ()
 [%%expect{|
-Line 3, characters 4-11:
-3 |   | addr_ _ -> ()
-        ^^^^^^^
+Line 3, characters 4-7:
+3 |   | &^_ -> ()
+        ^^^
 Error: This value is "write"
        but is expected to be "read" or "read_write"
          because the value it points to is being read.
@@ -775,7 +786,7 @@ Error: This value is "write"
 
 let ok_read (a : int addr @ read) =
   match a with
-  | addr_ _ -> ()
+  | &^_ -> ()
 [%%expect{|
 val ok_read : int addr @ read -> unit = <fun>
 |}]
@@ -784,71 +795,71 @@ val ok_read : int addr @ read -> unit = <fun>
    unyielding or forkable *)
 let bad_local (a : string addr @ local) =
   match a with
-  | addr_ x -> use_global x
+  | &^x -> use_global x
 [%%expect{|
-Line 3, characters 26-27:
-3 |   | addr_ x -> use_global x
-                              ^
+Line 3, characters 22-23:
+3 |   | &^x -> use_global x
+                          ^
 Error: This value is "local" to the parent region
-         because it is the value at the address at line 3, characters 4-11
+         because it is the value at the address at line 3, characters 4-7
          which is "local" to the parent region.
        However, the highlighted expression is expected to be "global".
 |}]
 
 let bad_once (a : (unit -> unit) addr @ once) =
   match a with
-  | addr_ f -> use_many f
+  | &^f -> use_many f
 [%%expect{|
-Line 3, characters 24-25:
-3 |   | addr_ f -> use_many f
-                            ^
+Line 3, characters 20-21:
+3 |   | &^f -> use_many f
+                        ^
 Error: This value is "once"
-         because it is the value at the address at line 3, characters 4-11
+         because it is the value at the address at line 3, characters 4-7
          which is "once".
        However, the highlighted expression is expected to be "many".
 |}]
 
 let ok_many (a : (unit -> unit) addr @ many) =
   match a with
-  | addr_ f -> use_many f
+  | &^f -> use_many f
 [%%expect{|
 val ok_many : (unit -> unit) addr -> unit = <fun>
 |}]
 
 let bad_unique (a : bytes addr @ unique) =
   match a with
-  | addr_ x -> use_unique x
+  | &^x -> use_unique x
 [%%expect{|
-Line 3, characters 26-27:
-3 |   | addr_ x -> use_unique x
-                              ^
+Line 3, characters 22-23:
+3 |   | &^x -> use_unique x
+                          ^
 Error: This value is "aliased"
-         because it is the value (with some modality) at the address at line 3, characters 4-11.
+         because it is the value (with some modality) at the address at line 3, characters 4-7.
        However, the highlighted expression is expected to be "unique".
 |}]
 
 let bad_yielding (a : (unit -> unit) addr @ yielding) =
   match a with
-  | addr_ f -> use_unyielding f
+  | &^f -> use_unyielding f
 [%%expect{|
-Line 3, characters 30-31:
-3 |   | addr_ f -> use_unyielding f
-                                  ^
+Line 3, characters 26-27:
+3 |   | &^f -> use_unyielding f
+                              ^
 Error: This value is "yielding"
-         because it is the value at the address at line 3, characters 4-11
+         because it is the value at the address at line 3, characters 4-7
          which is "yielding".
        However, the highlighted expression is expected to be "unyielding".
 |}]
 
 let bad_unforkable (a : (unit -> unit) addr @ unforkable) =
   match a with
-  | addr_ f -> use_forkable f
+  | &^f -> use_forkable f
 [%%expect{|
-Line 3, characters 28-29:
-3 |   | addr_ f -> use_forkable f
-                                ^
+Line 3, characters 24-25:
+3 |   | &^f -> use_forkable f
+                            ^
 Error: This value is "unforkable"
-         because it is the value at the address at line 3, characters 4-11
+         because it is the value at the address at line 3, characters 4-7
          which is "unforkable".
        However, the highlighted expression is expected to be "forkable".
 |}]
@@ -856,46 +867,46 @@ Error: This value is "unforkable"
 (* ...but otherwise has the mode of the address *)
 let ok_portable (a : (unit -> unit) addr @ portable) =
   match a with
-  | addr_ f -> use_portable f
+  | &^f -> use_portable f
 [%%expect{|
 val ok_portable : (unit -> unit) addr @ portable -> unit = <fun>
 |}]
 
 let bad_nonportable (a : (unit -> unit) addr @ nonportable) =
   match a with
-  | addr_ f -> use_portable f
+  | &^f -> use_portable f
 [%%expect{|
-Line 3, characters 28-29:
-3 |   | addr_ f -> use_portable f
-                                ^
+Line 3, characters 24-25:
+3 |   | &^f -> use_portable f
+                            ^
 Error: This value is "nonportable"
-         because it is the value at the address at line 3, characters 4-11
+         because it is the value at the address at line 3, characters 4-7
          which is "nonportable".
        However, the highlighted expression is expected to be "portable".
 |}]
 
 let bad_shared (a : int ref addr @ shared) =
   match a with
-  | addr_ r -> use_uncontended r
+  | &^r -> use_uncontended r
 [%%expect{|
-Line 3, characters 31-32:
-3 |   | addr_ r -> use_uncontended r
-                                   ^
+Line 3, characters 27-28:
+3 |   | &^r -> use_uncontended r
+                               ^
 Error: This value is "shared"
-         because it is the value at the address at line 3, characters 4-11
+         because it is the value at the address at line 3, characters 4-7
          which is "shared".
        However, the highlighted expression is expected to be "uncontended".
 |}]
 
 let bad_read (a : int ref addr @ read) =
   match a with
-  | addr_ r -> r.contents <- 1
+  | &^r -> r.contents <- 1
 [%%expect{|
-Line 3, characters 15-16:
-3 |   | addr_ r -> r.contents <- 1
-                   ^
+Line 3, characters 11-12:
+3 |   | &^r -> r.contents <- 1
+               ^
 Error: This value is "read"
-         because it is the value at the address at line 3, characters 4-11
+         because it is the value at the address at line 3, characters 4-7
          which is "read".
        However, the highlighted expression is expected to be "write" or "read_write"
          because its mutable field "contents" is being written.
@@ -1092,30 +1103,30 @@ Error: This value is "aliased"
 (* The value at a mutable address is always aliased *)
 let unique_use_mut (a : bytes addr @ unique) =
   match a with
-  | addr_ x -> use_unique x
+  | &^x -> use_unique x
 [%%expect{|
-Line 3, characters 26-27:
-3 |   | addr_ x -> use_unique x
-                              ^
+Line 3, characters 22-23:
+3 |   | &^x -> use_unique x
+                          ^
 Error: This value is "aliased"
-         because it is the value (with some modality) at the address at line 3, characters 4-11.
+         because it is the value (with some modality) at the address at line 3, characters 4-7.
        However, the highlighted expression is expected to be "unique".
 |}]
 
 (* Using a unique mutable address uniquely after matching on it *)
 let unique_addr_after_match_mut (a : int addr @ unique) =
   match a with
-  | addr_ 1 -> use_unique_addr a
+  | &^1 -> use_unique_addr a
   | _ -> ()
 [%%expect{|
-Line 3, characters 31-32:
-3 |   | addr_ 1 -> use_unique_addr a
-                                   ^
+Line 3, characters 27-28:
+3 |   | &^1 -> use_unique_addr a
+                               ^
 Error: This value is used here as unique,
        but it has already been used in a constant pattern at:
-Line 3, characters 10-11:
-3 |   | addr_ 1 -> use_unique_addr a
-              ^
+Line 3, characters 6-7:
+3 |   | &^1 -> use_unique_addr a
+          ^
 
 |}]
 
@@ -1221,23 +1232,23 @@ val many_use_twice : (unit -> unit) addr_imm -> unit = <fun>
 (* The value at a once mutable address is once *)
 let once_use_twice_mut (a : (unit -> unit) addr @ once) =
   match a with
-  | addr_ f -> f (); f ()
+  | &^f -> f (); f ()
 [%%expect{|
-Line 3, characters 21-22:
-3 |   | addr_ f -> f (); f ()
-                         ^
+Line 3, characters 17-18:
+3 |   | &^f -> f (); f ()
+                     ^
 Error: This value is used here,
        but it is defined as once and has already been used at:
-Line 3, characters 15-16:
-3 |   | addr_ f -> f (); f ()
-                   ^
+Line 3, characters 11-12:
+3 |   | &^f -> f (); f ()
+               ^
 
 |}]
 
 (* The value at a many mutable address is many *)
 let many_use_twice_mut (a : (unit -> unit) addr @ many) =
   match a with
-  | addr_ f -> f (); f ()
+  | &^f -> f (); f ()
 [%%expect{|
 val many_use_twice_mut : (unit -> unit) addr -> unit = <fun>
 |}]
@@ -1245,20 +1256,20 @@ val many_use_twice_mut : (unit -> unit) addr -> unit = <fun>
 (******************)
 (* Exhaustiveness *)
 
-let exhaustive = function addr_ true -> 0 | addr_ false -> 1
+let exhaustive = function &^true -> 0 | &^false -> 1
 let exhaustive_imm = function addr_imm_ true -> 0 | addr_imm_ false -> 1
 [%%expect{|
 val exhaustive : bool addr -> int = <fun>
 val exhaustive_imm : bool addr_imm -> int = <fun>
 |}]
 
-let non_exhaustive = function addr_ true -> 0
+let non_exhaustive = function &^true -> 0
 [%%expect{|
-Line 1, characters 21-45:
-1 | let non_exhaustive = function addr_ true -> 0
-                         ^^^^^^^^^^^^^^^^^^^^^^^^
+Line 1, characters 21-41:
+1 | let non_exhaustive = function &^true -> 0
+                         ^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: "addr_ false"
+  Here is an example of a case that is not matched: "&^false"
 
 val non_exhaustive : bool addr -> int = <fun>
 |}]
@@ -1277,13 +1288,13 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 val non_exhaustive_imm : bool option addr_imm -> int = <fun>
 |}]
 
-let non_exhaustive_nested = function addr_ (addr_imm_ true) -> 0
+let non_exhaustive_nested = function &^(addr_imm_ true) -> 0
 [%%expect{|
-Line 1, characters 28-64:
-1 | let non_exhaustive_nested = function addr_ (addr_imm_ true) -> 0
-                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 1, characters 28-60:
+1 | let non_exhaustive_nested = function &^(addr_imm_ true) -> 0
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: "addr_ (addr_imm_ false)"
+  Here is an example of a case that is not matched: "&^(addr_imm_ false)"
 
 val non_exhaustive_nested : bool addr_imm addr -> int = <fun>
 |}]
@@ -1299,11 +1310,11 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 val non_exhaustive_lazy : bool lazy_t addr_imm -> int = <fun>
 |}]
 
-let unused = function addr_ _ -> 0 | addr_ true -> 1
+let unused = function &^_ -> 0 | &^true -> 1
 [%%expect{|
-Line 1, characters 37-47:
-1 | let unused = function addr_ _ -> 0 | addr_ true -> 1
-                                         ^^^^^^^^^^
+Line 1, characters 33-39:
+1 | let unused = function &^_ -> 0 | &^true -> 1
+                                     ^^^^^^
 Warning 11 [redundant-case]: this match case is unused.
 
 val unused : bool addr -> int = <fun>
@@ -1324,7 +1335,7 @@ type _ gadt = Int : int gadt | Bool : bool gadt
 type _ gadt = Int : int gadt | Bool : bool gadt
 |}]
 
-let gadt (a : int gadt addr) = match a with addr_ Int -> ()
+let gadt (a : int gadt addr) = match a with &^Int -> ()
 let gadt_imm (a : int gadt addr_imm) = match a with addr_imm_ Int -> ()
 [%%expect{|
 val gadt : int gadt addr -> unit = <fun>
@@ -1340,7 +1351,7 @@ type (_, _) eq = Refl : ('a, 'a) eq
 type empty = (int, unit) eq
 |}]
 
-let refute (a : empty addr) = match a with addr_ _ -> .
+let refute (a : empty addr) = match a with &^_ -> .
 let refute_imm (a : empty addr_imm) = match a with addr_imm_ _ -> .
 [%%expect{|
 val refute : empty addr -> 'a = <fun>
@@ -1363,15 +1374,15 @@ Error: This match case could not be refuted.
    disambiguated non-principally. *)
 let f c a =
   if c then
-    (match (a : t addr) with addr_ A -> 0 | _ -> 1)
+    (match (a : t addr) with &^A -> 0 | _ -> 1)
   else
-    (match a with addr_ A -> 0 | _ -> 1)
+    (match a with &^A -> 0 | _ -> 1)
 [%%expect{|
 val f : bool -> t addr -> int = <fun>
 |}, Principal{|
-Line 5, characters 24-25:
-5 |     (match a with addr_ A -> 0 | _ -> 1)
-                            ^
+Line 5, characters 20-21:
+5 |     (match a with &^A -> 0 | _ -> 1)
+                        ^
 Warning 18 [not-principal]: this type-based constructor disambiguation is not
   principal.
 

@@ -68,6 +68,7 @@ val link :
      output_file:string
   -> linkall:bool
   -> mklib:bool
+  -> dynlink:bool
   -> enable_source_maps:bool
   -> embedded_files:(string * string) list
   -> files:string list

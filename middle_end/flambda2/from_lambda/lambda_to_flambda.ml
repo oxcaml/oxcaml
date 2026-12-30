@@ -609,23 +609,27 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
     match result with
     | Primitive (prim, args, loc) ->
       (* This case avoids extraneous continuations. *)
-      let exn_continuation : IR.exn_continuation option =
-        if L.primitive_can_raise prim
-        then
-          Some
-            { exn_handler = k_exn;
-              extra_args = extra_args_for_exn_continuation env k_exn
-            }
-        else None
-      in
       cps_non_tail_list acc env ccenv args
         (fun acc env ccenv args _arity ->
-          let env, ids_with_kinds =
+          (* This must use the environment from after the operands, since they
+             may assign to mutable variables. *)
+          let exn_continuation : IR.exn_continuation option =
+            if L.primitive_can_raise prim
+            then
+              Some
+                { exn_handler = k_exn;
+                  extra_args = extra_args_for_exn_continuation env k_exn
+                }
+            else None
+          in
+          let machine_width = Acc.machine_width acc in
+          let rec bind_result (layout : L.layout) =
             match layout with
             | Ptop | Pbottom ->
               Misc.fatal_error "Cannot bind layout [Ptop] or [Pbottom]"
             | Psplicevar ident ->
               Lambda.fatal_error_unevaluated_splice_var ident
+            | Paddressable layout -> bind_result layout
             | Pvalue _ | Punboxed_or_untagged_integer _ | Punboxed_float _
             | Punboxed_vector _ | Punboxed_mask ->
               ( env,
@@ -633,11 +637,11 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
                     Flambda_debug_uid.of_lambda_debug_uid duid,
                     Flambda_kind.With_subkind
                     .from_lambda_values_and_unboxed_numbers_only layout
-                      ~machine_width:(Acc.machine_width acc) ) ] )
+                      ~machine_width ) ] )
             | Pvoid | Punboxed_product _ ->
               let arity_component =
                 Flambda_arity.Component_for_creation.from_lambda layout
-                  ~machine_width:(Acc.machine_width acc)
+                  ~machine_width
               in
               let arity = Flambda_arity.create [arity_component] in
               let fields =
@@ -650,6 +654,7 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
               in
               env, fields
           in
+          let env, ids_with_kinds = bind_result layout in
           let body acc ccenv = cps acc env ccenv body k k_exn in
           let current_region = Env.current_region env in
           let region =
@@ -744,7 +749,7 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
       match args with
       | [_] ->
         cps_non_tail_list acc env ccenv args
-          (fun acc _env ccenv args _arity ->
+          (fun acc env ccenv args _arity ->
             if List.compare_length_with (List.hd args) 1 <> 0
             then Misc.fatal_error "Lraise takes only one unarized argument";
             let exn_continuation : IR.exn_continuation =
@@ -771,14 +776,17 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
       let id = Ident.create_local name in
       let id_duid = Lambda.debug_uid_none in
       let result_layout = L.primitive_result_layout prim in
-      (match result_layout with
-      | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
-      | Punboxed_vector _ | Punboxed_mask | Pvoid | Punboxed_product _ ->
-        ()
-      | Ptop | Pbottom ->
-        Misc.fatal_errorf "Invalid result layout %a for primitive %a"
-          Printlambda.layout result_layout Printlambda.primitive prim
-      | Psplicevar ident -> Lambda.fatal_error_unevaluated_splice_var ident);
+      let rec check_result_layout : L.layout -> unit = function
+        | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
+        | Punboxed_vector _ | Punboxed_mask | Pvoid | Punboxed_product _ ->
+          ()
+        | Paddressable layout -> check_result_layout layout
+        | Ptop | Pbottom ->
+          Misc.fatal_errorf "Invalid result layout %a for primitive %a"
+            Printlambda.layout result_layout Printlambda.primitive prim
+        | Psplicevar ident -> Lambda.fatal_error_unevaluated_splice_var ident
+      in
+      check_result_layout result_layout;
       cps acc env ccenv
         (L.Llet (Strict, result_layout, id, id_duid, lam, L.Lvar id))
         k k_exn)
@@ -1492,7 +1500,8 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
         }
     | Pvalue { nullable = Nullable; raw_kind = _ }
     | Ptop | Pbottom | Punboxed_float _ | Punboxed_or_untagged_integer _
-    | Punboxed_vector _ | Punboxed_mask | Pvoid | Punboxed_product _ ->
+    | Punboxed_vector _ | Punboxed_mask | Pvoid | Punboxed_product _
+    | Paddressable _ ->
       unboxing_impossible ()
     | Psplicevar ident -> Lambda.fatal_error_unevaluated_splice_var ident
   in

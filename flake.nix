@@ -2,7 +2,7 @@
   description = "OxCaml - A performance-focused fork of OCaml";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/718f670e845328e9c2cecdd832835712b2cbd065";
+    nixpkgs.url = "github:NixOS/nixpkgs/9412c2842aee838d1bcee360844529da829c1c21";
     flake-utils.url = "github:numtide/flake-utils";
     nix-github-actions = {
       url = "github:nix-community/nix-github-actions";
@@ -67,8 +67,11 @@
         # OXCAML_LLDB/OXCAML_CLANG, ...) and the `configurePhase` advertised by
         # the shellHook behaves exactly like the nix build. withMerlin only
         # extends its inputs with what `make merlin-build` / `make merlin-test`
-        # need.
+        # need. It leaves out src and gitRev, so that an edit or a commit doesn't
+        # change the shell and make `nix develop` build its environment again.
         devShells.default = oxcaml.override {
+          src = null;
+          gitRev = null;
           withMerlin = true;
           withJsooTestSources = true;
         };

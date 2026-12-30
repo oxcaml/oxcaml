@@ -643,6 +643,9 @@ and layout =
   | Pvoid
   | Punboxed_product of layout iarray
     (** Invariant: the layout iarray has length >= 2 *)
+  | Paddressable of layout
+    (** Invariant: this constructor is never redundantly applied. I.e.,
+        given [Paddressable l], [not (is_addressable l)] *)
   | Pbottom
   | Psplicevar of Layout_ident.t
 
@@ -759,6 +762,20 @@ val join_value_kind : value_kind -> value_kind -> value_kind
 
 (** Join of two layouts, returns [None] if they have different kinds. *)
 val join_layout : layout -> layout -> layout option
+
+(** [addressable l] is [l] made addressable, without a redundant
+    [Paddressable] when it is already known to be addressable. *)
+val addressable : layout -> layout
+
+(** Makes the layout of an unboxed tuple component addressable *)
+val unboxed_tuple_component_layout : layout -> layout
+
+(** Makes the layout of a record field addressable, unless it is [inherit]. *)
+val record_field_layout : inherit_flag -> layout -> layout
+
+(** [unboxed_product_boxed_like elements] is [None] when [%box] boxes the
+    product as a block, and [Some l] if it boxes it like [l]. *)
+val unboxed_product_boxed_like : mixed_block_shape -> layout option
 
 val print_boxed_vector : Format.formatter -> boxed_vector -> unit
 
@@ -1388,6 +1405,9 @@ val is_uniform_block_shape : block_shape -> bool
    and void), returns the shape if it has at least one non-value. Errors if
    there's a splice variable *)
 val mixed_block_of_block_shape : block_shape -> mixed_block_shape option
+
+(** Get the elements of an unboxed product, looking through [Paddressable]. *)
+val unboxed_product_elements : layout -> layout iarray option
 
 (** In bytecode, a block whose only field is an unboxed product, like
     [{ p : #(int * int) }], stores the fields of that product directly, just

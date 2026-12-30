@@ -39,7 +39,7 @@ val for_let:
         Location.t -> lambda -> Asttypes.mutable_flag -> pattern -> lambda ->
         lambda
 
-(* Whether this pattern matches a tuple that is referenced by a [deref_]
+(* Whether this pattern matches a tuple that is referenced by a [!^]
    pattern. This is used to check whether the tuple needs to be allocated or can
    be flattened. *)
 val tuple_has_direct_derefs: pattern -> bool

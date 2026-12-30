@@ -30,4 +30,4 @@ module type S = sig
   val report   : Format.formatter -> unit
 end
 
-module Make (G : GRAMMAR) (A : Recover_attrib.S with module G = G) : S with module G = G
+module Make (G : GRAMMAR) (_ : Recover_attrib.S with module G = G) : S with module G = G
