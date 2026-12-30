@@ -65,11 +65,12 @@ module Entry : sig
   type t =
     { entry_counter : Fdo_counter.t;  (** Of the function itself. *)
       body_hash : Fdo_counter.Body_hash.t;
-      annotation : annotation
-          (** Other counters at the entry, e.g. reattached orphans. *)
+      other_counters : annotation
+          (** Counters at the entry besides [entry_counter], e.g. reattached
+              orphans. *)
     }
 
-  (** Return [entry_counter] followed by [annotation]. *)
+  (** Return [entry_counter] followed by [other_counters]. *)
   val counters : t -> annotation
 
   val map : t -> f:(Fdo_counter.t -> Fdo_counter.t) -> t

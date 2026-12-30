@@ -496,8 +496,8 @@ let simplify_function0 context ~outer_dacc ~original_dbg ~dbg function_slot_opt
               ~f:(DE.rewrite_fdo_counter (DA.denv dacc_at_function_entry))
           in
           { entry with
-            annotation =
-              Fdo_annotation.combine entry.annotation
+            other_counters =
+              Fdo_annotation.combine entry.other_counters
                 (UA.fdo_orphans uacc_after_upwards_traversal).at_entry
           })
         (Code.fdo_entry_annotation code)

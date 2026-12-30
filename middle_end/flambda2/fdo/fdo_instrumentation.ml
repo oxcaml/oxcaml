@@ -59,7 +59,7 @@ let entry_annotation t : Fdo_annotation.Entry.t =
   { entry_counter =
       FC.of_position (FC.Position.create_function_entry t.function_);
     body_hash = t.body_hash;
-    annotation = Fdo_annotation.empty
+    other_counters = Fdo_annotation.empty
   }
 
 let fresh_index t =
