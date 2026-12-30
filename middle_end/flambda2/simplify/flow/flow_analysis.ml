@@ -157,6 +157,11 @@ let analyze ?(speculative = false) ?print_name ~machine_width
           reference_result.T.Mutable_unboxing_result.additional_epa
           dead_variable_result.required_names
       in
+      let fdo_orphans_result =
+        if Flambda_features.fdo_counters () && not speculative
+        then Fdo_orphans.compute ~source_info:t ~control_flow_graph:control
+        else Fdo_orphans.none
+      in
       let result =
         T.Flow_result.
           { data_flow_result =
@@ -164,7 +169,8 @@ let analyze ?(speculative = false) ?print_name ~machine_width
                 required_names = required_names_after_ref_reference_analysis
               };
             aliases_result = { aliases_kind; continuation_parameters };
-            mutable_unboxing_result = reference_result
+            mutable_unboxing_result = reference_result;
+            fdo_orphans_result
           }
       in
       if Flambda_features.dump_flow ()

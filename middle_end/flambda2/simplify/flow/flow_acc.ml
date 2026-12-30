@@ -53,7 +53,8 @@ let add_extra_params_and_args cont extra (t : t) =
   in
   { t with extra }
 
-let enter_continuation continuation ~recursive ~is_exn_handler params (t : t) =
+let enter_continuation ?(fdo_orphans = Fdo_annotation.empty) continuation
+    ~recursive ~is_exn_handler params (t : t) =
   let parent_continuation =
     match t.stack with [] -> None | parent :: _ -> Some parent.continuation
   in
@@ -80,7 +81,9 @@ let enter_continuation continuation ~recursive ~is_exn_handler params (t : t) =
       code_ids = Code_id.Map.empty;
       value_slots = Value_slot.Map.empty;
       used_in_handler;
-      apply_cont_args = Continuation.Map.empty
+      apply_cont_args = Continuation.Map.empty;
+      unconditional_exit_use = None;
+      fdo_orphans
     }
   in
   { t with stack = cont_info :: t.stack }
@@ -107,21 +110,31 @@ let forget_continuation cont (t : t) =
   then
     Misc.fatal_errorf "Cannot forget continuation %a: it is still on the stack"
       Continuation.print cont;
-  if not (Continuation.Map.mem cont t.map)
-  then
-    Misc.fatal_errorf "Cannot forget unknown continuation %a" Continuation.print
-      cont;
   if Continuation.Map.mem cont t.extra
   then
     Misc.fatal_errorf
       "Cannot forget continuation %a: it has extra params and args"
       Continuation.print cont;
-  { t with map = Continuation.Map.remove cont t.map }
+  match Continuation.Map.find_or_null cont t.map with
+  | Null ->
+    Misc.fatal_errorf "Cannot forget unknown continuation %a" Continuation.print
+      cont
+  | This (elt : cont_info) ->
+    elt.fdo_orphans, { t with map = Continuation.Map.remove cont t.map }
 
 let update_top_of_stack ~(t : t) ~f =
   match t.stack with
   | [] -> Misc.fatal_errorf "Empty stack of variable uses"
   | elt :: stack -> { t with stack = f elt :: stack }
+
+let add_fdo_orphans fdo_orphans t =
+  if Fdo_annotation.is_empty fdo_orphans
+  then t
+  else
+    update_top_of_stack ~t ~f:(fun elt ->
+        { elt with
+          fdo_orphans = Fdo_annotation.combine elt.fdo_orphans fdo_orphans
+        })
 
 let record_defined_var var t =
   update_top_of_stack ~t ~f:(fun elt ->
@@ -302,18 +315,22 @@ let add_apply_conts ~result_cont ~exn_cont ~result_arity t =
           ~extra_args:(Exn_continuation.extra_args exn_cont)
           elt.apply_cont_args
       in
-      let apply_cont_args =
+      let apply_cont_args, unconditional_exit_use =
         match result_cont with
-        | None -> apply_cont_args
+        | None -> apply_cont_args, None
         | Some (rewrite_id, result_cont) ->
-          add_func_result result_cont rewrite_id
-            ~result_arity:(Flambda_arity.cardinal_unarized result_arity)
-            ~extra_args:[] apply_cont_args
+          ( add_func_result result_cont rewrite_id
+              ~result_arity:(Flambda_arity.cardinal_unarized result_arity)
+              ~extra_args:[] apply_cont_args,
+            Some rewrite_id )
       in
-      { elt with apply_cont_args })
+      { elt with apply_cont_args; unconditional_exit_use })
 
-let add_apply_cont_args ~rewrite_id cont arg_name_simples t =
+let add_apply_cont_args ~is_switch_arm ~rewrite_id cont arg_name_simples t =
   update_top_of_stack ~t ~f:(fun elt ->
+      let unconditional_exit_use =
+        if is_switch_arm then None else Some rewrite_id
+      in
       let apply_cont_args =
         Continuation.Map.update cont
           (fun (rewrite_map_opt :
@@ -348,7 +365,7 @@ let add_apply_cont_args ~rewrite_id cont arg_name_simples t =
             Some rewrite_map)
           elt.apply_cont_args
       in
-      { elt with apply_cont_args })
+      { elt with apply_cont_args; unconditional_exit_use })
 
 let get_block_and_constant_field ~block ~field =
   Simple.pattern_match' block

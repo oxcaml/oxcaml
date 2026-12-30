@@ -1084,7 +1084,8 @@ type generic_handler =
   { generic_params : Bound_parameters.t;
     generic_extra_params_and_args : EPA.t;
     generic_handler : Expr.t;
-    generic_is_cold : bool
+    generic_is_cold : bool;
+    generic_fdo_orphans : Fdo_annotation.t
   }
 
 (* CR pchambart/gbury: All of those functions don't need to be recursive, it
@@ -1204,8 +1205,13 @@ let rec compute_specialized_continuation ~simplify_expr ~original_cont
       (Are_lifting_conts.no_lifting In_continuation_specialization)
     |> DA.map_denv ~f:DE.for_resimplification
   in
-  simplify_handler ~simplify_expr ~is_recursive:false ~is_exn_handler ~params
-    cont dacc handler ~invariant_params:Bound_parameters.empty
+  simplify_handler
+    ~fdo_orphans:generic.generic_fdo_orphans
+      (* Every specialized handler inherits the FDO orphans of the generic
+         handler since they each take their share of the generic one's
+         executions. *)
+    ~simplify_expr ~is_recursive:false ~is_exn_handler ~params cont dacc handler
+    ~invariant_params:Bound_parameters.empty
     (fun dacc simplified_handler cont_uses_env_in_handler ->
       let cont_uses_env =
         CUE.union data.cont_uses_env cont_uses_env_in_handler
@@ -1317,10 +1323,13 @@ and specialize_continuation_if_needed ~simplify_expr ~denv_for_join ~down_to_up
            continuations may refer to, except for the uses of continuations in
            the generic handler, which are discarded, as is the generic handler
            for the flow analysis. *)
+        let generic_fdo_orphans, flow_acc =
+          Flow.Acc.forget_continuation cont (DA.flow_acc dacc)
+        in
         let dacc =
           DA.with_continuation_uses_env dacc
             ~cont_uses_env:cont_uses_env_after_body
-          |> DA.map_flow_acc ~f:(Flow.Acc.forget_continuation cont)
+          |> DA.with_flow_acc flow_acc
         in
         (* The operations removed while simplifying the generic handler are
            counted once, along with those of the body of the let cont. *)
@@ -1338,7 +1347,8 @@ and specialize_continuation_if_needed ~simplify_expr ~denv_for_join ~down_to_up
           { generic_params = handler.params;
             generic_extra_params_and_args = extra_params_and_args;
             generic_handler;
-            generic_is_cold = handler.is_cold
+            generic_is_cold = handler.is_cold;
+            generic_fdo_orphans
           }
         in
         let previous_are_lifting_conts = DA.are_lifting_conts dacc in
@@ -1501,7 +1511,7 @@ and prepare_dacc_for_handlers dacc ~env_at_fork ~params
     is_exn_handler,
     join_result.extra_params_and_args )
 
-and simplify_handler ~simplify_expr ~is_recursive ~is_exn_handler
+and simplify_handler ?fdo_orphans ~simplify_expr ~is_recursive ~is_exn_handler
     ~invariant_params ~params cont dacc handler k =
   let dacc =
     DA.with_continuation_uses_env dacc
@@ -1510,7 +1520,7 @@ and simplify_handler ~simplify_expr ~is_recursive ~is_exn_handler
   let dacc =
     DA.map_flow_acc
       ~f:
-        (Flow.Acc.enter_continuation cont ~recursive:is_recursive
+        (Flow.Acc.enter_continuation ?fdo_orphans cont ~recursive:is_recursive
            ~is_exn_handler
            (Bound_parameters.append invariant_params params))
       dacc
