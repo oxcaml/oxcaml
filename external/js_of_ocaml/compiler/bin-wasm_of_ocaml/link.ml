@@ -73,9 +73,22 @@ let options () =
   in
   let dynlink =
     let doc =
-      "Enable dynlink/toplevel support (populate bytecode sections at link time)."
+      "Enable dynlink/toplevel support (populate bytecode sections at link time). This \
+       is the default."
     in
-    Arg.(value & flag & info [ "dynlink"; "toplevel" ] ~doc)
+    let no_doc =
+      "Disable dynlink/toplevel support, unless the runtime was built with \
+       $(b,--toplevel). Programs with about 10,000 compilation units or more need this, \
+       since the table used by dynlink and the toplevel would exceed the size limit of \
+       array.new_fixed."
+    in
+    Arg.(
+      value
+      & vflag
+          true
+          [ true, info [ "dynlink"; "toplevel" ] ~doc
+          ; false, info [ "no-dynlink" ] ~doc:no_doc
+          ])
   in
   let build_t common no_sourcemap sourcemap output_file manifests files linkall dynlink mklib
       =
@@ -104,9 +117,8 @@ let f
     ; manifests
     ; files
     ; linkall
-    ; dynlink =
-        _
-        (* TODO: when [dynlink] is false, the linker could optimize references
+    ; dynlink
+      (* TODO: when [dynlink] is false, the linker could optimize references
          to globals, since the full set of modules is known at link time. *)
     ; enable_source_maps
     ; mklib
@@ -114,7 +126,14 @@ let f
   Js_of_ocaml_compiler.Config.set_target `Wasm;
   Jsoo_cmdline.Arg.eval common;
   Js_of_ocaml_compiler.Dune_manifests_reader.set manifests;
-  Link.link ~output_file ~linkall ~mklib ~enable_source_maps ~embedded_files:[] ~files
+  Link.link
+    ~output_file
+    ~linkall
+    ~mklib
+    ~dynlink
+    ~enable_source_maps
+    ~embedded_files:[]
+    ~files
 
 let info =
   Info.make
