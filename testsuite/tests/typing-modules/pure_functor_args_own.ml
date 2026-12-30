@@ -325,6 +325,46 @@ module type FC =
   functor (X : S) -> sig module P : sig type t = X.t end type u end
 |}]
 
+(* A type defined as a removed path to a private row type (strengthening
+   drops row types) becomes a private row type again, with its own row type,
+   so that it still matches the signature it came from *)
+module type K = sig
+  module Key : sig type t = private [> `A ] val to_string : t -> string end
+end
+module GK (X : S) : K = struct
+  module Key = struct type t = [ `A | `B ] let to_string _ = "" end
+end
+module HK (X : S) = struct
+  let r = ref 0
+  module N = struct type t = X.t end
+  include GK (N)
+  type u = GK(N).Key.t
+end
+module HK' : functor (X : S) -> sig module N : S include K end = HK
+[%%expect{|
+module type K =
+  sig
+    module Key : sig type t = private [> `A ] val to_string : t -> string end
+  end
+module GK : functor [@pure] (X : S) -> K
+module HK :
+  functor (X : S) ->
+    sig
+      val r : int ref
+      module N : sig type t = X.t end
+      module Key :
+        sig type t = private [> `A ] val to_string : t -> string end
+      type u = Key.t
+    end
+module HK' :
+  functor (X : S) ->
+    sig
+      module N : S
+      module Key :
+        sig type t = private [> `A ] val to_string : t -> string end
+    end
+|}]
+
 (* Types defined in inner functors are not used for later occurrences *)
 module H13 (X : S) = struct
   let r = ref 0

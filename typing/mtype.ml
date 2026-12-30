@@ -916,7 +916,7 @@ and nondep_sig env va ids sg =
   let md = !own_module_being_cleaned in
   own_module_being_cleaned := None;
   let saved = !own_type_replacements in
-  let sg' = List.map (nondep_sig_item env va ids) sg in
+  let sg' = List.concat_map (nondep_sig_item_with_row env va ids) sg in
   begin match md with
   | Some md when !removing_own_applications && !binding_own_modules ->
       let rec added l =
@@ -932,6 +932,61 @@ and nondep_sig env va ids sg =
   | _ -> own_type_replacements := saved
   end;
   sg'
+
+(* A type defined as a removed path to a private row type (e.g. [type t =
+   G(N).t] from strengthening, which drops row types) becomes a private row
+   type with its own row type, rather than abstract. *)
+and nondep_sig_item_with_row env va ids item =
+  let default () = [ nondep_sig_item env va ids item ] in
+  match item with
+  | Sig_type (id, d, rs, vis) when !removing_own_applications && va = Co ->
+      let row =
+        match d.type_manifest with
+        | Some ty ->
+            begin match get_desc ty with
+            | Tconstr ((Pdot (q, s) as p), _, _) when applies_own_module p ->
+                begin match Env.find_type p env with
+                | { type_private = Private; type_manifest = Some m; _ }
+                  when Btype.has_constr_row m ->
+                    let row_path = Path.Pdot (q, s ^ "#row") in
+                    begin match Env.find_type row_path env with
+                    | row_decl -> Some (row_path, row_decl)
+                    | exception Not_found -> None
+                    end
+                | _ | exception Not_found -> None
+                end
+            | _ -> None
+            end
+        | None -> None
+      in
+      begin match row with
+      | None -> default ()
+      | Some (row_path, row_decl) ->
+          let before = !own_type_replacements in
+          match nondep_sig_item env va ids item with
+          | Sig_type (_, { type_manifest = Some _; _ }, _, _) as item ->
+              [ item ]
+          | _ ->
+              let row_id = Ident.create_local (Ident.name id ^ "#row") in
+              (* Without the replacement of the path by this type itself. *)
+              let saved = !own_type_replacements in
+              own_type_replacements :=
+                (row_path, Path.Pident row_id) :: before;
+              Misc.try_finally
+                ~always:(fun () -> own_type_replacements := saved)
+                (fun () ->
+                   match Ctype.nondep_type_decl env ids true d with
+                   | { type_manifest = Some _; _ } as d' ->
+                       let row_decl =
+                         Ctype.nondep_type_decl env ids true
+                           { row_decl with type_manifest = None }
+                       in
+                       [ Sig_type (row_id, row_decl, Trec_not, vis);
+                         Sig_type (id, d', rs, vis) ]
+                   | _ -> default ()
+                   | exception Ctype.Nondep_cannot_erase _ -> default ())
+      end
+  | _ -> default ()
 
 and nondep_modtype_decl env ids mtd =
   {mtd with mtd_type =
