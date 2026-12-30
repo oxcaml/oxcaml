@@ -49,7 +49,8 @@ let usage =
    are those given, then the lines of the file of -args. The standard input\n\
    is the file of -stdin, or empty. The standard error is normalised, with\n\
    the rules of the file RULES for TEST. With -must-exit, the command fails\n\
-   unless the program exits. With -status, -stdout or -stderr, it fails\n\
+   unless the program exits; a program that dies from a signal runs again,\n\
+   at most twice. With -status, -stdout or -stderr, the command fails\n\
    unless PREFIX.status, PREFIX.stdout or PREFIX.stderr is the same as\n\
    FILE, and prints the differences. With -runs, the program runs COUNT\n\
    times, each time in the same way, with PREFIX.1, PREFIX.2 and so on in\n\
@@ -222,8 +223,15 @@ let same_contents ~wanted file =
   | _, (Unix.WEXITED _ | Unix.WSIGNALED _ | Unix.WSTOPPED _) ->
     fail "diff failed"
 
-(* Runs the program once. *)
-let run_once ~timeout ~stdin ~rules ~must_exit ~prefix program arguments =
+(* How many times a program that must exit runs, if it dies from a signal each
+   time. Such a program is compiled by Lean's native backend, and gives the
+   outputs with which those of the OxCaml program are compared. In rare runs,
+   the runtime of Lean aborts without a message: this was seen for Pipereads. *)
+let max_attempts = 3
+
+(* Runs the program once, or again if it must exit and dies from a signal. *)
+let rec run_once ?(attempt = 1) ~timeout ~stdin ~rules ~must_exit ~prefix
+    program arguments =
   let stderr_file = prefix ^ ".stderr" in
   let ending =
     (* The program receives these files as its standard streams only. A test may
@@ -247,6 +255,12 @@ let run_once ~timeout ~stdin ~rules ~must_exit ~prefix program arguments =
   write (prefix ^ ".status") (describe ending ^ "\n");
   match ending with
   | Exited _ -> ()
+  | Signalled signal when must_exit && attempt < max_attempts ->
+    prerr_string printed;
+    Printf.eprintf "lean_test: %s died from signal %s, and runs again\n%!"
+      program (system_signal signal);
+    run_once ~attempt:(attempt + 1) ~timeout ~stdin ~rules ~must_exit ~prefix
+      program arguments
   | Signalled _ | Timed_out | Not_run _ ->
     if must_exit
     then (
