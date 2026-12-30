@@ -460,9 +460,11 @@ end = struct
           split_explode p1 aliases (split_explode p2 aliases rem)
       | `Alias (p, id, _, _, _, _, _) -> split_explode p (id :: aliases) rem
       | `Var (id, str, uid, sort, mode) ->
+          (* [bind_alias] uses the type of this pattern, so it must be right. *)
+          let any = { p with pat_desc = Tpat_any } in
           explode
             { p with pat_desc =
-                `Alias (Patterns.omega, id, str, uid, sort, mode, p.pat_type) }
+                `Alias (any, id, str, uid, sort, mode, p.pat_type) }
             aliases rem
       | `Fun_layout (_, _, _, _, _, lpoly) -> fatal_var_lpoly lpoly
       | `Deref _ ->
