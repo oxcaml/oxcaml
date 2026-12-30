@@ -106,7 +106,7 @@ module Tail_call_reducer : Reducer = struct
       | Some ret_ty -> (
         let dbg = Block.terminator_dbg block in
         match call_op with
-        | Direct func
+        | Direct { sym = func; callsite_counter = _ }
           when String.equal func.sym_name
                  (Ssa.function_info (in_graph ctx)).sym_name ->
           (* A self-recursive tail call is a back-edge to the entry block. Build
