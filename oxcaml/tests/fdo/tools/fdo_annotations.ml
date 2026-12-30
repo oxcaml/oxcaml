@@ -25,18 +25,21 @@ module Kind = struct
     | Entry
     | Callsite
     | Branch
+    | Fallthrough
 
-  let all = [Entry; Callsite; Branch]
+  let all = [Entry; Callsite; Branch; Fallthrough]
 
   let keyword = function
     | Entry -> Fdo_annotation.Keyword.entry
     | Callsite -> Fdo_annotation.Keyword.callsite
     | Branch -> Fdo_annotation.Keyword.edge
+    | Fallthrough -> Fdo_annotation.Keyword.fallthrough
 
   let to_string = function
     | Entry -> "entry"
     | Callsite -> "call"
     | Branch -> "branch"
+    | Fallthrough -> "fallthrough"
 end
 
 module Annotation = struct
@@ -116,7 +119,9 @@ let list file =
 let entries file =
   annotations file
   |> List.filter_map (fun ({ kind; contents } : Annotation.t) ->
-      match kind with Entry -> Some contents | Callsite | Branch -> None)
+      match kind with
+      | Entry -> Some contents
+      | Callsite | Branch | Fallthrough -> None)
 
 let compare_entries a b =
   let la = entries a and lb = entries b in
@@ -170,7 +175,7 @@ module Interior_counters = struct
         in
         Some (function_ (suffix contents (space + 1)) ^ ":" ^ body_hash, None)
       | Some _ | None -> None)
-    | Callsite | Branch ->
+    | Callsite | Branch | Fallthrough ->
       let function_ = function_ contents in
       let rest = suffix contents (String.length function_) in
       let edge = suffix rest 1 in
