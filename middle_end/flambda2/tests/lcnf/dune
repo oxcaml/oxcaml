@@ -1,6 +1,9 @@
 ; The tests of the Lean backend: Lean code compiled by OxCaml, compared with
-; the same code compiled by Lean's native backend. They run under the alias
-; runtest-lean, in the main context, and need the Lean toolchain named in
+; the same code compiled by Lean's native backend. They run in the main
+; context, under the alias runtest-lean or, in the directories driver and
+; lean_repository, under the alias runtest-lean-driver. There are two aliases
+; so that two machines can share the tests: each takes about half of the time.
+; No Lean library is needed by both. The tests need the Lean toolchain named in
 ; lean/VERSION: LEAN is its lean executable (by default lean) and
 ; LEANC its leanc (by default leanc). The test of stack_args is the
 ; exception: it needs no Lean, and on macOS it also runs under the alias
@@ -87,13 +90,23 @@
  (deps
   (alias runtest-lean-rules)))
 
+; The Lean libraries of the tests of the alias runtest-lean. make runtest-lean
+; builds them first, since they use every processor.
+
+(alias
+ (name lean-libraries)
+ (enabled_if
+  (= %{context_name} main))
+ (deps lean_lib lean_lib_g))
+
 ; The checks of the runtime for which Lean cannot serve as an oracle. Like the
 ; runtime, they are compiled by the compiler that builds the main context.
 ; They are compiled without -O3, which would remove some of the allocations
 ; and comparisons that they are about, and without the warnings on principal
 ; types and fragile matches, which the file does not observe.
-; LEAN_TEST_SEED is the seed of the randomised checks. Like the programs of
-; the test modules, the checks do not run while another test program does.
+; LEAN_TEST_SEED is the seed of the randomised checks. The checks do not run
+; while a test program whose behaviour depends on scheduling does (see
+; tools/scheduling.mli).
 
 (executable
  (name runtime_checks)

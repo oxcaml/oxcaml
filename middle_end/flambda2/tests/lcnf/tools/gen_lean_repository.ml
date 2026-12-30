@@ -37,9 +37,9 @@
    the programs are compiled.
 
    Each program that is run has rules that copy its source under the name of a
-   unit, compile it, link it, and run and check it under the alias runtest-lean.
-   A program that is listed as a known failure has one rule instead, which
-   reports the program if these steps all succeed. *)
+   unit, compile it, link it, and run and check it under the alias
+   runtest-lean-driver. A program that is listed as a known failure has one rule
+   instead, which reports the program if these steps all succeed. *)
 
 let ( / ) = Filename.concat
 
@@ -64,9 +64,9 @@ let run_program = "../run_program.sh"
 
 let rules_of_output = "../compile_tests.normalise"
 
-(* The programs of the tests run one at a time, as those of the test modules do
-   (see ../tools/gen_dune.ml). *)
-let one_at_a_time = "(locks ../../test_program)"
+(* The rules depend on this file and not on the library, as those of the test
+   modules do (see gen_dune.ml). *)
+let key = library ^ ".key"
 
 type suite =
   | Compile
@@ -190,6 +190,7 @@ type program =
     unit_name : string;
     lean_module : bool;
     imports : string list;
+    scheduling_matters : bool; (* See scheduling.mli. *)
     files : string list
   }
 
@@ -221,7 +222,19 @@ let programs suite =
         let unit_name =
           prefix suite ^ String.map (function '.' | '-' -> '_' | c -> c) name
         in
-        Some { suite; name; unit_name; lean_module; imports; files })
+        let scheduling_matters =
+          Scheduling.matters
+            (In_channel.with_open_bin (dir / file) In_channel.input_all)
+        in
+        Some
+          { suite;
+            name;
+            unit_name;
+            lean_module;
+            imports;
+            scheduling_matters;
+            files
+          })
       else None)
     files
 
@@ -441,6 +454,11 @@ let run_and_check ~timeout program =
     :: script ".after.sh"
   | Compile_bench -> [check (wanted_output ~unchecked:".no_test")]
 
+(* The programs whose behaviour depends on scheduling run one at a time, as
+   those of the test modules do. *)
+let one_at_a_time program =
+  if program.scheduling_matters then ["(locks ../../test_program)"] else []
+
 let test buffer ~timeout program =
   rule buffer
     [ field "targets" [source program];
@@ -448,44 +466,43 @@ let test buffer ~timeout program =
       "(action " ^ action (copy_source program) ^ ")" ];
   rule buffer
     [ field "targets" (compiled program);
-      field "deps"
-        [source program; library; backend; "(sandbox preserve_file_kind)"];
+      field "deps" [source program; key; backend; "(sandbox preserve_file_kind)"];
       "(action " ^ action (compile program) ^ ")" ];
   rule buffer
     [ field "targets" [executable program];
       field "deps"
-        ([library; backend; "(sandbox preserve_file_kind)"] @ linked program);
+        ([key; backend; "(sandbox preserve_file_kind)"] @ linked program);
       "(action " ^ action (link program) ^ ")" ];
   rule buffer
-    [ "(alias runtest-lean)";
-      field "targets" (outputs program);
-      field "deps"
-        ((executable program :: read_by_run program) @ ["(sandbox always)"]);
-      one_at_a_time;
-      progn (run_and_check ~timeout program) ]
+    ([ "(alias runtest-lean-driver)";
+       field "targets" (outputs program);
+       field "deps"
+         ((executable program :: read_by_run program) @ ["(sandbox always)"]) ]
+    @ one_at_a_time program
+    @ [progn (run_and_check ~timeout program)])
 
 (* The same steps as one command, which [lean_test] expects to fail. *)
 let known_failure buffer ~timeout program diagnosis =
   rule buffer
-    [ "(alias runtest-lean)";
-      field "deps"
-        ([library; backend; "%{bin:ocamlopt_lean}"]
-        @ read_by_run program @ ["(sandbox always)"]);
-      one_at_a_time;
-      Printf.sprintf
-        "(action\n\
-        \  (run %s lean-repository known-failure %s %s %%{bin:sh} -c\n\
-        \   %s))"
-        lean_test program.name
-        (quoted ~literal:true diagnosis)
-        (quoted
-           (shell
-              ([copy_source program; compile program; link program]
-              @ run_and_check ~timeout program))) ]
+    ([ "(alias runtest-lean-driver)";
+       field "deps"
+         ([key; backend; "%{bin:ocamlopt_lean}"]
+         @ read_by_run program @ ["(sandbox always)"]) ]
+    @ one_at_a_time program
+    @ [ Printf.sprintf
+          "(action\n\
+          \  (run %s lean-repository known-failure %s %s %%{bin:sh} -c\n\
+          \   %s))"
+          lean_test program.name
+          (quoted ~literal:true diagnosis)
+          (quoted
+             (shell
+                ([copy_source program; compile program; link program]
+                @ run_and_check ~timeout program))) ])
 
 let skip buffer program reason =
   rule buffer
-    [ "(alias runtest-lean)";
+    [ "(alias runtest-lean-driver)";
       Printf.sprintf "(action (echo %s))"
         (quoted ~literal:true
            (Printf.sprintf "SKIP %s: %s\n" program.name reason)) ]

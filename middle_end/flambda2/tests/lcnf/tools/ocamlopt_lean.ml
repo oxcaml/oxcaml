@@ -44,7 +44,12 @@
    directory given for the exporter is the one that contains its files
    themselves.
 
-   Lean is the executable named by LEAN, by default lean. *)
+   Lean is the executable named by LEAN, by default lean.
+
+   Dune runs a rule in a sandbox that contains the dependencies of the rule. The
+   rules that use a Lean library depend on the file LIBRARY.key and not on the
+   library itself (see gen_dune.ml). An argument LIBRARY for which that file
+   exists is replaced by the path of the library in the build directory. *)
 
 let ( / ) = Filename.concat
 
@@ -104,6 +109,22 @@ let options =
     "-heap-reduction-threshold";
     "-1" ]
 
+(* The directory in which the rule would run if it had no sandbox: for
+   BUILD/.sandbox/DIGEST/DIR, it is BUILD/DIR. *)
+let directory_outside_sandbox =
+  lazy
+    (let rec find outside = function
+       | ".sandbox" :: _digest :: dir -> List.rev_append outside dir
+       | component :: rest -> find (component :: outside) rest
+       | [] -> List.rev outside
+     in
+     String.concat "/" (find [] (String.split_on_char '/' (Sys.getcwd ()))))
+
+let outside_sandbox argument =
+  if Sys.file_exists (argument ^ ".key")
+  then Lazy.force directory_outside_sandbox / argument
+  else argument
+
 let () =
-  let arguments = List.tl (Array.to_list Sys.argv) in
+  let arguments = List.map outside_sandbox (List.tl (Array.to_list Sys.argv)) in
   Unix.execv compiler (Array.of_list ((compiler :: options) @ arguments))

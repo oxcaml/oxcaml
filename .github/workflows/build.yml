@@ -60,16 +60,32 @@ jobs:
             os: warp-ubuntu-latest-x64-8x
             sysdeps: gdb
 
-          # The compiler is built, and only the tests of Lean code run.
-          - name: multidomain lean (x86_64-linux)
+          # The compiler is built, and only the tests of Lean code run. The
+          # two parts of these tests (see LEAN_TESTS in Makefile.common-ox)
+          # have a job each, so that they are not the longest jobs.
+          - name: multidomain lean programs (x86_64-linux)
             config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
             lean_tests_only: true
+            lean_tests: programs
 
-          - name: multidomain lean (aarch64-linux)
+          - name: multidomain lean driver (x86_64-linux)
+            config: --enable-poll-insertion --enable-multidomain
+            os: warp-ubuntu-latest-x64-8x
+            lean_tests_only: true
+            lean_tests: driver
+
+          - name: multidomain lean programs (aarch64-linux)
             config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-arm64-8x
             lean_tests_only: true
+            lean_tests: programs
+
+          - name: multidomain lean driver (aarch64-linux)
+            config: --enable-poll-insertion --enable-multidomain
+            os: warp-ubuntu-latest-arm64-8x
+            lean_tests_only: true
+            lean_tests: driver
 
           - name: multidomain stack-checks (x86_64-linux)
             config: --enable-stack-checks --enable-poll-insertion --enable-multidomain
@@ -526,7 +542,8 @@ jobs:
       - name: Run the tests and benchmarks of Lean code
         if: steps.lean_sources.conclusion == 'success' && always()
         run: |
-          make runtest-lean LEAN_SOURCES="$RUNNER_TEMP/lean4" \
+          make runtest-lean LEAN_TESTS="${{ matrix.lean_tests }}" \
+            LEAN_SOURCES="$RUNNER_TEMP/lean4" \
             LEAN_TEST_SEED="$GITHUB_RUN_NUMBER"
 
       - name: Check installed library metadata

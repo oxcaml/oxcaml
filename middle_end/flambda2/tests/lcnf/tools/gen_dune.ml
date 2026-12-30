@@ -265,6 +265,13 @@ let real_files = "(sandbox preserve_file_kind)"
 let library_of variant m =
   source variant (if imports_all m then import_all_library else variant.library)
 
+(* The file that changes when a library does. The rules that use a library
+   depend on this file and not on the directory: the sandbox of a rule would
+   contain a link to each of the thousands of files of the library, and creating
+   it can take longer than the compilation. ocamlopt_lean finds the library
+   outside the sandbox. *)
+let key library = library ^ ".key"
+
 let compile variant m =
   let file = source variant (m.name ^ ".lean") in
   let library = library_of variant m in
@@ -275,7 +282,7 @@ let compile variant m =
   rule ~conditions:(conditions m)
     [ field "targets" (files_of [m.name] unit_extensions);
       field "deps"
-        ([file; library; backend variant; real_files]
+        ([file; key library; backend variant; real_files]
         @ files_of (imports m) unit_extensions);
       run_action
         (["ocamlopt_lean"; variant.flags; "-lean-library"; library; "-c"]
@@ -292,15 +299,15 @@ let library ?conditions variant compiled =
       (List.concat_map (fun m -> m.library_imports) compiled)
   in
   rule ?conditions
-    [ field "targets" ["(dir " ^ variant.library ^ ")"];
-      field "deps" ["lean_backend.key"];
+    [ field "targets" ["(dir " ^ variant.library ^ ")"; key variant.library];
+      field "deps"
+        ["%{bin:ocamlopt_lean}"; "lean_backend.key"; "(sandbox always)"];
       run_action
-        [ "ocamlopt_lean";
-          variant.flags;
-          "-lean-make-library";
+        [ "sh";
+          "%{dep:build_library.sh}";
           variant.library;
-          "-lean-modules";
-          String.concat "," ("Init" :: imported) ] ]
+          String.concat "," ("Init" :: imported);
+          variant.flags ] ]
 
 (* The client of a module that defines [results], and the program that prints
    them under Lean. A module that defines [main] is itself the program: the
@@ -336,7 +343,7 @@ let link variant m =
              (List.map Filename.remove_extension (client m))
              [".cmi"; ".cmx"; ".o"]);
       field "deps"
-        (library :: backend variant :: real_files
+        (key library :: backend variant :: real_files
          :: files_of units linked_extensions
         @ client m);
       run_action
@@ -465,9 +472,21 @@ let select_wanted m =
           [copy (wanted_elsewhere m stream)])
     [".stdout"; ".stderr"]
 
-(* The programs of the tests run one at a time. Many of them start tasks on
-   every processor, or measure time, and would disturb one another. *)
-let one_at_a_time variant = field "locks" [source variant "test_program"]
+let source_of m =
+  In_channel.with_open_text (m.name ^ ".lean") In_channel.input_all
+
+(* Long programs that only start a task to have an idle worker. Their behaviour
+   does not depend on scheduling. *)
+let start_an_idle_worker = ["Manyaddresses"]
+
+(* The programs whose behaviour depends on scheduling run one at a time (see
+   scheduling.mli), under a lock that the runtime checks also take. *)
+let one_at_a_time variant m =
+  if
+    Scheduling.matters (source_of m)
+    && not (List.mem m.name start_an_idle_worker)
+  then [field "locks" [source variant "test_program"]]
+  else []
 
 (* The files that a program of the test [m] reads when it runs from the
    directory of [variant], and the action that runs it. The program reads
@@ -502,10 +521,9 @@ let reference variant m =
     run ~options:["-must-exit"] variant m ~program:prefix ~prefix
   in
   rule ~conditions:(conditions m)
-    [ field "targets" (outputs prefix);
-      field "deps" deps;
-      one_at_a_time variant;
-      " (action\n " ^ action ^ ")" ]
+    ([field "targets" (outputs prefix); field "deps" deps]
+    @ one_at_a_time variant m
+    @ [" (action\n " ^ action ^ ")"])
 
 (* What each output of the OxCaml program of the test [m] must be, with the
    option of lean_test that compares the output with it. *)
@@ -548,11 +566,11 @@ let test variant m =
     else run ~wanted variant m ~program ~prefix:m.name
   in
   rule ~conditions:(conditions m)
-    [ " (alias runtest-lean)";
-      field "targets" (outputs m.name);
-      field "deps" deps;
-      one_at_a_time variant;
-      " (action\n " ^ action ^ ")" ]
+    ([ " (alias runtest-lean)";
+       field "targets" (outputs m.name);
+       field "deps" deps ]
+    @ one_at_a_time variant m
+    @ [" (action\n " ^ action ^ ")"])
 
 let is_test m = match m.kind with Results | Main -> true | Imported -> false
 
@@ -577,22 +595,14 @@ let import_all_tests () =
                  m.name) ])
       tests
 
-(* The tests whose programs also run under stress: those whose source mentions
-   one of these names, and the tests of shared arrays. Their behaviour depends
-   on the garbage collector or on the scheduling of tasks and processes. *)
-let stressed_sources =
+(* The tests whose programs also run under stress: those whose behaviour depends
+   on scheduling, those whose source mentions one of these names, and the tests
+   of shared arrays. The behaviour of the latter depends on the garbage
+   collector. *)
+let sources_that_depend_on_collections =
   Str.regexp
     (String.concat "\\|"
-       [ "Task";
-         "Promise";
-         "IO\\.Process";
-         "ptrAddr";
-         "ptrEq";
-         "ShareCommon";
-         "Runtime\\.";
-         "Mutex";
-         "IO\\.sleep";
-         "used again after" ])
+       ["ptrAddr"; "ptrEq"; "ShareCommon"; "Runtime\\."; "used again after"])
 
 (* A test that is compared with Lean only if Lean is a given release has no
    stress runs. *)
@@ -600,10 +610,10 @@ let is_stressed m =
   is_test m
   && (not (List.mem m.name needs_release))
   &&
-  let source =
-    In_channel.with_open_text (m.name ^ ".lean") In_channel.input_all
-  in
-  match Str.search_forward stressed_sources source 0 with
+  let source = source_of m in
+  Scheduling.matters source
+  ||
+  match Str.search_forward sources_that_depend_on_collections source 0 with
   | (_ : int) -> true
   | exception Not_found -> false
 
@@ -630,6 +640,23 @@ let stress_settings =
     "compacting", "s=4k,O=0,Xpool_min_chunk_size=262144";
     "domain_stacks", "s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M" ]
 
+(* The stress runs that take minutes, by test and setting. They are under the
+   alias runtest-lean-slow, and not under runtest-lean. With domain_stacks, each
+   task that waits occupies a domain. These programs have dozens of tasks that
+   wait, or thousands. A collection that involves so many domains is slow, and
+   the runtime waits ten times as long before it runs another one to find the
+   promises that have been dropped (see lean_collect.mli). *)
+let slow_stress =
+  [ "Lockqueues", "domain_stacks";
+    "Locks", "domain_stacks";
+    "Taskwait", "domain_stacks" ]
+
+let is_slow_stress m setting =
+  List.exists
+    (fun (name, slow_setting) ->
+      String.equal name m.name && String.equal slow_setting setting)
+    slow_stress
+
 (* How many times each program runs with each setting. *)
 let stress_runs = 3
 
@@ -654,12 +681,14 @@ let stress variant m (setting, ocamlrunparam) =
       ~wanted:(wanted_outputs variant m) variant m ~program:(m.name ^ ".exe")
       ~prefix:(m.name ^ "." ^ setting)
   in
+  let alias =
+    if is_slow_stress m setting then "runtest-lean-slow" else "runtest-lean"
+  in
   rule ~conditions:(conditions m)
-    [ " (alias runtest-lean)";
-      field "deps" (deps @ [m.name ^ ".status"]);
-      one_at_a_time variant;
-      Printf.sprintf " (action\n  (setenv OCAMLRUNPARAM %s\n  %s))"
-        ocamlrunparam action ]
+    ([field "alias" [alias]; field "deps" (deps @ [m.name ^ ".status"])]
+    @ one_at_a_time variant m
+    @ [ Printf.sprintf " (action\n  (setenv OCAMLRUNPARAM %s\n  %s))"
+          ocamlrunparam action ])
 
 let () =
   print_string

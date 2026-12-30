@@ -1,8 +1,8 @@
 ; The programs of Lean's own repository, compiled by OxCaml: its compile tests
 ; (tests/compile there) and its benchmark programs (tests/compile_bench). They
-; run under the alias runtest-lean when LEAN_SOURCES is the absolute path of a
-; checkout of Lean's repository at the version of the toolchain. Otherwise
-; no program has a rule. A build without LEAN_SOURCES therefore removes what
+; run under the alias runtest-lean-driver when LEAN_SOURCES is the absolute
+; path of a checkout of Lean's repository at the version of the toolchain.
+; Otherwise no program has a rule. A build without LEAN_SOURCES therefore removes what
 ; the rules of the programs have built, as dune does for the targets of a rule
 ; that no longer exists.
 ;
@@ -113,15 +113,24 @@
  (enabled_if
   (= %{context_name} main))
  (targets
-  (dir lean_lib))
- (deps ../lean_backend.key)
+  (dir lean_lib)
+  lean_lib.key)
+ (deps
+  %{bin:ocamlopt_lean}
+  ../lean_backend.key
+  (sandbox always))
  (action
   (run
-   ocamlopt_lean
+   sh
+   %{dep:../build_library.sh}
+   lean_lib
+   %{read:library_modules}
    -O3
    -dflambda-invariants
-   -flambda2-kind-checks
-   -lean-make-library
-   lean_lib
-   -lean-modules
-   %{read:library_modules})))
+   -flambda2-kind-checks)))
+
+(alias
+ (name lean-libraries)
+ (enabled_if
+  (= %{context_name} main))
+ (deps lean_lib))

@@ -87,7 +87,7 @@
   (targets Stackargs.lcnf Stackargs.mli)
   (deps
    ../Stackargs.lean
-   ../../lean_lib
+   ../../lean_lib.key
    ../../lean_backend.key
    (sandbox preserve_file_kind))
   (action

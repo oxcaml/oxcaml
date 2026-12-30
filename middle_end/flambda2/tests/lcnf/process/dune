@@ -13,7 +13,7 @@
  (targets closed_streams.exe)
  (deps
   Closedstreams.lean
-  ../lean_lib
+  ../lean_lib.key
   ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
@@ -28,7 +28,7 @@
  (targets many_children.exe)
  (deps
   Manychildren.lean
-  ../lean_lib
+  ../lean_lib.key
   ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
@@ -43,7 +43,7 @@
  (targets across.exe)
  (deps
   Across.lean
-  ../lean_lib
+  ../lean_lib.key
   ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
@@ -58,7 +58,7 @@
  (targets handover.exe)
  (deps
   Handover.lean
-  ../lean_lib
+  ../lean_lib.key
   ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
@@ -73,7 +73,7 @@
  (targets raceopen.exe)
  (deps
   Raceopen.lean
-  ../lean_lib
+  ../lean_lib.key
   ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
@@ -88,7 +88,7 @@
  (targets full_stdout.exe)
  (deps
   Fullstdout.lean
-  ../lean_lib
+  ../lean_lib.key
   ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
@@ -103,7 +103,7 @@
  (targets pollscale.exe)
  (deps
   Pollscale.lean
-  ../lean_lib
+  ../lean_lib.key
   ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
@@ -118,7 +118,7 @@
  (targets last_line.exe)
  (deps
   Lastline.lean
-  ../lean_lib
+  ../lean_lib.key
   ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
@@ -133,7 +133,7 @@
  (targets opens.exe)
  (deps
   Opens.lean
-  ../lean_lib
+  ../lean_lib.key
   ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
@@ -148,7 +148,7 @@
  (targets nonblocking.exe)
  (deps
   Nonblocking.lean
-  ../lean_lib
+  ../lean_lib.key
   ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
@@ -163,7 +163,7 @@
  (targets handle_batch.exe)
  (deps
   Handlebatch.lean
-  ../lean_lib
+  ../lean_lib.key
   ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
@@ -178,7 +178,7 @@
  (targets queue_read.exe)
  (deps
   Queueread.lean
-  ../lean_lib
+  ../lean_lib.key
   ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
@@ -198,7 +198,7 @@
  (deps
   Hostchild.lean
   host_child.ml
-  ../lean_lib
+  ../lean_lib.key
   ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
@@ -221,9 +221,9 @@
   (names process_checks_stubs))
  (libraries unix))
 
-; LEAN_TEST_TIMEOUT is the time limit of each program, in seconds. Like the
-; programs of the test modules, the programs of the checks do not run while
-; another test program does.
+; LEAN_TEST_TIMEOUT is the time limit of each program, in seconds. The
+; programs of the checks do not run while a test program whose behaviour
+; depends on scheduling does (see ../tools/scheduling.mli).
 
 (rule
  (alias runtest-lean)

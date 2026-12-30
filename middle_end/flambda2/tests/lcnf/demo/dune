@@ -10,7 +10,7 @@
  (deps
   Demo.lean
   main.ml
-  ../lean_lib
+  ../lean_lib.key
   ../lean_backend.key
   (sandbox preserve_file_kind))
  (action

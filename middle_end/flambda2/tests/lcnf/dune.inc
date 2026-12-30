@@ -96,7 +96,6 @@
  (targets Arrayleaves.native.status Arrayleaves.native.stdout
   Arrayleaves.native.stderr)
  (deps Arrayleaves.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Arrayleaves -o
@@ -181,7 +180,6 @@
  (enabled_if (= %{context_name} main))
  (targets Arrays.native.status Arrays.native.stdout Arrays.native.stderr)
  (deps Arrays.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Arrays -o
@@ -335,7 +333,6 @@
  (enabled_if (= %{context_name} main))
  (targets Bignats.native.status Bignats.native.stdout Bignats.native.stderr)
  (deps Bignats.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Bignats -o
@@ -422,7 +419,6 @@
  (targets Brokenslices.native.status Brokenslices.native.stdout
   Brokenslices.native.stderr)
  (deps Brokenslices.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Brokenslices -o
@@ -475,7 +471,6 @@
  (targets Bytearrays.native.status Bytearrays.native.stdout
   Bytearrays.native.stderr)
  (deps Bytearrays.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Bytearrays -o
@@ -528,7 +523,6 @@
  (targets Byteliterals.native.status Byteliterals.native.stdout
   Byteliterals.native.stderr)
  (deps Byteliterals.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Byteliterals -o
@@ -581,7 +575,6 @@
  (targets Byteslices.native.status Byteslices.native.stdout
   Byteslices.native.stderr)
  (deps Byteslices.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Byteslices -o
@@ -649,7 +642,6 @@
  (targets Capturedvalues.native.status Capturedvalues.native.stdout
   Capturedvalues.native.stderr)
  (deps Capturedvalues.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Capturedvalues -o
@@ -885,7 +877,6 @@
  (targets Closedcopies.native.status Closedcopies.native.stdout
   Closedcopies.native.stderr)
  (deps Closedcopies.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Closedcopies -o
@@ -919,7 +910,6 @@
  (targets Closedinplace.native.status Closedinplace.native.stdout
   Closedinplace.native.stderr)
  (deps Closedinplace.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Closedinplace -o
@@ -987,7 +977,6 @@
  (targets Closedterms.native.status Closedterms.native.stdout
   Closedterms.native.stderr)
  (deps Closedterms.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Closedterms -o
@@ -1039,7 +1028,6 @@
  (enabled_if (= %{context_name} main))
  (targets Closures.native.status Closures.native.stdout Closures.native.stderr)
  (deps Closures.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Closures -o
@@ -1074,7 +1062,6 @@
  (targets Computedindices.native.status Computedindices.native.stdout
   Computedindices.native.stderr)
  (deps Computedindices.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Computedindices
@@ -1108,7 +1095,6 @@
  (targets Computedtypes.native.status Computedtypes.native.stdout
   Computedtypes.native.stderr)
  (deps Computedtypes.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Computedtypes -o
@@ -1140,7 +1126,6 @@
  (enabled_if (= %{context_name} main))
  (targets Console.native.status Console.native.stdout Console.native.stderr)
  (deps Console.native stderr.rules (sandbox always) Console.stdin)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -stdin Console.stdin -normalise stderr.rules
@@ -1174,7 +1159,6 @@
  (targets Ctorindices.native.status Ctorindices.native.stdout
   Ctorindices.native.stderr)
  (deps Ctorindices.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Ctorindices -o
@@ -1207,7 +1191,6 @@
  (enabled_if (= %{context_name} main))
  (targets Cyclic.native.status Cyclic.native.stdout Cyclic.native.stderr)
  (deps Cyclic.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Cyclic -o
@@ -1272,7 +1255,6 @@
  (enabled_if (= %{context_name} main))
  (targets Data.native.status Data.native.stdout Data.native.stderr)
  (deps Data.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Data -o
@@ -1649,7 +1631,6 @@
  (targets Erasedapply.native.status Erasedapply.native.stdout
   Erasedapply.native.stderr)
  (deps Erasedapply.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Erasedapply -o
@@ -1682,7 +1663,6 @@
  (enabled_if (= %{context_name} main))
  (targets Exitcode.native.status Exitcode.native.stdout Exitcode.native.stderr)
  (deps Exitcode.native stderr.rules (sandbox always) Exitcode.args)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -args Exitcode.args -normalise stderr.rules
@@ -1747,7 +1727,6 @@
  (enabled_if (= %{context_name} main))
  (targets Exports.native.status Exports.native.stdout Exports.native.stderr)
  (deps Exports.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Exports -o
@@ -1781,7 +1760,6 @@
  (targets Exprbinders.native.status Exprbinders.native.stdout
   Exprbinders.native.stderr)
  (deps Exprbinders.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Exprbinders -o
@@ -1815,7 +1793,6 @@
  (targets Exprbudgets.native.status Exprbudgets.native.stdout
   Exprbudgets.native.stderr)
  (deps Exprbudgets.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Exprbudgets -o
@@ -1849,7 +1826,6 @@
  (targets Exprcopies.native.status Exprcopies.native.stdout
   Exprcopies.native.stderr)
  (deps Exprcopies.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Exprcopies -o
@@ -1881,7 +1857,6 @@
  (enabled_if (= %{context_name} main))
  (targets Exprhyg.native.status Exprhyg.native.stdout Exprhyg.native.stderr)
  (deps Exprhyg.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Exprhyg -o
@@ -1913,7 +1888,6 @@
  (enabled_if (= %{context_name} main))
  (targets Exprs.native.status Exprs.native.stdout Exprs.native.stderr)
  (deps Exprs.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Exprs -o
@@ -1947,7 +1921,6 @@
  (targets Exprsearch.native.status Exprsearch.native.stdout
   Exprsearch.native.stderr)
  (deps Exprsearch.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Exprsearch -o
@@ -1981,7 +1954,6 @@
  (targets Exprsubst.native.status Exprsubst.native.stdout
   Exprsubst.native.stderr)
  (deps Exprsubst.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Exprsubst -o
@@ -2015,7 +1987,6 @@
  (targets Externproof.native.status Externproof.native.stdout
   Externproof.native.stderr)
  (deps Externproof.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Externproof -o
@@ -2169,7 +2140,6 @@
  (targets Fixedwidth.native.status Fixedwidth.native.stdout
   Fixedwidth.native.stderr)
  (deps Fixedwidth.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Fixedwidth -o
@@ -2222,7 +2192,6 @@
  (targets Floatliterals.native.status Floatliterals.native.stdout
   Floatliterals.native.stderr)
  (deps Floatliterals.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Floatliterals -o
@@ -2273,7 +2242,6 @@
  (enabled_if (= %{context_name} main))
  (targets Floats.native.status Floats.native.stdout Floats.native.stderr)
  (deps Floats.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Floats -o
@@ -2448,7 +2416,6 @@
  (enabled_if (= %{context_name} main))
  (targets Hello.native.status Hello.native.stdout Hello.native.stderr)
  (deps Hello.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Hello -o
@@ -2501,7 +2468,6 @@
  (targets Hypotheses.native.status Hypotheses.native.stdout
   Hypotheses.native.stderr)
  (deps Hypotheses.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Hypotheses -o
@@ -2534,7 +2500,6 @@
  (enabled_if (= %{context_name} main))
  (targets Identity.native.status Identity.native.stdout Identity.native.stderr)
  (deps Identity.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Identity -o
@@ -2604,7 +2569,6 @@
  (targets Importall.native.status Importall.native.stdout
   Importall.native.stderr)
  (deps Importall.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Importall -o
@@ -2638,7 +2602,6 @@
  (targets Indexderived.native.status Indexderived.native.stdout
   Indexderived.native.stderr)
  (deps Indexderived.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Indexderived -o
@@ -2672,7 +2635,6 @@
  (targets Indexextract.native.status Indexextract.native.stdout
   Indexextract.native.stderr)
  (deps Indexextract.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Indexextract -o
@@ -2706,7 +2668,6 @@
  (targets Indexnames.native.status Indexnames.native.stdout
   Indexnames.native.stderr)
  (deps Indexnames.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Indexnames -o
@@ -2741,7 +2702,6 @@
  (targets Indextypes.native.status Indextypes.native.stdout
   Indextypes.native.stderr)
  (deps Indextypes.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Indextypes -o
@@ -2791,7 +2751,6 @@
  (targets Initattrs.native.status Initattrs.native.stdout
   Initattrs.native.stderr)
  (deps Initattrs.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Initattrs -o
@@ -2825,7 +2784,6 @@
  (targets Initboxed.native.status Initboxed.native.stdout
   Initboxed.native.stderr)
  (deps Initboxed.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Initboxed -o
@@ -2909,7 +2867,6 @@
  (enabled_if (= %{context_name} main))
  (targets Initlate.native.status Initlate.native.stdout Initlate.native.stderr)
  (deps Initlate.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Initlate -o
@@ -2944,7 +2901,6 @@
  (enabled_if (= %{context_name} main))
  (targets Initmeta.native.status Initmeta.native.stdout Initmeta.native.stderr)
  (deps Initmeta.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Initmeta -o
@@ -3011,7 +2967,6 @@
  (targets Initorder.native.status Initorder.native.stdout
   Initorder.native.stderr)
  (deps Initorder.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Initorder -o
@@ -3061,7 +3016,6 @@
  (enabled_if (= %{context_name} main))
  (targets Initpipe.native.status Initpipe.native.stdout Initpipe.native.stderr)
  (deps Initpipe.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Initpipe -o
@@ -3126,7 +3080,6 @@
  (enabled_if (= %{context_name} main))
  (targets Inits.native.status Inits.native.stdout Inits.native.stderr)
  (deps Inits.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Inits -o
@@ -3160,7 +3113,6 @@
  (targets Initswapped.native.status Initswapped.native.stdout
   Initswapped.native.stderr)
  (deps Initswapped.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Initswapped -o
@@ -3194,7 +3146,6 @@
  (targets Inittwice.native.status Inittwice.native.stdout
   Inittwice.native.stderr)
  (deps Inittwice.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Inittwice -o
@@ -3228,7 +3179,6 @@
  (targets Initunused.native.status Initunused.native.stdout
   Initunused.native.stderr)
  (deps Initunused.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Initunused -o
@@ -3277,7 +3227,6 @@
  (enabled_if (= %{context_name} main))
  (targets Ints.native.status Ints.native.stdout Ints.native.stderr)
  (deps Ints.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Ints -o
@@ -3358,7 +3307,6 @@
  (enabled_if (= %{context_name} main))
  (targets Jsons.native.status Jsons.native.stdout Jsons.native.stderr)
  (deps Jsons.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Jsons -o
@@ -3425,7 +3373,6 @@
  (targets Lateattrs.native.status Lateattrs.native.stdout
   Lateattrs.native.stderr)
  (deps Lateattrs.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Lateattrs -o
@@ -3459,7 +3406,6 @@
  (targets Lateextract.native.status Lateextract.native.stdout
   Lateextract.native.stderr)
  (deps Lateextract.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Lateextract -o
@@ -3510,7 +3456,6 @@
  (enabled_if (= %{context_name} main))
  (targets Layouts.native.status Layouts.native.stdout Layouts.native.stderr)
  (deps Layouts.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Layouts -o
@@ -3544,7 +3489,6 @@
  (targets Liftedclosed.native.status Liftedclosed.native.stdout
   Liftedclosed.native.stderr)
  (deps Liftedclosed.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Liftedclosed -o
@@ -3644,7 +3588,6 @@
  (targets Mainalias.native.status Mainalias.native.stdout
   Mainalias.native.stderr)
  (deps Mainalias.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Mainalias -o
@@ -3678,7 +3621,6 @@
  (targets Mainclosed.native.status Mainclosed.native.stdout
   Mainclosed.native.stderr)
  (deps Mainclosed.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Mainclosed -o
@@ -3711,7 +3653,6 @@
  (enabled_if (= %{context_name} main))
  (targets Mainloop.native.status Mainloop.native.stdout Mainloop.native.stderr)
  (deps Mainloop.native stderr.rules (sandbox always) Mainloop.stdin)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -stdin Mainloop.stdin -normalise stderr.rules
@@ -3745,7 +3686,6 @@
  (targets Manyaddresses.native.status Manyaddresses.native.stdout
   Manyaddresses.native.stderr)
  (deps Manyaddresses.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Manyaddresses -o
@@ -3813,7 +3753,6 @@
  (targets Mergedindices.native.status Mergedindices.native.stdout
   Mergedindices.native.stderr)
  (deps Mergedindices.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Mergedindices -o
@@ -3894,7 +3833,6 @@
  (enabled_if (= %{context_name} main))
  (targets Names.native.status Names.native.stdout Names.native.stderr)
  (deps Names.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Names -o
@@ -3943,7 +3881,6 @@
  (enabled_if (= %{context_name} main))
  (targets Nats.native.status Nats.native.stdout Nats.native.stderr)
  (deps Nats.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Nats -o
@@ -3996,7 +3933,6 @@
  (targets Netaddresses.native.status Netaddresses.native.stdout
   Netaddresses.native.stderr)
  (deps Netaddresses.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Netaddresses -o
@@ -4064,7 +4000,6 @@
  (targets Outofmemory.native.status Outofmemory.native.stdout
   Outofmemory.native.stderr)
  (deps Outofmemory.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Outofmemory -o
@@ -4096,7 +4031,6 @@
  (enabled_if (= %{context_name} main))
  (targets Panics.native.status Panics.native.stdout Panics.native.stderr)
  (deps Panics.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Panics -o
@@ -4181,7 +4115,6 @@
  (enabled_if (= %{context_name} main))
  (targets Plugins.native.status Plugins.native.stdout Plugins.native.stderr)
  (deps Plugins.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Plugins -o
@@ -4318,7 +4251,6 @@
  (enabled_if (= %{context_name} main))
  (targets Programs.native.status Programs.native.stdout Programs.native.stderr)
  (deps Programs.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Programs -o
@@ -4419,7 +4351,6 @@
  (targets Ptreqnumbers.native.status Ptreqnumbers.native.stdout
   Ptreqnumbers.native.stderr)
  (deps Ptreqnumbers.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Ptreqnumbers -o
@@ -4453,7 +4384,6 @@
  (targets Ptrequality.native.status Ptrequality.native.stdout
   Ptrequality.native.stderr)
  (deps Ptrequality.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Ptrequality -o
@@ -4506,7 +4436,6 @@
  (targets Rawsubstrings.native.status Rawsubstrings.native.stdout
   Rawsubstrings.native.stderr)
  (deps Rawsubstrings.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Rawsubstrings -o
@@ -4735,7 +4664,6 @@
  (enabled_if (= %{context_name} main))
  (targets Runtime.native.status Runtime.native.stdout Runtime.native.stderr)
  (deps Runtime.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Runtime -o
@@ -4788,7 +4716,6 @@
  (targets Runtimedirect.native.status Runtimedirect.native.stdout
   Runtimedirect.native.stderr)
  (deps Runtimedirect.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Runtimedirect -o
@@ -4822,7 +4749,6 @@
  (targets Runtimeedges.native.status Runtimeedges.native.stdout
   Runtimeedges.native.stderr)
  (deps Runtimeedges.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Runtimeedges -o
@@ -4875,7 +4801,6 @@
  (targets Runtimefacts.native.status Runtimefacts.native.stdout
   Runtimefacts.native.stderr)
  (deps Runtimefacts.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Runtimefacts -o
@@ -4960,7 +4885,6 @@
  (enabled_if (= %{context_name} main))
  (targets Scalars.native.status Scalars.native.stdout Scalars.native.stderr)
  (deps Scalars.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Scalars -o
@@ -5113,7 +5037,6 @@
  (targets Sharedarrays.native.status Sharedarrays.native.stdout
   Sharedarrays.native.stderr)
  (deps Sharedarrays.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Sharedarrays -o
@@ -5167,7 +5090,6 @@
  (targets Sharedscalararrays.native.status Sharedscalararrays.native.stdout
   Sharedscalararrays.native.stderr)
  (deps Sharedscalararrays.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name
@@ -5390,7 +5312,6 @@
  (targets Stringlengths.native.status Stringlengths.native.stdout
   Stringlengths.native.stderr)
  (deps Stringlengths.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Stringlengths -o
@@ -5443,7 +5364,6 @@
  (targets Stringops.native.status Stringops.native.stdout
   Stringops.native.stderr)
  (deps Stringops.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Stringops -o
@@ -5494,7 +5414,6 @@
  (enabled_if (= %{context_name} main))
  (targets Strings.native.status Strings.native.stdout Strings.native.stderr)
  (deps Strings.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Strings -o
@@ -6016,7 +5935,6 @@
  (targets Textinput.native.status Textinput.native.stdout
   Textinput.native.stderr)
  (deps Textinput.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Textinput -o
@@ -6082,7 +6000,6 @@
  (enabled_if (= %{context_name} main))
  (targets Times.native.status Times.native.stdout Times.native.stderr)
  (deps Times.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Times -o
@@ -6148,7 +6065,6 @@
  (enabled_if (= %{context_name} main))
  (targets Uncaught.native.status Uncaught.native.stdout Uncaught.native.stderr)
  (deps Uncaught.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Uncaught -o
@@ -6182,7 +6098,6 @@
  (targets Unsafemain.native.status Unsafemain.native.stdout
   Unsafemain.native.stderr)
  (deps Unsafemain.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Unsafemain -o
@@ -6236,7 +6151,6 @@
  (targets Usesshapes.native.status Usesshapes.native.stdout
   Usesshapes.native.stderr)
  (deps Usesshapes.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Usesshapes -o
@@ -6288,7 +6202,6 @@
  (enabled_if (= %{context_name} main))
  (targets Versions.native.status Versions.native.stdout Versions.native.stderr)
  (deps Versions.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Versions -o
@@ -6322,7 +6235,6 @@
  (targets Widescalars.native.status Widescalars.native.stdout
   Widescalars.native.stderr)
  (deps Widescalars.native stderr.rules (sandbox always))
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -must-exit -timeout
   %{env:LEAN_TEST_TIMEOUT=300} -normalise stderr.rules -name Widescalars -o
@@ -6332,12 +6244,12 @@
 
 (rule
  (enabled_if (= %{context_name} main))
- (targets (dir lean_lib))
- (deps lean_backend.key)
+ (targets (dir lean_lib) lean_lib.key)
+ (deps %{bin:ocamlopt_lean} lean_backend.key (sandbox always))
  (action
-  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
-  -lean-make-library lean_lib -lean-modules
-  Init,Lean.Cadical.Internal,Lean.Compiler.FFI,Lean.Data.Json,Lean.Expr,Lean.Runtime,Lean.Util.FindExpr,Lean.Util.InstantiateLevelParams,Lean.Util.ReplaceExpr,Lean.Util.ShareCommon,Std.Data.ByteSlice,Std.Data.HashMap,Std.Data.HashSet,Std.Data.TreeMap,Std.Net.Addr,Std.Sync.Barrier,Std.Sync.Channel,Std.Sync.Mutex,Std.Sync.RecursiveMutex,Std.Sync.SharedMutex,Std.Time)))
+  (run sh %{dep:build_library.sh} lean_lib
+  Init,Lean.Cadical.Internal,Lean.Compiler.FFI,Lean.Data.Json,Lean.Expr,Lean.Runtime,Lean.Util.FindExpr,Lean.Util.InstantiateLevelParams,Lean.Util.ReplaceExpr,Lean.Util.ShareCommon,Std.Data.ByteSlice,Std.Data.HashMap,Std.Data.HashSet,Std.Data.TreeMap,Std.Net.Addr,Std.Sync.Barrier,Std.Sync.Channel,Std.Sync.Mutex,Std.Sync.RecursiveMutex,Std.Sync.SharedMutex,Std.Time
+  -O3 -dflambda-invariants -flambda2-kind-checks)))
 
 ; Apppath: OxCaml, with -O3 -dflambda-invariants -flambda2-kind-checks
 
@@ -6345,7 +6257,7 @@
  (enabled_if (= %{context_name} main))
  (targets Apppath.cmi Apppath.cmx Apppath.o Apppath.olean Apppath.lcnf
   Apppath.mli Apppath.lean-deps Apppath.lean-user)
- (deps Apppath.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Apppath.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Apppath.lean)))
@@ -6353,7 +6265,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Apppath.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Apppath.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Apppath.cmi
   Apppath.cmx Apppath.o Apppath.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -6378,7 +6290,8 @@
  (enabled_if (= %{context_name} main))
  (targets Arraydrops.cmi Arraydrops.cmx Arraydrops.o Arraydrops.olean
   Arraydrops.lcnf Arraydrops.mli Arraydrops.lean-deps Arraydrops.lean-user)
- (deps Arraydrops.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Arraydrops.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Arraydrops.lean)))
@@ -6386,8 +6299,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Arraydrops.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Arraydrops.cmi
-  Arraydrops.cmx Arraydrops.o Arraydrops.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Arraydrops.cmi Arraydrops.cmx Arraydrops.o Arraydrops.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Arraydrops.exe Arraydrops.cmx)))
@@ -6411,7 +6324,8 @@
  (enabled_if (= %{context_name} main))
  (targets Arrayleaves.cmi Arrayleaves.cmx Arrayleaves.o Arrayleaves.olean
   Arrayleaves.lcnf Arrayleaves.mli Arrayleaves.lean-deps Arrayleaves.lean-user)
- (deps Arrayleaves.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Arrayleaves.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Arrayleaves.lean)))
@@ -6419,8 +6333,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Arrayleaves.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Arrayleaves.cmi
-  Arrayleaves.cmx Arrayleaves.o Arrayleaves.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Arrayleaves.cmi Arrayleaves.cmx Arrayleaves.o Arrayleaves.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Arrayleaves.exe Arrayleaves.cmx)))
@@ -6431,7 +6345,6 @@
  (targets Arrayleaves.status Arrayleaves.stdout Arrayleaves.stderr)
  (deps Arrayleaves.exe stderr.rules (sandbox always) Arrayleaves.native.status
   Arrayleaves.native.stdout Arrayleaves.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Arrayleaves.native.status -stdout Arrayleaves.native.stdout -stderr
@@ -6444,7 +6357,8 @@
  (enabled_if (= %{context_name} main))
  (targets Arrayprefix.cmi Arrayprefix.cmx Arrayprefix.o Arrayprefix.olean
   Arrayprefix.lcnf Arrayprefix.mli Arrayprefix.lean-deps Arrayprefix.lean-user)
- (deps Arrayprefix.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Arrayprefix.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Arrayprefix.lean)))
@@ -6452,8 +6366,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Arrayprefix.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Arrayprefix.cmi
-  Arrayprefix.cmx Arrayprefix.o Arrayprefix.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Arrayprefix.cmi Arrayprefix.cmx Arrayprefix.o Arrayprefix.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Arrayprefix.exe Arrayprefix.cmx)))
@@ -6477,7 +6391,7 @@
  (enabled_if (= %{context_name} main))
  (targets Arrays.cmi Arrays.cmx Arrays.o Arrays.olean Arrays.lcnf Arrays.mli
   Arrays.lean-deps Arrays.lean-user)
- (deps Arrays.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Arrays.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Arrays.lean)))
@@ -6493,7 +6407,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Arrays.exe Arrays_main.cmi Arrays_main.cmx Arrays_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Arrays.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Arrays.cmi
   Arrays.cmx Arrays.o Arrays.lean-user Arrays_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -6505,7 +6419,6 @@
  (targets Arrays.status Arrays.stdout Arrays.stderr)
  (deps Arrays.exe stderr.rules (sandbox always) Arrays.native.status
   Arrays.native.stdout Arrays.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Arrays.native.status -stdout Arrays.native.stdout -stderr
@@ -6518,7 +6431,8 @@
  (enabled_if (= %{context_name} main))
  (targets Arraystores.cmi Arraystores.cmx Arraystores.o Arraystores.olean
   Arraystores.lcnf Arraystores.mli Arraystores.lean-deps Arraystores.lean-user)
- (deps Arraystores.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Arraystores.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Arraystores.lean)))
@@ -6526,8 +6440,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Arraystores.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Arraystores.cmi
-  Arraystores.cmx Arraystores.o Arraystores.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Arraystores.cmi Arraystores.cmx Arraystores.o Arraystores.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Arraystores.exe Arraystores.cmx)))
@@ -6552,7 +6466,7 @@
  (targets Arrayversions.cmi Arrayversions.cmx Arrayversions.o
   Arrayversions.olean Arrayversions.lcnf Arrayversions.mli
   Arrayversions.lean-deps Arrayversions.lean-user)
- (deps Arrayversions.lean lean_lib lean_backend.key
+ (deps Arrayversions.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -6570,7 +6484,7 @@
  (enabled_if (= %{context_name} main))
  (targets Arrayversions.exe Arrayversions_main.cmi Arrayversions_main.cmx
   Arrayversions_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Arrayversions.cmi Arrayversions.cmx Arrayversions.o Arrayversions.lean-user
   Arrayversions_main.ml)
  (action
@@ -6598,7 +6512,8 @@
  (enabled_if (= %{context_name} main))
  (targets Attemptdefs.cmi Attemptdefs.cmx Attemptdefs.o Attemptdefs.olean
   Attemptdefs.lcnf Attemptdefs.mli Attemptdefs.lean-deps Attemptdefs.lean-user)
- (deps Attemptdefs.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Attemptdefs.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Attemptdefs.lean)))
@@ -6609,7 +6524,7 @@
  (enabled_if (= %{context_name} main))
  (targets Bignats.cmi Bignats.cmx Bignats.o Bignats.olean Bignats.lcnf
   Bignats.mli Bignats.lean-deps Bignats.lean-user)
- (deps Bignats.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Bignats.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Bignats.lean)))
@@ -6625,7 +6540,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Bignats.exe Bignats_main.cmi Bignats_main.cmx Bignats_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Bignats.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Bignats.cmi
   Bignats.cmx Bignats.o Bignats.lean-user Bignats_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -6637,7 +6552,6 @@
  (targets Bignats.status Bignats.stdout Bignats.stderr)
  (deps Bignats.exe stderr.rules (sandbox always) Bignats.native.status
   Bignats.native.stdout Bignats.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Bignats.native.status -stdout Bignats.native.stdout -stderr
@@ -6650,7 +6564,8 @@
  (enabled_if (= %{context_name} main))
  (targets Boxeddrop.cmi Boxeddrop.cmx Boxeddrop.o Boxeddrop.olean
   Boxeddrop.lcnf Boxeddrop.mli Boxeddrop.lean-deps Boxeddrop.lean-user)
- (deps Boxeddrop.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Boxeddrop.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Boxeddrop.lean)))
@@ -6658,8 +6573,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Boxeddrop.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Boxeddrop.cmi
-  Boxeddrop.cmx Boxeddrop.o Boxeddrop.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Boxeddrop.cmi Boxeddrop.cmx Boxeddrop.o Boxeddrop.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Boxeddrop.exe Boxeddrop.cmx)))
@@ -6684,7 +6599,7 @@
  (targets Brokenslices.cmi Brokenslices.cmx Brokenslices.o Brokenslices.olean
   Brokenslices.lcnf Brokenslices.mli Brokenslices.lean-deps
   Brokenslices.lean-user)
- (deps Brokenslices.lean lean_lib lean_backend.key
+ (deps Brokenslices.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -6702,8 +6617,9 @@
  (enabled_if (= %{context_name} main))
  (targets Brokenslices.exe Brokenslices_main.cmi Brokenslices_main.cmx
   Brokenslices_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Brokenslices.cmi
-  Brokenslices.cmx Brokenslices.o Brokenslices.lean-user Brokenslices_main.ml)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Brokenslices.cmi Brokenslices.cmx Brokenslices.o Brokenslices.lean-user
+  Brokenslices_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Brokenslices.exe Brokenslices.cmx
@@ -6716,7 +6632,6 @@
  (deps Brokenslices.exe stderr.rules (sandbox always)
   Brokenslices.native.status Brokenslices.native.stdout
   Brokenslices.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Brokenslices.native.status -stdout Brokenslices.native.stdout
@@ -6729,7 +6644,8 @@
  (enabled_if (= %{context_name} main))
  (targets Bytearrays.cmi Bytearrays.cmx Bytearrays.o Bytearrays.olean
   Bytearrays.lcnf Bytearrays.mli Bytearrays.lean-deps Bytearrays.lean-user)
- (deps Bytearrays.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Bytearrays.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Bytearrays.lean)))
@@ -6746,8 +6662,9 @@
  (enabled_if (= %{context_name} main))
  (targets Bytearrays.exe Bytearrays_main.cmi Bytearrays_main.cmx
   Bytearrays_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Bytearrays.cmi
-  Bytearrays.cmx Bytearrays.o Bytearrays.lean-user Bytearrays_main.ml)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Bytearrays.cmi Bytearrays.cmx Bytearrays.o Bytearrays.lean-user
+  Bytearrays_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Bytearrays.exe Bytearrays.cmx Bytearrays_main.ml)))
@@ -6758,7 +6675,6 @@
  (targets Bytearrays.status Bytearrays.stdout Bytearrays.stderr)
  (deps Bytearrays.exe stderr.rules (sandbox always) Bytearrays.native.status
   Bytearrays.native.stdout Bytearrays.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Bytearrays.native.status -stdout Bytearrays.native.stdout -stderr
@@ -6772,7 +6688,7 @@
  (targets Byteliterals.cmi Byteliterals.cmx Byteliterals.o Byteliterals.olean
   Byteliterals.lcnf Byteliterals.mli Byteliterals.lean-deps
   Byteliterals.lean-user)
- (deps Byteliterals.lean lean_lib lean_backend.key
+ (deps Byteliterals.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -6790,8 +6706,9 @@
  (enabled_if (= %{context_name} main))
  (targets Byteliterals.exe Byteliterals_main.cmi Byteliterals_main.cmx
   Byteliterals_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Byteliterals.cmi
-  Byteliterals.cmx Byteliterals.o Byteliterals.lean-user Byteliterals_main.ml)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Byteliterals.cmi Byteliterals.cmx Byteliterals.o Byteliterals.lean-user
+  Byteliterals_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Byteliterals.exe Byteliterals.cmx
@@ -6804,7 +6721,6 @@
  (deps Byteliterals.exe stderr.rules (sandbox always)
   Byteliterals.native.status Byteliterals.native.stdout
   Byteliterals.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Byteliterals.native.status -stdout Byteliterals.native.stdout
@@ -6817,7 +6733,8 @@
  (enabled_if (= %{context_name} main))
  (targets Byteslices.cmi Byteslices.cmx Byteslices.o Byteslices.olean
   Byteslices.lcnf Byteslices.mli Byteslices.lean-deps Byteslices.lean-user)
- (deps Byteslices.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Byteslices.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Byteslices.lean)))
@@ -6834,8 +6751,9 @@
  (enabled_if (= %{context_name} main))
  (targets Byteslices.exe Byteslices_main.cmi Byteslices_main.cmx
   Byteslices_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Byteslices.cmi
-  Byteslices.cmx Byteslices.o Byteslices.lean-user Byteslices_main.ml)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Byteslices.cmi Byteslices.cmx Byteslices.o Byteslices.lean-user
+  Byteslices_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Byteslices.exe Byteslices.cmx Byteslices_main.ml)))
@@ -6846,7 +6764,6 @@
  (targets Byteslices.status Byteslices.stdout Byteslices.stderr)
  (deps Byteslices.exe stderr.rules (sandbox always) Byteslices.native.status
   Byteslices.native.stdout Byteslices.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Byteslices.native.status -stdout Byteslices.native.stdout -stderr
@@ -6859,7 +6776,8 @@
  (enabled_if (= %{context_name} main))
  (targets Cancelrace.cmi Cancelrace.cmx Cancelrace.o Cancelrace.olean
   Cancelrace.lcnf Cancelrace.mli Cancelrace.lean-deps Cancelrace.lean-user)
- (deps Cancelrace.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Cancelrace.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Cancelrace.lean)))
@@ -6867,8 +6785,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Cancelrace.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Cancelrace.cmi
-  Cancelrace.cmx Cancelrace.o Cancelrace.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Cancelrace.cmi Cancelrace.cmx Cancelrace.o Cancelrace.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Cancelrace.exe Cancelrace.cmx)))
@@ -6893,7 +6811,7 @@
  (targets Capturedvalues.cmi Capturedvalues.cmx Capturedvalues.o
   Capturedvalues.olean Capturedvalues.lcnf Capturedvalues.mli
   Capturedvalues.lean-deps Capturedvalues.lean-user)
- (deps Capturedvalues.lean lean_lib lean_backend.key
+ (deps Capturedvalues.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -6902,7 +6820,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Capturedvalues.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Capturedvalues.cmi Capturedvalues.cmx Capturedvalues.o
   Capturedvalues.lean-user)
  (action
@@ -6916,7 +6834,6 @@
  (deps Capturedvalues.exe stderr.rules (sandbox always)
   Capturedvalues.native.status Capturedvalues.native.stdout
   Capturedvalues.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Capturedvalues.native.status -stdout Capturedvalues.native.stdout
@@ -6929,7 +6846,8 @@
  (enabled_if (= %{context_name} main))
  (targets Chainend.cmi Chainend.cmx Chainend.o Chainend.olean Chainend.lcnf
   Chainend.mli Chainend.lean-deps Chainend.lean-user)
- (deps Chainend.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Chainend.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Chainend.lean)))
@@ -6937,7 +6855,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Chainend.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Chainend.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Chainend.cmi
   Chainend.cmx Chainend.o Chainend.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -6962,7 +6880,8 @@
  (enabled_if (= %{context_name} main))
  (targets Childenv.cmi Childenv.cmx Childenv.o Childenv.olean Childenv.lcnf
   Childenv.mli Childenv.lean-deps Childenv.lean-user)
- (deps Childenv.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Childenv.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Childenv.lean)))
@@ -6970,7 +6889,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Childenv.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Childenv.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Childenv.cmi
   Childenv.cmx Childenv.o Childenv.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -6995,7 +6914,8 @@
  (enabled_if (= %{context_name} main))
  (targets Childinput.cmi Childinput.cmx Childinput.o Childinput.olean
   Childinput.lcnf Childinput.mli Childinput.lean-deps Childinput.lean-user)
- (deps Childinput.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Childinput.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Childinput.lean)))
@@ -7003,8 +6923,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Childinput.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Childinput.cmi
-  Childinput.cmx Childinput.o Childinput.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Childinput.cmi Childinput.cmx Childinput.o Childinput.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Childinput.exe Childinput.cmx)))
@@ -7028,7 +6948,8 @@
  (enabled_if (= %{context_name} main))
  (targets Childreaps.cmi Childreaps.cmx Childreaps.o Childreaps.olean
   Childreaps.lcnf Childreaps.mli Childreaps.lean-deps Childreaps.lean-user)
- (deps Childreaps.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Childreaps.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Childreaps.lean)))
@@ -7036,8 +6957,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Childreaps.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Childreaps.cmi
-  Childreaps.cmx Childreaps.o Childreaps.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Childreaps.cmi Childreaps.cmx Childreaps.o Childreaps.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Childreaps.exe Childreaps.cmx)))
@@ -7062,7 +6983,7 @@
  (targets Childsignals.cmi Childsignals.cmx Childsignals.o Childsignals.olean
   Childsignals.lcnf Childsignals.mli Childsignals.lean-deps
   Childsignals.lean-user)
- (deps Childsignals.lean lean_lib lean_backend.key
+ (deps Childsignals.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7071,8 +6992,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Childsignals.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Childsignals.cmi
-  Childsignals.cmx Childsignals.o Childsignals.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Childsignals.cmi Childsignals.cmx Childsignals.o Childsignals.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Childsignals.exe Childsignals.cmx)))
@@ -7097,7 +7018,8 @@
  (enabled_if (= %{context_name} main))
  (targets Childwaits.cmi Childwaits.cmx Childwaits.o Childwaits.olean
   Childwaits.lcnf Childwaits.mli Childwaits.lean-deps Childwaits.lean-user)
- (deps Childwaits.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Childwaits.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Childwaits.lean)))
@@ -7105,8 +7027,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Childwaits.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Childwaits.cmi
-  Childwaits.cmx Childwaits.o Childwaits.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Childwaits.cmi Childwaits.cmx Childwaits.o Childwaits.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Childwaits.exe Childwaits.cmx)))
@@ -7131,7 +7053,7 @@
  (targets Closedcopies.cmi Closedcopies.cmx Closedcopies.o Closedcopies.olean
   Closedcopies.lcnf Closedcopies.mli Closedcopies.lean-deps
   Closedcopies.lean-user)
- (deps Closedcopies.lean lean_lib lean_backend.key
+ (deps Closedcopies.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7140,8 +7062,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Closedcopies.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Closedcopies.cmi
-  Closedcopies.cmx Closedcopies.o Closedcopies.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Closedcopies.cmi Closedcopies.cmx Closedcopies.o Closedcopies.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Closedcopies.exe Closedcopies.cmx)))
@@ -7153,7 +7075,6 @@
  (deps Closedcopies.exe stderr.rules (sandbox always)
   Closedcopies.native.status Closedcopies.native.stdout
   Closedcopies.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Closedcopies.native.status -stdout Closedcopies.native.stdout
@@ -7167,7 +7088,7 @@
  (targets Closedinplace.cmi Closedinplace.cmx Closedinplace.o
   Closedinplace.olean Closedinplace.lcnf Closedinplace.mli
   Closedinplace.lean-deps Closedinplace.lean-user)
- (deps Closedinplace.lean lean_lib lean_backend.key
+ (deps Closedinplace.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7176,7 +7097,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Closedinplace.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Closedinplace.cmi Closedinplace.cmx Closedinplace.o Closedinplace.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7189,7 +7110,6 @@
  (deps Closedinplace.exe stderr.rules (sandbox always)
   Closedinplace.native.status Closedinplace.native.stdout
   Closedinplace.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Closedinplace.native.status -stdout Closedinplace.native.stdout
@@ -7202,7 +7122,8 @@
  (enabled_if (= %{context_name} main))
  (targets Closedtasks.cmi Closedtasks.cmx Closedtasks.o Closedtasks.olean
   Closedtasks.lcnf Closedtasks.mli Closedtasks.lean-deps Closedtasks.lean-user)
- (deps Closedtasks.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Closedtasks.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Closedtasks.lean)))
@@ -7210,8 +7131,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Closedtasks.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Closedtasks.cmi
-  Closedtasks.cmx Closedtasks.o Closedtasks.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Closedtasks.cmi Closedtasks.cmx Closedtasks.o Closedtasks.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Closedtasks.exe Closedtasks.cmx)))
@@ -7235,7 +7156,8 @@
  (enabled_if (= %{context_name} main))
  (targets Closedterms.cmi Closedterms.cmx Closedterms.o Closedterms.olean
   Closedterms.lcnf Closedterms.mli Closedterms.lean-deps Closedterms.lean-user)
- (deps Closedterms.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Closedterms.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Closedterms.lean)))
@@ -7243,8 +7165,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Closedterms.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Closedterms.cmi
-  Closedterms.cmx Closedterms.o Closedterms.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Closedterms.cmi Closedterms.cmx Closedterms.o Closedterms.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Closedterms.exe Closedterms.cmx)))
@@ -7255,7 +7177,6 @@
  (targets Closedterms.status Closedterms.stdout Closedterms.stderr)
  (deps Closedterms.exe stderr.rules (sandbox always) Closedterms.native.status
   Closedterms.native.stdout Closedterms.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Closedterms.native.status -stdout Closedterms.native.stdout -stderr
@@ -7268,7 +7189,8 @@
  (enabled_if (= %{context_name} main))
  (targets Closures.cmi Closures.cmx Closures.o Closures.olean Closures.lcnf
   Closures.mli Closures.lean-deps Closures.lean-user)
- (deps Closures.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Closures.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Closures.lean)))
@@ -7284,7 +7206,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Closures.exe Closures_main.cmi Closures_main.cmx Closures_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Closures.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Closures.cmi
   Closures.cmx Closures.o Closures.lean-user Closures_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7296,7 +7218,6 @@
  (targets Closures.status Closures.stdout Closures.stderr)
  (deps Closures.exe stderr.rules (sandbox always) Closures.native.status
   Closures.native.stdout Closures.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Closures.native.status -stdout Closures.native.stdout -stderr
@@ -7310,7 +7231,7 @@
  (targets Computedindices.cmi Computedindices.cmx Computedindices.o
   Computedindices.olean Computedindices.lcnf Computedindices.mli
   Computedindices.lean-deps Computedindices.lean-user)
- (deps Computedindices.lean lean_lib lean_backend.key
+ (deps Computedindices.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7319,7 +7240,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Computedindices.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Computedindices.cmi Computedindices.cmx Computedindices.o
   Computedindices.lean-user)
  (action
@@ -7333,7 +7254,6 @@
  (deps Computedindices.exe stderr.rules (sandbox always)
   Computedindices.native.status Computedindices.native.stdout
   Computedindices.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Computedindices.native.status -stdout Computedindices.native.stdout
@@ -7347,7 +7267,7 @@
  (targets Computedtypes.cmi Computedtypes.cmx Computedtypes.o
   Computedtypes.olean Computedtypes.lcnf Computedtypes.mli
   Computedtypes.lean-deps Computedtypes.lean-user)
- (deps Computedtypes.lean lean_lib lean_backend.key
+ (deps Computedtypes.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7356,7 +7276,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Computedtypes.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Computedtypes.cmi Computedtypes.cmx Computedtypes.o Computedtypes.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7369,7 +7289,6 @@
  (deps Computedtypes.exe stderr.rules (sandbox always)
   Computedtypes.native.status Computedtypes.native.stdout
   Computedtypes.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Computedtypes.native.status -stdout Computedtypes.native.stdout
@@ -7382,7 +7301,7 @@
  (enabled_if (= %{context_name} main))
  (targets Console.cmi Console.cmx Console.o Console.olean Console.lcnf
   Console.mli Console.lean-deps Console.lean-user)
- (deps Console.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Console.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Console.lean)))
@@ -7390,7 +7309,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Console.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Console.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Console.cmi
   Console.cmx Console.o Console.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7402,7 +7321,6 @@
  (targets Console.status Console.stdout Console.stderr)
  (deps Console.exe stderr.rules (sandbox always) Console.stdin
   Console.native.status Console.native.stdout Console.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -stdin Console.stdin -status Console.native.status -stdout
@@ -7415,7 +7333,8 @@
  (enabled_if (= %{context_name} main))
  (targets Ctorindices.cmi Ctorindices.cmx Ctorindices.o Ctorindices.olean
   Ctorindices.lcnf Ctorindices.mli Ctorindices.lean-deps Ctorindices.lean-user)
- (deps Ctorindices.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Ctorindices.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Ctorindices.lean)))
@@ -7423,8 +7342,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Ctorindices.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Ctorindices.cmi
-  Ctorindices.cmx Ctorindices.o Ctorindices.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Ctorindices.cmi Ctorindices.cmx Ctorindices.o Ctorindices.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Ctorindices.exe Ctorindices.cmx)))
@@ -7435,7 +7354,6 @@
  (targets Ctorindices.status Ctorindices.stdout Ctorindices.stderr)
  (deps Ctorindices.exe stderr.rules (sandbox always) Ctorindices.native.status
   Ctorindices.native.stdout Ctorindices.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Ctorindices.native.status -stdout Ctorindices.native.stdout -stderr
@@ -7448,7 +7366,7 @@
  (enabled_if (= %{context_name} main))
  (targets Cyclic.cmi Cyclic.cmx Cyclic.o Cyclic.olean Cyclic.lcnf Cyclic.mli
   Cyclic.lean-deps Cyclic.lean-user)
- (deps Cyclic.lean lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps Cyclic.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Cyclicdefs.cmi Cyclicdefs.cmx Cyclicdefs.o Cyclicdefs.olean Cyclicdefs.lcnf
   Cyclicdefs.mli Cyclicdefs.lean-deps Cyclicdefs.lean-user)
  (action
@@ -7458,9 +7376,9 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Cyclic.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Cyclicdefs.cmi
-  Cyclicdefs.cmx Cyclicdefs.o Cyclicdefs.lean-user Cyclic.cmi Cyclic.cmx
-  Cyclic.o Cyclic.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Cyclicdefs.cmi Cyclicdefs.cmx Cyclicdefs.o Cyclicdefs.lean-user Cyclic.cmi
+  Cyclic.cmx Cyclic.o Cyclic.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Cyclic.exe Cyclicdefs.cmx Cyclic.cmx)))
@@ -7471,7 +7389,6 @@
  (targets Cyclic.status Cyclic.stdout Cyclic.stderr)
  (deps Cyclic.exe stderr.rules (sandbox always) Cyclic.native.status
   Cyclic.native.stdout Cyclic.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Cyclic.native.status -stdout Cyclic.native.stdout -stderr
@@ -7484,7 +7401,8 @@
  (enabled_if (= %{context_name} main))
  (targets Cyclicdefs.cmi Cyclicdefs.cmx Cyclicdefs.o Cyclicdefs.olean
   Cyclicdefs.lcnf Cyclicdefs.mli Cyclicdefs.lean-deps Cyclicdefs.lean-user)
- (deps Cyclicdefs.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Cyclicdefs.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Cyclicdefs.lean)))
@@ -7495,7 +7413,7 @@
  (enabled_if (= %{context_name} main))
  (targets Data.cmi Data.cmx Data.o Data.olean Data.lcnf Data.mli
   Data.lean-deps Data.lean-user)
- (deps Data.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Data.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Data.lean)))
@@ -7511,7 +7429,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Data.exe Data_main.cmi Data_main.cmx Data_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Data.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Data.cmi
   Data.cmx Data.o Data.lean-user Data_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7523,7 +7441,6 @@
  (targets Data.status Data.stdout Data.stderr)
  (deps Data.exe stderr.rules (sandbox always) Data.native.status
   Data.native.stdout Data.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Data.native.status -stdout Data.native.stdout -stderr
@@ -7536,7 +7453,7 @@
  (targets Dedicatedwait.cmi Dedicatedwait.cmx Dedicatedwait.o
   Dedicatedwait.olean Dedicatedwait.lcnf Dedicatedwait.mli
   Dedicatedwait.lean-deps Dedicatedwait.lean-user)
- (deps Dedicatedwait.lean lean_lib lean_backend.key
+ (deps Dedicatedwait.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7545,7 +7462,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Dedicatedwait.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Dedicatedwait.cmi Dedicatedwait.cmx Dedicatedwait.o Dedicatedwait.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7571,7 +7488,8 @@
  (enabled_if (= %{context_name} main))
  (targets Deepcopy.cmi Deepcopy.cmx Deepcopy.o Deepcopy.olean Deepcopy.lcnf
   Deepcopy.mli Deepcopy.lean-deps Deepcopy.lean-user)
- (deps Deepcopy.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Deepcopy.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Deepcopy.lean)))
@@ -7579,7 +7497,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Deepcopy.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Deepcopy.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Deepcopy.cmi
   Deepcopy.cmx Deepcopy.o Deepcopy.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7604,7 +7522,8 @@
  (enabled_if (= %{context_name} main))
  (targets Delayedend.cmi Delayedend.cmx Delayedend.o Delayedend.olean
   Delayedend.lcnf Delayedend.mli Delayedend.lean-deps Delayedend.lean-user)
- (deps Delayedend.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Delayedend.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Delayedend.lean)))
@@ -7612,8 +7531,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Delayedend.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Delayedend.cmi
-  Delayedend.cmx Delayedend.o Delayedend.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Delayedend.cmi Delayedend.cmx Delayedend.o Delayedend.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Delayedend.exe Delayedend.cmx)))
@@ -7638,7 +7557,7 @@
  (targets Descriptorchurn.cmi Descriptorchurn.cmx Descriptorchurn.o
   Descriptorchurn.olean Descriptorchurn.lcnf Descriptorchurn.mli
   Descriptorchurn.lean-deps Descriptorchurn.lean-user)
- (deps Descriptorchurn.lean lean_lib lean_backend.key
+ (deps Descriptorchurn.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7647,7 +7566,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Descriptorchurn.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Descriptorchurn.cmi Descriptorchurn.cmx Descriptorchurn.o
   Descriptorchurn.lean-user)
  (action
@@ -7675,7 +7594,7 @@
  (targets Dropdedicated.cmi Dropdedicated.cmx Dropdedicated.o
   Dropdedicated.olean Dropdedicated.lcnf Dropdedicated.mli
   Dropdedicated.lean-deps Dropdedicated.lean-user)
- (deps Dropdedicated.lean lean_lib lean_backend.key
+ (deps Dropdedicated.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7684,7 +7603,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Dropdedicated.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Dropdedicated.cmi Dropdedicated.cmx Dropdedicated.o Dropdedicated.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7711,7 +7630,7 @@
  (targets Droppedhandles.cmi Droppedhandles.cmx Droppedhandles.o
   Droppedhandles.olean Droppedhandles.lcnf Droppedhandles.mli
   Droppedhandles.lean-deps Droppedhandles.lean-user)
- (deps Droppedhandles.lean lean_lib lean_backend.key
+ (deps Droppedhandles.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7720,7 +7639,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Droppedhandles.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Droppedhandles.cmi Droppedhandles.cmx Droppedhandles.o
   Droppedhandles.lean-user)
  (action
@@ -7748,7 +7667,7 @@
  (targets Droppedpromises.cmi Droppedpromises.cmx Droppedpromises.o
   Droppedpromises.olean Droppedpromises.lcnf Droppedpromises.mli
   Droppedpromises.lean-deps Droppedpromises.lean-user)
- (deps Droppedpromises.lean lean_lib lean_backend.key
+ (deps Droppedpromises.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7757,7 +7676,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Droppedpromises.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Droppedpromises.cmi Droppedpromises.cmx Droppedpromises.o
   Droppedpromises.lean-user)
  (action
@@ -7784,7 +7703,8 @@
  (enabled_if (= %{context_name} main))
  (targets Endofinput.cmi Endofinput.cmx Endofinput.o Endofinput.olean
   Endofinput.lcnf Endofinput.mli Endofinput.lean-deps Endofinput.lean-user)
- (deps Endofinput.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Endofinput.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Endofinput.lean)))
@@ -7792,8 +7712,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Endofinput.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Endofinput.cmi
-  Endofinput.cmx Endofinput.o Endofinput.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Endofinput.cmi Endofinput.cmx Endofinput.o Endofinput.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Endofinput.exe Endofinput.cmx)))
@@ -7817,10 +7737,10 @@
  (enabled_if (= %{context_name} main))
  (targets Endorder.cmi Endorder.cmx Endorder.o Endorder.olean Endorder.lcnf
   Endorder.mli Endorder.lean-deps Endorder.lean-user)
- (deps Endorder.lean lean_lib lean_backend.key (sandbox preserve_file_kind)
-  Endorderdefs.cmi Endorderdefs.cmx Endorderdefs.o Endorderdefs.olean
-  Endorderdefs.lcnf Endorderdefs.mli Endorderdefs.lean-deps
-  Endorderdefs.lean-user)
+ (deps Endorder.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind) Endorderdefs.cmi Endorderdefs.cmx
+  Endorderdefs.o Endorderdefs.olean Endorderdefs.lcnf Endorderdefs.mli
+  Endorderdefs.lean-deps Endorderdefs.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Endorder.lean)))
@@ -7828,9 +7748,9 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Endorder.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Endorderdefs.cmi
-  Endorderdefs.cmx Endorderdefs.o Endorderdefs.lean-user Endorder.cmi
-  Endorder.cmx Endorder.o Endorder.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Endorderdefs.cmi Endorderdefs.cmx Endorderdefs.o Endorderdefs.lean-user
+  Endorder.cmi Endorder.cmx Endorder.o Endorder.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Endorder.exe Endorderdefs.cmx Endorder.cmx)))
@@ -7855,7 +7775,7 @@
  (targets Endorderdefs.cmi Endorderdefs.cmx Endorderdefs.o Endorderdefs.olean
   Endorderdefs.lcnf Endorderdefs.mli Endorderdefs.lean-deps
   Endorderdefs.lean-user)
- (deps Endorderdefs.lean lean_lib lean_backend.key
+ (deps Endorderdefs.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7867,7 +7787,8 @@
  (enabled_if (= %{context_name} main))
  (targets Erasedapply.cmi Erasedapply.cmx Erasedapply.o Erasedapply.olean
   Erasedapply.lcnf Erasedapply.mli Erasedapply.lean-deps Erasedapply.lean-user)
- (deps Erasedapply.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Erasedapply.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Erasedapply.lean)))
@@ -7875,8 +7796,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Erasedapply.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Erasedapply.cmi
-  Erasedapply.cmx Erasedapply.o Erasedapply.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Erasedapply.cmi Erasedapply.cmx Erasedapply.o Erasedapply.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Erasedapply.exe Erasedapply.cmx)))
@@ -7887,7 +7808,6 @@
  (targets Erasedapply.status Erasedapply.stdout Erasedapply.stderr)
  (deps Erasedapply.exe stderr.rules (sandbox always) Erasedapply.native.status
   Erasedapply.native.stdout Erasedapply.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Erasedapply.native.status -stdout Erasedapply.native.stdout -stderr
@@ -7900,7 +7820,8 @@
  (enabled_if (= %{context_name} main))
  (targets Exitcode.cmi Exitcode.cmx Exitcode.o Exitcode.olean Exitcode.lcnf
   Exitcode.mli Exitcode.lean-deps Exitcode.lean-user)
- (deps Exitcode.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Exitcode.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Exitcode.lean)))
@@ -7908,7 +7829,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Exitcode.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Exitcode.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Exitcode.cmi
   Exitcode.cmx Exitcode.o Exitcode.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7920,7 +7841,6 @@
  (targets Exitcode.status Exitcode.stdout Exitcode.stderr)
  (deps Exitcode.exe stderr.rules (sandbox always) Exitcode.args
   Exitcode.native.status Exitcode.native.stdout Exitcode.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -args Exitcode.args -status Exitcode.native.status -stdout
@@ -7933,7 +7853,8 @@
  (enabled_if (= %{context_name} main))
  (targets Exitdrop.cmi Exitdrop.cmx Exitdrop.o Exitdrop.olean Exitdrop.lcnf
   Exitdrop.mli Exitdrop.lean-deps Exitdrop.lean-user)
- (deps Exitdrop.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Exitdrop.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Exitdrop.lean)))
@@ -7941,7 +7862,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Exitdrop.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Exitdrop.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Exitdrop.cmi
   Exitdrop.cmx Exitdrop.o Exitdrop.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7966,7 +7887,7 @@
  (enabled_if (= %{context_name} main))
  (targets Exports.cmi Exports.cmx Exports.o Exports.olean Exports.lcnf
   Exports.mli Exports.lean-deps Exports.lean-user)
- (deps Exports.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Exports.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Exports.lean)))
@@ -7974,7 +7895,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Exports.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Exports.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Exports.cmi
   Exports.cmx Exports.o Exports.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -7986,7 +7907,6 @@
  (targets Exports.status Exports.stdout Exports.stderr)
  (deps Exports.exe stderr.rules (sandbox always) Exports.native.status
   Exports.native.stdout Exports.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Exports.native.status -stdout Exports.native.stdout -stderr
@@ -7999,7 +7919,8 @@
  (enabled_if (= %{context_name} main))
  (targets Exprbinders.cmi Exprbinders.cmx Exprbinders.o Exprbinders.olean
   Exprbinders.lcnf Exprbinders.mli Exprbinders.lean-deps Exprbinders.lean-user)
- (deps Exprbinders.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Exprbinders.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Exprbinders.lean)))
@@ -8007,8 +7928,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Exprbinders.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Exprbinders.cmi
-  Exprbinders.cmx Exprbinders.o Exprbinders.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Exprbinders.cmi Exprbinders.cmx Exprbinders.o Exprbinders.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Exprbinders.exe Exprbinders.cmx)))
@@ -8019,7 +7940,6 @@
  (targets Exprbinders.status Exprbinders.stdout Exprbinders.stderr)
  (deps Exprbinders.exe stderr.rules (sandbox always) Exprbinders.native.status
   Exprbinders.native.stdout Exprbinders.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Exprbinders.native.status -stdout Exprbinders.native.stdout -stderr
@@ -8032,7 +7952,8 @@
  (enabled_if (= %{context_name} main))
  (targets Exprbudgets.cmi Exprbudgets.cmx Exprbudgets.o Exprbudgets.olean
   Exprbudgets.lcnf Exprbudgets.mli Exprbudgets.lean-deps Exprbudgets.lean-user)
- (deps Exprbudgets.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Exprbudgets.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Exprbudgets.lean)))
@@ -8040,8 +7961,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Exprbudgets.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Exprbudgets.cmi
-  Exprbudgets.cmx Exprbudgets.o Exprbudgets.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Exprbudgets.cmi Exprbudgets.cmx Exprbudgets.o Exprbudgets.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Exprbudgets.exe Exprbudgets.cmx)))
@@ -8052,7 +7973,6 @@
  (targets Exprbudgets.status Exprbudgets.stdout Exprbudgets.stderr)
  (deps Exprbudgets.exe stderr.rules (sandbox always) Exprbudgets.native.status
   Exprbudgets.native.stdout Exprbudgets.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Exprbudgets.native.status -stdout Exprbudgets.native.stdout -stderr
@@ -8065,7 +7985,8 @@
  (enabled_if (= %{context_name} main))
  (targets Exprcopies.cmi Exprcopies.cmx Exprcopies.o Exprcopies.olean
   Exprcopies.lcnf Exprcopies.mli Exprcopies.lean-deps Exprcopies.lean-user)
- (deps Exprcopies.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Exprcopies.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Exprcopies.lean)))
@@ -8073,8 +7994,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Exprcopies.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Exprcopies.cmi
-  Exprcopies.cmx Exprcopies.o Exprcopies.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Exprcopies.cmi Exprcopies.cmx Exprcopies.o Exprcopies.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Exprcopies.exe Exprcopies.cmx)))
@@ -8085,7 +8006,6 @@
  (targets Exprcopies.status Exprcopies.stdout Exprcopies.stderr)
  (deps Exprcopies.exe stderr.rules (sandbox always) Exprcopies.native.status
   Exprcopies.native.stdout Exprcopies.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Exprcopies.native.status -stdout Exprcopies.native.stdout -stderr
@@ -8098,7 +8018,7 @@
  (enabled_if (= %{context_name} main))
  (targets Exprhyg.cmi Exprhyg.cmx Exprhyg.o Exprhyg.olean Exprhyg.lcnf
   Exprhyg.mli Exprhyg.lean-deps Exprhyg.lean-user)
- (deps Exprhyg.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Exprhyg.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Exprhyg.lean)))
@@ -8106,7 +8026,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Exprhyg.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Exprhyg.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Exprhyg.cmi
   Exprhyg.cmx Exprhyg.o Exprhyg.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -8118,7 +8038,6 @@
  (targets Exprhyg.status Exprhyg.stdout Exprhyg.stderr)
  (deps Exprhyg.exe stderr.rules (sandbox always) Exprhyg.native.status
   Exprhyg.native.stdout Exprhyg.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Exprhyg.native.status -stdout Exprhyg.native.stdout -stderr
@@ -8131,7 +8050,7 @@
  (enabled_if (= %{context_name} main))
  (targets Exprs.cmi Exprs.cmx Exprs.o Exprs.olean Exprs.lcnf Exprs.mli
   Exprs.lean-deps Exprs.lean-user)
- (deps Exprs.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Exprs.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Exprs.lean)))
@@ -8139,7 +8058,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Exprs.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Exprs.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Exprs.cmi
   Exprs.cmx Exprs.o Exprs.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -8151,7 +8070,6 @@
  (targets Exprs.status Exprs.stdout Exprs.stderr)
  (deps Exprs.exe stderr.rules (sandbox always) Exprs.native.status
   Exprs.native.stdout Exprs.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Exprs.native.status -stdout Exprs.native.stdout -stderr
@@ -8163,7 +8081,8 @@
  (enabled_if (= %{context_name} main))
  (targets Exprsearch.cmi Exprsearch.cmx Exprsearch.o Exprsearch.olean
   Exprsearch.lcnf Exprsearch.mli Exprsearch.lean-deps Exprsearch.lean-user)
- (deps Exprsearch.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Exprsearch.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Exprsearch.lean)))
@@ -8171,8 +8090,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Exprsearch.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Exprsearch.cmi
-  Exprsearch.cmx Exprsearch.o Exprsearch.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Exprsearch.cmi Exprsearch.cmx Exprsearch.o Exprsearch.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Exprsearch.exe Exprsearch.cmx)))
@@ -8183,7 +8102,6 @@
  (targets Exprsearch.status Exprsearch.stdout Exprsearch.stderr)
  (deps Exprsearch.exe stderr.rules (sandbox always) Exprsearch.native.status
   Exprsearch.native.stdout Exprsearch.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Exprsearch.native.status -stdout Exprsearch.native.stdout -stderr
@@ -8196,7 +8114,8 @@
  (enabled_if (= %{context_name} main))
  (targets Exprsubst.cmi Exprsubst.cmx Exprsubst.o Exprsubst.olean
   Exprsubst.lcnf Exprsubst.mli Exprsubst.lean-deps Exprsubst.lean-user)
- (deps Exprsubst.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Exprsubst.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Exprsubst.lean)))
@@ -8204,8 +8123,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Exprsubst.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Exprsubst.cmi
-  Exprsubst.cmx Exprsubst.o Exprsubst.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Exprsubst.cmi Exprsubst.cmx Exprsubst.o Exprsubst.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Exprsubst.exe Exprsubst.cmx)))
@@ -8216,7 +8135,6 @@
  (targets Exprsubst.status Exprsubst.stdout Exprsubst.stderr)
  (deps Exprsubst.exe stderr.rules (sandbox always) Exprsubst.native.status
   Exprsubst.native.stdout Exprsubst.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Exprsubst.native.status -stdout Exprsubst.native.stdout -stderr
@@ -8229,7 +8147,8 @@
  (enabled_if (= %{context_name} main))
  (targets Externproof.cmi Externproof.cmx Externproof.o Externproof.olean
   Externproof.lcnf Externproof.mli Externproof.lean-deps Externproof.lean-user)
- (deps Externproof.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Externproof.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Externproof.lean)))
@@ -8237,8 +8156,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Externproof.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Externproof.cmi
-  Externproof.cmx Externproof.o Externproof.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Externproof.cmi Externproof.cmx Externproof.o Externproof.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Externproof.exe Externproof.cmx)))
@@ -8249,7 +8168,6 @@
  (targets Externproof.status Externproof.stdout Externproof.stderr)
  (deps Externproof.exe stderr.rules (sandbox always) Externproof.native.status
   Externproof.native.stdout Externproof.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Externproof.native.status -stdout Externproof.native.stdout -stderr
@@ -8262,7 +8180,8 @@
  (enabled_if (= %{context_name} main))
  (targets Filelocks.cmi Filelocks.cmx Filelocks.o Filelocks.olean
   Filelocks.lcnf Filelocks.mli Filelocks.lean-deps Filelocks.lean-user)
- (deps Filelocks.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Filelocks.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Filelocks.lean)))
@@ -8270,8 +8189,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Filelocks.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Filelocks.cmi
-  Filelocks.cmx Filelocks.o Filelocks.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Filelocks.cmi Filelocks.cmx Filelocks.o Filelocks.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Filelocks.exe Filelocks.cmx)))
@@ -8295,7 +8214,7 @@
  (enabled_if (= %{context_name} main))
  (targets Files.cmi Files.cmx Files.o Files.olean Files.lcnf Files.mli
   Files.lean-deps Files.lean-user)
- (deps Files.lean lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps Files.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Attemptdefs.cmi Attemptdefs.cmx Attemptdefs.o Attemptdefs.olean
   Attemptdefs.lcnf Attemptdefs.mli Attemptdefs.lean-deps Attemptdefs.lean-user)
  (action
@@ -8305,9 +8224,9 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Files.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Attemptdefs.cmi
-  Attemptdefs.cmx Attemptdefs.o Attemptdefs.lean-user Files.cmi Files.cmx
-  Files.o Files.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Attemptdefs.cmi Attemptdefs.cmx Attemptdefs.o Attemptdefs.lean-user
+  Files.cmi Files.cmx Files.o Files.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Files.exe Attemptdefs.cmx Files.cmx)))
@@ -8330,7 +8249,8 @@
  (enabled_if (= %{context_name} main))
  (targets Firstcheck.cmi Firstcheck.cmx Firstcheck.o Firstcheck.olean
   Firstcheck.lcnf Firstcheck.mli Firstcheck.lean-deps Firstcheck.lean-user)
- (deps Firstcheck.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Firstcheck.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Firstcheck.lean)))
@@ -8338,8 +8258,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Firstcheck.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Firstcheck.cmi
-  Firstcheck.cmx Firstcheck.o Firstcheck.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Firstcheck.cmi Firstcheck.cmx Firstcheck.o Firstcheck.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Firstcheck.exe Firstcheck.cmx)))
@@ -8363,7 +8283,8 @@
  (enabled_if (= %{context_name} main))
  (targets Fixedwidth.cmi Fixedwidth.cmx Fixedwidth.o Fixedwidth.olean
   Fixedwidth.lcnf Fixedwidth.mli Fixedwidth.lean-deps Fixedwidth.lean-user)
- (deps Fixedwidth.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Fixedwidth.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Fixedwidth.lean)))
@@ -8380,8 +8301,9 @@
  (enabled_if (= %{context_name} main))
  (targets Fixedwidth.exe Fixedwidth_main.cmi Fixedwidth_main.cmx
   Fixedwidth_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Fixedwidth.cmi
-  Fixedwidth.cmx Fixedwidth.o Fixedwidth.lean-user Fixedwidth_main.ml)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Fixedwidth.cmi Fixedwidth.cmx Fixedwidth.o Fixedwidth.lean-user
+  Fixedwidth_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Fixedwidth.exe Fixedwidth.cmx Fixedwidth_main.ml)))
@@ -8392,7 +8314,6 @@
  (targets Fixedwidth.status Fixedwidth.stdout Fixedwidth.stderr)
  (deps Fixedwidth.exe stderr.rules (sandbox always) Fixedwidth.native.status
   Fixedwidth.native.stdout Fixedwidth.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Fixedwidth.native.status -stdout Fixedwidth.native.stdout -stderr
@@ -8406,7 +8327,7 @@
  (targets Floatliterals.cmi Floatliterals.cmx Floatliterals.o
   Floatliterals.olean Floatliterals.lcnf Floatliterals.mli
   Floatliterals.lean-deps Floatliterals.lean-user)
- (deps Floatliterals.lean lean_lib lean_backend.key
+ (deps Floatliterals.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -8424,7 +8345,7 @@
  (enabled_if (= %{context_name} main))
  (targets Floatliterals.exe Floatliterals_main.cmi Floatliterals_main.cmx
   Floatliterals_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Floatliterals.cmi Floatliterals.cmx Floatliterals.o Floatliterals.lean-user
   Floatliterals_main.ml)
  (action
@@ -8439,7 +8360,6 @@
  (deps Floatliterals.exe stderr.rules (sandbox always)
   Floatliterals.native.status Floatliterals.native.stdout
   Floatliterals.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Floatliterals.native.status -stdout Floatliterals.native.stdout
@@ -8452,7 +8372,7 @@
  (enabled_if (= %{context_name} main))
  (targets Floats.cmi Floats.cmx Floats.o Floats.olean Floats.lcnf Floats.mli
   Floats.lean-deps Floats.lean-user)
- (deps Floats.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Floats.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Floats.lean)))
@@ -8468,7 +8388,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Floats.exe Floats_main.cmi Floats_main.cmx Floats_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Floats.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Floats.cmi
   Floats.cmx Floats.o Floats.lean-user Floats_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -8480,7 +8400,6 @@
  (targets Floats.status Floats.stdout Floats.stderr)
  (deps Floats.exe stderr.rules (sandbox always) Floats.native.status
   Floats.native.stdout Floats.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Floats.native.status -stdout Floats.native.stdout -stderr
@@ -8493,7 +8412,8 @@
  (enabled_if (= %{context_name} main))
  (targets Forceexit.cmi Forceexit.cmx Forceexit.o Forceexit.olean
   Forceexit.lcnf Forceexit.mli Forceexit.lean-deps Forceexit.lean-user)
- (deps Forceexit.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Forceexit.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Forceexit.lean)))
@@ -8501,8 +8421,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Forceexit.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Forceexit.cmi
-  Forceexit.cmx Forceexit.o Forceexit.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Forceexit.cmi Forceexit.cmx Forceexit.o Forceexit.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Forceexit.exe Forceexit.cmx)))
@@ -8526,7 +8446,7 @@
  (enabled_if (= %{context_name} main))
  (targets Handles.cmi Handles.cmx Handles.o Handles.olean Handles.lcnf
   Handles.mli Handles.lean-deps Handles.lean-user)
- (deps Handles.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Handles.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Handles.lean)))
@@ -8534,7 +8454,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Handles.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Handles.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Handles.cmi
   Handles.cmx Handles.o Handles.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -8559,7 +8479,8 @@
  (enabled_if (= %{context_name} main))
  (targets Heldtasks.cmi Heldtasks.cmx Heldtasks.o Heldtasks.olean
   Heldtasks.lcnf Heldtasks.mli Heldtasks.lean-deps Heldtasks.lean-user)
- (deps Heldtasks.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Heldtasks.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Heldtasks.lean)))
@@ -8567,8 +8488,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Heldtasks.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Heldtasks.cmi
-  Heldtasks.cmx Heldtasks.o Heldtasks.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Heldtasks.cmi Heldtasks.cmx Heldtasks.o Heldtasks.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Heldtasks.exe Heldtasks.cmx)))
@@ -8592,7 +8513,8 @@
  (enabled_if (= %{context_name} main))
  (targets Heldwait.cmi Heldwait.cmx Heldwait.o Heldwait.olean Heldwait.lcnf
   Heldwait.mli Heldwait.lean-deps Heldwait.lean-user)
- (deps Heldwait.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Heldwait.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Heldwait.lean)))
@@ -8600,7 +8522,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Heldwait.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Heldwait.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Heldwait.cmi
   Heldwait.cmx Heldwait.o Heldwait.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -8625,7 +8547,7 @@
  (enabled_if (= %{context_name} main))
  (targets Hello.cmi Hello.cmx Hello.o Hello.olean Hello.lcnf Hello.mli
   Hello.lean-deps Hello.lean-user)
- (deps Hello.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Hello.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Hello.lean)))
@@ -8633,7 +8555,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Hello.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Hello.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Hello.cmi
   Hello.cmx Hello.o Hello.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -8645,7 +8567,6 @@
  (targets Hello.status Hello.stdout Hello.stderr)
  (deps Hello.exe stderr.rules (sandbox always) Hello.native.status
   Hello.native.stdout Hello.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Hello.native.status -stdout Hello.native.stdout -stderr
@@ -8657,7 +8578,8 @@
  (enabled_if (= %{context_name} main))
  (targets Hypotheses.cmi Hypotheses.cmx Hypotheses.o Hypotheses.olean
   Hypotheses.lcnf Hypotheses.mli Hypotheses.lean-deps Hypotheses.lean-user)
- (deps Hypotheses.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Hypotheses.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Hypotheses.lean)))
@@ -8674,8 +8596,9 @@
  (enabled_if (= %{context_name} main))
  (targets Hypotheses.exe Hypotheses_main.cmi Hypotheses_main.cmx
   Hypotheses_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Hypotheses.cmi
-  Hypotheses.cmx Hypotheses.o Hypotheses.lean-user Hypotheses_main.ml)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Hypotheses.cmi Hypotheses.cmx Hypotheses.o Hypotheses.lean-user
+  Hypotheses_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Hypotheses.exe Hypotheses.cmx Hypotheses_main.ml)))
@@ -8686,7 +8609,6 @@
  (targets Hypotheses.status Hypotheses.stdout Hypotheses.stderr)
  (deps Hypotheses.exe stderr.rules (sandbox always) Hypotheses.native.status
   Hypotheses.native.stdout Hypotheses.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Hypotheses.native.status -stdout Hypotheses.native.stdout -stderr
@@ -8699,7 +8621,8 @@
  (enabled_if (= %{context_name} main))
  (targets Identity.cmi Identity.cmx Identity.o Identity.olean Identity.lcnf
   Identity.mli Identity.lean-deps Identity.lean-user)
- (deps Identity.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Identity.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Identity.lean)))
@@ -8707,7 +8630,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Identity.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Identity.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Identity.cmi
   Identity.cmx Identity.o Identity.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -8719,7 +8642,6 @@
  (targets Identity.status Identity.stdout Identity.stderr)
  (deps Identity.exe stderr.rules (sandbox always) Identity.native.status
   Identity.native.stdout Identity.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Identity.native.status -stdout Identity.native.stdout -stderr
@@ -8732,7 +8654,8 @@
  (enabled_if (= %{context_name} main))
  (targets Idledrop.cmi Idledrop.cmx Idledrop.o Idledrop.olean Idledrop.lcnf
   Idledrop.mli Idledrop.lean-deps Idledrop.lean-user)
- (deps Idledrop.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Idledrop.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Idledrop.lean)))
@@ -8740,7 +8663,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Idledrop.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Idledrop.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Idledrop.cmi
   Idledrop.cmx Idledrop.o Idledrop.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -8766,7 +8689,7 @@
   (and (= %{context_name} main) (<> %{env:LEAN_TEST_IMPORT_ALL=} "")))
  (targets Importall.cmi Importall.cmx Importall.o Importall.olean
   Importall.lcnf Importall.mli Importall.lean-deps Importall.lean-user)
- (deps Importall.lean lean_lib_all lean_backend.key
+ (deps Importall.lean lean_lib_all.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -8776,7 +8699,7 @@
  (enabled_if
   (and (= %{context_name} main) (<> %{env:LEAN_TEST_IMPORT_ALL=} "")))
  (targets Importall.exe)
- (deps lean_lib_all lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib_all.key lean_backend.key (sandbox preserve_file_kind)
   Importall.cmi Importall.cmx Importall.o Importall.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -8789,7 +8712,6 @@
  (targets Importall.status Importall.stdout Importall.stderr)
  (deps Importall.exe stderr.rules (sandbox always) Importall.native.status
   Importall.native.stdout Importall.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Importall.native.status -stdout Importall.native.stdout -stderr
@@ -8803,7 +8725,7 @@
  (targets Indexderived.cmi Indexderived.cmx Indexderived.o Indexderived.olean
   Indexderived.lcnf Indexderived.mli Indexderived.lean-deps
   Indexderived.lean-user)
- (deps Indexderived.lean lean_lib lean_backend.key
+ (deps Indexderived.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -8812,8 +8734,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Indexderived.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Indexderived.cmi
-  Indexderived.cmx Indexderived.o Indexderived.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Indexderived.cmi Indexderived.cmx Indexderived.o Indexderived.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Indexderived.exe Indexderived.cmx)))
@@ -8825,7 +8747,6 @@
  (deps Indexderived.exe stderr.rules (sandbox always)
   Indexderived.native.status Indexderived.native.stdout
   Indexderived.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Indexderived.native.status -stdout Indexderived.native.stdout
@@ -8839,7 +8760,7 @@
  (targets Indexextract.cmi Indexextract.cmx Indexextract.o Indexextract.olean
   Indexextract.lcnf Indexextract.mli Indexextract.lean-deps
   Indexextract.lean-user)
- (deps Indexextract.lean lean_lib lean_backend.key
+ (deps Indexextract.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -8848,8 +8769,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Indexextract.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Indexextract.cmi
-  Indexextract.cmx Indexextract.o Indexextract.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Indexextract.cmi Indexextract.cmx Indexextract.o Indexextract.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Indexextract.exe Indexextract.cmx)))
@@ -8861,7 +8782,6 @@
  (deps Indexextract.exe stderr.rules (sandbox always)
   Indexextract.native.status Indexextract.native.stdout
   Indexextract.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Indexextract.native.status -stdout Indexextract.native.stdout
@@ -8874,7 +8794,8 @@
  (enabled_if (= %{context_name} main))
  (targets Indexnames.cmi Indexnames.cmx Indexnames.o Indexnames.olean
   Indexnames.lcnf Indexnames.mli Indexnames.lean-deps Indexnames.lean-user)
- (deps Indexnames.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Indexnames.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Indexnames.lean)))
@@ -8882,8 +8803,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Indexnames.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Indexnames.cmi
-  Indexnames.cmx Indexnames.o Indexnames.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Indexnames.cmi Indexnames.cmx Indexnames.o Indexnames.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Indexnames.exe Indexnames.cmx)))
@@ -8894,7 +8815,6 @@
  (targets Indexnames.status Indexnames.stdout Indexnames.stderr)
  (deps Indexnames.exe stderr.rules (sandbox always) Indexnames.native.status
   Indexnames.native.stdout Indexnames.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Indexnames.native.status -stdout Indexnames.native.stdout -stderr
@@ -8907,10 +8827,10 @@
  (enabled_if (= %{context_name} main))
  (targets Indextypes.cmi Indextypes.cmx Indextypes.o Indextypes.olean
   Indextypes.lcnf Indextypes.mli Indextypes.lean-deps Indextypes.lean-user)
- (deps Indextypes.lean lean_lib lean_backend.key (sandbox preserve_file_kind)
-  Indextypesdefs.cmi Indextypesdefs.cmx Indextypesdefs.o Indextypesdefs.olean
-  Indextypesdefs.lcnf Indextypesdefs.mli Indextypesdefs.lean-deps
-  Indextypesdefs.lean-user)
+ (deps Indextypes.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind) Indextypesdefs.cmi Indextypesdefs.cmx
+  Indextypesdefs.o Indextypesdefs.olean Indextypesdefs.lcnf Indextypesdefs.mli
+  Indextypesdefs.lean-deps Indextypesdefs.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Indextypes.lean)))
@@ -8918,7 +8838,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Indextypes.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Indextypesdefs.cmi Indextypesdefs.cmx Indextypesdefs.o
   Indextypesdefs.lean-user Indextypes.cmi Indextypes.cmx Indextypes.o
   Indextypes.lean-user)
@@ -8932,7 +8852,6 @@
  (targets Indextypes.status Indextypes.stdout Indextypes.stderr)
  (deps Indextypes.exe stderr.rules (sandbox always) Indextypes.native.status
   Indextypes.native.stdout Indextypes.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Indextypes.native.status -stdout Indextypes.native.stdout -stderr
@@ -8946,7 +8865,7 @@
  (targets Indextypesdefs.cmi Indextypesdefs.cmx Indextypesdefs.o
   Indextypesdefs.olean Indextypesdefs.lcnf Indextypesdefs.mli
   Indextypesdefs.lean-deps Indextypesdefs.lean-user)
- (deps Indextypesdefs.lean lean_lib lean_backend.key
+ (deps Indextypesdefs.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -8958,7 +8877,8 @@
  (enabled_if (= %{context_name} main))
  (targets Initattrs.cmi Initattrs.cmx Initattrs.o Initattrs.olean
   Initattrs.lcnf Initattrs.mli Initattrs.lean-deps Initattrs.lean-user)
- (deps Initattrs.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Initattrs.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Initattrs.lean)))
@@ -8966,8 +8886,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Initattrs.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Initattrs.cmi
-  Initattrs.cmx Initattrs.o Initattrs.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Initattrs.cmi Initattrs.cmx Initattrs.o Initattrs.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Initattrs.exe Initattrs.cmx)))
@@ -8978,7 +8898,6 @@
  (targets Initattrs.status Initattrs.stdout Initattrs.stderr)
  (deps Initattrs.exe stderr.rules (sandbox always) Initattrs.native.status
   Initattrs.native.stdout Initattrs.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Initattrs.native.status -stdout Initattrs.native.stdout -stderr
@@ -8991,7 +8910,8 @@
  (enabled_if (= %{context_name} main))
  (targets Initboxed.cmi Initboxed.cmx Initboxed.o Initboxed.olean
   Initboxed.lcnf Initboxed.mli Initboxed.lean-deps Initboxed.lean-user)
- (deps Initboxed.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Initboxed.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Initboxed.lean)))
@@ -8999,8 +8919,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Initboxed.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Initboxed.cmi
-  Initboxed.cmx Initboxed.o Initboxed.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Initboxed.cmi Initboxed.cmx Initboxed.o Initboxed.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Initboxed.exe Initboxed.cmx)))
@@ -9011,7 +8931,6 @@
  (targets Initboxed.status Initboxed.stdout Initboxed.stderr)
  (deps Initboxed.exe stderr.rules (sandbox always) Initboxed.native.status
   Initboxed.stdout.expected Initboxed.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Initboxed.native.status -stdout Initboxed.stdout.expected -stderr
@@ -9024,10 +8943,10 @@
  (enabled_if (= %{context_name} main))
  (targets Initfails.cmi Initfails.cmx Initfails.o Initfails.olean
   Initfails.lcnf Initfails.mli Initfails.lean-deps Initfails.lean-user)
- (deps Initfails.lean lean_lib lean_backend.key (sandbox preserve_file_kind)
-  Initfailsdefs.cmi Initfailsdefs.cmx Initfailsdefs.o Initfailsdefs.olean
-  Initfailsdefs.lcnf Initfailsdefs.mli Initfailsdefs.lean-deps
-  Initfailsdefs.lean-user)
+ (deps Initfails.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind) Initfailsdefs.cmi Initfailsdefs.cmx
+  Initfailsdefs.o Initfailsdefs.olean Initfailsdefs.lcnf Initfailsdefs.mli
+  Initfailsdefs.lean-deps Initfailsdefs.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Initfails.lean)))
@@ -9035,7 +8954,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Initfails.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Initfailsdefs.cmi Initfailsdefs.cmx Initfailsdefs.o Initfailsdefs.lean-user
   Initfails.cmi Initfails.cmx Initfails.o Initfails.lean-user)
  (action
@@ -9062,7 +8981,7 @@
  (targets Initfailsdefs.cmi Initfailsdefs.cmx Initfailsdefs.o
   Initfailsdefs.olean Initfailsdefs.lcnf Initfailsdefs.mli
   Initfailsdefs.lean-deps Initfailsdefs.lean-user)
- (deps Initfailsdefs.lean lean_lib lean_backend.key
+ (deps Initfailsdefs.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9074,7 +8993,8 @@
  (enabled_if (= %{context_name} main))
  (targets Initlate.cmi Initlate.cmx Initlate.o Initlate.olean Initlate.lcnf
   Initlate.mli Initlate.lean-deps Initlate.lean-user)
- (deps Initlate.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Initlate.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Initlate.lean)))
@@ -9082,7 +9002,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Initlate.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Initlate.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Initlate.cmi
   Initlate.cmx Initlate.o Initlate.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9094,7 +9014,6 @@
  (targets Initlate.status Initlate.stdout Initlate.stderr)
  (deps Initlate.exe stderr.rules (sandbox always) Initlate.native.status
   Initlate.native.stdout Initlate.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Initlate.native.status -stdout Initlate.native.stdout -stderr
@@ -9107,12 +9026,13 @@
  (enabled_if (= %{context_name} main))
  (targets Initmeta.cmi Initmeta.cmx Initmeta.o Initmeta.olean Initmeta.lcnf
   Initmeta.mli Initmeta.lean-deps Initmeta.lean-user)
- (deps Initmeta.lean lean_lib lean_backend.key (sandbox preserve_file_kind)
-  Initmetadefs.cmi Initmetadefs.cmx Initmetadefs.o Initmetadefs.olean
-  Initmetadefs.lcnf Initmetadefs.mli Initmetadefs.lean-deps
-  Initmetadefs.lean-user Initmetabuiltin.cmi Initmetabuiltin.cmx
-  Initmetabuiltin.o Initmetabuiltin.olean Initmetabuiltin.lcnf
-  Initmetabuiltin.mli Initmetabuiltin.lean-deps Initmetabuiltin.lean-user)
+ (deps Initmeta.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind) Initmetadefs.cmi Initmetadefs.cmx
+  Initmetadefs.o Initmetadefs.olean Initmetadefs.lcnf Initmetadefs.mli
+  Initmetadefs.lean-deps Initmetadefs.lean-user Initmetabuiltin.cmi
+  Initmetabuiltin.cmx Initmetabuiltin.o Initmetabuiltin.olean
+  Initmetabuiltin.lcnf Initmetabuiltin.mli Initmetabuiltin.lean-deps
+  Initmetabuiltin.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Initmeta.lean)))
@@ -9120,10 +9040,11 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Initmeta.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Initmetadefs.cmi
-  Initmetadefs.cmx Initmetadefs.o Initmetadefs.lean-user Initmetabuiltin.cmi
-  Initmetabuiltin.cmx Initmetabuiltin.o Initmetabuiltin.lean-user Initmeta.cmi
-  Initmeta.cmx Initmeta.o Initmeta.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Initmetadefs.cmi Initmetadefs.cmx Initmetadefs.o Initmetadefs.lean-user
+  Initmetabuiltin.cmi Initmetabuiltin.cmx Initmetabuiltin.o
+  Initmetabuiltin.lean-user Initmeta.cmi Initmeta.cmx Initmeta.o
+  Initmeta.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Initmeta.exe Initmetadefs.cmx Initmetabuiltin.cmx
@@ -9135,7 +9056,6 @@
  (targets Initmeta.status Initmeta.stdout Initmeta.stderr)
  (deps Initmeta.exe stderr.rules (sandbox always) Initmeta.native.status
   Initmeta.native.stdout Initmeta.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Initmeta.native.status -stdout Initmeta.native.stdout -stderr
@@ -9149,7 +9069,7 @@
  (targets Initmetabuiltin.cmi Initmetabuiltin.cmx Initmetabuiltin.o
   Initmetabuiltin.olean Initmetabuiltin.lcnf Initmetabuiltin.mli
   Initmetabuiltin.lean-deps Initmetabuiltin.lean-user)
- (deps Initmetabuiltin.lean lean_lib lean_backend.key
+ (deps Initmetabuiltin.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9162,7 +9082,7 @@
  (targets Initmetadefs.cmi Initmetadefs.cmx Initmetadefs.o Initmetadefs.olean
   Initmetadefs.lcnf Initmetadefs.mli Initmetadefs.lean-deps
   Initmetadefs.lean-user)
- (deps Initmetadefs.lean lean_lib lean_backend.key
+ (deps Initmetadefs.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9174,10 +9094,10 @@
  (enabled_if (= %{context_name} main))
  (targets Initorder.cmi Initorder.cmx Initorder.o Initorder.olean
   Initorder.lcnf Initorder.mli Initorder.lean-deps Initorder.lean-user)
- (deps Initorder.lean lean_lib lean_backend.key (sandbox preserve_file_kind)
-  Initorderdefs.cmi Initorderdefs.cmx Initorderdefs.o Initorderdefs.olean
-  Initorderdefs.lcnf Initorderdefs.mli Initorderdefs.lean-deps
-  Initorderdefs.lean-user)
+ (deps Initorder.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind) Initorderdefs.cmi Initorderdefs.cmx
+  Initorderdefs.o Initorderdefs.olean Initorderdefs.lcnf Initorderdefs.mli
+  Initorderdefs.lean-deps Initorderdefs.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Initorder.lean)))
@@ -9185,7 +9105,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Initorder.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Initorderdefs.cmi Initorderdefs.cmx Initorderdefs.o Initorderdefs.lean-user
   Initorder.cmi Initorder.cmx Initorder.o Initorder.lean-user)
  (action
@@ -9198,7 +9118,6 @@
  (targets Initorder.status Initorder.stdout Initorder.stderr)
  (deps Initorder.exe stderr.rules (sandbox always) Initorder.native.status
   Initorder.native.stdout Initorder.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Initorder.native.status -stdout Initorder.native.stdout -stderr
@@ -9212,7 +9131,7 @@
  (targets Initorderdefs.cmi Initorderdefs.cmx Initorderdefs.o
   Initorderdefs.olean Initorderdefs.lcnf Initorderdefs.mli
   Initorderdefs.lean-deps Initorderdefs.lean-user)
- (deps Initorderdefs.lean lean_lib lean_backend.key
+ (deps Initorderdefs.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9224,10 +9143,10 @@
  (enabled_if (= %{context_name} main))
  (targets Initpipe.cmi Initpipe.cmx Initpipe.o Initpipe.olean Initpipe.lcnf
   Initpipe.mli Initpipe.lean-deps Initpipe.lean-user)
- (deps Initpipe.lean lean_lib lean_backend.key (sandbox preserve_file_kind)
-  Initpipedefs.cmi Initpipedefs.cmx Initpipedefs.o Initpipedefs.olean
-  Initpipedefs.lcnf Initpipedefs.mli Initpipedefs.lean-deps
-  Initpipedefs.lean-user)
+ (deps Initpipe.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind) Initpipedefs.cmi Initpipedefs.cmx
+  Initpipedefs.o Initpipedefs.olean Initpipedefs.lcnf Initpipedefs.mli
+  Initpipedefs.lean-deps Initpipedefs.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Initpipe.lean)))
@@ -9235,9 +9154,9 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Initpipe.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Initpipedefs.cmi
-  Initpipedefs.cmx Initpipedefs.o Initpipedefs.lean-user Initpipe.cmi
-  Initpipe.cmx Initpipe.o Initpipe.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Initpipedefs.cmi Initpipedefs.cmx Initpipedefs.o Initpipedefs.lean-user
+  Initpipe.cmi Initpipe.cmx Initpipe.o Initpipe.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Initpipe.exe Initpipedefs.cmx Initpipe.cmx)))
@@ -9248,7 +9167,6 @@
  (targets Initpipe.status Initpipe.stdout Initpipe.stderr)
  (deps Initpipe.exe stderr.rules (sandbox always) Initpipe.native.status
   Initpipe.native.stdout Initpipe.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Initpipe.native.status -stdout Initpipe.native.stdout -stderr
@@ -9262,7 +9180,7 @@
  (targets Initpipedefs.cmi Initpipedefs.cmx Initpipedefs.o Initpipedefs.olean
   Initpipedefs.lcnf Initpipedefs.mli Initpipedefs.lean-deps
   Initpipedefs.lean-user)
- (deps Initpipedefs.lean lean_lib lean_backend.key
+ (deps Initpipedefs.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9274,7 +9192,7 @@
  (enabled_if (= %{context_name} main))
  (targets Inits.cmi Inits.cmx Inits.o Inits.olean Inits.lcnf Inits.mli
   Inits.lean-deps Inits.lean-user)
- (deps Inits.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Inits.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Inits.lean)))
@@ -9290,7 +9208,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Inits.exe Inits_main.cmi Inits_main.cmx Inits_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Inits.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Inits.cmi
   Inits.cmx Inits.o Inits.lean-user Inits_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9302,7 +9220,6 @@
  (targets Inits.status Inits.stdout Inits.stderr)
  (deps Inits.exe stderr.rules (sandbox always) Inits.native.status
   Inits.native.stdout Inits.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Inits.native.status -stdout Inits.native.stdout -stderr
@@ -9314,7 +9231,8 @@
  (enabled_if (= %{context_name} main))
  (targets Initswapped.cmi Initswapped.cmx Initswapped.o Initswapped.olean
   Initswapped.lcnf Initswapped.mli Initswapped.lean-deps Initswapped.lean-user)
- (deps Initswapped.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Initswapped.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Initswapped.lean)))
@@ -9322,8 +9240,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Initswapped.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Initswapped.cmi
-  Initswapped.cmx Initswapped.o Initswapped.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Initswapped.cmi Initswapped.cmx Initswapped.o Initswapped.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Initswapped.exe Initswapped.cmx)))
@@ -9334,7 +9252,6 @@
  (targets Initswapped.status Initswapped.stdout Initswapped.stderr)
  (deps Initswapped.exe stderr.rules (sandbox always) Initswapped.native.status
   Initswapped.stdout.expected Initswapped.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Initswapped.native.status -stdout Initswapped.stdout.expected
@@ -9347,7 +9264,8 @@
  (enabled_if (= %{context_name} main))
  (targets Inittwice.cmi Inittwice.cmx Inittwice.o Inittwice.olean
   Inittwice.lcnf Inittwice.mli Inittwice.lean-deps Inittwice.lean-user)
- (deps Inittwice.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Inittwice.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Inittwice.lean)))
@@ -9355,8 +9273,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Inittwice.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Inittwice.cmi
-  Inittwice.cmx Inittwice.o Inittwice.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Inittwice.cmi Inittwice.cmx Inittwice.o Inittwice.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Inittwice.exe Inittwice.cmx)))
@@ -9367,7 +9285,6 @@
  (targets Inittwice.status Inittwice.stdout Inittwice.stderr)
  (deps Inittwice.exe stderr.rules (sandbox always) Inittwice.native.status
   Inittwice.native.stdout Inittwice.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Inittwice.native.status -stdout Inittwice.native.stdout -stderr
@@ -9380,7 +9297,8 @@
  (enabled_if (= %{context_name} main))
  (targets Initunused.cmi Initunused.cmx Initunused.o Initunused.olean
   Initunused.lcnf Initunused.mli Initunused.lean-deps Initunused.lean-user)
- (deps Initunused.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Initunused.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Initunused.lean)))
@@ -9388,8 +9306,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Initunused.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Initunused.cmi
-  Initunused.cmx Initunused.o Initunused.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Initunused.cmi Initunused.cmx Initunused.o Initunused.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Initunused.exe Initunused.cmx)))
@@ -9400,7 +9318,6 @@
  (targets Initunused.status Initunused.stdout Initunused.stderr)
  (deps Initunused.exe stderr.rules (sandbox always) Initunused.native.status
   Initunused.native.stdout Initunused.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Initunused.native.status -stdout Initunused.native.stdout -stderr
@@ -9413,7 +9330,7 @@
  (enabled_if (= %{context_name} main))
  (targets Ints.cmi Ints.cmx Ints.o Ints.olean Ints.lcnf Ints.mli
   Ints.lean-deps Ints.lean-user)
- (deps Ints.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Ints.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Ints.lean)))
@@ -9429,7 +9346,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Ints.exe Ints_main.cmi Ints_main.cmx Ints_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Ints.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Ints.cmi
   Ints.cmx Ints.o Ints.lean-user Ints_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9441,7 +9358,6 @@
  (targets Ints.status Ints.stdout Ints.stderr)
  (deps Ints.exe stderr.rules (sandbox always) Ints.native.status
   Ints.native.stdout Ints.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Ints.native.status -stdout Ints.native.stdout -stderr
@@ -9453,7 +9369,7 @@
  (enabled_if (= %{context_name} main))
  (targets Isfresh.cmi Isfresh.cmx Isfresh.o Isfresh.olean Isfresh.lcnf
   Isfresh.mli Isfresh.lean-deps Isfresh.lean-user)
- (deps Isfresh.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Isfresh.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Isfresh.lean)))
@@ -9461,7 +9377,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Isfresh.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Isfresh.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Isfresh.cmi
   Isfresh.cmx Isfresh.o Isfresh.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9486,7 +9402,7 @@
  (enabled_if (= %{context_name} main))
  (targets Jsons.cmi Jsons.cmx Jsons.o Jsons.olean Jsons.lcnf Jsons.mli
   Jsons.lean-deps Jsons.lean-user)
- (deps Jsons.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Jsons.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Jsons.lean)))
@@ -9502,7 +9418,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Jsons.exe Jsons_main.cmi Jsons_main.cmx Jsons_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Jsons.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Jsons.cmi
   Jsons.cmx Jsons.o Jsons.lean-user Jsons_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9514,7 +9430,6 @@
  (targets Jsons.status Jsons.stdout Jsons.stderr)
  (deps Jsons.exe stderr.rules (sandbox always) Jsons.native.status
   Jsons.native.stdout Jsons.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Jsons.native.status -stdout Jsons.native.stdout -stderr
@@ -9526,7 +9441,8 @@
  (enabled_if (= %{context_name} main))
  (targets Lastdrop.cmi Lastdrop.cmx Lastdrop.o Lastdrop.olean Lastdrop.lcnf
   Lastdrop.mli Lastdrop.lean-deps Lastdrop.lean-user)
- (deps Lastdrop.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Lastdrop.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Lastdrop.lean)))
@@ -9534,7 +9450,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Lastdrop.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Lastdrop.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Lastdrop.cmi
   Lastdrop.cmx Lastdrop.o Lastdrop.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9559,7 +9475,8 @@
  (enabled_if (= %{context_name} main))
  (targets Lateattrs.cmi Lateattrs.cmx Lateattrs.o Lateattrs.olean
   Lateattrs.lcnf Lateattrs.mli Lateattrs.lean-deps Lateattrs.lean-user)
- (deps Lateattrs.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Lateattrs.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Lateattrs.lean)))
@@ -9567,8 +9484,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Lateattrs.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Lateattrs.cmi
-  Lateattrs.cmx Lateattrs.o Lateattrs.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Lateattrs.cmi Lateattrs.cmx Lateattrs.o Lateattrs.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Lateattrs.exe Lateattrs.cmx)))
@@ -9579,7 +9496,6 @@
  (targets Lateattrs.status Lateattrs.stdout Lateattrs.stderr)
  (deps Lateattrs.exe stderr.rules (sandbox always) Lateattrs.native.status
   Lateattrs.native.stdout Lateattrs.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Lateattrs.native.status -stdout Lateattrs.native.stdout -stderr
@@ -9592,7 +9508,8 @@
  (enabled_if (= %{context_name} main))
  (targets Lateextract.cmi Lateextract.cmx Lateextract.o Lateextract.olean
   Lateextract.lcnf Lateextract.mli Lateextract.lean-deps Lateextract.lean-user)
- (deps Lateextract.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Lateextract.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Lateextract.lean)))
@@ -9600,8 +9517,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Lateextract.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Lateextract.cmi
-  Lateextract.cmx Lateextract.o Lateextract.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Lateextract.cmi Lateextract.cmx Lateextract.o Lateextract.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Lateextract.exe Lateextract.cmx)))
@@ -9612,7 +9529,6 @@
  (targets Lateextract.status Lateextract.stdout Lateextract.stderr)
  (deps Lateextract.exe stderr.rules (sandbox always) Lateextract.native.status
   Lateextract.native.stdout Lateextract.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Lateextract.native.status -stdout Lateextract.native.stdout -stderr
@@ -9625,7 +9541,7 @@
  (enabled_if (= %{context_name} main))
  (targets Layouts.cmi Layouts.cmx Layouts.o Layouts.olean Layouts.lcnf
   Layouts.mli Layouts.lean-deps Layouts.lean-user)
- (deps Layouts.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Layouts.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Layouts.lean)))
@@ -9641,7 +9557,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Layouts.exe Layouts_main.cmi Layouts_main.cmx Layouts_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Layouts.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Layouts.cmi
   Layouts.cmx Layouts.o Layouts.lean-user Layouts_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9653,7 +9569,6 @@
  (targets Layouts.status Layouts.stdout Layouts.stderr)
  (deps Layouts.exe stderr.rules (sandbox always) Layouts.native.status
   Layouts.native.stdout Layouts.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Layouts.native.status -stdout Layouts.native.stdout -stderr
@@ -9667,7 +9582,7 @@
  (targets Liftedclosed.cmi Liftedclosed.cmx Liftedclosed.o Liftedclosed.olean
   Liftedclosed.lcnf Liftedclosed.mli Liftedclosed.lean-deps
   Liftedclosed.lean-user)
- (deps Liftedclosed.lean lean_lib lean_backend.key
+ (deps Liftedclosed.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9676,8 +9591,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Liftedclosed.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Liftedclosed.cmi
-  Liftedclosed.cmx Liftedclosed.o Liftedclosed.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Liftedclosed.cmi Liftedclosed.cmx Liftedclosed.o Liftedclosed.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Liftedclosed.exe Liftedclosed.cmx)))
@@ -9689,7 +9604,6 @@
  (deps Liftedclosed.exe stderr.rules (sandbox always)
   Liftedclosed.native.status Liftedclosed.native.stdout
   Liftedclosed.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Liftedclosed.native.status -stdout Liftedclosed.native.stdout
@@ -9702,7 +9616,8 @@
  (enabled_if (= %{context_name} main))
  (targets Lockqueues.cmi Lockqueues.cmx Lockqueues.o Lockqueues.olean
   Lockqueues.lcnf Lockqueues.mli Lockqueues.lean-deps Lockqueues.lean-user)
- (deps Lockqueues.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Lockqueues.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Lockqueues.lean)))
@@ -9710,8 +9625,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Lockqueues.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Lockqueues.cmi
-  Lockqueues.cmx Lockqueues.o Lockqueues.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Lockqueues.cmi Lockqueues.cmx Lockqueues.o Lockqueues.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Lockqueues.exe Lockqueues.cmx)))
@@ -9735,7 +9650,7 @@
  (enabled_if (= %{context_name} main))
  (targets Locks.cmi Locks.cmx Locks.o Locks.olean Locks.lcnf Locks.mli
   Locks.lean-deps Locks.lean-user)
- (deps Locks.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Locks.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Locks.lean)))
@@ -9743,7 +9658,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Locks.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Locks.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Locks.cmi
   Locks.cmx Locks.o Locks.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9767,7 +9682,8 @@
  (enabled_if (= %{context_name} main))
  (targets Mainalias.cmi Mainalias.cmx Mainalias.o Mainalias.olean
   Mainalias.lcnf Mainalias.mli Mainalias.lean-deps Mainalias.lean-user)
- (deps Mainalias.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Mainalias.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Mainalias.lean)))
@@ -9775,8 +9691,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Mainalias.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Mainalias.cmi
-  Mainalias.cmx Mainalias.o Mainalias.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Mainalias.cmi Mainalias.cmx Mainalias.o Mainalias.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Mainalias.exe Mainalias.cmx)))
@@ -9787,7 +9703,6 @@
  (targets Mainalias.status Mainalias.stdout Mainalias.stderr)
  (deps Mainalias.exe stderr.rules (sandbox always) Mainalias.native.status
   Mainalias.native.stdout Mainalias.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Mainalias.native.status -stdout Mainalias.native.stdout -stderr
@@ -9800,7 +9715,8 @@
  (enabled_if (= %{context_name} main))
  (targets Mainclosed.cmi Mainclosed.cmx Mainclosed.o Mainclosed.olean
   Mainclosed.lcnf Mainclosed.mli Mainclosed.lean-deps Mainclosed.lean-user)
- (deps Mainclosed.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Mainclosed.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Mainclosed.lean)))
@@ -9808,8 +9724,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Mainclosed.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Mainclosed.cmi
-  Mainclosed.cmx Mainclosed.o Mainclosed.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Mainclosed.cmi Mainclosed.cmx Mainclosed.o Mainclosed.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Mainclosed.exe Mainclosed.cmx)))
@@ -9820,7 +9736,6 @@
  (targets Mainclosed.status Mainclosed.stdout Mainclosed.stderr)
  (deps Mainclosed.exe stderr.rules (sandbox always) Mainclosed.native.status
   Mainclosed.stdout.expected Mainclosed.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Mainclosed.native.status -stdout Mainclosed.stdout.expected -stderr
@@ -9833,7 +9748,8 @@
  (enabled_if (= %{context_name} main))
  (targets Mainloop.cmi Mainloop.cmx Mainloop.o Mainloop.olean Mainloop.lcnf
   Mainloop.mli Mainloop.lean-deps Mainloop.lean-user)
- (deps Mainloop.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Mainloop.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Mainloop.lean)))
@@ -9841,7 +9757,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Mainloop.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Mainloop.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Mainloop.cmi
   Mainloop.cmx Mainloop.o Mainloop.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9853,7 +9769,6 @@
  (targets Mainloop.status Mainloop.stdout Mainloop.stderr)
  (deps Mainloop.exe stderr.rules (sandbox always) Mainloop.stdin
   Mainloop.native.status Mainloop.native.stdout Mainloop.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -stdin Mainloop.stdin -status Mainloop.native.status -stdout
@@ -9867,7 +9782,7 @@
  (targets Manyaddresses.cmi Manyaddresses.cmx Manyaddresses.o
   Manyaddresses.olean Manyaddresses.lcnf Manyaddresses.mli
   Manyaddresses.lean-deps Manyaddresses.lean-user)
- (deps Manyaddresses.lean lean_lib lean_backend.key
+ (deps Manyaddresses.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9876,7 +9791,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Manyaddresses.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Manyaddresses.cmi Manyaddresses.cmx Manyaddresses.o Manyaddresses.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9889,7 +9804,6 @@
  (deps Manyaddresses.exe stderr.rules (sandbox always)
   Manyaddresses.native.status Manyaddresses.native.stdout
   Manyaddresses.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Manyaddresses.native.status -stdout Manyaddresses.native.stdout
@@ -9903,7 +9817,7 @@
  (targets Manydedicated.cmi Manydedicated.cmx Manydedicated.o
   Manydedicated.olean Manydedicated.lcnf Manydedicated.mli
   Manydedicated.lean-deps Manydedicated.lean-user)
- (deps Manydedicated.lean lean_lib lean_backend.key
+ (deps Manydedicated.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9912,7 +9826,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Manydedicated.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Manydedicated.cmi Manydedicated.cmx Manydedicated.o Manydedicated.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9939,7 +9853,7 @@
  (targets Mergedindices.cmi Mergedindices.cmx Mergedindices.o
   Mergedindices.olean Mergedindices.lcnf Mergedindices.mli
   Mergedindices.lean-deps Mergedindices.lean-user)
- (deps Mergedindices.lean lean_lib lean_backend.key
+ (deps Mergedindices.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9948,7 +9862,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Mergedindices.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Mergedindices.cmi Mergedindices.cmx Mergedindices.o Mergedindices.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -9961,7 +9875,6 @@
  (deps Mergedindices.exe stderr.rules (sandbox always)
   Mergedindices.native.status Mergedindices.native.stdout
   Mergedindices.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Mergedindices.native.status -stdout Mergedindices.native.stdout
@@ -9974,7 +9887,7 @@
  (enabled_if (= %{context_name} main))
  (targets Misc.cmi Misc.cmx Misc.o Misc.olean Misc.lcnf Misc.mli
   Misc.lean-deps Misc.lean-user)
- (deps Misc.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Misc.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Misc.lean)))
@@ -9982,7 +9895,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Misc.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Misc.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Misc.cmi
   Misc.cmx Misc.o Misc.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -10006,7 +9919,7 @@
  (enabled_if (= %{context_name} main))
  (targets Names.cmi Names.cmx Names.o Names.olean Names.lcnf Names.mli
   Names.lean-deps Names.lean-user)
- (deps Names.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Names.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Names.lean)))
@@ -10022,7 +9935,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Names.exe Names_main.cmi Names_main.cmx Names_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Names.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Names.cmi
   Names.cmx Names.o Names.lean-user Names_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -10034,7 +9947,6 @@
  (targets Names.status Names.stdout Names.stderr)
  (deps Names.exe stderr.rules (sandbox always) Names.native.status
   Names.native.stdout Names.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Names.native.status -stdout Names.native.stdout -stderr
@@ -10046,7 +9958,7 @@
  (enabled_if (= %{context_name} main))
  (targets Nats.cmi Nats.cmx Nats.o Nats.olean Nats.lcnf Nats.mli
   Nats.lean-deps Nats.lean-user)
- (deps Nats.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Nats.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Nats.lean)))
@@ -10062,7 +9974,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Nats.exe Nats_main.cmi Nats_main.cmx Nats_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Nats.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Nats.cmi
   Nats.cmx Nats.o Nats.lean-user Nats_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -10074,7 +9986,6 @@
  (targets Nats.status Nats.stdout Nats.stderr)
  (deps Nats.exe stderr.rules (sandbox always) Nats.native.status
   Nats.native.stdout Nats.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Nats.native.status -stdout Nats.native.stdout -stderr
@@ -10087,7 +9998,7 @@
  (targets Netaddresses.cmi Netaddresses.cmx Netaddresses.o Netaddresses.olean
   Netaddresses.lcnf Netaddresses.mli Netaddresses.lean-deps
   Netaddresses.lean-user)
- (deps Netaddresses.lean lean_lib lean_backend.key
+ (deps Netaddresses.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -10105,8 +10016,9 @@
  (enabled_if (= %{context_name} main))
  (targets Netaddresses.exe Netaddresses_main.cmi Netaddresses_main.cmx
   Netaddresses_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Netaddresses.cmi
-  Netaddresses.cmx Netaddresses.o Netaddresses.lean-user Netaddresses_main.ml)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Netaddresses.cmi Netaddresses.cmx Netaddresses.o Netaddresses.lean-user
+  Netaddresses_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Netaddresses.exe Netaddresses.cmx
@@ -10119,7 +10031,6 @@
  (deps Netaddresses.exe stderr.rules (sandbox always)
   Netaddresses.native.status Netaddresses.native.stdout
   Netaddresses.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Netaddresses.native.status -stdout Netaddresses.native.stdout
@@ -10132,7 +10043,8 @@
  (enabled_if (= %{context_name} main))
  (targets Nullstreams.cmi Nullstreams.cmx Nullstreams.o Nullstreams.olean
   Nullstreams.lcnf Nullstreams.mli Nullstreams.lean-deps Nullstreams.lean-user)
- (deps Nullstreams.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Nullstreams.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Nullstreams.lean)))
@@ -10140,8 +10052,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Nullstreams.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Nullstreams.cmi
-  Nullstreams.cmx Nullstreams.o Nullstreams.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Nullstreams.cmi Nullstreams.cmx Nullstreams.o Nullstreams.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Nullstreams.exe Nullstreams.cmx)))
@@ -10165,7 +10077,8 @@
  (enabled_if (= %{context_name} main))
  (targets Outofmemory.cmi Outofmemory.cmx Outofmemory.o Outofmemory.olean
   Outofmemory.lcnf Outofmemory.mli Outofmemory.lean-deps Outofmemory.lean-user)
- (deps Outofmemory.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Outofmemory.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Outofmemory.lean)))
@@ -10173,8 +10086,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Outofmemory.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Outofmemory.cmi
-  Outofmemory.cmx Outofmemory.o Outofmemory.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Outofmemory.cmi Outofmemory.cmx Outofmemory.o Outofmemory.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Outofmemory.exe Outofmemory.cmx)))
@@ -10185,7 +10098,6 @@
  (targets Outofmemory.status Outofmemory.stdout Outofmemory.stderr)
  (deps Outofmemory.exe stderr.rules (sandbox always) Outofmemory.native.status
   Outofmemory.native.stdout Outofmemory.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Outofmemory.native.status -stdout Outofmemory.native.stdout -stderr
@@ -10198,7 +10110,7 @@
  (enabled_if (= %{context_name} main))
  (targets Panics.cmi Panics.cmx Panics.o Panics.olean Panics.lcnf Panics.mli
   Panics.lean-deps Panics.lean-user)
- (deps Panics.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Panics.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Panics.lean)))
@@ -10206,7 +10118,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Panics.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Panics.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Panics.cmi
   Panics.cmx Panics.o Panics.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -10218,7 +10130,6 @@
  (targets Panics.status Panics.stdout Panics.stderr)
  (deps Panics.exe stderr.rules (sandbox always) Panics.native.status
   Panics.native.stdout Panics.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Panics.native.status -stdout Panics.native.stdout -stderr
@@ -10231,7 +10142,8 @@
  (enabled_if (= %{context_name} main))
  (targets Pipereads.cmi Pipereads.cmx Pipereads.o Pipereads.olean
   Pipereads.lcnf Pipereads.mli Pipereads.lean-deps Pipereads.lean-user)
- (deps Pipereads.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Pipereads.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Pipereads.lean)))
@@ -10239,8 +10151,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Pipereads.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Pipereads.cmi
-  Pipereads.cmx Pipereads.o Pipereads.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Pipereads.cmi Pipereads.cmx Pipereads.o Pipereads.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Pipereads.exe Pipereads.cmx)))
@@ -10264,9 +10176,10 @@
  (enabled_if (= %{context_name} main))
  (targets Pluginone.cmi Pluginone.cmx Pluginone.o Pluginone.olean
   Pluginone.lcnf Pluginone.mli Pluginone.lean-deps Pluginone.lean-user)
- (deps Pluginone.lean lean_lib lean_backend.key (sandbox preserve_file_kind)
-  Registry.cmi Registry.cmx Registry.o Registry.olean Registry.lcnf
-  Registry.mli Registry.lean-deps Registry.lean-user)
+ (deps Pluginone.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind) Registry.cmi Registry.cmx Registry.o
+  Registry.olean Registry.lcnf Registry.mli Registry.lean-deps
+  Registry.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Pluginone.lean)))
@@ -10277,7 +10190,7 @@
  (enabled_if (= %{context_name} main))
  (targets Plugins.cmi Plugins.cmx Plugins.o Plugins.olean Plugins.lcnf
   Plugins.mli Plugins.lean-deps Plugins.lean-user)
- (deps Plugins.lean lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps Plugins.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Registry.cmi Registry.cmx Registry.o Registry.olean Registry.lcnf
   Registry.mli Registry.lean-deps Registry.lean-user Plugintwo.cmi
   Plugintwo.cmx Plugintwo.o Plugintwo.olean Plugintwo.lcnf Plugintwo.mli
@@ -10291,7 +10204,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Plugins.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Registry.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Registry.cmi
   Registry.cmx Registry.o Registry.lean-user Plugintwo.cmi Plugintwo.cmx
   Plugintwo.o Plugintwo.lean-user Pluginone.cmi Pluginone.cmx Pluginone.o
   Pluginone.lean-user Plugins.cmi Plugins.cmx Plugins.o Plugins.lean-user)
@@ -10306,7 +10219,6 @@
  (targets Plugins.status Plugins.stdout Plugins.stderr)
  (deps Plugins.exe stderr.rules (sandbox always) Plugins.native.status
   Plugins.native.stdout Plugins.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Plugins.native.status -stdout Plugins.native.stdout -stderr
@@ -10319,9 +10231,10 @@
  (enabled_if (= %{context_name} main))
  (targets Plugintwo.cmi Plugintwo.cmx Plugintwo.o Plugintwo.olean
   Plugintwo.lcnf Plugintwo.mli Plugintwo.lean-deps Plugintwo.lean-user)
- (deps Plugintwo.lean lean_lib lean_backend.key (sandbox preserve_file_kind)
-  Registry.cmi Registry.cmx Registry.o Registry.olean Registry.lcnf
-  Registry.mli Registry.lean-deps Registry.lean-user)
+ (deps Plugintwo.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind) Registry.cmi Registry.cmx Registry.o
+  Registry.olean Registry.lcnf Registry.mli Registry.lean-deps
+  Registry.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Plugintwo.lean)))
@@ -10332,7 +10245,8 @@
  (enabled_if (= %{context_name} main))
  (targets Pollfresh.cmi Pollfresh.cmx Pollfresh.o Pollfresh.olean
   Pollfresh.lcnf Pollfresh.mli Pollfresh.lean-deps Pollfresh.lean-user)
- (deps Pollfresh.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Pollfresh.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Pollfresh.lean)))
@@ -10340,8 +10254,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Pollfresh.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Pollfresh.cmi
-  Pollfresh.cmx Pollfresh.o Pollfresh.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Pollfresh.cmi Pollfresh.cmx Pollfresh.o Pollfresh.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Pollfresh.exe Pollfresh.cmx)))
@@ -10365,9 +10279,10 @@
  (enabled_if (= %{context_name} main))
  (targets Processes.cmi Processes.cmx Processes.o Processes.olean
   Processes.lcnf Processes.mli Processes.lean-deps Processes.lean-user)
- (deps Processes.lean lean_lib lean_backend.key (sandbox preserve_file_kind)
-  Attemptdefs.cmi Attemptdefs.cmx Attemptdefs.o Attemptdefs.olean
-  Attemptdefs.lcnf Attemptdefs.mli Attemptdefs.lean-deps Attemptdefs.lean-user)
+ (deps Processes.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind) Attemptdefs.cmi Attemptdefs.cmx Attemptdefs.o
+  Attemptdefs.olean Attemptdefs.lcnf Attemptdefs.mli Attemptdefs.lean-deps
+  Attemptdefs.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Processes.lean)))
@@ -10375,9 +10290,9 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Processes.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Attemptdefs.cmi
-  Attemptdefs.cmx Attemptdefs.o Attemptdefs.lean-user Processes.cmi
-  Processes.cmx Processes.o Processes.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Attemptdefs.cmi Attemptdefs.cmx Attemptdefs.o Attemptdefs.lean-user
+  Processes.cmi Processes.cmx Processes.o Processes.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Processes.exe Attemptdefs.cmx Processes.cmx)))
@@ -10401,7 +10316,8 @@
  (enabled_if (= %{context_name} main))
  (targets Programs.cmi Programs.cmx Programs.o Programs.olean Programs.lcnf
   Programs.mli Programs.lean-deps Programs.lean-user)
- (deps Programs.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Programs.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Programs.lean)))
@@ -10417,7 +10333,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Programs.exe Programs_main.cmi Programs_main.cmx Programs_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Programs.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Programs.cmi
   Programs.cmx Programs.o Programs.lean-user Programs_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -10429,7 +10345,6 @@
  (targets Programs.status Programs.stdout Programs.stderr)
  (deps Programs.exe stderr.rules (sandbox always) Programs.native.status
   Programs.native.stdout Programs.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Programs.native.status -stdout Programs.native.stdout -stderr
@@ -10442,7 +10357,8 @@
  (enabled_if (= %{context_name} main))
  (targets Promisekept.cmi Promisekept.cmx Promisekept.o Promisekept.olean
   Promisekept.lcnf Promisekept.mli Promisekept.lean-deps Promisekept.lean-user)
- (deps Promisekept.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Promisekept.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Promisekept.lean)))
@@ -10450,8 +10366,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Promisekept.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Promisekept.cmi
-  Promisekept.cmx Promisekept.o Promisekept.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Promisekept.cmi Promisekept.cmx Promisekept.o Promisekept.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Promisekept.exe Promisekept.cmx)))
@@ -10475,7 +10391,8 @@
  (enabled_if (= %{context_name} main))
  (targets Promises.cmi Promises.cmx Promises.o Promises.olean Promises.lcnf
   Promises.mli Promises.lean-deps Promises.lean-user)
- (deps Promises.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Promises.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Promises.lean)))
@@ -10483,7 +10400,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Promises.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Promises.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Promises.cmi
   Promises.cmx Promises.o Promises.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -10509,7 +10426,7 @@
  (targets Ptreqnumbers.cmi Ptreqnumbers.cmx Ptreqnumbers.o Ptreqnumbers.olean
   Ptreqnumbers.lcnf Ptreqnumbers.mli Ptreqnumbers.lean-deps
   Ptreqnumbers.lean-user)
- (deps Ptreqnumbers.lean lean_lib lean_backend.key
+ (deps Ptreqnumbers.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -10518,8 +10435,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Ptreqnumbers.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Ptreqnumbers.cmi
-  Ptreqnumbers.cmx Ptreqnumbers.o Ptreqnumbers.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Ptreqnumbers.cmi Ptreqnumbers.cmx Ptreqnumbers.o Ptreqnumbers.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Ptreqnumbers.exe Ptreqnumbers.cmx)))
@@ -10531,7 +10448,6 @@
  (deps Ptreqnumbers.exe stderr.rules (sandbox always)
   Ptreqnumbers.native.status Ptreqnumbers.stdout.expected
   Ptreqnumbers.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Ptreqnumbers.native.status -stdout Ptreqnumbers.stdout.expected
@@ -10544,7 +10460,8 @@
  (enabled_if (= %{context_name} main))
  (targets Ptrequality.cmi Ptrequality.cmx Ptrequality.o Ptrequality.olean
   Ptrequality.lcnf Ptrequality.mli Ptrequality.lean-deps Ptrequality.lean-user)
- (deps Ptrequality.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Ptrequality.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Ptrequality.lean)))
@@ -10552,8 +10469,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Ptrequality.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Ptrequality.cmi
-  Ptrequality.cmx Ptrequality.o Ptrequality.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Ptrequality.cmi Ptrequality.cmx Ptrequality.o Ptrequality.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Ptrequality.exe Ptrequality.cmx)))
@@ -10564,7 +10481,6 @@
  (targets Ptrequality.status Ptrequality.stdout Ptrequality.stderr)
  (deps Ptrequality.exe stderr.rules (sandbox always) Ptrequality.native.status
   Ptrequality.native.stdout Ptrequality.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Ptrequality.native.status -stdout Ptrequality.native.stdout -stderr
@@ -10578,7 +10494,7 @@
  (targets Rawsubstrings.cmi Rawsubstrings.cmx Rawsubstrings.o
   Rawsubstrings.olean Rawsubstrings.lcnf Rawsubstrings.mli
   Rawsubstrings.lean-deps Rawsubstrings.lean-user)
- (deps Rawsubstrings.lean lean_lib lean_backend.key
+ (deps Rawsubstrings.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -10596,7 +10512,7 @@
  (enabled_if (= %{context_name} main))
  (targets Rawsubstrings.exe Rawsubstrings_main.cmi Rawsubstrings_main.cmx
   Rawsubstrings_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Rawsubstrings.cmi Rawsubstrings.cmx Rawsubstrings.o Rawsubstrings.lean-user
   Rawsubstrings_main.ml)
  (action
@@ -10611,7 +10527,6 @@
  (deps Rawsubstrings.exe stderr.rules (sandbox always)
   Rawsubstrings.native.status Rawsubstrings.native.stdout
   Rawsubstrings.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Rawsubstrings.native.status -stdout Rawsubstrings.native.stdout
@@ -10624,7 +10539,7 @@
  (enabled_if (= %{context_name} main))
  (targets Refdrop.cmi Refdrop.cmx Refdrop.o Refdrop.olean Refdrop.lcnf
   Refdrop.mli Refdrop.lean-deps Refdrop.lean-user)
- (deps Refdrop.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Refdrop.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Refdrop.lean)))
@@ -10632,7 +10547,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Refdrop.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Refdrop.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Refdrop.cmi
   Refdrop.cmx Refdrop.o Refdrop.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -10657,7 +10572,8 @@
  (enabled_if (= %{context_name} main))
  (targets Refhandoff.cmi Refhandoff.cmx Refhandoff.o Refhandoff.olean
   Refhandoff.lcnf Refhandoff.mli Refhandoff.lean-deps Refhandoff.lean-user)
- (deps Refhandoff.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Refhandoff.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Refhandoff.lean)))
@@ -10665,8 +10581,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Refhandoff.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Refhandoff.cmi
-  Refhandoff.cmx Refhandoff.o Refhandoff.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Refhandoff.cmi Refhandoff.cmx Refhandoff.o Refhandoff.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Refhandoff.exe Refhandoff.cmx)))
@@ -10690,7 +10606,7 @@
  (enabled_if (= %{context_name} main))
  (targets Refpoll.cmi Refpoll.cmx Refpoll.o Refpoll.olean Refpoll.lcnf
   Refpoll.mli Refpoll.lean-deps Refpoll.lean-user)
- (deps Refpoll.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Refpoll.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Refpoll.lean)))
@@ -10698,7 +10614,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Refpoll.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Refpoll.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Refpoll.cmi
   Refpoll.cmx Refpoll.o Refpoll.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -10723,7 +10639,7 @@
  (enabled_if (= %{context_name} main))
  (targets Refwait.cmi Refwait.cmx Refwait.o Refwait.olean Refwait.lcnf
   Refwait.mli Refwait.lean-deps Refwait.lean-user)
- (deps Refwait.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Refwait.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Refwait.lean)))
@@ -10731,7 +10647,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Refwait.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Refwait.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Refwait.cmi
   Refwait.cmx Refwait.o Refwait.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -10756,7 +10672,8 @@
  (enabled_if (= %{context_name} main))
  (targets Registry.cmi Registry.cmx Registry.o Registry.olean Registry.lcnf
   Registry.mli Registry.lean-deps Registry.lean-user)
- (deps Registry.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Registry.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Registry.lean)))
@@ -10767,7 +10684,7 @@
  (enabled_if (= %{context_name} main))
  (targets Runexit.cmi Runexit.cmx Runexit.o Runexit.olean Runexit.lcnf
   Runexit.mli Runexit.lean-deps Runexit.lean-user)
- (deps Runexit.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Runexit.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Runexit.lean)))
@@ -10775,7 +10692,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Runexit.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Runexit.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Runexit.cmi
   Runexit.cmx Runexit.o Runexit.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -10800,7 +10717,7 @@
  (enabled_if (= %{context_name} main))
  (targets Runtime.cmi Runtime.cmx Runtime.o Runtime.olean Runtime.lcnf
   Runtime.mli Runtime.lean-deps Runtime.lean-user)
- (deps Runtime.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Runtime.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Runtime.lean)))
@@ -10816,7 +10733,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Runtime.exe Runtime_main.cmi Runtime_main.cmx Runtime_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Runtime.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Runtime.cmi
   Runtime.cmx Runtime.o Runtime.lean-user Runtime_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -10828,7 +10745,6 @@
  (targets Runtime.status Runtime.stdout Runtime.stderr)
  (deps Runtime.exe stderr.rules (sandbox always) Runtime.native.status
   Runtime.native.stdout Runtime.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Runtime.native.status -stdout Runtime.native.stdout -stderr
@@ -10842,7 +10758,7 @@
  (targets Runtimedirect.cmi Runtimedirect.cmx Runtimedirect.o
   Runtimedirect.olean Runtimedirect.lcnf Runtimedirect.mli
   Runtimedirect.lean-deps Runtimedirect.lean-user)
- (deps Runtimedirect.lean lean_lib lean_backend.key
+ (deps Runtimedirect.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -10860,7 +10776,7 @@
  (enabled_if (= %{context_name} main))
  (targets Runtimedirect.exe Runtimedirect_main.cmi Runtimedirect_main.cmx
   Runtimedirect_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Runtimedirect.cmi Runtimedirect.cmx Runtimedirect.o Runtimedirect.lean-user
   Runtimedirect_main.ml)
  (action
@@ -10875,7 +10791,6 @@
  (deps Runtimedirect.exe stderr.rules (sandbox always)
   Runtimedirect.native.status Runtimedirect.native.stdout
   Runtimedirect.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Runtimedirect.native.status -stdout Runtimedirect.native.stdout
@@ -10889,7 +10804,7 @@
  (targets Runtimeedges.cmi Runtimeedges.cmx Runtimeedges.o Runtimeedges.olean
   Runtimeedges.lcnf Runtimeedges.mli Runtimeedges.lean-deps
   Runtimeedges.lean-user)
- (deps Runtimeedges.lean lean_lib lean_backend.key
+ (deps Runtimeedges.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -10898,8 +10813,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Runtimeedges.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Runtimeedges.cmi
-  Runtimeedges.cmx Runtimeedges.o Runtimeedges.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Runtimeedges.cmi Runtimeedges.cmx Runtimeedges.o Runtimeedges.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Runtimeedges.exe Runtimeedges.cmx)))
@@ -10911,7 +10826,6 @@
  (deps Runtimeedges.exe stderr.rules (sandbox always)
   Runtimeedges.native.status Runtimeedges.native.stdout
   Runtimeedges.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Runtimeedges.native.status -stdout Runtimeedges.native.stdout
@@ -10925,7 +10839,7 @@
  (targets Runtimefacts.cmi Runtimefacts.cmx Runtimefacts.o Runtimefacts.olean
   Runtimefacts.lcnf Runtimefacts.mli Runtimefacts.lean-deps
   Runtimefacts.lean-user)
- (deps Runtimefacts.lean lean_lib lean_backend.key
+ (deps Runtimefacts.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -10943,8 +10857,9 @@
  (enabled_if (= %{context_name} main))
  (targets Runtimefacts.exe Runtimefacts_main.cmi Runtimefacts_main.cmx
   Runtimefacts_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Runtimefacts.cmi
-  Runtimefacts.cmx Runtimefacts.o Runtimefacts.lean-user Runtimefacts_main.ml)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Runtimefacts.cmi Runtimefacts.cmx Runtimefacts.o Runtimefacts.lean-user
+  Runtimefacts_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Runtimefacts.exe Runtimefacts.cmx
@@ -10957,7 +10872,6 @@
  (deps Runtimefacts.exe stderr.rules (sandbox always)
   Runtimefacts.native.status Runtimefacts.native.stdout
   Runtimefacts.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Runtimefacts.native.status -stdout Runtimefacts.native.stdout
@@ -10970,7 +10884,8 @@
  (enabled_if (= %{context_name} main))
  (targets Runtimemisc.cmi Runtimemisc.cmx Runtimemisc.o Runtimemisc.olean
   Runtimemisc.lcnf Runtimemisc.mli Runtimemisc.lean-deps Runtimemisc.lean-user)
- (deps Runtimemisc.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Runtimemisc.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Runtimemisc.lean)))
@@ -10978,8 +10893,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Runtimemisc.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Runtimemisc.cmi
-  Runtimemisc.cmx Runtimemisc.o Runtimemisc.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Runtimemisc.cmi Runtimemisc.cmx Runtimemisc.o Runtimemisc.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Runtimemisc.exe Runtimemisc.cmx)))
@@ -11003,7 +10918,7 @@
  (enabled_if (= %{context_name} main))
  (targets Scalars.cmi Scalars.cmx Scalars.o Scalars.olean Scalars.lcnf
   Scalars.mli Scalars.lean-deps Scalars.lean-user)
- (deps Scalars.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Scalars.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Scalars.lean)))
@@ -11019,7 +10934,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Scalars.exe Scalars_main.cmi Scalars_main.cmx Scalars_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Scalars.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Scalars.cmi
   Scalars.cmx Scalars.o Scalars.lean-user Scalars_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -11031,7 +10946,6 @@
  (targets Scalars.status Scalars.stdout Scalars.stderr)
  (deps Scalars.exe stderr.rules (sandbox always) Scalars.native.status
   Scalars.native.stdout Scalars.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Scalars.native.status -stdout Scalars.native.stdout -stderr
@@ -11044,7 +10958,7 @@
  (enabled_if (= %{context_name} main))
  (targets Shapes.cmi Shapes.cmx Shapes.o Shapes.olean Shapes.lcnf Shapes.mli
   Shapes.lean-deps Shapes.lean-user)
- (deps Shapes.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Shapes.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Shapes.lean)))
@@ -11055,7 +10969,8 @@
  (enabled_if (= %{context_name} main))
  (targets Sharecommon.cmi Sharecommon.cmx Sharecommon.o Sharecommon.olean
   Sharecommon.lcnf Sharecommon.mli Sharecommon.lean-deps Sharecommon.lean-user)
- (deps Sharecommon.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Sharecommon.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Sharecommon.lean)))
@@ -11063,8 +10978,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Sharecommon.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Sharecommon.cmi
-  Sharecommon.cmx Sharecommon.o Sharecommon.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Sharecommon.cmi Sharecommon.cmx Sharecommon.o Sharecommon.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Sharecommon.exe Sharecommon.cmx)))
@@ -11088,10 +11003,10 @@
  (enabled_if (= %{context_name} main))
  (targets Sharecost.cmi Sharecost.cmx Sharecost.o Sharecost.olean
   Sharecost.lcnf Sharecost.mli Sharecost.lean-deps Sharecost.lean-user)
- (deps Sharecost.lean lean_lib lean_backend.key (sandbox preserve_file_kind)
-  Sharecostdefs.cmi Sharecostdefs.cmx Sharecostdefs.o Sharecostdefs.olean
-  Sharecostdefs.lcnf Sharecostdefs.mli Sharecostdefs.lean-deps
-  Sharecostdefs.lean-user)
+ (deps Sharecost.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind) Sharecostdefs.cmi Sharecostdefs.cmx
+  Sharecostdefs.o Sharecostdefs.olean Sharecostdefs.lcnf Sharecostdefs.mli
+  Sharecostdefs.lean-deps Sharecostdefs.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Sharecost.lean)))
@@ -11099,7 +11014,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Sharecost.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Sharecostdefs.cmi Sharecostdefs.cmx Sharecostdefs.o Sharecostdefs.lean-user
   Sharecost.cmi Sharecost.cmx Sharecost.o Sharecost.lean-user)
  (action
@@ -11126,7 +11041,7 @@
  (targets Sharecostdefs.cmi Sharecostdefs.cmx Sharecostdefs.o
   Sharecostdefs.olean Sharecostdefs.lcnf Sharecostdefs.mli
   Sharecostdefs.lean-deps Sharecostdefs.lean-user)
- (deps Sharecostdefs.lean lean_lib lean_backend.key
+ (deps Sharecostdefs.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -11139,7 +11054,7 @@
  (targets Sharedarrays.cmi Sharedarrays.cmx Sharedarrays.o Sharedarrays.olean
   Sharedarrays.lcnf Sharedarrays.mli Sharedarrays.lean-deps
   Sharedarrays.lean-user)
- (deps Sharedarrays.lean lean_lib lean_backend.key
+ (deps Sharedarrays.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -11157,8 +11072,9 @@
  (enabled_if (= %{context_name} main))
  (targets Sharedarrays.exe Sharedarrays_main.cmi Sharedarrays_main.cmx
   Sharedarrays_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Sharedarrays.cmi
-  Sharedarrays.cmx Sharedarrays.o Sharedarrays.lean-user Sharedarrays_main.ml)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Sharedarrays.cmi Sharedarrays.cmx Sharedarrays.o Sharedarrays.lean-user
+  Sharedarrays_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Sharedarrays.exe Sharedarrays.cmx
@@ -11171,7 +11087,6 @@
  (deps Sharedarrays.exe stderr.rules (sandbox always)
   Sharedarrays.native.status Sharedarrays.native.stdout
   Sharedarrays.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Sharedarrays.native.status -stdout Sharedarrays.native.stdout
@@ -11185,7 +11100,7 @@
  (targets Sharedscalararrays.cmi Sharedscalararrays.cmx Sharedscalararrays.o
   Sharedscalararrays.olean Sharedscalararrays.lcnf Sharedscalararrays.mli
   Sharedscalararrays.lean-deps Sharedscalararrays.lean-user)
- (deps Sharedscalararrays.lean lean_lib lean_backend.key
+ (deps Sharedscalararrays.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -11203,7 +11118,7 @@
  (enabled_if (= %{context_name} main))
  (targets Sharedscalararrays.exe Sharedscalararrays_main.cmi
   Sharedscalararrays_main.cmx Sharedscalararrays_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Sharedscalararrays.cmi Sharedscalararrays.cmx Sharedscalararrays.o
   Sharedscalararrays.lean-user Sharedscalararrays_main.ml)
  (action
@@ -11219,7 +11134,6 @@
  (deps Sharedscalararrays.exe stderr.rules (sandbox always)
   Sharedscalararrays.native.status Sharedscalararrays.native.stdout
   Sharedscalararrays.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Sharedscalararrays.native.status -stdout
@@ -11233,7 +11147,8 @@
  (enabled_if (= %{context_name} main))
  (targets Sharedstate.cmi Sharedstate.cmx Sharedstate.o Sharedstate.olean
   Sharedstate.lcnf Sharedstate.mli Sharedstate.lean-deps Sharedstate.lean-user)
- (deps Sharedstate.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Sharedstate.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Sharedstate.lean)))
@@ -11241,8 +11156,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Sharedstate.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Sharedstate.cmi
-  Sharedstate.cmx Sharedstate.o Sharedstate.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Sharedstate.cmi Sharedstate.cmx Sharedstate.o Sharedstate.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Sharedstate.exe Sharedstate.cmx)))
@@ -11266,7 +11181,8 @@
  (enabled_if (= %{context_name} main))
  (targets Sleepsender.cmi Sleepsender.cmx Sleepsender.o Sleepsender.olean
   Sleepsender.lcnf Sleepsender.mli Sleepsender.lean-deps Sleepsender.lean-user)
- (deps Sleepsender.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Sleepsender.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Sleepsender.lean)))
@@ -11274,8 +11190,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Sleepsender.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Sleepsender.cmi
-  Sleepsender.cmx Sleepsender.o Sleepsender.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Sleepsender.cmi Sleepsender.cmx Sleepsender.o Sleepsender.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Sleepsender.exe Sleepsender.cmx)))
@@ -11300,7 +11216,8 @@
  (enabled_if (= %{context_name} main))
  (targets Spawnflush.cmi Spawnflush.cmx Spawnflush.o Spawnflush.olean
   Spawnflush.lcnf Spawnflush.mli Spawnflush.lean-deps Spawnflush.lean-user)
- (deps Spawnflush.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Spawnflush.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Spawnflush.lean)))
@@ -11308,8 +11225,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Spawnflush.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Spawnflush.cmi
-  Spawnflush.cmx Spawnflush.o Spawnflush.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Spawnflush.cmi Spawnflush.cmx Spawnflush.o Spawnflush.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Spawnflush.exe Spawnflush.cmx)))
@@ -11333,7 +11250,8 @@
  (enabled_if (= %{context_name} main))
  (targets Stdinrest.cmi Stdinrest.cmx Stdinrest.o Stdinrest.olean
   Stdinrest.lcnf Stdinrest.mli Stdinrest.lean-deps Stdinrest.lean-user)
- (deps Stdinrest.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Stdinrest.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Stdinrest.lean)))
@@ -11341,8 +11259,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Stdinrest.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Stdinrest.cmi
-  Stdinrest.cmx Stdinrest.o Stdinrest.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Stdinrest.cmi Stdinrest.cmx Stdinrest.o Stdinrest.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Stdinrest.exe Stdinrest.cmx)))
@@ -11367,7 +11285,7 @@
  (targets Stdoutbuffer.cmi Stdoutbuffer.cmx Stdoutbuffer.o Stdoutbuffer.olean
   Stdoutbuffer.lcnf Stdoutbuffer.mli Stdoutbuffer.lean-deps
   Stdoutbuffer.lean-user)
- (deps Stdoutbuffer.lean lean_lib lean_backend.key
+ (deps Stdoutbuffer.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -11376,8 +11294,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Stdoutbuffer.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Stdoutbuffer.cmi
-  Stdoutbuffer.cmx Stdoutbuffer.o Stdoutbuffer.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Stdoutbuffer.cmi Stdoutbuffer.cmx Stdoutbuffer.o Stdoutbuffer.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Stdoutbuffer.exe Stdoutbuffer.cmx)))
@@ -11403,7 +11321,7 @@
  (targets Stringlengths.cmi Stringlengths.cmx Stringlengths.o
   Stringlengths.olean Stringlengths.lcnf Stringlengths.mli
   Stringlengths.lean-deps Stringlengths.lean-user)
- (deps Stringlengths.lean lean_lib lean_backend.key
+ (deps Stringlengths.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -11421,7 +11339,7 @@
  (enabled_if (= %{context_name} main))
  (targets Stringlengths.exe Stringlengths_main.cmi Stringlengths_main.cmx
   Stringlengths_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Stringlengths.cmi Stringlengths.cmx Stringlengths.o Stringlengths.lean-user
   Stringlengths_main.ml)
  (action
@@ -11436,7 +11354,6 @@
  (deps Stringlengths.exe stderr.rules (sandbox always)
   Stringlengths.native.status Stringlengths.native.stdout
   Stringlengths.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Stringlengths.native.status -stdout Stringlengths.native.stdout
@@ -11449,7 +11366,8 @@
  (enabled_if (= %{context_name} main))
  (targets Stringops.cmi Stringops.cmx Stringops.o Stringops.olean
   Stringops.lcnf Stringops.mli Stringops.lean-deps Stringops.lean-user)
- (deps Stringops.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Stringops.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Stringops.lean)))
@@ -11465,8 +11383,9 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Stringops.exe Stringops_main.cmi Stringops_main.cmx Stringops_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Stringops.cmi
-  Stringops.cmx Stringops.o Stringops.lean-user Stringops_main.ml)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Stringops.cmi Stringops.cmx Stringops.o Stringops.lean-user
+  Stringops_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Stringops.exe Stringops.cmx Stringops_main.ml)))
@@ -11477,7 +11396,6 @@
  (targets Stringops.status Stringops.stdout Stringops.stderr)
  (deps Stringops.exe stderr.rules (sandbox always) Stringops.native.status
   Stringops.native.stdout Stringops.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Stringops.native.status -stdout Stringops.native.stdout -stderr
@@ -11490,7 +11408,7 @@
  (enabled_if (= %{context_name} main))
  (targets Strings.cmi Strings.cmx Strings.o Strings.olean Strings.lcnf
   Strings.mli Strings.lean-deps Strings.lean-user)
- (deps Strings.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Strings.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Strings.lean)))
@@ -11506,7 +11424,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Strings.exe Strings_main.cmi Strings_main.cmx Strings_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Strings.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Strings.cmi
   Strings.cmx Strings.o Strings.lean-user Strings_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -11518,7 +11436,6 @@
  (targets Strings.status Strings.stdout Strings.stderr)
  (deps Strings.exe stderr.rules (sandbox always) Strings.native.status
   Strings.native.stdout Strings.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Strings.native.status -stdout Strings.native.stdout -stderr
@@ -11532,7 +11449,7 @@
  (targets Systemerrors.cmi Systemerrors.cmx Systemerrors.o Systemerrors.olean
   Systemerrors.lcnf Systemerrors.mli Systemerrors.lean-deps
   Systemerrors.lean-user)
- (deps Systemerrors.lean lean_lib lean_backend.key
+ (deps Systemerrors.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -11541,8 +11458,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Systemerrors.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Systemerrors.cmi
-  Systemerrors.cmx Systemerrors.o Systemerrors.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Systemerrors.cmi Systemerrors.cmx Systemerrors.o Systemerrors.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Systemerrors.exe Systemerrors.cmx)))
@@ -11567,7 +11484,8 @@
  (enabled_if (= %{context_name} main))
  (targets Taskarrays.cmi Taskarrays.cmx Taskarrays.o Taskarrays.olean
   Taskarrays.lcnf Taskarrays.mli Taskarrays.lean-deps Taskarrays.lean-user)
- (deps Taskarrays.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Taskarrays.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Taskarrays.lean)))
@@ -11575,8 +11493,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Taskarrays.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Taskarrays.cmi
-  Taskarrays.cmx Taskarrays.o Taskarrays.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Taskarrays.cmi Taskarrays.cmx Taskarrays.o Taskarrays.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Taskarrays.exe Taskarrays.cmx)))
@@ -11600,7 +11518,8 @@
  (enabled_if (= %{context_name} main))
  (targets Taskchains.cmi Taskchains.cmx Taskchains.o Taskchains.olean
   Taskchains.lcnf Taskchains.mli Taskchains.lean-deps Taskchains.lean-user)
- (deps Taskchains.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Taskchains.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Taskchains.lean)))
@@ -11608,8 +11527,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Taskchains.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Taskchains.cmi
-  Taskchains.cmx Taskchains.o Taskchains.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Taskchains.cmi Taskchains.cmx Taskchains.o Taskchains.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Taskchains.exe Taskchains.cmx)))
@@ -11633,7 +11552,8 @@
  (enabled_if (= %{context_name} main))
  (targets Taskdrops.cmi Taskdrops.cmx Taskdrops.o Taskdrops.olean
   Taskdrops.lcnf Taskdrops.mli Taskdrops.lean-deps Taskdrops.lean-user)
- (deps Taskdrops.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Taskdrops.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Taskdrops.lean)))
@@ -11641,8 +11561,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Taskdrops.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Taskdrops.cmi
-  Taskdrops.cmx Taskdrops.o Taskdrops.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Taskdrops.cmi Taskdrops.cmx Taskdrops.o Taskdrops.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Taskdrops.exe Taskdrops.cmx)))
@@ -11666,7 +11586,8 @@
  (enabled_if (= %{context_name} main))
  (targets Taskexit.cmi Taskexit.cmx Taskexit.o Taskexit.olean Taskexit.lcnf
   Taskexit.mli Taskexit.lean-deps Taskexit.lean-user)
- (deps Taskexit.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Taskexit.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Taskexit.lean)))
@@ -11674,7 +11595,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Taskexit.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Taskexit.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Taskexit.cmi
   Taskexit.cmx Taskexit.o Taskexit.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -11699,7 +11620,8 @@
  (enabled_if (= %{context_name} main))
  (targets Taskglobals.cmi Taskglobals.cmx Taskglobals.o Taskglobals.olean
   Taskglobals.lcnf Taskglobals.mli Taskglobals.lean-deps Taskglobals.lean-user)
- (deps Taskglobals.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Taskglobals.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Taskglobals.lean)))
@@ -11711,7 +11633,7 @@
  (targets Taskidentity.cmi Taskidentity.cmx Taskidentity.o Taskidentity.olean
   Taskidentity.lcnf Taskidentity.mli Taskidentity.lean-deps
   Taskidentity.lean-user)
- (deps Taskidentity.lean lean_lib lean_backend.key
+ (deps Taskidentity.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -11720,8 +11642,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Taskidentity.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Taskidentity.cmi
-  Taskidentity.cmx Taskidentity.o Taskidentity.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Taskidentity.cmi Taskidentity.cmx Taskidentity.o Taskidentity.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Taskidentity.exe Taskidentity.cmx)))
@@ -11746,7 +11668,8 @@
  (enabled_if (= %{context_name} main))
  (targets Tasklimits.cmi Tasklimits.cmx Tasklimits.o Tasklimits.olean
   Tasklimits.lcnf Tasklimits.mli Tasklimits.lean-deps Tasklimits.lean-user)
- (deps Tasklimits.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Tasklimits.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Tasklimits.lean)))
@@ -11754,8 +11677,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Tasklimits.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Tasklimits.cmi
-  Tasklimits.cmx Tasklimits.o Tasklimits.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Tasklimits.cmi Tasklimits.cmx Tasklimits.o Tasklimits.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Tasklimits.exe Tasklimits.cmx)))
@@ -11780,7 +11703,7 @@
  (targets Taskoutofmemory.cmi Taskoutofmemory.cmx Taskoutofmemory.o
   Taskoutofmemory.olean Taskoutofmemory.lcnf Taskoutofmemory.mli
   Taskoutofmemory.lean-deps Taskoutofmemory.lean-user)
- (deps Taskoutofmemory.lean lean_lib lean_backend.key
+ (deps Taskoutofmemory.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -11789,7 +11712,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Taskoutofmemory.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Taskoutofmemory.cmi Taskoutofmemory.cmx Taskoutofmemory.o
   Taskoutofmemory.lean-user)
  (action
@@ -11816,7 +11739,8 @@
  (enabled_if (= %{context_name} main))
  (targets Taskpanic.cmi Taskpanic.cmx Taskpanic.o Taskpanic.olean
   Taskpanic.lcnf Taskpanic.mli Taskpanic.lean-deps Taskpanic.lean-user)
- (deps Taskpanic.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Taskpanic.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Taskpanic.lean)))
@@ -11824,8 +11748,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Taskpanic.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Taskpanic.cmi
-  Taskpanic.cmx Taskpanic.o Taskpanic.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Taskpanic.cmi Taskpanic.cmx Taskpanic.o Taskpanic.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Taskpanic.exe Taskpanic.cmx)))
@@ -11850,7 +11774,7 @@
  (targets Taskprocesses.cmi Taskprocesses.cmx Taskprocesses.o
   Taskprocesses.olean Taskprocesses.lcnf Taskprocesses.mli
   Taskprocesses.lean-deps Taskprocesses.lean-user)
- (deps Taskprocesses.lean lean_lib lean_backend.key
+ (deps Taskprocesses.lean lean_lib.key lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -11859,7 +11783,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Taskprocesses.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
   Taskprocesses.cmi Taskprocesses.cmx Taskprocesses.o Taskprocesses.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -11885,9 +11809,10 @@
  (enabled_if (= %{context_name} main))
  (targets Taskrefs.cmi Taskrefs.cmx Taskrefs.o Taskrefs.olean Taskrefs.lcnf
   Taskrefs.mli Taskrefs.lean-deps Taskrefs.lean-user)
- (deps Taskrefs.lean lean_lib lean_backend.key (sandbox preserve_file_kind)
-  Taskglobals.cmi Taskglobals.cmx Taskglobals.o Taskglobals.olean
-  Taskglobals.lcnf Taskglobals.mli Taskglobals.lean-deps Taskglobals.lean-user)
+ (deps Taskrefs.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind) Taskglobals.cmi Taskglobals.cmx Taskglobals.o
+  Taskglobals.olean Taskglobals.lcnf Taskglobals.mli Taskglobals.lean-deps
+  Taskglobals.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Taskrefs.lean)))
@@ -11895,9 +11820,9 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Taskrefs.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Taskglobals.cmi
-  Taskglobals.cmx Taskglobals.o Taskglobals.lean-user Taskrefs.cmi
-  Taskrefs.cmx Taskrefs.o Taskrefs.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Taskglobals.cmi Taskglobals.cmx Taskglobals.o Taskglobals.lean-user
+  Taskrefs.cmi Taskrefs.cmx Taskrefs.o Taskrefs.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Taskrefs.exe Taskglobals.cmx Taskrefs.cmx)))
@@ -11921,7 +11846,7 @@
  (enabled_if (= %{context_name} main))
  (targets Tasks.cmi Tasks.cmx Tasks.o Tasks.olean Tasks.lcnf Tasks.mli
   Tasks.lean-deps Tasks.lean-user)
- (deps Tasks.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Tasks.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Tasks.lean)))
@@ -11929,7 +11854,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Tasks.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Tasks.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Tasks.cmi
   Tasks.cmx Tasks.o Tasks.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -11953,7 +11878,8 @@
  (enabled_if (= %{context_name} main))
  (targets Taskwait.cmi Taskwait.cmx Taskwait.o Taskwait.olean Taskwait.lcnf
   Taskwait.mli Taskwait.lean-deps Taskwait.lean-user)
- (deps Taskwait.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Taskwait.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Taskwait.lean)))
@@ -11961,7 +11887,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Taskwait.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Taskwait.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Taskwait.cmi
   Taskwait.cmx Taskwait.o Taskwait.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -11986,7 +11912,8 @@
  (enabled_if (= %{context_name} main))
  (targets Tempdirs.cmi Tempdirs.cmx Tempdirs.o Tempdirs.olean Tempdirs.lcnf
   Tempdirs.mli Tempdirs.lean-deps Tempdirs.lean-user)
- (deps Tempdirs.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Tempdirs.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Tempdirs.lean)))
@@ -11994,7 +11921,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Tempdirs.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Tempdirs.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Tempdirs.cmi
   Tempdirs.cmx Tempdirs.o Tempdirs.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -12019,7 +11946,8 @@
  (enabled_if (= %{context_name} main))
  (targets Textinput.cmi Textinput.cmx Textinput.o Textinput.olean
   Textinput.lcnf Textinput.mli Textinput.lean-deps Textinput.lean-user)
- (deps Textinput.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Textinput.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Textinput.lean)))
@@ -12027,8 +11955,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Textinput.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Textinput.cmi
-  Textinput.cmx Textinput.o Textinput.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Textinput.cmi Textinput.cmx Textinput.o Textinput.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Textinput.exe Textinput.cmx)))
@@ -12039,7 +11967,6 @@
  (targets Textinput.status Textinput.stdout Textinput.stderr)
  (deps Textinput.exe stderr.rules (sandbox always) Textinput.native.status
   Textinput.native.stdout Textinput.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Textinput.native.status -stdout Textinput.native.stdout -stderr
@@ -12052,7 +11979,8 @@
  (enabled_if (= %{context_name} main))
  (targets Threadids.cmi Threadids.cmx Threadids.o Threadids.olean
   Threadids.lcnf Threadids.mli Threadids.lean-deps Threadids.lean-user)
- (deps Threadids.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Threadids.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Threadids.lean)))
@@ -12060,8 +11988,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Threadids.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Threadids.cmi
-  Threadids.cmx Threadids.o Threadids.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Threadids.cmi Threadids.cmx Threadids.o Threadids.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Threadids.exe Threadids.cmx)))
@@ -12085,7 +12013,7 @@
  (enabled_if (= %{context_name} main))
  (targets Times.cmi Times.cmx Times.o Times.olean Times.lcnf Times.mli
   Times.lean-deps Times.lean-user)
- (deps Times.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Times.lean lean_lib.key lean_backend.key (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Times.lean)))
@@ -12093,7 +12021,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Times.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Times.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Times.cmi
   Times.cmx Times.o Times.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -12105,7 +12033,6 @@
  (targets Times.status Times.stdout Times.stderr)
  (deps Times.exe stderr.rules (sandbox always) Times.native.status
   Times.native.stdout Times.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Times.native.status -stdout Times.native.stdout -stderr
@@ -12117,7 +12044,8 @@
  (enabled_if (= %{context_name} main))
  (targets Together.cmi Together.cmx Together.o Together.olean Together.lcnf
   Together.mli Together.lean-deps Together.lean-user)
- (deps Together.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Together.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Together.lean)))
@@ -12125,7 +12053,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Together.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Together.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Together.cmi
   Together.cmx Together.o Together.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -12150,7 +12078,8 @@
  (enabled_if (= %{context_name} main))
  (targets Uncaught.cmi Uncaught.cmx Uncaught.o Uncaught.olean Uncaught.lcnf
   Uncaught.mli Uncaught.lean-deps Uncaught.lean-user)
- (deps Uncaught.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Uncaught.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Uncaught.lean)))
@@ -12158,7 +12087,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Uncaught.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Uncaught.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Uncaught.cmi
   Uncaught.cmx Uncaught.o Uncaught.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -12170,7 +12099,6 @@
  (targets Uncaught.status Uncaught.stdout Uncaught.stderr)
  (deps Uncaught.exe stderr.rules (sandbox always) Uncaught.native.status
   Uncaught.native.stdout Uncaught.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Uncaught.native.status -stdout Uncaught.native.stdout -stderr
@@ -12183,7 +12111,8 @@
  (enabled_if (= %{context_name} main))
  (targets Unsafemain.cmi Unsafemain.cmx Unsafemain.o Unsafemain.olean
   Unsafemain.lcnf Unsafemain.mli Unsafemain.lean-deps Unsafemain.lean-user)
- (deps Unsafemain.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Unsafemain.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Unsafemain.lean)))
@@ -12191,8 +12120,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Unsafemain.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Unsafemain.cmi
-  Unsafemain.cmx Unsafemain.o Unsafemain.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Unsafemain.cmi Unsafemain.cmx Unsafemain.o Unsafemain.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Unsafemain.exe Unsafemain.cmx)))
@@ -12203,7 +12132,6 @@
  (targets Unsafemain.status Unsafemain.stdout Unsafemain.stderr)
  (deps Unsafemain.exe stderr.rules (sandbox always) Unsafemain.native.status
   Unsafemain.native.stdout Unsafemain.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Unsafemain.native.status -stdout Unsafemain.native.stdout -stderr
@@ -12216,9 +12144,9 @@
  (enabled_if (= %{context_name} main))
  (targets Usesshapes.cmi Usesshapes.cmx Usesshapes.o Usesshapes.olean
   Usesshapes.lcnf Usesshapes.mli Usesshapes.lean-deps Usesshapes.lean-user)
- (deps Usesshapes.lean lean_lib lean_backend.key (sandbox preserve_file_kind)
-  Shapes.cmi Shapes.cmx Shapes.o Shapes.olean Shapes.lcnf Shapes.mli
-  Shapes.lean-deps Shapes.lean-user)
+ (deps Usesshapes.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind) Shapes.cmi Shapes.cmx Shapes.o Shapes.olean
+  Shapes.lcnf Shapes.mli Shapes.lean-deps Shapes.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Usesshapes.lean)))
@@ -12235,7 +12163,7 @@
  (enabled_if (= %{context_name} main))
  (targets Usesshapes.exe Usesshapes_main.cmi Usesshapes_main.cmx
   Usesshapes_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Shapes.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Shapes.cmi
   Shapes.cmx Shapes.o Shapes.lean-user Usesshapes.cmi Usesshapes.cmx
   Usesshapes.o Usesshapes.lean-user Usesshapes_main.ml)
  (action
@@ -12249,7 +12177,6 @@
  (targets Usesshapes.status Usesshapes.stdout Usesshapes.stderr)
  (deps Usesshapes.exe stderr.rules (sandbox always) Usesshapes.native.status
   Usesshapes.native.stdout Usesshapes.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Usesshapes.native.status -stdout Usesshapes.native.stdout -stderr
@@ -12262,7 +12189,8 @@
  (enabled_if (= %{context_name} main))
  (targets Versions.cmi Versions.cmx Versions.o Versions.olean Versions.lcnf
   Versions.mli Versions.lean-deps Versions.lean-user)
- (deps Versions.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Versions.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Versions.lean)))
@@ -12278,7 +12206,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Versions.exe Versions_main.cmi Versions_main.cmx Versions_main.o)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Versions.cmi
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind) Versions.cmi
   Versions.cmx Versions.o Versions.lean-user Versions_main.ml)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
@@ -12290,7 +12218,6 @@
  (targets Versions.status Versions.stdout Versions.stderr)
  (deps Versions.exe stderr.rules (sandbox always) Versions.native.status
   Versions.native.stdout Versions.native.stderr %{project_root}/lean/VERSION)
- (locks test_program)
  (action
   (progn
    (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
@@ -12305,7 +12232,8 @@
  (enabled_if (= %{context_name} main))
  (targets Widescalars.cmi Widescalars.cmx Widescalars.o Widescalars.olean
   Widescalars.lcnf Widescalars.mli Widescalars.lean-deps Widescalars.lean-user)
- (deps Widescalars.lean lean_lib lean_backend.key (sandbox preserve_file_kind))
+ (deps Widescalars.lean lean_lib.key lean_backend.key
+  (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -c Widescalars.lean)))
@@ -12313,8 +12241,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Widescalars.exe)
- (deps lean_lib lean_backend.key (sandbox preserve_file_kind) Widescalars.cmi
-  Widescalars.cmx Widescalars.o Widescalars.lean-user)
+ (deps lean_lib.key lean_backend.key (sandbox preserve_file_kind)
+  Widescalars.cmi Widescalars.cmx Widescalars.o Widescalars.lean-user)
  (action
   (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
   -lean-library lean_lib -o Widescalars.exe Widescalars.cmx)))
@@ -12325,7 +12253,6 @@
  (targets Widescalars.status Widescalars.stdout Widescalars.stderr)
  (deps Widescalars.exe stderr.rules (sandbox always) Widescalars.native.status
   Widescalars.native.stdout Widescalars.native.stderr)
- (locks test_program)
  (action
   (run %{exe:tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status Widescalars.native.status -stdout Widescalars.native.stdout -stderr
@@ -12336,12 +12263,12 @@
 
 (rule
  (enabled_if (= %{context_name} main))
- (targets (dir lean_lib_g))
- (deps lean_backend.key)
+ (targets (dir lean_lib_g) lean_lib_g.key)
+ (deps %{bin:ocamlopt_lean} lean_backend.key (sandbox always))
  (action
-  (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
-  -lean-make-library lean_lib_g -lean-modules
-  Init,Std.Data.HashMap,Std.Data.TreeMap)))
+  (run sh %{dep:build_library.sh} lean_lib_g
+  Init,Std.Data.HashMap,Std.Data.TreeMap
+  -O2 -g -dflambda-invariants -flambda2-kind-checks)))
 
 (subdir
  with_O2
@@ -12352,7 +12279,7 @@
  (enabled_if (= %{context_name} main))
  (targets Arrays.cmi Arrays.cmx Arrays.o Arrays.olean Arrays.lcnf Arrays.mli
   Arrays.lean-deps Arrays.lean-user)
- (deps ../Arrays.lean ../lean_lib_g ../lean_backend.key
+ (deps ../Arrays.lean ../lean_lib_g.key ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12369,7 +12296,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Arrays.exe Arrays_main.cmi Arrays_main.cmx Arrays_main.o)
- (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
+ (deps ../lean_lib_g.key ../lean_backend.key (sandbox preserve_file_kind)
   Arrays.cmi Arrays.cmx Arrays.o Arrays.lean-user Arrays_main.ml)
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12381,7 +12308,6 @@
  (targets Arrays.status Arrays.stdout Arrays.stderr)
  (deps Arrays.exe ../stderr.rules (sandbox always) ../Arrays.native.status
   ../Arrays.native.stdout ../Arrays.native.stderr)
- (locks ../test_program)
  (action
   (run %{exe:../tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status ../Arrays.native.status -stdout ../Arrays.native.stdout -stderr
@@ -12394,7 +12320,7 @@
  (enabled_if (= %{context_name} main))
  (targets Bignats.cmi Bignats.cmx Bignats.o Bignats.olean Bignats.lcnf
   Bignats.mli Bignats.lean-deps Bignats.lean-user)
- (deps ../Bignats.lean ../lean_lib_g ../lean_backend.key
+ (deps ../Bignats.lean ../lean_lib_g.key ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12411,7 +12337,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Bignats.exe Bignats_main.cmi Bignats_main.cmx Bignats_main.o)
- (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
+ (deps ../lean_lib_g.key ../lean_backend.key (sandbox preserve_file_kind)
   Bignats.cmi Bignats.cmx Bignats.o Bignats.lean-user Bignats_main.ml)
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12423,7 +12349,6 @@
  (targets Bignats.status Bignats.stdout Bignats.stderr)
  (deps Bignats.exe ../stderr.rules (sandbox always) ../Bignats.native.status
   ../Bignats.native.stdout ../Bignats.native.stderr)
- (locks ../test_program)
  (action
   (run %{exe:../tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status ../Bignats.native.status -stdout ../Bignats.native.stdout -stderr
@@ -12436,7 +12361,7 @@
  (enabled_if (= %{context_name} main))
  (targets Closures.cmi Closures.cmx Closures.o Closures.olean Closures.lcnf
   Closures.mli Closures.lean-deps Closures.lean-user)
- (deps ../Closures.lean ../lean_lib_g ../lean_backend.key
+ (deps ../Closures.lean ../lean_lib_g.key ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12453,7 +12378,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Closures.exe Closures_main.cmi Closures_main.cmx Closures_main.o)
- (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
+ (deps ../lean_lib_g.key ../lean_backend.key (sandbox preserve_file_kind)
   Closures.cmi Closures.cmx Closures.o Closures.lean-user Closures_main.ml)
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12465,7 +12390,6 @@
  (targets Closures.status Closures.stdout Closures.stderr)
  (deps Closures.exe ../stderr.rules (sandbox always) ../Closures.native.status
   ../Closures.native.stdout ../Closures.native.stderr)
- (locks ../test_program)
  (action
   (run %{exe:../tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status ../Closures.native.status -stdout ../Closures.native.stdout -stderr
@@ -12478,7 +12402,7 @@
  (enabled_if (= %{context_name} main))
  (targets Ctorindices.cmi Ctorindices.cmx Ctorindices.o Ctorindices.olean
   Ctorindices.lcnf Ctorindices.mli Ctorindices.lean-deps Ctorindices.lean-user)
- (deps ../Ctorindices.lean ../lean_lib_g ../lean_backend.key
+ (deps ../Ctorindices.lean ../lean_lib_g.key ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12487,7 +12411,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Ctorindices.exe)
- (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
+ (deps ../lean_lib_g.key ../lean_backend.key (sandbox preserve_file_kind)
   Ctorindices.cmi Ctorindices.cmx Ctorindices.o Ctorindices.lean-user)
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12500,7 +12424,6 @@
  (deps Ctorindices.exe ../stderr.rules (sandbox always)
   ../Ctorindices.native.status ../Ctorindices.native.stdout
   ../Ctorindices.native.stderr)
- (locks ../test_program)
  (action
   (run %{exe:../tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status ../Ctorindices.native.status -stdout ../Ctorindices.native.stdout
@@ -12513,7 +12436,7 @@
  (enabled_if (= %{context_name} main))
  (targets Data.cmi Data.cmx Data.o Data.olean Data.lcnf Data.mli
   Data.lean-deps Data.lean-user)
- (deps ../Data.lean ../lean_lib_g ../lean_backend.key
+ (deps ../Data.lean ../lean_lib_g.key ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12530,8 +12453,8 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Data.exe Data_main.cmi Data_main.cmx Data_main.o)
- (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind) Data.cmi
-  Data.cmx Data.o Data.lean-user Data_main.ml)
+ (deps ../lean_lib_g.key ../lean_backend.key (sandbox preserve_file_kind)
+  Data.cmi Data.cmx Data.o Data.lean-user Data_main.ml)
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
   -lean-library ../lean_lib_g -o Data.exe Data.cmx Data_main.ml)))
@@ -12542,7 +12465,6 @@
  (targets Data.status Data.stdout Data.stderr)
  (deps Data.exe ../stderr.rules (sandbox always) ../Data.native.status
   ../Data.native.stdout ../Data.native.stderr)
- (locks ../test_program)
  (action
   (run %{exe:../tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status ../Data.native.status -stdout ../Data.native.stdout -stderr
@@ -12555,7 +12477,7 @@
  (enabled_if (= %{context_name} main))
  (targets Fixedwidth.cmi Fixedwidth.cmx Fixedwidth.o Fixedwidth.olean
   Fixedwidth.lcnf Fixedwidth.mli Fixedwidth.lean-deps Fixedwidth.lean-user)
- (deps ../Fixedwidth.lean ../lean_lib_g ../lean_backend.key
+ (deps ../Fixedwidth.lean ../lean_lib_g.key ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12573,7 +12495,7 @@
  (enabled_if (= %{context_name} main))
  (targets Fixedwidth.exe Fixedwidth_main.cmi Fixedwidth_main.cmx
   Fixedwidth_main.o)
- (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
+ (deps ../lean_lib_g.key ../lean_backend.key (sandbox preserve_file_kind)
   Fixedwidth.cmi Fixedwidth.cmx Fixedwidth.o Fixedwidth.lean-user
   Fixedwidth_main.ml)
  (action
@@ -12588,7 +12510,6 @@
  (deps Fixedwidth.exe ../stderr.rules (sandbox always)
   ../Fixedwidth.native.status ../Fixedwidth.native.stdout
   ../Fixedwidth.native.stderr)
- (locks ../test_program)
  (action
   (run %{exe:../tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status ../Fixedwidth.native.status -stdout ../Fixedwidth.native.stdout
@@ -12601,7 +12522,7 @@
  (enabled_if (= %{context_name} main))
  (targets Floats.cmi Floats.cmx Floats.o Floats.olean Floats.lcnf Floats.mli
   Floats.lean-deps Floats.lean-user)
- (deps ../Floats.lean ../lean_lib_g ../lean_backend.key
+ (deps ../Floats.lean ../lean_lib_g.key ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12618,7 +12539,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Floats.exe Floats_main.cmi Floats_main.cmx Floats_main.o)
- (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
+ (deps ../lean_lib_g.key ../lean_backend.key (sandbox preserve_file_kind)
   Floats.cmi Floats.cmx Floats.o Floats.lean-user Floats_main.ml)
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12630,7 +12551,6 @@
  (targets Floats.status Floats.stdout Floats.stderr)
  (deps Floats.exe ../stderr.rules (sandbox always) ../Floats.native.status
   ../Floats.native.stdout ../Floats.native.stderr)
- (locks ../test_program)
  (action
   (run %{exe:../tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status ../Floats.native.status -stdout ../Floats.native.stdout -stderr
@@ -12643,7 +12563,7 @@
  (enabled_if (= %{context_name} main))
  (targets Inits.cmi Inits.cmx Inits.o Inits.olean Inits.lcnf Inits.mli
   Inits.lean-deps Inits.lean-user)
- (deps ../Inits.lean ../lean_lib_g ../lean_backend.key
+ (deps ../Inits.lean ../lean_lib_g.key ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12660,7 +12580,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Inits.exe Inits_main.cmi Inits_main.cmx Inits_main.o)
- (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
+ (deps ../lean_lib_g.key ../lean_backend.key (sandbox preserve_file_kind)
   Inits.cmi Inits.cmx Inits.o Inits.lean-user Inits_main.ml)
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12672,7 +12592,6 @@
  (targets Inits.status Inits.stdout Inits.stderr)
  (deps Inits.exe ../stderr.rules (sandbox always) ../Inits.native.status
   ../Inits.native.stdout ../Inits.native.stderr)
- (locks ../test_program)
  (action
   (run %{exe:../tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status ../Inits.native.status -stdout ../Inits.native.stdout -stderr
@@ -12685,7 +12604,7 @@
  (enabled_if (= %{context_name} main))
  (targets Layouts.cmi Layouts.cmx Layouts.o Layouts.olean Layouts.lcnf
   Layouts.mli Layouts.lean-deps Layouts.lean-user)
- (deps ../Layouts.lean ../lean_lib_g ../lean_backend.key
+ (deps ../Layouts.lean ../lean_lib_g.key ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12702,7 +12621,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Layouts.exe Layouts_main.cmi Layouts_main.cmx Layouts_main.o)
- (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
+ (deps ../lean_lib_g.key ../lean_backend.key (sandbox preserve_file_kind)
   Layouts.cmi Layouts.cmx Layouts.o Layouts.lean-user Layouts_main.ml)
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12714,7 +12633,6 @@
  (targets Layouts.status Layouts.stdout Layouts.stderr)
  (deps Layouts.exe ../stderr.rules (sandbox always) ../Layouts.native.status
   ../Layouts.native.stdout ../Layouts.native.stderr)
- (locks ../test_program)
  (action
   (run %{exe:../tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status ../Layouts.native.status -stdout ../Layouts.native.stdout -stderr
@@ -12727,7 +12645,7 @@
  (enabled_if (= %{context_name} main))
  (targets Panics.cmi Panics.cmx Panics.o Panics.olean Panics.lcnf Panics.mli
   Panics.lean-deps Panics.lean-user)
- (deps ../Panics.lean ../lean_lib_g ../lean_backend.key
+ (deps ../Panics.lean ../lean_lib_g.key ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12736,7 +12654,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Panics.exe)
- (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
+ (deps ../lean_lib_g.key ../lean_backend.key (sandbox preserve_file_kind)
   Panics.cmi Panics.cmx Panics.o Panics.lean-user)
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12748,7 +12666,6 @@
  (targets Panics.status Panics.stdout Panics.stderr)
  (deps Panics.exe ../stderr.rules (sandbox always) ../Panics.native.status
   ../Panics.native.stdout ../Panics.native.stderr)
- (locks ../test_program)
  (action
   (run %{exe:../tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status ../Panics.native.status -stdout ../Panics.native.stdout -stderr
@@ -12761,7 +12678,7 @@
  (enabled_if (= %{context_name} main))
  (targets Programs.cmi Programs.cmx Programs.o Programs.olean Programs.lcnf
   Programs.mli Programs.lean-deps Programs.lean-user)
- (deps ../Programs.lean ../lean_lib_g ../lean_backend.key
+ (deps ../Programs.lean ../lean_lib_g.key ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12778,7 +12695,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Programs.exe Programs_main.cmi Programs_main.cmx Programs_main.o)
- (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
+ (deps ../lean_lib_g.key ../lean_backend.key (sandbox preserve_file_kind)
   Programs.cmi Programs.cmx Programs.o Programs.lean-user Programs_main.ml)
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12790,7 +12707,6 @@
  (targets Programs.status Programs.stdout Programs.stderr)
  (deps Programs.exe ../stderr.rules (sandbox always) ../Programs.native.status
   ../Programs.native.stdout ../Programs.native.stderr)
- (locks ../test_program)
  (action
   (run %{exe:../tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status ../Programs.native.status -stdout ../Programs.native.stdout -stderr
@@ -12803,7 +12719,7 @@
  (enabled_if (= %{context_name} main))
  (targets Scalars.cmi Scalars.cmx Scalars.o Scalars.olean Scalars.lcnf
   Scalars.mli Scalars.lean-deps Scalars.lean-user)
- (deps ../Scalars.lean ../lean_lib_g ../lean_backend.key
+ (deps ../Scalars.lean ../lean_lib_g.key ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12820,7 +12736,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Scalars.exe Scalars_main.cmi Scalars_main.cmx Scalars_main.o)
- (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
+ (deps ../lean_lib_g.key ../lean_backend.key (sandbox preserve_file_kind)
   Scalars.cmi Scalars.cmx Scalars.o Scalars.lean-user Scalars_main.ml)
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12832,7 +12748,6 @@
  (targets Scalars.status Scalars.stdout Scalars.stderr)
  (deps Scalars.exe ../stderr.rules (sandbox always) ../Scalars.native.status
   ../Scalars.native.stdout ../Scalars.native.stderr)
- (locks ../test_program)
  (action
   (run %{exe:../tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status ../Scalars.native.status -stdout ../Scalars.native.stdout -stderr
@@ -12845,7 +12760,7 @@
  (enabled_if (= %{context_name} main))
  (targets Strings.cmi Strings.cmx Strings.o Strings.olean Strings.lcnf
   Strings.mli Strings.lean-deps Strings.lean-user)
- (deps ../Strings.lean ../lean_lib_g ../lean_backend.key
+ (deps ../Strings.lean ../lean_lib_g.key ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12862,7 +12777,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Strings.exe Strings_main.cmi Strings_main.cmx Strings_main.o)
- (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
+ (deps ../lean_lib_g.key ../lean_backend.key (sandbox preserve_file_kind)
   Strings.cmi Strings.cmx Strings.o Strings.lean-user Strings_main.ml)
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12874,7 +12789,6 @@
  (targets Strings.status Strings.stdout Strings.stderr)
  (deps Strings.exe ../stderr.rules (sandbox always) ../Strings.native.status
   ../Strings.native.stdout ../Strings.native.stderr)
- (locks ../test_program)
  (action
   (run %{exe:../tools/lean_test.exe} run -timeout %{env:LEAN_TEST_TIMEOUT=300}
   -status ../Strings.native.status -stdout ../Strings.native.stdout -stderr
@@ -12887,7 +12801,7 @@
  (enabled_if (= %{context_name} main))
  (targets Tasks.cmi Tasks.cmx Tasks.o Tasks.olean Tasks.lcnf Tasks.mli
   Tasks.lean-deps Tasks.lean-user)
- (deps ../Tasks.lean ../lean_lib_g ../lean_backend.key
+ (deps ../Tasks.lean ../lean_lib_g.key ../lean_backend.key
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12896,7 +12810,7 @@
 (rule
  (enabled_if (= %{context_name} main))
  (targets Tasks.exe)
- (deps ../lean_lib_g ../lean_backend.key (sandbox preserve_file_kind)
+ (deps ../lean_lib_g.key ../lean_backend.key (sandbox preserve_file_kind)
   Tasks.cmi Tasks.cmx Tasks.o Tasks.lean-user)
  (action
   (run ocamlopt_lean -O2 -g -dflambda-invariants -flambda2-kind-checks
@@ -12922,11 +12836,11 @@
 (rule
  (enabled_if
   (and (= %{context_name} main) (<> %{env:LEAN_TEST_IMPORT_ALL=} "")))
- (targets (dir lean_lib_all))
- (deps lean_backend.key)
+ (targets (dir lean_lib_all) lean_lib_all.key)
+ (deps %{bin:ocamlopt_lean} lean_backend.key (sandbox always))
  (action
-  (run ocamlopt_lean -O3 -dflambda-invariants -flambda2-kind-checks
-  -lean-make-library lean_lib_all -lean-modules Init,Lean)))
+  (run sh %{dep:build_library.sh} lean_lib_all Init,Lean
+  -O3 -dflambda-invariants -flambda2-kind-checks)))
 
 (rule
  (enabled_if
@@ -13033,7 +12947,6 @@
  (alias runtest-lean)
  (deps Arrayleaves.exe stderr.rules (sandbox always) Arrayleaves.native.status
   Arrayleaves.native.stdout Arrayleaves.native.stderr Arrayleaves.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -13049,7 +12962,6 @@
  (alias runtest-lean)
  (deps Arrayleaves.exe stderr.rules (sandbox always) Arrayleaves.native.status
   Arrayleaves.native.stdout Arrayleaves.native.stderr Arrayleaves.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -13064,7 +12976,6 @@
  (alias runtest-lean)
  (deps Arrayleaves.exe stderr.rules (sandbox always) Arrayleaves.native.status
   Arrayleaves.native.stdout Arrayleaves.native.stderr Arrayleaves.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -14130,7 +14041,6 @@
  (alias runtest-lean)
  (deps Exprs.exe stderr.rules (sandbox always) Exprs.native.status
   Exprs.native.stdout Exprs.native.stderr Exprs.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -14145,7 +14055,6 @@
  (alias runtest-lean)
  (deps Exprs.exe stderr.rules (sandbox always) Exprs.native.status
   Exprs.native.stdout Exprs.native.stderr Exprs.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -14160,7 +14069,6 @@
  (alias runtest-lean)
  (deps Exprs.exe stderr.rules (sandbox always) Exprs.native.status
   Exprs.native.stdout Exprs.native.stderr Exprs.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -14175,7 +14083,6 @@
  (alias runtest-lean)
  (deps Exprsearch.exe stderr.rules (sandbox always) Exprsearch.native.status
   Exprsearch.native.stdout Exprsearch.native.stderr Exprsearch.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -14191,7 +14098,6 @@
  (alias runtest-lean)
  (deps Exprsearch.exe stderr.rules (sandbox always) Exprsearch.native.status
   Exprsearch.native.stdout Exprsearch.native.stderr Exprsearch.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -14206,7 +14112,6 @@
  (alias runtest-lean)
  (deps Exprsearch.exe stderr.rules (sandbox always) Exprsearch.native.status
   Exprsearch.native.stdout Exprsearch.native.stderr Exprsearch.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -14537,7 +14442,6 @@
  (alias runtest-lean)
  (deps Identity.exe stderr.rules (sandbox always) Identity.native.status
   Identity.native.stdout Identity.native.stderr Identity.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -14552,7 +14456,6 @@
  (alias runtest-lean)
  (deps Identity.exe stderr.rules (sandbox always) Identity.native.status
   Identity.native.stdout Identity.native.stderr Identity.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -14567,7 +14470,6 @@
  (alias runtest-lean)
  (deps Identity.exe stderr.rules (sandbox always) Identity.native.status
   Identity.native.stdout Identity.native.stderr Identity.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -14790,7 +14692,7 @@
 
 (rule
  (enabled_if (= %{context_name} main))
- (alias runtest-lean)
+ (alias runtest-lean-slow)
  (deps Lockqueues.exe stderr.rules (sandbox always) Lockqueues.native.status
   Lockqueues.native.stdout Lockqueues.native.stderr Lockqueues.status)
  (locks test_program)
@@ -14835,7 +14737,7 @@
 
 (rule
  (enabled_if (= %{context_name} main))
- (alias runtest-lean)
+ (alias runtest-lean-slow)
  (deps Locks.exe stderr.rules (sandbox always) Locks.native.status
   Locks.native.stdout Locks.native.stderr Locks.status)
  (locks test_program)
@@ -14854,7 +14756,6 @@
  (deps Manyaddresses.exe stderr.rules (sandbox always)
   Manyaddresses.native.status Manyaddresses.native.stdout
   Manyaddresses.native.stderr Manyaddresses.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -14871,7 +14772,6 @@
  (deps Manyaddresses.exe stderr.rules (sandbox always)
   Manyaddresses.native.status Manyaddresses.native.stdout
   Manyaddresses.native.stderr Manyaddresses.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -14888,7 +14788,6 @@
  (deps Manyaddresses.exe stderr.rules (sandbox always)
   Manyaddresses.native.status Manyaddresses.native.stdout
   Manyaddresses.native.stderr Manyaddresses.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -15281,7 +15180,6 @@
  (deps Ptreqnumbers.exe stderr.rules (sandbox always)
   Ptreqnumbers.native.status Ptreqnumbers.stdout.expected
   Ptreqnumbers.native.stderr Ptreqnumbers.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -15298,7 +15196,6 @@
  (deps Ptreqnumbers.exe stderr.rules (sandbox always)
   Ptreqnumbers.native.status Ptreqnumbers.stdout.expected
   Ptreqnumbers.native.stderr Ptreqnumbers.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -15315,7 +15212,6 @@
  (deps Ptreqnumbers.exe stderr.rules (sandbox always)
   Ptreqnumbers.native.status Ptreqnumbers.stdout.expected
   Ptreqnumbers.native.stderr Ptreqnumbers.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -15331,7 +15227,6 @@
  (alias runtest-lean)
  (deps Ptrequality.exe stderr.rules (sandbox always) Ptrequality.native.status
   Ptrequality.native.stdout Ptrequality.native.stderr Ptrequality.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -15347,7 +15242,6 @@
  (alias runtest-lean)
  (deps Ptrequality.exe stderr.rules (sandbox always) Ptrequality.native.status
   Ptrequality.native.stdout Ptrequality.native.stderr Ptrequality.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -15362,7 +15256,6 @@
  (alias runtest-lean)
  (deps Ptrequality.exe stderr.rules (sandbox always) Ptrequality.native.status
   Ptrequality.native.stdout Ptrequality.native.stderr Ptrequality.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -15605,7 +15498,6 @@
  (deps Runtimedirect.exe stderr.rules (sandbox always)
   Runtimedirect.native.status Runtimedirect.native.stdout
   Runtimedirect.native.stderr Runtimedirect.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -15622,7 +15514,6 @@
  (deps Runtimedirect.exe stderr.rules (sandbox always)
   Runtimedirect.native.status Runtimedirect.native.stdout
   Runtimedirect.native.stderr Runtimedirect.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -15639,7 +15530,6 @@
  (deps Runtimedirect.exe stderr.rules (sandbox always)
   Runtimedirect.native.status Runtimedirect.native.stdout
   Runtimedirect.native.stderr Runtimedirect.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -15656,7 +15546,6 @@
  (deps Runtimeedges.exe stderr.rules (sandbox always)
   Runtimeedges.native.status Runtimeedges.native.stdout
   Runtimeedges.native.stderr Runtimeedges.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -15673,7 +15562,6 @@
  (deps Runtimeedges.exe stderr.rules (sandbox always)
   Runtimeedges.native.status Runtimeedges.native.stdout
   Runtimeedges.native.stderr Runtimeedges.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -15690,7 +15578,6 @@
  (deps Runtimeedges.exe stderr.rules (sandbox always)
   Runtimeedges.native.status Runtimeedges.native.stdout
   Runtimeedges.native.stderr Runtimeedges.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -15846,7 +15733,6 @@
  (deps Sharedarrays.exe stderr.rules (sandbox always)
   Sharedarrays.native.status Sharedarrays.native.stdout
   Sharedarrays.native.stderr Sharedarrays.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -15863,7 +15749,6 @@
  (deps Sharedarrays.exe stderr.rules (sandbox always)
   Sharedarrays.native.status Sharedarrays.native.stdout
   Sharedarrays.native.stderr Sharedarrays.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -15880,7 +15765,6 @@
  (deps Sharedarrays.exe stderr.rules (sandbox always)
   Sharedarrays.native.status Sharedarrays.native.stdout
   Sharedarrays.native.stderr Sharedarrays.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -15897,7 +15781,6 @@
  (deps Sharedscalararrays.exe stderr.rules (sandbox always)
   Sharedscalararrays.native.status Sharedscalararrays.native.stdout
   Sharedscalararrays.native.stderr Sharedscalararrays.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -15915,7 +15798,6 @@
  (deps Sharedscalararrays.exe stderr.rules (sandbox always)
   Sharedscalararrays.native.status Sharedscalararrays.native.stdout
   Sharedscalararrays.native.stderr Sharedscalararrays.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=4k,O=0,Xpool_min_chunk_size=262144
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -15932,7 +15814,6 @@
  (deps Sharedscalararrays.exe stderr.rules (sandbox always)
   Sharedscalararrays.native.status Sharedscalararrays.native.stdout
   Sharedscalararrays.native.stderr Sharedscalararrays.status)
- (locks test_program)
  (action
   (setenv OCAMLRUNPARAM s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
    (run %{exe:tools/lean_test.exe} run -runs 3 -timeout
@@ -16783,7 +16664,7 @@
 
 (rule
  (enabled_if (= %{context_name} main))
- (alias runtest-lean)
+ (alias runtest-lean-slow)
  (deps Taskwait.exe stderr.rules (sandbox always) Taskwait.native.status
   Taskwait.native.stdout Taskwait.native.stderr Taskwait.status)
  (locks test_program)

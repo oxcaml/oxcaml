@@ -104,7 +104,7 @@ endef
 
 
 .DEFAULT_GOAL := compiler
-.PHONY: boot-compiler boot-runtest compiler runtest runtest-llvmize runtest-dwarf runtest-sancov runtest-lean
+.PHONY: boot-compiler boot-runtest compiler runtest runtest-llvmize runtest-dwarf runtest-sancov runtest-lean runtest-lean-slow
 
 boot_targets = \
   $(boot_ocamlc) \
@@ -183,10 +183,14 @@ runtest-sancov: compiler
 # LEAN_TEST_IMPORT_ALL is set in the environment, since their first build
 # takes about an hour and 18 GB of memory.
 #
-# The tests are dune rules and cram tests, under the alias runtest-lean: the
-# test modules and their stress runs, the checks of the runtime, of the
-# driver and of the externs, the demos and the programs of Lean's repository
-# (see middle_end/flambda2/tests/lcnf/dune). They use the compiler, the
+# The tests are dune rules and cram tests, in two parts of about the same
+# length. LEAN_TESTS lists the parts to run, by default both:
+#   programs  the test modules and their stress runs, the checks of the
+#             runtime and of the externs, and the demos, under the alias
+#             runtest-lean;
+#   driver    the checks of the driver and the programs of Lean's repository,
+#             under the alias runtest-lean-driver.
+# See middle_end/flambda2/tests/lcnf/dune. The tests use the compiler, the
 # runtime and the exporter of the build. LEAN_TEST_SEED is the seed of the
 # randomised checks of runtime_checks.ml. A failure of these checks reports
 # the seed. LEAN_TEST_TIMEOUT and LEAN_STRESS_TIMEOUT are the time limits in
@@ -201,14 +205,45 @@ LEAN ?= lean
 LEANC ?= $(if $(findstring /,$(LEAN)),$(dir $(LEAN))leanc,leanc)
 LEAN_SOURCES ?=
 LEAN_TEST_SEED ?= 0
+LEAN_TESTS ?= programs driver
 lean_tests = middle_end/flambda2/tests/lcnf
 runtest-lean: compiler
 	LEAN=/nonexistent/lean LEANC=/nonexistent/leanc \
 	  LEAN_SOURCES='$(abspath $(LEAN_SOURCES))' \
 	  $(dune) build @$(lean_tests)/runtest $(ws_main)
-	LEAN='$(LEAN)' LEANC='$(LEANC)' LEAN_TEST_SEED='$(LEAN_TEST_SEED)' \
-	  LEAN_SOURCES='$(abspath $(LEAN_SOURCES))' \
-	  $(dune) build @runtest-lean $(ws_main)
+	$(run_lean_tests) && $(dune) build $(lean_test_aliases) $(ws_main)
+
+# The stress runs that take minutes, which runtest-lean leaves out (see
+# slow_stress in middle_end/flambda2/tests/lcnf/tools/gen_dune.ml).
+runtest-lean-slow: LEAN_TESTS = programs
+runtest-lean-slow: compiler
+	$(run_lean_tests) && $(dune) build @runtest-lean-slow $(ws_main)
+
+# The aliases of each part, and those of the Lean libraries that it needs.
+lean_aliases_programs = @runtest-lean
+lean_aliases_driver = @runtest-lean-driver
+lean_libraries_programs = @@$(lean_tests)/lean-libraries
+lean_libraries_driver = \
+  $(if $(LEAN_SOURCES),@@$(lean_tests)/lean_repository/lean-libraries)
+lean_test_aliases = \
+  $(or $(foreach part,$(LEAN_TESTS),$(or $(lean_aliases_$(part)),\
+    $(error LEAN_TESTS: there is no part $(part)))),\
+    $(error LEAN_TESTS is empty))
+lean_libraries = \
+  $(strip $(foreach part,$(LEAN_TESTS),$(lean_libraries_$(part))))
+
+# Sets up the environment of the tests, and builds the Lean libraries first:
+# building them uses every processor. GNU make 3.81, which is the make of
+# macOS, raises the limit on the stack for the commands that it runs. The usual
+# limit is restored: the tasks of a Lean program run in fibers only if the main
+# stack is no larger than the stack of a fiber, and many tests are otherwise
+# very slow.
+run_lean_tests = \
+	ulimit -S -s 8192; \
+	export LEAN='$(LEAN)' LEANC='$(LEANC)'; \
+	export LEAN_TEST_SEED='$(LEAN_TEST_SEED)'; \
+	export LEAN_SOURCES='$(abspath $(LEAN_SOURCES))'; \
+	$(if $(lean_libraries),$(dune) build $(lean_libraries) $(ws_main),true)
 
 # This Makefile supports old versions that don't have $(file), so we're using
 # environment var trickery to get a multiline string into a file.

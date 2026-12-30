@@ -12,7 +12,7 @@
 (cram
  (enabled_if
   (= %{context_name} main))
- (alias runtest-lean)
+ (alias runtest-lean-driver)
  (runtest_alias false)
  (timeout 1800)
  (setup_scripts setup.sh)
