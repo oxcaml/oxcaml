@@ -618,6 +618,12 @@ module Repr_check = struct
 
   let any = fun _ -> []
 
+  let any_ocaml_repr = function
+    | Same_as_ocaml_repr _ | Repr_poly _ -> []
+    | Unboxed_float _ | Unboxed_or_untagged_integer _ | Unboxed_vector _
+    | Unboxed_mask | Unpacked_product _ | Unextended_bits8
+    | Unextended_bits16 | Raw_pointer -> [Repr_mismatch]
+
   let value_or_unboxed_or_untagged = function
     | Same_as_ocaml_repr (Base Scannable)
     | Unboxed_float _ | Unboxed_or_untagged_integer _ | Unboxed_vector _
@@ -1367,6 +1373,56 @@ let prim_has_valid_reprs ~loc prim =
       check [
         is (Same_as_ocaml_repr C.scannable);
         any;
+      ]
+    | "%with_stack"
+    | "%with_stack_handled" ->
+      check [
+        is (Same_as_ocaml_repr C.scannable);
+        is (Same_as_ocaml_repr C.scannable);
+        is (Same_as_ocaml_repr C.scannable);
+        is (Same_as_ocaml_repr C.scannable);
+        is (Same_as_ocaml_repr C.scannable);
+        any_ocaml_repr;
+      ]
+    | "%with_stack_preemptible"
+    | "%with_stack_preemptible_handled" ->
+      check [
+        is (Same_as_ocaml_repr C.scannable);
+        is (Same_as_ocaml_repr C.scannable);
+        is (Same_as_ocaml_repr C.scannable);
+        is (Same_as_ocaml_repr C.scannable);
+        is (Same_as_ocaml_repr C.scannable);
+        is (Same_as_ocaml_repr C.scannable);
+        any_ocaml_repr;
+      ]
+    | "%perform_handled" ->
+      check [
+        is (Same_as_ocaml_repr C.scannable);
+        is (Same_as_ocaml_repr C.scannable);
+        is (Same_as_ocaml_repr C.scannable);
+      ]
+    | "%continue"
+    | "%discontinue" ->
+      check [
+        is (Same_as_ocaml_repr C.scannable);
+        is (Same_as_ocaml_repr C.scannable);
+        any_ocaml_repr;
+      ]
+    | "%discontinue_with_backtrace"
+    | "%reperform" ->
+      check [
+        is (Same_as_ocaml_repr C.scannable);
+        is (Same_as_ocaml_repr C.scannable);
+        is (Same_as_ocaml_repr C.scannable);
+        any_ocaml_repr;
+      ]
+    | "%reperform_handled" ->
+      check [
+        is (Same_as_ocaml_repr C.scannable);
+        is (Same_as_ocaml_repr C.scannable);
+        is (Same_as_ocaml_repr C.scannable);
+        is (Same_as_ocaml_repr C.scannable);
+        any_ocaml_repr;
       ]
 
     | name -> (

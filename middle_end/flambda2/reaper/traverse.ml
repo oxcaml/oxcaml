@@ -476,12 +476,22 @@ let traverse_apply denv acc apply : rev_expr =
     | Method { obj; kind = _ } -> Acc.add_cond_any_usage acc ~denv obj
     | C_call _ -> ()
     | Effect (Perform { eff }) -> Acc.add_cond_any_usage acc ~denv eff
+    | Effect (Perform_handled { handler; op }) ->
+      List.iter (Acc.add_cond_any_usage acc ~denv) [handler; op]
     | Effect (Reperform { eff; cont; last_fiber }) ->
       List.iter (Acc.add_cond_any_usage acc ~denv) [eff; cont; last_fiber]
-    | Effect (With_stack { valuec; exnc; effc; f; arg }) ->
+    | Effect (Reperform_handled { handler; op; cont; last_fiber }) ->
+      List.iter
+        (Acc.add_cond_any_usage acc ~denv)
+        [handler; op; cont; last_fiber]
+    | Effect
+        ( With_stack { valuec; exnc; effc; f; arg }
+        | With_stack_handled { valuec; exnc; effc; f; arg } ) ->
       List.iter (Acc.add_cond_any_usage acc ~denv) [valuec; exnc; effc; f; arg]
     | Effect
-        (With_stack_preemptible { valuec; exnc; effc; handle_tick; f; arg }) ->
+        ( With_stack_preemptible { valuec; exnc; effc; handle_tick; f; arg }
+        | With_stack_preemptible_handled
+            { valuec; exnc; effc; handle_tick; f; arg } ) ->
       List.iter
         (Acc.add_cond_any_usage acc ~denv)
         [valuec; exnc; effc; handle_tick; f; arg]

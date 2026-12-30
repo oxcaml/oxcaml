@@ -76,6 +76,20 @@
 
    (@string $effect_unhandled "Effect.Unhandled")
 
+   (@string $handled_envelope "Effect.Handled_effect_envelope")
+
+   (func (export "caml_box_handled_effect")
+      (param $h (ref eq)) (param $op (ref eq)) (result (ref eq))
+      (block $null
+         (return
+            (array.new_fixed $block 4 (ref.i31 (i32.const 0))
+               (br_on_null $null
+                  (call $caml_named_value (global.get $handled_envelope)))
+               (local.get $h)
+               (local.get $op))))
+      (call $caml_failwith (global.get $handled_envelope))
+      (ref.i31 (i32.const 0)))
+
    (func $raise_unhandled
       (param $eff (ref eq)) (param (ref eq)) (result (ref eq))
       (block $null

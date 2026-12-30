@@ -1,0 +1,8 @@
+basic value: 312
+curried value: 164
+discontinue: Multiword_return.Boom("disc")
+discontinue_bt: Multiword_return.Boom("disc_bt")
+reperform: <n=5>!
+preemptible: 11
+mixed: f1=1.25 i1=99 f2=3.50 i2=42 v=20
+shallow: 42

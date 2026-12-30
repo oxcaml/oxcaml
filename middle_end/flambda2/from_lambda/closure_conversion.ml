@@ -1181,36 +1181,37 @@ let close_effect_primitive acc env ~dbg exn_continuation
         let env, let_bound_var =
           Env.add_var_like env id Not_user_visible kind
         in
-        env, (let_bound_var, Flambda_debug_uid.none))
+        env, (let_bound_var, kind, Flambda_debug_uid.none))
         (* We are dropping the debug uid here, because the variable is not user
            visible. *)
       env let_bound_ids_with_kinds
   in
-  let let_bound_var, let_bound_var_duid =
-    match let_bound_vars with
-    | [(let_bound_var, let_bound_var_duid)] -> let_bound_var, let_bound_var_duid
-    | [] | _ :: _ :: _ ->
-      Misc.fatal_errorf
-        "close_effect_primitive: expected singleton return for primitive %a, \
-         but got: [%a]"
-        Printlambda.primitive prim
-        (Format.pp_print_list ~pp_sep:Format.pp_print_space Variable.print)
-        (List.map fst let_bound_vars)
-  in
+  (match prim, let_bound_vars with
+  | (Pperform | Pperform_handled), ([] | _ :: _ :: _) ->
+    Misc.fatal_errorf
+      "close_effect_primitive: expected singleton return for primitive %a, but \
+       got: [%a]"
+      Printlambda.primitive prim
+      (Format.pp_print_list ~pp_sep:Format.pp_print_space Variable.print)
+      (List.map (fun (v, _, _) -> v) let_bound_vars)
+  | _, _ -> ());
   let continuation = Continuation.create () in
-  let return_kind = Flambda_kind.With_subkind.any_value in
   let params =
-    [BP.create let_bound_var return_kind let_bound_var_duid]
+    List.map
+      (fun (let_bound_var, kind, let_bound_var_duid) ->
+        BP.create let_bound_var kind let_bound_var_duid)
+      let_bound_vars
     |> Bound_parameters.create
+  in
+  let return_arity =
+    Flambda_arity.create_singletons
+      (List.map (fun (_, kind, _) -> kind) let_bound_vars)
   in
   let close call_kind =
     let apply acc =
       Apply_expr.create ~callee:None ~continuation:(Return continuation)
         exn_continuation ~args:[] ~args_arity:Flambda_arity.nullary
-        ~return_arity:
-          (Flambda_arity.create_singletons
-             [Flambda_kind.With_subkind.any_value])
-        ~call_kind
+        ~return_arity ~call_kind
         ~return_mode:
           (Alloc_mode.For_applications.not_alloc_stack
              ~alloc_region:current_alloc_region)
@@ -1226,7 +1227,8 @@ let close_effect_primitive acc env ~dbg exn_continuation
       ~handler:(fun acc ->
         let cost_metrics_of_body, free_names_of_body, acc, code_after_call =
           Acc.measure_cost_metrics acc ~f:(fun acc ->
-              k acc (List.map (fun (v, _) -> Named.create_var v) let_bound_vars))
+              k acc
+                (List.map (fun (v, _, _) -> Named.create_var v) let_bound_vars))
         in
         let acc =
           Acc.with_cost_metrics
@@ -1242,27 +1244,48 @@ let close_effect_primitive acc env ~dbg exn_continuation
   | Pperform, [[eff]] ->
     let call_kind = C.effect_ (E.perform ~eff) in
     close call_kind
-  | Pwith_stack, [[valuec]; [exnc]; [effc]; [f]; [arg]] ->
+  | Pperform_handled, [[handler]; [op]] ->
+    let call_kind = C.effect_ (E.perform_handled ~handler ~op) in
+    close call_kind
+  | Pwith_stack _, [[valuec]; [exnc]; [effc]; [f]; [arg]] ->
     let call_kind = C.effect_ (E.with_stack ~valuec ~exnc ~effc ~f ~arg) in
     close call_kind
-  | ( Pwith_stack_preemptible,
+  | ( Pwith_stack_preemptible _,
       [[valuec]; [exnc]; [effc]; [handle_tick]; [f]; [arg]] ) ->
     let call_kind =
       C.effect_
         (E.with_stack_preemptible ~valuec ~exnc ~effc ~handle_tick ~f ~arg)
     in
     close call_kind
-  | Pcontinue, [[cont]; [value]] ->
+  | Pwith_stack_handled _, [[valuec]; [exnc]; [effc]; [f]; [arg]] ->
+    let call_kind =
+      C.effect_ (E.with_stack_handled ~valuec ~exnc ~effc ~f ~arg)
+    in
+    close call_kind
+  | ( Pwith_stack_preemptible_handled _,
+      [[valuec]; [exnc]; [effc]; [handle_tick]; [f]; [arg]] ) ->
+    let call_kind =
+      C.effect_
+        (E.with_stack_preemptible_handled ~valuec ~exnc ~effc ~handle_tick ~f
+           ~arg)
+    in
+    close call_kind
+  | Pcontinue _, [[cont]; [value]] ->
     let call_kind = C.effect_ (E.continue ~cont ~value) in
     close call_kind
-  | Pdiscontinue, [[cont]; [exn]] ->
+  | Pdiscontinue _, [[cont]; [exn]] ->
     let call_kind = C.effect_ (E.discontinue ~cont ~exn) in
     close call_kind
-  | Pdiscontinue_with_backtrace, [[cont]; [exn]; [bt]] ->
+  | Pdiscontinue_with_backtrace _, [[cont]; [exn]; [bt]] ->
     let call_kind = C.effect_ (E.discontinue_with_backtrace ~cont ~exn ~bt) in
     close call_kind
-  | Preperform, [[eff]; [cont]; [last_fiber]] ->
+  | Preperform _, [[eff]; [cont]; [last_fiber]] ->
     let call_kind = C.effect_ (E.reperform ~eff ~cont ~last_fiber) in
+    close call_kind
+  | Preperform_handled _, [[handler]; [op]; [cont]; [last_fiber]] ->
+    let call_kind =
+      C.effect_ (E.reperform_handled ~handler ~op ~cont ~last_fiber)
+    in
     close call_kind
   | _ ->
     Misc.fatal_errorf
@@ -1399,8 +1422,10 @@ let close_primitive acc env ~let_bound_ids_with_kinds named
       | Preinterpret_tuple_as_boxed_vector _ | Preinterpret_boxed_mask_as_tuple
       | Preinterpret_tuple_as_boxed_mask | Pmake_unboxed_product _
       | Punboxed_product_field _ | Parray_element_size_in_bytes _
-      | Pget_header _ | Pwith_stack | Pwith_stack_preemptible | Pperform
-      | Pcontinue | Pdiscontinue | Pdiscontinue_with_backtrace | Preperform
+      | Pget_header _ | Pwith_stack _ | Pwith_stack_preemptible _
+      | Pwith_stack_handled _ | Pwith_stack_preemptible_handled _ | Pperform
+      | Pperform_handled | Pcontinue _ | Pdiscontinue _
+      | Pdiscontinue_with_backtrace _ | Preperform _ | Preperform_handled _
       | Pmake_idx_field _ | Pmake_idx_mixed_field _ | Pmake_idx_array _
       | Pidx_deepen _ | Pget_idx _ | Pset_idx _ | Pget_ptr _ | Pset_ptr _
       | Pget_ext_ptr _ | Pset_ext_ptr _ | Pset_pinned_ptr _
@@ -1421,8 +1446,10 @@ let close_primitive acc env ~let_bound_ids_with_kinds named
         assert false
     in
     k acc [Named.create_simple (Simple.symbol sym)]
-  | ( ( Pperform | Pwith_stack | Pwith_stack_preemptible | Pcontinue
-      | Pdiscontinue | Pdiscontinue_with_backtrace | Preperform ),
+  | ( ( Pperform | Pperform_handled | Pwith_stack _ | Pwith_stack_preemptible _
+      | Pwith_stack_handled _ | Pwith_stack_preemptible_handled _ | Pcontinue _
+      | Pdiscontinue _ | Pdiscontinue_with_backtrace _ | Preperform _
+      | Preperform_handled _ ),
       args ) ->
     let exn_continuation =
       match exn_continuation with

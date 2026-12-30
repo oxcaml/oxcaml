@@ -489,13 +489,20 @@ let primitive ppf = function
         (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",") pp_print_int) n
         mixed_block_shape shape
   | Pduprecord (rep, size) -> fprintf ppf "duprecord %a %i" record_rep rep size
-  | Pwith_stack -> fprintf ppf "with_stack"
-  | Pwith_stack_preemptible -> fprintf ppf "with_stack_preemptible"
+  | Pwith_stack l -> fprintf ppf "with_stack %a" layout l
+  | Pwith_stack_preemptible l ->
+      fprintf ppf "with_stack_preemptible %a" layout l
+  | Pwith_stack_handled l -> fprintf ppf "with_stack_handled %a" layout l
+  | Pwith_stack_preemptible_handled l ->
+      fprintf ppf "with_stack_preemptible_handled %a" layout l
   | Pperform -> fprintf ppf "perform"
-  | Pcontinue -> fprintf ppf "continue"
-  | Pdiscontinue -> fprintf ppf "discontinue"
-  | Pdiscontinue_with_backtrace -> fprintf ppf "discontinue_with_backtrace"
-  | Preperform -> fprintf ppf "reperform"
+  | Pperform_handled -> fprintf ppf "perform_handled"
+  | Pcontinue l -> fprintf ppf "continue %a" layout l
+  | Pdiscontinue l -> fprintf ppf "discontinue %a" layout l
+  | Pdiscontinue_with_backtrace l ->
+      fprintf ppf "discontinue_with_backtrace %a" layout l
+  | Preperform l -> fprintf ppf "reperform %a" layout l
+  | Preperform_handled l -> fprintf ppf "reperform_handled %a" layout l
   | Pmake_unboxed_product layouts ->
       fprintf ppf "make_unboxed_product #(%a)"
         (pp_print_iarray ~pp_sep:(fun ppf () -> fprintf ppf ", ") layout)
@@ -1133,13 +1140,17 @@ let name_of_primitive = function
   | Patomic_lxor_idx -> "Patomic_lxor_idx"
   | Pcpu_relax -> "Pcpu_relax"
   | Popaque _ -> "Popaque"
-  | Pwith_stack -> "Pwith_stack"
-  | Pwith_stack_preemptible -> "Pwith_stack_preemptible"
-  | Pcontinue -> "Pcontinue"
-  | Pdiscontinue -> "Pdiscontinue"
-  | Pdiscontinue_with_backtrace -> "Pdiscontinue_with_backtrace"
+  | Pwith_stack _ -> "Pwith_stack"
+  | Pwith_stack_preemptible _ -> "Pwith_stack_preemptible"
+  | Pwith_stack_handled _ -> "Pwith_stack_handled"
+  | Pwith_stack_preemptible_handled _ -> "Pwith_stack_preemptible_handled"
+  | Pcontinue _ -> "Pcontinue"
+  | Pdiscontinue _ -> "Pdiscontinue"
+  | Pdiscontinue_with_backtrace _ -> "Pdiscontinue_with_backtrace"
   | Pperform -> "Pperform"
-  | Preperform -> "Preperform"
+  | Pperform_handled -> "Pperform_handled"
+  | Preperform _ -> "Preperform"
+  | Preperform_handled _ -> "Preperform_handled"
   | Pdls_get -> "Pdls_get"
   | Ppoll -> "Ppoll"
   | Ptls_get -> "Ptls_get"

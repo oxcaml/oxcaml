@@ -270,6 +270,15 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
         simple env res eff
       in
       C.perform ~dbg ~returns eff, free_vars, env, res, Ece.all
+    | Perform_handled { handler; op } ->
+      let { env; res; expr = { cmm = handler; free_vars = fv0; effs = _ } } =
+        simple env res handler
+      in
+      let { env; res; expr = { cmm = op; free_vars = fv1; effs = _ } } =
+        simple env res op
+      in
+      let free_vars = BV.Set.union fv0 fv1 in
+      C.perform_handled ~dbg ~returns ~handler ~op, free_vars, env, res, Ece.all
     | Reperform { eff; cont; last_fiber } ->
       let { env; res; expr = { cmm = eff; free_vars = fv0; effs = _ } } =
         simple env res eff
@@ -281,7 +290,31 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
         simple env res last_fiber
       in
       let free_vars = BV.Set.union (BV.Set.union fv0 fv1) fv2 in
-      ( C.reperform ~dbg ~returns ~eff ~cont ~last_fiber,
+      let result_type = C.Extended_machtype.to_machtype return_ty in
+      ( C.reperform ~dbg ~returns ~result_type ~eff ~cont ~last_fiber,
+        free_vars,
+        env,
+        res,
+        Ece.all )
+    | Reperform_handled { handler; op; cont; last_fiber } ->
+      let { env; res; expr = { cmm = handler; free_vars = fv0; effs = _ } } =
+        simple env res handler
+      in
+      let { env; res; expr = { cmm = op; free_vars = fv1; effs = _ } } =
+        simple env res op
+      in
+      let { env; res; expr = { cmm = cont; free_vars = fv2; effs = _ } } =
+        simple env res cont
+      in
+      let { env; res; expr = { cmm = last_fiber; free_vars = fv3; effs = _ } } =
+        simple env res last_fiber
+      in
+      let free_vars =
+        BV.Set.union (BV.Set.union fv0 fv1) (BV.Set.union fv2 fv3)
+      in
+      let result_type = C.Extended_machtype.to_machtype return_ty in
+      ( C.reperform_handled ~dbg ~returns ~result_type ~handler ~op ~cont
+          ~last_fiber,
         free_vars,
         env,
         res,
@@ -307,7 +340,7 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
           (BV.Set.union fv0 (BV.Set.union fv1 fv2))
           (BV.Set.union fv3 fv4)
       in
-      ( C.with_stack ~dbg ~returns ~valuec ~exnc ~effc ~f ~arg,
+      ( C.with_stack ~dbg ~returns ~return_ty ~valuec ~exnc ~effc ~f ~arg,
         free_vars,
         env,
         res,
@@ -337,8 +370,66 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
           (BV.Set.union fv0 (BV.Set.union fv1 fv2))
           (BV.Set.union fv3 (BV.Set.union fv4 fv5))
       in
-      ( C.with_stack_preemptible ~dbg ~returns ~valuec ~exnc ~effc ~handle_tick
-          ~f ~arg,
+      ( C.with_stack_preemptible ~dbg ~returns ~return_ty ~valuec ~exnc ~effc
+          ~handle_tick ~f ~arg,
+        free_vars,
+        env,
+        res,
+        Ece.all )
+    | With_stack_handled { valuec; exnc; effc; f; arg } ->
+      let { env; res; expr = { cmm = valuec; free_vars = fv0; effs = _ } } =
+        simple env res valuec
+      in
+      let { env; res; expr = { cmm = exnc; free_vars = fv1; effs = _ } } =
+        simple env res exnc
+      in
+      let { env; res; expr = { cmm = effc; free_vars = fv2; effs = _ } } =
+        simple env res effc
+      in
+      let { env; res; expr = { cmm = f; free_vars = fv3; effs = _ } } =
+        simple env res f
+      in
+      let { env; res; expr = { cmm = arg; free_vars = fv4; effs = _ } } =
+        simple env res arg
+      in
+      let free_vars =
+        BV.Set.union
+          (BV.Set.union fv0 (BV.Set.union fv1 fv2))
+          (BV.Set.union fv3 fv4)
+      in
+      ( C.with_stack_handled ~dbg ~returns ~return_ty ~valuec ~exnc ~effc ~f ~arg,
+        free_vars,
+        env,
+        res,
+        Ece.all )
+    | With_stack_preemptible_handled { valuec; exnc; effc; handle_tick; f; arg }
+      ->
+      let { env; res; expr = { cmm = valuec; free_vars = fv0; effs = _ } } =
+        simple env res valuec
+      in
+      let { env; res; expr = { cmm = exnc; free_vars = fv1; effs = _ } } =
+        simple env res exnc
+      in
+      let { env; res; expr = { cmm = effc; free_vars = fv2; effs = _ } } =
+        simple env res effc
+      in
+      let { env; res; expr = { cmm = handle_tick; free_vars = fv3; effs = _ } }
+          =
+        simple env res handle_tick
+      in
+      let { env; res; expr = { cmm = f; free_vars = fv4; effs = _ } } =
+        simple env res f
+      in
+      let { env; res; expr = { cmm = arg; free_vars = fv5; effs = _ } } =
+        simple env res arg
+      in
+      let free_vars =
+        BV.Set.union
+          (BV.Set.union fv0 (BV.Set.union fv1 fv2))
+          (BV.Set.union fv3 (BV.Set.union fv4 fv5))
+      in
+      ( C.with_stack_preemptible_handled ~dbg ~returns ~return_ty ~valuec ~exnc
+          ~effc ~handle_tick ~f ~arg,
         free_vars,
         env,
         res,
@@ -351,7 +442,12 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
         simple env res value
       in
       let free_vars = BV.Set.union fv0 fv1 in
-      C.continue ~dbg ~returns ~cont ~value, free_vars, env, res, Ece.all
+      let result_type = C.Extended_machtype.to_machtype return_ty in
+      ( C.continue ~dbg ~returns ~result_type ~cont ~value,
+        free_vars,
+        env,
+        res,
+        Ece.all )
     | Discontinue { cont; exn } ->
       let { env; res; expr = { cmm = cont; free_vars = fv0; effs = _ } } =
         simple env res cont
@@ -360,7 +456,12 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
         simple env res exn
       in
       let free_vars = BV.Set.union fv0 fv1 in
-      C.discontinue ~dbg ~returns ~cont ~exn, free_vars, env, res, Ece.all
+      let result_type = C.Extended_machtype.to_machtype return_ty in
+      ( C.discontinue ~dbg ~returns ~result_type ~cont ~exn,
+        free_vars,
+        env,
+        res,
+        Ece.all )
     | Discontinue_with_backtrace { cont; exn; bt } ->
       let { env; res; expr = { cmm = cont; free_vars = fv0; effs = _ } } =
         simple env res cont
@@ -372,7 +473,8 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
         simple env res bt
       in
       let free_vars = BV.Set.union (BV.Set.union fv0 fv1) fv2 in
-      ( C.discontinue_with_backtrace ~dbg ~returns ~cont ~exn ~bt,
+      let result_type = C.Extended_machtype.to_machtype return_ty in
+      ( C.discontinue_with_backtrace ~dbg ~returns ~result_type ~cont ~exn ~bt,
         free_vars,
         env,
         res,

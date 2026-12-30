@@ -2298,10 +2298,29 @@ let emit_instr ~first ~last ~fallthrough i =
   | Lcall_op Lcall_ind ->
     I.call (arg i 0);
     record_frame i.live (Dbg_other i.dbg)
-  | Lcall_op (Lcall_imm { func }) ->
+  | Lcall_op (Lcall_imm { func }) -> (
     add_used_symbol func.sym_name;
-    emit_call func;
-    record_frame i.live (Dbg_other i.dbg)
+    match func.sym_name with
+    | "caml_perform_handled" ->
+      (* Enter [caml_perform_handled] with [push] and [jmp] instead of [call] so
+         the return address is not pushed onto the hardware return stack buffer.
+         Because [caml_perform_handled] switches stacks and never returns with
+         [ret], leaving this address off the buffer prevents the next [ret]
+         instruction from mispredicting. *)
+      let lbl = record_frame_label i.live (Dbg_other i.dbg) in
+      I.lea (mem64_rip NONE (L.encode lbl)) r11;
+      I.push r11;
+      D.cfi_adjust_cfa_offset ~bytes:8;
+      emit_jump func;
+      D.cfi_adjust_cfa_offset ~bytes:(-8);
+      (* Unwinders look up [retaddr - 1] for caller frames. The unreachable
+         [nop] gives [lbl - 1] the post-return CFA while keeping [jmp] at CFA +
+         8. *)
+      I.nop ();
+      D.define_label lbl
+    | _ ->
+      emit_call func;
+      record_frame i.live (Dbg_other i.dbg))
   | Lcall_op Ltailcall_ind -> I.jmp (arg i 0)
   | Lcall_op (Ltailcall_imm { func }) ->
     if String.equal func.sym_name !function_name

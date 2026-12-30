@@ -233,13 +233,17 @@ type primitive =
       array_kind * array_index_kind * layout * int list
   | Pidx_deepen of layout * int list
   (* Context switches *)
-  | Pwith_stack
-  | Pwith_stack_preemptible
+  | Pwith_stack of layout
+  | Pwith_stack_preemptible of layout
+  | Pwith_stack_handled of layout
+  | Pwith_stack_preemptible_handled of layout
   | Pperform
-  | Pcontinue
-  | Pdiscontinue
-  | Pdiscontinue_with_backtrace
-  | Preperform
+  | Pperform_handled
+  | Pcontinue of layout
+  | Pdiscontinue of layout
+  | Pdiscontinue_with_backtrace of layout
+  | Preperform of layout
+  | Preperform_handled of layout
   (* External call *)
   | Pccall of external_call_description
   (* Exceptions *)
@@ -2136,7 +2140,16 @@ let sort_vars_of_primitive = function
   | Patomic_compare_exchange_idx { layout; mode = _ }
   | Patomic_compare_set_idx { layout; mode = _ }
   | Pbox (layout, _)
-  | Punbox layout ->
+  | Punbox layout
+  | Pwith_stack layout
+  | Pwith_stack_preemptible layout
+  | Pwith_stack_handled layout
+  | Pwith_stack_preemptible_handled layout
+  | Pcontinue layout
+  | Pdiscontinue layout
+  | Pdiscontinue_with_backtrace layout
+  | Preperform layout
+  | Preperform_handled layout ->
       sort_vars_of_layout layout
   | Pbytes_to_string | Pbytes_of_string | Pignore
   | Pgetglobal _
@@ -2144,9 +2157,9 @@ let sort_vars_of_primitive = function
   | Pfield _
   | Pfield_computed _ | Psetfield _ | Psetfield_computed _ | Pfloatfield _
   | Psetfloatfield _ | Psetufloatfield _ | Pufloatfield _
-  | Parray_element_size_in_bytes _ | Pmake_idx_field _ | Pwith_stack
-  | Pwith_stack_preemptible | Pperform | Pcontinue | Pdiscontinue
-  | Pdiscontinue_with_backtrace | Preperform | Pccall _ | Praise _ | Psequand
+  | Parray_element_size_in_bytes _ | Pmake_idx_field _ | Pperform
+  | Pperform_handled
+  | Pccall _ | Praise _ | Psequand
   | Psequor | Pnot | Pphys_equal _ | Pscalar _ | Poffsetref _ | Pstringlength
   | Pstringrefu | Pstringrefs | Pbyteslength | Pbytesrefu | Pbytessetu
   | Pbytesrefs | Pbytessets | Pmakearray _ | Pmakearray_dynamic _ | Pduparray _
@@ -3153,9 +3166,10 @@ let primitive_may_allocate : primitive -> locality_mode option = function
   | Pjoin_vec256 | Psplit_vec256 ->
     (* Aborts in bytecode, unboxed in native code *)
     None
-  | Pwith_stack | Pwith_stack_preemptible
-  | Pcontinue | Pdiscontinue | Pdiscontinue_with_backtrace
-  | Pperform | Preperform
+  | Pwith_stack _ | Pwith_stack_preemptible _
+  | Pwith_stack_handled _ | Pwith_stack_preemptible_handled _
+  | Pcontinue _ | Pdiscontinue _ | Pdiscontinue_with_backtrace _
+  | Pperform | Pperform_handled | Preperform _ | Preperform_handled _
     (* CR mshinwell: check *)
   | Ppoll ->
     Some alloc_heap
@@ -3388,10 +3402,11 @@ let primitive_can_raise prim =
   | Patomic_compare_set_idx _ | Patomic_fetch_add_idx | Patomic_add_idx
   | Patomic_sub_idx | Patomic_land_idx | Patomic_lor_idx | Patomic_lxor_idx ->
     false
-  | Pwith_stack | Pwith_stack_preemptible
-  | Pperform | Pcontinue | Pdiscontinue
-  | Pdiscontinue_with_backtrace
-  | Preperform -> true (* XXX! *)
+  | Pwith_stack _ | Pwith_stack_preemptible _
+  | Pwith_stack_handled _ | Pwith_stack_preemptible_handled _
+  | Pperform | Pperform_handled | Pcontinue _ | Pdiscontinue _
+  | Pdiscontinue_with_backtrace _
+  | Preperform _ | Preperform_handled _ -> true
   | Pdls_get | Ptls_get | Pdomain_index | Pthread_self_id | Ppoll | Pcpu_relax
   | Preinterpret_tagged_int63_as_unboxed_int64
   | Preinterpret_unboxed_int64_as_tagged_int63
@@ -3799,10 +3814,17 @@ let rec primitive_result_layout (p : primitive) =
     layout_any_value
   | (Parray_to_iarray | Parray_of_iarray) -> layout_any_value
   | Pget_header _ -> layout_boxed_int Boxed_nativeint
-  | Pwith_stack | Pwith_stack_preemptible
-  | Pcontinue | Pdiscontinue | Pdiscontinue_with_backtrace
-  | Pperform | Preperform ->
-    layout_any_value
+  | Pperform | Pperform_handled -> layout_any_value
+  | Pwith_stack layout
+  | Pwith_stack_preemptible layout
+  | Pwith_stack_handled layout
+  | Pwith_stack_preemptible_handled layout
+  | Pcontinue layout
+  | Pdiscontinue layout
+  | Pdiscontinue_with_backtrace layout
+  | Preperform layout
+  | Preperform_handled layout ->
+    layout
   | Patomic_load_field { immediate_or_pointer = Immediate } ->
     layout_int_or_null
   | Patomic_load_field { immediate_or_pointer = Pointer } ->

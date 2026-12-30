@@ -1071,9 +1071,10 @@ let rec choice ctx t =
     | Punbox_unit
 
     (* we don't handle effect or DLS primitives *)
-    | Pwith_stack | Pwith_stack_preemptible
-    | Pperform | Pcontinue | Pdiscontinue
-    | Pdiscontinue_with_backtrace | Preperform
+    | Pwith_stack _ | Pwith_stack_preemptible _
+    | Pwith_stack_handled _ | Pwith_stack_preemptible_handled _
+    | Pperform | Pperform_handled | Pcontinue _ | Pdiscontinue _
+    | Pdiscontinue_with_backtrace _ | Preperform _ | Preperform_handled _
     | Pdls_get | Ptls_get | Pdomain_index | Pthread_self_id
 
     (* we don't handle atomic primitives *)

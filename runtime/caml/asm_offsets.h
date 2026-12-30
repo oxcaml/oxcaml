@@ -57,6 +57,8 @@
 #define Handler_exception_offset  8
 #define Handler_effect_offset     16
 #define Handler_parent_offset     32
+#define Handler_apply_offset      40
+#define Handler_is_handled_offset 48
 
 /* dynamic_cache_s (dynamic.h).  If you change Dynamic_cache_entries
    (DYNAMIC_CACHE_BITS in dynamic.h), you must also update

@@ -57,8 +57,18 @@ end
 module Effect = struct
   type t =
     | Perform of { eff : Simple.t }
+    | Perform_handled of
+        { handler : Simple.t;
+          op : Simple.t
+        }
     | Reperform of
         { eff : Simple.t;
+          cont : Simple.t;
+          last_fiber : Simple.t
+        }
+    | Reperform_handled of
+        { handler : Simple.t;
+          op : Simple.t;
           cont : Simple.t;
           last_fiber : Simple.t
         }
@@ -70,6 +80,21 @@ module Effect = struct
           arg : Simple.t
         }
     | With_stack_preemptible of
+        { valuec : Simple.t;
+          exnc : Simple.t;
+          effc : Simple.t;
+          handle_tick : Simple.t;
+          f : Simple.t;
+          arg : Simple.t
+        }
+    | With_stack_handled of
+        { valuec : Simple.t;
+          exnc : Simple.t;
+          effc : Simple.t;
+          f : Simple.t;
+          arg : Simple.t
+        }
+    | With_stack_preemptible_handled of
         { valuec : Simple.t;
           exnc : Simple.t;
           effc : Simple.t;
@@ -96,11 +121,21 @@ module Effect = struct
     | Perform { eff } ->
       fprintf ppf "@[<hov 1>(%tPerform%t@ %a)@]" Flambda_colours.effect_
         Flambda_colours.pop Simple.print eff
+    | Perform_handled { handler; op } ->
+      fprintf ppf "@[<hov 1>(%tPerform_handled%t@ (handler@ %a)@ (op@ %a))@]"
+        Flambda_colours.effect_ Flambda_colours.pop Simple.print handler
+        Simple.print op
     | Reperform { eff; cont; last_fiber } ->
       fprintf ppf
         "@[<hov 1>(%tReperform%t@ (eff@ %a)@ (cont@ %a)@ (last_fiber@ %a))@]"
         Flambda_colours.effect_ Flambda_colours.pop Simple.print eff
         Simple.print cont Simple.print last_fiber
+    | Reperform_handled { handler; op; cont; last_fiber } ->
+      fprintf ppf
+        "@[<hov 1>(%tReperform_handled%t@ (handler@ %a)@ (op@ %a)@ (cont@ %a)@ \
+         (last_fiber@ %a))@]"
+        Flambda_colours.effect_ Flambda_colours.pop Simple.print handler
+        Simple.print op Simple.print cont Simple.print last_fiber
     | With_stack { valuec; exnc; effc; f; arg } ->
       fprintf ppf
         "@[<hov 1>(%tWith_stack%t (valuec@ %a)@ (exnc@ %a)@ (effc@ %a)@ (f@ \
@@ -111,6 +146,20 @@ module Effect = struct
       fprintf ppf
         "@[<hov 1>(%tWith_stack_preemptible%t (valuec@ %a)@ (exnc@ %a)@ (effc@ \
          %a)@ (handle_tick@ %a)@ (f@ %a)@ (arg@ %a))@]"
+        Flambda_colours.effect_ Flambda_colours.pop Simple.print valuec
+        Simple.print exnc Simple.print effc Simple.print handle_tick
+        Simple.print f Simple.print arg
+    | With_stack_handled { valuec; exnc; effc; f; arg } ->
+      fprintf ppf
+        "@[<hov 1>(%tWith_stack_handled%t (valuec@ %a)@ (exnc@ %a)@ (effc@ \
+         %a)@ (f@ %a)@ (arg@ %a))@]"
+        Flambda_colours.effect_ Flambda_colours.pop Simple.print valuec
+        Simple.print exnc Simple.print effc Simple.print f Simple.print arg
+    | With_stack_preemptible_handled { valuec; exnc; effc; handle_tick; f; arg }
+      ->
+      fprintf ppf
+        "@[<hov 1>(%tWith_stack_preemptible_handled%t (valuec@ %a)@ (exnc@ \
+         %a)@ (effc@ %a)@ (handle_tick@ %a)@ (f@ %a)@ (arg@ %a))@]"
         Flambda_colours.effect_ Flambda_colours.pop Simple.print valuec
         Simple.print exnc Simple.print effc Simple.print handle_tick
         Simple.print f Simple.print arg
@@ -131,13 +180,24 @@ module Effect = struct
 
   let perform ~eff = Perform { eff }
 
+  let perform_handled ~handler ~op = Perform_handled { handler; op }
+
   let reperform ~eff ~cont ~last_fiber = Reperform { eff; cont; last_fiber }
+
+  let reperform_handled ~handler ~op ~cont ~last_fiber =
+    Reperform_handled { handler; op; cont; last_fiber }
 
   let with_stack ~valuec ~exnc ~effc ~f ~arg =
     With_stack { valuec; exnc; effc; f; arg }
 
   let with_stack_preemptible ~valuec ~exnc ~effc ~handle_tick ~f ~arg =
     With_stack_preemptible { valuec; exnc; effc; handle_tick; f; arg }
+
+  let with_stack_handled ~valuec ~exnc ~effc ~f ~arg =
+    With_stack_handled { valuec; exnc; effc; f; arg }
+
+  let with_stack_preemptible_handled ~valuec ~exnc ~effc ~handle_tick ~f ~arg =
+    With_stack_preemptible_handled { valuec; exnc; effc; handle_tick; f; arg }
 
   let continue ~cont ~value = Continue { cont; value }
 
@@ -149,17 +209,28 @@ module Effect = struct
   let free_names t =
     match t with
     | Perform { eff } -> Simple.free_names eff
+    | Perform_handled { handler; op } ->
+      Name_occurrences.union (Simple.free_names handler) (Simple.free_names op)
     | Reperform { eff; cont; last_fiber } ->
       Name_occurrences.union (Simple.free_names eff)
         (Name_occurrences.union (Simple.free_names cont)
            (Simple.free_names last_fiber))
-    | With_stack { valuec; exnc; effc; f; arg } ->
+    | Reperform_handled { handler; op; cont; last_fiber } ->
+      Name_occurrences.union
+        (Simple.free_names handler)
+        (Name_occurrences.union (Simple.free_names op)
+           (Name_occurrences.union (Simple.free_names cont)
+              (Simple.free_names last_fiber)))
+    | With_stack { valuec; exnc; effc; f; arg }
+    | With_stack_handled { valuec; exnc; effc; f; arg } ->
       Name_occurrences.union (Simple.free_names valuec)
         (Name_occurrences.union (Simple.free_names exnc)
            (Name_occurrences.union (Simple.free_names effc)
               (Name_occurrences.union (Simple.free_names f)
                  (Simple.free_names arg))))
-    | With_stack_preemptible { valuec; exnc; effc; handle_tick; f; arg } ->
+    | With_stack_preemptible { valuec; exnc; effc; handle_tick; f; arg }
+    | With_stack_preemptible_handled { valuec; exnc; effc; handle_tick; f; arg }
+      ->
       Name_occurrences.union (Simple.free_names valuec)
         (Name_occurrences.union (Simple.free_names exnc)
            (Name_occurrences.union (Simple.free_names effc)
@@ -180,6 +251,12 @@ module Effect = struct
     | Perform { eff } ->
       let eff' = Simple.apply_renaming eff renaming in
       if eff == eff' then t else Perform { eff = eff' }
+    | Perform_handled { handler; op } ->
+      let handler' = Simple.apply_renaming handler renaming in
+      let op' = Simple.apply_renaming op renaming in
+      if handler == handler' && op == op'
+      then t
+      else Perform_handled { handler = handler'; op = op' }
     | Reperform { eff; cont; last_fiber } ->
       let eff' = Simple.apply_renaming eff renaming in
       let cont' = Simple.apply_renaming cont renaming in
@@ -187,6 +264,22 @@ module Effect = struct
       if eff == eff' && cont == cont' && last_fiber == last_fiber'
       then t
       else Reperform { eff = eff'; cont = cont'; last_fiber = last_fiber' }
+    | Reperform_handled { handler; op; cont; last_fiber } ->
+      let handler' = Simple.apply_renaming handler renaming in
+      let op' = Simple.apply_renaming op renaming in
+      let cont' = Simple.apply_renaming cont renaming in
+      let last_fiber' = Simple.apply_renaming last_fiber renaming in
+      if
+        handler == handler' && op == op' && cont == cont'
+        && last_fiber == last_fiber'
+      then t
+      else
+        Reperform_handled
+          { handler = handler';
+            op = op';
+            cont = cont';
+            last_fiber = last_fiber'
+          }
     | With_stack { valuec; exnc; effc; f; arg } ->
       let valuec' = Simple.apply_renaming valuec renaming in
       let exnc' = Simple.apply_renaming exnc renaming in
@@ -221,6 +314,41 @@ module Effect = struct
             f = f';
             arg = arg'
           }
+    | With_stack_handled { valuec; exnc; effc; f; arg } ->
+      let valuec' = Simple.apply_renaming valuec renaming in
+      let exnc' = Simple.apply_renaming exnc renaming in
+      let effc' = Simple.apply_renaming effc renaming in
+      let f' = Simple.apply_renaming f renaming in
+      let arg' = Simple.apply_renaming arg renaming in
+      if
+        valuec == valuec' && exnc == exnc' && effc == effc' && f == f'
+        && arg == arg'
+      then t
+      else
+        With_stack_handled
+          { valuec = valuec'; exnc = exnc'; effc = effc'; f = f'; arg = arg' }
+    | With_stack_preemptible_handled { valuec; exnc; effc; handle_tick; f; arg }
+      ->
+      let valuec' = Simple.apply_renaming valuec renaming in
+      let exnc' = Simple.apply_renaming exnc renaming in
+      let effc' = Simple.apply_renaming effc renaming in
+      let handle_tick' = Simple.apply_renaming handle_tick renaming in
+      let f' = Simple.apply_renaming f renaming in
+      let arg' = Simple.apply_renaming arg renaming in
+      if
+        valuec == valuec' && exnc == exnc' && effc == effc'
+        && handle_tick == handle_tick'
+        && f == f' && arg == arg'
+      then t
+      else
+        With_stack_preemptible_handled
+          { valuec = valuec';
+            exnc = exnc';
+            effc = effc';
+            handle_tick = handle_tick';
+            f = f';
+            arg = arg'
+          }
     | Continue { cont; value } ->
       let cont' = Simple.apply_renaming cont renaming in
       let value' = Simple.apply_renaming value renaming in
@@ -244,13 +372,26 @@ module Effect = struct
   let ids_for_export t =
     match t with
     | Perform { eff } -> Ids_for_export.from_simple eff
+    | Perform_handled { handler; op } ->
+      Ids_for_export.union
+        (Ids_for_export.from_simple handler)
+        (Ids_for_export.from_simple op)
     | Reperform { eff; cont; last_fiber } ->
       Ids_for_export.union
         (Ids_for_export.from_simple eff)
         (Ids_for_export.union
            (Ids_for_export.from_simple cont)
            (Ids_for_export.from_simple last_fiber))
-    | With_stack { valuec; exnc; effc; f; arg } ->
+    | Reperform_handled { handler; op; cont; last_fiber } ->
+      Ids_for_export.union
+        (Ids_for_export.from_simple handler)
+        (Ids_for_export.union
+           (Ids_for_export.from_simple op)
+           (Ids_for_export.union
+              (Ids_for_export.from_simple cont)
+              (Ids_for_export.from_simple last_fiber)))
+    | With_stack { valuec; exnc; effc; f; arg }
+    | With_stack_handled { valuec; exnc; effc; f; arg } ->
       Ids_for_export.union
         (Ids_for_export.from_simple valuec)
         (Ids_for_export.union
@@ -260,7 +401,9 @@ module Effect = struct
               (Ids_for_export.union
                  (Ids_for_export.from_simple f)
                  (Ids_for_export.from_simple arg))))
-    | With_stack_preemptible { valuec; exnc; effc; handle_tick; f; arg } ->
+    | With_stack_preemptible { valuec; exnc; effc; handle_tick; f; arg }
+    | With_stack_preemptible_handled { valuec; exnc; effc; handle_tick; f; arg }
+      ->
       Ids_for_export.union
         (Ids_for_export.from_simple valuec)
         (Ids_for_export.union

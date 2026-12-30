@@ -94,6 +94,10 @@ CHECK_ASM_OFFSET(Handler_effect_offset,
                  offsetof(struct stack_handler, handle_effect));
 CHECK_ASM_OFFSET(Handler_parent_offset,
                  offsetof(struct stack_handler, parent));
+CHECK_ASM_OFFSET(Handler_apply_offset,
+                 offsetof(struct stack_handler, apply_effect));
+CHECK_ASM_OFFSET(Handler_is_handled_offset,
+                 offsetof(struct stack_handler, is_handled));
 CHECK_ASM_OFFSET(Dynamic_cache, offsetof(dynamic_cache_s, tbl));
 CHECK_ASM_OFFSET(Dynamic_binding_size, sizeof(dynamic_binding_s));
 CHECK_ASM_OFFSET(Dynamic_binding_var, offsetof(dynamic_binding_s, dyn));
@@ -724,6 +728,7 @@ stack_alloc_uncached(mlsize_t wosize, int cache_bucket, int64_t id)
 static struct stack_info*
 alloc_size_class_stack_noexc(mlsize_t wosize, int cache_bucket, value hval,
                              value hexn, value heff, value htick,
+                             void* happly, uintnat is_handled,
                              bool preemptible, int64_t id)
 {
   struct stack_info* stack;
@@ -776,6 +781,8 @@ alloc_size_class_stack_noexc(mlsize_t wosize, int cache_bucket, value hval,
   hand->handle_effect = heff;
   hand->handle_tick = htick;
   hand->parent = NULL;
+  hand->apply_effect = happly;
+  hand->is_handled = is_handled;
   stack->sp = Stack_high(stack);
   stack->exception_ptr = NULL;
   stack->idled_from_high = NULL;
@@ -821,11 +828,24 @@ static int64_t new_fiber_id(void)
 
 #ifdef NATIVE_CODE
 
-value caml_alloc_stack (value hval, value hexn, value heff) {
+extern void caml_apply3(void);
+
+static void* resolve_effect_apply(value heff, void* happly, intnat arity) {
+  if (Is_block(heff) && Arity_closinfo(Closinfo_val(heff)) == arity) {
+    return (void *)Field(heff, 2);
+  }
+  return happly;
+}
+
+static value alloc_stack_native(value hval, value hexn, value heff,
+                                value htick, void* happly,
+                                uintnat is_handled, bool preemptible) {
   const int64_t id = new_fiber_id();
+  happly = resolve_effect_apply(heff, happly, is_handled ? 4 : 3);
   struct stack_info *stack =
       alloc_size_class_stack_noexc(caml_fiber_wsz, 0 /* first bucket */, hval,
-                                   hexn, heff, /*htick=*/Val_null, false, id);
+                                   hexn, heff, htick, happly, is_handled,
+                                   preemptible, id);
 
   if (!stack)
 #if defined(USE_MMAP_MAP_STACK) || defined(STACK_GUARD_PAGES)
@@ -840,24 +860,25 @@ value caml_alloc_stack (value hval, value hexn, value heff) {
   return Val_ptr(stack);
 }
 
+value caml_alloc_stack(value hval, value hexn, value heff, void* happly) {
+  return alloc_stack_native(hval, hexn, heff, /*htick=*/Val_null, happly,
+                            0, false);
+}
+
 value caml_alloc_stack_preemptible(value hval, value hexn, value heff,
-                                        value htick) {
-  const int64_t id = new_fiber_id();
-  struct stack_info* stack =
-    alloc_size_class_stack_noexc(caml_fiber_wsz, 0 /* first bucket */,
-                                 hval, hexn, heff, htick, true, id);
+                                   value htick, void* happly) {
+  return alloc_stack_native(hval, hexn, heff, htick, happly, 0, true);
+}
 
-  if (!stack)
-#if defined(USE_MMAP_MAP_STACK) || defined(STACK_GUARD_PAGES)
-    caml_raise_out_of_fibers();
-#else
-    caml_raise_out_of_memory();
-#endif
+value caml_alloc_stack_handled(value hval, value hexn, value heff,
+                               void* happly) {
+  return alloc_stack_native(hval, hexn, heff, /*htick=*/Val_null, happly,
+                            1, false);
+}
 
-  fiber_debug_log ("Allocate stack=%p of %" ARCH_INTNAT_PRINTF_FORMAT
-                     "u words", stack, caml_fiber_wsz);
-
-  return Val_ptr(stack);
+value caml_alloc_stack_preemptible_handled(value hval, value hexn, value heff,
+                                           value htick, void* happly) {
+  return alloc_stack_native(hval, hexn, heff, htick, happly, 1, true);
 }
 
 void caml_get_stack_sp_pc (struct stack_info* stack,
@@ -1200,7 +1221,8 @@ CAMLprim value caml_alloc_stack(value hval, value hexn, value heff)
   const int64_t id = new_fiber_id();
   struct stack_info *stack =
       alloc_size_class_stack_noexc(caml_fiber_wsz, 0 /* first bucket */, hval,
-                                   hexn, heff, /*htick=*/Val_null, false, id);
+                                   hexn, heff, /*htick=*/Val_null, NULL, 0,
+                                   false, id);
 
   if (!stack)
 #if defined(USE_MMAP_MAP_STACK) || defined(STACK_GUARD_PAGES)
@@ -1225,7 +1247,7 @@ CAMLprim value caml_alloc_stack_preemptible(value hval, value hexn,
   const int64_t id = new_fiber_id();
   struct stack_info* stack =
     alloc_size_class_stack_noexc(caml_fiber_wsz, 0 /* first bucket */,
-                                 hval, hexn, heff, htick, true, id);
+                                 hval, hexn, heff, htick, NULL, 0, true, id);
 
   if (!stack)
 #if defined(USE_MMAP_MAP_STACK) || defined(STACK_GUARD_PAGES)
@@ -1449,6 +1471,8 @@ int caml_try_realloc_stack(asize_t required_space)
                                            Stack_handle_exception(old_stack),
                                            Stack_handle_effect(old_stack),
                                            Stack_handle_tick(old_stack),
+                                           Stack_handle_apply(old_stack),
+                                           Stack_is_handled(old_stack),
                                            Stack_is_preemptible(old_stack),
                                            old_stack->id);
 
@@ -1547,7 +1571,7 @@ struct stack_info* caml_alloc_main_stack (uintnat init_wsize)
   return alloc_size_class_stack_noexc(init_wsize,
                                       stack_cache_bucket(init_wsize),
                                       Val_unit, Val_unit, Val_unit,
-                                      /*htick=*/Val_null, true, id);
+                                      /*htick=*/Val_null, NULL, 0, true, id);
 }
 
 #ifdef STACK_GUARD_PAGES
@@ -1932,7 +1956,7 @@ static struct stack_info* wake_acquire_stacks(struct stack_info* idle)
 
     struct stack_info* stack =
       alloc_size_class_stack_noexc(caml_fiber_wsz << bucket, bucket, Val_unit,
-                                   Val_unit, Val_unit, Val_null,
+                                   Val_unit, Val_unit, Val_null, NULL, 0,
                                    Stack_is_preemptible(idle), idle->id);
     if (stack == NULL) {
       /* [alloc_size_class_stack_noexc] leaves the last link NULL. */
@@ -2440,6 +2464,12 @@ CAMLprim value caml_continuation_update_handler_noexc
   Stack_handle_exception(stk) = hexn;
   Stack_handle_effect(stk) = heff;
   Stack_handle_tick(stk) = htick;
+  /* This primitive installs a standard 3-argument non-handled effc (used by
+     [Effect.Shallow]), so clear [is_handled] and reset the apply entry. */
+  Stack_is_handled(stk) = 0;
+#ifdef NATIVE_CODE
+  Stack_handle_apply(stk) = resolve_effect_apply(heff, (void *)&caml_apply3, 3);
+#endif
   caml_record_dirty_suspended_stack(Stack_of_embedded_cont(cont));
   caml_continuation_replace(cont, stk);
 
@@ -2552,6 +2582,43 @@ CAMLexport value caml_get_preemption_effect(void) {
   CAMLassert(eff);
   return *eff;
 }
+
+static _Atomic(const value *) caml_handled_envelope_slot = NULL;
+
+static const value *get_handled_envelope_slot(void) {
+  const value *slot = atomic_load_acquire(&caml_handled_envelope_slot);
+  if (slot == NULL) {
+    slot = caml_named_value("Effect.Handled_effect_envelope");
+    if (slot == NULL) {
+      caml_fatal_error("Effect.Handled_effect_envelope not registered");
+    }
+    atomic_store_release(&caml_handled_envelope_slot, slot);
+  }
+  return slot;
+}
+
+CAMLprim value caml_box_handled_effect(value h, value op) {
+  CAMLparam2(h, op);
+  const value *slot = get_handled_envelope_slot();
+  value env = caml_alloc_small(3, 0);
+  Field(env, 0) = *slot;
+  Field(env, 1) = h;
+  Field(env, 2) = op;
+  /* Native slow paths call this directly without RET_FROM_C_CALL, so rearm
+     young_limit if a signal or STW arrived during caml_alloc_small. */
+  caml_update_young_limit_after_c_call(Caml_state);
+  CAMLreturn(env);
+}
+
+#ifdef NATIVE_CODE
+/* Native reperform slow-path wrapper: [cont] is unused in the body and exists
+   solely to root the continuation across any GC triggered by allocation. */
+CAMLexport value caml_box_handled_effect_reperform(value h, value op,
+                                                   value cont) {
+  CAMLparam3(h, op, cont);
+  CAMLreturn(caml_box_handled_effect(h, op));
+}
+#endif
 
 
 /* Call the tick handler for each running fiber *in reverse order*, stopping as

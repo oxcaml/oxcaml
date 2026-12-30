@@ -766,13 +766,83 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
             Prim (Ccall "caml_array_of_uniform_array", [block]))
         | Punspecializedarray ->
           Misc.fatal_error "Blambda_of_lambda: Pmakearray Punspecializedarray")
-    | Pcontinue -> context_switch Continue ~arity:2
-    | Pdiscontinue -> context_switch Discontinue ~arity:2
-    | Pdiscontinue_with_backtrace ->
+    | Pcontinue _ -> context_switch Continue ~arity:2
+    | Pdiscontinue _ -> context_switch Discontinue ~arity:2
+    | Pdiscontinue_with_backtrace _ ->
       context_switch Discontinue_with_backtrace ~arity:3
-    | Pwith_stack -> context_switch With_stack ~arity:5
-    | Pwith_stack_preemptible -> context_switch With_stack_preemptible ~arity:6
-    | Preperform -> context_switch Reperform ~arity:3
+    | Pwith_stack _ -> context_switch With_stack ~arity:5
+    | Pwith_stack_preemptible _ ->
+      context_switch With_stack_preemptible ~arity:6
+    | Pwith_stack_handled _ -> (
+      match check_arity ~arity:5 with
+      | [valc; exnc; effc; f; arg] ->
+        let effc_id = Ident.create_local "handled_effc" in
+        let e_id = Ident.create_local "e" in
+        let k_id = Ident.create_local "k" in
+        let lf_id = Ident.create_local "lf" in
+        let wrapped_effc =
+          Blambda.Let
+            { id = effc_id;
+              arg = effc;
+              body =
+                Function
+                  { params = [e_id; k_id; lf_id];
+                    body =
+                      Apply
+                        { func = Var effc_id;
+                          args =
+                            [Var e_id; Const Const_null; Var k_id; Var lf_id];
+                          nontail = false;
+                          yielding = May_yield
+                        };
+                    free_variables = Ident.Set.singleton effc_id
+                  }
+            }
+        in
+        Blambda.Context_switch (With_stack, [valc; exnc; wrapped_effc; f; arg])
+      | _ -> assert false)
+    | Pwith_stack_preemptible_handled _ -> (
+      match check_arity ~arity:6 with
+      | [valc; exnc; effc; tickc; f; arg] ->
+        let effc_id = Ident.create_local "handled_effc" in
+        let e_id = Ident.create_local "e" in
+        let k_id = Ident.create_local "k" in
+        let lf_id = Ident.create_local "lf" in
+        let wrapped_effc =
+          Blambda.Let
+            { id = effc_id;
+              arg = effc;
+              body =
+                Function
+                  { params = [e_id; k_id; lf_id];
+                    body =
+                      Apply
+                        { func = Var effc_id;
+                          args =
+                            [Var e_id; Const Const_null; Var k_id; Var lf_id];
+                          nontail = false;
+                          yielding = May_yield
+                        };
+                    free_variables = Ident.Set.singleton effc_id
+                  }
+            }
+        in
+        Blambda.Context_switch
+          (With_stack_preemptible, [valc; exnc; wrapped_effc; tickc; f; arg])
+      | _ -> assert false)
+    | Pperform_handled -> (
+      match check_arity ~arity:2 with
+      | [h; op] ->
+        let env = Blambda.Prim (Ccall "caml_box_handled_effect", [h; op]) in
+        Blambda.Context_switch (Perform, [env])
+      | _ -> assert false)
+    | Preperform _ -> context_switch Reperform ~arity:3
+    | Preperform_handled _ -> (
+      match check_arity ~arity:4 with
+      | [h; op; k; lf] ->
+        let env = Blambda.Prim (Ccall "caml_box_handled_effect", [h; op]) in
+        Blambda.Context_switch (Reperform, [env; k; lf])
+      | _ -> assert false)
     | Pmakearray_dynamic (kind, locality, Uninitialized) -> (
       (* Use a dummy initializer to implement the "uninitialized" primitive *)
       try

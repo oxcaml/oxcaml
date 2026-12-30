@@ -459,13 +459,17 @@ let compute_static_size lam =
     | Pfield_computed _
     | Pfloatfield _
     | Pmixedfield _
-    | Pwith_stack
-    | Pwith_stack_preemptible
+    | Pwith_stack _
+    | Pwith_stack_preemptible _
+    | Pwith_stack_handled _
+    | Pwith_stack_preemptible_handled _
     | Pperform
-    | Pcontinue
-    | Pdiscontinue
-    | Pdiscontinue_with_backtrace
-    | Preperform
+    | Pperform_handled
+    | Pcontinue _
+    | Pdiscontinue _
+    | Pdiscontinue_with_backtrace _
+    | Preperform _
+    | Preperform_handled _
     | Psequand | Psequor | Pnot
     | Pstringlength | Pstringrefu  | Pstringrefs
     | Pbyteslength | Pbytesrefu | Pbytesrefs

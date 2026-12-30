@@ -122,6 +122,15 @@ function caml_pop_fiber() {
   return c.k;
 }
 
+//Provides: caml_box_handled_effect
+//Requires: caml_named_value, caml_failwith
+//Version: >= 5.0
+function caml_box_handled_effect(h, op) {
+  var slot = caml_named_value("Effect.Handled_effect_envelope");
+  if (!slot) caml_failwith("Effect.Handled_effect_envelope not found");
+  return [0, slot, h, op];
+}
+
 //Provides: caml_make_unhandled_effect_exn
 //Requires: caml_named_value, caml_string_of_jsbytes, caml_fresh_oo_id
 //If: effects

@@ -1,0 +1,14 @@
+zero_alloc_yield: ok (per_yield_bytes=0)
+nested_handled: pings=1 res=107
+stdlib_outer_handled_inner: 42
+handled_outer_stdlib_middle: 61
+curried_preemptible: 13
+unhandled: ok=true
+c_callback_barrier: ok=true
+get_callstack: res=21 has_frames=true
+slow_path_gc_stress: 20500
+preemption_delivery: preempts=2 res=22
+reperform_handled_unhandled: ok=true
+discontinue_handled: r1=117 r2=142
+reperform_handled_consumed: ok=true
+reperform_handled_idle_wake: 91

@@ -207,6 +207,8 @@ G(name):
 #define Handler_exception(reg)  [reg, #Handler_exception_offset]
 #define Handler_effect(reg)     [reg, #Handler_effect_offset]
 #define Handler_parent(reg)     [reg, #Handler_parent_offset]
+#define Handler_apply(reg)      [reg, #Handler_apply_offset]
+#define Handler_is_handled(reg) [reg, #Handler_is_handled_offset]
 #define Cstack_stack(reg)       [reg, #Cstack_stack_offset]
 #define Cstack_sp(reg)          [reg, #Cstack_sp_offset]
 #define Cstack_prev(reg)        [reg, #Cstack_prev_offset]
@@ -1296,10 +1298,21 @@ L(do_perform):
         mov     x8, x10
         UPDATE_TLS_CACHE x8
 6:
+        ldr     TMP, Handler_is_handled(x9)
+        cbnz    TMP, 7f
         ldr     TMP, Handler_effect(x9)
+        ldr     TMP2, Handler_apply(x9)
         mov     x2, x3                 /* x2 := last_fiber */
         mov     x3, TMP                /* x3 := effect handler */
-        b       G(caml_apply3)
+        br      TMP2
+7:
+    /* Promote 3-arg (eff, cont, last_fiber) to 4-arg
+       (eff, Val_null, cont, last_fiber) for handled handlers. */
+        mov     x2, x1                 /* arg 3: cont */
+        mov     x1, xzr                /* arg 2: Val_null */
+        ldr     x4, Handler_effect(x9) /* closure: effect handler */
+        ldr     TMP2, Handler_apply(x9)
+        br      TMP2
 1:
     /*  switch back to original performer before raising Effect.Unhandled
         (no-op unless this is a reperform). Save a valid suspension frame
@@ -1447,6 +1460,173 @@ FUNCTION(caml_reperform)
         CFI_ENDPROC
 END_FUNCTION(caml_reperform)
 
+FUNCTION(caml_perform_handled)
+        CFI_STARTPROC
+    /*  x0: handler
+        x1: op */
+        ldr     x3, Caml_state(current_stack) /* x3 := old stack */
+        ldr     x9, Stack_handler(x3)
+        ldr     TMP, Handler_is_handled(x9)
+        cbz     TMP, L(perform_handled_slow)
+        ADDRGLOBAL(TMP, caml_minor_cycles_started)
+        ldr     TMP, [TMP]
+        ldr     TMP2, Stack_dirty_minor_cycle(x3)
+        cmp     TMP, TMP2
+        b.eq    1f
+        CFI_REMEMBER_STATE
+        ENTER_FUNCTION
+        mov     x19, x0
+        mov     x20, x1
+        mov     C_ARG_1, x3
+        SWITCH_OCAML_TO_C
+        bl      G(caml_record_dirty_suspended_stack)
+        SWITCH_C_TO_OCAML
+        LEAVE_FUNCTION
+        CFI_RESTORE_STATE
+        mov     x0, x19
+        mov     x1, x20
+        ldr     x3, Caml_state(current_stack)
+1:      mov     TMP, sp
+        str     TMP, Stack_sp(x3)
+        add     x2, x3, #Stack_cont_last_fiber_offset /* x2 := cont */
+        str     xzr, Cont_gc_regs(x2)
+L(do_perform_handled):
+    /*  x0: handler
+        x1: op
+        x2: continuation
+        x3: old_stack */
+#if defined(WITH_THREAD_SANITIZER)
+        TSAN_SAVE_CALLER_REGS
+        mov     x0, x30
+        mov     x1, sp
+        TSAN_C_CALL G(caml_tsan_exit_on_perform)
+        TSAN_RESTORE_CALLER_REGS
+#endif
+        add     TMP, x3, #1
+        str     TMP, Cont_last_fiber(x2) /* Set last fiber in continuation */
+        ldr     x9, Stack_handler(x3)    /* x9 := old stack -> handler */
+        ldr     x10, Handler_parent(x9)  /* x10 := parent stack */
+#if defined(WITH_THREAD_SANITIZER)
+        stp     x0, x1, [sp, -16]!
+        CFI_ADJUST(16)
+        stp     x2, x3, [sp, -16]!
+        CFI_ADJUST(16)
+        stp     x9, x10, [sp, -16]!
+        CFI_ADJUST(16)
+        TSAN_EXIT_FUNCTION
+        ldp     x9, x10, [sp], 16
+        CFI_ADJUST(-16)
+        ldp     x2, x3, [sp], 16
+        CFI_ADJUST(-16)
+        ldp     x0, x1, [sp], 16
+        CFI_ADJUST(-16)
+#endif
+        CFI_REMEMBER_STATE
+        SWITCH_OCAML_STACKS x3, x10
+        FLUSH_DYNAMIC_CACHE
+        str     xzr, Handler_parent(x9)
+        ldr     TMP, Stack_tls_state(x3)
+        cbz     TMP, 6f
+        mov     x8, x10
+        UPDATE_TLS_CACHE x8
+6:
+        add     x3, x3, #1               /* arg 4: last_fiber := Val_ptr(old) */
+        ldr     x4, Handler_effect(x9)   /* closure: effect handler */
+        ldr     TMP2, Handler_apply(x9)
+        br      TMP2
+L(perform_handled_slow):
+        CFI_RESTORE_STATE
+        ENTER_FUNCTION
+        SWITCH_OCAML_TO_C
+        str     ALLOC_PTR, Caml_state(young_ptr)
+        str     TRAP_PTR, Caml_state(exn_handler)
+        bl      G(caml_box_handled_effect)
+        ldr     ALLOC_PTR, Caml_state(young_ptr)
+        ldr     TRAP_PTR, Caml_state(exn_handler)
+        SWITCH_C_TO_OCAML
+        LEAVE_FUNCTION
+        b       G(caml_perform)
+        CFI_ENDPROC
+END_FUNCTION(caml_perform_handled)
+
+FUNCTION(caml_reperform_handled)
+        CFI_STARTPROC
+    /*  x0: handler
+        x1: op
+        x2: continuation
+        x3: last_fiber */
+        ldr     TMP, Cont_last_fiber(x2)
+        cmp     TMP, #1
+        b.eq    L(raise_resume_failure)
+        ldr     x9, Caml_state(current_stack)
+        ldr     x9, Stack_handler(x9)
+        ldr     TMP, Handler_is_handled(x9)
+        cbz     TMP, L(reperform_handled_slow)
+        sub     TMP, x2, #Stack_cont_last_fiber_offset /* TMP := head stack */
+        ldr     TMP2, Stack_idled_from_high(TMP)
+        cbz     TMP2, 1f
+        CFI_REMEMBER_STATE
+        ENTER_FUNCTION
+        mov     x19, x0
+        mov     x20, x1
+        mov     x21, x2
+        mov     C_ARG_1, x2
+        SWITCH_OCAML_TO_C
+        bl      G(caml_cont_wake_stacks)
+        mov     TMP2, x0
+        SWITCH_C_TO_OCAML
+        LEAVE_FUNCTION
+        CFI_RESTORE_STATE
+        mov     x0, x19
+        mov     x1, x20
+        mov     x2, x21
+        cbz     TMP2, L(raise_resume_failure)
+        ldr     x3, Cont_last_fiber(x2)
+        sub     TMP, x2, #Stack_cont_last_fiber_offset
+1:      ADDRGLOBAL(TMP2, caml_minor_cycles_started)
+        ldr     TMP2, [TMP2]
+        ldr     x9, Stack_dirty_minor_cycle(TMP)
+        cmp     TMP2, x9
+        b.eq    2f
+        CFI_REMEMBER_STATE
+        ENTER_FUNCTION
+        mov     x19, x0
+        mov     x20, x1
+        mov     x21, x2
+        mov     x22, x3
+        mov     C_ARG_1, TMP
+        SWITCH_OCAML_TO_C
+        bl      G(caml_record_dirty_suspended_stack)
+        SWITCH_C_TO_OCAML
+        LEAVE_FUNCTION
+        CFI_RESTORE_STATE
+        mov     x0, x19
+        mov     x1, x20
+        mov     x2, x21
+        mov     x3, x22
+2:      ldr     TMP, Stack_handler_from_cont(x3)
+        ldr     x3, Caml_state(current_stack) /* x3 := old stack */
+        str     x3, Handler_parent(TMP)       /* Append to last_fiber */
+        UPDATE_BASE_POINTER TMP
+        b       L(do_perform_handled)
+L(reperform_handled_slow):
+        ENTER_FUNCTION
+        mov     x19, x2                       /* save cont */
+        mov     x20, x3                       /* save last_fiber */
+        SWITCH_OCAML_TO_C
+        str     ALLOC_PTR, Caml_state(young_ptr)
+        str     TRAP_PTR, Caml_state(exn_handler)
+        bl      G(caml_box_handled_effect_reperform)
+        ldr     ALLOC_PTR, Caml_state(young_ptr)
+        ldr     TRAP_PTR, Caml_state(exn_handler)
+        SWITCH_C_TO_OCAML
+        LEAVE_FUNCTION
+        mov     x1, x19                       /* arg 2: cont */
+        mov     x2, x20                       /* arg 3: last_fiber */
+        b       G(caml_reperform)
+        CFI_ENDPROC
+END_FUNCTION(caml_reperform_handled)
+
 /* Consume the continuation in x0, make the current stack its parent, and switch
    to it. The payload register x22 is preserved across the switch. On a
    preemption continuation this branches to L(resume_preemption); otherwise it
@@ -1551,9 +1731,22 @@ FUNCTION(caml_continue)
         x1: value */
         mov     x22, x1                       /* x22 := value */
         DO_RESUME_SWITCH
-    /* Return the value to the perform site on the resumed stack. */
+    /* Return the value to the perform site on the resumed stack.
+
+       Handled fibers usually enter [caml_perform_handled] with [adr]
+       and [b] rather than [bl], so we resume them with [br TMP] (not
+       [br x30], which some cores predict as a return) to leave the
+       hardware return address stack undisturbed. Ordinary fibers
+       usually enter [caml_perform] with [bl], so we resume them with
+       [ret]. Either sequence branches to the same address when an
+       effect crosses between the two handler kinds. */
+        ldr     TMP, Stack_handler(x0)
+        ldr     TMP, Handler_is_handled(TMP)
         mov     x0, x22
-        ret
+        cbz     TMP, 6f
+        mov     TMP, x30
+        br      TMP
+6:      ret
 L(resume_preemption): /* x25 -> gc_regs */
     /* This continuation represents a preemption, meaning we have to restore
        its gc_regs before resuming */

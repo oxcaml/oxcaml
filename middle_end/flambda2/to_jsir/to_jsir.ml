@@ -406,6 +406,10 @@ and apply_expr0 ~env ~res e =
       | Perform { eff } ->
         let eff, res = To_jsir_shared.simple ~env ~res eff in
         "%perform", [Pv eff], res
+      | Perform_handled _ | Reperform_handled _ | With_stack_handled _
+      | With_stack_preemptible_handled _ ->
+        Misc.fatal_error
+          "To_jsir: handled effect primitives should be lowered in Translprim"
       | Reperform { eff; cont; last_fiber } ->
         let eff, res = To_jsir_shared.simple ~env ~res eff in
         let cont, res = To_jsir_shared.simple ~env ~res cont in

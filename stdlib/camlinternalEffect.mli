@@ -17,3 +17,9 @@ open! Stdlib
     casual user. *)
 
 val alloc_cont : 'a -> Obj.t Atomic.t
+
+val unwrap_handled_effect_envelope : 'a eff -> #(bool * Obj.t * Obj.t)
+(** Unwrap an envelope created when a handled effect crosses an ordinary
+    handler or a C callback barrier, or runs in bytecode, JavaScript, or
+    WebAssembly. Returns [#(true, handler, op)] for an envelope and
+    [#(false, _, _)] otherwise. *)

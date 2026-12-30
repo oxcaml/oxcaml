@@ -925,10 +925,19 @@ let rewrite_call_kind env (call_kind : Call_kind.t) =
   | C_call _ as ck -> ck
   | Effect (Perform { eff }) ->
     Call_kind.effect_ (Call_kind.Effect.perform ~eff:(rewrite_simple eff))
+  | Effect (Perform_handled { handler; op }) ->
+    Call_kind.effect_
+      (Call_kind.Effect.perform_handled ~handler:(rewrite_simple handler)
+         ~op:(rewrite_simple op))
   | Effect (Reperform { eff; cont; last_fiber }) ->
     Call_kind.effect_
       (Call_kind.Effect.reperform ~eff:(rewrite_simple eff)
          ~cont:(rewrite_simple cont)
+         ~last_fiber:(rewrite_simple last_fiber))
+  | Effect (Reperform_handled { handler; op; cont; last_fiber }) ->
+    Call_kind.effect_
+      (Call_kind.Effect.reperform_handled ~handler:(rewrite_simple handler)
+         ~op:(rewrite_simple op) ~cont:(rewrite_simple cont)
          ~last_fiber:(rewrite_simple last_fiber))
   | Effect (With_stack { valuec; exnc; effc; f; arg }) ->
     Call_kind.effect_
@@ -940,6 +949,20 @@ let rewrite_call_kind env (call_kind : Call_kind.t) =
     Call_kind.effect_
       (Call_kind.Effect.with_stack_preemptible ~valuec:(rewrite_simple valuec)
          ~exnc:(rewrite_simple exnc) ~effc:(rewrite_simple effc)
+         ~handle_tick:(rewrite_simple handle_tick)
+         ~f:(rewrite_simple f) ~arg:(rewrite_simple arg))
+  | Effect (With_stack_handled { valuec; exnc; effc; f; arg }) ->
+    Call_kind.effect_
+      (Call_kind.Effect.with_stack_handled ~valuec:(rewrite_simple valuec)
+         ~exnc:(rewrite_simple exnc) ~effc:(rewrite_simple effc)
+         ~f:(rewrite_simple f) ~arg:(rewrite_simple arg))
+  | Effect
+      (With_stack_preemptible_handled
+         { valuec; exnc; effc; handle_tick; f; arg }) ->
+    Call_kind.effect_
+      (Call_kind.Effect.with_stack_preemptible_handled
+         ~valuec:(rewrite_simple valuec) ~exnc:(rewrite_simple exnc)
+         ~effc:(rewrite_simple effc)
          ~handle_tick:(rewrite_simple handle_tick)
          ~f:(rewrite_simple f) ~arg:(rewrite_simple arg))
   | Effect (Continue { cont; value }) ->

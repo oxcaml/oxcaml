@@ -3821,9 +3821,11 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
        primitive %a (%a)"
       Printlambda.primitive prim H.print_list_of_lists_of_simple_or_prim args
   | ( ( Pignore | Psequand | Psequor | Pbytes_of_string | Pbytes_to_string
-      | Parray_of_iarray | Parray_to_iarray | Pwith_stack
-      | Pwith_stack_preemptible | Pperform | Pcontinue | Pdiscontinue
-      | Pdiscontinue_with_backtrace | Preperform ),
+      | Parray_of_iarray | Parray_to_iarray | Pwith_stack _
+      | Pwith_stack_preemptible _ | Pwith_stack_handled _
+      | Pwith_stack_preemptible_handled _ | Pperform | Pperform_handled
+      | Pcontinue _ | Pdiscontinue _ | Pdiscontinue_with_backtrace _
+      | Preperform _ | Preperform_handled _ ),
       _ ) ->
     Misc.fatal_errorf
       "[%a] should have been removed by [Lambda_to_flambda.transform_primitive]"
