@@ -180,7 +180,9 @@ Line 3, characters 4-9:
 3 |     N.foo ()
         ^^^^^
 Error: The value "N.foo" is "nonportable"
-       but is expected to be "portable"
+         because it is the value "foo" in the structure at line 3, characters 4-5
+         which is "nonportable".
+       However, the value "N.foo" highlighted is expected to be "portable"
          because it is used inside the function at lines 1-3, characters 21-12
          which is expected to be "portable".
 |}]
@@ -193,7 +195,9 @@ Line 3, characters 4-9:
 3 |     M.foo ()
         ^^^^^
 Error: The value "M.foo" is "nonportable"
-       but is expected to be "portable"
+         because it is the value "foo" in the structure at line 3, characters 4-5
+         which is "nonportable".
+       However, the value "M.foo" highlighted is expected to be "portable"
          because it is used inside the function at lines 1-3, characters 21-12
          which is expected to be "portable".
 |}]
@@ -219,7 +223,9 @@ Line 4, characters 4-10:
 4 |     N'.foo ()
         ^^^^^^
 Error: The value "N'.foo" is "nonportable"
-       but is expected to be "portable"
+         because it is the value "foo" in the structure at line 4, characters 4-6
+         which is "nonportable".
+       However, the value "N'.foo" highlighted is expected to be "portable"
          because it is used inside the function at lines 1-4, characters 21-13
          which is expected to be "portable".
 |}]

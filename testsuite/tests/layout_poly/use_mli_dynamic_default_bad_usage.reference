@@ -1,4 +1,8 @@
 File "use_mli_dynamic_default_bad_usage.ml", line 19, characters 20-48:
 19 | let () = use_static Mli_with_dynamic_default.foo
                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This value is dynamic but is expected to be static.
+Error: This value is dynamic
+         because it is the value foo in the structure at file "use_mli_dynamic_default_bad_usage.ml", line 19, characters 20-44
+         which is dynamic
+         because Mli_with_dynamic_default is neither a core library nor the current library, and only those can currently be static.
+       However, the highlighted expression is expected to be static.

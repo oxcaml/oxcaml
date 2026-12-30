@@ -14,7 +14,7 @@ type ident =
             point to [M]. This field would store [M.x]. *)
   }
 
-type structure_item = lock_item * Ident.t
+type structure_item = lock_item * string
 
 (** Pinpoint's description to accompany pinpoint's location. It's about the
     syntax rather than the value. For example, we distinguish:
