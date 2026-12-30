@@ -463,6 +463,50 @@ module HSh :
     end
 |}]
 
+(* Module types of submodules, through copies *)
+module Ltl = struct
+  module Make (M : S) = struct
+    module Expression = struct
+      module Open_on_rhs_intf = struct
+        module type S = sig type t = M.t val y : G(M).t option end
+      end
+    end
+  end [@@pure]
+end
+module HL (Field : sig module Message : S end) = struct
+  let r = ref 0
+  module Field = Field
+  module Message = Field.Message
+  module Open_on_rhs : Ltl.Make(Message).Expression.Open_on_rhs_intf.S =
+    struct type t = Message.t let y = None end
+end
+[%%expect{|
+module Ltl :
+  sig
+    module Make :
+      functor [@pure] (M : S) ->
+        sig
+          module Expression :
+            sig
+              module Open_on_rhs_intf :
+                sig
+                  module type S = sig type t = M.t val y : G(M).t option end
+                end
+            end
+        end
+  end
+module HL :
+  functor (Field : sig module Message : S end) ->
+    sig
+      val r : int ref
+      module Field :
+        sig module Message : sig type t = Field.Message.t end end
+      module Message = Field.Message
+      module Open_on_rhs :
+        Ltl.Make(Field/2.Message).Expression.Open_on_rhs_intf.S
+    end
+|}]
+
 (* Values and package types that can't be cleaned get a type or module type
    of their own, defined as the path *)
 module Q (X : sig type 'a t end) = struct

@@ -789,6 +789,9 @@ let rec nondep_mty_with_presence env va ids pres mty =
   match expand env mty with
     Mty_ident p ->
       begin match Ctype.nondep_find_free ids p with
+      | Some _ when Option.is_some (replace_own_modtype p) ->
+          (* A copy of an outside module type, or one the result defines *)
+          pres, Mty_ident (Option.get (replace_own_modtype p))
       | Some id ->
           let expansion =
             try Env.find_modtype_expansion p env
