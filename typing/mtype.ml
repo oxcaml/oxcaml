@@ -822,7 +822,14 @@ and nondep_sig_item env va ids = function
       own_module_being_cleaned := None;
       Sig_module(id, pres, {md with md_type = mty}, rs, vis, ment)
   | Sig_modtype(id, d, vis) ->
-      Sig_modtype(id, nondep_modtype_decl env ids d, vis)
+      let d =
+        try nondep_modtype_decl env ids d
+        with Ctype.Nondep_cannot_erase _
+          when !removing_own_applications && va = Co ->
+          (* An abstract module type is a supertype of any definition. *)
+          { d with mtd_type = None }
+      in
+      Sig_modtype(id, d, vis)
   | Sig_class(id, d, rs, vis) ->
       Sig_class(id, Ctype.nondep_class_declaration env ids d, rs, vis)
   | Sig_class_type(id, d, rs, vis) ->

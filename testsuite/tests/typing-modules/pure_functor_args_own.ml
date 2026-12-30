@@ -471,24 +471,78 @@ module type R = sig module N : S type u = G(N).t end
 module H4 : functor (X : S) -> sig module N : S type u end
 |}]
 
-(* Where the paths can't be removed, it's an error *)
+(* Module types whose definitions can't be cleaned become abstract *)
 module H5 (X : S) = struct
   module N = struct type t = X.t let r = ref 0 end
   module type MT = sig val x : G(N).t end
 end
 [%%expect{|
-Lines 1-4, characters 10-3:
-1 | ..........(X : S) = struct
-2 |   module N = struct type t = X.t let r = ref 0 end
-3 |   module type MT = sig val x : G(N).t end
-4 | end
-Error: This functor is not pure, and its result mentions "G(N)", which applies
-       a functor to one of the result's own modules, in a way that cannot be
-       removed from its type (because -pure-functor-args is enabled).
-       Applying this functor in a path would make it appear in the functor
-       argument of that application.
+module H5 :
+  functor (X : S) ->
+    sig module N : sig type t = X.t val r : int ref end module type MT end
 |}]
 
+module H14 (X : S) = struct
+  module N = struct type t = X.t let r = ref 0 end
+  module type MT = sig type u = G(N).t val f : u -> u end
+  let m : (module MT) = (module struct type u = G(N).t let f x = x end)
+end
+module M14 = H14 (B)
+let same : (module M14.MT) -> (module H14(B).MT) = fun x -> x
+let _ = same M14.m
+[%%expect{|
+module H14 :
+  functor (X : S) ->
+    sig
+      module N : sig type t = X.t val r : int ref end
+      module type MT
+      val m : (module MT)
+    end
+module M14 :
+  sig
+    module N : sig type t = B.t val r : int ref end
+    module type MT = H14(B).MT
+    val m : (module MT)
+  end
+val same : (module M14.MT) -> (module H14(B).MT) = <fun>
+- : (module H14(B).MT) = <module>
+|}]
+
+(* Outside, the module type is abstract *)
+let g (module P : M14.MT) = P.f
+[%%expect{|
+Line 1, characters 28-29:
+1 | let g (module P : M14.MT) = P.f
+                                ^
+Error: The module "P" is of abstract type "H14(B).MT", it cannot have any components
+|}]
+
+module type MT14 = sig type u = G(M14.N).t val f : u -> u end
+let bad : (module M14.MT) -> (module MT14) = fun x -> x
+[%%expect{|
+module type MT14 = sig type u = G(M14.N).t val f : u -> u end
+Line 2, characters 54-55:
+2 | let bad : (module M14.MT) -> (module MT14) = fun x -> x
+                                                          ^
+Error: The value "x" has type "(module M14.MT)"
+       but an expression was expected of type "(module MT14)"
+       Modules do not match: M14.MT is not included in MT14
+|}]
+
+(* Declared functor types are cleaned the same way, so they match *)
+module H14' :
+  functor (X : S) -> sig
+    module N : S
+    module type MT = sig type u = G(N).t val f : u -> u end
+    val m : (module MT)
+  end = H14
+[%%expect{|
+module H14' :
+  functor (X : S) -> sig module N : S module type MT val m : (module MT) end
+|}]
+
+(* Where the paths can't be removed (functor parameters, values), it's an
+   error *)
 module H6 (X : S) = struct
   module N = struct type t = X.t let r = ref 0 end
   module K (Y : sig type u = G(N).t end) = struct end
@@ -539,14 +593,7 @@ module H8 : functor (X : S) -> sig module T : S type u end
 module type FT' =
   functor (X : S) -> sig module N : S module type MT = sig val x : G(N).t end end
 [%%expect{|
-Line 2, characters 10-81:
-2 |   functor (X : S) -> sig module N : S module type MT = sig val x : G(N).t end end
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This functor is not pure, and its result mentions "G(N)", which applies
-       a functor to one of the result's own modules, in a way that cannot be
-       removed from its type (because -pure-functor-args is enabled).
-       Applying this functor in a path would make it appear in the functor
-       argument of that application.
+module type FT' = functor (X : S) -> sig module N : S module type MT end
 |}]
 
 (* Pure functors and applications to the parameter are unchanged *)
