@@ -43,24 +43,21 @@ module H1 :
     end
 |}]
 
-(* A value whose type mentions such an application can't be cleaned *)
+(* Nor does a value whose type mentions such an application, through the
+   earlier [C] *)
 module H1' (X : S) = struct
   module T = struct type t = X.t let r = ref 0 end
   module C = Cmp (T)
   let same (x : C.witness) : Cmp(T).witness = x
 end
 [%%expect{|
-Lines 1-5, characters 11-3:
-1 | ...........(X : S) = struct
-2 |   module T = struct type t = X.t let r = ref 0 end
-3 |   module C = Cmp (T)
-4 |   let same (x : C.witness) : Cmp(T).witness = x
-5 | end
-Error: This functor is not pure, and its result mentions "Cmp(T)", which
-       applies a functor to one of the result's own modules, in a way that
-       cannot be removed from its type
-       (because -pure-functor-args is enabled). Applying this functor in a
-       path would make it appear in the functor argument of that application.
+module H1' :
+  functor (X : S) ->
+    sig
+      module T : sig type t = X.t val r : int ref end
+      module C : sig type witness end
+      val same : C.witness -> C.witness
+    end
 |}]
 
 (* Outside, [u] is abstract, [v] is expanded and [w] is unchanged *)
@@ -157,6 +154,224 @@ module M10 :
     val tw : T.witness option
   end
 val f : M10.witness option -> bool = <fun>
+|}]
+
+(* Later occurrences of a removed path become an earlier own type defined as
+   it (the first one), so that re-exports stay equal *)
+module Make2 (X : S) (Y : S) = struct
+  type t
+  let v : t option = None
+end [@@pure]
+module H11 (X : S) = struct
+  let r = ref 0
+  module Raw = struct type t = X.t end
+  module V = G (Raw)
+  include V
+  module W = G (Raw)
+  module V2 = struct include V end
+  let x : G(Raw).t option = None
+  module Feed = struct type t = X.t end
+  module Sub = Make2 (Feed) (B)
+  module S2 = struct include Sub let extra = 1 end
+end
+module M11 = H11 (B)
+let f (x : M11.t) : M11.V.t = x
+let g (x : M11.W.t) : M11.V2.t = x
+let h (x : M11.V.t option) = x = M11.x
+let i (x : M11.S2.t option) = x = M11.Sub.v
+[%%expect{|
+module Make2 :
+  functor [@pure] (X : S) (Y : S) -> sig type t val v : t option end
+module H11 :
+  functor (X : S) ->
+    sig
+      val r : int ref
+      module Raw : sig type t = X.t end
+      module V : sig type t end
+      type t = V.t
+      module W : sig type t = V.t end
+      module V2 : sig type t = V.t end
+      val x : V.t option
+      module Feed : sig type t = X.t end
+      module Sub : sig type t val v : t option end
+      module S2 : sig type t = Sub.t val v : t option val extra : int end
+    end
+module M11 :
+  sig
+    val r : int ref
+    module Raw : sig type t = B.t end
+    module V : sig type t = H11(B).V.t end
+    type t = V.t
+    module W : sig type t = V.t end
+    module V2 : sig type t = V.t end
+    val x : V.t option
+    module Feed : sig type t = B.t end
+    module Sub : sig type t = H11(B).Sub.t val v : t option end
+    module S2 : sig type t = Sub.t val v : t option val extra : int end
+  end
+val f : M11.t -> M11.V.t = <fun>
+val g : M11.W.t -> M11.V2.t = <fun>
+val h : M11.V.t option -> bool = <fun>
+val i : M11.S2.t option -> bool = <fun>
+|}]
+
+(* Paths in submodules and inner functors, and aliases *)
+module H12 (X : S) = struct
+  let r = ref 0
+  module A = struct
+    module N = struct type t = X.t end
+    module V = G (N)
+  end
+  type u = G(A.N).t
+  module B2 = struct include A end
+  module C = A.N
+  type w = G(C).t
+  module K (Y : S) = struct
+    module Q = G (Y)
+    type z = G(Y).t * G(A.N).t
+  end
+  type after = G(A.N).t
+end
+[%%expect{|
+module H12 :
+  functor (X : S) ->
+    sig
+      val r : int ref
+      module A :
+        sig module N : sig type t = X.t end module V : sig type t end end
+      type u = A.V.t
+      module B2 : sig module N = A.N module V = A.V end
+      module C = A.N
+      type w = A.V.t
+      module K :
+        functor [@pure] (Y : S) ->
+          sig module Q : sig type t = G(Y).t end type z = G(Y).t * A.V.t end
+      type after = A.V.t
+    end
+|}]
+
+(* An alias to a module outside the result is not one of its own modules:
+   [F(A).A] is [B] *)
+module HA (X : S) = struct
+  let r = ref 0
+  module A = B
+  type u = G(A).t
+  module GA = G (A)
+end
+module type FA = functor (X : S) -> sig module A = B type u = G(A).t end
+[%%expect{|
+module HA :
+  functor (X : S) ->
+    sig
+      val r : int ref
+      module A = B
+      type u = G(A).t
+      module GA : sig type t = G(A).t end
+    end
+module type FA = functor (X : S) -> sig module A = B type u = G(A).t end
+|}]
+
+(* But a copy is *)
+module HA2 (X : S) = struct
+  let r = ref 0
+  module C = (B : S with type t = B.t)
+  type u = G(C).t
+end
+[%%expect{|
+module HA2 :
+  functor (X : S) ->
+    sig val r : int ref module C : sig type t = B.t end type u end
+|}]
+
+(* Types defined in inner functors are not used for later occurrences *)
+module H13 (X : S) = struct
+  let r = ref 0
+  module N = struct type t = X.t end
+  module K (Y : S) = struct module Q = G (N) end
+  type after = G(N).t
+end
+[%%expect{|
+module H13 :
+  functor (X : S) ->
+    sig
+      val r : int ref
+      module N : sig type t = X.t end
+      module K : functor [@pure] (Y : S) -> sig module Q : sig type t end end
+      type after
+    end
+|}]
+
+(* Modules bound in the result of a generative functor are reached through
+   the name it is bound to, as [F()] is not a path *)
+module type Arg = sig module N : S val x : G(N).t end
+module type GF = functor (A : S) () -> Arg
+module GH (A : S) () = struct
+  let r = ref 0
+  module N = struct type t = A.t end
+  let x : G(N).t option = None
+end
+[%%expect{|
+module type Arg = sig module N : S val x : G(N).t end
+module type GF = functor (A : S) () -> Arg
+module GH :
+  functor [@pure] (A : S) () ->
+    sig
+      val r : int ref
+      module N : sig type t = A.t end
+      val x : G(N).t option
+    end
+|}]
+
+(* But not those bound after it: [M(A).N] for [module M = GH' ()] *)
+module type GF' = functor () (A : S) -> Arg
+[%%expect{|
+Line 1, characters 29-43:
+1 | module type GF' = functor () (A : S) -> Arg
+                                 ^^^^^^^^^^^^^^
+Error: This functor is not pure, and its result mentions "G(N)", which applies
+       a functor to one of the result's own modules, in a way that cannot be
+       removed from its type (because -pure-functor-args is enabled).
+       Applying this functor in a path would make it appear in the functor
+       argument of that application.
+|}]
+
+module GH' () (A : S) = struct
+  let r = ref 0
+  module N = struct type t = A.t end
+  let x : G(N).t option = None
+end
+[%%expect{|
+Lines 1-5, characters 14-3:
+1 | ..............(A : S) = struct
+2 |   let r = ref 0
+3 |   module N = struct type t = A.t end
+4 |   let x : G(N).t option = None
+5 | end
+Error: This functor is not pure, and its result mentions "G(N)", which applies
+       a functor to one of the result's own modules, in a way that cannot be
+       removed from its type (because -pure-functor-args is enabled).
+       Applying this functor in a path would make it appear in the functor
+       argument of that application.
+|}]
+
+(* Nor those bound before it: [F(A).N] *)
+module GH2 (A : S) = struct
+  let r = ref 0
+  module N = struct type t = A.t end
+  module K () = struct let x : G(N).t option = None end
+end
+[%%expect{|
+Lines 1-5, characters 11-3:
+1 | ...........(A : S) = struct
+2 |   let r = ref 0
+3 |   module N = struct type t = A.t end
+4 |   module K () = struct let x : G(N).t option = None end
+5 | end
+Error: This functor is not pure, and its result mentions "G(N)", which applies
+       a functor to one of the result's own modules, in a way that cannot be
+       removed from its type (because -pure-functor-args is enabled).
+       Applying this functor in a path would make it appear in the functor
+       argument of that application.
 |}]
 
 (* Submodules and inner functors *)

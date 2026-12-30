@@ -9082,6 +9082,9 @@ let nondep_jkind_base env ids jkind =
 let nondep_extra_bad_path : (Path.t -> bool) ref = ref (fun _ -> false)
 let nondep_bad_path_id = Ident.create_persistent "<own module>"
 
+(* Paths to use instead of the removed ones, where known to be equal. *)
+let nondep_replace_path : (Path.t -> Path.t option) ref = ref (fun _ -> None)
+
 let nondep_find_free ids p =
   match Path.find_free_opt ids p with
   | Some _ as res -> res
@@ -9129,7 +9132,11 @@ let rec nondep_type_rec ?(expand_private=false) env ids ty =
             (* First, try keeping the same type constructor p *)
             match nondep_find_free ids p with
             | Some id ->
-               raise (Nondep_cannot_erase id)
+               begin match !nondep_replace_path p with
+               | Some p' ->
+                   Tconstr(p', List.map (nondep_type_rec env ids) tl, ref Mnil)
+               | None -> raise (Nondep_cannot_erase id)
+               end
             | None ->
                Tconstr(p, List.map (nondep_type_rec env ids) tl, ref Mnil)
           with (Nondep_cannot_erase _) as exn ->
@@ -9274,7 +9281,7 @@ let rec nondep_type_decl env mid is_covariant decl =
 let nondep_extension_constructor env ids ext =
   try
     let type_path, type_params =
-      match Path.find_free_opt ids ext.ext_type_path with
+      match nondep_find_free ids ext.ext_type_path with
       | Some id ->
         begin
           let ty =
