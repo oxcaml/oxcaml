@@ -162,8 +162,9 @@ module Traced = struct
     [ decode t ["-o"; profile t];
       run ["%{bin:oxcaml-fdo-decode}"; "-dump"; profile t; "-binary"; exe t] ]
 
-  (* Compile with the profile, [flags] and -dfdo, and print the dump. *)
-  let compile_with_profile t ~stage flags =
+  (* Compile with the profile, [flags] and -dfdo, and print the lines of the
+     dump that contain one of [lines], or all of it if [lines] is empty. *)
+  let compile_with_profile t ~stage ~lines flags =
     let output =
       t.dir ^ "/" ^ stage ^ "/" ^ Filename.chop_extension t.source ^ ".cmx"
     in
@@ -172,7 +173,13 @@ module Traced = struct
       ~flags:
         (fixed_flags @ ["-O3"; "-fdo-profile"; profile t] @ flags @ ["-dfdo"])
       ~stderr:dump t.source
-    @ [run ["cat"; dump]]
+    @ [ (match lines with
+        | [] -> run ["cat"; dump]
+        | lines ->
+          run
+            ("grep"
+             :: List.concat_map (fun l -> ["-e"; Printf.sprintf "%S" l]) lines
+            @ [dump])) ]
 end
 
 (* {2 Tests} *)
@@ -319,12 +326,17 @@ let metadata ~sources ~print =
     @ List.map (fun source -> run ["cat"; decoded source]) print)
 
 (* The stages of the traced program [name ^ ".ml"]. The output of a stage is
-   compared with [<name>.<stage>.output]. [profile] prints the profile decoded
-   from the trace, and [counts] prints the derived block and edge counts.
+   compared with [<name>.<stage>.output].
 
-   [counts] prints the blocks of the Cfg, which the flags that some CI builds
-   set in OCAMLPARAM change. Command-line flags cannot override them, so the
-   stages run without OCAMLPARAM. *)
+   - [profile]: the profile decoded from the trace.
+
+   - [counts]: the derived block and edge counts.
+
+   - [layout]: the block layout of each function.
+
+   [counts] and [layout] print the blocks of the Cfg, which the flags that some
+   CI builds set in OCAMLPARAM change. Command-line flags cannot override them,
+   so the stages run without OCAMLPARAM. *)
 let traced name =
   let traced = { Traced.dir = name; source = name ^ ".ml" } in
   let stage stage actions = name ^ "." ^ stage, [without_ocamlparam actions] in
@@ -333,7 +345,12 @@ let traced name =
         (Traced.compile_with_metadata traced
         @ Traced.trace traced
         @ Traced.decode_profile traced);
-      stage "counts" (Traced.compile_with_profile traced ~stage:"counts" []) ]
+      stage "counts"
+        (Traced.compile_with_profile traced ~stage:"counts" ~lines:[] []);
+      stage "layout"
+        (Traced.compile_with_profile traced ~stage:"layout"
+           ~lines:["FDO block frequencies"; "layout:"]
+           ["-fdo-reorder-blocks"]) ]
 
 let tests =
   [ units

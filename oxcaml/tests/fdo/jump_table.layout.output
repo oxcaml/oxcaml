@@ -1,0 +1,9 @@
+*** FDO block frequencies for camlJump_table__step_0_4_code
+  layout: 1 2 4 11 3 10 9 7 8 6 5
+*** FDO block frequencies for camlJump_table__run_1_5_code
+  layout: 1 2 3 4 5 6 7
+*** FDO block frequencies for camlJump_table__fn[jump_table.ml:27,36--67]_2_6_code
+  layout: 1 2 3
+*** FDO block frequencies for camlJump_table__fn[jump_table.ml:28,48--65]_3_7_code
+  layout: 1 2
+*** FDO block frequencies for camlJump_table__entry: not profiled

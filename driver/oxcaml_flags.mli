@@ -184,6 +184,8 @@ val fdo_profile : unit -> Fdo_profile.t option
 (** Return [true] if [-fdo-counters] or a flag that implies it is enabled. *)
 val fdo_counters_enabled : unit -> bool
 
+val fdo_reorder_blocks : bool ref
+
 val dump_fdo : bool ref
 
 val fdo_metadata_names : bool ref
