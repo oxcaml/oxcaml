@@ -306,10 +306,10 @@ records, and records with `[@atomic]` fields do not get unboxed versions.
   constructors (e.g. `| K of #(int * float#)`); they are not supported in
   polymorphic variants, exceptions, etc.
   We plan to lift this restriction in the near future.
-* Unboxed record fields may not be mutable.
-  We plan to allow mutating unboxed records within boxed records
-  (the design will differ from boxed record mutability, as unboxed types don't have the
-  same notion of identity).
+* Unboxed record fields may not be mutated.
+  Currently, mutability annotations on unboxed records are only used for
+  variance and mode crossing. We plan to allow mutating unboxed records when
+  they are stored addressably, e.g. within boxed records.
 * Unboxed record fields may have layout `any`, as in
   `type ('a : any) t = #{ x : 'a ; n : int }`, but such a record can only be
   used at an instance whose fields are representable (e.g. `float# t`), like
