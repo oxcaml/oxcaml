@@ -317,8 +317,6 @@ type loopify_attribute = Loopify_attribute.t =
   | Default_loopify_and_tailrec
   | Default_loopify_and_not_tailrec
 
-type fdo_annotation = Fdo_annotation.With_body_hash.t
-
 type apply =
   { func : simple option;
     continuation : result_continuation;
@@ -447,7 +445,7 @@ and code =
     stub : bool;
     loopify : loopify_attribute option;
     result_mode : alloc_mode_for_return;
-    fdo_entry_annotation : fdo_annotation option
+    fdo_entry_annotation : Fdo_annotation.Entry.t option
   }
 
 and code_size = int
