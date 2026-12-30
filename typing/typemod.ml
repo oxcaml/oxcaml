@@ -1690,44 +1690,22 @@ let check_destructive_module_substitution ~loc ~lid env paths path sg =
     ~error:(fun path inner ->
       With_makes_impure_functor_argument (lid.txt, path, inner))
 
-(* The module identifiers bound in a module type. *)
-let module_idents_of_module_type mty =
-  let rec of_mty acc = function
-    | Mty_signature sg -> List.fold_left of_item acc sg
-    | Mty_functor (_, res, _, _) | Mty_strengthen (res, _, _) -> of_mty acc res
-    | Mty_ident _ | Mty_alias _ -> acc
-  and of_item acc = function
-    | Sig_module (id, _, md, _, _, _) -> of_mty (id :: acc) md.md_type
-    | Sig_value _ | Sig_type _ | Sig_typext _ | Sig_modtype _ | Sig_class _
-    | Sig_class_type _ | Sig_jkind _ -> acc
-  in
-  of_mty [] mty
-
-(* The functor applications in [mty], the result of an impure functor, whose
-   arguments mention the result's own modules: when the functor is applied in
-   a path [F(A)], these modules become [F(A).N], so the impure application
-   [F(A)] appears in the argument. *)
-let applications_of_own_modules env mty =
-  let mty = try Mtype.scrape env mty with Not_found -> mty in
-  match module_idents_of_module_type mty with
-  | [] -> []
-  | ids ->
-      let acc = ref [] in
-      iter_module_type_applications (fun funct arg ->
-          if Path.exists_free ids arg then
-            acc := Papply (funct, arg) :: !acc)
-        mty;
-      List.rev !acc
-
-let check_impure_functor_result ~loc env (kind : Functor_kind.t) mty =
-  if !Clflags.pure_functor_args_strict && not (Functor_kind.is_pure kind) then
-    match mty with
-    | Mty_functor _ -> ()
-    | _ ->
-        match applications_of_own_modules env mty with
-        | [] -> ()
-        | path :: _ ->
-            Error.log_and_raise loc env (Impure_functor_applies_own_module path)
+(* -pure-functor-args: the result of an impure functor (definition or functor
+   type) loses the paths that apply functors to its own modules (see
+   [Mtype.remove_own_applications]): otherwise [F(A).u] could expand to
+   [G(F(A).N).t]. *)
+let clean_impure_functor_result ~loc env (kind : Functor_kind.t) mty =
+  if not (Env.enforcing_pure_functor_args ()) || Functor_kind.is_pure kind
+  then mty
+  else
+    match Mtype.find_own_application env mty with
+    | None -> mty
+    | Some path ->
+        match Mtype.remove_own_applications env mty with
+        | mty -> mty
+        | exception Ctype.Nondep_cannot_erase _ ->
+            Error.log_and_raise loc env
+              (Impure_functor_applies_own_module path)
 
 (* With -pure-functor-log, log the applications of own modules in the result
    of the impure functor (definition or declaration) with uid [md_uid] and
@@ -1748,13 +1726,14 @@ let log_pure_functor_own_applications env md_uid mty =
     match innermost mty with
     | None -> ()
     | Some res ->
-        let uid = uid_to_string md_uid in
-        List.iter (fun path ->
+        match Mtype.find_own_application env res with
+        | None -> ()
+        | Some path ->
             let arg =
               match path with Papply (_, arg) -> Path.name arg | _ -> "?"
             in
-            pf_census_line [ "PFSELF"; uid; Path.name path; arg ])
-          (applications_of_own_modules env res)
+            pf_census_line
+              [ "PFSELF"; uid_to_string md_uid; Path.name path; arg ]
   end
 
 let check_usage_after_substitution env ~loc ~lid paths sg =
@@ -3309,15 +3288,14 @@ and transl_modtype_aux md_mode env smty =
           newenv
       in
       let res = transl_modtype newenv sres in
-      begin match sarg_opt with
-      | Named _ ->
-          check_impure_functor_result ~loc newenv
-            (Functor_kind.make staticity purity) res.mty_type
-      | Unit -> ()
-      end;
+      let kind = Functor_kind.make staticity purity in
+      let res_type =
+        match sarg_opt with
+        | Named _ -> clean_impure_functor_result ~loc newenv kind res.mty_type
+        | Unit -> res.mty_type
+      in
       mkmty (Tmty_functor (t_arg, res, tmres))
-        (Mty_functor(ty_arg, res.mty_type, mres,
-                     Functor_kind.make staticity purity)) env loc
+        (Mty_functor(ty_arg, res_type, mres, kind)) env loc
         smty.pmty_attributes
   | Pmty_with(sbody, constraints) ->
       let body = transl_modtype env sbody in
@@ -4666,9 +4644,12 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
             type_module ~strengthen:true ~funct_body None newenv sbody)))
       in
       let purity = functor_purity_of_body newenv pf_info body.mod_type in
-      if named then
-        check_impure_functor_result ~loc:smod.pmod_loc newenv
-          (Functor_kind.make staticity purity) body.mod_type;
+      let res_type =
+        if named then
+          clean_impure_functor_result ~loc:smod.pmod_loc newenv
+            (Functor_kind.make staticity purity) body.mod_type
+        else body.mod_type
+      in
       let body_mode = mode_without_locks_exn body.mod_mode in
       let ret_mode = With_locality.newvar 0 in
       With_regionality.submode_exn
@@ -4693,7 +4674,7 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
        | _ -> ());
       { mod_desc = Tmod_functor (t_arg, body, staticity);
         mod_type =
-          Mty_functor(ty_arg, body.mod_type, ret_mode,
+          Mty_functor(ty_arg, res_type, ret_mode,
                       Functor_kind.make staticity purity);
         mod_mode = With_regionality.disallow_right closed_over_mode, None;
         mod_env = env;
@@ -4949,6 +4930,13 @@ and type_application loc ~strengthen ~funct_body env smod =
   | _ -> ()
   end;
   log_module_arg_applications funct args;
+  if Env.logging_pure_functors () then begin
+    match path_of_module funct, Mtype.scrape_alias env funct.mod_type with
+    | Some f_path, (Mty_functor (_, _, _, kind) as mty) ->
+        Env.log_functor_with_own_applications ~ctx:"module" env f_path
+          (Some (Functor_kind.purity kind)) mty smod.pmod_loc
+    | _ -> ()
+  end;
   let md, shape =
     List.fold_left
       (type_one_application ~ctx:(loc, sfunct, funct, args) funct_body env)
@@ -7019,7 +7007,8 @@ let report_error ~loc env = function
       Location.errorf ~loc
         "@[This functor is not pure,@ and@ its@ result@ mentions@ %a,@ \
          which@ applies@ a@ functor@ to@ one@ of@ the@ result's@ own@ \
-         modules@ (because -pure-functor-args-strict is enabled).@ \
+         modules,@ in@ a@ way@ that@ cannot@ be@ removed@ from@ its@ type@ \
+         (because -pure-functor-args is enabled).@ \
          Applying@ this@ functor@ in@ a@ path@ would@ make@ it@ appear@ in@ \
          the@ functor@ argument@ of@ that@ application.@]"
         Style.inline_code (Path.name path)

@@ -4347,6 +4347,48 @@ let applied_functors env path =
   in
   List.rev (applied_functors env [] path)
 
+(* Set by Mtype. *)
+let own_application_in_result : (t -> module_type -> Path.t option) ref =
+  ref (fun _ _ -> None)
+
+let functors_with_own_applications : (string, Path.t option) Hashtbl.t =
+  Hashtbl.create 16
+
+(* -pure-functor-log: log the applications of impure functors whose results
+   apply functors to their own modules (PFAPP lines). *)
+let log_functor_with_own_applications ~ctx env f_path purity res
+    (loc : Location.t) =
+  match (purity : Functor_purity.t option) with
+  | Some (Pure_inferred | Pure_marked) -> ()
+  | Some Impure | None ->
+      let uid = module_uid_string (head_functor_path f_path) env in
+      let key = Path.name f_path ^ "\t" ^ uid in
+      let own =
+        match Hashtbl.find_opt functors_with_own_applications key with
+        | Some own -> own
+        | None ->
+            let rec innermost = function
+              | Mty_functor (Named _, (Mty_functor (Named _, _, _, _) as r),
+                             _, _) -> innermost r
+              | Mty_functor (Named _, r, _, _) -> r
+              | mty -> mty
+            in
+            let own =
+              try !own_application_in_result env (innermost res)
+              with Not_found -> None
+            in
+            Hashtbl.add functors_with_own_applications key own;
+            own
+      in
+      match own with
+      | None -> ()
+      | Some path ->
+          let pos = loc.loc_start in
+          pure_functor_census_line
+            (Printf.sprintf "PFAPP\t%s\t%s\t%s\t%s\t%s:%d:%d\t%b\n" ctx
+               (Path.name f_path) uid (Path.name path) pos.pos_fname
+               pos.pos_lnum (pos.pos_cnum - pos.pos_bol) loc.loc_ghost)
+
 (* With -pure-functor-log, log a functor application in the argument [arg] of
    an application of [outer], made in a type expression ([ctx = "type"]) or
    from a module expression ([ctx = "module"]). See LOG_FORMAT in
@@ -4456,6 +4498,13 @@ and lookup_apply ~errors ~use ~loc lid0 env =
   let f0_path, _, f0_comp =
     lookup_module_components ~errors ~use ~loc f0_lid env
   in
+  if use && logging_pure_functors () then begin
+    match get_components_res f0_comp with
+    | Ok (Functor_comps fc) ->
+        log_functor_with_own_applications ~ctx:"type" env f0_path
+          (Some fc.fcomp_purity) fc.fcomp_res loc
+    | Ok (Structure_comps _) | Error _ -> ()
+  end;
   begin match !generative_functor_uid f0_path env with
   | Some uid ->
       may_lookup_error errors loc env

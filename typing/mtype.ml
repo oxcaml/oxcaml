@@ -483,10 +483,116 @@ let find_type_of_module ~strengthen ~aliasable env path =
 
 type variance = Co | Contra | Strict
 
+(* -pure-functor-args: the result of an impure functor must not apply
+   functors to its own modules, since applying the functor in a path [F(A)]
+   would turn [G(N)] into [G(F(A).N)], with the impure [F(A)] in a functor
+   argument. *)
+
+(* The first path in [mty] that applies a functor to a module bound in [mty]
+   (or in [own]), looking inside module type names. Modules bound in the
+   definitions of module types and in functor parameters don't count:
+   modules of those types have their own names. *)
+let find_own_application env ?(own = []) ?(bind = true) mty =
+  let exception Found of Path.t in
+  let check_path own p =
+    let rec go (q : Path.t) =
+      match q with
+      | Pident _ -> ()
+      | Pdot (q, _) | Pextra_ty (q, _) -> go q
+      | Papply (f, a) ->
+          if Path.exists_free own a then raise (Found q);
+          go f;
+          go a
+    in
+    if own <> [] then go p
+  in
+  let check_item_paths own item =
+    with_type_mark (fun mark ->
+      let super = Btype.type_iterators mark in
+      let it =
+        { super with
+          Btype.it_path = check_path own;
+          it_module_type = (fun _ _ -> ());
+          it_modtype_declaration = (fun _ _ -> ()) }
+      in
+      it.Btype.it_signature_item it item)
+  in
+  let rec walk ~bind locals own (mty : module_type) =
+    match mty with
+    | Mty_ident p ->
+        check_path own p;
+        let expansion =
+          match p with
+          | Pident id
+            when List.exists (fun (id', _) -> Ident.same id id') locals ->
+              Some (snd (List.find (fun (id', _) -> Ident.same id id')
+                           locals))
+          | _ ->
+              try Some (Env.find_modtype_expansion p env)
+              with Not_found -> None
+        in
+        Option.iter (walk ~bind locals own) expansion
+    | Mty_alias p -> check_path own p
+    | Mty_strengthen (m, p, _) -> check_path own p; walk ~bind locals own m
+    | Mty_functor (Unit, res, _, _) -> walk ~bind locals own res
+    | Mty_functor (Named (_, arg, _), res, _, _) ->
+        walk ~bind:false locals own arg;
+        walk ~bind locals own res
+    | Mty_signature sg ->
+        let own =
+          if not bind then own
+          else
+            List.fold_left (fun own -> function
+                | Sig_module (id, _, _, _, _, _) -> id :: own
+                | _ -> own)
+              own sg
+        in
+        ignore
+          (List.fold_left (fun locals item ->
+               match item with
+               | Sig_module (_, _, md, _, _, _) ->
+                   walk ~bind locals own md.md_type; locals
+               | Sig_modtype (id, { mtd_type = Some d; _ }, _) ->
+                   walk ~bind:false locals own d; (id, d) :: locals
+               | Sig_modtype (_, { mtd_type = None; _ }, _) -> locals
+               | item -> check_item_paths own item; locals)
+             locals sg)
+  in
+  match walk ~bind [] own mty with
+  | () -> None
+  | exception Found p -> Some p
+
+(* While [remove_own_applications] runs, [nondep_*] also remove these
+   paths. *)
+let removing_own_applications = ref false
+let binding_own_modules = ref true
+let own_module_idents : Ident.t list ref = ref []
+
+let applies_own_module (p : Path.t) =
+  !removing_own_applications
+  &&
+  let rec go : Path.t -> bool = function
+    | Pident _ -> false
+    | Pdot (p, _) | Pextra_ty (p, _) -> go p
+    | Papply (f, a) -> Path.exists_free !own_module_idents a || go f || go a
+  in
+  go p
+
+let () = Ctype.nondep_extra_bad_path := applies_own_module
+
+let () =
+  Env.own_application_in_result :=
+    fun env mty -> find_own_application env mty
+
+let without_binding_own_modules f =
+  let saved = !binding_own_modules in
+  binding_own_modules := false;
+  Misc.try_finally f ~always:(fun () -> binding_own_modules := saved)
+
 let rec nondep_mty_with_presence env va ids pres mty =
   match expand env mty with
     Mty_ident p ->
-      begin match Path.find_free_opt ids p with
+      begin match Ctype.nondep_find_free ids p with
       | Some id ->
           let expansion =
             try Env.find_modtype_expansion p env
@@ -494,10 +600,21 @@ let rec nondep_mty_with_presence env va ids pres mty =
               raise (Ctype.Nondep_cannot_erase id)
           in
           nondep_mty_with_presence env va ids pres expansion
+      | None when !removing_own_applications ->
+          (* Look inside module type names, expanding them only if needed. *)
+          begin match Env.find_modtype_expansion p env with
+          | expansion ->
+              if Option.is_some
+                   (find_own_application env ~own:!own_module_idents
+                      ~bind:!binding_own_modules expansion)
+              then nondep_mty_with_presence env va ids pres expansion
+              else pres, mty
+          | exception Not_found -> pres, mty
+          end
       | None -> pres, mty
       end
   | Mty_alias p ->
-      begin match Path.find_free_opt ids p with
+      begin match Ctype.nondep_find_free ids p with
       | Some id ->
           let expansion =
             try Env.find_module p env
@@ -526,7 +643,10 @@ let rec nondep_mty_with_presence env va ids pres mty =
         | Some param -> Env.add_module ~arg:true param Mp_present arg ~mode env
       in
       let mty =
-        Mty_functor(Named (param, nondep_mty env var_inv ids arg, marg),
+        Mty_functor(Named (param,
+                           without_binding_own_modules (fun () ->
+                             nondep_mty env var_inv ids arg),
+                           marg),
                     nondep_mty res_env va ids res, mres, st)
       in
       pres, mty
@@ -536,7 +656,7 @@ let rec nondep_mty_with_presence env va ids pres mty =
       let pres,mty = nondep_mty_with_presence env va ids pres mty
       in
       let mty =
-        if Path.exists_free ids p
+        if Ctype.nondep_exists_free ids p
           then mty
           else strengthen ~aliasable:(Aliasability.is_aliasable a) mty p
       in
@@ -569,12 +689,42 @@ and nondep_sig_item env va ids = function
 and nondep_sig env va ids sg =
   let scope = Ctype.create_scope () in
   let sg, env = Env.enter_signature ~scope sg env in
+  if !removing_own_applications && !binding_own_modules then
+    List.iter (function
+        | Sig_module (id, _, _, _, _, _) ->
+            own_module_idents := id :: !own_module_idents
+        | _ -> ())
+      sg;
   List.map (nondep_sig_item env va ids) sg
 
 and nondep_modtype_decl env ids mtd =
-  {mtd with mtd_type = Option.map (nondep_mty env Strict ids) mtd.mtd_type}
+  {mtd with mtd_type =
+              Option.map
+                (fun mty ->
+                   without_binding_own_modules (fun () ->
+                     nondep_mty env Strict ids mty))
+                mtd.mtd_type}
 
 let nondep_supertype env ids = nondep_mty env Co ids
+
+(* The result [mty] of an impure functor, without the paths that apply
+   functors to its own modules: types whose definitions can't be expanded to
+   avoid them become abstract. Raises [Ctype.Nondep_cannot_erase] if they
+   can't be removed (e.g. from functor parameters or module type
+   definitions). *)
+let remove_own_applications env mty =
+  let saved_removing = !removing_own_applications in
+  let saved_binding = !binding_own_modules in
+  let saved_own = !own_module_idents in
+  removing_own_applications := true;
+  binding_own_modules := true;
+  own_module_idents := [];
+  Misc.try_finally
+    ~always:(fun () ->
+      removing_own_applications := saved_removing;
+      binding_own_modules := saved_binding;
+      own_module_idents := saved_own)
+    (fun () -> nondep_supertype env [] mty)
 let nondep_sig env ids = nondep_sig env Co ids
 let nondep_sig_item env ids = nondep_sig_item env Co ids
 

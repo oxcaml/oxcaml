@@ -9077,6 +9077,19 @@ let nondep_jkind_base env ids jkind =
   let jkind_desc = nondep_jkind_desc_base env ids jkind.jkind in
   if jkind_desc == jkind.jkind then jkind else { jkind with jkind = jkind_desc }
 
+(* Paths to remove in addition to those mentioning [ids] (see
+   [Mtype.remove_own_applications]). *)
+let nondep_extra_bad_path : (Path.t -> bool) ref = ref (fun _ -> false)
+let nondep_bad_path_id = Ident.create_persistent "<own module>"
+
+let nondep_find_free ids p =
+  match Path.find_free_opt ids p with
+  | Some _ as res -> res
+  | None -> if !nondep_extra_bad_path p then Some nondep_bad_path_id else None
+
+let nondep_exists_free ids p =
+  Path.exists_free ids p || !nondep_extra_bad_path p
+
 let rec nondep_type_rec ?(expand_private=false) env ids ty =
   let try_expand env t =
     if expand_private then try_expand_safe_opt env t
@@ -9114,7 +9127,7 @@ let rec nondep_type_rec ?(expand_private=false) env ids ty =
       | Tconstr(p, tl, _abbrev) as desc ->
           begin try
             (* First, try keeping the same type constructor p *)
-            match Path.find_free_opt ids p with
+            match nondep_find_free ids p with
             | Some id ->
                raise (Nondep_cannot_erase id)
             | None ->
@@ -9131,9 +9144,9 @@ let rec nondep_type_rec ?(expand_private=false) env ids ty =
                *)
             with Cannot_expand -> raise exn
           end
-      | Tpackage pack when Path.exists_free ids pack.pack_path ->
+      | Tpackage pack when nondep_exists_free ids pack.pack_path ->
           let p' = normalize_package_path env pack.pack_path in
-          begin match Path.find_free_opt ids p' with
+          begin match nondep_find_free ids p' with
           | Some id -> raise (Nondep_cannot_erase id)
           | None ->
             let nondep_field_rec (n, ty) = (n, nondep_type_rec env ids ty) in
@@ -9147,7 +9160,7 @@ let rec nondep_type_rec ?(expand_private=false) env ids ty =
                  ref (match !name with
                         None -> None
                       | Some (p, tl) ->
-                          if Path.exists_free ids p then None
+                          if nondep_exists_free ids p then None
                           else Some (p, List.map (nondep_type_rec env ids) tl)))
       | Tvariant row ->
           let more = row_more row in
@@ -9168,7 +9181,7 @@ let rec nondep_type_rec ?(expand_private=false) env ids ty =
             let row =
               copy_row (nondep_type_rec env ids) true row true more' in
             match row_name row with
-              Some (p, _tl) when Path.exists_free ids p ->
+              Some (p, _tl) when nondep_exists_free ids p ->
                 Tvariant (set_row_name row None)
             | _ -> Tvariant row
           end

@@ -199,9 +199,6 @@ val pure_functor_log : string option ref
 (* With -pure-functor-log, the uids (as printed) of the module bindings of
    applicative functors, whose declarations are recorded in the census. *)
 val pure_functor_def_uids : string list ref
-(* -pure-functor-args-strict: the result of an impure functor must not
-   mention its own modules in the arguments of functor applications. *)
-val pure_functor_args_strict : bool ref
 val typing_recovery : bool ref
 val make_runtime : bool ref
 val c_compiler : string option ref

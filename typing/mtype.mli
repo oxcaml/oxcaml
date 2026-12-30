@@ -68,6 +68,14 @@ val sig_make_manifest : signature -> signature
            the originals and assume they are defined in the context in which
            this signature appears.  *)
 
+(* -pure-functor-args: the first path in the result [mty] of a functor that
+   applies a functor to one of the result's own modules (or to one of
+   [own]). *)
+val find_own_application:
+  Env.t -> ?own:Ident.t list -> ?bind:bool -> module_type -> Path.t option
+(* [mty] without those paths (types become abstract). Raises
+   [Ctype.Nondep_cannot_erase] if they can't be removed. *)
+val remove_own_applications: Env.t -> module_type -> module_type
 val nondep_supertype: Env.t -> Ident.t list -> module_type -> module_type
         (* Return the smallest supertype of the given type
            in which none of the given idents appears.

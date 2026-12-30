@@ -612,6 +612,11 @@ val close_class_signature : Env.t -> class_signature -> bool
 exception Nondep_cannot_erase of Ident.t
 
 val nondep_type: Env.t -> Ident.t list -> type_expr -> type_expr
+(* Paths that the [nondep_*] functions also remove, as if they mentioned the
+   identifiers. *)
+val nondep_extra_bad_path: (Path.t -> bool) ref
+val nondep_find_free: Ident.t list -> Path.t -> Ident.t option
+val nondep_exists_free: Ident.t list -> Path.t -> bool
         (* Return a type equivalent to the given type but without
            references to any of the given identifiers.
            Raise [Nondep_cannot_erase id] if no such type exists because [id],

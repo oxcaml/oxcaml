@@ -837,6 +837,11 @@ val check_well_formed_module:
     (t -> Location.t -> string -> module_type -> unit) ref
 (* Forward declaration to break mutual recursion with Typecore. *)
 val add_delayed_check_forward: ((unit -> unit) -> unit) ref
+(* For -pure-functor-log: set by Mtype. *)
+val own_application_in_result: (t -> module_type -> Path.t option) ref
+val log_functor_with_own_applications:
+  ctx:string -> t -> Path.t -> Functor_purity.t option -> module_type ->
+  Location.t -> unit
 (* For -pure-functor-args and -pure-functor-log *)
 val logging_pure_functors: unit -> bool
 val enforcing_pure_functor_args: unit -> bool

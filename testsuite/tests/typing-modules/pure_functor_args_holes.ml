@@ -150,7 +150,7 @@ end
 [%%expect{|
 module H2 :
   functor (X : S) ->
-    sig module N : sig type t = X.t val r : int ref end type u = G(N).t end
+    sig module N : sig type t = X.t val r : int ref end type u end
 |}]
 
 type t7 = H2(B).u
@@ -160,7 +160,7 @@ type t7 = H2(B).u
 Line 2, characters 23-24:
 2 | let f (x : t7) : int = x
                            ^
-Error: The value "x" has type "t7" = "G(H2(B).N).t"
+Error: The value "x" has type "t7" = "H2(B).u"
        but an expression was expected of type "int"
 |}]
 
@@ -172,40 +172,30 @@ let f (x : M.u) : int = x
 module type S2 = sig module N : S type u end
 module type S3 =
   sig module N : sig type t = H2(B).N.t end type u = H2(B).u end
-Line 3, characters 16-22:
-3 | module M : S3 = H2 (B)
-                    ^^^^^^
-Error: Signature mismatch:
-       Modules do not match:
-         sig
-           module N : sig type t = B.t val r : int ref end
-           type u = G(N).t
-         end
-       is not included in
-         S3
-       Type declarations do not match:
-         type u = G(N).t
-       is not included in
-         type u = H2(B).u
-       The type "G(N).t" is not equal to the type "H2(B).u" = "G(H2(B).N).t"
+module M : S3
+Line 4, characters 24-25:
+4 | let f (x : M.u) : int = x
+                            ^
+Error: The value "x" has type "M.u" = "H2(B).u"
+       but an expression was expected of type "int"
 |}]
 
 open H2 (B)
 let f (x : u) : int = x
 [%%expect{|
 module N : sig type t = B.t val r : int ref end
-type u = G(N).t
+type u = H2(B).u
 Line 2, characters 22-23:
 2 | let f (x : u) : int = x
                           ^
-Error: The value "x" has type "u" = "G(N).t" but an expression was expected of type
-         "int"
+Error: The value "x" has type "u" = "H2(B).u"
+       but an expression was expected of type "int"
 |}]
 
 (* The same for functor types *)
 module type F = functor (X : S) -> sig module N : S type u = G(N).t end
 [%%expect{|
-module type F = functor (X : S) -> sig module N : S type u = G(N).t end
+module type F = functor (X : S) -> sig module N : S type u end
 |}]
 
 (* Pure functors are fine. Naming the inner application in an impure functor
@@ -230,7 +220,7 @@ module H4 :
   functor (X : S) ->
     sig
       module N : sig type t = X.t val r : int ref end
-      module GN : sig type t = G(N).t end
+      module GN : sig type t end
       type u = GN.t
     end
 type t9 = H4(B).u
