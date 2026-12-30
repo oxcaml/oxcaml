@@ -59,7 +59,7 @@ val equal : t -> t -> bool
 val print : Format.formatter -> t -> unit
 
 (** The counters bundled with a function body hash. Used for function entries.
-*)
+    The actual entry counters must be first in the list of counters. *)
 module With_body_hash : sig
   type annotation = t
 
