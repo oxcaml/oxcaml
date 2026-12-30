@@ -9085,10 +9085,16 @@ let nondep_bad_path_id = Ident.create_persistent "<own module>"
 (* Paths to use instead of the removed ones, where known to be equal. *)
 let nondep_replace_path : (Path.t -> Path.t option) ref = ref (fun _ -> None)
 
+let nondep_last_bad_path : Path.t option ref = ref None
+
 let nondep_find_free ids p =
   match Path.find_free_opt ids p with
   | Some _ as res -> res
-  | None -> if !nondep_extra_bad_path p then Some nondep_bad_path_id else None
+  | None ->
+      if !nondep_extra_bad_path p then begin
+        nondep_last_bad_path := Some p;
+        Some nondep_bad_path_id
+      end else None
 
 let nondep_exists_free ids p =
   Path.exists_free ids p || !nondep_extra_bad_path p

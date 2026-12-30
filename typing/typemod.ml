@@ -77,7 +77,7 @@ type error =
   | With_changes_module_alias of Longident.t * Ident.t * Path.t
   | With_makes_impure_functor_argument of Longident.t * Path.t * Path.t
   | Modsubst_makes_impure_functor_argument of string * Path.t * Path.t
-  | Impure_functor_applies_own_module of Path.t
+  | Impure_functor_applies_own_module of Path.t * string option
   | With_cannot_remove_constrained_type
   | With_package_manifest of Longident.t * type_expr
   | Repeated_name of Sig_component_kind.t * string
@@ -1787,9 +1787,10 @@ let clean_impure_functor_result ?body ~loc env (kind : Functor_kind.t) mty =
         in
         match Mtype.remove_own_applications ~copies env mty with
         | mty -> mty
-        | exception Ctype.Nondep_cannot_erase _ ->
+        | exception Mtype.Cannot_remove_own_application (bad, item) ->
             Error.log_and_raise loc env
-              (Impure_functor_applies_own_module path)
+              (Impure_functor_applies_own_module
+                 (Option.value bad ~default:path, item))
 
 (* With -pure-functor-log, log the applications of own modules in the result
    of the impure functor (definition or declaration) with uid [md_uid] and
@@ -7087,15 +7088,19 @@ let report_error ~loc env = function
         Style.inline_code name
         Style.inline_code (Path.name inner)
         Style.inline_code (Path.name path)
-  | Impure_functor_applies_own_module path ->
+  | Impure_functor_applies_own_module (path, item) ->
+      let pp_item ppf = function
+        | None -> ()
+        | Some item -> Format_doc.fprintf ppf "@ (in@ %a)" Style.inline_code item
+      in
       Location.errorf ~loc
-        "@[This functor is not pure,@ and@ its@ result@ mentions@ %a,@ \
+        "@[This functor is not pure,@ and@ its@ result@ mentions@ %a%a,@ \
          which@ applies@ a@ functor@ to@ one@ of@ the@ result's@ own@ \
          modules,@ in@ a@ way@ that@ cannot@ be@ removed@ from@ its@ type@ \
          (because -pure-functor-args is enabled).@ \
          Applying@ this@ functor@ in@ a@ path@ would@ make@ it@ appear@ in@ \
          the@ functor@ argument@ of@ that@ application.@]"
-        Style.inline_code (Path.name path)
+        Style.inline_code (Path.name path) pp_item item
   | With_changes_module_alias(lid, id, path) ->
       Location.errorf ~loc
         "@[<v>\

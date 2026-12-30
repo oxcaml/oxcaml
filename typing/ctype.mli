@@ -622,6 +622,8 @@ val nondep_extra_bad_path: (Path.t -> bool) ref
 (* Type paths that the [nondep_*] functions replace a removed type path
    with, if known to be equal to it. *)
 val nondep_replace_path: (Path.t -> Path.t option) ref
+(* The last path found by [nondep_extra_bad_path]. *)
+val nondep_last_bad_path: Path.t option ref
 val nondep_find_free: Ident.t list -> Path.t -> Ident.t option
 val nondep_exists_free: Ident.t list -> Path.t -> bool
 val nondep_type_decl:

@@ -573,6 +573,12 @@ let find_own_application env ?(own = []) ?(bind = true) mty =
 let removing_own_applications = ref false
 let binding_own_modules = ref true
 let own_module_idents : Ident.t list ref = ref []
+(* The module types defined in the result (or in signatures in it). *)
+let own_modtype_idents : Ident.t list ref = ref []
+
+(* The items being cleaned, innermost first, and the first that failed. *)
+let own_item_stack : string list ref = ref []
+let own_failed_item : string list option ref = ref None
 
 let applies_own_module (p : Path.t) =
   !removing_own_applications
@@ -711,6 +717,22 @@ let without_binding_own_modules f =
   binding_own_modules := false;
   Misc.try_finally f ~always:(fun () -> binding_own_modules := saved)
 
+let with_own_item ?kind name f =
+  let saved = !own_item_stack in
+  own_item_stack := name :: saved;
+  match f () with
+  | res -> own_item_stack := saved; res
+  | exception (Ctype.Nondep_cannot_erase _ as exn) ->
+      if Option.is_none !own_failed_item then begin
+        let names = List.rev !own_item_stack in
+        own_failed_item :=
+          Some (match kind with
+              | None -> names
+              | Some k -> [k ^ " " ^ String.concat "." names])
+      end;
+      own_item_stack := saved;
+      raise exn
+
 let rec nondep_mty_with_presence env va ids pres mty =
   match expand env mty with
     Mty_ident p ->
@@ -722,6 +744,15 @@ let rec nondep_mty_with_presence env va ids pres mty =
               raise (Ctype.Nondep_cannot_erase id)
           in
           nondep_mty_with_presence env va ids pres expansion
+      | None when !removing_own_applications
+                  && not !binding_own_modules
+                  && (match p with
+                      | Pident id ->
+                          List.exists (Ident.same id) !own_modtype_idents
+                      | _ -> Path.exists_free !own_module_idents p) ->
+          (* A module type of the result, cleaned itself: modules of this
+             type have their own names. *)
+          pres, mty
       | None when !removing_own_applications ->
           (* Look inside module type names, expanding them only if needed. *)
           begin match Env.find_modtype_expansion p env with
@@ -772,7 +803,11 @@ let rec nondep_mty_with_presence env va ids pres mty =
       let mty =
         Mty_functor(Named (param,
                            without_binding_own_modules (fun () ->
-                             nondep_mty env var_inv ids arg),
+                             with_own_item
+                               (match param with
+                                | Some id -> "(" ^ Ident.name id ^ ")"
+                                | None -> "(_)")
+                               (fun () -> nondep_mty env var_inv ids arg)),
                            marg),
                     nondep_mty res_env va ids res, mres, st)
       in
@@ -798,7 +833,24 @@ let rec nondep_mty_with_presence env va ids pres mty =
 and nondep_mty env va ids mty =
   snd (nondep_mty_with_presence env va ids Mp_present mty)
 
-and nondep_sig_item env va ids = function
+and nondep_sig_item env va ids item =
+  if not !removing_own_applications then nondep_sig_item_aux env va ids item
+  else
+    let kind =
+      match item with
+      | Sig_value _ -> "val"
+      | Sig_type _ -> "type"
+      | Sig_typext _ -> "extension constructor"
+      | Sig_module _ -> "module"
+      | Sig_modtype _ -> "module type"
+      | Sig_class _ -> "class"
+      | Sig_class_type _ -> "class type"
+      | Sig_jkind _ -> "kind_abbrev_"
+    in
+    with_own_item ~kind (Ident.name (signature_item_id item))
+      (fun () -> nondep_sig_item_aux env va ids item)
+
+and nondep_sig_item_aux env va ids = function
   | Sig_value(id, d, vis) ->
       Sig_value(id,
                 {d with val_type = Ctype.nondep_type env ids d.val_type},
@@ -827,6 +879,7 @@ and nondep_sig_item env va ids = function
         with Ctype.Nondep_cannot_erase _
           when !removing_own_applications && va = Co ->
           (* An abstract module type is a supertype of any definition. *)
+          own_failed_item := None;
           { d with mtd_type = None }
       in
       Sig_modtype(id, d, vis)
@@ -840,6 +893,12 @@ and nondep_sig_item env va ids = function
 and nondep_sig env va ids sg =
   let scope = Ctype.create_scope () in
   let sg, env = Env.enter_signature ~scope sg env in
+  if !removing_own_applications then
+    List.iter (function
+        | Sig_modtype (id, _, _) ->
+            own_modtype_idents := id :: !own_modtype_idents
+        | _ -> ())
+      sg;
   if !removing_own_applications && !binding_own_modules then begin
     let own = !own_module_idents in
     own_module_idents := add_own_modules own sg;
@@ -889,7 +948,14 @@ let nondep_supertype env ids = nondep_mty env Co ids
    avoid them become abstract. Raises [Ctype.Nondep_cannot_erase] if they
    can't be removed (e.g. from functor parameters or module type
    definitions). *)
+exception Cannot_remove_own_application of Path.t option * string option
+
 let remove_own_applications ?(copies = []) env mty =
+  let saved_modtypes = !own_modtype_idents in
+  own_modtype_idents := [];
+  own_item_stack := [];
+  own_failed_item := None;
+  Ctype.nondep_last_bad_path := None;
   let saved_copies = !own_module_copies in
   let saved_names = !own_module_names in
   let saved_current = !current_names in
@@ -914,8 +980,20 @@ let remove_own_applications ?(copies = []) env mty =
       own_module_being_cleaned := None;
       own_module_copies := saved_copies;
       own_module_names := saved_names;
-      current_names := saved_current)
-    (fun () -> nondep_supertype env [] mty)
+      current_names := saved_current;
+      own_modtype_idents := saved_modtypes;
+      own_item_stack := [])
+    (fun () ->
+       try nondep_supertype env [] mty
+       with Ctype.Nondep_cannot_erase _ ->
+         let item =
+           match !own_failed_item with
+           | Some [ item ] -> Some item
+           | Some items -> Some (String.concat "." items)
+           | None -> None
+         in
+         raise
+           (Cannot_remove_own_application (!Ctype.nondep_last_bad_path, item)))
 let nondep_sig env ids = nondep_sig env Co ids
 let nondep_sig_item env ids = nondep_sig_item env Co ids
 

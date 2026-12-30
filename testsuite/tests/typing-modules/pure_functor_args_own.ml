@@ -370,11 +370,11 @@ module type GF' = functor () (A : S) -> Arg
 Line 1, characters 29-43:
 1 | module type GF' = functor () (A : S) -> Arg
                                  ^^^^^^^^^^^^^^
-Error: This functor is not pure, and its result mentions "G(N)", which applies
-       a functor to one of the result's own modules, in a way that cannot be
-       removed from its type (because -pure-functor-args is enabled).
-       Applying this functor in a path would make it appear in the functor
-       argument of that application.
+Error: This functor is not pure, and its result mentions "G(N).t" (in "val x"),
+       which applies a functor to one of the result's own modules, in a way
+       that cannot be removed from its type
+       (because -pure-functor-args is enabled). Applying this functor in a
+       path would make it appear in the functor argument of that application.
 |}]
 
 module GH' () (A : S) = struct
@@ -389,11 +389,11 @@ Lines 1-5, characters 14-3:
 3 |   module N = struct type t = A.t end
 4 |   let x : G(N).t option = None
 5 | end
-Error: This functor is not pure, and its result mentions "G(N)", which applies
-       a functor to one of the result's own modules, in a way that cannot be
-       removed from its type (because -pure-functor-args is enabled).
-       Applying this functor in a path would make it appear in the functor
-       argument of that application.
+Error: This functor is not pure, and its result mentions "G(N).t" (in "val x"),
+       which applies a functor to one of the result's own modules, in a way
+       that cannot be removed from its type
+       (because -pure-functor-args is enabled). Applying this functor in a
+       path would make it appear in the functor argument of that application.
 |}]
 
 (* Nor those bound before it: [F(A).N] *)
@@ -409,11 +409,11 @@ Lines 1-5, characters 11-3:
 3 |   module N = struct type t = A.t end
 4 |   module K () = struct let x : G(N).t option = None end
 5 | end
-Error: This functor is not pure, and its result mentions "G(N)", which applies
-       a functor to one of the result's own modules, in a way that cannot be
-       removed from its type (because -pure-functor-args is enabled).
-       Applying this functor in a path would make it appear in the functor
-       argument of that application.
+Error: This functor is not pure, and its result mentions "G(N).t" (in "val K.x"),
+       which applies a functor to one of the result's own modules, in a way
+       that cannot be removed from its type
+       (because -pure-functor-args is enabled). Applying this functor in a
+       path would make it appear in the functor argument of that application.
 |}]
 
 (* Submodules and inner functors *)
@@ -541,6 +541,22 @@ module H14' :
   functor (X : S) -> sig module N : S module type MT val m : (module MT) end
 |}]
 
+(* Module types of the result in functor parameters are not expanded *)
+module H15 (X : S) = struct
+  module N = struct type t = X.t let r = ref 0 end
+  module type Arg = sig val x : G(N).t end
+  module K (A : Arg) = struct end
+end
+[%%expect{|
+module H15 :
+  functor (X : S) ->
+    sig
+      module N : sig type t = X.t val r : int ref end
+      module type Arg
+      module K : functor [@pure] (A : Arg) -> sig end
+    end
+|}]
+
 (* Where the paths can't be removed (functor parameters, values), it's an
    error *)
 module H6 (X : S) = struct
@@ -553,11 +569,11 @@ Lines 1-4, characters 10-3:
 2 |   module N = struct type t = X.t let r = ref 0 end
 3 |   module K (Y : sig type u = G(N).t end) = struct end
 4 | end
-Error: This functor is not pure, and its result mentions "G(N)", which applies
-       a functor to one of the result's own modules, in a way that cannot be
-       removed from its type (because -pure-functor-args is enabled).
-       Applying this functor in a path would make it appear in the functor
-       argument of that application.
+Error: This functor is not pure, and its result mentions "G(N).t" (in
+       "type K.(Y).u"), which applies a functor to one of the result's own
+       modules, in a way that cannot be removed from its type
+       (because -pure-functor-args is enabled). Applying this functor in a
+       path would make it appear in the functor argument of that application.
 |}]
 
 (* Module types defined in the result, and functor parameters, have their own

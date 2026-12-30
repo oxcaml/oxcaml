@@ -77,6 +77,9 @@ val find_own_application:
    [Ctype.Nondep_cannot_erase] if they can't be removed. [copies] are the
    modules of the result (by their names from its root) defined as module
    paths outside it, which replace them in those paths. *)
+exception Cannot_remove_own_application of Path.t option * string option
+(* Raised by [remove_own_applications]: a path it couldn't remove, and the
+   item it is in. *)
 val remove_own_applications:
   ?copies:(string list * Path.t) list -> Env.t -> module_type -> module_type
 val nondep_supertype: Env.t -> Ident.t list -> module_type -> module_type
