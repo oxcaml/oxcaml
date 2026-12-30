@@ -518,22 +518,39 @@
    (= %{system} "linux")
    (= %{architecture} "amd64")))
  (action
-  (with-stdout-to
-   specialize.profile.output.corrected
-   (progn
-    (run mkdir -p specialize)
-    (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-     -no-cfg-stack-checks -O3 -fdo-metadata -fdo-metadata-names -I specialize
-     -color never -o specialize/specialize.cmx %{dep:specialize.ml})
-    (run %{bin:ocamlopt.opt} -disable-poll-insertion -fno-asan
-     -no-cfg-stack-checks -ccopt -no-pie -o specialize/specialize.exe
-     %{dep:tools/singlestep_profiler.o} specialize/specialize.cmx)
-    (system "./specialize/specialize.exe specialize/specialize.lbr")
-    (run %{bin:oxcaml-fdo-decode} -o specialize/specialize.fdo
-     -perf-script-output specialize/specialize.lbr -binary
-     specialize/specialize.exe)
-    (run %{bin:oxcaml-fdo-decode} -dump specialize/specialize.fdo -binary
-     specialize/specialize.exe)))))
+  (progn
+   (with-stdout-to
+    specialize.profile.output.corrected
+    (setenv
+     OCAMLPARAM
+     ""
+     (progn
+      (run mkdir -p specialize)
+      (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+       -no-cfg-stack-checks -O3 -fdo-metadata -fdo-metadata-names -I specialize
+       -color never -o specialize/specialize.cmx %{dep:specialize.ml})
+      (run %{bin:ocamlopt.opt} -disable-poll-insertion -fno-asan
+       -no-cfg-stack-checks -ccopt -no-pie -o specialize/specialize.exe
+       %{dep:tools/singlestep_profiler.o} specialize/specialize.cmx)
+      (system "./specialize/specialize.exe specialize/specialize.lbr")
+      (run %{bin:oxcaml-fdo-decode} -o specialize/specialize.fdo
+       -perf-script-output specialize/specialize.lbr -binary
+       specialize/specialize.exe)
+      (run %{bin:oxcaml-fdo-decode} -dump specialize/specialize.fdo -binary
+       specialize/specialize.exe))))
+   (with-stdout-to
+    specialize.counts.output.corrected
+    (setenv
+     OCAMLPARAM
+     ""
+     (progn
+      (run mkdir -p specialize/counts)
+      (with-stderr-to
+       specialize.counts.specialize.cmx.dump
+       (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+        -no-cfg-stack-checks -O3 -fdo-profile specialize/specialize.fdo -dfdo
+        -color never -o specialize/counts/specialize.cmx %{dep:specialize.ml}))
+      (run cat specialize.counts.specialize.cmx.dump)))))))
 
 (rule
  (alias runtest)
@@ -546,28 +563,55 @@
  (action (diff specialize.profile.output specialize.profile.output.corrected)))
 
 (rule
+ (alias runtest)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (deps specialize.counts.output specialize.counts.output.corrected)
+ (action (diff specialize.counts.output specialize.counts.output.corrected)))
+
+(rule
  (enabled_if
   (and
    (= %{context_name} "main")
    (= %{system} "linux")
    (= %{architecture} "amd64")))
  (action
-  (with-stdout-to
-   jump_table.profile.output.corrected
-   (progn
-    (run mkdir -p jump_table)
-    (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-     -no-cfg-stack-checks -O3 -fdo-metadata -fdo-metadata-names -I jump_table
-     -color never -o jump_table/jump_table.cmx %{dep:jump_table.ml})
-    (run %{bin:ocamlopt.opt} -disable-poll-insertion -fno-asan
-     -no-cfg-stack-checks -ccopt -no-pie -o jump_table/jump_table.exe
-     %{dep:tools/singlestep_profiler.o} jump_table/jump_table.cmx)
-    (system "./jump_table/jump_table.exe jump_table/jump_table.lbr")
-    (run %{bin:oxcaml-fdo-decode} -o jump_table/jump_table.fdo
-     -perf-script-output jump_table/jump_table.lbr -binary
-     jump_table/jump_table.exe)
-    (run %{bin:oxcaml-fdo-decode} -dump jump_table/jump_table.fdo -binary
-     jump_table/jump_table.exe)))))
+  (progn
+   (with-stdout-to
+    jump_table.profile.output.corrected
+    (setenv
+     OCAMLPARAM
+     ""
+     (progn
+      (run mkdir -p jump_table)
+      (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+       -no-cfg-stack-checks -O3 -fdo-metadata -fdo-metadata-names -I jump_table
+       -color never -o jump_table/jump_table.cmx %{dep:jump_table.ml})
+      (run %{bin:ocamlopt.opt} -disable-poll-insertion -fno-asan
+       -no-cfg-stack-checks -ccopt -no-pie -o jump_table/jump_table.exe
+       %{dep:tools/singlestep_profiler.o} jump_table/jump_table.cmx)
+      (system "./jump_table/jump_table.exe jump_table/jump_table.lbr")
+      (run %{bin:oxcaml-fdo-decode} -o jump_table/jump_table.fdo
+       -perf-script-output jump_table/jump_table.lbr -binary
+       jump_table/jump_table.exe)
+      (run %{bin:oxcaml-fdo-decode} -dump jump_table/jump_table.fdo -binary
+       jump_table/jump_table.exe))))
+   (with-stdout-to
+    jump_table.counts.output.corrected
+    (setenv
+     OCAMLPARAM
+     ""
+     (progn
+      (run mkdir -p jump_table/counts)
+      (with-stderr-to
+       jump_table.counts.jump_table.cmx.dump
+       (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+        -no-cfg-stack-checks -O3 -fdo-profile jump_table/jump_table.fdo -dfdo
+        -color never -o jump_table/counts/jump_table.cmx %{dep:jump_table.ml}))
+      (run cat jump_table.counts.jump_table.cmx.dump)))))))
 
 (rule
  (alias runtest)
@@ -578,6 +622,16 @@
    (= %{architecture} "amd64")))
  (deps jump_table.profile.output jump_table.profile.output.corrected)
  (action (diff jump_table.profile.output jump_table.profile.output.corrected)))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (deps jump_table.counts.output jump_table.counts.output.corrected)
+ (action (diff jump_table.counts.output jump_table.counts.output.corrected)))
 
 (rule
  (enabled_if

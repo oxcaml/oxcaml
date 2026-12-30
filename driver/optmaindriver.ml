@@ -22,6 +22,16 @@ module Options = Oxcaml_args.Make_optcomp_options
 
 let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
   Clflags.set_target Clflags.Target.Native;
+  (* Register mmap for FDO profiles so queries only fault in pages they touch.
+     [Unix] is only available here. *)
+  Fdo_profile.register_mmap (fun filename ->
+      let module U = (val unix : Compiler_owee.Unix_intf.S) in
+      let fd = U.openfile filename [U.O_RDONLY] 0 in
+      Fun.protect
+        ~finally:(fun () -> U.close fd)
+        (fun () ->
+          Bigarray.array1_of_genarray
+            (U.map_file fd Bigarray.char Bigarray.c_layout false [| -1 |])));
   let columns =
     match Sys.getenv "COLUMNS" with
     | exception Not_found -> None
@@ -86,6 +96,11 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
       then
         Compenv.fatal "-fdo-metadata is only supported on amd64 ELF targets"
     end;
+    if !Oxcaml_flags.dump_fdo
+       && Option.is_none !Oxcaml_flags.fdo_profile_path then
+      Compenv.fatal "-dfdo needs -fdo-profile";
+    (* Force loading the profile now so errors are reported before compiling. *)
+    ignore (Oxcaml_flags.fdo_profile () : Fdo_profile.t option);
     if !Clflags.requires_metaprogramming
       && not Language_extension.(is_enabled Runtime_metaprogramming) then
         Compenv.fatal "The -requires-metaprogramming flag is only supported \
