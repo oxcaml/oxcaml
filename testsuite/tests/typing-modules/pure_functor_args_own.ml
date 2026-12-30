@@ -365,6 +365,108 @@ module HK' :
     end
 |}]
 
+(* Copies through earlier copies, [include]s of paths, and modules inside
+   copies *)
+module type Arg = sig
+  module Types : S
+  module Reader : sig module Activity : S end
+  type x = G(Types).t
+end
+module HI (M : Arg) = struct
+  include M
+  let r = ref 0
+  module Activity = M.Reader.Activity
+  module MT = G (Activity)
+  type u = G(Reader.Activity).t
+  module L = M.Types
+  module W = GL (L)
+  type w = G(W).t
+end
+module HI2 (E : Arg) = struct
+  let r = ref 0
+  module E' = E
+  module D = G (E'.Types)
+end
+[%%expect{|
+module type Arg =
+  sig
+    module Types : S
+    module Reader : sig module Activity : S end
+    type x = G(Types).t
+  end
+module HI :
+  functor (M : Arg) ->
+    sig
+      module Types : sig type t = M.Types.t end
+      module Reader :
+        sig module Activity : sig type t = M.Reader.Activity.t end end
+      type x = G(M.Types).t
+      val r : int ref
+      module Activity : sig type t = M.Reader.Activity.t end
+      module MT : sig type t = G(M.Reader.Activity).t end
+      type u = G(M.Reader.Activity).t
+      module L : sig type t = M.Types.t end
+      module W : sig type t = L.t list end
+      type w = G(GL(M.Types)).t
+    end
+module HI2 :
+  functor (E : Arg) ->
+    sig
+      val r : int ref
+      module E' :
+        sig
+          module Types : sig type t = E.Types.t end
+          module Reader :
+            sig module Activity : sig type t = E.Reader.Activity.t end end
+          type x = G(E.Types).t
+        end
+      module D : sig type t = G(E.Types).t end
+    end
+|}]
+
+(* Values and package types that can't be cleaned get a type or module type
+   of their own, defined as the path *)
+module Q (X : sig type 'a t end) = struct
+  module type Sd = sig type 'a t = 'a X.t end
+end [@@pure]
+module HS (X : S) = struct
+  let r = ref 0
+  module N = struct type t = X.t end
+  let x : G(N).t option = None
+  module Single_level = struct type 'a t = 'a list end
+  let f () : (module Q(Single_level).Sd) =
+    (module struct type 'a t = 'a list end)
+end
+module MS = HS (B)
+let same = MS.x == MS.x
+[%%expect{|
+module Q :
+  functor [@pure] (X : sig type 'a t end) ->
+    sig module type Sd = sig type 'a t = 'a X.t end end
+module HS :
+  functor (X : S) ->
+    sig
+      val r : int ref
+      module N : sig type t = X.t end
+      type nonrec G(N).t
+      val x : G(N).t option
+      module Single_level : sig type 'a t = 'a list end
+      module type Q(Single_level).Sd = sig type 'a t = 'a Single_level.t end
+      val f : unit -> (module Q(Single_level).Sd)
+    end
+module MS :
+  sig
+    val r : int ref
+    module N : sig type t = B.t end
+    type nonrec G(N).t = HS(B).G(N).t
+    val x : G(N).t option
+    module Single_level : sig type 'a t = 'a list end
+    module type Q(Single_level).Sd = sig type 'a t = 'a Single_level.t end
+    val f : unit -> (module Q(Single_level).Sd)
+  end
+val same : bool = true
+|}]
+
 (* Types defined in inner functors are not used for later occurrences *)
 module H13 (X : S) = struct
   let r = ref 0
@@ -407,14 +509,9 @@ module GH :
 (* But not those bound after it: [M(A).N] for [module M = GH' ()] *)
 module type GF' = functor () (A : S) -> Arg
 [%%expect{|
-Line 1, characters 29-43:
-1 | module type GF' = functor () (A : S) -> Arg
-                                 ^^^^^^^^^^^^^^
-Error: This functor is not pure, and its result mentions "G(N).t" (in "val x"),
-       which applies a functor to one of the result's own modules, in a way
-       that cannot be removed from its type
-       (because -pure-functor-args is enabled). Applying this functor in a
-       path would make it appear in the functor argument of that application.
+module type GF' =
+  functor () (A : S) ->
+    sig module N : S type nonrec G(N).t val x : G(N).t end
 |}]
 
 module GH' () (A : S) = struct
@@ -423,17 +520,14 @@ module GH' () (A : S) = struct
   let x : G(N).t option = None
 end
 [%%expect{|
-Lines 1-5, characters 14-3:
-1 | ..............(A : S) = struct
-2 |   let r = ref 0
-3 |   module N = struct type t = A.t end
-4 |   let x : G(N).t option = None
-5 | end
-Error: This functor is not pure, and its result mentions "G(N).t" (in "val x"),
-       which applies a functor to one of the result's own modules, in a way
-       that cannot be removed from its type
-       (because -pure-functor-args is enabled). Applying this functor in a
-       path would make it appear in the functor argument of that application.
+module GH' :
+  functor () (A : S) ->
+    sig
+      val r : int ref
+      module N : sig type t = A.t end
+      type nonrec G(N).t
+      val x : G(N).t option
+    end
 |}]
 
 (* Nor those bound before it: [F(A).N] *)
@@ -443,17 +537,14 @@ module GH2 (A : S) = struct
   module K () = struct let x : G(N).t option = None end
 end
 [%%expect{|
-Lines 1-5, characters 11-3:
-1 | ...........(A : S) = struct
-2 |   let r = ref 0
-3 |   module N = struct type t = A.t end
-4 |   module K () = struct let x : G(N).t option = None end
-5 | end
-Error: This functor is not pure, and its result mentions "G(N).t" (in "val K.x"),
-       which applies a functor to one of the result's own modules, in a way
-       that cannot be removed from its type
-       (because -pure-functor-args is enabled). Applying this functor in a
-       path would make it appear in the functor argument of that application.
+module GH2 :
+  functor (A : S) ->
+    sig
+      val r : int ref
+      module N : sig type t = A.t end
+      module K :
+        functor () -> sig type nonrec G(N).t val x : G(N).t option end
+    end
 |}]
 
 (* Submodules and inner functors *)
@@ -597,23 +688,19 @@ module H15 :
     end
 |}]
 
-(* Where the paths can't be removed (functor parameters, values), it's an
-   error *)
+(* Paths in functor parameters get types of their own too *)
 module H6 (X : S) = struct
   module N = struct type t = X.t let r = ref 0 end
   module K (Y : sig type u = G(N).t end) = struct end
 end
 [%%expect{|
-Lines 1-4, characters 10-3:
-1 | ..........(X : S) = struct
-2 |   module N = struct type t = X.t let r = ref 0 end
-3 |   module K (Y : sig type u = G(N).t end) = struct end
-4 | end
-Error: This functor is not pure, and its result mentions "G(N).t" (in
-       "type K.(Y).u"), which applies a functor to one of the result's own
-       modules, in a way that cannot be removed from its type
-       (because -pure-functor-args is enabled). Applying this functor in a
-       path would make it appear in the functor argument of that application.
+module H6 :
+  functor (X : S) ->
+    sig
+      module N : sig type t = X.t val r : int ref end
+      type nonrec G(N).t
+      module K : functor [@pure] (Y : sig type u = G(N).t end) -> sig end
+    end
 |}]
 
 (* Module types defined in the result, and functor parameters, have their own

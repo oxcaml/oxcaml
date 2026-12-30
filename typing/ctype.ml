@@ -9084,6 +9084,8 @@ let nondep_bad_path_id = Ident.create_persistent "<own module>"
 
 (* Paths to use instead of the removed ones, where known to be equal. *)
 let nondep_replace_path : (Path.t -> Path.t option) ref = ref (fun _ -> None)
+let nondep_replace_modtype_path : (Path.t -> Path.t option) ref =
+  ref (fun _ -> None)
 
 let nondep_last_bad_path : Path.t option ref = ref None
 
@@ -9159,6 +9161,12 @@ let rec nondep_type_rec ?(expand_private=false) env ids ty =
           end
       | Tpackage pack when nondep_exists_free ids pack.pack_path ->
           let p' = normalize_package_path env pack.pack_path in
+          let p' =
+            match nondep_find_free ids p' with
+            | Some _ ->
+                Option.value (!nondep_replace_modtype_path p') ~default:p'
+            | None -> p'
+          in
           begin match nondep_find_free ids p' with
           | Some id -> raise (Nondep_cannot_erase id)
           | None ->

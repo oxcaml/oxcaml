@@ -1740,6 +1740,30 @@ let module_copies_in_functor_body env (body : Typedtree.module_expr) =
         | _ -> copies)
       copies sg
   in
+  (* The names of the modules of the body, to resolve paths through earlier
+     copies (e.g. [module W = M (L)] after [module L = P]). *)
+  let idents = ref [] in
+  let rec names_of (q : Path.t) =
+    match q with
+    | Pident id ->
+        List.find_map
+          (fun (id', n) -> if Ident.same id id' then Some n else None)
+          !idents
+    | Pdot (q, s) -> Option.map (fun n -> n @ [s]) (names_of q)
+    | Papply _ | Pextra_ty _ -> None
+  in
+  let rec subst copies (q : Path.t) : Path.t =
+    match
+      Option.bind (names_of q) (fun n -> List.assoc_opt n copies)
+    with
+    | Some p -> p
+    | None ->
+        match q with
+        | Pident _ -> q
+        | Pdot (q, s) -> Pdot (subst copies q, s)
+        | Papply (f, a) -> Papply (subst copies f, subst copies a)
+        | Pextra_ty (q, e) -> Pextra_ty (subst copies q, e)
+  in
   let rec structure prefix copies (str : Typedtree.structure) =
     List.fold_left (fun copies (item : Typedtree.structure_item) ->
         match item.str_desc with
@@ -1747,10 +1771,11 @@ let module_copies_in_functor_body env (body : Typedtree.module_expr) =
             let names = prefix @ [Ident.name id] in
             let copies = remove names copies in
             let copies =
-              match copy_path mb_expr with
+              match Option.map (subst copies) (copy_path mb_expr) with
               | Some p when outside p -> (names, p) :: copies
               | _ -> copies
             in
+            idents := (id, names) :: !idents;
             begin match mb_expr.mod_desc with
             | Tmod_structure str -> structure names copies str
             | _ -> copies
@@ -1761,7 +1786,30 @@ let module_copies_in_functor_body env (body : Typedtree.module_expr) =
                 | Some id -> remove (prefix @ [Ident.name id]) copies
                 | None -> copies)
               copies mbs
-        | Tstr_include incl -> remove_sig prefix incl.incl_type copies
+        | Tstr_include incl ->
+            (* [include P] binds the modules of [P]. *)
+            let copies = remove_sig prefix incl.incl_type copies in
+            List.iter (function
+                | Sig_module (id, _, _, _, _, _) ->
+                    idents := (id, prefix @ [Ident.name id]) :: !idents
+                | _ -> ())
+              incl.incl_type;
+            let path =
+              match incl.incl_kind with
+              | Tincl_structure ->
+                  Option.map (subst copies) (copy_path incl.incl_mod)
+              | Tincl_functor _ | Tincl_gen_functor _ -> None
+            in
+            begin match path with
+            | Some p when outside p ->
+                List.fold_left (fun copies -> function
+                    | Sig_module (id, _, _, _, _, _) ->
+                        (prefix @ [Ident.name id],
+                         Path.Pdot (p, Ident.name id)) :: copies
+                    | _ -> copies)
+                  copies incl.incl_type
+            | _ -> copies
+            end
         | _ -> copies)
       copies str.str_items
   in
