@@ -102,12 +102,23 @@ Malformed registrations are rejected before either output is overwritten.
   $ cmp registry.ml reordered.ml
   $ cmp registry.mli reordered.mli
 
-Flag names must be unique across registrations.
+Directories that give the same flag make up one feature, with one identifier.
 
-  $ printf 'flag a-b\nlevel human-reviewed\n' > duplicate
+  $ mkdir -p second/part third/part
+  $ cp first/SCRUTINY second/part
+  $ cp first/SCRUTINY third/part
+  $ ../tools/gen_experimental_features.exe shared.ml shared.mli \
+  >   third/part/SCRUTINY third/SCRUTINY second/part/SCRUTINY \
+  >   nested/second/SCRUTINY first/SCRUTINY fourth/SCRUTINY
+  $ cmp registry.ml shared.ml
+  $ cmp registry.mli shared.mli
+
+Their registrations must give the same level, which is that of the feature.
+
+  $ printf '\nflag a-b\nlevel human-reviewed\n' > third/part/SCRUTINY
   $ ../tools/gen_experimental_features.exe registry.ml registry.mli \
-  >   first/SCRUTINY duplicate
-  duplicate:1: duplicate flag a-b (also registered in first/SCRUTINY)
+  >   third/part/SCRUTINY second/part/SCRUTINY first/SCRUTINY
+  third/part/SCRUTINY:3: the level of feature a-b differs from the one in first/SCRUTINY
   [2]
-  $ cmp registry.ml reordered.ml
-  $ cmp registry.mli reordered.mli
+  $ cmp registry.ml shared.ml
+  $ cmp registry.mli shared.mli

@@ -388,14 +388,42 @@ class RepositoryTests(unittest.TestCase):
         (self.root / "dune").unlink()
         self.assert_error("dune:1: ")
 
-    def test_empty_directory_and_duplicate_flag_are_rejected(self):
+    def test_empty_directory_is_rejected(self):
         self.write("other/SCRUTINY", REGISTRATION)
         self.git("add", "other")
-        errors = self.run_check()
-        self.assertTrue(any("duplicate flag sample" in e for e in errors),
-                        errors)
-        self.assertTrue(
-            any("no tracked .ml/.mli/.v files" in e for e in errors), errors)
+        self.assertEqual(self.run_check(), [
+            "other/SCRUTINY:1: registered directory has no tracked "
+            ".ml/.mli/.v files"])
+
+    def test_directories_with_the_same_flag_make_up_one_feature(self):
+        reviewed = HEADER.replace("ai:model:high", "human, ai:model:high")
+        self.write("other/SCRUTINY", REGISTRATION)
+        self.write("other/b.ml", reviewed)
+        self.git("add", "other")
+        self.assertEqual(self.run_check(update=True), [])
+        self.assertEqual(
+            (self.root / check.STATUS_PATH).read_text().splitlines()[-2:],
+            ["| sample | feature | ai-reviewed | feature/a.ml | human | "
+             "ai:model:high |",
+             "| sample | other | ai-reviewed | other/b.ml | human | "
+             "ai:model:high, human |"])
+        # The weakest file of all the directories determines the level.
+        human = REGISTRATION.replace("ai-reviewed", "human-reviewed")
+        self.write("other/SCRUTINY", human)
+        self.assertEqual(self.run_check(), [
+            "other/SCRUTINY:1: level is human-reviewed; headers imply "
+            "ai-reviewed; set level ai-reviewed if the headers are accurate"])
+        self.write("feature/a.ml", reviewed)
+        self.assertEqual(self.run_check(), [
+            "feature/SCRUTINY:1: level is ai-reviewed; headers imply "
+            "human-reviewed; set level human-reviewed if the headers are "
+            "accurate"])
+        self.write("feature/SCRUTINY", human)
+        self.assertEqual(self.run_check(update=True), [])
+        # A file without a valid header leaves the level undetermined.
+        self.write("other/b.ml", "")
+        self.assertEqual(self.run_check(), [
+            "other/b.ml:1: missing OxCaml header comment"])
 
     def test_root_registration_owns_files_and_disallows_nesting(self):
         self.write("dune", "(rule (deps (glob_files_rec SCRUTINY)))\n")
