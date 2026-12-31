@@ -4,9 +4,9 @@
  expect.opt;
 *)
 
-(* disallowed usages of break_: *)
+(* TESTS RELATED TO HOW break_ IS TYPED: *)
 
-(* break statements must be in a loop *)
+(* break_ cannot be used outside of a loop *)
 
 let x = break_;;
 [%%expect{|
@@ -48,7 +48,21 @@ Line 2, characters 8-14:
 Error: break_ cannot be used outside of a loop
 |}]
 
-(* break statements are typed as 'a *)
+(* break_ can be used in (inner) loop bounds *)
+
+let x =
+  let n = ref 0 in
+  while true do
+    while break_ do
+      incr n (* not reached *)
+    done
+  done;
+  !n
+[%%expect{|
+val x : int = 0
+|}]
+
+(* break_ triggers the 'nonreturning-statement' warning *)
 
 let x =
   for i = 0 to 10 do
@@ -66,7 +80,7 @@ val x : unit = ()
 |}]
 
 let x =
-  for i = 0 to 10 do
+  for i = 0 to 3 do
     Format.printf "hello@.";
     break_
   done
@@ -93,7 +107,7 @@ Warning 21 [nonreturning-statement]: this statement never returns (or has an uns
 val x : unit = ()
 |}]
 
-(* break statements cannot be in a closure *)
+(* break_ cannot be separated from its loop by a closure *)
 
 let x =
   for i = 0 to 10 do
@@ -196,7 +210,6 @@ Uncaught exception: Misc.Fatal_error
 
 |}]
 
-
 let f () =
   for i = 0 to 10 do
     ignore [ break_ for _ in [1; 2; 3] ]
@@ -207,9 +220,107 @@ Uncaught exception: Misc.Fatal_error
 
 |}]
 
-(* allowed usages of break_: *)
+(* break_ can be in a loop inside a function *)
 
-(* break statements break the loop *)
+let x =
+  let n = ref 0 in
+  let f () =
+    for i = 0 to 10 do
+      incr n;
+      if !n >= 3 then break_
+    done;
+    !n
+  in
+  f ()
+[%%expect{|
+val x : int = 3
+|}]
+
+(* break_ is typed as 'a *)
+
+let x =
+  let f () = Format.printf "not reached@." in
+  for i = 0 to 10 do
+    f break_
+  done;
+[%%expect{|
+val x : unit = ()
+|}]
+
+let x =
+  let f (b : bool) = Format.printf "not reached: %b@." b in
+  for i = 0 to 10 do
+    f break_
+  done;
+[%%expect{|
+val x : unit = ()
+|}]
+
+let x =
+  let r = ref 0 in
+  for i = 0 to 10 do
+    r := break_;
+    r := !r + 1
+  done;
+  !r
+[%%expect{|
+val x : int = 0
+|}]
+
+let x =
+  let r = ref [] in
+  for i = 1 to 10 do
+    let pair =
+      if i < 4 then (i, i + 1) else (i, break_)
+    in
+    r := pair :: !r
+  done;
+  !r
+[%%expect{|
+val x : (int * int) list = [(3, 4); (2, 3); (1, 2)]
+|}]
+
+(* while true loops with a break_ are typed as unit *)
+
+let x : string =
+  while true do
+    ignore (break_)
+  done;
+;;
+[%%expect{|
+Lines 2-4, characters 2-6:
+2 | ..while true do
+3 |     ignore (break_)
+4 |   done.
+Error: This expression has type "unit" but an expression was expected of type
+         "string"
+|}]
+
+(* regular while true loops are still typed as 'a *)
+
+let x () : 'a =
+  while true do
+    ()
+  done
+;;
+[%%expect{|
+val x : unit -> 'a = <fun>
+|}]
+
+let x () : 'a =
+  while true do
+    while true do
+      ignore (break_)
+    done
+  done
+;;
+[%%expect{|
+val x : unit -> 'a = <fun>
+|}]
+
+(* TESTS RELATED TO HOW break_ AFFECTS LOOP EXECUTION: *)
+
+(* break_ breaks the loop *)
 
 let x =
   let n = ref 0 in
@@ -247,7 +358,7 @@ let x =
 val x : int option = Some 3
 |}]
 
-(* break statements work inside nested loops *)
+(* break_ works inside nested loops *)
 
 let x =
   let add_until_zero m =
@@ -329,131 +440,7 @@ let x =
 val x : unit = ()
 |}]
 
-(* break statements are typed as 'a (continued) *)
-
-let x =
-  let f () = Format.printf "not reached@." in
-  for i = 0 to 10 do
-    f break_
-  done;
-[%%expect{|
-val x : unit = ()
-|}]
-
-let x =
-  let f (b : bool) = Format.printf "not reached: %b@." b in
-  for i = 0 to 10 do
-    f break_
-  done;
-[%%expect{|
-val x : unit = ()
-|}]
-
-let x =
-  let r = ref 0 in
-  for i = 0 to 10 do
-    r := break_;
-    r := !r + 1
-  done;
-  !r
-[%%expect{|
-val x : int = 0
-|}]
-
-let x =
-  let n = ref 0 in
-  for i = 0 to 10 do
-    for j = 0 to break_ do
-      incr n (* not reached *)
-    done
-  done;
-  !n
-[%%expect{|
-val x : int = 0
-|}]
-
-let x =
-  let n = ref 0 in
-  while true do
-    while break_ do
-      incr n (* not reached *)
-    done
-  done;
-  !n
-[%%expect{|
-val x : int = 0
-|}]
-
-
-let x =
-  let r = ref [] in
-  for i = 1 to 10 do
-    let pair =
-      if i < 4 then (i, i + 1) else (i, break_)
-    in
-    r := pair :: !r
-  done;
-  !r
-[%%expect{|
-val x : (int * int) list = [(3, 4); (2, 3); (1, 2)]
-|}]
-
-(* break statements can be in a loop inside a function *)
-
-let x =
-  let n = ref 0 in
-  let f () =
-    for i = 0 to 10 do
-      incr n;
-      if !n >= 3 then break_
-    done;
-    !n
-  in
-  f ()
-[%%expect{|
-val x : int = 3
-|}]
-
-
-(* while true loops with a break are typed as unit *)
-
-let x : string =
-  while true do
-    ignore (break_)
-  done;
-;;
-[%%expect{|
-Lines 2-4, characters 2-6:
-2 | ..while true do
-3 |     ignore (break_)
-4 |   done.
-Error: This expression has type "unit" but an expression was expected of type
-         "string"
-|}]
-
-(* while true loops without a break are still typed as 'a *)
-
-let x () : 'a =
-  while true do
-    ()
-  done
-;;
-[%%expect{|
-val x : unit -> 'a = <fun>
-|}]
-
-let x () : 'a =
-  while true do
-    while true do
-      ignore (break_)
-    done
-  done
-;;
-[%%expect{|
-val x : unit -> 'a = <fun>
-|}]
-
-(* combining break and other sources of static try/catch *)
+(* combining break_ and other sources of static try/catch *)
 
 let () =
   let f a b =
@@ -497,7 +484,7 @@ let x =
 val x : int = 2
 |}]
 
-(* break at a non-value type *)
+(* break_ at a non-value type *)
 
 external unbox : float -> float# = "%unbox_float"
 external box : float# -> float = "%box_float"
