@@ -28,6 +28,9 @@ let run args = field "run" (atoms args)
 
 let progn = function [action] -> action | actions -> field "progn" actions
 
+let without_ocamlparam actions =
+  field "setenv" [Atom "OCAMLPARAM"; Atom "\"\""; progn actions]
+
 (* The file for the dumps of a compile to [output]. It is in the directory of
    the rule, as dune requires of its targets. *)
 let dump_file output =
@@ -172,8 +175,46 @@ let codegen ~sources ~(configs : named_flags list) =
     (fun config -> List.concat_map (codegen config) sources)
     configs
 
+(* For each config and source, compile with counters twice, dumping Cmm and then
+   [ir_dump], and print the counters in only one of the dumps. Then list the
+   counters of the first [ir_dump], so that the test cannot pass without
+   counters. *)
+let backend ~sources ~(configs : named_flags list) ~ir_dump =
+  let output { name; _ } source stage =
+    Printf.sprintf "backend_%s_%s/%s.cmx" name stage
+      (Filename.chop_extension source)
+  in
+  let dump config source stage = dump_file (output config source stage) in
+  let compile config source stage dump_flag =
+    compile
+      ~output:(output config source stage)
+      ~flags:(config.flags @ ["-fdo-counters"; dump_flag])
+      ~stderr:(dump config source stage) source
+  in
+  let compare config source =
+    compile config source "cmm" "-dcmm"
+    @ compile config source "ir" ir_dump
+    @ [ annotations
+          ["compare-sets"; dump config source "cmm"; dump config source "ir"] ]
+  in
+  (* [-dcfg] prints the CFG after each pass that runs, so optional passes set in
+     CI's OCAMLPARAM (like [vectorize]) duplicate the listing, and [use-ssa]
+     drops counters before SSA carries them. Command-line flags cannot override
+     settings after [_] in OCAMLPARAM. *)
+  expect "backend"
+    [ without_ocamlparam
+        (List.concat_map
+           (fun config -> List.concat_map (compare config) sources)
+           configs
+        @ [annotations ["list"; dump (List.hd configs) (List.hd sources) "ir"]]
+        ) ]
+
 let tests =
-  [ units ["fdo_counters"; "cmm_switch_counters"];
+  [ units
+      [ "fdo_counters";
+        "cmm_switch_counters";
+        "selection_counters";
+        "simplify_terminator_counters" ];
     expect "function_ids"
       (let original = fexpr ~pass:"raw" "function_ids.ml" in
        let edited =
@@ -210,6 +251,14 @@ let tests =
       @ compare_with_cmm ~dir:"to_cmm_o3_reaper"
           ~flags:["-O3"; "-flambda2-reaper"; "-no-reaper-local-fields"]
           ~pass:"reaper" ~list:false "simplify.ml");
+    (* The backend has the counters of the Cmm. *)
+    backend
+      ~sources:["constructs.ml"; "simplify.ml"]
+      ~configs:
+        [ { name = "default"; flags = [] };
+          { name = "o3"; flags = ["-O3"] };
+          { name = "o3_merge_blocks"; flags = ["-O3"; "-cfg-merge-blocks"] } ]
+      ~ir_dump:"-dcfg";
     codegen
       ~sources:
         [ "body_hash.ml";

@@ -15,6 +15,13 @@ let branch_counter index =
   Fdo_counter.of_position
     (Fdo_counter.Position.create_branch ~function_ ~body_hash ~index)
 
+let call_counter index =
+  Fdo_counter.of_position
+    (Fdo_counter.Position.create_call ~function_ ~body_hash ~index)
+
+let entry_counter =
+  Fdo_counter.of_position (Fdo_counter.Position.create_function_entry function_)
+
 let print_counters title counters =
   Format.printf "  @[<hov 2>%s:%a@]@." title
     (Format.pp_print_list

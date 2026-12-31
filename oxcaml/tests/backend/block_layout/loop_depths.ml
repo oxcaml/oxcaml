@@ -12,8 +12,8 @@ let make_cfg ~num_blocks ~successors =
   let instruction_ids = InstructionId.make_sequence () in
   let cfg =
     Cfg.create ~fun_name:"loops" ~fun_args:[||] ~fun_codegen_options:[]
-      ~fun_dbg:Debuginfo.none ~fun_contains_calls:false
-      ~fun_num_stack_slots:(Stack_class.Tbl.make 0)
+      ~fun_dbg:Debuginfo.none ~fun_fdo_entry_annotation:None
+      ~fun_contains_calls:false ~fun_num_stack_slots:(Stack_class.Tbl.make 0)
       ~fun_poll:Lambda.Default_poll ~next_instruction_id:instruction_ids
       ~fun_ret_type:[| Cmm.Int |] ~fun_phantom_lets:Backend_var.Map.empty
       ~allowed_to_be_irreducible:true
@@ -25,9 +25,9 @@ let make_cfg ~num_blocks ~successors =
       | None -> Return
       | Some (lt, eq, gt) ->
         Int_test
-          { lt = label lt;
-            eq = label eq;
-            gt = label gt;
+          { lt = Cfg.successor (label lt);
+            eq = Cfg.successor (label eq);
+            gt = Cfg.successor (label gt);
             is_signed = Signed;
             imm = None
           }
