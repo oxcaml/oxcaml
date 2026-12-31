@@ -381,19 +381,16 @@ let classify_boxing ~prim_name (layout : Lambda.layout) =
       "Blambda_of_lambda: %s: vector or mask layout %a should have been \
        rejected by [Slambda.check_box_layout]"
       prim_name Printlambda.layout layout
-  | Punboxed_product _ -> (
-    match Lambda.classify_boxing layout with
-    | Block as boxing -> boxing
-    | Tagged _ | Tagged_int32_if_fits | Tagged_float32_if_fits | Boxed_float
-    | Void_immediate ->
-      (* CR box: We would like to support multiple [inherit] fields and box
-         products like [bits8 inherit & empty] as tagged immediates. In such
-         cases, products might not be classified as [Block]s.
-         For now, every product has an addressable component, so this error
-         is not reachable (which is why it is still an error, for now). *)
-      Misc.fatal_errorf
-        "Blambda_of_lambda: %s: product layout %a should be boxed as a block."
-        prim_name Printlambda.layout layout)
+  | Punboxed_product _ ->
+    (* CR box: in the future, we would like to box some products without
+       addressable components, like [bits8 inherit & empty], as immediates.
+       Today, there are no inhabited types with such layouts. When we support
+       multiple inherit fields, this will have to change.
+
+       The value kind we give boxes of these layouts is inaccurate today, since
+       we give such boxes [Pintval]. This is not a problem because (a) bytecode
+       does not take advantage of this info, and (b) they are uninhabited. *)
+    Lambda.Block
   | Pvoid | Pvalue _ | Punboxed_or_untagged_integer _ | Punboxed_float _
   | Paddressable _ | Ptop | Pbottom | Psplicevar _ ->
     Lambda.classify_boxing layout

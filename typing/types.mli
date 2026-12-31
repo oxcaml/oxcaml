@@ -1134,7 +1134,7 @@ val field_kind_operator :
 (** Whether a record might use the box primitives for introduction or
     elimination. This is conservative: may say that the box primitives
     are used when they actually are not. *)
-val record_may_use_box_primitives :
+val record_might_use_box_primitives :
   label_declaration list -> record_representation -> bool
 
 (* Returns the inner type, its modalities, its mutability, and the kind

@@ -1410,9 +1410,6 @@ val transl_mixed_product_element : Types.mixed_block_element -> layout
 
 val transl_mixed_product_shape : Types.mixed_product_shape -> mixed_block_shape
 
-(** How a [Record_mixed] record with the given shape is boxed. A record is boxed
-    like its field if it has only one, and otherwise like the product of its
-    fields. *)
 val classify_record_boxing : Types.mixed_product_shape -> boxing_classification
 
 val block_shape_of_value_kinds : value_kind list option -> block_shape

@@ -1173,7 +1173,7 @@ let rec is_scannable_element = function
   | Vec512 | Mask | Word | Untagged_immediate | Void | Product _ ->
     false
 
-let record_may_use_box_primitives lbls rep =
+let record_might_use_box_primitives lbls rep =
   match rep, lbls with
   | Record_mixed [| elt |], _ -> not (is_addressable_element elt)
   | ( Record_dummy _ | Record_undetermined | Record_variable _ ),

@@ -2202,11 +2202,10 @@ type element_repr_summary =
      *)
      mutable atomic_floats : bool;
      mutable addressable_float64s : bool;
-     (* An [inherit] field of layout [float64] isn't made addressable, so it is
-        an [other_unboxed_field] instead. *)
      mutable other_unboxed_fields : bool;
-     (* Includes product containing void *)
-     mutable voids : bool;
+     (* Includes [inherit] fields of layout [float64], and all products, even
+        those of [void]s. *)
+    mutable voids : bool;
      mutable first_any : Ident.t option;
   }
 

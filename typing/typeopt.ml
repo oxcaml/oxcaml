@@ -1151,7 +1151,7 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
         in
         match Typedecl.compute_block_shape env fields with
         | `Undetermined ->
-            if Types.record_may_use_box_primitives labels rep then
+            if Types.record_might_use_box_primitives labels rep then
               num_nodes_visited, non_nullable Pgenval
             else
               of_shape num_nodes_visited Lambda.Constructor_shape_undetermined

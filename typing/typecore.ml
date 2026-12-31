@@ -8027,7 +8027,7 @@ and type_expect_
         | Legacy ->
           (match overwrite with
            | Overwriting _
-             when record_may_use_box_primitives
+             when record_might_use_box_primitives
                     (Data_types.all_label_declarations representative_label)
                     representation ->
                Error.log_and_raise loc env Overwrite_of_invalid_term

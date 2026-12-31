@@ -190,7 +190,7 @@ let classify_expression : Typedtree.expression -> sd =
                     fields = [| _, _, Overridden (_,e) |] } ->
         classify_expression env e
     | Texp_record { representation; fields; _ }
-      when record_may_use_box_primitives (label_declarations_of_fields fields)
+      when record_might_use_box_primitives (label_declarations_of_fields fields)
              representation ->
         (* CR box: support pre-allocation of some boxes when possible. *)
         Dynamic
@@ -839,7 +839,7 @@ let rec expression : Typedtree.expression -> term_judg =
         let field_mode =
           match rep with
           | Record_unboxed | Record_inlined (_, _, Variant_unboxed) -> Return
-          | _ when record_may_use_box_primitives
+          | _ when record_might_use_box_primitives
                      (label_declarations_of_fields es) rep ->
               (* CR box: consider supporting this. *)
               Dereference

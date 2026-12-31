@@ -2274,7 +2274,7 @@ module Jkind0 = struct
         ~annotation:None ~why:(Value_creation why)
 
     let for_boxed_record lbls rep =
-      if Types.record_may_use_box_primitives lbls rep
+      if Types.record_might_use_box_primitives lbls rep
       then
         (* CR box: be more precise. *)
         Builtin.scannable ~why:Boxed_record
