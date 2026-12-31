@@ -719,7 +719,19 @@ let rec replace_own_application (p : Path.t) =
    have an item of their own in the signature being cleaned (see
    [nondep_sig_item_synth]). *)
 let used_replacements : (Path.t * Path.t) list ref = ref []
+let used_modtype_replacements : (Path.t * Path.t) list ref = ref []
 let paths_with_items : Path.t list ref = ref []
+(* The names of the items of the signature being cleaned: generated items
+   must not shadow them (e.g. [G(N).t] for [N] a copy of a parameter [N] has
+   the same name as [G(N).t] for the parameter). *)
+let sig_item_names : string list ref = ref []
+
+let fresh_item_name name =
+  if List.mem name !sig_item_names then None
+  else begin
+    sig_item_names := name :: !sig_item_names;
+    Some name
+  end
 
 let () =
   Ctype.nondep_replace_path :=
@@ -733,22 +745,10 @@ let () =
             | Pextra_ty _, _ | _, Pextra_ty _ -> None
             | _ -> Some (p, r)
           in
-          (* Only for replacements by types of the result: a path replaced
-             through a copy is the same outside path in an interface. *)
-          let rec own_target (r : Path.t) =
-            match r with
-            | Pident _ -> true
-            | Pdot (q, _) | Pextra_ty (q, _) ->
-                (match q with
-                 | Pident id -> is_own_module id
-                 | _ -> own_target q)
-            | Papply _ -> false
-          in
           begin match base p r with
           | Some (p, r)
-            when own_target r
-                 && not (List.exists (fun (p', _) -> Path.same p p')
-                           !used_replacements) ->
+            when not (List.exists (fun (p', _) -> Path.same p p')
+                        !used_replacements) ->
               used_replacements := (p, r) :: !used_replacements
           | _ -> ()
           end;
@@ -765,7 +765,16 @@ let replace_own_modtype p =
           (fun (p0, p') -> if Path.same p0 p then Some p' else None)
           !own_modtype_replacements
 
-let () = Ctype.nondep_replace_modtype_path := replace_own_modtype
+let note_modtype_replacement p =
+  match replace_own_modtype p with
+  | Some r as res ->
+      if not (List.exists (fun (p', _) -> Path.same p p')
+                !used_modtype_replacements)
+      then used_modtype_replacements := (p, r) :: !used_modtype_replacements;
+      res
+  | None -> None
+
+let () = Ctype.nondep_replace_modtype_path := note_modtype_replacement
 
 let record_own_type_replacement id (decl : type_declaration) =
   if !removing_own_applications && !binding_own_modules then
@@ -845,7 +854,7 @@ let rec nondep_mty_with_presence env va ids pres mty =
       begin match Ctype.nondep_find_free ids p with
       | Some _ when Option.is_some (replace_own_modtype p) ->
           (* A copy of an outside module type, or one the result defines *)
-          pres, Mty_ident (Option.get (replace_own_modtype p))
+          pres, Mty_ident (Option.get (note_modtype_replacement p))
       | Some id ->
           let expansion =
             try Env.find_modtype_expansion p env
@@ -1024,11 +1033,15 @@ and nondep_sig env va ids sg =
   let saved = !own_type_replacements in
   let saved_modtypes = !own_modtype_replacements in
   let saved_with_items = !paths_with_items in
+  let saved_names = !sig_item_names in
   paths_with_items := [];
+  sig_item_names := List.map (fun it -> Ident.name (signature_item_id it)) sg;
   let sg' =
     try
       Misc.try_finally
-        ~always:(fun () -> paths_with_items := saved_with_items)
+        ~always:(fun () ->
+          paths_with_items := saved_with_items;
+          sig_item_names := saved_names)
         (fun () -> List.concat_map (nondep_sig_item_synth env va ids) sg)
     with exn ->
       (* Replacements of a failed attempt don't apply outside it. *)
@@ -1125,9 +1138,13 @@ and nondep_sig_item_synth env va ids item =
     nondep_sig_item_with_row env va ids item
   else begin
     let saved_used = !used_replacements in
+    let saved_used_modtypes = !used_modtype_replacements in
     used_replacements := [];
+    used_modtype_replacements := [];
     Misc.try_finally
-      ~always:(fun () -> used_replacements := saved_used)
+      ~always:(fun () ->
+        used_replacements := saved_used;
+        used_modtype_replacements := saved_used_modtypes)
       (fun () ->
          let items = nondep_sig_item_synth_aux env va ids item in
          (* Each replaced path [P] gets an item [type P = R] (with the
@@ -1144,7 +1161,16 @@ and nondep_sig_item_synth env va ids item =
                end)
              (List.rev !used_replacements)
          in
-         aliases @ items)
+         let modtype_aliases =
+           List.filter_map (fun (p, r) ->
+               if List.exists (Path.same p) !paths_with_items then None
+               else begin
+                 paths_with_items := p :: !paths_with_items;
+                 modtype_alias_item env p r
+               end)
+             (List.rev !used_modtype_replacements)
+         in
+         modtype_aliases @ aliases @ items)
   end
 
 (* [type P = R], with the definition of [R]. *)
@@ -1160,9 +1186,20 @@ and alias_item env ids (p : Path.t) (r : Path.t) =
           { decl with type_manifest = Some manifest }
       with
       | decl ->
-          Some (Sig_type (Ident.create_local (Path.name p), decl, Trec_not,
-                          Exported))
+          Option.map (fun name ->
+              Sig_type (Ident.create_local name, decl, Trec_not, Exported))
+            (fresh_item_name (Path.name p))
       | exception Ctype.Nondep_cannot_erase _ -> None
+
+(* [module type P = R]. *)
+and modtype_alias_item env (p : Path.t) (r : Path.t) =
+  match Env.find_modtype r env with
+  | exception Not_found -> None
+  | mtd ->
+      Option.map (fun name ->
+          Sig_modtype (Ident.create_local name,
+                       { mtd with mtd_type = Some (Mty_ident r) }, Exported))
+        (fresh_item_name (Path.name p))
 
 and nondep_sig_item_synth_aux env va ids item =
     let rec attempt synthesized fuel =
@@ -1236,7 +1273,12 @@ and synthesize env ids (p : Path.t) =
   || Option.is_some (replace_own_modtype p)
   then None
   else
-    let name = Path.name p in
+    let rec unique name =
+      match fresh_item_name name with
+      | Some name -> name
+      | None -> unique (name ^ "'")
+    in
+    let name = unique (Path.name p) in
     match Env.find_type p env with
     | decl ->
         let id = Ident.create_local name in
