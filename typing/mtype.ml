@@ -718,9 +718,16 @@ let rec replace_own_application (p : Path.t) =
 (* The type paths replaced while cleaning the current item, and those that
    have an item of their own in the signature being cleaned (see
    [nondep_sig_item_synth]). *)
-let used_replacements : (Path.t * Path.t) list ref = ref []
-let used_modtype_replacements : (Path.t * Path.t) list ref = ref []
+(* The paths removed (replaced or given an item of their own) in the
+   signature being cleaned and its submodules ([true] for module type
+   paths), and those that have an item in it (see [nondep_sig]). *)
+let subtree_paths : (Path.t * bool) list ref = ref []
 let paths_with_items : Path.t list ref = ref []
+
+let note_removed_path p is_modtype =
+  if not (List.exists (fun (p', m) -> m = is_modtype && Path.same p p')
+            !subtree_paths)
+  then subtree_paths := (p, is_modtype) :: !subtree_paths
 (* The names of the items of the signature being cleaned: generated items
    must not shadow them (e.g. [G(N).t] for [N] a copy of a parameter [N] has
    the same name as [G(N).t] for the parameter). *)
@@ -746,11 +753,8 @@ let () =
             | _ -> Some (p, r)
           in
           begin match base p r with
-          | Some (p, r)
-            when not (List.exists (fun (p', _) -> Path.same p p')
-                        !used_replacements) ->
-              used_replacements := (p, r) :: !used_replacements
-          | _ -> ()
+          | Some (p, _) -> note_removed_path p false
+          | None -> ()
           end;
           res
       | None -> None
@@ -767,11 +771,7 @@ let replace_own_modtype p =
 
 let note_modtype_replacement p =
   match replace_own_modtype p with
-  | Some r as res ->
-      if not (List.exists (fun (p', _) -> Path.same p p')
-                !used_modtype_replacements)
-      then used_modtype_replacements := (p, r) :: !used_modtype_replacements;
-      res
+  | Some _ as res -> note_removed_path p true; res
   | None -> None
 
 let () = Ctype.nondep_replace_modtype_path := note_modtype_replacement
@@ -1034,21 +1034,29 @@ and nondep_sig env va ids sg =
   let saved_modtypes = !own_modtype_replacements in
   let saved_with_items = !paths_with_items in
   let saved_names = !sig_item_names in
+  let saved_subtree = !subtree_paths in
+  subtree_paths := [];
   paths_with_items := [];
   sig_item_names := List.map (fun it -> Ident.name (signature_item_id it)) sg;
+
   let sg' =
     try
       Misc.try_finally
         ~always:(fun () ->
           paths_with_items := saved_with_items;
           sig_item_names := saved_names)
-        (fun () -> List.concat_map (nondep_sig_item_synth env va ids) sg)
+        (fun () ->
+           let sg' = List.concat_map (nondep_sig_item_synth env va ids) sg in
+           sg' @ removed_path_items env va ids)
     with exn ->
       (* Replacements of a failed attempt don't apply outside it. *)
       own_type_replacements := saved;
       own_modtype_replacements := saved_modtypes;
+      subtree_paths := saved_subtree;
       raise exn
   in
+  let removed = !subtree_paths in
+  subtree_paths := saved_subtree;
   begin match md with
   | Some md when !removing_own_applications && !binding_own_modules ->
       (* The replacements added to the front of [l] since [saved]. *)
@@ -1064,7 +1072,14 @@ and nondep_sig env va ids sg =
       own_modtype_replacements :=
         reroot_own_type_replacements md bound
           (added saved_modtypes !own_modtype_replacements)
-        @ saved_modtypes
+        @ saved_modtypes;
+      (* The paths removed here are removed in the enclosing signature
+         too. *)
+      List.iter (fun (p, m) ->
+          match reroot_own_type_replacements md bound [ (p, p) ] with
+          | [ (p, _) ] -> note_removed_path p m
+          | _ -> ())
+        (List.rev removed)
   | _ ->
       own_type_replacements := saved;
       own_modtype_replacements := saved_modtypes
@@ -1136,41 +1151,37 @@ and nondep_sig_item_with_row env va ids item =
 and nondep_sig_item_synth env va ids item =
   if not (!removing_own_applications && va = Co) then
     nondep_sig_item_with_row env va ids item
+  else nondep_sig_item_synth_aux env va ids item
+
+(* Each path [P] removed in the signature being cleaned or its submodules
+   gets an item [type P = R] (or [module type P = R]) in it, defining it as
+   its replacement [R], unless it has an item of its own there already. So
+   the result has the same items whether [P] was replaced (by a type of the
+   result, or through a copy) or given a type of its own, e.g. in an
+   interface without the module that replaces it in the implementation. *)
+and removed_path_items env va ids =
+  if not (!removing_own_applications && !binding_own_modules && va = Co)
+  then []
   else begin
-    let saved_used = !used_replacements in
-    let saved_used_modtypes = !used_modtype_replacements in
-    used_replacements := [];
-    used_modtype_replacements := [];
-    Misc.try_finally
-      ~always:(fun () ->
-        used_replacements := saved_used;
-        used_modtype_replacements := saved_used_modtypes)
+    let removed = List.rev !subtree_paths in
+    let saved_subtree = !subtree_paths in
+    Misc.try_finally ~always:(fun () -> subtree_paths := saved_subtree)
       (fun () ->
-         let items = nondep_sig_item_synth_aux env va ids item in
-         (* Each replaced path [P] gets an item [type P = R] (with the
-            definition of its replacement [R]), so that the result has the
-            same items whether [P] was replaced or given a type of its own
-            (e.g. in an interface without the module that replaces it in
-            the implementation). *)
-         let aliases =
-           List.filter_map (fun (p, r) ->
-               if List.exists (Path.same p) !paths_with_items then None
-               else begin
+         List.filter_map (fun (p, is_modtype) ->
+             if List.exists (Path.same p) !paths_with_items then None
+             else
+               let item =
+                 if is_modtype then
+                   Option.bind (replace_own_modtype p)
+                     (modtype_alias_item env p)
+                 else
+                   Option.bind (replace_own_application p)
+                     (alias_item env ids p)
+               in
+               if Option.is_some item then
                  paths_with_items := p :: !paths_with_items;
-                 alias_item env ids p r
-               end)
-             (List.rev !used_replacements)
-         in
-         let modtype_aliases =
-           List.filter_map (fun (p, r) ->
-               if List.exists (Path.same p) !paths_with_items then None
-               else begin
-                 paths_with_items := p :: !paths_with_items;
-                 modtype_alias_item env p r
-               end)
-             (List.rev !used_modtype_replacements)
-         in
-         modtype_aliases @ aliases @ items)
+               item)
+           removed)
   end
 
 (* [type P = R], with the definition of [R]. *)
@@ -1290,6 +1301,7 @@ and synthesize env ids (p : Path.t) =
         with
         | decl ->
             paths_with_items := p :: !paths_with_items;
+            note_removed_path p false;
             Some (Sig_type (id, decl, Trec_not, Exported))
         | exception Ctype.Nondep_cannot_erase _ ->
             own_type_replacements := saved;
@@ -1307,11 +1319,15 @@ and synthesize env ids (p : Path.t) =
             let id = Ident.create_local name in
             own_modtype_replacements :=
               (p, Path.Pident id) :: !own_modtype_replacements;
+            paths_with_items := p :: !paths_with_items;
+            note_removed_path p true;
             Some (Sig_modtype (id, { mtd with mtd_type = mty }, Exported))
         | { mtd_type = None; _ } as mtd ->
             let id = Ident.create_local name in
             own_modtype_replacements :=
               (p, Path.Pident id) :: !own_modtype_replacements;
+            paths_with_items := p :: !paths_with_items;
+            note_removed_path p true;
             Some (Sig_modtype (id, mtd, Exported))
         | exception Not_found -> None
 

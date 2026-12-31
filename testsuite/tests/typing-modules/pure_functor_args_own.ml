@@ -56,8 +56,8 @@ module H1' :
     sig
       module T : sig type t = X.t val r : int ref end
       module C : sig type witness end
-      type nonrec Cmp(T).witness = C.witness
       val same : C.witness -> C.witness
+      type nonrec Cmp(T).witness = C.witness
     end
 |}]
 
@@ -189,40 +189,42 @@ module H11 :
       val r : int ref
       module Raw : sig type t = X.t end
       module V : sig type t end
-      type nonrec G(Raw).t = V.t
       type t = V.t
-      module W : sig type nonrec G(Raw).t = V.t type t = V.t end
-      module V2 : sig type nonrec G(Raw).t = V.t type t = V.t end
+      module W : sig type t = V.t type nonrec G(Raw).t = V.t end
+      module V2 : sig type t = V.t type nonrec G(Raw).t = V.t end
       val x : V.t option
       module Feed : sig type t = X.t end
       module Sub : sig type t val v : t option end
       module S2 :
         sig
-          type nonrec Make2(Feed)(B).t = Sub.t
           type t = Sub.t
           val v : t option
           val extra : int
+          type nonrec Make2(Feed)(B).t = Sub.t
         end
+      type nonrec G(Raw).t = V.t
+      type nonrec Make2(Feed)(B).t = Sub.t
     end
 module M11 :
   sig
     val r : int ref
     module Raw : sig type t = B.t end
     module V : sig type t = H11(B).V.t end
-    type nonrec G(Raw).t = V.t
     type t = V.t
-    module W : sig type nonrec G(Raw).t = V.t type t = V.t end
-    module V2 : sig type nonrec G(Raw).t = V.t type t = V.t end
+    module W : sig type t = V.t type nonrec G(Raw).t = V.t end
+    module V2 : sig type t = V.t type nonrec G(Raw).t = V.t end
     val x : V.t option
     module Feed : sig type t = B.t end
     module Sub : sig type t = H11(B).Sub.t val v : t option end
     module S2 :
       sig
-        type nonrec Make2(Feed)(B).t = Sub.t
         type t = Sub.t
         val v : t option
         val extra : int
+        type nonrec Make2(Feed)(B).t = Sub.t
       end
+    type nonrec G(Raw).t = V.t
+    type nonrec Make2(Feed)(B).t = Sub.t
   end
 val f : M11.t -> M11.V.t = <fun>
 val g : M11.W.t -> M11.V2.t = <fun>
@@ -254,7 +256,6 @@ module H12 :
       val r : int ref
       module A :
         sig module N : sig type t = X.t end module V : sig type t end end
-      type nonrec G(A.N).t = A.V.t
       type u = A.V.t
       module B2 : sig module N = A.N module V = A.V end
       module C = A.N
@@ -263,10 +264,11 @@ module H12 :
         functor [@pure] (Y : S) ->
           sig
             module Q : sig type t = G(Y).t end
-            type nonrec G(A.N).t = A.V.t
             type z = G(Y).t * A.V.t
+            type nonrec G(A.N).t = A.V.t
           end
       type after = A.V.t
+      type nonrec G(A.N).t = A.V.t
     end
 |}]
 
@@ -296,29 +298,29 @@ module HC :
     sig
       val r : int ref
       module P : sig type t = X.t end
-      module GP : sig type nonrec G(P).t = G(X).t type t = G(X).t end
-      type nonrec G(P).t = G(X).t
+      module GP : sig type t = G(X).t type nonrec G(P).t = G(X).t end
       type u = G(X).t
       module Q : sig module P2 : sig type t = X.t end end
-      type nonrec G(Q.P2).t = G(X).t
       type v = G(X).t
       module W : sig type t = X.t list end
-      type nonrec G(W).t = G(GL(X)).t
       type w = G(GL(X)).t
+      type nonrec G(P).t = G(X).t
+      type nonrec G(Q.P2).t = G(X).t
+      type nonrec G(W).t = G(GL(X)).t
     end
 module MC :
   sig
     val r : int ref
     module P : sig type t = B.t end
-    module GP : sig type nonrec G(P).t = G(B).t type t = G(B).t end
-    type nonrec G(P).t = G(B).t
+    module GP : sig type t = G(B).t type nonrec G(P).t = G(B).t end
     type u = G(B).t
     module Q : sig module P2 : sig type t = B.t end end
-    type nonrec G(Q.P2).t = G(B).t
     type v = G(B).t
     module W : sig type t = B.t list end
-    type nonrec G(W).t = G(GL(B)).t
     type w = G(GL(B)).t
+    type nonrec G(P).t = G(B).t
+    type nonrec G(Q.P2).t = G(B).t
+    type nonrec G(W).t = G(GL(B)).t
   end
 val f : MC.u -> G(B).t = <fun>
 val g : MC.v -> G(B).t = <fun>
@@ -380,8 +382,8 @@ module HK :
       module N : sig type t = X.t end
       module Key :
         sig type t = private [> `A ] val to_string : t -> string end
-      type nonrec GK(N).Key.t = Key.t
       type u = Key.t
+      type nonrec GK(N).Key.t = Key.t
     end
 module HK' :
   functor (X : S) ->
@@ -427,21 +429,22 @@ module HI :
       module Types : sig type t = M.Types.t end
       module Reader :
         sig module Activity : sig type t = M.Reader.Activity.t end end
-      type nonrec G(Types).t = G(M.Types).t
       type x = G(M.Types).t
       val r : int ref
       module Activity : sig type t = M.Reader.Activity.t end
       module MT :
         sig
-          type nonrec G(Activity).t = G(M.Reader.Activity).t
           type t = G(M.Reader.Activity).t
+          type nonrec G(Activity).t = G(M.Reader.Activity).t
         end
-      type nonrec G(Reader.Activity).t = G(M.Reader.Activity).t
       type u = G(M.Reader.Activity).t
       module L : sig type t = M.Types.t end
       module W : sig type t = L.t list end
-      type nonrec G(W).t = G(GL(M.Types)).t
       type w = G(GL(M.Types)).t
+      type nonrec G(Types).t = G(M.Types).t
+      type nonrec G(Activity).t = G(M.Reader.Activity).t
+      type nonrec G(Reader.Activity).t = G(M.Reader.Activity).t
+      type nonrec G(W).t = G(GL(M.Types)).t
     end
 module HI2 :
   functor (E : Arg) ->
@@ -452,14 +455,15 @@ module HI2 :
           module Types : sig type t = E.Types.t end
           module Reader :
             sig module Activity : sig type t = E.Reader.Activity.t end end
-          type nonrec G(Types).t = G(E.Types).t
           type x = G(E.Types).t
+          type nonrec G(Types).t = G(E.Types).t
         end
       module D :
         sig
-          type nonrec G(E'.Types).t = G(E.Types).t
           type t = G(E.Types).t
+          type nonrec G(E'.Types).t = G(E.Types).t
         end
+      type nonrec G(E'.Types).t = G(E.Types).t
     end
 |}]
 
@@ -487,7 +491,8 @@ module HSh :
         sig
           module Key : sig type t = M.A.Key.t end
           module M :
-            sig type nonrec G(Key).t = G(M.A.Key).t type t = G(M.A.Key).t end
+            sig type t = G(M.A.Key).t type nonrec G(Key).t = G(M.A.Key).t end
+          type nonrec G(Key).t = G(M/2.A.Key).t
         end
       module P : sig type t = M.P.t end
       module Arg :
@@ -497,13 +502,17 @@ module HSh :
               module Key : sig type t = M.A.Key.t end
               module M :
                 sig
-                  type nonrec G(Key).t = G(M.A.Key).t
                   type t = G(M.A.Key).t
+                  type nonrec G(Key).t = G(M.A.Key).t
                 end
+              type nonrec G(Key).t = G(M/2.A.Key).t
             end
           module P : sig type t = M.P.t end
+          type nonrec G(A.Key).t = G(M.A.Key).t
         end
       val r : int ref
+      type nonrec G(A.Key).t = G(M.A.Key).t
+      type nonrec G(Arg.A.Key).t = G(M.A.Key).t
     end
 |}]
 
@@ -546,9 +555,9 @@ module HL :
       module Field :
         sig module Message : sig type t = Field.Message.t end end
       module Message = Field.Message
-      module type Ltl.Make(Message).Expression.Open_on_rhs_intf.S =
-        Ltl.Make(Field/2.Message).Expression.Open_on_rhs_intf.S
       module Open_on_rhs :
+        Ltl.Make(Field/2.Message).Expression.Open_on_rhs_intf.S
+      module type Ltl.Make(Message).Expression.Open_on_rhs_intf.S =
         Ltl.Make(Field/2.Message).Expression.Open_on_rhs_intf.S
     end
 |}]
@@ -755,12 +764,12 @@ module HU :
       module V : sig type t = { a : int; b : N.t; } end
       module W :
         sig
-          type nonrec GR(N).t = V.t = { a : int; b : N.t; }
           type t = V.t = { a : int; b : N.t; }
           val g : V.t# -> V.t#
+          type nonrec GR(N).t = V.t = { a : int; b : N.t; }
         end
-      type nonrec GR(N).t = V.t = { a : int; b : N.t; }
       val f : V.t# -> V.t#
+      type nonrec GR(N).t = V.t = { a : int; b : N.t; }
     end
 module MU :
   sig
@@ -769,12 +778,12 @@ module MU :
     module V : sig type t = HU(B).V.t = { a : int; b : N.t; } end
     module W :
       sig
-        type nonrec GR(N).t = V.t = { a : int; b : N.t; }
         type t = V.t = { a : int; b : N.t; }
         val g : V.t# -> V.t#
+        type nonrec GR(N).t = V.t = { a : int; b : N.t; }
       end
-    type nonrec GR(N).t = V.t = { a : int; b : N.t; }
     val f : V.t# -> V.t#
+    type nonrec GR(N).t = V.t = { a : int; b : N.t; }
   end
 val k : MU.W.t# -> MU.V.t# = <fun>
 |}]
@@ -838,12 +847,70 @@ module NFA :
                 module Nfa : sig type t end
                 module Compiler :
                   sig
-                    type nonrec Make(Optional_name)(I).t = Nfa.t
                     val compile_naive : ?alphabet:I.t -> Nfa.t -> int
                     module type Q(Optional_name).T =
                       sig val x : Optional_name.t end
                     val with_q : (module Q(Optional_name).T) -> int
+                    type nonrec Make(Optional_name)(I).t = Nfa.t
                   end
+                type nonrec Make(Optional_name)(I).t = Nfa.t
+              end
+        end
+  end
+|}]
+
+(* The same where the implementation replaces the path with a type of a
+   submodule that the interface doesn't have *)
+module NFA2 : sig
+  module Make (State : S) (I : S) : sig type t end
+  module Compile (State : S) (I : S) : sig
+    val compile_naive : ?alphabet:I.t -> Make(State)(I).t -> int
+  end
+  module Builder (I : S) : sig
+    val r : int ref
+    module Build_with_names (Name : S) : sig
+      module Optional_name : module type of NFA.Opt (B) (Name)
+      module Nfa : module type of Make (Optional_name) (I)
+      module Compiler : module type of Compile (Optional_name) (I)
+    end
+  end
+end = struct
+  module Make (State : S) (I : S) = struct type t = { s : State.t list } end
+  module Compile (State : S) (I : S) = struct
+    module Nfa = Make (State) (I)
+    let compile_naive ?alphabet:_ (_ : Nfa.t) = 0
+  end
+  module Builder (I : S) = struct
+    let r = ref 0
+    module Build_with_names (Name : S) = struct
+      module Optional_name = NFA.Opt (B) (Name)
+      module Nfa = Make (Optional_name) (I)
+      module Compiler = Compile (Optional_name) (I)
+    end
+  end
+end
+[%%expect{|
+module NFA2 :
+  sig
+    module Make : functor (State : S) (I : S) -> sig type t end
+    module Compile :
+      functor (State : S) (I : S) ->
+        sig val compile_naive : ?alphabet:I.t -> Make(State)(I).t -> int end
+    module Builder :
+      functor (I : S) ->
+        sig
+          val r : int ref
+          module Build_with_names :
+            functor (Name : S) ->
+              sig
+                module Optional_name : sig type t = B.t * Name.t option end
+                module Nfa : sig type t end
+                module Compiler :
+                  sig
+                    val compile_naive : ?alphabet:I.t -> Nfa.t -> int
+                    type nonrec Make(Optional_name)(I).t = Nfa.t
+                  end
+                type nonrec Make(Optional_name)(I).t = Nfa.t
               end
         end
   end
