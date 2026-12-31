@@ -136,7 +136,6 @@ Error: The value "M.N.g" is "nonportable"
          which is expected to be "portable".
 |}]
 
-(* CR-soon zqian: the following is missing the hint that [f] is in [M]. *)
 module F (M : S) = struct
     open M
     let (foo @ portable) () = f ()
@@ -146,8 +145,22 @@ Line 3, characters 30-31:
 3 |     let (foo @ portable) () = f ()
                                   ^
 Error: The value "f" is "nonportable"
-       but is expected to be "portable"
+         because it is the value "f" in the structure at line 2, characters 9-10
+         which is "nonportable".
+       However, the value "f" highlighted is expected to be "portable"
          because it is used inside the function at line 3, characters 25-34
+         which is expected to be "portable".
+|}]
+
+(* [Stdlib] is opened implicitly, so there is no [open] to point at. *)
+let (foo @ portable) () = at_exit (fun () -> ())
+[%%expect{|
+Line 1, characters 26-33:
+1 | let (foo @ portable) () = at_exit (fun () -> ())
+                              ^^^^^^^
+Error: The value "at_exit" is "nonportable"
+       but is expected to be "portable"
+         because it is used inside the function at line 1, characters 21-48
          which is expected to be "portable".
 |}]
 
