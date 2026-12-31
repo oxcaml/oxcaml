@@ -491,18 +491,20 @@ let ternary_prim_size ~machine_width prim =
   (* ~ 1 block_load + 1 block_set *)
   | Atomic_int_arith _ -> 1
   | Atomic_set _ -> 1
-  | Atomic_exchange (_, Immediate, (Heap | Local)) -> 1
+  | Atomic_exchange (_, (Immediate | Gc_ignorable_value), (Heap | Local)) -> 1
   | Atomic_exchange (_, Any_value, (Heap | Local)) ->
     does_not_need_caml_c_call_extcall_size
   | Write_offset _ -> 1
 
 let quaternary_prim_size prim =
   match (prim : Flambda_primitive.quaternary_primitive) with
-  | Atomic_compare_and_set (_, Immediate, (Heap | Local)) -> 3
+  | Atomic_compare_and_set (_, (Immediate | Gc_ignorable_value), (Heap | Local))
+    ->
+    3
   | Atomic_compare_exchange
       { offset_units = _;
         atomic_kind = _;
-        args_kind = Immediate;
+        args_kind = Immediate | Gc_ignorable_value;
         mode = Heap | Local
       } ->
     1

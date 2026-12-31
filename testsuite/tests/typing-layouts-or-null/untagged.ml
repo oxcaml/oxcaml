@@ -9,7 +9,7 @@
 
 (* [@untagged] attributes are disallowed on [maybe_null] arguments. *)
 
-type int_or_null : value_or_null mod external_
+type int_or_null : value_or_null non_pointer
 
 external untagged_add
     :  (int_or_null [@untagged])

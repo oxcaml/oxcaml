@@ -68,6 +68,7 @@ let rec subkind (k : Flambda_kind.With_subkind.Non_null_value_subkind.t) :
   | Boxed_vec512 -> Boxed_vec512
   | Boxed_mask -> Boxed_mask
   | Tagged_immediate -> Tagged_immediate
+  | Gc_ignorable -> Gc_ignorable
   | Variant { consts; non_consts } -> variant_subkind consts non_consts
   | Float_array -> Float_array
   | Immediate_array -> Immediate_array

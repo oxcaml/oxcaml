@@ -815,10 +815,10 @@ let prove_is_immediates_array_value _env
   | Array { element_kind = Ok element_kind; _ } -> (
     match K.With_subkind.non_null_value_subkind element_kind with
     | Tagged_immediate -> Proved ()
-    | Anything | Boxed_float | Boxed_float32 | Boxed_int32 | Boxed_int64
-    | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask
-    | Variant _ | Float_block _ | Float_array | Immediate_array | Value_array
-    | Generic_array | Unboxed_float32_array | Untagged_int_array
+    | Anything | Gc_ignorable | Boxed_float | Boxed_float32 | Boxed_int32
+    | Boxed_int64 | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512
+    | Boxed_mask | Variant _ | Float_block _ | Float_array | Immediate_array
+    | Value_array | Generic_array | Unboxed_float32_array | Untagged_int_array
     | Untagged_int8_array | Untagged_int16_array | Unboxed_int32_array
     | Unboxed_int64_array | Unboxed_nativeint_array | Unboxed_vec128_array
     | Unboxed_vec256_array | Unboxed_vec512_array | Unboxed_mask_array

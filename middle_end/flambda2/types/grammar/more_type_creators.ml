@@ -511,7 +511,7 @@ let rec unknown_with_subkind ?(alloc_mode = Alloc_mode.For_types.unknown ())
   | Value ->
     let non_null : _ Or_unknown_or_bottom.t =
       match Flambda_kind.With_subkind.non_null_value_subkind kind with
-      | Anything -> Unknown
+      | Anything | Gc_ignorable -> Unknown
       | Boxed_float -> Ok any_boxed_float_non_null
       | Boxed_float32 -> Ok any_boxed_float32_non_null
       | Boxed_int32 -> Ok any_boxed_int32_non_null

@@ -21,6 +21,9 @@ let simplify_atomic_compare_and_set_or_exchange_args
   | Immediate ->
     (* No further specialization can be done *)
     Immediate
+  | Gc_ignorable_value ->
+    (* Already barrier-free; specializing to [Immediate] would gain nothing *)
+    Gc_ignorable_value
   | Any_value ->
     (* Unlike (for example) a normal write to a block, these primitives can be
        specialized based on the observed types of the arguments. (In the case of
@@ -90,7 +93,7 @@ let simplify_atomic_compare_exchange offset_units
   let result_var_ty =
     match atomic_kind with
     | Immediate -> T.any_tagged_immediate_or_null
-    | Any_value -> T.any_value
+    | Gc_ignorable_value | Any_value -> T.any_value
   in
   let dacc = DA.add_variable dacc result_var result_var_ty in
   SPR.create new_term ~try_reify:false dacc
