@@ -910,7 +910,7 @@ let operation_supported = function
   | Ccsel _
   | Cbswap _
   | Cclz | Cctz
-  | Ccmpi _ | Caddv | Cadda | Cadd_pointer
+  | Ccmpi _ | Ccmpv _ | Cget_tag_bit | Caddv | Cadda | Cadd_pointer
   | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
   | Ccmpf _
   | Craise _
@@ -927,7 +927,8 @@ let operation_supported = function
                        Float32_of_float | Float_of_float32 |
                        Float32_of_int32 | Int32_of_float32 |
                        V128_of_vec Vec128)
-  | Cstatic_cast (Float_of_float32 | Float32_of_float |
+  | Cstatic_cast (Int_conv _ | Tagged_int_of_int64 | Int63_of_tagged_int |
+                  Float_of_float32 | Float32_of_float |
                   Int64_of_float Float32 | Float_of_int64 Float32 |
                   Float_of_int64 Float64 | Int64_of_float Float64 |
                   V128_of_scalar _ | Scalar_of_v128 _) ->

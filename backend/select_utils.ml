@@ -242,7 +242,7 @@ let oper_result_type = function
   | Catomic { op = Add | Sub | Land | Lor | Lxor; _ } -> typ_void
   | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _ | Cand | Cor | Cxor
   | Cnot | Clsl | Clsr | Casr | Cclz | Cctz | Cpopcnt | Cbswap _ | Ccmpi _
-  | Ccmpf _ ->
+  | Ccmpv _ | Cget_tag_bit | Ccmpf _ ->
     typ_int
   | Caddi128 | Csubi128 | Cmuli64 _ -> typ_int128
   | Caddv -> typ_val
@@ -275,6 +275,9 @@ let oper_result_type = function
     typ_int
   | Creinterpret_cast Mask_of_int64 -> typ_mask
   | Creinterpret_cast Int64_of_mask -> typ_int
+  | Cstatic_cast (Int_conv _) -> typ_int
+  | Cstatic_cast Tagged_int_of_int64 -> typ_int
+  | Cstatic_cast Int63_of_tagged_int -> typ_int
   | Cstatic_cast (Float_of_float32 | Float_of_int64 Float64) -> typ_float
   | Cstatic_cast (Float32_of_float | Float_of_int64 Float32) -> typ_float32
   | Cstatic_cast (Int64_of_float (Float64 | Float32)) -> typ_int
