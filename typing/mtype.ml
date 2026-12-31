@@ -733,6 +733,13 @@ let note_removed_path p is_modtype =
    the same name as [G(N).t] for the parameter). *)
 let sig_item_names : string list ref = ref []
 
+(* Generated items are named after the path they stand for, with module
+   aliases expanded, so that an interface and its implementation agree on
+   the name whether or not they refer to the module through an alias. *)
+let item_name env p =
+  let p = try Env.normalize_type_path None env p with Not_found -> p in
+  Path.name p
+
 let fresh_item_name name =
   if List.mem name !sig_item_names then None
   else begin
@@ -1199,7 +1206,7 @@ and alias_item env ids (p : Path.t) (r : Path.t) =
       | decl ->
           Option.map (fun name ->
               Sig_type (Ident.create_local name, decl, Trec_not, Exported))
-            (fresh_item_name (Path.name p))
+            (fresh_item_name (item_name env p))
       | exception Ctype.Nondep_cannot_erase _ -> None
 
 (* [module type P = R]. *)
@@ -1210,7 +1217,7 @@ and modtype_alias_item env (p : Path.t) (r : Path.t) =
       Option.map (fun name ->
           Sig_modtype (Ident.create_local name,
                        { mtd with mtd_type = Some (Mty_ident r) }, Exported))
-        (fresh_item_name (Path.name p))
+        (fresh_item_name (item_name env p))
 
 and nondep_sig_item_synth_aux env va ids item =
     let rec attempt synthesized fuel =
@@ -1289,7 +1296,7 @@ and synthesize env ids (p : Path.t) =
       | Some name -> name
       | None -> unique (name ^ "'")
     in
-    let name = unique (Path.name p) in
+    let name = unique (item_name env p) in
     match Env.find_type p env with
     | decl ->
         let id = Ident.create_local name in

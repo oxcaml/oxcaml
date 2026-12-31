@@ -557,7 +557,7 @@ module HL :
       module Message = Field.Message
       module Open_on_rhs :
         Ltl.Make(Field/2.Message).Expression.Open_on_rhs_intf.S
-      module type Ltl.Make(Message).Expression.Open_on_rhs_intf.S =
+      module type Ltl.Make(Field.Message).Expression.Open_on_rhs_intf.S =
         Ltl.Make(Field/2.Message).Expression.Open_on_rhs_intf.S
     end
 |}]
@@ -1205,4 +1205,128 @@ module P :
 module type PT =
   functor [@pure] (X : S) -> sig module N : S type u = G(N).t end
 module H9 : functor (X : S) -> sig val r : int ref type u = G(X).t end
+|}]
+
+(* Generated items are named after paths with module aliases expanded, so
+   an interface referring to a module through an alias agrees with its
+   implementation *)
+module Cfg = struct type t = int end
+module Ddr (C : S) = struct type t = C.t list end [@@pure]
+module Pbu (C : S) (D : S) (U : sig type u end) = struct
+  module Word = struct type t = { w : C.t; d : D.t; u : U.u } end
+end [@@pure]
+module Mk (C : S) (D : S) = struct
+  module U = struct type u = int end
+  module type S = sig
+    module U : sig type u = U.u end
+    module O : sig type t = { word : Pbu(C)(D)(U).Word.t } end
+  end
+end [@@pure]
+module Make (C : S) (D : S) : Mk(C)(D).S = struct
+  module U = struct type u = int end
+  module O = struct type t = { word : Pbu(C)(D)(U).Word.t } end
+end [@@pure]
+module Fa (X : S) = struct
+  let r = ref 0
+  module D = Ddr (X)
+  module C = Cfg
+  module A = Make (C) (D)
+end
+module Fa' : functor (X : S) -> sig
+  val r : int ref
+  module C = Cfg
+  module D : module type of Ddr (X)
+  module A : Mk(C)(D).S
+end = Fa
+[%%expect{|
+module Cfg : sig type t = int end
+module Ddr : functor [@pure] (C : S) -> sig type t = C.t list end
+module Pbu :
+  functor [@pure] (C : S) (D : S) (U : sig type u end) ->
+    sig module Word : sig type t = { w : C.t; d : D.t; u : U.u; } end end
+module Mk :
+  functor [@pure] (C : S) (D : S) ->
+    sig
+      module U : sig type u = int end
+      module type S =
+        sig
+          module U : sig type u = U.u end
+          module O : sig type t = { word : Pbu(C)(D)(U).Word.t; } end
+        end
+    end
+module Make : functor [@pure] (C : S) (D : S) -> Mk(C)(D).S
+module Fa :
+  functor (X : S) ->
+    sig
+      val r : int ref
+      module D : sig type t = X.t list end
+      module C = Cfg
+      module A :
+        sig
+          module U :
+            sig
+              type u = Mk(Cfg)(Ddr(X)).U.u
+              type nonrec Mk(Cfg)(D).U.u = Mk(Cfg)(Ddr(X)).U.u
+            end
+          module O :
+            sig
+              type t =
+                Make(Cfg)(Ddr(X)).O.t = {
+                word : Pbu(Cfg)(Ddr(X))(Make(Cfg)(Ddr(X)).U).Word.t;
+              }
+              type nonrec Pbu(Cfg)(D)(U).Word.t =
+                Pbu(Cfg)(Ddr(X))(Make(Cfg)(Ddr(X)).U).Word.t = {
+                w : Cfg.t;
+                d : Ddr(X).t;
+                u : Make(Cfg)(Ddr(X)).U.u;
+              }
+              type nonrec Make(Cfg)(D).O.t =
+                Make(Cfg)(Ddr(X)).O.t = {
+                word : Pbu(Cfg)(Ddr(X))(Make(Cfg)(Ddr(X)).U).Word.t;
+              }
+            end
+          type nonrec Mk(Cfg)(D).U.u = Mk(Cfg)(Ddr(X)).U.u
+          type nonrec Pbu(Cfg)(D)(U).Word.t =
+            Pbu(Cfg)(Ddr(X))(Make(Cfg)(Ddr(X)).U).Word.t = {
+            w : Cfg.t;
+            d : Ddr(X).t;
+            u : Make(Cfg)(Ddr(X)).U.u;
+          }
+          type nonrec Make(Cfg)(D).O.t =
+            Make(Cfg)(Ddr(X)).O.t = {
+            word : Pbu(Cfg)(Ddr(X))(Make(Cfg)(Ddr(X)).U).Word.t;
+          }
+        end
+      type nonrec Mk(Cfg)(D).U.u = Mk(Cfg)(Ddr(X)).U.u
+      type nonrec Pbu(Cfg)(D)(A.U).Word.t =
+        Pbu(Cfg)(Ddr(X))(Make(Cfg)(Ddr(X)).U).Word.t = {
+        w : Cfg.t;
+        d : Ddr(X).t;
+        u : Make(Cfg)(Ddr(X)).U.u;
+      }
+      type nonrec Make(Cfg)(D).O.t =
+        Make(Cfg)(Ddr(X)).O.t = {
+        word : Pbu(Cfg)(Ddr(X))(Make(Cfg)(Ddr(X)).U).Word.t;
+      }
+    end
+module Fa' :
+  functor (X : S) ->
+    sig
+      val r : int ref
+      module C = Cfg
+      module D : sig type t = X.t list end
+      module A :
+        sig
+          module U : sig type u = int end
+          module O :
+            sig
+              type nonrec Pbu(Cfg)(D)(U).Word.t = {
+                w : Cfg.t;
+                d : D.t;
+                u : U.u;
+              }
+              type t = { word : Pbu(Cfg)(D)(U).Word.t; }
+            end
+        end
+    end
 |}]
