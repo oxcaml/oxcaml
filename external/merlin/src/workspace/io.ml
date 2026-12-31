@@ -2,6 +2,7 @@ include Io_intf
 
 let merlin_files = Target.Filter.merlin_files
 let cmi_files : Target.Filter.t = Matching { extensions = [ "cmi" ]; names = [] }
+let cmis_in dir = Target.Files_in { dir; filter = cmi_files }
 
 module Make (B : Backend.S) = struct
   let is_used = ref false
@@ -195,8 +196,11 @@ module Make (B : Backend.S) = struct
       let visible_dirs = List.map Path.of_string visible_dirs in
       let hidden_dirs = List.map Path.of_string hidden_dirs in
       Held_scope.create ~name ~release_is_final:true ~on_create:(fun scope ->
-        Base_scope.add_listings scope (visible_dirs @ hidden_dirs) ~filter:merlin_files;
-        Base_scope.add_files_in scope visible_dirs ~filter:cmi_files)
+        Base_scope.add scope
+          (List.map
+             (fun dir -> Target.Listing { dir; filter = merlin_files })
+             (visible_dirs @ hidden_dirs));
+        Base_scope.add scope (List.map cmis_in visible_dirs))
     ;;
 
     let with_bound t f = Held_scope.use t ~f:(fun scope -> with_state scope f)
@@ -290,10 +294,10 @@ module Make (B : Backend.S) = struct
     match Path.Part.extension (Path.basename path) with
     | Some "cmi" when Option.is_some ambient.state ->
       find_or_register ~prefer_typer:true ~register:(fun scope ->
-        Base_scope.add_files_in scope [ Path.dirname path ] ~filter:cmi_files)
+        Base_scope.add scope [ cmis_in (Path.dirname path) ])
     | Some _ | None ->
       find_or_register ~prefer_typer:false ~register:(fun scope ->
-        Base_scope.add_files scope [ path ])
+        Base_scope.add scope [ File path ])
   ;;
 
   let file_stats path = B.Artifact.stats (artifact path)
@@ -350,7 +354,7 @@ module Make (B : Backend.S) = struct
       ambient
       ~what:("listing of " ^ Path.to_string dir)
       ~find:(fun scope -> Base_scope.find_listing scope dir ~filter)
-      ~register:(fun scope -> Base_scope.add_listings scope [ dir ] ~filter)
+      ~register:(fun scope -> Base_scope.add scope [ Listing { dir; filter } ])
       ~prefer_typer:false
   ;;
 

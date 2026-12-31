@@ -26,18 +26,9 @@ module Make (B : Backend.S) : sig
   (* XCR lstevenson: why are there 3 add functions, instead of just one that
      takes a packed target? *)
 
-  (** [B.register] takes targets of a single kind, so there's one [add_*]
-      function per kind. Each call ignores duplicates and registers all new
-      targets in one batch. Adding to a released scope raises [Failure]. *)
-
-  (** File contents, by path. *)
-  val add_files : t -> Path.t list -> unit
-
-  (** Contents of matching files in each directory. *)
-  val add_files_in : t -> Path.t list -> filter:Target.Filter.t -> unit
-
-  (** Names of matching files in each directory. *)
-  val add_listings : t -> Path.t list -> filter:Target.Filter.t -> unit
+  (** [add t targets] ignores duplicates and passes any new targets to
+      [B.register] in one batch. Adding to a released scope raises [Failure]. *)
+  val add : t -> _ Target.t list -> unit
 
   (** The [find_*] functions return a handle if the scope covers the file or
       listing, even if the file or directory doesn't exist. Handles remain
@@ -45,13 +36,13 @@ module Make (B : Backend.S) : sig
 
   val find_file : t -> Path.t -> B.Artifact.t option
 
-  (** A file is covered if [add_files] included its path or [add_files_in]
-      included its parent directory with a filter matching its name. *)
+  (** A file is covered by a [File] target for its path or a [Files_in]
+      target for its parent directory with a filter matching its name. *)
   val covers_file : t -> Path.t -> bool
 
   val find_listing : t -> Path.t -> filter:Target.Filter.t -> B.Listing.t option
 
   (** A listing is covered if both the directory and the filter match
-      a call to [add_listings] exactly. *)
+      a [Listing] target exactly. *)
   val covers_listing : t -> Path.t -> filter:Target.Filter.t -> bool
 end

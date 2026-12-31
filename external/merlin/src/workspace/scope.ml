@@ -1,12 +1,12 @@
-module Dir_and_filter = struct
-  type t = Path.t * Target.Filter.t
-
-  let compare (dir1, filter1) (dir2, filter2) =
-    match Path.compare dir1 dir2 with
-    | 0 -> Target.Filter.compare filter1 filter2
-    | n -> n
-  ;;
-end
+let compare_targets (type k) (a : k Target.t) (b : k Target.t) =
+  match a, b with
+  | File a, File b -> Path.compare a b
+  | Files_in { dir; filter }, Files_in { dir = dir'; filter = filter' }
+  | Listing { dir; filter }, Listing { dir = dir'; filter = filter' } ->
+    (match Path.compare dir dir' with
+     | 0 -> Target.Filter.compare filter filter'
+     | n -> n)
+;;
 
 let { Merlin_logger.log } = Merlin_logger.for_section "workspace"
 
@@ -46,30 +46,26 @@ module Make (B : Backend.S) = struct
       log_batch ~title:"deregister" entries
   ;;
 
+  type 'kind table = ('kind Target.t, 'kind shared) Hashtbl.t
+
   (* The registrations that some scope holds, so that each target is registered once. *)
   module Shared = struct
     (* Protects the shared and per-scope tables. Hold it across [B.register]
        and [B.deregister] so that a new registration cannot overlap the old one. *)
     let mutex = Mutex.create ()
-    let files : (Path.t, Target.file shared) Hashtbl.t = Hashtbl.create 16
-
-    let files_in : (Dir_and_filter.t, Target.files_in shared) Hashtbl.t =
-      Hashtbl.create 16
-    ;;
-
-    let listings : (Dir_and_filter.t, Target.listing shared) Hashtbl.t =
-      Hashtbl.create 16
-    ;;
+    let files : Target.file table = Hashtbl.create 16
+    let files_in : Target.files_in table = Hashtbl.create 16
+    let listings : Target.listing table = Hashtbl.create 16
   end
 
   type t =
     { id : int
     ; name : string
-    ; files : (Path.t, Target.file shared) Hashtbl.t
-    ; files_in : (Dir_and_filter.t, Target.files_in shared) Hashtbl.t
-    ; files_in_filters : (Path.t, Target.Filter.t) Hashtbl.t
-        (* The filters of [files_in] by directory, to find those that match a file. *)
-    ; listings : (Dir_and_filter.t, Target.listing shared) Hashtbl.t
+    ; files : Target.file table
+    ; files_in : Target.files_in table
+    ; files_in_by_dir : (Path.t, Target.files_in shared) Hashtbl.t
+        (* Index [files_in] by directory to find targets that cover a file. *)
+    ; listings : Target.listing table
     ; mutable is_released : bool
     }
 
@@ -106,7 +102,7 @@ module Make (B : Backend.S) = struct
       ; name
       ; files = Hashtbl.create 16
       ; files_in = Hashtbl.create 16
-      ; files_in_filters = Hashtbl.create 16
+      ; files_in_by_dir = Hashtbl.create 16
       ; listings = Hashtbl.create 16
       ; is_released = false
       })
@@ -123,17 +119,17 @@ module Make (B : Backend.S) = struct
     if t.is_released then failwith ("Scope released twice: " ^ t.name);
     t.is_released <- true;
     Live.remove t;
-    Hashtbl.clear t.files_in_filters;
+    Hashtbl.clear t.files_in_by_dir;
     (* Deregisters the registrations that no other scope holds. *)
     let release_all table ~shared =
       Mutex.protect Shared.mutex (fun () ->
-        let held = List.of_seq (Hashtbl.to_seq table) in
+        let held = List.of_seq (Hashtbl.to_seq_values table) in
         Hashtbl.clear table;
-        held |> List.filter_map (fun (key, entry) ->
+        held |> List.filter_map (fun entry ->
           entry.holders <- entry.holders - 1;
           match entry.holders with
           | 0 ->
-            Hashtbl.remove shared key;
+            Hashtbl.remove shared entry.target;
             Some entry
           | _ -> None)
         |> deregister)
@@ -147,73 +143,53 @@ module Make (B : Backend.S) = struct
           ~finally:(fun () -> release_all t.listings ~shared:Shared.listings))
   ;;
 
-  (* Adds the [keys] that [table] doesn't have yet: the ones another scope holds are
-     shared, and the rest are registered in one batch. *)
-  let add ?(on_add = ignore) t table keys ~compare ~shared ~target =
+  let tables (type k) t (target : k Target.t) : k table * k table =
+    match target with
+    | File _ -> t.files, Shared.files
+    | Files_in _ -> t.files_in, Shared.files_in
+    | Listing _ -> t.listings, Shared.listings
+  ;;
+
+  let add (type k) t (targets : k Target.t list) =
     if t.is_released
     then failwith ("Registered in a released scope: " ^ t.name);
-    let hold key entry =
-      if not (Hashtbl.mem table key)
-      then (
-        entry.holders <- entry.holders + 1;
-        Hashtbl.add table key entry;
-        on_add key)
-    in
-    let keys = List.sort_uniq compare keys in
-    Mutex.protect Shared.mutex (fun () ->
-      let unregistered_keys =
-        keys |> List.filter (fun key ->
-          match Hashtbl.find_opt shared key with
-          | Some entry ->
-            hold key entry;
-            false
-          | None -> true)
+    match List.sort_uniq compare_targets targets with
+    | [] -> ()
+    | first :: _ as targets ->
+      let table, shared = tables t first in
+      let hold (entry : k shared) =
+        if not (Hashtbl.mem table entry.target)
+        then (
+          entry.holders <- entry.holders + 1;
+          Hashtbl.add table entry.target entry;
+          match entry.target with
+          | Files_in { dir; _ } -> Hashtbl.add t.files_in_by_dir dir entry
+          | File _ | Listing _ -> ())
       in
-      match unregistered_keys with
-      | [] -> ()
-      | _ :: _ ->
-        let entries = register (List.map target unregistered_keys) in
-        List.iter2
-          (fun key entry ->
-            Hashtbl.add shared key entry;
-            hold key entry)
-          unregistered_keys entries)
-  ;;
-
-  let add_files t paths =
-    add t t.files paths ~compare:Path.compare ~shared:Shared.files
-      ~target:(fun path -> Target.File path)
-  ;;
-
-  let add_files_in t dirs ~filter =
-    add
-      t
-      t.files_in
-      (List.map (fun dir -> dir, filter) dirs)
-      ~compare:Dir_and_filter.compare
-      ~shared:Shared.files_in
-      ~target:(fun (dir, filter) -> Target.Files_in { dir; filter })
-      ~on_add:(fun (dir, filter) -> Hashtbl.add t.files_in_filters dir filter)
+      Mutex.protect Shared.mutex (fun () ->
+        let unregistered =
+          targets |> List.filter (fun target ->
+            match Hashtbl.find_opt shared target with
+            | Some entry ->
+              hold entry;
+              false
+            | None -> true)
+        in
+        match unregistered with
+        | [] -> ()
+        | _ :: _ ->
+          register unregistered |> List.iter (fun entry ->
+            Hashtbl.add shared entry.target entry;
+            hold entry))
   ;;
 
   let find_files_in t path =
     let dir = Path.dirname path in
     let file_name = Path.basename path in
-    Hashtbl.find_all t.files_in_filters dir
-    |> List.find_map (fun filter ->
-      if Target.Filter.matches filter ~file_name
-      then Hashtbl.find_opt t.files_in (dir, filter)
-      else None)
-  ;;
-
-  let add_listings t dirs ~filter =
-    add
-      t
-      t.listings
-      (List.map (fun dir -> dir, filter) dirs)
-      ~compare:Dir_and_filter.compare
-      ~shared:Shared.listings
-      ~target:(fun (dir, filter) -> Target.Listing { dir; filter })
+    Hashtbl.find_all t.files_in_by_dir dir
+    |> List.find_opt (fun entry ->
+      let (Target.Files_in { filter; _ }) = entry.target in
+      Target.Filter.matches filter ~file_name)
   ;;
 
   type file_source =
@@ -222,7 +198,7 @@ module Make (B : Backend.S) = struct
 
   let file_source t path =
     Mutex.protect Shared.mutex (fun () ->
-      match Hashtbl.find_opt t.files path with
+      match Hashtbl.find_opt t.files (File path) with
       | Some { token = File file; _ } -> Some (File file)
       | None ->
         find_files_in t path
@@ -240,7 +216,7 @@ module Make (B : Backend.S) = struct
 
   let find_listing t dir ~filter =
     Mutex.protect Shared.mutex (fun () ->
-      match Hashtbl.find_opt t.listings (dir, filter) with
+      match Hashtbl.find_opt t.listings (Listing { dir; filter }) with
       | Some { token = Listing listing; _ } -> Some listing
       | None -> None)
   ;;
