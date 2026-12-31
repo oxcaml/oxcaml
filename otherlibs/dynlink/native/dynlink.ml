@@ -36,14 +36,23 @@ type global_map = {
 }
 
 module Native = struct
-  type handle
+  type ndl_handle
+  type initialized =
+    | Initialized
+    | Not_yet_initialized
+  type handle = {
+    ndl_handle : ndl_handle;
+    mutable initialized : initialized;
+  }
 
   (* mshinwell: We need something better than caml_sys_exit *)
-  external ndl_open : string -> bool -> handle * Cmxs_format.dynheader
+  external ndl_open : string -> bool -> ndl_handle * Cmxs_format.dynheader
     = "caml_sys_exit" "caml_natdynlink_open"
-  external ndl_register : handle -> string array -> unit
+  external ndl_close : ndl_handle -> unit
+    = "caml_sys_exit" "caml_natdynlink_close"
+  external ndl_register : ndl_handle -> string array -> unit
     = "caml_sys_exit" "caml_natdynlink_register"
-  external ndl_run : handle -> string -> unit
+  external ndl_run : ndl_handle -> string -> unit
     = "caml_sys_exit" "caml_natdynlink_run"
   external ndl_getmap : unit -> global_map list
     = "caml_sys_exit" "caml_natdynlink_getmap"
@@ -109,11 +118,11 @@ module Native = struct
       (ndl_getmap ())
 
   let run_shared_startup handle =
-    ndl_run handle "caml_shared_startup"
+    ndl_run handle.ndl_handle "caml_shared_startup"
 
   let run _lock handle ~unit_header ~priv:_ =
     List.iter (fun cu ->
-        try ndl_run handle cu
+        try ndl_run handle.ndl_handle cu
         with exn ->
           Printexc.raise_with_backtrace
             (DT.Error (Library's_module_initializers_failed exn))
@@ -126,13 +135,15 @@ module Native = struct
       Register_dyn_global_duplicate
 
   let load ~filename ~priv =
-    let handle, header =
+    let ndl_handle, header =
       try ndl_open filename (not priv)
       with exn -> raise (DT.Error (Cannot_open_dynamic_library exn))
     in
     if header.dynu_magic <> Config.cmxs_magic_number then begin
+      ndl_close ndl_handle;
       raise (DT.Error (Not_a_bytecode_file filename))
     end;
+    let handle = { ndl_handle; initialized = Not_yet_initialized } in
     handle, header.dynu_units
 
   let register handle dynu_units ~priv ~filename =
@@ -140,8 +151,11 @@ module Native = struct
       "caml_shared_startup" ::
       List.concat_map Unit_header.defined_symbols dynu_units
     in
+    (* From here on the runtime may hold pointers into the library, so it
+       must stay loaded. *)
+    handle.initialized <- Initialized;
     try
-      ndl_register handle (Array.of_list syms)
+      ndl_register handle.ndl_handle (Array.of_list syms)
     with
     | Register_dyn_global_duplicate ->
       if not priv then
@@ -165,7 +179,10 @@ module Native = struct
   let does_symbol_exist ~bytecode_or_asm_symbol =
     ndl_existssym bytecode_or_asm_symbol
 
-  let finish _handle = ()
+  let finish handle =
+    match handle.initialized with
+    | Initialized -> ()
+    | Not_yet_initialized -> ndl_close handle.ndl_handle
 end
 
 include DC.Make (Native)
