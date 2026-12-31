@@ -84,9 +84,9 @@ Line 1, characters 64-65:
                                                                     ^
 Error: The value "x" has type "('a : bits8 addressable)"
        but an expression was expected of type "('b : bits8)"
-       The layout of 'a is bits8
+       The layout of 'b is bits8
          because of the annotation on the type variable 'b.
-       But the layout of 'a must overlap with bits8 addressable
+       But the layout of 'b must overlap with bits8 addressable
          because of the annotation on the type variable 'a.
 |}]
 
@@ -108,9 +108,9 @@ Line 5, characters 64-65:
                                                                     ^
 Error: The value "x" has type "('a : bits8 addressable)"
        but an expression was expected of type "('b : bits8)"
-       The layout of 'a is bits8
+       The layout of 'b is bits8
          because it's the type of a tuple element.
-       But the layout of 'a must overlap with bits8 addressable
+       But the layout of 'b must overlap with bits8 addressable
          because of the annotation on the type variable 'a.
 |}, Principal{|
 type t8a : bits8 addressable
@@ -402,9 +402,9 @@ Line 1, characters 65-72:
                                                                      ^^^^^^^
 Error: This expression has type "#('b * 'c)"
        but an expression was expected of type "('a : bits8 & bits16 inherit)"
-       The layout of #('a * 'b) is bits8 & '_representable_layout_1
+       The layout of #('b * 'c) is bits8 & '_representable_layout_1
          because it is an unboxed tuple.
-       But the layout of #('a * 'b) must be a sublayout of
+       But the layout of #('b * 'c) must be a sublayout of
            bits8 & bits16 inherit
          because of the annotation on the type variable 'a.
 |}]

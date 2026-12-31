@@ -40,9 +40,9 @@ Line 3, characters 32-34:
                                     ^^
 Error: The type constraints are not consistent.
        Type "('a : value)" is not compatible with type "('a0 : void)"
-       The layout of 'a is void
+       The layout of 'a0 is void
          because of the definition of t at line 10, characters 2-20.
-       But the layout of 'a must be a value layout
+       But the layout of 'a0 must be a value layout
          because it instantiates an unannotated type parameter of t,
          chosen to have layout value.
 |}];;

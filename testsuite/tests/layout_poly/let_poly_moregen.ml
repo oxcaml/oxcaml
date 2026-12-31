@@ -53,9 +53,9 @@ Error: Signature mismatch:
        is not included in
          val poly_ id : 'a -> 'a
        The type "'a -> 'a" is not compatible with the type "'b -> 'b"
-       The kind of 'a is value
+       The kind of 'b is value
          because of the definition of id at line 4, characters 2-25.
-       But the kind of 'a must be a subkind of value
+       But the kind of 'b must be a subkind of value
          because of the definition of id at line 2, characters 9-30.
 |}];;
 
@@ -377,9 +377,9 @@ Error: Signature mismatch:
        is not included in
          val id : layout_ l. ('a : value & l). 'a -> 'a @@ stateless
        The type "'a -> 'a" is not compatible with the type "'b -> 'b"
-       The layout of 'a is value & value_or_null
+       The layout of 'b is value & value_or_null
          because of the definition at line 4, characters 15-42.
-       But the layout of 'a must be a sublayout of value_or_null & value
+       But the layout of 'b must be a sublayout of value_or_null & value
          because of the definition at line 2, characters 15-42.
 |}];;
 

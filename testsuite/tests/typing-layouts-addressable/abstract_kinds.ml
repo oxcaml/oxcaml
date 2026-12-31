@@ -525,7 +525,7 @@ Line 1, characters 20-25:
 Error: This type "'a pi" should be an instance of type "('b : k addressable)"
        The kind of 'a pi is any mod everything mod dynamic with 'a
          because of the definition of pi at line 1, characters 0-38.
-       But the kind of 'a pi must be a subkind of k addressable
+       But the kind of 'a0 pi must be a subkind of k addressable
          because of the definition of req_ka at line 3, characters 0-32.
 |}]
 (* CR layouts: The error above reports the approximate kind of the declaration

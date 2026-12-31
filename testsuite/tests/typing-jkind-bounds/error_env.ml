@@ -19,7 +19,7 @@ Error: The value "x" has type "'a * 'b * (int -> int)"
        The kind of 'a * 'b * (int -> int) is
            value non_float mod immutable with 'a with 'b
          because it's a tuple type.
-       But the kind of 'a * 'b * (int -> int) must be a subkind of
+       But the kind of 'b * 'a * (int -> int) must be a subkind of
            value mod portable
          because of the definition of require_portable at line 1, characters 21-56.
 |}]
@@ -42,7 +42,7 @@ Error: The value "x" has type "'a * 'b * 'c * 'd * 'e * (int -> int)"
              with 'd
              with 'e
          because it's a tuple type.
-       But the kind of 'a * 'b * 'c * 'd * 'e * (int -> int) must be a subkind of
+       But the kind of 'e * 'd * 'c * 'b * 'a * (int -> int) must be a subkind of
          value mod portable
          because of the definition of require_portable at line 1, characters 21-56.
 |}]
@@ -59,7 +59,7 @@ Error: The value "x" has type "('a * 'b) * ('c * 'd) * (int -> int)"
        The kind of ('a * 'b) * ('c * 'd) * (int -> int) is
            value non_float mod immutable with 'a with 'b with 'c with 'd
          because it's a tuple type.
-       But the kind of ('a * 'b) * ('c * 'd) * (int -> int) must be a subkind of
+       But the kind of ('d * 'c) * ('b * 'a) * (int -> int) must be a subkind of
          value mod portable
          because of the definition of require_portable at line 1, characters 21-56.
 |}, Principal{|
@@ -71,7 +71,7 @@ Error: The value "x" has type "('a * 'b) * ('c * 'd) * (int -> int)"
        The kind of ('a * 'b) * ('c * 'd) * (int -> int) is
            value non_float mod immutable with 'a * 'b with 'c * 'd
          because it's a tuple type.
-       But the kind of ('a * 'b) * ('c * 'd) * (int -> int) must be a subkind of
+       But the kind of ('c * 'd) * ('a * 'b) * (int -> int) must be a subkind of
          value mod portable
          because of the definition of require_portable at line 1, characters 21-56.
 |}]
@@ -90,7 +90,7 @@ Error: The value "x" has type "'a * 'b * (int -> int)"
        The kind of 'a * 'b * (int -> int) is
            value non_float mod immutable with 'a with 'b
          because it's a tuple type.
-       But the kind of 'a * 'b * (int -> int) must be a subkind of
+       But the kind of 'b * 'a * (int -> int) must be a subkind of
            value mod portable
          because of the definition of require_portable at line 1, characters 21-56.
 |}]
@@ -109,7 +109,7 @@ Error: The value "x" has type "'a * 'b * (int -> int)"
        The kind of 'a * 'b * (int -> int) is
            value non_float mod immutable with 'a with 'b
          because it's a tuple type.
-       But the kind of 'a * 'b * (int -> int) must be a subkind of
+       But the kind of 'b * 'a * (int -> int) must be a subkind of
            value mod portable
          because of the definition of require_portable at line 1, characters 21-56.
 |}]
@@ -126,7 +126,7 @@ Error: The value "x" has type "'a list * 'b option * (int -> int)"
        The kind of 'a list * 'b option * (int -> int) is
            value non_float mod immutable with 'a with 'b
          because it's a tuple type.
-       But the kind of 'a list * 'b option * (int -> int) must be a subkind of
+       But the kind of 'b list * 'a option * (int -> int) must be a subkind of
          value mod portable
          because of the definition of require_portable at line 1, characters 21-56.
 |}, Principal{|
