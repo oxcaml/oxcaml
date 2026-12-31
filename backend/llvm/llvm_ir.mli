@@ -25,6 +25,8 @@
  * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
+(*= OxCaml-Written-By: human
+    OxCaml-Review-Status: ai:fable-5.2:xhigh *)
 [@@@ocaml.warning "+a-40-41-42"]
 
 (* CR yusumez: Port documentation here from the .ml file. *)

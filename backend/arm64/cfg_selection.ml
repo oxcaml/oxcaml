@@ -137,7 +137,9 @@ let select_addressing' chunk (expr : Cmm.expression) :
   | arg -> validated_offset chunk 0, arg
 
 let select_addressing chunk exp : addressing_mode * Cmm.expression =
-  if !Clflags.llvm_backend (* Llvmize only expects [Iindexed] *)
+  if
+    Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
+    (* Llvmize only expects [Iindexed] *)
   then validated_offset chunk 0, exp
   else select_addressing' chunk exp
 
@@ -273,7 +275,7 @@ let select_operation
        Cmm.expression -> Operation.test * Cmm.expression) (op : Cmm.operation)
     (args : Cmm.expression list) dbg ~label_after :
     Cfg_selectgen_target_intf.select_operation_result =
-  if !Clflags.llvm_backend
+  if Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
   then Use_default
   else select_operation' ~generic_select_condition op args dbg ~label_after
 
@@ -353,7 +355,7 @@ let insert_op_debug' env sub_cfg op dbg rs rd :
 
 let insert_op_debug env sub_cfg op dbg rs rd :
     Cfg_selectgen_target_intf.insert_op_debug_result =
-  if !Clflags.llvm_backend
+  if Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend
   then Use_default
   else insert_op_debug' env sub_cfg op dbg rs rd
 

@@ -26,7 +26,7 @@ export OXCAML_CLANG=/path/to/custom/clang
 
 **Build System:**
 - `dune.inc` - Auto-generated from `gen/gen_dune.ml`, contains test rules
-- Tests compile with `-llvm-backend -llvm-path ${OXCAML_CLANG}`
+- Tests compile with `-experimental-llvm-backend -llvm-path ${OXCAML_CLANG}`
 - Foreign C stubs compiled with clang
 
 ## Commands

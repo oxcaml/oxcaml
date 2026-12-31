@@ -216,11 +216,11 @@ let strength_reduce_mul _mult = None
 let fold_delta_into_specific_operation _op ~arg_is_folded_reg:_ ~delta:_ = None
 
 let addressing_displacement_for_llvmize addr =
-  if not !Clflags.llvm_backend
+  if not (Oxcaml_flags.Experimental.is_enabled Feature_llvm_backend)
   then
     Misc.fatal_error
       "Arch.displacement_addressing_for_llvmize: should only be called with \
-        -llvm-backend"
+        -experimental-llvm-backend"
   else
     match addr with
     | Iindexed v -> Validated_mem_offset.offset v
