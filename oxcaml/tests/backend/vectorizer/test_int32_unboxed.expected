@@ -5,3 +5,4 @@ add_array_from_start 60 60 60 60
 copy_array_index_from_start 60 60 60 60 
 copy_array_from_start 60 60 60 60 
 copy_array_from_start_v2 60 60 60 60 
+store_constants 1 2 3 4 
