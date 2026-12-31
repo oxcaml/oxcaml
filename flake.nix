@@ -38,6 +38,7 @@
           ppxlib = oxcaml.mkPpxlibLibs oxcaml;
           jsoo = oxcaml.mkJsooLibs oxcaml;
           jsoo-smoke-test = oxcaml.mkJsooSmokeTest oxcaml;
+          jsoo-boot = oxcaml.jsooBootBuild;
           installed-libraries = oxcaml.mkInstalledLibrariesCheck oxcaml;
           default = oxcaml;
         };
@@ -51,6 +52,7 @@
               ppxlib
               jsoo
               jsoo-smoke-test
+              jsoo-boot
               installed-libraries
               merlin
               ;

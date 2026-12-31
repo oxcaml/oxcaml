@@ -1,4 +1,6 @@
 build: [
+  # Downstream: use the regular packages rather than OxCaml's private copies.
+  ["ocaml" "-noinit" "tools/unprivatize_deps.ml"]
   [
     "dune"
     "build"
