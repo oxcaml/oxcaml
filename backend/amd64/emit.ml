@@ -2313,6 +2313,14 @@ let emit_instr ~first ~last ~fallthrough i =
     else (
       add_used_symbol func.sym_name;
       emit_jump func)
+  | Lcall_op
+      (Lcondtailcall_imm { test; func; call_args = _; call_dbg; call_fdo }) ->
+    add_used_symbol func.sym_name;
+    emit_test i test ~taken:(fun condition ->
+        (match call_fdo with
+        | None -> emit_debug_info call_dbg
+        | Some { discriminator; dbg } -> emit_debug_info ~discriminator dbg);
+        I.j condition (rel_plt func))
   | Lcall_op (Lextcall { func; alloc; stack_ofs; stack_align; ty_args; _ }) ->
     (* Fuse each fat-pointer argument, adding its offset register into its base
        register, as part of emitting the call itself, so no GC safepoint can

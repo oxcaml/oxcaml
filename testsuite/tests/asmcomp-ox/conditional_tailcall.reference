@@ -1,0 +1,7 @@
+convert: conditional to failure at line 28
+shuffled: conditional to increment at line 32
+prepared: unconditional to increment at line 37
+framed: unconditional to increment at line 41
+trapped: none
+signed_regs: conditional to combine at line 49
+shared: unconditional to combine at line 53

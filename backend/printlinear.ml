@@ -31,6 +31,10 @@ let call_operation ?(print_reg = Printreg.reg) ppf op arg =
   | Ltailcall_ind -> fprintf ppf "tailcall %a" regs arg
   | Ltailcall_imm { func } ->
     fprintf ppf "tailcall \"%s\" %a" func.sym_name regs arg
+  | Lcondtailcall_imm { test = condition; func; call_args; _ } ->
+    fprintf ppf "if %a tailcall \"%s\" %a"
+      (Operation.format_test ~print_reg condition)
+      arg func.sym_name regs call_args
   | Lextcall { func; alloc; _ } ->
     fprintf ppf "extcall \"%s\" %a%s" func regs arg
       (if alloc then "" else " (noalloc)")
@@ -85,7 +89,7 @@ let instr' ?(print_reg = Printreg.reg) ppf i =
     (match op with
     | Lcall_ind | Lcall_imm _ | Lextcall _ | Lprobe _ ->
       fprintf ppf "@[<1>{%a}@]@," regsetaddr i.live
-    | Ltailcall_imm _ | Ltailcall_ind -> ());
+    | Ltailcall_imm _ | Ltailcall_ind | Lcondtailcall_imm _ -> ());
     call_operation ppf op i.arg
   | Lreloadretaddr -> fprintf ppf "reload retaddr"
   | Lreturn -> fprintf ppf "return %a" regs i.arg
