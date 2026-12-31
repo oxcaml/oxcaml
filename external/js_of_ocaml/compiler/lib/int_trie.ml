@@ -218,6 +218,20 @@ let rec fold_node f (node : node) shift prefix acc =
 
 let fold f t acc = fold_node f t.root t.shift 0 acc
 
+let rec exists_node p (node : node) shift prefix i =
+  i < width
+  && (exists_slot p (Array.unsafe_get node i) shift (prefix lor (i lsl shift))
+     || exists_node p node shift prefix (i + 1))
+
+and exists_slot p (c : slot) shift prefix =
+  (not (is_absent c))
+  &&
+  if shift = 0
+  then p prefix (unslot c)
+  else exists_node p (unslot c) (shift - bits) prefix 0
+
+let exists p t = exists_node p t.root t.shift 0 0
+
 let rec min_node (node : node) shift prefix i =
   if i = width
   then raise Not_found

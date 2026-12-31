@@ -56,9 +56,14 @@ let cont_deps blocks vars deps defs (pc, args) =
 let expr_deps blocks vars deps defs x e =
   match e with
   | Constant _ | Apply _ | Prim _ | Special _ -> ()
-  | Closure (_, cont, _) -> cont_deps blocks vars deps defs cont
+  | Closure (_, cont, _) | Code { cont; _ } -> cont_deps blocks vars deps defs cont
   | Block (_, a, _, _) -> Array.iter a ~f:(fun y -> add_dep deps x y)
   | Field (y, _, _) -> add_dep deps x y
+  | External_code _
+  | Set_of_closures _
+  | Project_function_slot _
+  | Project_value_slot _
+  | Apply_code _ -> ()
 
 let program_deps { blocks; _ } =
   let nv = Var.count () in

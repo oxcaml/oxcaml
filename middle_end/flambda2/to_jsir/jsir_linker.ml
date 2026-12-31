@@ -148,7 +148,9 @@ let registers_symbol ~register_globals (instr : Jsir.instr) =
         ( Prim
             ( (Vectlength _ | Array_get | Not | IsInt | Eq | Neq | Lt | Le | Ult),
               _ )
-        | Apply _ | Block _ | Field _ | Closure _ | Constant _ | Special _ ) )
+        | Apply _ | Block _ | Field _ | Closure _ | Constant _ | Special _
+        | Code _ | External_code _ | Set_of_closures _ | Project_function_slot _
+        | Project_value_slot _ | Apply_code _ ) )
   | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ ->
     false
 

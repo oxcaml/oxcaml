@@ -41,6 +41,15 @@ let pure_expr pure_funs e =
       match p with
       | Extern (f, _) -> Primitive.is_pure f
       | _ -> true)
+  | Code { export; _ } ->
+      (* Exported code may be referenced by other compilation units, so it is
+         never dead. *)
+      Option.is_none export
+  | External_code _ | Set_of_closures _ | Project_function_slot _ | Project_value_slot _
+    -> true
+  | Apply_code { code; _ } ->
+      (* Always an exact application. *)
+      Var.Set.mem code pure_funs
 
 let pure_instr pure_funs i =
   match i with
@@ -91,7 +100,7 @@ and block blocks pc visited pure_blocks funs =
   in
   List.fold_left b.body ~init:pure ~f:(fun pure i ->
       (match i with
-      | Let (x, Closure (_, (pc, _), _)) ->
+      | Let (x, (Closure (_, (pc, _), _) | Code { cont = pc, _; _ })) ->
           let pure = traverse blocks pc visited pure_blocks funs in
           if pure then funs := Var.Set.add x !funs
       | _ -> ());

@@ -124,6 +124,14 @@ let block_deps ~info ~vars ~tail_deps ~deps ~blocks ~fun_name pc =
                  in CPS *)
               add_dep deps f x)
       | Let (x, Closure _) -> add_var vars x
+      | Let
+          ( _
+          , ( Code _
+            | External_code _
+            | Set_of_closures _
+            | Project_function_slot _
+            | Project_value_slot _
+            | Apply_code _ ) ) -> flambda_closures_not_supported ()
       | Let (_, (Prim _ | Block _ | Constant _ | Field _ | Special _))
       | Event _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _ -> ())
 
@@ -180,6 +188,13 @@ let is_unyielding_call ~info ~in_mutual_recursion x =
       ( Apply { yielding = May_yield; _ }
       | Closure _ | Prim _ | Block _ | Constant _ | Field _ | Special _ )
   | Phi _ -> false
+  | Expr
+      ( Code _
+      | External_code _
+      | Set_of_closures _
+      | Project_function_slot _
+      | Project_value_slot _
+      | Apply_code _ ) -> flambda_closures_not_supported ()
 
 (* Whether [x] may run below an effect handler, that is, whether its
    stack frame may be captured by a continuation. A function may run
@@ -206,6 +221,13 @@ let below_handler ~info ~deps st x =
   | Expr (Closure _) -> Var.ISet.mem info.Global_flow.info_may_escape x || from_callers ()
   | Expr (Apply _ | Prim _ | Block _ | Constant _ | Field _ | Special _) | Phi _ ->
       from_callers ()
+  | Expr
+      ( Code _
+      | External_code _
+      | Set_of_closures _
+      | Project_function_slot _
+      | Project_value_slot _
+      | Apply_code _ ) -> flambda_closures_not_supported ()
 
 let cps_needed ~info ~in_mutual_recursion ~rev_deps ~below st x =
   (match below with
@@ -260,7 +282,14 @@ let cps_needed ~info ~in_mutual_recursion ~rev_deps ~below st x =
          , _ )) ->
       (* Effects primitives are in CPS *)
       true
-  | Expr (Prim _ | Block _ | Constant _ | Field _ | Special _) | Phi _ -> false)
+  | Expr (Prim _ | Block _ | Constant _ | Field _ | Special _) | Phi _ -> false
+  | Expr
+      ( Code _
+      | External_code _
+      | Set_of_closures _
+      | Project_function_slot _
+      | Project_value_slot _
+      | Apply_code _ ) -> flambda_closures_not_supported ())
 
 module SCC = Strongly_connected_components.Make (Var)
 
