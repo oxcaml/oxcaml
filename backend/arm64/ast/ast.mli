@@ -245,6 +245,13 @@ module Symbol : sig
   val print_target : Format.formatter -> target -> unit
 
   val print : Format.formatter -> _ t -> unit
+
+  (** Like [print], but names the target [target_name] and uses the relocation
+      syntax of the GNU assembler whatever the target system. *)
+  val print_gas_syntax : target_name:string -> Format.formatter -> _ t -> unit
+
+  (** A way of printing symbol references, for [Instruction.print_with]. *)
+  type printer = { print : 'w. Format.formatter -> 'w t -> unit }
 end
 
 module Float_cond : sig
@@ -1601,6 +1608,9 @@ module Instruction : sig
         -> t
 
   val print : Format.formatter -> t -> unit
+
+  (** Like [print], but prints symbol references with [symbol]. *)
+  val print_with : symbol:Symbol.printer -> Format.formatter -> t -> unit
 
   (** If this instruction is a conditional branch (B.cond, CBZ, CBNZ, TBZ,
       TBNZ), returns [Some n] where [n] is the maximum displacement in
