@@ -92,8 +92,8 @@ let print_dot ppf t ~keep =
 let to_cfg (graph : t) ~keep =
   let cfg =
     Cfg.create ~fun_name:"afl_cfg_fuzzer" ~fun_args:[||] ~fun_codegen_options:[]
-      ~fun_dbg:Debuginfo.none ~fun_contains_calls:true
-      ~fun_num_stack_slots:(Stack_class.Tbl.make 0)
+      ~fun_dbg:Debuginfo.none ~fun_fdo_entry_annotation:None
+      ~fun_contains_calls:true ~fun_num_stack_slots:(Stack_class.Tbl.make 0)
       ~fun_poll:Lambda.Default_poll
       ~next_instruction_id:(InstructionId.make_sequence ())
       ~fun_ret_type:Cmm.typ_int ~fun_phantom_lets:Backend_var.Map.empty
@@ -111,12 +111,22 @@ let to_cfg (graph : t) ~keep =
       match graph.exn_successor.(node), normal_labels with
       | Some _, [] -> Cfg_intf.S.Raise Lambda.Raise_regular, [| reg |]
       | Some _, label_after :: _ ->
-        Cfg_intf.S.Call { op = Indirect None; label_after }, [| reg |]
+        ( Cfg_intf.S.Call
+            { op = Indirect { callees = None; callsite_counter = None };
+              label_after
+            },
+          [| reg |] )
       | None, [] -> Cfg_intf.S.Return, [| reg |]
       | None, [target] -> Cfg_intf.S.Always target, [||]
-      | None, [ifso; ifnot] -> Cfg_intf.S.Truth_test { ifso; ifnot }, [| reg |]
+      | None, [ifso; ifnot] ->
+        ( Cfg_intf.S.Truth_test
+            { ifso = Cfg.successor ifso; ifnot = Cfg.successor ifnot },
+          [| reg |] )
       | None, (_ :: _ :: _ :: _ as targets) ->
-        Cfg_intf.S.Switch (Array.of_list targets), [| reg |]
+        ( Cfg_intf.S.Switch
+            (Array.of_list
+               (List.map (fun target -> Cfg.successor target) targets)),
+          [| reg |] )
     in
     { desc;
       arg;
