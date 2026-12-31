@@ -57,6 +57,8 @@ type let_binding_classification = private
       (** The defining expression must be inlined at all use sites, and it is
           used multiple times (or inside a loop). *)
 
+(** With [-flambda2-expert-cmm-safe-subst], an expression that is classified as
+    [Coeffect_only], such as a read of mutable memory, is never inlined. *)
 val classify_let_binding :
   Variable.t ->
   effects_and_coeffects_of_defining_expr:Effects_and_coeffects.t ->

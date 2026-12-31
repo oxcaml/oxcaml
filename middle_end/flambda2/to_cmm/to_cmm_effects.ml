@@ -42,6 +42,11 @@ type let_binding_classification =
   | Must_inline_once
   | Must_inline_and_duplicate
 
+let is_coeffect_only effs =
+  match classify_by_effects_and_coeffects effs with
+  | Coeffect_only -> true
+  | Pure | Effect | Generative_immutable -> false
+
 let classify_let_binding var
     ~(effects_and_coeffects_of_defining_expr : Effects_and_coeffects.t)
     ~(num_occurrences_of_bound_vars :
@@ -57,6 +62,14 @@ let classify_let_binding var
       Regular
       (* Could be May_inline technically, but it doesn't matter since it can
          only be flushed by the env. *))
+  | { normal = One; phantom = _ }
+    when Flambda_features.Expert.cmm_safe_subst ()
+         && is_coeffect_only effects_and_coeffects_of_defining_expr ->
+    (* A read of mutable memory is bound where it occurs. If it were
+       substituted, it could end up after an allocation that it preceded, and an
+       allocation can run arbitrary code (e.g. finalisers and signal handlers)
+       that changes the memory. *)
+    Regular
   | { normal = One; phantom = _ } -> (
     (* This case represents expressions that are guaranteed to be evaluated at
        most once at runtime (and thus do not include expressions inside loops).
