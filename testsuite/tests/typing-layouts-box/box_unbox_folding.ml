@@ -170,9 +170,46 @@ box_unbox_int64:
   ret
 |}]
 
+(* A constant box *)
+
+let box_constant_int64 () = box #42L
+[%%expect_asm X86_64{|
+box_constant_int64:
+  subq  $8, %rsp
+  subq  $16, %r15
+  cmpq  (%r14), %r15
+  jb    <hidden GC jump pad>
+.L0:
+  leaq  8(%r15), %rax
+  movabsq $72057594037928960, %rbx
+  movq  %rbx, -8(%rax)
+  movq  $42, (%rax)
+  addq  $8, %rsp
+  ret
+|}]
+
 let unbox_box_nativeint (x : nativeint_u) = unbox (box x)
 [%%expect_asm X86_64{|
 unbox_box_nativeint:
+  ret
+|}]
+
+(* CR box: allocates, as for [box_unbox_int64] *)
+let box_unbox_nativeint (x : nativeint_u box) = box (unbox x)
+[%%expect_asm X86_64{|
+box_unbox_nativeint:
+  subq  $8, %rsp
+  movq  %rax, %rbx
+  subq  $16, %r15
+  cmpq  (%r14), %r15
+  jb    <hidden GC jump pad>
+.L0:
+  leaq  8(%r15), %rax
+  movabsq $72057594037928960, %rdi
+  movq  %rdi, -8(%rax)
+  movq  (%rbx), %rbx
+  movq  %rbx, (%rax)
+  addq  $8, %rsp
   ret
 |}]
 
@@ -182,15 +219,75 @@ unbox_box_value:
   ret
 |}]
 
+(* CR box: allocates, as for [box_unbox_int64] *)
+let box_unbox_value (x : string box) = box (unbox x)
+[%%expect_asm X86_64{|
+box_unbox_value:
+  subq  $8, %rsp
+  movq  %rax, %rbx
+  subq  $16, %r15
+  cmpq  (%r14), %r15
+  jb    <hidden GC jump pad>
+.L0:
+  leaq  8(%r15), %rax
+  movq  $1024, -8(%rax)
+  movq  (%rbx), %rbx
+  movq  %rbx, (%rax)
+  addq  $8, %rsp
+  ret
+|}]
+
 let unbox_box_values (x : #(int * string)) = unbox (box x)
 [%%expect_asm X86_64{|
 unbox_box_values:
   ret
 |}]
 
+(* [#(int * string) box] is [int * string] *)
+let box_unbox_values (x : #(int * string) box) = box (unbox x)
+[%%expect_asm X86_64{|
+box_unbox_values:
+  subq  $8, %rsp
+  movq  %rax, %rbx
+  subq  $24, %r15
+  cmpq  (%r14), %r15
+  jb    <hidden GC jump pad>
+.L0:
+  leaq  8(%r15), %rax
+  movq  $2048, -8(%rax)
+  movq  (%rbx), %rdi
+  movq  %rdi, (%rax)
+  movq  8(%rbx), %rbx
+  movq  %rbx, 8(%rax)
+  addq  $8, %rsp
+  ret
+|}]
+
 let unbox_box_mixed (x : #(int64_u * string * float#)) = unbox (box x)
 [%%expect_asm X86_64{|
 unbox_box_mixed:
+  ret
+|}]
+
+let box_unbox_mixed (x : #(int64_u * string * float#) box) = box (unbox x)
+[%%expect_asm X86_64{|
+box_unbox_mixed:
+  subq  $8, %rsp
+  movq  %rax, %rbx
+  subq  $32, %r15
+  cmpq  (%r14), %r15
+  jb    <hidden GC jump pad>
+.L0:
+  leaq  8(%r15), %rax
+  movabsq $144115188075858944, %rdi
+  movq  %rdi, -8(%rax)
+  movq  (%rbx), %rdi
+  movq  %rdi, (%rax)
+  movq  8(%rbx), %rdi
+  movq  %rdi, 8(%rax)
+  vmovsd 16(%rbx), %xmm0
+  vmovsd %xmm0, 16(%rax)
+  addq  $8, %rsp
   ret
 |}]
 
@@ -226,6 +323,98 @@ unbox_box_addressable_float:
   ret
 |}]
 
+let box_unbox_addressable_int8 (x : ai8# box) = box (unbox x)
+[%%expect_asm X86_64{|
+box_unbox_addressable_int8:
+  subq  $8, %rsp
+  movq  %rax, %rbx
+  subq  $16, %r15
+  cmpq  (%r14), %r15
+  jb    <hidden GC jump pad>
+.L0:
+  leaq  8(%r15), %rax
+  movabsq $72057594037928960, %rdi
+  movq  %rdi, -8(%rax)
+  movsbq (%rbx), %rbx
+  movq  %rbx, (%rax)
+  addq  $8, %rsp
+  ret
+|}]
+
+let box_unbox_addressable_int32 (x : ai32# box) = box (unbox x)
+[%%expect_asm X86_64{|
+box_unbox_addressable_int32:
+  subq  $8, %rsp
+  movq  %rax, %rbx
+  subq  $16, %r15
+  cmpq  (%r14), %r15
+  jb    <hidden GC jump pad>
+.L0:
+  leaq  8(%r15), %rax
+  movabsq $72057594037928960, %rdi
+  movq  %rdi, -8(%rax)
+  movslq (%rbx), %rbx
+  movq  %rbx, (%rax)
+  addq  $8, %rsp
+  ret
+|}]
+
+let box_unbox_addressable_float32 (x : af32# box) = box (unbox x)
+[%%expect_asm X86_64{|
+box_unbox_addressable_float32:
+  subq  $8, %rsp
+  movq  %rax, %rbx
+  subq  $16, %r15
+  cmpq  (%r14), %r15
+  jb    <hidden GC jump pad>
+.L0:
+  leaq  8(%r15), %rax
+  movabsq $72057594037928960, %rdi
+  movq  %rdi, -8(%rax)
+  vmovss (%rbx), %xmm0
+  vmovss %xmm0, (%rax)
+  addq  $8, %rsp
+  ret
+|}]
+
+let box_unbox_addressable_float (x : af64# box) = box (unbox x)
+[%%expect_asm X86_64{|
+box_unbox_addressable_float:
+  subq  $8, %rsp
+  movq  %rax, %rbx
+  subq  $16, %r15
+  cmpq  (%r14), %r15
+  jb    <hidden GC jump pad>
+.L0:
+  leaq  8(%r15), %rax
+  movabsq $72057594037928960, %rdi
+  movq  %rdi, -8(%rax)
+  vmovsd (%rbx), %xmm0
+  vmovsd %xmm0, (%rax)
+  addq  $8, %rsp
+  ret
+|}]
+
+(* Two reads of an immutable field of a record with mutable fields *)
+
+type mixed = { mutable m : int64_u; i : string }
+
+external unbox_mixed : mixed -> mixed# = "%unbox"
+
+let unbox_immutable_field_twice (x : mixed) =
+  let #{ m = _; i } = unbox_mixed x in
+  let #{ m = _; i = i' } = unbox_mixed x in
+  i == i'
+[%%expect_asm X86_64{|
+unbox_immutable_field_twice:
+  movq  (%rax), %rax
+  cmpq  %rax, %rax
+  sete  %al
+  movzbq %al, %rax
+  leaq  1(%rax,%rax), %rax
+  ret
+|}]
+
 (* An [inherit] field is not addressable, so it is boxed like the bare number *)
 
 type ii8 = #{ inherit ii8 : int8# }
@@ -236,5 +425,15 @@ let unbox_box_inherit_int8 (x : ii8) = unbox (box x)
 unbox_box_inherit_int8:
   salq  $56, %rax
   sarq  $56, %rax
+  ret
+|}]
+
+(* CR box: redundant sign extension and retagging. See internal ticket 8555. *)
+let box_unbox_inherit_int8 (x : ii8 box) = box (unbox x)
+[%%expect_asm X86_64{|
+box_unbox_inherit_int8:
+  salq  $55, %rax
+  sarq  $55, %rax
+  orq   $1, %rax
   ret
 |}]
