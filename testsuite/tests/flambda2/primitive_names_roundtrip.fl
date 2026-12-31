@@ -1,0 +1,36 @@
+(* TEST
+ compile_only = "true";
+ flambda2;
+ setup-simple-build-env;
+ fexpr with dump-raw;
+*)
+
+(* The reference is the term below, which is written by hand. [%bytes_length]
+   is next to [%string_length], and the float comparison [qmark], which
+   [compare] gives, is next to [lt]. *)
+
+let $first_const_0 = Block 0 () in
+(let code size(20)
+       names_0 (s, b, x : float boxed, y : float boxed)
+         my_closure &my_alloc_region my_depth
+         : imm tagged =
+   let next_depth = rec_info (succ my_depth) in
+   let string_length = %string_length (s) in
+   let bytes_length = %bytes_length (b) in
+   let naked_x = %unbox_num.`float` (x) in
+   let naked_y = %unbox_num.`float` (y) in
+   let less = %float_comp.lt (naked_x, naked_y) in
+   let compared = %float_comp.qmark (naked_x, naked_y) in
+   let lengths = %int_barith.`imm`.add (string_length, bytes_length) in
+   let comparisons = %int_barith.`imm`.add (less, compared) in
+   let sum = %int_barith.`imm`.add (lengths, comparisons) in
+   let tagged_sum = %tag_imm (sum) in
+   goto ret (tagged_sum)
+ in
+ let names = closure names_0 @names &toplevel in
+ let Pmakeblock = %block.[`0`].`toplevel` (names) in
+ goto k (Pmakeblock))
+  where k define_root_symbol (module_block) =
+    let field_0 = %block_load.tag[`0`].`size`[`1`].[`0`] (module_block) in
+    let $. = Block 0 (field_0) in
+    goto ret ($.)

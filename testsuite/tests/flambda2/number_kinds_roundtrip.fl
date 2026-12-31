@@ -1,0 +1,26 @@
+(* TEST
+ compile_only = "true";
+ flambda2;
+ setup-simple-build-env;
+ fexpr with dump-raw;
+*)
+
+(* The reference is the term below, which is written by hand. It names the
+   kinds [int32] and [int64], and the boxable number [float32]. *)
+
+let $first_const_0 = Block 0 () in
+(let code size(4) box_0 (x) my_closure &my_alloc_region my_depth : val =
+   let next_depth = rec_info (succ my_depth) in
+   let invalid_int32 = %invalid.`int32` () in
+   let invalid_int64 = %invalid.`int64` () in
+   let naked_x = %unbox_num.`float32` (x) in
+   let boxed_x = %box_num.`float32`.my_alloc_region (naked_x) in
+   goto ret (boxed_x)
+ in
+ let box = closure box_0 @box &toplevel in
+ let Pmakeblock = %block.[`0`].`toplevel` (box) in
+ goto k (Pmakeblock))
+  where k define_root_symbol (module_block) =
+    let field_0 = %block_load.tag[`0`].`size`[`1`].[`0`] (module_block) in
+    let $. = Block 0 (field_0) in
+    goto ret ($.)
