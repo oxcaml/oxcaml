@@ -58,6 +58,8 @@ type context =
   ; mutable init_code : W.instruction list
   ; mutable fragments : Javascript.expression StringMap.t
   ; mutable globalized_variables : Var.Set.t
+  ; mutable non_constant_globals : Var.Set.t
+  ; non_constant_global_values : W.expression Var.Hashtbl.t
   ; value_type : W.value_type
   ; mutable unit_name : string option
   ; mutable no_tail_call : unit Var.Hashtbl.t
@@ -83,6 +85,8 @@ let make_context ~value_type =
   ; init_code = []
   ; fragments = StringMap.empty
   ; globalized_variables = Var.Set.empty
+  ; non_constant_globals = Var.Set.empty
+  ; non_constant_global_values = Var.Hashtbl.create 16
   ; value_type
   ; unit_name = None
   ; no_tail_call = Var.Hashtbl.create 16
@@ -296,7 +300,10 @@ let unit_name st = st.context.unit_name, st
 
 let var x st =
   try Var.Map.find x st.vars, st
-  with Not_found -> Expr (return (Var.Hashtbl.find st.context.constants x)), st
+  with Not_found -> (
+    match Var.Hashtbl.find_opt st.context.constants x with
+    | Some e -> Expr (return e), st
+    | None -> Expr (return (Var.Hashtbl.find st.context.non_constant_global_values x)), st)
 
 let add_var ?typ x ({ var_count; vars; _ } as st) =
   match Var.Map.find_opt x vars with
@@ -670,7 +677,10 @@ let rec variable_type x st =
       (let* e = e in
        expression_type e)
         st
-  | None -> None, st
+  | None -> (
+      match Var.Hashtbl.find_opt st.context.non_constant_global_values x with
+      | Some e -> expression_type e st
+      | None -> None, st)
 
 and expression_type (e : W.expression) st =
   match e with
@@ -786,6 +796,34 @@ let default_value val_typ st =
   | W.Ref { nullable = true; _ }
   | W.Ref { typ = Func | Extern | Struct | Array | None_; _ } -> assert false
 
+let is_non_constant_global x st = Var.Set.mem x st.context.non_constant_globals, st
+
+(* Assign the non-constant global [x]. Its global is registered at the first
+   assignment. Unlike a globalized variable, [x] is not added to the
+   constants: an expression that reads it must be evaluated where [x] is
+   used, and closures capture its value. *)
+let store_non_constant_global ?typ x e =
+  let* context = get_context in
+  let* () =
+    if Var.Hashtbl.mem context.non_constant_global_values x
+    then return ()
+    else
+      let* typ =
+        match typ with
+        | Some typ -> return typ
+        | None -> value_type
+      in
+      let* default, typ', cast = default_value typ in
+      Var.Hashtbl.add
+        context.non_constant_global_values
+        x
+        (match cast with
+        | Some typ -> W.RefCast (typ, W.GlobalGet x)
+        | None -> W.GlobalGet x);
+      register_global x { mut = true; typ = typ' } default
+  in
+  instr (GlobalSet (x, e))
+
 let rec store ?(always = false) ?typ x e =
   let* e = e in
   match e with
@@ -797,8 +835,17 @@ let rec store ?(always = false) ?typ x e =
       if b && not always
       then register_constant x e
       else
+        let* non_constant = is_non_constant_global x in
         let* b = should_make_global x in
-        if b
+        if non_constant
+        then
+          let* typ =
+            match typ with
+            | Some _ -> return typ
+            | None -> if always then return None else expression_type e
+          in
+          store_non_constant_global ?typ x e
+        else if b
         then
           let* b = global_is_registered x in
           if b

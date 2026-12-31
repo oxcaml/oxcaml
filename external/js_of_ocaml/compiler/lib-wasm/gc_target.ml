@@ -383,6 +383,21 @@ module Type = struct
                     ])
             })
 
+  (* The runtime closure type for [Code.Set_of_closures]. This is a (final)
+     subtype of the non-CPS closure type for [arity], but with one more field
+     which contains the environment array. This array is indexed by "slot offsets",
+     which are populated by the JSIR pass. *)
+  let flambda_closure_type arity =
+    register_type (Printf.sprintf "flambda_closure_%d" arity) (fun () ->
+        let* cl_typ = closure_type ~usage:`Alloc ~cps:false arity in
+        let* code_pointers = code_pointer_fields ~cps:false arity in
+        let* env_typ = block_type in
+        return
+          { supertype = Some cl_typ
+          ; final = true
+          ; typ = W.Struct (code_pointers @ [ ref_field env_typ ])
+          })
+
   let rec curry_type ~cps arity m =
     register_type
       (if cps
@@ -1625,6 +1640,139 @@ module Closure = struct
       ( Memory.wasm_struct_get ty (cast (load closure)) (offset + 1)
       , Memory.wasm_struct_get ty (cast (load closure)) offset
       , Some (W.Ref { nullable = false; typ = Type cl_ty }) )
+
+  let flambda_closure ~(slot : Code.function_slot) ~code ~env =
+    let arity = slot.arity in
+    let* typ = Type.flambda_closure_type arity in
+    let* code_pointers = code_pointers ~cps:false ~arity code in
+    return (W.StructNew (typ, code_pointers @ [ env ]))
+
+  let flambda_env_size ~store_closures ~function_slots ~value_slots =
+    let function_offsets =
+      if store_closures
+      then
+        List.map ~f:(fun ((slot : Code.function_slot), _) -> slot.offset) function_slots
+      else []
+    in
+    let offsets = function_offsets @ List.map ~f:fst value_slots in
+    1 + List.fold_left ~f:max ~init:(-1) offsets
+
+  let flambda_env_alloc ~block_typ ~size ~large ~value_slots =
+    let zero = W.RefI31 (Const (I32 0l)) in
+    if large
+    then W.ArrayNew (block_typ, zero, Const (I32 (Int32.of_int size)))
+    else
+      let contents = Array.make size zero in
+      List.iter ~f:(fun (offset, v) -> contents.(offset) <- v) value_slots;
+      W.ArrayNewFixed (block_typ, Array.to_list contents)
+
+  let flambda_constant_closure ~block_typ ~slot ~code =
+    let* env = array_placeholder block_typ in
+    let* closure = flambda_closure ~slot ~code ~env in
+    let name = Code.Var.fresh_n "closure" in
+    let* () = register_global name { mut = false; typ = Type.value } closure in
+    return (W.GlobalGet name)
+
+  let flambda_closures_sharing_env
+      ~block_typ
+      ~large
+      ~store_closures
+      ~value_slots
+      ~env
+      first_slot
+      other_slots =
+    let env_var = Code.Var.fresh_n "env" in
+    let first = Code.Var.fresh_n "closure" in
+    let env_typ = W.Ref { nullable = false; typ = Type block_typ } in
+    let set offset v =
+      let* env = load env_var in
+      instr (W.ArraySet (block_typ, env, Const (I32 (Int32.of_int offset)), v))
+    in
+    let set_value_slot cont (offset, v) =
+      let* () = cont in
+      set offset v
+    in
+    let closure ((slot : Code.function_slot), code) =
+      let* env = load env_var in
+      flambda_closure ~slot ~code ~env
+    in
+    let set_function_slot ((slot : Code.function_slot), _) closure =
+      let* closure = closure in
+      set slot.offset closure
+    in
+    let set_other_slot cont slot =
+      let* () = cont in
+      set_function_slot slot (closure slot)
+    in
+    seq
+      (let* () = store ~always:true ~typ:env_typ env_var (return env) in
+       let* () =
+         if large
+         then List.fold_left ~f:set_value_slot ~init:(return ()) value_slots
+         else return ()
+       in
+       let* () = store ~always:true first (closure first_slot) in
+       let* () =
+         if store_closures then set_function_slot first_slot (load first) else return ()
+       in
+       List.fold_left ~f:set_other_slot ~init:(return ()) other_slots)
+      (load first)
+
+  let flambda_set_of_closures ~safepoint_friendly_array_init ~function_slots ~value_slots
+      =
+    let* block_typ = Type.block_type in
+    let store_closures = List.compare_length_with function_slots ~len:1 > 0 in
+    let size = flambda_env_size ~store_closures ~function_slots ~value_slots in
+    match function_slots, value_slots with
+    | [], _ -> assert false
+    | [ (slot, code) ], [] -> flambda_constant_closure ~block_typ ~slot ~code
+    | first_slot :: other_slots, _ -> (
+        (* Wasm engines may cap [array.new_fixed] at 10,000 operands. *)
+        let large =
+          size > 10_000
+          || (safepoint_friendly_array_init && size >= Memory.allocation_threshold)
+        in
+        let env = flambda_env_alloc ~block_typ ~size ~large ~value_slots in
+        match first_slot, other_slots with
+        | (slot, code), [] when not large ->
+            (* With a single function slot, the environment does not point back
+               to the closure, and [env] already contains every value slot. The
+               closure is then a single expression, which is a constant when
+               all the value slots are constants. *)
+            flambda_closure ~slot ~code ~env
+        | _ ->
+            flambda_closures_sharing_env
+              ~block_typ
+              ~large
+              ~store_closures
+              ~value_slots
+              ~env
+              first_slot
+              other_slots)
+
+  let flambda_env ~(slot : Code.function_slot) closure =
+    let arity = slot.arity in
+    let* typ = Type.flambda_closure_type arity in
+    Memory.wasm_struct_get
+      typ
+      (Memory.wasm_cast typ closure)
+      (Memory.env_start ~no_code_pointer:false arity)
+
+  let flambda_env_get ~slot closure offset =
+    let* block_typ = Type.block_type in
+    let* env = flambda_env ~slot closure in
+    return (W.ArrayGet (None, block_typ, env, Const (I32 (Int32.of_int offset))))
+
+  let flambda_project_value_slot ~closure ~project_from ~value_slot =
+    flambda_env_get ~slot:project_from closure value_slot
+
+  let flambda_project_function_slot
+      ~closure
+      ~(move_from : Code.function_slot)
+      ~(move_to : Code.function_slot) =
+    if move_from.offset = move_to.offset
+    then closure
+    else flambda_env_get ~slot:move_from closure move_to.offset
 
   let dummy ~cps ~arity =
     (* The runtime only handle function with arity up to 4

@@ -296,8 +296,8 @@ let mark_boxed_function_parameters ~fun_info { blocks; _ } =
     (fun _ block ->
       List.iter block.body ~f:(fun i ->
           match i with
-          | Let (x, Closure (params, _, _)) when not (can_unbox_parameters fun_info x) ->
-              List.iter ~f:set params
+          | Let (x, (Closure (params, _, _) | Code { params; _ }))
+            when not (can_unbox_parameters fun_info x) -> List.iter ~f:set params
           | _ -> ()))
     blocks;
   boxed_function_parameters
@@ -310,6 +310,16 @@ let repr_to_type (r : Optimization_hint.repr) : typ =
   | Nativeint -> Number (Nativeint, Boxed)
   | Int64 -> Number (Int64, Boxed)
   | Int -> Int Ref
+
+let rec add_code_parameter_type_hints h params param_reprs =
+  (* Skip the last parameter, which is the closure and has no type hint. *)
+  match params, param_reprs with
+  | p :: (_ :: _ as params), r :: param_reprs ->
+      (match repr_to_type r with
+      | Top -> ()
+      | t -> Var.Hashtbl.replace h p t);
+      add_code_parameter_type_hints h params param_reprs
+  | _ -> ()
 
 let collect_parameter_type_hints { blocks; _ } =
   let h = Var.Hashtbl.create 16 in
@@ -325,6 +335,8 @@ let collect_parameter_type_hints { blocks; _ } =
                   | t -> Var.Hashtbl.replace h p t)
                 params
                 param_reprs
+          | Let (_, Code { params; hint = Some { params = param_reprs; _ }; _ }) ->
+              add_code_parameter_type_hints h params param_reprs
           | _ -> ()))
     blocks;
   h
@@ -443,7 +455,7 @@ let propagate st approx x : Domain.t =
       | Set_of_closures _
       | Project_function_slot _
       | Project_value_slot _
-      | Apply_code _ -> Code.flambda_closures_not_supported ()
+      | Apply_code _ -> Top
       | Block (_, lst, _, _) ->
           Tuple
             (Array.mapi
@@ -647,12 +659,14 @@ let box_numbers p st types =
                         | Some (g, _) -> not (can_unbox_parameters st.fun_info g)
                       then List.iter ~f:box args
                   | Block (tag, lst, _, _) -> if tag <> 254 then Array.iter ~f:box lst
-                  | Code _
-                  | External_code _
-                  | Set_of_closures _
-                  | Project_function_slot _
-                  | Project_value_slot _
-                  | Apply_code _ -> Code.flambda_closures_not_supported ()
+                  | Set_of_closures { function_slots = _; value_slots } ->
+                      List.iter ~f:(fun (_, y) -> box y) value_slots
+                  | Project_function_slot { closure; _ }
+                  | Project_value_slot { closure; _ } -> box closure
+                  | Apply_code { code = _; closure; args } ->
+                      Option.iter ~f:box closure;
+                      List.iter ~f:box args
+                  | Code _ | External_code _ -> ()
                   | Prim (Extern (s, _), args) ->
                       if
                         not
