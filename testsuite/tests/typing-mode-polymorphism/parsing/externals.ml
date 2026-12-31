@@ -674,10 +674,31 @@ end = struct
   external eq : 'a @ [< 'm] -> 'a @ [< 'm] -> bool = "%equal"
 end
 [%%expect{|
-Line 2, characters 53-58:
-2 |   val eq : 'a @ [< 'm] -> ('a @ [< 'm] -> bool) @ [> close('m)]
-                                                         ^^^^^
-Error: The mode morphism "close" is not yet supported.
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   external eq : 'a @ [< 'm] -> 'a @ [< 'm] -> bool = "%equal"
+5 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig external eq : 'a @ 'm -> 'a @ 'n -> bool = "%equal" end
+       is not included in
+         sig
+           val eq :
+             'a @ [< past('m)] ->
+             ('a @ [< past('n)] -> bool) @ [> past('n) | past('m)]
+         end
+       Values do not match:
+         external eq : 'a @ 'm -> 'a @ 'n -> bool = "%equal"
+       is not included in
+         val eq :
+           'a @ [< past('m)] ->
+           ('a @ [< past('n)] -> bool) @ [> past('n) | past('m)]
+       The type
+         "'a @ [> past('m) | local] -> 'a @ [> past('n) | local] -> bool"
+       is not compatible with the type
+         "'a @ [< past('o) & past('m)] ->
+         ('a @ [< past('p) & past('n)] -> bool) @ [> past('p) | past('o)]"
+       The return mode was expected to be "stateless" but is "stateful"
 |}];;
 
 module Eq_val_shared : sig
