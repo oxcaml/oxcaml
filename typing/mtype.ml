@@ -709,7 +709,22 @@ let replace_own_application p =
              then Some p' else None)
           !own_type_replacements
 
-let () = Ctype.nondep_replace_path := replace_own_application
+(* The type paths replaced while cleaning the current item, and those that
+   have an item of their own in the signature being cleaned (see
+   [nondep_sig_item_synth]). *)
+let used_replacements : (Path.t * Path.t) list ref = ref []
+let paths_with_items : Path.t list ref = ref []
+
+let () =
+  Ctype.nondep_replace_path :=
+    fun p ->
+      match replace_own_application p with
+      | Some r as res ->
+          if not (List.exists (fun (p', _) -> Path.same p p')
+                    !used_replacements)
+          then used_replacements := (p, r) :: !used_replacements;
+          res
+      | None -> None
 
 let replace_own_modtype p =
   if not !removing_own_applications then None
@@ -979,8 +994,13 @@ and nondep_sig env va ids sg =
   own_module_being_cleaned := None;
   let saved = !own_type_replacements in
   let saved_modtypes = !own_modtype_replacements in
+  let saved_with_items = !paths_with_items in
+  paths_with_items := [];
   let sg' =
-    try List.concat_map (nondep_sig_item_synth env va ids) sg
+    try
+      Misc.try_finally
+        ~always:(fun () -> paths_with_items := saved_with_items)
+        (fun () -> List.concat_map (nondep_sig_item_synth env va ids) sg)
     with exn ->
       (* Replacements of a failed attempt don't apply outside it. *)
       own_type_replacements := saved;
@@ -1074,7 +1094,48 @@ and nondep_sig_item_with_row env va ids item =
 and nondep_sig_item_synth env va ids item =
   if not (!removing_own_applications && va = Co) then
     nondep_sig_item_with_row env va ids item
-  else
+  else begin
+    let saved_used = !used_replacements in
+    used_replacements := [];
+    Misc.try_finally
+      ~always:(fun () -> used_replacements := saved_used)
+      (fun () ->
+         let items = nondep_sig_item_synth_aux env va ids item in
+         (* Each replaced path [P] gets an item [type P = R] (with the
+            definition of its replacement [R]), so that the result has the
+            same items whether [P] was replaced or given a type of its own
+            (e.g. in an interface without the module that replaces it in
+            the implementation). *)
+         let aliases =
+           List.filter_map (fun (p, r) ->
+               if List.exists (Path.same p) !paths_with_items then None
+               else begin
+                 paths_with_items := p :: !paths_with_items;
+                 alias_item env ids p r
+               end)
+             (List.rev !used_replacements)
+         in
+         aliases @ items)
+  end
+
+(* [type P = R], with the definition of [R]. *)
+and alias_item env ids (p : Path.t) (r : Path.t) =
+  match Env.find_type r env with
+  | exception Not_found -> None
+  | decl ->
+      let manifest =
+        Btype.newgenty (Tconstr (r, decl.type_params, ref Mnil))
+      in
+      match
+        Ctype.nondep_type_decl env ids true
+          { decl with type_manifest = Some manifest }
+      with
+      | decl ->
+          Some (Sig_type (Ident.create_local (Path.name p), decl, Trec_not,
+                          Exported))
+      | exception Ctype.Nondep_cannot_erase _ -> None
+
+and nondep_sig_item_synth_aux env va ids item =
     let rec attempt synthesized fuel =
       Ctype.nondep_last_bad_path := None;
       match nondep_sig_item_with_row env va ids item with
@@ -1151,7 +1212,9 @@ and synthesize env ids (p : Path.t) =
           Ctype.nondep_type_decl env ids true
             { decl with type_manifest = None }
         with
-        | decl -> Some (Sig_type (id, decl, Trec_not, Exported))
+        | decl ->
+            paths_with_items := p :: !paths_with_items;
+            Some (Sig_type (id, decl, Trec_not, Exported))
         | exception Ctype.Nondep_cannot_erase _ ->
             own_type_replacements := saved;
             None
