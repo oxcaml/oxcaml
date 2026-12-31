@@ -68,7 +68,7 @@ module type S = sig
       associated [Artifact]/[Dir_artifacts]/[Listing]s no longer need to be kept
       up-to-date. Any functions called on them after deregistration have undefined
       behavior. *)
-  val deregister : 'kind token list -> unit
+  val deregister : _ token list -> unit
 
   (** Like [dune root] for the path [containing]. *)
 
