@@ -70,14 +70,16 @@ let machtype_of_kind (kind : Flambda_kind.With_subkind.t) =
   | Value -> (
     match Flambda_kind.With_subkind.non_null_value_subkind kind with
     | Tagged_immediate -> Cmm.typ_int
+    | Variant { consts = _; non_consts } ->
+      if Tag.Scannable.Map.is_empty non_consts then Cmm.typ_int else Cmm.typ_val
     | Anything | Boxed_float32 | Boxed_float | Boxed_int32 | Boxed_int64
     | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask
-    | Variant _ | Float_block _ | Float_array | Immediate_array
-    | Unboxed_float32_array | Untagged_int_array | Untagged_int8_array
-    | Untagged_int16_array | Unboxed_int32_array | Unboxed_int64_array
-    | Unboxed_nativeint_array | Unboxed_vec128_array | Unboxed_vec256_array
-    | Unboxed_vec512_array | Unboxed_mask_array | Value_array | Generic_array
-    | Unboxed_product_array ->
+    | Float_block _ | Float_array | Immediate_array | Unboxed_float32_array
+    | Untagged_int_array | Untagged_int8_array | Untagged_int16_array
+    | Unboxed_int32_array | Unboxed_int64_array | Unboxed_nativeint_array
+    | Unboxed_vec128_array | Unboxed_vec256_array | Unboxed_vec512_array
+    | Unboxed_mask_array | Value_array | Generic_array | Unboxed_product_array
+      ->
       Cmm.typ_val)
   | Naked_number Naked_float -> Cmm.typ_float
   | Naked_number Naked_float32 -> Cmm.typ_float32
@@ -97,14 +99,18 @@ let extended_machtype_of_kind (kind : Flambda_kind.With_subkind.t) =
   | Value -> (
     match Flambda_kind.With_subkind.non_null_value_subkind kind with
     | Tagged_immediate -> Extended_machtype.typ_tagged_int
+    | Variant { consts = _; non_consts } ->
+      if Tag.Scannable.Map.is_empty non_consts
+      then Extended_machtype.typ_tagged_int
+      else Extended_machtype.typ_val
     | Anything | Boxed_float | Boxed_float32 | Boxed_int32 | Boxed_int64
     | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask
-    | Variant _ | Float_block _ | Float_array | Immediate_array
-    | Unboxed_float32_array | Untagged_int_array | Untagged_int8_array
-    | Untagged_int16_array | Unboxed_int32_array | Unboxed_int64_array
-    | Unboxed_nativeint_array | Unboxed_vec128_array | Unboxed_vec256_array
-    | Unboxed_vec512_array | Unboxed_mask_array | Value_array | Generic_array
-    | Unboxed_product_array ->
+    | Float_block _ | Float_array | Immediate_array | Unboxed_float32_array
+    | Untagged_int_array | Untagged_int8_array | Untagged_int16_array
+    | Unboxed_int32_array | Unboxed_int64_array | Unboxed_nativeint_array
+    | Unboxed_vec128_array | Unboxed_vec256_array | Unboxed_vec512_array
+    | Unboxed_mask_array | Value_array | Generic_array | Unboxed_product_array
+      ->
       Extended_machtype.typ_val)
   | Naked_number Naked_float -> Extended_machtype.typ_float
   | Naked_number Naked_float32 -> Extended_machtype.typ_float32
@@ -125,14 +131,16 @@ let memory_chunk_of_kind (kind : Flambda_kind.With_subkind.t) : Cmm.memory_chunk
   | Value -> (
     match Flambda_kind.With_subkind.non_null_value_subkind kind with
     | Tagged_immediate -> Word_int
+    | Variant { consts = _; non_consts } ->
+      if Tag.Scannable.Map.is_empty non_consts then Word_int else Word_val
     | Anything | Boxed_float | Boxed_float32 | Boxed_int32 | Boxed_int64
     | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask
-    | Variant _ | Float_block _ | Float_array | Immediate_array
-    | Unboxed_float32_array | Untagged_int_array | Untagged_int8_array
-    | Untagged_int16_array | Unboxed_int32_array | Unboxed_int64_array
-    | Unboxed_nativeint_array | Unboxed_vec128_array | Unboxed_vec256_array
-    | Unboxed_vec512_array | Unboxed_mask_array | Value_array | Generic_array
-    | Unboxed_product_array ->
+    | Float_block _ | Float_array | Immediate_array | Unboxed_float32_array
+    | Untagged_int_array | Untagged_int8_array | Untagged_int16_array
+    | Unboxed_int32_array | Unboxed_int64_array | Unboxed_nativeint_array
+    | Unboxed_vec128_array | Unboxed_vec256_array | Unboxed_vec512_array
+    | Unboxed_mask_array | Value_array | Generic_array | Unboxed_product_array
+      ->
       Word_val)
   | Naked_number (Naked_int64 | Naked_nativeint | Naked_immediate) -> Word_int
   | Naked_number Naked_int32 ->

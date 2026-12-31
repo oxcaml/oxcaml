@@ -37,7 +37,7 @@ let w = %opaque (0) in
          (apply direct(make_0_1 &toplevel)
             ($make_1 : _ -> [ 0 of imm tagged * imm tagged ]) (10) -> k1
             where k1 (apply_result : [ 0 of imm tagged * imm tagged ]) =
-              let Pfield = %block_load.[`0`] (apply_result) in
+              let Pfield = %block_load.`imm`.[`0`] (apply_result) in
               goto k (Pfield))
        where k (staticcatch_result : imm tagged) =
          let stdout =

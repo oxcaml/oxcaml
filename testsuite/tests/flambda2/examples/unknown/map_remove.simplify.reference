@@ -48,7 +48,7 @@ let code loopify(done) size(26) newer_version_of(min_binding_1)
               | 0 -> `self` (l)
               | 1 -> k
               where k =
-                let Pfield = %block_load.[`1`] (param_1) in
+                let Pfield = %block_load.`imm`.[`1`] (param_1) in
                 goto ret (Pfield)))
 in
 let $min_binding_2 = closure min_binding_1_1 @min_binding &toplevel in
@@ -82,7 +82,7 @@ and code rec loopify(never) size(35) newer_version_of(remove_min_binding_2)
            goto ret (Pfield)
          where k =
            let Pfield = %block_load.[`2`] (param) in
-           let Pfield_1 = %block_load.[`1`] (param) in
+           let Pfield_1 = %block_load.`imm`.[`1`] (param) in
            (apply direct(remove_min_binding_2_1 &my_alloc_region)
               ($remove_min_binding_3 ~ depth my_depth -> succ my_depth
                : _ ->
@@ -179,7 +179,7 @@ let code loopify(never) size(30) newer_version_of(remove_4)
     | 1 -> ret (0)
     where k =
       let l = %block_load.[`0`] (param) in
-      let Pfield = %block_load.[`1`] (param) in
+      let Pfield = %block_load.`imm`.[`1`] (param) in
       let prim_1 = %int_comp.eq (x, Pfield) in
       (switch prim_1
          | 0 -> ret (l)
