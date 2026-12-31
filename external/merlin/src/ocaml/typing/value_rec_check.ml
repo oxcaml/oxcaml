@@ -855,7 +855,8 @@ let rec expression : Typedtree.expression -> term_judg =
         in
         join [
           array field es;
-          option expression (Option.map Misc.fst4 eo) << Dereference
+          option expression (Option.map (fun (e, _, _, _, _) -> e) eo)
+          << Dereference
         ]
     | Texp_record_unboxed_product { fields = es; extended_expression = eo;
                                     representation = rep } ->

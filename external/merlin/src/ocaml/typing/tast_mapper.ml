@@ -655,8 +655,8 @@ let expr sub x =
           fields = map_fields fields; representation;
           extended_expression =
             Option.map
-              (fun (exp, sort, repres, ubr) ->
-                 (sub.expr sub exp, sort, repres, ubr))
+              (fun (exp, sort, repres, ubr, locality) ->
+                 (sub.expr sub exp, sort, repres, ubr, locality))
               extended_expression;
           locality_mode
         }

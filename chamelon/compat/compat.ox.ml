@@ -114,13 +114,14 @@ type texp_record_identifier =
 type texp_record_field_identifier = Jkind.Sort.t
 
 type texp_record_extended_expression_identifier =
-  Jkind.Sort.t * Types.record_representation
+  Jkind.Sort.t * Types.record_representation * Typedtree.locality_mode_l
 
 let mkTexp_record ~id:(representation, locality_mode)
     (fields, extended_expression) =
   let extended_expression =
     Option.map
-      (fun (exp, (sort, repres), ubr) -> exp, sort, repres, ubr)
+      (fun (exp, (sort, repres, locality), ubr) ->
+        exp, sort, repres, ubr, locality)
       extended_expression
   in
   Texp_record { fields; representation; extended_expression; locality_mode }
@@ -316,7 +317,8 @@ let view_texp (e : expression_desc) =
     ->
     let extended_expression =
       Option.map
-        (fun (exp, sort, repres, ubr) -> exp, (sort, repres), ubr)
+        (fun (exp, sort, repres, ubr, locality) ->
+          exp, (sort, repres, locality), ubr)
         extended_expression
     in
     Texp_record

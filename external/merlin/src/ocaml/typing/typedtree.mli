@@ -622,7 +622,7 @@ and expression_desc =
       representation : Types.record_representation;
       extended_expression :
         (expression * Jkind.sort * Types.record_representation
-         * Unique_barrier.t) option;
+         * Unique_barrier.t * locality_mode_l) option;
       locality_mode : locality_mode_r option
     }
         (** { l1=P1; ...; ln=Pn }           (extended_expression = None)
@@ -637,7 +637,12 @@ and expression_desc =
                 extended_expression = Some E0 }
             [extended_expression] carries the representation of E0, which can
             differ from [representation] under a polymorphic update where the
-            changed field's type changes its layout.
+            changed field's type changes its layout. It also carries the
+            locality mode of E0, with a regional E0 recorded as local. E0 can
+            be local when the new record is global, because only the kept
+            fields are checked against the mode of the new record. So, when
+            stack allocation is enabled, the new record may be made by copying
+            E0 only if this mode is global.
             [locality_mode] is the locality mode of the record,
             or [None] if it is [Record_unboxed],
             in which case it does not need allocation.
