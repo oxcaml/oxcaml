@@ -268,6 +268,7 @@ module Flambda2 : sig
     module Default : sig
       val fallback_inlining_heuristic : bool
       val cmm_safe_subst : bool
+      val cmm_pin_reads : bool
       val phantom_lets : bool
       val max_block_size_for_projections : int option
       val max_unboxing_depth : int
@@ -281,6 +282,7 @@ module Flambda2 : sig
     type flags = {
       fallback_inlining_heuristic : bool;
       cmm_safe_subst : bool;
+      cmm_pin_reads : bool;
       phantom_lets : bool;
       max_block_size_for_projections : int option;
       max_unboxing_depth : int;
@@ -295,6 +297,7 @@ module Flambda2 : sig
 
     val fallback_inlining_heuristic : bool or_default ref
     val cmm_safe_subst : bool or_default ref
+    val cmm_pin_reads : bool or_default ref
     val phantom_lets : bool or_default ref
     val max_block_size_for_projections : int option or_default ref
     val max_unboxing_depth : int or_default ref
