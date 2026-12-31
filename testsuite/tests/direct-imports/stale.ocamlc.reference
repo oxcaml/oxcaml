@@ -1,0 +1,5 @@
+File "src/d.ml", line 3, characters 8-9:
+3 | let w = B.v
+            ^
+Error: The files v2/a.cmi and b/b.cmi make inconsistent assumptions
+       over interface A

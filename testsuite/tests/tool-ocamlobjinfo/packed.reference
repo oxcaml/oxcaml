@@ -6,7 +6,6 @@ Globals defined:
 	Pack
 Interfaces imported:
 	00000000000000000000000000000000	Pack
-	00000000000000000000000000000000	CamlinternalFormatBasics
 	00000000000000000000000000000000	Stdlib
 Implementations imported:
 Interfaces used in quotations:
