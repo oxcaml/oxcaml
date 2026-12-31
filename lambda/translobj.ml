@@ -51,7 +51,8 @@ let next_cache tag =
 
 let rec is_path = function
     Lvar _ | Lprim (Pgetglobal _, [], _) | Lconst _ -> true
-  | Lprim (Pfield _, [lam], _) -> is_path lam
+  | Lprim ((Pfield _ | Pmixedfield _), [lam], _)
+  | Lprim (Pchase, [_; lam], _) -> is_path lam
   | Lprim ((Parrayrefu _ | Parrayrefs _), [lam1; lam2], _) ->
       is_path lam1 && is_path lam2
   | _ -> false
