@@ -258,7 +258,8 @@ and spectree_desc bound loc desc : spec_expression_desc =
     unsupported loc Comprehensions
   | Texp_ifthenelse _ -> unsupported loc Conditionals
   | Texp_sequence _ -> unsupported loc Sequences
-  | Texp_while _ | Texp_for _ | Texp_break _ -> unsupported loc Loops
+  | Texp_while _ | Texp_for _ | Texp_break _ | Texp_continue _ ->
+    unsupported loc Loops
   | Texp_send _ | Texp_new _ | Texp_instvar _ | Texp_setinstvar _
   | Texp_override _ | Texp_object _ ->
     unsupported loc Objects
