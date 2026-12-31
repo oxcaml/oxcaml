@@ -122,24 +122,52 @@ let emit_probe_notes0 () =
       | Bytes_relative_to_domainstate_pointer _ ->
         Misc.fatal_errorf "Not a stack slot"
     in
+    (* The description of an argument, if tools that read probe notes (gdb,
+       perf, SystemTap, libbpf) can all read it: an argument of 1, 2, 4 or 8
+       bytes in a general-purpose register or in memory. *)
     let stap_arg (arg : Reg.t) =
+      (* The size of the argument itself, which for [Float32] is smaller than
+         the size of its stack slot. *)
+      let size =
+        match arg.Reg.typ with
+        | Float32 -> 4
+        | Val | Addr | Int | Static_block | Code_pointer
+        | Out_of_heap_data_pointer | Float | Vec128 | Valx2 | Vec256 | Vec512
+        | Mask ->
+          Select_utils.size_component arg.Reg.typ
+      in
       let arg_name =
         match arg.loc with
         | Stack s ->
-          Printf.sprintf "%d(%%rsp)"
-            (slot_offset s (Stack_class.of_machtype arg.Reg.typ))
-        | Reg reg -> Regs.register_name arg.Reg.typ reg
+          Some
+            (Printf.sprintf "%d(%%rsp)"
+               (slot_offset s (Stack_class.of_machtype arg.Reg.typ)))
+        | Reg reg -> (
+          match arg.Reg.typ with
+          | Val | Addr | Int | Static_block | Code_pointer
+          | Out_of_heap_data_pointer ->
+            Some (Regs.register_name arg.Reg.typ reg)
+          | Float | Float32 | Vec128 | Valx2 | Vec256 | Vec512 | Mask -> None)
         | Unknown ->
           Misc.fatal_errorf "Cannot create probe: illegal argument: %a"
             Printreg.reg arg
       in
-      Printf.sprintf "%d@%s" (Select_utils.size_component arg.Reg.typ) arg_name
+      match size, arg_name with
+      | (1 | 2 | 4 | 8), Some arg_name ->
+        Some (Printf.sprintf "%d@%s" size arg_name)
+      | _, (Some _ | None) -> None
     in
     let probe_name = p.probe_name in
     let enabled_at_init = p.probe_enabled_at_init in
+    (* If some argument cannot be described, or there are more arguments than
+       the tools support, the note describes no arguments, since tools may fail
+       to use any probe whose note they cannot read. *)
+    let max_args = 12 in
     let args =
-      Array.fold_right (fun arg acc -> stap_arg arg :: acc) p.probe_insn.arg []
-      |> String.concat " "
+      let args = Array.to_list (Array.map stap_arg p.probe_insn.arg) in
+      if List.length args <= max_args && List.for_all Option.is_some args
+      then String.concat " " (List.filter_map Fun.id args)
+      else ""
     in
     let semsym =
       find_or_add_semaphore probe_name (Some enabled_at_init) p.probe_insn.dbg
