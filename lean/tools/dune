@@ -1,0 +1,13 @@
+; The exporter, which the driver runs with Lean on .lean files, and the
+; program that lists the imports of .lean files for -lean-deps.
+
+(install
+ (enabled_if
+  (= %{context_name} main))
+ (files
+  (LcnfExport.lean as lean_export/LcnfExport.lean)
+  (LcnfInterface.lean as lean_export/LcnfInterface.lean)
+  (LcnfDeps.lean as lean_export/LcnfDeps.lean)
+  (LICENSE as lean_export/LICENSE))
+ (section lib)
+ (package ocaml))

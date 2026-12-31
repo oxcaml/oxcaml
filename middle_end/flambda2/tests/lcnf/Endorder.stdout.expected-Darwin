@@ -1,0 +1,10 @@
+error: "written to standard output\nuncaught exception: main failed\nexit code 1"
+exit: "written to standard error\nwritten to standard output\nexit code 3"
+panic: "a panic\nwritten to standard output\nafter the panic: 0\nexit code 0"
+panic that aborts: "written to standard output\na panic\nexit code 134"
+internal panic: "INTERNAL PANIC: out of memory\nwritten to standard output\nexit code 1"
+internal panic that aborts: "INTERNAL PANIC: out of memory\nexit code 134"
+trace: [trace: 17, captured 0 bytes]
+task: true
+initialiser: true
+callback of the initialiser: false, true

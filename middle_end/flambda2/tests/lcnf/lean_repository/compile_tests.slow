@@ -1,0 +1,9 @@
+# The programs of Lean's compile suite (tests/compile) that pass with OxCaml
+# but take much longer than with Lean (see dune). Each line gives the name of
+# a program, the number by which its time limit is multiplied, and the reason.
+
+# The program builds a string of a million characters by appending one
+# character at a time. Each append copies the string (see "Array updates"
+# in lean/doc/LEAN-SEMANTIC-DIFFERENCES.md), which takes about six minutes in
+# all.
+string_fromUTF8Lossy 6 builds a long string one character at a time

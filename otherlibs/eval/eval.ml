@@ -92,7 +92,8 @@ let read_bundles ~marshalled_cmi_bundle ~marshalled_cmx_bundle =
             ui_static_data = uir.uir_static_data;
             ui_lto_info = uir.uir_lto_info;
             ui_file_sections = sections;
-            ui_need_stdlib = uir.uir_need_stdlib
+            ui_need_stdlib = uir.uir_need_stdlib;
+            ui_compiled_from_lean = uir.uir_compiled_from_lean
           }
         in
         ui)

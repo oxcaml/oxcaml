@@ -432,6 +432,7 @@ type auto_include_callback =
 
 let visible_dirs = s_ref []
 let visible_basenames = s_ref []
+let hidden_manifest_basenames = s_ref []
 let hidden_dirs = s_ref []
 let no_auto_include _ _ = raise Not_found
 let auto_include_callback = ref no_auto_include
@@ -448,6 +449,7 @@ let reset () =
   hidden_dirs := [];
   visible_dirs := [];
   visible_basenames := [];
+  hidden_manifest_basenames := [];
   auto_include_callback := no_auto_include;
   Queue.clear !pending_hidden_manifests;
   manifests_reader := Dune_manifests_reader.create ()
@@ -538,6 +540,7 @@ let load_one_pending_manifest ~uncap fn =
         let include_flags = { visibility = Hidden; cmx_guaranteed } in
         let location =
           Dune_manifests_reader.Path.Cwd_relative.to_string location in
+        hidden_manifest_basenames := basename :: !hidden_manifest_basenames;
         if Option.is_none !found && basename_matches ~uncap fn basename
         then found := Some (location, include_flags);
         Path_cache.add_single include_flags basename location);
@@ -561,6 +564,16 @@ let find_uncap_loading_manifests fn_uncap =
   | exception Not_found ->
     Profile.record_call ~accumulate:true "find_in_pending_manifests" (fun () ->
       find_in_pending_manifests ~uncap:true fn_uncap)
+
+let basenames_of_listed_files () =
+  (* No manifest lists the empty name, so this lookup reads every hidden
+     manifest that is still pending. *)
+  (match find_in_pending_manifests ~uncap:false "" with
+   | (_ : string * include_flags) -> ()
+   | exception Not_found -> ());
+  (* Merlin: there are no files of -H-file to list, since Merlin does not
+     handle that option. *)
+  !visible_basenames @ !hidden_manifest_basenames
 
 let init ~auto_include ~visible ~hidden =
   assert (not Config.merlin || Local_store.is_bound ());

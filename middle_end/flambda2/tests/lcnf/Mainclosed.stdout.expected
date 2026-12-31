@@ -1,0 +1,11 @@
+start
+tick 10
+tick 20
+tick 30
+middle
+sum 52
+sum 52
+tick 40
+shared 41
+tick 40
+later 42 43

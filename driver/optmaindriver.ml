@@ -20,7 +20,8 @@ let usage = "Usage: ocamlopt <options> <files>\nOptions are:"
 module Options = Oxcaml_args.Make_optcomp_options
         (Oxcaml_args.Default.Optmain)
 
-let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
+let main unix ~realpath ~readlink ~symlink argv ppf
+    ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
   Clflags.set_target Clflags.Target.Native;
   let columns =
     match Sys.getenv "COLUMNS" with
@@ -59,7 +60,9 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
       ["-depend", Arg.Unit Makedepend.main_from_option,
        "<options> Compute dependencies \
         (use 'ocamlopt -depend -help' for details)"];
-    Compenv.parse_arguments (ref argv) Compenv.anonymous "ocamlopt";
+    Clflags.add_arguments __LOC__ [Lean_needed_version.option];
+    let argv = ref argv in
+    Compenv.parse_arguments argv Compenv.anonymous "ocamlopt";
     Location.read_clflags_from_env ();
     (* Set platform-appropriate DWARF fission default when oxcaml-dwarf is
        enabled *)
@@ -112,6 +115,11 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
           ~jsir_linker:Flambda2.link_jsir
       | None -> Optcompile.native unix ~flambda2:Flambda2.lambda_to_cmm
     in
+    let lean_compilers =
+      Lean_frontend.compilers unix (module Compiler)
+        ~lcnf_to_cmm:Flambda2.lcnf_to_cmm ~argv:!argv
+    in
+    Lean_frontend.start ~realpath ~readlink ~symlink lean_compilers;
     begin try
       Compenv.process_deferred_actions
         (ppf,
@@ -221,8 +229,11 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
           | None -> Compiler.default_executable_name
       in
       Compmisc.init_path ();
+      let objs =
+        Lean_frontend.link_inputs ~realpath ~readlink lean_compilers
+          (Compenv.get_objfiles ~with_ocamlparam:true)
+      in
       Compmisc.with_ppf_dump ~file_prefix:target (fun ppf_dump ->
-          let objs = Compenv.get_objfiles ~with_ocamlparam:true in
           Compiler.link
             ~ppf_dump objs target);
       Warnings.check_fatal ();

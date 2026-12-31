@@ -489,6 +489,44 @@ let bind_no_simplification are_rebuilding ~bindings ~body =
         ~cost_metrics_of_defining_expr:
           (Cost_metrics.from_size size_of_defining_expr))
 
+let cost_metrics_of_set_of_closures set =
+  let slot_size_of_code_ids =
+    Function_slot.Map.fold
+      (fun function_slot
+           (code_id : Function_declarations.code_id_in_function_declaration)
+           sizes ->
+        match code_id with
+        | Code_id { code_id; only_full_applications = _ } ->
+          Code_id.Map.add code_id (Function_slot.size function_slot) sizes
+        | Deleted _ -> sizes)
+      (Function_declarations.funs (Set_of_closures.function_decls set))
+      Code_id.Map.empty
+  in
+  Cost_metrics.set_of_closures set ~find_code_characteristics:(fun code_id ->
+      (* The cost metrics of the code are taken to be zero. This is strictly
+         speaking wrong, but good enough for now. Where the size of the code
+         matters, fexpr input can specify it explicitly. *)
+      { cost_metrics = Cost_metrics.zero;
+        function_slot_size = Code_id.Map.find code_id slot_size_of_code_ids
+      })
+
+let cost_metrics_of_named ~machine_width (named : Named.t) =
+  match named with
+  | Simple simple -> Cost_metrics.from_size (Code_size.simple simple)
+  | Prim (prim, _) ->
+    Cost_metrics.from_size (Code_size.prim ~machine_width prim)
+  | Set_of_closures (set, _) -> cost_metrics_of_set_of_closures set
+  | Static_consts _ ->
+    (* We only care about the code size within closures, and those can't contain
+       static consts. *)
+    Cost_metrics.zero
+  | Rec_info _ -> Cost_metrics.zero
+
+let create_let_of_named are_rebuilding ~machine_width bound named ~body =
+  create_let are_rebuilding bound (Or_null.this named) ~body
+    ~free_names_of_defining_expr:(Named.free_names named)
+    ~cost_metrics_of_defining_expr:(cost_metrics_of_named ~machine_width named)
+
 module Matching_for_unique_handler = struct
   (* Computes an approximate equality between terms. Terms that are equal in
      this way can be substituted for each other, and in particular two

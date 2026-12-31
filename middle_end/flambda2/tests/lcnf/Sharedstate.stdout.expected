@@ -1,0 +1,28 @@
+scalars: 5 c true
+equal strings: equal true, same false then false and false
+a literal and a new string: equal true, same false then false and false
+different strings: equal true, same false then false and false
+big numbers: equal true, same false then false and false
+different big numbers: equal true, same false then false and false
+negative big numbers: equal true, same false then false and false
+options: equal true, same false then false and false
+structures: equal true, same false then false and false
+structures, another byte: equal true, same false then false and false
+structures, another word: equal true, same false then false and false
+structures, another zero: equal true, same false then false and false
+arrays: equal true, same false then false and false
+arrays of different sizes: equal true, same false then false and false
+empty arrays: equal true, same false then false and false
+nested arrays: equal true, same false then false and false
+long arrays: equal true, same false then false and false
+byte arrays: equal true, same false then false and false
+different byte arrays: equal true, same false then false and false
+float arrays: equal true, same false then false and false
+different float arrays: equal true, same false then false and false
+long lists: equal true, same false then false and false
+subterms: false false false false false abc abc [abc, abd, abc]
+again: true true true 101
+states: false false kept kept kept
+task: true false false t
+reference: true false false r
+handle: true 3 true

@@ -1,0 +1,4 @@
+; The benchmark programs of Lean's repository. ../dune describes the rules,
+; which exist when LEAN_SOURCES names a checkout of Lean's repository.
+
+(dynamic_include ../compile_bench.dune)

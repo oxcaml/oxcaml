@@ -1,0 +1,4 @@
+# The programs of Lean's compile suite (tests/compile) that fail with OxCaml
+# because of a defect in the compiler or in the Lean runtime (see dune). Each
+# line gives the name of a program and a diagnosis. A program is removed from
+# this list when it passes.

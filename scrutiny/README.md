@@ -21,13 +21,16 @@ accept them because build systems pass the compiler's flags on to it.
   under the compiler's source directories (see "Build-time registry"), named
   after the feature. New code goes there. The directory is never moved:
   promotion changes the flag and the headers, not the path.
+- A feature whose code belongs in several parts of the compiler has a
+  directory in each of them. These directories are registered with the same
+  flag. They are one feature, with one flag and one review level.
 - Changes to existing code are kept to the minimum needed to hook the
   feature in, and are reviewed to the normal standard. So is everything that
   runs with the flag off: module initialisers, registrations with other
   parts of the compiler, and the guard itself. A flag is not an isolation
   boundary; the flag-off path must be safe.
-- The directory is registered by a `SCRUTINY` file in it (format below).
-  That file is the only registration: the flag, the checker and the status
+- Each directory is registered by a `SCRUTINY` file in it (format below).
+  These files are the only registration: the flag, the checker and the status
   table are all derived from the set of `SCRUTINY` files in the tree, so
   there is no central list to forget. Registered directories do not nest.
 
@@ -43,8 +46,8 @@ backend/debug/dwarf/call_sites/SCRUTINY
 
 - Every experimental feature is off by default and enabled by a flag with the
   common prefix `-experimental-<name>`, where `<name>` comes from the
-  directory's `SCRUTINY` file. The names and review levels come from the
-  generated registry described below.
+  `SCRUTINY` file of its directory, or of each of its directories. The names
+  and review levels come from the generated registry described below.
 - `-experimental-universe=<level>` replaces the selection with every registered
   feature whose review level (below) is at least `<level>`; `none` disables all
   registered features. Options apply in command-line order: a later universe
@@ -130,11 +133,12 @@ Constructors have a `Feature_` prefix, with `-` replaced by `_` and `.` by
 supports names beginning with a digit and keeps distinct flag names distinct.
 With no registrations, `t` is empty and `all` is `[]`.
 
-The generator rejects malformed registrations and duplicate flag names before
-writing either output. Source-header checks and verification of declared
-review levels remain the responsibility of `scrutiny/check.py`. The registry
-contains metadata only; `Oxcaml_flags.Experimental` owns the selection state,
-and `Oxcaml_args` derives option names and actions from the registry.
+The generator rejects malformed registrations, and directories of one feature
+that give different levels, before writing either output. Source-header checks
+and verification of declared review levels remain the responsibility of
+`scrutiny/check.py`. The registry contains metadata only;
+`Oxcaml_flags.Experimental` owns the selection state, and `Oxcaml_args` derives
+option names and actions from the registry.
 
 The cram tests in `scrutiny/generate_registry.t` and `scrutiny/selection.t`
 check generation and selection. They are part of `make runtest`, which the
@@ -165,7 +169,7 @@ RUN_EXPERIMENTAL_FEATURE_TESTS=true \
 All files are plain text, one entry per line, with `#` starting a comment and
 blank lines ignored. Tokens match `[a-z0-9][a-z0-9.-]*`.
 
-`SCRUTINY`, in each experimental feature's directory:
+`SCRUTINY`, in each directory of an experimental feature:
 
 ```
 flag  ssa-loop-opts
@@ -173,10 +177,11 @@ level ai-reviewed
 ```
 
 Both lines are required. `flag` gives the suffix of the feature's
-`-experimental-` flag. `level` is the feature's review level (next section);
-it is written here so the build can read it without parsing every source
-file, and the checker verifies it against the headers. Duplicate and unknown
-keys are rejected.
+`-experimental-` flag. Directories that give the same `flag` make up one
+feature. `level` is the feature's review level (next section), and is the same
+in each of its directories; it is written here so the build can read it without
+parsing every source file, and the checker verifies it against the headers.
+Duplicate and unknown keys are rejected.
 
 `scrutiny/` at the repository root holds everything else: this document
 (`scrutiny/README.md`), the model allowlist (`scrutiny/models`), the
@@ -215,7 +220,7 @@ example-model-3:high       retired
 ## Review levels and universes
 
 Every experimental feature has a review level, the weakest review status of
-any `.ml`/`.mli`/`.v` file in its directory, computed from the headers:
+any `.ml`/`.mli`/`.v` file in its directories, computed from the headers:
 
 - `ai-reviewed`: every file has been reviewed by an approved model. This is
   the minimum for merging, so every experimental feature is at least here.
@@ -255,8 +260,8 @@ pull request that touches a registered directory.
 
 ## Per-file header
 
-Every `.ml`/`.mli`/`.v` file under a registered directory starts with a header
-comment:
+Every `.ml`/`.mli`/`.v` file under a registered directory has a header comment
+at its start, after the licence header if there is one:
 
 ```
 (*= OxCaml-Written-By: ai:<model>
@@ -326,8 +331,8 @@ It enforces:
   tokens, no duplicate entries, and no unknown retirement markers or extra
   fields.
 - Every `SCRUTINY` file parses and has exactly one `flag` and one `level`
-  line, with no unknown keys; no two give the same name; no name is `all`,
-  `universe`, or `optimizations`; neither generated option
+  line, with no unknown keys; no name is `all`, `universe`, or
+  `optimizations`; neither generated option
   (`-experimental-<name>` or `-no-experimental-<name>`) collides with an
   existing driver option; no `SCRUTINY` lies under another registered
   directory.
@@ -336,7 +341,8 @@ It enforces:
   dependencies from the root `dune` file, without running dune.
 - Each registered directory contains at least one tracked `.ml`/`.mli`/`.v`
   file. Its `level` is `ai-reviewed` or `human-reviewed` and equals the level
-  computed from the headers of the files under it.
+  computed from the headers of the files of the feature, in all of its
+  directories.
 - Every `.ml`/`.mli`/`.v` file under a directory containing `SCRUTINY` has both
   header lines, in a comment opened with `(*=`, with nonempty sets of values
   from the vocabulary, models from `scrutiny/models`, and at least one `ai:`
@@ -392,11 +398,12 @@ python3 -m unittest discover -s scrutiny -v
 A feature may be enabled by default once:
 
 - consensus has been reached that the scrutiny for each `.ml`/`.mli`/`.v` file in
-  its directory is appropriate (this would normally mean having `human` in all
+  its directories is appropriate (this would normally mean having `human` in all
   relevant review stanzas); and
 - it has been sufficiently exercised at scale; and
-- its flag has been renamed or removed, and its `SCRUTINY` file and headers
-  deleted. Deleting `SCRUTINY` is what removes the `-experimental-` flag.
+- its flag has been renamed or removed, and its `SCRUTINY` files and headers
+  deleted. Deleting the `SCRUTINY` files is what removes the `-experimental-`
+  flag.
 
 ## Future
 

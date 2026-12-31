@@ -33,8 +33,8 @@ type review_level = Ai_reviewed | Human_reviewed
 type registration =
   { path : string;
     flag : string;
-    flag_line : int;
-    level : review_level
+    level : review_level;
+    level_line : int
   }
 
 let fatal path line fmt =
@@ -81,17 +81,17 @@ let read_registration path =
       let rec read ~line ~flag ~level =
         match input_line channel with
         | exception End_of_file ->
-          let flag, flag_line =
+          let flag =
             match flag with
             | Some flag -> flag
             | None -> fatal path 1 "missing flag"
           in
-          let level =
+          let level, level_line =
             match level with
             | Some level -> level
             | None -> fatal path 1 "missing level"
           in
-          { path; flag; flag_line; level }
+          { path; flag; level; level_line }
         | text -> (
           match words text with
           | [] -> read ~line:(line + 1) ~flag ~level
@@ -113,7 +113,7 @@ let read_registration path =
               | "all" | "universe" | "optimizations" ->
                 fatal path line "reserved flag name %s" value
               | _ -> ());
-              read ~line:(line + 1) ~flag:(Some (value, line)) ~level
+              read ~line:(line + 1) ~flag:(Some value) ~level
             | _ ->
               let level =
                 match value with
@@ -121,26 +121,32 @@ let read_registration path =
                 | "human-reviewed" -> Human_reviewed
                 | _ -> fatal path line "unknown review level %s" value
               in
-              read ~line:(line + 1) ~flag ~level:(Some level))
+              read ~line:(line + 1) ~flag ~level:(Some (level, line)))
       in
       read ~line:1 ~flag:None ~level:None)
 
-let registrations paths =
+(* The directories that give the same flag make up one feature, which is
+   represented here by the first of its registrations. *)
+let features paths =
   let entries =
     List.map read_registration paths
-    |> List.sort (fun left right -> String.compare left.flag right.flag)
+    |> List.sort (fun left right ->
+        match String.compare left.flag right.flag with
+        | 0 -> String.compare left.path right.path
+        | order -> order)
   in
-  let rec check_duplicates = function
-    | [] | [_] -> ()
-    | left :: (right :: _ as rest) ->
-      if String.equal left.flag right.flag
+  let rec merge = function
+    | first :: other :: rest when String.equal first.flag other.flag ->
+      if first.level <> other.level
       then
-        fatal right.path right.flag_line
-          "duplicate flag %s (also registered in %s)" right.flag left.path;
-      check_duplicates rest
+        fatal other.path other.level_line
+          "the level of feature %s differs from the one in %s" other.flag
+          first.path;
+      merge (first :: rest)
+    | first :: rest -> first :: merge rest
+    | [] -> []
   in
-  check_duplicates entries;
-  entries
+  merge entries
 
 let constructor flag =
   (* Flag names contain neither underscores nor apostrophes, so this mapping
@@ -211,7 +217,7 @@ let () =
   match Array.to_list Sys.argv with
   | _ :: implementation :: interface :: paths -> (
     try
-      let entries = registrations paths in
+      let entries = features paths in
       write_file implementation write_implementation entries;
       write_file interface write_interface entries
     with

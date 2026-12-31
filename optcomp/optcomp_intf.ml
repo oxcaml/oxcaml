@@ -57,6 +57,8 @@ module type Flambda2 = sig
     Lambda.program ->
     Cmm.phrase list
 
+  val lcnf_to_cmm : Lean_compile.lcnf_to_cmm
+
   val lambda_to_jsir :
     ppf_dump:Format.formatter ->
     prefixname:string ->

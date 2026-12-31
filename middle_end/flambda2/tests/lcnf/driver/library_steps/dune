@@ -1,0 +1,54 @@
+; The checks of the commands that make a Lean library in steps: the export
+; of its modules (-lean-export-library), the compilation of each unit of the
+; export (-lean-library-unit) and the library made from the export and the
+; compiled units (-lean-make-library with -lean-from-export). Each check is a
+; cram test, as in the parent directory (see ../dune). It depends on
+; small_export, on small_units and on ../library/small_library, the library
+; that one command makes of the same modules. Its commands write in the
+; directory steps, which starts as a copy of small_units (see setup.sh).
+;
+; This directory must have no other cram stanza (see ../dune).
+
+(cram
+ (enabled_if
+  (= %{context_name} main))
+ (alias runtest-lean)
+ (runtest_alias false)
+ (timeout 1800)
+ (setup_scripts setup.sh)
+ (deps
+  %{bin:ocamlopt_lean}
+  ../../lean_backend.key
+  small_export
+  small_units
+  ../library/small_library))
+
+; The export of the modules of small_library.
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets
+  (dir small_export))
+ (deps
+  ../../lean_backend.key)
+ (action
+  (run ocamlopt_lean -lean-export-library small_export -lean-modules
+   Init.Data.Repr)))
+
+; The units of small_export, each compiled in two ways (see
+; compile_units.sh). The export is copied for the rule, and not linked, so
+; that the rule sees what the compilations write in it.
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets
+  (dir small_units))
+ (deps
+  %{bin:ocamlopt_lean}
+  ../../lean_backend.key
+  small_export
+  (sandbox preserve_file_kind))
+ (action
+  (run sh %{dep:compile_units.sh} small_units)))

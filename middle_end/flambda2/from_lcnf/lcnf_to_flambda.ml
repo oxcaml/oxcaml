@@ -1,0 +1,119 @@
+(******************************************************************************
+ *                                  OxCaml                                    *
+ *                                Jane Street                                 *
+ * -------------------------------------------------------------------------- *
+ *                               MIT License                                  *
+ *                                                                            *
+ * Copyright (c) 2026 Jane Street Group LLC                                   *
+ * opensource-contacts@janestreet.com                                         *
+ *                                                                            *
+ * Permission is hereby granted, free of charge, to any person obtaining a    *
+ * copy of this software and associated documentation files (the "Software"), *
+ * to deal in the Software without restriction, including without limitation  *
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,   *
+ * and/or sell copies of the Software, and to permit persons to whom the      *
+ * Software is furnished to do so, subject to the following conditions:       *
+ *                                                                            *
+ * The above copyright notice and this permission notice shall be included    *
+ * in all copies or substantial portions of the Software.                     *
+ *                                                                            *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR *
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,   *
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL    *
+ * THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER *
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING    *
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
+ * DEALINGS IN THE SOFTWARE.                                                  *
+ ******************************************************************************)
+
+(*= OxCaml-Written-By: ai:fable-5.2, ai:opus-5.5
+    OxCaml-Review-Status: ai:astra-6.3:high, ai:fable-5.2:xhigh *)
+
+module Acc = Lcnf_acc
+module G = Lcnf_globals
+module E = Lcnf_env
+module B = Lcnf_build
+module K = Flambda_kind
+module RE = Flambda2_simplify.Rebuilt_expr
+
+type result =
+  { unit : Flambda_unit.t;
+    code_slot_offsets : Slot_offsets.t Code_id.Map.t;
+    main_module_block_format : Lambda.main_module_block_format;
+    exported_symbols : Symbol.t list;
+    required_globals : Compilation_unit.Set.t
+  }
+
+let check_unit_name compilation_unit (program : Lcnf.t) =
+  let expected = Lcnf_names.unit_name_of_module program.module_name in
+  let actual = Compilation_unit.name_as_string compilation_unit in
+  if not (String.equal expected actual)
+  then
+    Lcnf_error.error
+      (Wrong_unit_name { module_name = program.module_name; expected; actual })
+
+let required_globals acc (t : G.t) =
+  let imported = G.imported_units t in
+  if Acc.runtime_used acc
+  then Compilation_unit.Set.add Lcnf_runtime.unit imported
+  else imported
+
+let convert ~machine_width ~compilation_unit ~runtime_field ~imported_unit
+    ~stub_missing_externs ~library_unit (program : Lcnf.t) =
+  Lcnf_error.in_file program.file @@ fun () ->
+  check_unit_name compilation_unit program;
+  let t =
+    G.create ~machine_width ~compilation_unit ~runtime:runtime_field
+      ~imported_unit ~stub_missing_externs ~library_unit program
+  in
+  let acc = Acc.create compilation_unit in
+  let return_continuation =
+    Continuation.create ~sort:Toplevel_return ~name:"ret" ()
+  in
+  let exn_handler = Continuation.create ~name:"exn" () in
+  let toplevel_my_alloc_region =
+    Variable.create "toplevel_alloc_region" K.region
+  in
+  (* Nothing returns to the return continuation of this environment, since
+     [Lcnf_unit] creates a separate return continuation for the code of each
+     constant. *)
+  let env =
+    E.create ~return_continuation ~return_ty:Tobject ~exn_handler
+      ~alloc_region:toplevel_my_alloc_region ~recursive_group:None ~decl:None
+      ~dbg:Debuginfo.none
+  in
+  let module_symbol =
+    Flambda2_import.Symbol.for_compilation_unit compilation_unit
+    |> Symbol.create_wrapped
+  in
+  let translated =
+    Lcnf_unit.create acc t env program ~module_symbol ~return_continuation
+  in
+  Acc.report_problems acc ~stub_missing_externs program;
+  let unit =
+    Flambda_unit.create ~return_continuation ~exn_continuation:exn_handler
+      ~toplevel_my_alloc_region
+      ~body:(RE.to_expr (Lcnf_unit.body translated) B.are_rebuilding)
+      ~module_symbol
+  in
+  { unit;
+    code_slot_offsets = Acc.code_slot_offsets acc;
+    main_module_block_format =
+      Mb_struct
+        { mb_repr =
+            Module_value_only
+              { field_count = Lcnf_unit.module_block_size translated }
+        };
+    exported_symbols = Lcnf_unit.exported_symbols translated;
+    required_globals = required_globals acc t
+  }
+
+let unit result = result.unit
+
+let code_slot_offsets result = result.code_slot_offsets
+
+let main_module_block_format result = result.main_module_block_format
+
+let exported_symbols result = result.exported_symbols
+
+let required_globals result = result.required_globals

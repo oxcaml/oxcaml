@@ -90,7 +90,8 @@ val build_unit_info:
   main_module_block_format:Lambda.main_module_block_format ->
   static_data:Slambda.CU_data.t ->
   unit_infos
-        (* Build the infos for the current unit. *)
+        (* Build the infos for the current unit. [ui_compiled_from_lean] is
+           false: the compilation of a Lean module sets it. *)
 val save_unit_info:
   string -> main_module_block_format:Lambda.main_module_block_format ->
   static_data:Slambda.CU_data.t ->

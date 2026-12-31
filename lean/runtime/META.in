@@ -1,0 +1,7 @@
+# @configure_input@
+
+version = "@VERSION@"
+description = "Runtime of Lean code compiled by OxCaml"
+requires = "unix"
+archive(native) = "lean_runtime.cmxa"
+plugin(native) = "lean_runtime.cmxs"

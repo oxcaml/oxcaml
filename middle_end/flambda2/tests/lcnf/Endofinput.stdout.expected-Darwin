@@ -1,0 +1,9 @@
+"start", read: "" "more"
+"start", getLine: "" "more"
+"start", large read: "more"
+"start", rewind: "startmore"
+"start", empty read: "" ""
+5 bytes, then reads of 1024: 0 1024
+8192 bytes, then reads of 10000: 8192 8192
+8192 bytes, then reads of 4096: 4096 4096
+truncate: invalid argument (error code: 22, invalid argument)

@@ -26,6 +26,7 @@ js_of_ocaml-toplevel.common
 js_of_ocaml-toplevel.protocol
 js_of_ocaml-toplevel.worker
 js_of_ocaml.deriving
+lean_runtime
 ocaml-jit
 ppx_derivers
 ppxlib

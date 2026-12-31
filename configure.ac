@@ -537,6 +537,7 @@ AC_CONFIG_FILES([otherlibs/stdlib_alpha/META])
 AC_CONFIG_FILES([otherlibs/dynlink/META])
 AC_CONFIG_FILES([otherlibs/runtime_events/META])
 AC_CONFIG_FILES([otherlibs/eval/META])
+AC_CONFIG_FILES([lean/runtime/META])
 AC_CONFIG_FILES([external/ocaml-jit/lib/META])
 AC_CONFIG_FILES([stdlib/META])
 
@@ -1196,6 +1197,11 @@ AS_CASE([$target],
       [ar_supports_deterministic_archives=true
       mklib="rm -f \$(1) && ${AR} rcD \$(1) \$(2)"],
       [ar_supports_deterministic_archives=false
+      # The ar of macOS does not have the D modifier. With this variable, it
+      # writes zero for the modification times of the files, as D does. All
+      # users of $AR accept a command of several words.
+      AS_CASE([$target],
+        [*-apple-*], [AR="env ZERO_AR_DATE=1 $AR"])
       mklib="rm -f \$(1) && ${AR} rc \$(1) \$(2)"])
   ])
 

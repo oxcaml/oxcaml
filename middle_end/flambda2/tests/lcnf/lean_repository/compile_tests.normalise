@@ -1,0 +1,15 @@
+# The programs of Lean's compile suite (tests/compile) whose output cannot be
+# entirely the same with OxCaml (see dune). Each line names a program and a
+# rule, which is applied to each line of its output, and of the output that
+# Lean expects, before they are compared:
+#   PROGRAM replace "REGEXP" "TEXT"   replaces each match of REGEXP with TEXT
+#   PROGRAM drop "REGEXP"             drops a line that matches REGEXP
+# The regular expressions are those of OCaml's Str library, and the strings
+# are written as in OCaml.
+
+# These programs print after each update whether it was done in place,
+# which depends on reference counts. The contents that they print are still
+# compared.
+bytearray_replicate_shrink replace "in place: \\(true\\|false\\)$" "in place: ?"
+bytearray_uint16_uint64 replace "in place: \\(true\\|false\\)$" "in place: ?"
+bytearray_uint32 replace "in place: \\(true\\|false\\)$" "in place: ?"

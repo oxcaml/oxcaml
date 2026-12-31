@@ -155,6 +155,7 @@ let read_unit_info filename =
       ui_lto_info = uir.uir_lto_info;
       ui_file_sections = sections;
       ui_need_stdlib = uir.uir_need_stdlib;
+      ui_compiled_from_lean = uir.uir_compiled_from_lean;
     }
     in
     (ui, crc)
@@ -345,6 +346,7 @@ let write_unit_info info filename =
     uir_lto_info = info.ui_lto_info;
     uir_sections_length = total_length;
     uir_need_stdlib = info.ui_need_stdlib;
+    uir_compiled_from_lean = info.ui_compiled_from_lean;
   } in
   Misc.protect_output_to_file filename (fun oc ->
   output_string oc cmx_magic_number;
@@ -386,6 +388,7 @@ let build_unit_info ~main_module_block_format ~static_data =
     ui_file_sections =
       File_sections.Builder.build current_unit.uib_file_sections;
     ui_need_stdlib = current_unit.uib_need_stdlib;
+    ui_compiled_from_lean = false;
   }
 
 let save_unit_info filename ~main_module_block_format ~static_data =
