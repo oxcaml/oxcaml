@@ -333,7 +333,11 @@ module Stdlib : sig
     (** [map_sharing f a] is [map f a]. If for all elements of the array
         [f e == e] then [map_sharing f a == a] *)
 
+    (** [of_list_map f l] is [Array.of_list (List.map f l)]. *)
     val of_list_map : ('a -> 'b) -> 'a list -> 'b array
+
+    (** [of_rev_list l] is [Array.of_list (List.rev l)]. *)
+    val of_rev_list : 'a list -> 'a array
 
     val concat_arrays : 'a array array -> 'a array
     (** Concatenate an array of arrays into a single array. *)
