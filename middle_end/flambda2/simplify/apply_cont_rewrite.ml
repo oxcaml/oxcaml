@@ -157,6 +157,13 @@ let extra_args_list rewrite id =
          extra params were not empty for id %a"
         Apply_cont_rewrite_id.print id)
 
+let has_invalid_extra_args rewrite id =
+  try
+    match Id.Map.find id rewrite.extra_args with
+    | Or_invalid.Ok _ -> false
+    | Or_invalid.Invalid -> true
+  with Not_found -> false
+
 let make_rewrite rewrite ~machine_width ~ctx id args : _ Or_invalid.t =
   let invariant_args, args =
     partition_used args rewrite.original_params_usage

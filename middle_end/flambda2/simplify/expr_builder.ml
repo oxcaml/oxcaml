@@ -512,15 +512,18 @@ let rewrite_fixed_arity_continuation0 uacc cont_or_apply_cont ~use_id arity :
   match UE.find_apply_cont_rewrite uenv cont with
   | None -> shortcut_this_continuation_if_possible ()
   | Some rewrite when Apply_cont_rewrite.does_nothing rewrite ->
-    let arity_in_rewrite = Apply_cont_rewrite.original_params_arity rewrite in
-    if not (Flambda_arity.equal_ignoring_subkinds arity arity_in_rewrite)
-    then
-      Misc.fatal_errorf
-        "Arity %a provided to fixed-arity-wrapper addition function does not \
-         match arity %a in rewrite:@ %a"
-        Flambda_arity.print arity Flambda_arity.print arity_in_rewrite
-        Apply_cont_rewrite.print rewrite;
-    shortcut_this_continuation_if_possible ()
+    if Apply_cont_rewrite.has_invalid_extra_args rewrite use_id
+    then Invalid { message = "" }
+    else
+      let arity_in_rewrite = Apply_cont_rewrite.original_params_arity rewrite in
+      if not (Flambda_arity.equal_ignoring_subkinds arity arity_in_rewrite)
+      then
+        Misc.fatal_errorf
+          "Arity %a provided to fixed-arity-wrapper addition function does not \
+           match arity %a in rewrite:@ %a"
+          Flambda_arity.print arity Flambda_arity.print arity_in_rewrite
+          Apply_cont_rewrite.print rewrite;
+      shortcut_this_continuation_if_possible ()
   | Some rewrite -> (
     let new_wrapper params expr =
       let cont = Continuation.create () in
