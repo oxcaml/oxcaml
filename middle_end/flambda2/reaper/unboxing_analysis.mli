@@ -117,6 +117,20 @@ val find_code_metadata :
   Code_id.t ->
   Code_metadata.t option
 
+(* Can only be called for code ids which participated in the solve. *)
+val get_original_params_arity :
+  Code_changes.t ->
+  analysis_scope:Analysis_scope.t ->
+  Code_id.t ->
+  [`Complex] Flambda_arity.t
+
+(* Can only be called for code ids which participated in the solve. *)
+val get_original_result_arity :
+  Code_changes.t ->
+  analysis_scope:Analysis_scope.t ->
+  Code_id.t ->
+  [`Complex] Flambda_arity.t
+
 val pp_result : Format.formatter -> result -> unit
 
 val perform_analysis :
