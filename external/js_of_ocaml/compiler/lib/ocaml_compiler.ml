@@ -321,16 +321,20 @@ end
 module Import_info = struct
   type t = Import_info.t
 
-  type table = t array
+  type table = Cmo_format.crcs
 
   let make name crc =
     Import_info.create
       (Compilation_unit.Name.of_string name)
       ~crc_with_unit:(Option.map ~f:(fun c -> Compilation_unit.of_string name, c) crc)
 
-  let to_list = Array.to_list
+  let to_list tbl =
+    Array.to_list tbl
+    |> List.map ~f:(fun (name, info) -> Import_info.Intf.create name info)
 
-  let of_list = Array.of_list
+  let of_list l =
+    List.map l ~f:(fun i -> Import_info.name i, Import_info.Intf.info i)
+    |> Array.of_list
 
   let name i = Import_info.name i |> Compilation_unit.Name.to_string
 
@@ -419,7 +423,7 @@ module Cmo_format = struct
 
   let primitives (t : t) = t.cu_primitives
 
-  let imports (t : t) = Array.to_list t.cu_imports
+  let imports (t : t) = Import_info.to_list t.cu_imports
 
   let force_link (t : t) = t.cu_force_link
 

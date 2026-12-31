@@ -15,8 +15,9 @@
 
 (* To assign numbers to globals and primitives *)
 
-open! Dynlink_compilerlibs
+open Dynlink_support
 open Cmo_format
+module Config = Dynlink_config
 
 module Style = struct
   let inline_code = Format.pp_print_string
@@ -25,8 +26,7 @@ end
 #25 "bytecomp/symtable.ml"
 module Compunit = struct
   type t = compunit
-  let name (Compunit cu_name) = cu_name
-  let is_packed (Compunit name) = String.contains name '.'
+  let name = Compilation_unit.full_path_as_string
 #32 "bytecomp/symtable.ml"
 end
 #42 "bytecomp/symtable.ml"
@@ -36,7 +36,7 @@ module Global = struct
     | Glob_predef of predef
 
   let name = function
-    | Glob_compunit (Compunit cu) -> cu
+    | Glob_compunit cu -> Compilation_unit.full_path_as_string cu
     | Glob_predef (Predef_exn exn) -> exn
 
   let quote s = "`" ^ s ^ "'"
@@ -46,9 +46,9 @@ module Global = struct
     let open Format in
 #55 "bytecomp/symtable.ml"
     match g with
-    | Glob_compunit (Compunit cu) ->
+    | Glob_compunit cu ->
         fprintf ppf "compilation unit %a"
-          Style.inline_code (quote cu)
+          Style.inline_code (Compilation_unit.full_path_as_string cu)
     | Glob_predef (Predef_exn exn) ->
         fprintf ppf "predefined exception %a"
           Style.inline_code (quote exn)
@@ -262,7 +262,7 @@ let update_global_table () =
 
 type bytecode_sections =
   { symb: GlobalMap.t;
-    crcs: (string * Digest.t option) list;
+    crcs: Cmo_format.crcs;
     prim: string list;
     dlpt: string list }
 
@@ -337,5 +337,8 @@ let hide_additions (st : global_map) =
 #434 "bytecomp/symtable.ml"
 let is_defined_in_global_map (gmap : global_map) global =
   Global.Map.mem global gmap.tbl
+
+let fold_global_map f (gmap : global_map) init =
+  Global.Map.fold f gmap.tbl init
 
 let empty_global_map = GlobalMap.empty
