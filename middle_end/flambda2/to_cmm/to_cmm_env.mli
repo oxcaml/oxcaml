@@ -312,6 +312,15 @@ val inline_variable :
     To_cmm, so should be used with caution. *)
 val find_pure_bound_cmm_expr : t -> Variable.t -> Cmm.expression option
 
+(** [after_unbound_expression env ~effs f] runs [f] on an environment whose
+    delayed bindings may only be substituted where they could be moved past an
+    expression with effects and coeffects [effs]. This is for translating
+    expressions that the generated Cmm evaluates after such an expression when
+    it is not bound in the environment (when it is, [bind_variable] has the same
+    effect on everything translated afterwards). *)
+val after_unbound_expression :
+  t -> effs:Effects_and_coeffects.t -> (t -> t * 'a) -> t * 'a
+
 type flush_mode =
   | Entering_loop
   | Branching_point
