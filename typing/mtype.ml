@@ -689,6 +689,9 @@ let replace_own_copies p =
   let p' = resolve_own_copies p in
   if p' != p && not (applies_own_module p') then Some p' else None
 
+(* Types being cleaned again, which must not be replaced by themselves. *)
+let excluded_replacement_targets : Ident.t list ref = ref []
+
 let replace_own_application p =
   if not !removing_own_applications then None
   else
@@ -696,7 +699,14 @@ let replace_own_application p =
     | Some _ as res -> res
     | None ->
         List.find_map
-          (fun (p0, p') -> if Path.same p0 p then Some p' else None)
+          (fun (p0, (p' : Path.t)) ->
+             if Path.same p0 p
+             && (match p' with
+                 | Pident id ->
+                     not (List.exists (Ident.same id)
+                            !excluded_replacement_targets)
+                 | _ -> true)
+             then Some p' else None)
           !own_type_replacements
 
 let () = Ctype.nondep_replace_path := replace_own_application
@@ -1055,14 +1065,12 @@ and nondep_sig_item_with_row env va ids item =
   | _ -> default ()
 
 (* Where cleaning an item fails on a path [P] (e.g. a value of type
-   [G(N).t], or of a package type [(module G(N).S)]), a copy of the
-   definition of [P] is added to the signature before it, and replaces [P]:
-   the result gets a type (or module type) of its own, as if the functor
-   body had defined [type t = G(N).t]. It is the same type, and types and
-   module types have no runtime components, so this keeps the result sound.
-   (Not for the fields of records or constructors of variants, which become
-   abstract instead: an interface could then require that type item from an
-   implementation that has a name for the path of its own.) *)
+   [G(N).t], a record field of that type, or a package type
+   [(module G(N).S)]), a copy of the definition of [P] is added to the
+   signature before it, and replaces [P]: the result gets a type (or module
+   type) of its own, as if the functor body had defined [type t = G(N).t].
+   It is the same type, and types and module types have no runtime
+   components, so this keeps the result sound. *)
 and nondep_sig_item_synth env va ids item =
   if not (!removing_own_applications && va = Co) then
     nondep_sig_item_with_row env va ids item
@@ -1070,7 +1078,32 @@ and nondep_sig_item_synth env va ids item =
     let rec attempt synthesized fuel =
       Ctype.nondep_last_bad_path := None;
       match nondep_sig_item_with_row env va ids item with
-      | items -> List.rev_append synthesized items
+      | items ->
+          (* A record or variant whose fields or constructors can't be
+             cleaned became abstract: give the result types of its own for
+             the paths in them, and keep its representation. *)
+          begin match item, items with
+          | Sig_type (id, d, _, _), [ Sig_type (_, d', _, _) ]
+            when not (Btype.type_kind_is_abstract d)
+                 && Btype.type_kind_is_abstract d'
+                 && fuel > 0 && !synth_budget > 0 ->
+              begin match kind_failure env ids d with
+              | Some p ->
+                  begin match synthesize env ids p with
+                  | Some new_item ->
+                      decr synth_budget;
+                      let saved = !excluded_replacement_targets in
+                      excluded_replacement_targets := id :: saved;
+                      Misc.try_finally
+                        ~always:(fun () ->
+                          excluded_replacement_targets := saved)
+                        (fun () -> attempt (new_item :: synthesized) (fuel - 1))
+                  | None -> List.rev_append synthesized items
+                  end
+              | None -> List.rev_append synthesized items
+              end
+          | _ -> List.rev_append synthesized items
+          end
       | exception (Ctype.Nondep_cannot_erase _ as exn)
         when fuel > 0 && !synth_budget > 0 ->
           decr synth_budget;
@@ -1085,6 +1118,21 @@ and nondep_sig_item_synth env va ids item =
           end
     in
     attempt [] 20
+
+(* The first path that can't be removed from the fields or constructors of
+   [decl]. *)
+and kind_failure env ids decl =
+  let exception Failed of Path.t option in
+  let check ty =
+    Ctype.nondep_last_bad_path := None;
+    match Ctype.nondep_type env ids ty with
+    | _ -> ()
+    | exception Ctype.Nondep_cannot_erase _ ->
+        raise (Failed !Ctype.nondep_last_bad_path)
+  in
+  match Btype.iter_type_expr_kind check decl.type_kind with
+  | () -> None
+  | exception Failed p -> p
 
 (* A type or module type item of the signature being cleaned defined as
    [p], replacing it from now on. *)

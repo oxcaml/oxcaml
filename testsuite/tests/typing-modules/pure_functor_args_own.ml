@@ -550,6 +550,86 @@ module MS :
 val same : bool = true
 |}]
 
+(* Records whose fields can't be cleaned keep their representation, with
+   types of their own for the paths in them *)
+module LL (T : S) = struct type 'a t = { v : 'a; w : T.t } end [@@pure]
+module MM (T : S) = struct
+  module Lane_latch = LL (T)
+  module type S = sig
+    module O : sig
+      type 'a t = { port_id : 'a; lane_latch : 'a Lane_latch.t }
+    end
+  end
+end [@@pure]
+module Cap (T : S) : MM(T).S = struct
+  module O = struct
+    type 'a t = { port_id : 'a; lane_latch : 'a MM(T).Lane_latch.t }
+  end
+end [@@pure]
+module type MC = functor (X : S) -> sig
+  module Tap : S
+  module Capture : module type of Cap (Tap)
+end
+module FC : MC = functor (X : S) -> struct
+  module Tap = struct type t = X.t let r = ref 0 end
+  module Capture = Cap (Tap)
+end
+module C = FC (B)
+let port (x : _ C.Capture.O.t) = x.port_id
+[%%expect{|
+module LL :
+  functor [@pure] (T : S) -> sig type 'a t = { v : 'a; w : T.t; } end
+module MM :
+  functor [@pure] (T : S) ->
+    sig
+      module Lane_latch :
+        sig type 'a t = 'a LL(T).t = { v : 'a; w : T.t; } end
+      module type S =
+        sig
+          module O :
+            sig
+              type 'a t = { port_id : 'a; lane_latch : 'a Lane_latch.t; }
+            end
+        end
+    end
+module Cap : functor [@pure] (T : S) -> MM(T).S
+module type MC =
+  functor (X : S) ->
+    sig
+      module Tap : S
+      module Capture :
+        sig
+          module O :
+            sig
+              type nonrec 'a LL(Tap).t = { v : 'a; w : Tap.t; }
+              type 'a t = { port_id : 'a; lane_latch : 'a LL(Tap).t; }
+            end
+        end
+    end
+module FC : MC
+module C :
+  sig
+    module Tap : sig type t = FC(B).Tap.t end
+    module Capture :
+      sig
+        module O :
+          sig
+            type nonrec 'a LL(Tap).t =
+              'a FC(B).Capture.O.LL(Tap).t = {
+              v : 'a;
+              w : Tap.t;
+            }
+            type 'a t =
+              'a FC(B).Capture.O.t = {
+              port_id : 'a;
+              lane_latch : 'a LL(Tap).t;
+            }
+          end
+      end
+  end
+val port : 'a C.Capture.O.t -> 'a = <fun>
+|}]
+
 (* Types defined in inner functors are not used for later occurrences *)
 module H13 (X : S) = struct
   let r = ref 0
