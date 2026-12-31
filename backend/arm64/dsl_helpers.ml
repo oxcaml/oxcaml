@@ -223,7 +223,8 @@ type 'a stack_result =
   | Stack_large_offset_sp of { bytes : int }
   | Stack_large_offset_domainstate of { bytes : int }
 
-let stack ~stack_offset ~contains_calls ~num_stack_slots (r : Reg.t) =
+let stack ?access_size ~stack_offset ~contains_calls ~num_stack_slots
+    (r : Reg.t) =
   let slot_offset loc stack_class =
     let offset =
       Proc.slot_offset loc ~stack_class ~stack_offset
@@ -234,8 +235,9 @@ let stack ~stack_offset ~contains_calls ~num_stack_slots (r : Reg.t) =
     | Bytes_relative_to_domainstate_pointer _ ->
       Misc.fatal_errorf "Not a stack slot"
   in
-  (* Scale is the access size in bytes, determined by the register type *)
-  let scale =
+  (* Scale is the access size in bytes, determined by the register type unless
+     given explicitly *)
+  let size_of_typ () =
     match r.typ with
     | Val | Int | Addr | Float | Static_block | Code_pointer
     | Out_of_heap_data_pointer ->
@@ -245,6 +247,9 @@ let stack ~stack_offset ~contains_calls ~num_stack_slots (r : Reg.t) =
     | Valx2 | Vec256 | Vec512 | Mask ->
       Misc.fatal_errorf "Dsl_helpers.stack: unsupported register type %a"
         Printreg.reg r
+  in
+  let scale =
+    match access_size with Some size -> size | None -> size_of_typ ()
   in
   match r.loc with
   | Stack (Domainstate n) -> (

@@ -1,0 +1,44 @@
+(executable
+ (name gen)
+ (modules gen))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   t.ml
+   (run ./gen.exe ml))))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   stubs.c
+   (run ./gen.exe c))))
+
+(executable
+ (name t)
+ (modules t)
+ (enabled_if
+  (= %{context_name} "main"))
+ (libraries stdlib_stable)
+ (foreign_stubs
+  (language c)
+  (names stubs)))
+
+(rule
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   t.output
+   (run ./t.exe))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (diff t.expected t.output)))
