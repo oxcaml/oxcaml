@@ -23,10 +23,12 @@ module Make (B : Backend.S) : sig
   (** All unreleased scopes, in creation order. *)
   val live : unit -> t list
 
-  (* CR lstevenson: why are there 3 add functions, instead of just one that takes a packed target? *)
+  (* XCR lstevenson: why are there 3 add functions, instead of just one that
+     takes a packed target? *)
 
-  (** Each [add_*] call ignores duplicates and passes any new targets to
-      [B.register] in one batch. Adding to a released scope raises [Failure]. *)
+  (** [B.register] takes targets of a single kind, so there's one [add_*]
+      function per kind. Each call ignores duplicates and registers all new
+      targets in one batch. Adding to a released scope raises [Failure]. *)
 
   (** File contents, by path. *)
   val add_files : t -> Path.t list -> unit

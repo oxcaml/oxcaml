@@ -194,19 +194,16 @@ let%expect_test
       "hidden1/private1b.cmi";
       "hidden2/private2.cmi"
     ] (fun ~root (module Io : Io.S) ->
-      (* CR lstevenson: these should prob get inlined *)
-      let visible1 = root ^/ "visible1" in
-      let visible2 = root ^/ "visible2" in
-      let hidden1 = root ^/ "hidden1" in
-      let hidden2 = root ^/ "hidden2" in
       let read path =
         ignore (Io.dir_entries (root ^/ Filename.dirname path) : string list);
         read_file (module Io) ~root path
       in
       let request = Io.Scope.Persistent.create ~name:"request" in
       let typer =
-        Io.Scope.Typer.create ~name:"typer" ~visible_dirs:[ visible1; visible2 ]
-          ~hidden_dirs:[ hidden1; hidden2 ]
+        (* XCR lstevenson: these should prob get inlined *)
+        Io.Scope.Typer.create ~name:"typer"
+          ~visible_dirs:[ root ^/ "visible1"; root ^/ "visible2" ]
+          ~hidden_dirs:[ root ^/ "hidden1"; root ^/ "hidden2" ]
       in
       Io.Scope.with_persistent request (fun () ->
           read "visible1/public1.cmi";
