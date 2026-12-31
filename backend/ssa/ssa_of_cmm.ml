@@ -22,8 +22,14 @@ open! Int_replace_polymorphic_compare
 (** Cmm → SSA conversion.
 
     Walks a [Cmm.fundecl] in expression order, emitting into an
-    [under_construction Ssa.graph]. Operation-level lowering is delegated to
-    {!Cfg_selectgen} via [Cfg_selectgen.select_operation].
+    [under_construction Ssa.Unselected.graph], whose instructions hold [Cmm]
+    operations and constants ({!Ssa.Cmm_op}), which {!Ssa_selection} lowers
+    later. Calls and branch conditions, which shape the control flow of the
+    graph, are chosen here, by {!Cfg_selectgen}.
+
+    The order of evaluation is that of {!Cfg_selectgen}, including the deferral
+    of simple subexpressions by [Select_utils.emit_parts_list], which
+    {!Ssa_selection} relies on to see the same operand trees.
 
     Trap handling: [Cexit]'s trap actions are emitted as [Push_trap] /
     [Pop_trap] body instructions. In contrast to {!Cfg_selectgen}, we do not
@@ -42,6 +48,9 @@ module VP = Backend_var.With_provenance
 module Sel = Cfg_selectgen.Make (Cfg_selection)
 module Or_never_returns = SU.Or_never_returns
 open! Or_never_returns.Syntax
+module Cmm_constant = Ssa.Cmm_constant
+module Cmm_op = Ssa.Cmm_op
+module Ssa = Ssa.Unselected
 open Ssa.Export
 
 type block = under_construction Block.t
@@ -50,8 +59,19 @@ type value = under_construction Ssa.Value.t
 
 type result = value array Or_never_returns.t
 
+(* The let-bindings recorded for [Ssa_selection.cmm_lets], and the instructions
+   they are recorded for. *)
+type lets =
+  { bindings :
+      ( under_construction,
+        under_construction Instruction.Id.t list option )
+      Instruction.Id.Tbl.t;
+    mutable bodies : under_construction Instruction.Id.t list
+  }
+
 type env =
   { graph : under_construction Ssa.graph;
+    lets : lets;
     vars : value array V.Map.t;
     static_exceptions : block Static_label.Map.t;
     (* Set while emitting the body of a [Ccatch] handler marked [is_cold], so
@@ -66,17 +86,10 @@ let env_find v env =
 let env_add v instrs env =
   { env with vars = V.Map.add (VP.var v) instrs env.vars }
 
-let size_of_cmm_expr env e =
-  SU.size_expr_with e ~size_of_var:(fun id ->
-      env_find id env
-      |> Array.fold_left (fun acc i -> acc + SU.size_component (Value.typ i)) 0)
-
 let emit_op env c op dbg typ args = Cursor.emit_op env.graph c op dbg typ args
 
-(* Emit an operation that produces no results, e.g. a store or a
-   name-for-debugger marker. *)
-let emit_op_nores env c op dbg args =
-  ignore (emit_op env c op dbg [||] args : value array)
+let emit_constant env c (const : Cmm_constant.t) dbg : result =
+  Ok (emit_op env c (Constant const) dbg (Cmm_constant.machtype const) [||])
 
 let finish_block env c ~dbg term = Cursor.finish_block env.graph c ~dbg term
 
@@ -102,15 +115,41 @@ let emit_name_for_debugger env c v args =
   match VP.provenance v with
   | None -> ()
   | Some _ as provenance ->
-    emit_op_nores env c
-      (Operation.Name_for_debugger
-         { ident = VP.var v;
-           which_parameter =
-             Cfg_selectgen.which_parameter_of_provenance provenance;
-           provenance;
-           regs = [||]
-         })
-      Debuginfo.none args
+    let (_ : value array) =
+      emit_op env c
+        (Name_for_debugger
+           { ident = VP.var v;
+             which_parameter =
+               Cfg_selectgen.which_parameter_of_provenance provenance;
+             provenance
+           })
+        Debuginfo.none [||] args
+    in
+    ()
+
+(* Record [Clet (v, e1, e2)] for [Ssa_selection.cmm_lets], given the values
+   [bound] of [e1] and [body] of [e2]. *)
+let record_let lets v (e1 : Cmm.expression) ~(bound : value array)
+    ~(body : value array) =
+  match[@warning "-fragile-match"] body with
+  | [| Res ({ id = body; name = None; _ }, 0) |] ->
+    let bindings =
+      match Instruction.Id.Tbl.find_opt lets.bindings body with
+      | Some bindings -> bindings
+      | None ->
+        lets.bodies <- body :: lets.bodies;
+        Some []
+    in
+    let bindings =
+      match[@warning "-fragile-match"] e1, bound with
+      | Cvar _, _ -> bindings
+      | _, [| Res ({ id; name = Some name; _ }, 0) |]
+        when V.same name (VP.var v) && Option.is_none (VP.provenance v) ->
+        Option.map (List.cons id) bindings
+      | _, _ -> None
+    in
+    Instruction.Id.Tbl.replace lets.bindings body bindings
+  | _ -> ()
 
 let bind_let env c v args =
   let env = env_add v args env in
@@ -121,40 +160,26 @@ let bind_let env c v args =
 
 let emit_branch env c (test : Operation.test) rarg ~dbg ~true_block ~false_block
     =
-  let make_cond op args = (emit_op env c op dbg Cmm.typ_int args).(0) in
-  (* A boolean branch is a two-target switch: [targets.(0)] is the false edge,
-     [targets.(1)] the true edge. The condition is always a 0/1 comparison. *)
-  let branch index ~true_block ~false_block : under_construction Terminator.t =
-    Switch { index; targets = [| false_block; true_block |] }
-  in
-  let term : under_construction Terminator.t =
+  let (condition : Cmm_op.condition), args, negate =
     match test with
-    | Itruetest ->
-      branch
-        (make_cond (Intop_imm (Icomp Cne, 0)) [| rarg.(0) |])
-        ~true_block ~false_block
-    | Ifalsetest ->
-      branch
-        (make_cond (Intop_imm (Icomp Ceq, 0)) [| rarg.(0) |])
-        ~true_block ~false_block
-    | Iinttest cmp ->
-      branch (make_cond (Intop (Icomp cmp)) rarg) ~true_block ~false_block
+    | Itruetest -> Int_comparison_imm (Cne, 0), [| rarg.(0) |], false
+    | Ifalsetest -> Int_comparison_imm (Ceq, 0), [| rarg.(0) |], false
+    | Iinttest cmp -> Int_comparison cmp, rarg, false
     | Iinttest_imm (cmp, n) ->
-      branch
-        (make_cond (Intop_imm (Icomp cmp, n)) [| rarg.(0) |])
-        ~true_block ~false_block
-    | Ifloattest (w, cmp) ->
-      branch (make_cond (Floatop (w, Icompf cmp)) rarg) ~true_block ~false_block
-    | Ioddtest ->
-      branch
-        (make_cond (Intop_imm (Iand, 1)) [| rarg.(0) |])
-        ~true_block ~false_block
-    | Ieventest ->
-      branch
-        (make_cond (Intop_imm (Iand, 1)) [| rarg.(0) |])
-        ~true_block:false_block ~false_block:true_block
+      Int_comparison_imm (cmp, n), [| rarg.(0) |], false
+    | Ifloattest (width, cmp) -> Float_comparison (width, cmp), rarg, false
+    | Ioddtest -> Is_odd, [| rarg.(0) |], false
+    | Ieventest -> Is_odd, [| rarg.(0) |], true
   in
-  finish_block env c ~dbg term
+  let index = (emit_op env c (Condition condition) dbg Cmm.typ_int args).(0) in
+  (* A boolean branch is a two-target switch: [targets.(0)] is the false edge,
+     [targets.(1)] the true edge. The condition is always 0 or 1. *)
+  let targets =
+    if negate
+    then [| true_block; false_block |]
+    else [| false_block; true_block |]
+  in
+  finish_block env c ~dbg (Switch { index; targets })
 
 let rec emit_parts_list env c exp_list :
     (Cmm.expression list * env) Or_never_returns.t =
@@ -176,80 +201,15 @@ and emit_tuple env c exp_list : result =
   let* l = emit_list exp_list in
   Ok (Array.concat l)
 
-and emit_stores env c dbg (args : Cmm.expression list) regs_addr =
-  let byte_offset = ref (-Arch.size_int) in
-  let addressing_mode =
-    ref (Arch.offset_addressing Arch.identity_addressing !byte_offset)
-  in
-  let base = ref regs_addr in
-  let reset_addressing () =
-    let tmp =
-      (emit_op env c
-         (SU.make_const_int (Nativeint.of_int !byte_offset))
-         dbg Cmm.typ_int [||]).(0)
-    in
-    assert (!byte_offset > 0);
-    let new_base =
-      (emit_op env c (Operation.Intop Iadd) dbg Cmm.typ_addr [| !base; tmp |]).(0)
-    in
-    base := new_base;
-    byte_offset := 0;
-    addressing_mode := Arch.identity_addressing
-  in
-  let advance bytes =
-    byte_offset := !byte_offset + bytes;
-    match Cfg_selection.is_offset_out_of_range !byte_offset with
-    | Within_range ->
-      addressing_mode := Arch.offset_addressing !addressing_mode bytes
-    | Out_of_range -> reset_addressing ()
-  in
-  let is_store (op : Operation.t) =
-    match[@warning "-fragile-match"] op with
-    | Store (_, _, _) -> true
-    | _ -> false
-  in
-  let for_one_arg arg =
-    let original_arg = arg in
-    let select_store_result =
-      Cfg_selection.select_store ~is_assign:false !addressing_mode arg
-    in
-    let arg : Cmm.expression =
-      match select_store_result with
-      | Maybe_out_of_range | Use_default -> arg
-      | Rewritten (_, arg) -> arg
-    in
-    match emit env c arg ~tail:false with
-    | Ok regs -> (
-      let operation_replacing_store =
-        match select_store_result with
-        | Maybe_out_of_range -> None
-        | Rewritten (op, _) -> if is_store op then None else Some op
-        | Use_default -> None
-      in
-      match operation_replacing_store with
-      | None ->
-        Array.iter
-          (fun (r : value) ->
-            let chunk = SU.chunk_of_machtype_component (Value.typ r) in
-            emit_op_nores env c
-              (Operation.Store (chunk, !addressing_mode, false))
-              dbg [| r; !base |];
-            advance (Select_utils.size_component (Value.typ r)))
-          regs
-      | Some op ->
-        emit_op_nores env c op dbg (Array.append regs [| !base |]);
-        advance (size_of_cmm_expr env original_arg))
-    | Never_returns -> Misc.fatal_error "Ssa_of_cmm.emit_stores: never_returns"
-  in
-  List.iter for_one_arg args
-
 and emit env c (exp : Cmm.expression) ~tail : result =
   let* r =
     match exp with
     | Clet (v, e1, e2) ->
       let* r1 = emit env c e1 ~tail:false in
       let env = bind_let env c v r1 in
-      emit env c e2 ~tail
+      let* r2 = emit env c e2 ~tail in
+      record_let env.lets v e1 ~bound:r1 ~body:r2;
+      Ok r2
     (* CR ttebbi: Unlike [Cfg_selectgen], we drop the phantom let instead of
        recording the variable it brings into scope. We should track the in-scope
        phantom set in the SSA graph (see [Cfg_of_ssa.make_instr]). *)
@@ -272,27 +232,15 @@ and emit env c (exp : Cmm.expression) ~tail : result =
     | Ccatch (_, [], e1) -> emit env c e1 ~tail
     | Ccatch (_flag, handlers, body) -> emit_catch env c ~tail handlers body
     (* Leaf expressions *)
-    | Cconst_int (n, dbg) ->
-      let op = SU.make_const_int (Nativeint.of_int n) in
-      Ok (emit_op env c op dbg Cmm.typ_int [||])
-    | Cconst_natint (n, dbg) ->
-      Ok (emit_op env c (SU.make_const_int n) dbg Cmm.typ_int [||])
-    | Cconst_float32 (n, dbg) ->
-      let op = SU.make_const_float32 n in
-      Ok (emit_op env c op dbg Cmm.typ_float32 [||])
-    | Cconst_float (n, dbg) ->
-      let op = SU.make_const_float (Int64.bits_of_float n) in
-      Ok (emit_op env c op dbg Cmm.typ_float [||])
-    | Cconst_vec128 (bits, dbg) ->
-      Ok (emit_op env c (SU.make_const_vec128 bits) dbg Cmm.typ_vec128 [||])
-    | Cconst_vec256 (bits, dbg) ->
-      Ok (emit_op env c (Operation.Const_vec256 bits) dbg Cmm.typ_vec256 [||])
-    | Cconst_vec512 (bits, dbg) ->
-      Ok (emit_op env c (Operation.Const_vec512 bits) dbg Cmm.typ_vec512 [||])
-    | Cconst_mask (bits, dbg) ->
-      Ok (emit_op env c (Operation.Const_mask bits) dbg Cmm.typ_mask [||])
-    | Cconst_symbol (n, dbg) ->
-      Ok (emit_op env c (SU.make_const_symbol n) dbg n.sym_type [||])
+    | Cconst_int (n, dbg) -> emit_constant env c (Int n) dbg
+    | Cconst_natint (n, dbg) -> emit_constant env c (Natint n) dbg
+    | Cconst_float32 (n, dbg) -> emit_constant env c (Float32 n) dbg
+    | Cconst_float (n, dbg) -> emit_constant env c (Float n) dbg
+    | Cconst_vec128 (bits, dbg) -> emit_constant env c (Vec128 bits) dbg
+    | Cconst_vec256 (bits, dbg) -> emit_constant env c (Vec256 bits) dbg
+    | Cconst_vec512 (bits, dbg) -> emit_constant env c (Vec512 bits) dbg
+    | Cconst_mask (bits, dbg) -> emit_constant env c (Mask bits) dbg
+    | Cconst_symbol (sym, dbg) -> emit_constant env c (Symbol sym) dbg
     | Cvar v -> Ok (env_find v env)
     | Ctuple [] -> Ok [||]
     | Ctuple exp_list ->
@@ -403,54 +351,24 @@ and emit_call env c ~ty ~nontail (new_op : Cfg.terminator) arg_instrs dbg :
       (Printcfg.terminator_desc ~sep:"")
       new_op
 
-and emit_expr_op env c ~tail op args dbg : result =
+and emit_expr_op env c ~tail (op : Cmm.operation) args dbg : result =
   let* simple_args, env = emit_parts_list env c args in
   let ty = SU.oper_result_type op in
-  let new_op, new_args =
-    Sel.select_operation op simple_args dbg ~label_after:Label.none
+  let emit_cmm_operation () =
+    let* arg_instrs = emit_tuple env c simple_args in
+    Ok (emit_op env c (Operation op) dbg ty arg_instrs)
   in
-  match new_op with
-  | Basic (Op (Alloc { bytes = _; mode; dbginfo = [placeholder] })) ->
-    let bytes =
-      List.fold_left (fun acc arg -> acc + size_of_cmm_expr env arg) 0 new_args
-    in
-    let alloc_words = (bytes + Arch.size_addr - 1) / Arch.size_addr in
-    let op =
-      Operation.Alloc
-        { bytes = alloc_words * Arch.size_addr;
-          dbginfo = [{ placeholder with alloc_words; alloc_dbg = dbg }];
-          mode
-        }
-    in
-    let rd = (emit_op env c op dbg Cmm.typ_val [||]).(0) in
-    emit_stores env c dbg new_args rd;
-    Ok [| rd |]
-  | Basic (Op (Alloc _)) ->
-    Misc.fatal_error "Alloc is expected to have exactly one dbginfo"
-  | Terminator _
-  | Basic
-      ( Op
-          ( Move | Spill | Reload | Opaque | Begin_region | End_region | Dls_get
-          | Tls_get | Domain_index | Thread_self_id | Poll | Pause
-          | Trace_pc_guard_gate | Trace_pc_guard _ | Const_int _
-          | Const_float32 _ | Const_float _ | Const_symbol _ | Const_vec128 _
-          | Const_vec256 _ | Const_vec512 _ | Const_mask _ | Stackoffset _
-          | Load _
-          | Store (_, _, _)
-          | Intop _ | Int128op _
-          | Intop_imm (_, _)
-          | Intop_atomic _
-          | Floatop (_, _)
-          | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_is_enabled _
-          | Specific _ | Name_for_debugger _ )
-      | Reloadretaddr | Prologue | Epilogue | Pushtrap _ | Poptrap _
-      | Stack_check _ ) -> (
-    let* arg_instrs = emit_tuple env c new_args in
-    match new_op with
-    | Terminator term ->
+  match op with
+  | Capply _ | Cextcall _ | Cprobe _ -> (
+    (* Whether the operation is a call is decided by [Cfg_selectgen], as in the
+       legacy pipeline. Builtins that it turns into instructions are selected
+       again by [Ssa_selection]. *)
+    match Sel.select_operation op simple_args dbg ~label_after:Label.none with
+    | Terminator term, new_args ->
+      let* arg_instrs = emit_tuple env c new_args in
       let nontail =
         match[@warning "-fragile-match"] op with
-        | Cmm.Capply { region; returns; _ } -> (
+        | Capply { region; returns; _ } -> (
           match (region : Lambda.region_close) with
           | Rc_normal ->
             (* A call that never returns gets an [Unreachable] continuation,
@@ -464,12 +382,18 @@ and emit_expr_op env c ~tail op args dbg : result =
         | _ -> false
       in
       emit_call env c ~ty ~nontail term arg_instrs dbg
-    | Basic (Op op) -> Ok (emit_op env c op dbg ty arg_instrs)
-    | Basic
-        (( Reloadretaddr | Prologue | Epilogue | Pushtrap _ | Poptrap _
-         | Stack_check _ ) as basic) ->
-      Misc.fatal_errorf "Ssa_of_cmm: unexpected basic (%a)" Printcfg.basic_desc
-        basic)
+    | Basic _, _ -> emit_cmm_operation ())
+  | Cload _ | Calloc _ | Cstore _ | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _
+  | Cmodi _ | Caddi128 | Csubi128 | Cmuli64 _ | Cand | Cor | Cxor | Cnot | Clsl
+  | Clsr | Casr | Cbswap _ | Ccsel _ | Cclz | Cctz | Cpopcnt | Cprefetch _
+  | Catomic _ | Ccmpi _ | Caddv | Cadda | Cnegf _ | Cabsf _ | Caddf _ | Csubf _
+  | Cmulf _ | Cdivf _ | Cpackf32 | Creinterpret_cast _ | Cstatic_cast _
+  | Ccmpf _ | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion
+  | Cdls_get | Ctls_get | Cdomain_index | Cthread_self_id | Cpoll | Cpause ->
+    emit_cmm_operation ()
+  | Craise _ | Ctuple_field _ ->
+    Misc.fatal_errorf "Ssa_of_cmm: unexpected operation %s"
+      (Printcmm.operation dbg op)
 
 and emit_ifthenelse env c ~tail econd ~ifso_dbg ifa eif ~ifnot_dbg elsea eelse
     ~dbg : result =
@@ -624,9 +548,11 @@ and join env c (results : (result * Cursor.t) array) : result =
     Ok (Block.params join_block)
 
 let emit_function (graph : under_construction Ssa.graph) (cmm : Cmm.fundecl) :
-    finished Ssa.graph =
+    finished Ssa.graph * Ssa_selection.cmm_lets =
+  let lets = { bindings = Instruction.Id.Tbl.create 16; bodies = [] } in
   let env =
     { graph;
+      lets;
       vars = V.Map.empty;
       static_exceptions = Static_label.Map.empty;
       cold = false
@@ -644,10 +570,20 @@ let emit_function (graph : under_construction Ssa.graph) (cmm : Cmm.fundecl) :
   in
   let r = emit env (Cursor.start (Ssa.entry graph)) cmm.fun_body ~tail:true in
   assert (match r with Never_returns -> true | Ok _ -> false);
-  Ssa.finish_graph graph
+  let graph = Ssa.finish_graph graph in
+  let cmm_lets = Instruction.Id.Tbl.create 16 in
+  List.iter
+    (fun body ->
+      Instruction.Id.Tbl.replace cmm_lets
+        (Instruction.Id.finished body)
+        (Option.map
+           (List.map Instruction.Id.finished)
+           (Instruction.Id.Tbl.find lets.bindings body)))
+    lets.bodies;
+  graph, cmm_lets
 
-let convert ~ppf_dump (cmm : Cmm.fundecl) ~keep_unused_ops : finished Ssa.graph
-    =
+let convert ~ppf_dump (cmm : Cmm.fundecl) ~keep_unused_ops :
+    finished Ssa.graph * Ssa_selection.cmm_lets =
   try
     let function_info : Ssa.Function_info.t =
       { sym_name = cmm.fun_name.sym_name;

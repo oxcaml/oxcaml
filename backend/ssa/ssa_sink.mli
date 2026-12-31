@@ -6,4 +6,6 @@ open! Int_replace_polymorphic_compare [@@ocaml.warning "-66"]
     into blocks that are not executed on every path, so that they are only
     computed on the paths that need them. *)
 val run :
-  ppf_dump:Format.formatter -> Ssa.finished Ssa.graph -> Ssa.finished Ssa.graph
+  ppf_dump:Format.formatter ->
+  Ssa.Selected.finished Ssa.Selected.graph ->
+  Ssa.Selected.finished Ssa.Selected.graph
