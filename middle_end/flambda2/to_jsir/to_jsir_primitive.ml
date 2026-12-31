@@ -378,6 +378,14 @@ let check_my_closure ~env x =
          closure variable or symbol)"
         Reg_width_const.print const)
 
+let project_function_slot ~env ~res ~move_to x =
+  check_my_closure ~env x;
+  Some (To_jsir_env.get_function_slot_exn env move_to), env, res
+
+let project_value_slot ~env ~res ~value_slot x =
+  check_my_closure ~env x;
+  Some (To_jsir_env.get_value_slot_exn env value_slot), env, res
+
 let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
   let use_prim' prim = use_prim' ~env ~res prim [x] in
   match f with
@@ -594,11 +602,9 @@ let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
     (* everything is untagged and "unboxed" in JS: see README *)
     identity ~env ~res x
   | Project_function_slot { move_from = _; move_to } ->
-    check_my_closure ~env x;
-    Some (To_jsir_env.get_function_slot_exn env move_to), env, res
+    project_function_slot ~env ~res ~move_to x
   | Project_value_slot { project_from = _; value_slot } ->
-    check_my_closure ~env x;
-    Some (To_jsir_env.get_value_slot_exn env value_slot), env, res
+    project_value_slot ~env ~res ~value_slot x
   | Is_boxed_float -> (
     match Clflags.jsir_target_exn () with
     | Js ->

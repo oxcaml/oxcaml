@@ -268,17 +268,17 @@ let emit_definitions_for_component ~env ~res definitions component =
   with_allocated_blocks ~env ~res ~defer_initialise:cyclic definitions indices
     ~f:(emit_closures ~env definitions indices)
 
+(* Reserve all symbols before translating bodies, since static definitions may
+   refer to one another in any order. *)
+let reserve_symbols ~env symbols =
+  Symbol.Set.fold
+    (fun symbol env ->
+      To_jsir_env.add_symbol_without_registering env symbol (Jsir.Var.fresh ()))
+    symbols env
+
 let translate ~env ~res ~translate_body bound_static consts =
-  (* Reserve all symbols before translating bodies, since static definitions may
-     refer to one another in any order. *)
   let symbols = Bound_static.symbols_being_defined bound_static in
-  let env =
-    Symbol.Set.fold
-      (fun symbol env ->
-        To_jsir_env.add_symbol_without_registering env symbol
-          (Jsir.Var.fresh ()))
-      symbols env
-  in
+  let env = reserve_symbols ~env symbols in
   let env, res =
     Static_const_group.match_against_bound_static consts bound_static
       ~init:(env, res)

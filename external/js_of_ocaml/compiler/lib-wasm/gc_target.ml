@@ -1431,6 +1431,14 @@ module Closure = struct
     | [ (g, _) ] -> Code.Var.equal f g
     | _ :: r -> is_last_fun r f
 
+  (* Must match [Type.code_pointer_fields]. *)
+  let code_pointers ~cps ~arity f =
+    match arity with
+    | 0 | 1 -> return [ W.RefFunc f ]
+    | _ ->
+        let* curry_fun = need_curry_fun ~cps ~arity in
+        return [ W.RefFunc curry_fun; RefFunc f ]
+
   let translate ~context ~closures ~cps ~no_code_pointer f =
     let info = Code.Var.Map.find f closures in
     let free_variables = get_free_variables ~context info in
@@ -1441,8 +1449,8 @@ module Closure = struct
            free_variables));
     let _, arity = List.find ~f:(fun (f', _) -> Code.Var.equal f f') info.functions in
     let arity = if cps then arity - 1 else arity in
-    let* curry_fun =
-      if arity > 1 && not no_code_pointer then need_curry_fun ~cps ~arity else return f
+    let* code_pointers =
+      if no_code_pointer then return [] else code_pointers ~cps ~arity f
     in
     if List.is_empty free_variables
     then
@@ -1456,14 +1464,7 @@ module Closure = struct
         register_global
           name
           { mut = false; typ = Type.value }
-          (W.StructNew
-             ( typ
-             , if no_code_pointer
-               then []
-               else
-                 match arity with
-                 | 0 | 1 -> [ W.RefFunc f ]
-                 | _ -> [ RefFunc curry_fun; RefFunc f ] ))
+          (W.StructNew (typ, code_pointers))
       in
       return (W.GlobalGet name)
     else
@@ -1481,16 +1482,7 @@ module Closure = struct
       | [ _ ] ->
           let* typ = Type.env_type ~cps ~arity ~no_code_pointer ~env_type_id ~env_type in
           let* l = expression_list load free_variables in
-          return
-            (W.StructNew
-               ( typ
-               , (if no_code_pointer
-                  then []
-                  else
-                    match arity with
-                    | 0 | 1 -> [ W.RefFunc f ]
-                    | _ -> [ RefFunc curry_fun; RefFunc f ])
-                 @ l ))
+          return (W.StructNew (typ, code_pointers @ l))
       | (g, _) :: _ as functions ->
           let function_count = List.length functions in
           let* env_typ = Type.rec_env_type ~function_count ~env_type_id ~env_type in
@@ -1525,16 +1517,7 @@ module Closure = struct
           in
           let res =
             let* env = env in
-            return
-              (W.StructNew
-                 ( typ
-                 , (if no_code_pointer
-                    then []
-                    else
-                      match arity with
-                      | 0 | 1 -> [ W.RefFunc f ]
-                      | _ -> [ RefFunc curry_fun; RefFunc f ])
-                   @ [ env ] ))
+            return (W.StructNew (typ, code_pointers @ [ env ]))
           in
           if is_last_fun functions f
           then
@@ -1649,14 +1632,9 @@ module Closure = struct
     let arity = if cps then 1 else if arity > 4 then 1 else arity in
     let* dummy_fun = need_dummy_fun ~cps ~arity in
     let* ty = Type.dummy_closure_type ~cps ~arity in
-    let* curry_fun = if arity > 1 then need_curry_fun ~cps ~arity else return dummy_fun in
+    let* code_pointers = code_pointers ~cps ~arity dummy_fun in
     let* cl_typ = Type.closure_type ~usage:`Alloc ~cps arity in
-    let closure_contents =
-      match arity with
-      | 0 | 1 -> [ W.RefFunc dummy_fun; RefNull (Type cl_typ) ]
-      | _ -> [ RefFunc curry_fun; RefFunc dummy_fun; RefNull (Type cl_typ) ]
-    in
-    return (W.StructNew (ty, closure_contents))
+    return (W.StructNew (ty, code_pointers @ [ W.RefNull (Type cl_typ) ]))
 end
 
 module Math = struct
