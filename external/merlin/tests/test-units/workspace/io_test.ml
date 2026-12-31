@@ -200,7 +200,6 @@ let%expect_test
       in
       let request = Io.Scope.Persistent.create ~name:"request" in
       let typer =
-        (* XCR lstevenson: these should prob get inlined *)
         Io.Scope.Typer.create ~name:"typer"
           ~visible_dirs:[ root ^/ "visible1"; root ^/ "visible2" ]
           ~hidden_dirs:[ root ^/ "hidden1"; root ^/ "hidden2" ]
