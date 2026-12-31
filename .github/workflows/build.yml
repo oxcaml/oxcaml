@@ -36,6 +36,7 @@ jobs:
             build_ast_dependent_libs: true
             check_installed: true
             check_hacking: true
+            dump_types: true
             sysdeps: gdb
 
           - name: dissector-assembler (x86_64-linux)
@@ -418,6 +419,23 @@ jobs:
           BUILD_OCAMLPARAM: ${{ matrix.build_ocamlparam }}
           OCAMLPARAM: ${{ matrix.ocamlparam }}
           USE_RUNTIME: ${{ matrix.use_runtime }}
+
+      - name: Dump the types of the compiler's sources
+        # Code review tools show these types on hover.
+        if: matrix.dump_types == true && steps.build.conclusion == 'success' && github.event_name != 'merge_group'
+        id: types
+        continue-on-error: true
+        run: tools/ci/actions/dump-types.sh "$RUNNER_TEMP/types-$GITHUB_RUN_ATTEMPT.json.zst"
+
+      - name: Upload the types
+        if: steps.types.outcome == 'success'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        continue-on-error: true
+        with:
+          # The attempt keeps a re-run's upload from colliding with an
+          # earlier one.
+          path: ${{ runner.temp }}/types-${{ github.run_attempt }}.json.zst
+          archive: false
 
       - name: Check that `make hacking` and `make testing` build
         if: matrix.check_hacking == true && steps.build.conclusion == 'success'
