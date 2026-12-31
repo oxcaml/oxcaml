@@ -420,7 +420,10 @@ let foo ?(x : 'a. ('a -> 'a) @ local unique once) = ()
 Line 1, characters 10-48:
 1 | let foo ?(x : 'a. ('a -> 'a) @ local unique once) = ()
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Optional parameters cannot be polymorphic
+Error: This pattern matches values of type "'a. 'a -> 'a"
+       but a pattern was expected which matches values of type
+         "'a. ('a -> 'a) option"
+       Type "'a -> 'a" is not compatible with type "('a0 -> 'a0) option"
 |}]
 
 let foo ?x:((x,y) @ local unique once = (42, 42)) () = ()
@@ -442,7 +445,10 @@ let foo ?x:((x,y) : 'a.('a->'a) @ local unique once) () = ()
 Line 1, characters 12-51:
 1 | let foo ?x:((x,y) : 'a.('a->'a) @ local unique once) () = ()
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Optional parameters cannot be polymorphic
+Error: This pattern matches values of type "'a. 'a -> 'a"
+       but a pattern was expected which matches values of type
+         "'a. ('a -> 'a) option"
+       Type "'a -> 'a" is not compatible with type "('a0 -> 'a0) option"
 |}]
 
 (* let-bound function *)
