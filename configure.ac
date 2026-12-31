@@ -1963,6 +1963,16 @@ AS_CASE(["$ocaml_cc_vendor,$target"],
       [internal_cflags="$internal_cflags -fno-tree-vrp"], [],
       [$warn_error_flag])])
 
+# With -fPIC, GCC does not inline a function that another definition could
+# replace when the program is linked or loaded. Allow it, as Clang does by
+# default. Functions that are meant to be replaced it must be declared weak.
+
+AS_CASE([$ocaml_cc_vendor],
+  [gcc-*],
+    [AX_CHECK_COMPILE_FLAG([-fno-semantic-interposition],
+      [internal_cflags="$internal_cflags -fno-semantic-interposition"], [],
+      [$warn_error_flag])])
+
 ## Check whether __attribute__((optimize("tree-vectorize")))) is supported
 OCAML_CC_SUPPORTS_TREE_VECTORIZE([$warn_error_flag])
 
