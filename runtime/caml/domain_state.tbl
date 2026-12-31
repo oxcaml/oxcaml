@@ -64,8 +64,11 @@ DOMAIN_STATE(struct c_stack_link*, c_stack)
 /* The C stack associated with this domain.
  * Used by this domain to perform external calls. */
 
-DOMAIN_STATE(struct stack_cache*, stack_caches)
-/* This is a list of freelist buckets of stacks */
+DOMAIN_STATE(value*, stack_limit)
+/* [Stack_threshold_ptr(current_stack)]. Only used with stack checks enabled:
+   OCaml code compares its stack pointer with this to decide whether to grow the
+   stack, so it must be updated together with [current_stack] (see
+   [caml_set_current_stack]). */
 
 DOMAIN_STATE(value*, gc_regs_buckets)
 /* Cache of free gc_regs buckets.
@@ -238,6 +241,9 @@ DOMAIN_STATE(int64_t, trap_barrier_block)
 DOMAIN_STATE(struct caml_exception_context*, external_raise)
 DOMAIN_STATE(struct caml_exception_context*, external_raise_async)
 /* Bytecode TLS vars, not used for native code */
+
+DOMAIN_STATE(struct stack_cache*, stack_caches)
+/* This is a list of freelist buckets of stacks */
 
 DOMAIN_STATE(struct memprof_domain_s *, memprof)
 DOMAIN_STATE(value *, memprof_young_trigger)

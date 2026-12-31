@@ -17,7 +17,6 @@
 #define CAML_CONFIG_H_NO_TYPEDEFS
 #define CAML_NAME_SPACE
 #include "config.h"
-let stack_ctx_words = Stack_ctx_words
 let stack_guard_stride = Stack_guard_stride
 
 type t =

@@ -114,6 +114,8 @@ module S = struct
     | Prologue
     | Epilogue
     | Stack_check of { max_frame_size_bytes : int }
+        (** With stack checks enabled, [max_frame_size_bytes] excludes the part
+            of the frame that is already allocated when the check runs. *)
 
   type 'a with_label_after =
     { op : 'a;

@@ -132,6 +132,7 @@ CAMLno_asan void caml_raise_async(value v)
   if (!found_async_exn_handler_stack) {
     caml_fatal_error("Cannot find trap pointer during unwinding of stacks");
   }
+  caml_set_current_stack(Caml_state, Caml_state->current_stack);
 
   /* Restore all local allocations state for the new stack */
   Caml_state->local_sp = Caml_state->current_stack->local_sp;

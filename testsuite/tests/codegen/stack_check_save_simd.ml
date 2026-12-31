@@ -8,9 +8,10 @@
 (* The float [x] is live (in an xmm register) across the non-tail recursive
    call, hence across the stack check inserted at the start of the block. The
    stack-realloc handler must therefore preserve xmm registers: it must call
-   [caml_call_realloc_stack_sse], not the plain [caml_call_realloc_stack]. This
-   is a regression test for [Cfg_stack_checks] giving the inserted [Stack_check]
-   the correct [live] set (so that [save_simd] is computed correctly).
+   [caml_call_realloc_stack_small_sse], not the plain
+   [caml_call_realloc_stack_small]. This is a regression test for
+   [Cfg_stack_checks] giving the inserted [Stack_check] the correct [live] set
+   (so that [save_simd] is computed correctly).
 
    [%%expect_asm_full] is used (rather than [%%expect_asm]) so that the
    captured assembly includes the cold stack-realloc handler. *)
@@ -36,10 +37,7 @@ f:
   addq  $8, %rsp
   ret
 .L1:
-  pushq %r10
-  leaq  -472(%rsp), %r10
-  cmpq  40(%r14), %r10
-  popq  %r10
+  cmpq  112(%r14), %rsp
   jb    .L9
 .L2:
   vmovsd %xmm0, (%rsp)
@@ -67,8 +65,6 @@ f:
 .L8:
   jmp   .L0
 .L9:
-  push  $34
-  call  caml_call_realloc_stack_sse@PLT
-  addq  $8, %rsp
+  call  caml_call_realloc_stack_small_sse@PLT
   jmp   .L2
 |}]

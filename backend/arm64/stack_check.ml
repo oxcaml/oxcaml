@@ -20,6 +20,11 @@ open! Int_replace_polymorphic_compare [@@ocaml.warning "-66"]
 
 let stack_threshold_size = Config.stack_threshold * 8 (* bytes *)
 
+(* The call that grows the stack can take 32 bytes: 16 to save the return
+   address, and the frame of [caml_call_realloc_stack]. Frame sizes are
+   multiples of 16. *)
+let min_checked_frame_size = stack_threshold_size - 16
+
 let stack_offset = 0
 
 let trap_size = 16

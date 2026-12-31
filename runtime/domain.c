@@ -804,6 +804,7 @@ static void domain_create(uintnat initial_minor_heap_wsize,
   if(domain_state->current_stack == NULL) {
     goto fail_main_stack;
   }
+  caml_set_current_stack(domain_state, domain_state->current_stack);
 
   d->unique_id = fresh_domain_unique_id();
   domain_state->unique_id = d->unique_id;

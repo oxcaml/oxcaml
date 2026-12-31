@@ -192,6 +192,9 @@ module Predef = struct
 
   let caml_call_realloc_stack = create_global "caml_call_realloc_stack"
 
+  let caml_call_realloc_stack_small =
+    create_global "caml_call_realloc_stack_small"
+
   let caml_c_call_stack_args = create_global "caml_c_call_stack_args"
 
   let stapsdt_base = create_without_encoding ~visibility:Global "_.stapsdt.base"

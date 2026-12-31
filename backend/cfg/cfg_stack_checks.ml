@@ -71,12 +71,8 @@ type cfg_info =
     blocks_needing_stack_checks : Label.Set.t
   }
 
-let build_cfg_info : Cfg.t -> cfg_info =
- fun cfg ->
-  let frame_size =
-    Proc.frame_size ~stack_offset:0 ~num_stack_slots:cfg.fun_num_stack_slots
-      ~contains_calls:cfg.fun_contains_calls
-  in
+let build_cfg_info : Cfg.t -> frame_size:int -> cfg_info =
+ fun cfg ~frame_size ->
   let init =
     { max_frame_size = 0; blocks_needing_stack_checks = Label.Set.empty }
   in
@@ -97,7 +93,7 @@ let build_cfg_info : Cfg.t -> cfg_info =
         else
           preproc_stack_check_result.contains_nontail_calls
           || preproc_stack_check_result.max_frame_size
-             >= Stack_check.stack_threshold_size
+             >= Stack_check.min_checked_frame_size
       in
       let max_frame_size =
         Int.max max_frame_size preproc_stack_check_result.max_frame_size
@@ -171,9 +167,47 @@ let rec find_stack_check_block :
        num_checks_tree"
       to_cover
 
-let insert_instruction (cfg : Cfg.t) (label : Label.t) ~max_frame_size =
+let is_prologue (instr : Cfg.basic Cfg.instruction) =
+  match instr.desc with
+  | Prologue -> true
+  | Op _ | Reloadretaddr | Pushtrap _ | Poptrap _ | Epilogue | Stack_check _ ->
+    false
+
+(* Whether a prologue has always run by the time control enters [label], which
+   must be the block chosen for the stack check. The answer may be [false] when
+   different prologues run on different paths to [label]; that only makes the
+   check demand more space than necessary. Epilogues can be ignored, since the
+   chosen block dominates code that needs the prologue. *)
+let prologue_has_run_before_block (cfg : Cfg.t) doms label =
+  Cfg.fold_blocks cfg ~init:false ~f:(fun other_label block acc ->
+      acc
+      || Cfg_dominators.is_strictly_dominating doms other_label label
+         && DLL.exists block.body ~f:is_prologue)
+
+(* Where in the chosen block to put the check. *)
+type position =
+  | Block_start of { prologue_has_run : bool }
+  | After_prologue of Cfg.basic Cfg.instruction DLL.cell
+
+let insert_instruction (cfg : Cfg.t) (label : Label.t) ~position ~frame_size
+    ~max_frame_size =
   let block = Cfg.get_block_exn cfg label in
   let stack_offset = Cfg.first_instruction_stack_offset block in
+  let prologue_has_run =
+    match position with
+    | Block_start { prologue_has_run } -> prologue_has_run
+    | After_prologue _ -> true
+  in
+  let max_frame_size_bytes =
+    if Config.no_stack_checks
+    then max_frame_size
+    else
+      (* Only ask for the part of the frame that is still to be allocated. *)
+      let allocated =
+        stack_offset + if prologue_has_run then frame_size else 0
+      in
+      Int.max 0 (max_frame_size - allocated)
+  in
   (* Registers live across the check are the block's live-in = the next
      instruction's live-in. As [instr.live] is the live-across set, recover the
      live-in by adding the next instruction's arguments. This is what the
@@ -196,7 +230,12 @@ let insert_instruction (cfg : Cfg.t) (label : Label.t) ~max_frame_size =
       | Op _ | Reloadretaddr | Pushtrap _ | Poptrap _ | Stack_check _ ->
         Reg.add_set_array instr.live instr.arg)
   in
-  let live = live_in_from (DLL.hd_cell block.body) in
+  let live =
+    live_in_from
+      (match position with
+      | Block_start _ -> DLL.hd_cell block.body
+      | After_prologue prologue -> DLL.next prologue)
+  in
   let check : Cfg.basic Cfg.instruction =
     (* CR xclerc for xclerc: double check `available_before` and
        `available_across`.
@@ -208,13 +247,38 @@ let insert_instruction (cfg : Cfg.t) (label : Label.t) ~max_frame_size =
        that is implemented.) *)
     let id = InstructionId.get_and_incr cfg.next_instruction_id in
     Cfg.make_instruction ()
-      ~desc:(Cfg.Stack_check { max_frame_size_bytes = max_frame_size })
+      ~desc:(Cfg.Stack_check { max_frame_size_bytes })
       ~stack_offset ~id ~live ~available_before:Reg_availability_set.Unreachable
       ~available_across:Reg_availability_set.Unreachable
   in
-  DLL.add_begin block.body check
+  match position with
+  | Block_start _ -> DLL.add_begin block.body check
+  | After_prologue prologue -> DLL.insert_after prologue check
 
-let insert_stack_checks (cfg : Cfg.t) ~max_frame_size
+(* An upper bound on the stack space, in bytes, used between the overflow branch
+   of a check and the switch to the C stack in [caml_call_realloc_stack]. *)
+let realloc_call_size = 32
+
+(* A small enough frame fits, together with the call to the reallocation
+   function, in the space that the caller left below the stack pointer. The
+   prologue can then safely run before the check, which has less to ask for. For
+   a bigger frame the check must come first. *)
+let choose_position (cfg : Cfg.t) doms label ~frame_size =
+  let block = Cfg.get_block_exn cfg label in
+  let prologue =
+    if
+      Config.no_stack_checks
+      || frame_size + realloc_call_size > Stack_check.stack_threshold_size
+    then None
+    else DLL.find_cell_opt block.body ~f:is_prologue
+  in
+  match prologue with
+  | Some prologue -> After_prologue prologue
+  | None ->
+    Block_start
+      { prologue_has_run = prologue_has_run_before_block cfg doms label }
+
+let insert_stack_checks (cfg : Cfg.t) ~frame_size ~max_frame_size
     ~blocks_needing_stack_checks =
   (* CR-soon xclerc for xclerc: use the dominators and loop infos from
      Cfg_with_infos (at least on some paths). *)
@@ -229,16 +293,28 @@ let insert_stack_checks (cfg : Cfg.t) ~max_frame_size
   | 0 -> ()
   | to_cover ->
     let label = find_stack_check_block tree ~to_cover ~num_checks ~loop_infos in
-    insert_instruction cfg label ~max_frame_size
+    let position = choose_position cfg doms label ~frame_size in
+    insert_instruction cfg label ~position ~frame_size ~max_frame_size
 
 (* CR-someday xclerc for xclerc: we may want to duplicate the check in some
    cases, rather than simply pushing it down. *)
 let cfg (cfg_with_layout : Cfg_with_layout.t) =
   let cfg = Cfg_with_layout.cfg cfg_with_layout in
-  (let { max_frame_size; blocks_needing_stack_checks } = build_cfg_info cfg in
+  (let frame_size =
+     Proc.frame_size ~stack_offset:0 ~num_stack_slots:cfg.fun_num_stack_slots
+       ~contains_calls:cfg.fun_contains_calls
+   in
+   let { max_frame_size; blocks_needing_stack_checks } =
+     build_cfg_info cfg ~frame_size
+   in
    if not (Label.Set.is_empty blocks_needing_stack_checks)
    then
      if Label.Tbl.length cfg.blocks < !Oxcaml_flags.cfg_stack_checks_threshold
-     then insert_stack_checks cfg ~max_frame_size ~blocks_needing_stack_checks
-     else insert_instruction cfg cfg.entry_label ~max_frame_size);
+     then
+       insert_stack_checks cfg ~frame_size ~max_frame_size
+         ~blocks_needing_stack_checks
+     else
+       insert_instruction cfg cfg.entry_label
+         ~position:(Block_start { prologue_has_run = false })
+         ~frame_size ~max_frame_size);
   cfg_with_layout

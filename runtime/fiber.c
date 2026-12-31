@@ -1536,7 +1536,7 @@ int caml_try_realloc_stack(asize_t required_space)
   }
 
   caml_free_stack(old_stack);
-  Caml_state->current_stack = new_stack;
+  caml_set_current_stack(Caml_state, new_stack);
   return 1;
 #endif
 }

@@ -18,4 +18,10 @@
 
 val stack_threshold_size : int
 
+(** A function may use less stack than this, in bytes, before it checks for
+    space or without checking at all. That has to leave enough of
+    [stack_threshold_size] for the calls to the runtime that come before the
+    switch to the C stack, including the one that grows the stack. *)
+val min_checked_frame_size : int
+
 val linear : Linear.fundecl -> Linear.fundecl

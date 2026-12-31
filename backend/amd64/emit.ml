@@ -780,34 +780,47 @@ let emit_stack_realloc () =
   List.iter
     (fun { sc_label; sc_return; sc_size_in_bytes; sc_save_simd } ->
       D.define_label sc_label;
-      (* Pass the desired frame size on the stack, since all of the
-         argument-passing registers may be in use. Also serves to align the
-         stack properly before the call *)
-      I.push (int (Config.stack_threshold + (sc_size_in_bytes / 8)));
-      D.cfi_adjust_cfa_offset ~bytes:8;
-      (* measured in words *)
-      emit_call (global_gc_sym "caml_call_realloc_stack" ~simd:sc_save_simd);
-      I.add (int 8) rsp;
-      D.cfi_adjust_cfa_offset ~bytes:(-8);
+      if sc_size_in_bytes <= Stack_check.stack_threshold_size
+      then
+        emit_call
+          (global_gc_sym "caml_call_realloc_stack_small" ~simd:sc_save_simd)
+      else (
+        (* Pass the desired frame size on the stack, since all of the
+           argument-passing registers may be in use. *)
+        I.push (int (Config.stack_threshold + (sc_size_in_bytes / 8)));
+        D.cfi_adjust_cfa_offset ~bytes:8;
+        (* measured in words *)
+        emit_call (global_gc_sym "caml_call_realloc_stack" ~simd:sc_save_simd);
+        I.add (int 8) rsp;
+        D.cfi_adjust_cfa_offset ~bytes:(-8));
       I.jmp (emit_asm_label_arg sc_return))
     !stack_realloc
 
-let emit_stack_check ~size_in_bytes ~save_registers ~save_simd =
-  let overflow = L.create Text and ret = L.create Text in
-  let threshold_offset =
-    (Domainstate.stack_ctx_words * 8) + Stack_check.stack_threshold_size
+let emit_stack_check ~size_in_bytes ~live =
+  let save_registers =
+    Reg.Set.exists
+      (fun (r : Reg.t) ->
+        match r.loc with
+        | Reg phys_reg -> Regs.Phys_reg.equal phys_reg (P R10)
+        | Stack _ | Unknown -> false)
+      live
   in
-  if save_registers then push r10;
-  I.lea (mem64 NONE (-(size_in_bytes + threshold_offset)) (Scalar RSP)) r10;
-  I.cmp (domain_field Domainstate.Domain_current_stack) r10;
-  if save_registers then pop r10;
+  let overflow = L.create Text and ret = L.create Text in
+  let stack_limit = domain_field Domainstate.Domain_stack_limit in
+  if size_in_bytes = 0
+  then I.cmp stack_limit rsp
+  else (
+    if save_registers then push r10;
+    I.lea (mem64 NONE (-size_in_bytes) (Scalar RSP)) r10;
+    I.cmp stack_limit r10;
+    if save_registers then pop r10);
   I.jb (emit_asm_label_arg overflow);
   D.define_label ret;
   stack_realloc
     := { sc_label = overflow;
          sc_return = ret;
          sc_size_in_bytes = size_in_bytes;
-         sc_save_simd = save_simd
+         sc_save_simd = must_save_simd_regs live
        }
        :: !stack_realloc
 
@@ -2905,10 +2918,7 @@ let emit_instr ~first ~last ~fallthrough i =
     then
       emit_stack_probes ~size_in_bytes:max_frame_size_bytes
         ~save_registers:(not first)
-    else
-      emit_stack_check ~size_in_bytes:max_frame_size_bytes
-        ~save_registers:(not first)
-        ~save_simd:(must_save_simd_regs i.live)
+    else emit_stack_check ~size_in_bytes:max_frame_size_bytes ~live:i.live
 
 let emit_instr ~first ~last ~fallthrough i =
   try emit_instr ~first ~last ~fallthrough i with
@@ -3342,10 +3352,8 @@ let emit_probe_handler_wrapper (p : Probe_emission.probe) =
     then emit_stack_probes ~size_in_bytes:n ~save_registers:true)
   else
     (* The arguments of the probe are still in their registers. *)
-    emit_stack_check ~size_in_bytes:n ~save_registers:true
-      ~save_simd:
-        (must_save_simd_regs
-           (Reg.add_set_array p.probe_insn.live p.probe_insn.arg));
+    emit_stack_check ~size_in_bytes:n
+      ~live:(Reg.add_set_array p.probe_insn.live p.probe_insn.arg);
   emit_stack_offset n;
   (* Save all live hard registers *)
   let offset = aux_offset + tmp_offset + loc_offset in

@@ -129,6 +129,8 @@ module Predef : sig
 
   val caml_call_realloc_stack : t
 
+  val caml_call_realloc_stack_small : t
+
   val caml_c_call_stack_args : t
 
   val caml_negf_mask : t
