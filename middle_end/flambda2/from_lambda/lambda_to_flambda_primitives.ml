@@ -3618,8 +3618,12 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     [Binary (Poke kind, ptr, new_value)]
   | Pget_idx (layout, mut), [[ptr]; [idx]] ->
     convert_pget_indirect ~machine_width ~dbg prim layout mut ~ptr ~idx
-  | Pget_ptr (layout, mut), [[ptr; idx]] ->
-    convert_pget_indirect ~machine_width ~dbg prim layout mut ~ptr ~idx
+  | Pget_ptr (layout, (Immutable | Mutable)), [[ptr; idx]] ->
+    (* The base may be null, in which case the address is outside the OCaml
+       heap. Such memory may be released after the read, even if its contents
+       never change, so the read must not be moved as an [Immutable] one could
+       be. *)
+    convert_pget_indirect ~machine_width ~dbg prim layout Mutable ~ptr ~idx
   | Pget_ptr _, [([] | [_] | _ :: _ :: _ :: _)] ->
     Misc.fatal_errorf
       "Closure_convertion.convert_primitive: Expected unboxed product of \
@@ -3638,8 +3642,9 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       "Closure_convertion.convert_primitive: Expected unboxed product of \
        length 2 as first arg to ptr primitive %a (%a)"
       Printlambda.primitive prim H.print_list_of_lists_of_simple_or_prim args
-  | Pget_ext_ptr (layout, mut), [[idx]] ->
-    convert_pget_indirect ~machine_width ~dbg prim layout mut ~ptr:null_base
+  | Pget_ext_ptr (layout, (Immutable | Mutable)), [[idx]] ->
+    (* See the comment on [Pget_ptr] above. *)
+    convert_pget_indirect ~machine_width ~dbg prim layout Mutable ~ptr:null_base
       ~idx
   | Pset_ext_ptr (layout, mode), [[idx]; new_values] ->
     convert_pset_indirect ~machine_width ~dbg prim
