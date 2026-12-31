@@ -324,6 +324,17 @@ module Set_specs = struct
       (match Set.cardinal s with 1 -> Set.choose_opt s | _ -> None)
 end
 
+(* The maps of [Container_types.Make], which are not Patricia trees. *)
+module Stdlib_tree = Flambda2_algorithms.Container_types.Make (struct
+  include Int
+
+  let hash = Hashtbl.hash
+
+  let print = Key.print
+end)
+
+module Stdlib_map = Stdlib_tree.Map
+
 module Map_and_binding = struct
   (* A map, together with a key in the map and its value. *)
   type 'a t =
@@ -396,6 +407,23 @@ module Map_specs (V : Value) = struct
     correct_for_key k1 && correct_for_key k2
 
   let union_valid f m1 m2 = Map.valid (Map.union f m1 m2)
+
+  let stdlib_union_variant_vs_union union_variant f l1 l2 =
+    let m1 = Stdlib_map.of_list l1 in
+    let m2 = Stdlib_map.of_list l2 in
+    (* [union_shared] needs [f k v v = Some v]. *)
+    let f k v1 v2 = if V.equal v1 v2 then Some v1 else f k v1 v2 in
+    Stdlib_map.equal V.equal (union_variant f m1 m2) (Stdlib_map.union f m1 m2)
+
+  let stdlib_union_sharing_vs_union f l1 l2 =
+    stdlib_union_variant_vs_union Stdlib_map.union_sharing f l1 l2
+
+  let stdlib_union_shared_vs_union f l1 l2 =
+    stdlib_union_variant_vs_union Stdlib_map.union_shared f l1 l2
+
+  let stdlib_union_sharing_with_self l =
+    let m = Stdlib_map.of_list l in
+    Stdlib_map.union_sharing (fun _ v _ -> Some v) m m == m
 
   let union f { map = m1; key = k1; value = v1 }
       { map = m2; key = k2; value = v2 } =
@@ -1199,6 +1227,12 @@ let () =
     c "union is valid" union_valid [union_function; map; map];
     c "union" union [union_function; map_and_binding; map_and_binding];
     c "union then mem" union_mem [union_function; map; map];
+    c "Container_types union_sharing vs. union" stdlib_union_sharing_vs_union
+      [union_function; bindings; bindings];
+    c "Container_types union_shared vs. union" stdlib_union_shared_vs_union
+      [union_function; bindings; bindings];
+    c "Container_types union_sharing with self" stdlib_union_sharing_with_self
+      [bindings];
     c "compare vs. equal" compare_vs_equal [map; map];
     c "compare is reflexive" compare_refl [map];
     c "compare is antisymmetric" compare_antisym [map; map];

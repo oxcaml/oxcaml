@@ -97,40 +97,37 @@ module Make_map (T : Thing) (Set : Set_plus_stdlib with type elt = T.t) = struct
         | Some datum1, Some datum2 -> Some (f key datum1 datum2))
       t1 t2
 
-  let union_sharing f t1 t2 =
+  (* [t1] can only be returned when no binding of it was changed or removed and
+     [t2] has no key that [t1] lacks. *)
+  let union_sharing_gen ~shared f t1 t2 =
     let changed = ref false in
     let t =
-      union
-        (fun key datum1 datum2 ->
-          match f key datum1 datum2 with
-          | None ->
+      merge
+        (fun key datum1_opt datum2_opt ->
+          match datum1_opt, datum2_opt with
+          | None, None -> None
+          | Some _, None -> datum1_opt
+          | None, Some _ ->
             changed := true;
-            None
-          | Some datum ->
-            if not (datum == datum1) then changed := true;
-            Some datum)
+            datum2_opt
+          | Some datum1, Some datum2 -> (
+            if shared && datum1 == datum2
+            then datum1_opt
+            else
+              match f key datum1 datum2 with
+              | None ->
+                changed := true;
+                None
+              | Some datum as datum_opt ->
+                if not (datum == datum1) then changed := true;
+                datum_opt))
         t1 t2
     in
     if !changed then t else t1
 
-  let union_shared f t1 t2 =
-    let changed = ref false in
-    let t =
-      union
-        (fun key datum1 datum2 ->
-          if datum1 == datum2
-          then Some datum1
-          else
-            match f key datum1 datum2 with
-            | None ->
-              changed := true;
-              None
-            | Some datum ->
-              if not (datum == datum1) then changed := true;
-              Some datum)
-        t1 t2
-    in
-    if !changed then t else t1
+  let union_sharing f t1 t2 = union_sharing_gen ~shared:false f t1 t2
+
+  let union_shared f t1 t2 = union_sharing_gen ~shared:true f t1 t2
 
   let diff f t1 t2 =
     merge
