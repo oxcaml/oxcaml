@@ -367,6 +367,82 @@
      --dep
      .=ocamlcommon.cmxa=.ocamlcommon.objs/byte)))))
 
+; The js_of_ocaml libraries that JSIR programs link.
+
+(rule
+ (target jsoo_runtime.dune)
+ (enabled_if
+  (and
+   %{env:OXCAML_BUILD_STDLIB_JSIR=false}
+   (= %{context_name} main)))
+ (deps
+  (glob_files
+   %{workspace_root}/external/ast-dependent-libs/js_of_ocaml/lib/runtime/*.ml)
+  (glob_files
+   %{workspace_root}/external/ast-dependent-libs/js_of_ocaml/lib/runtime/*.ml-gen)
+  %{workspace_root}/external/ast-dependent-libs/js_of_ocaml/lib/runtime/jsoo_runtime.cmxa)
+ (action
+  (with-stdout-to
+   %{target}
+   (chdir
+    %{workspace_root}
+    (run
+     %{exe:gen_jsir_lib.exe}
+     --ocaml-bin
+     %{ocaml_bin}
+     --ocaml-where
+     %{ocaml_where}
+     --flags
+     %{env:STDLIB_JSIR_OCAMLOPT_FLAGS=}
+     --name
+     jsoo_runtime
+     --cmxa
+     external/ast-dependent-libs/js_of_ocaml/lib/runtime/jsoo_runtime.cmxa
+     --cmi-dir
+     external/ast-dependent-libs/js_of_ocaml/lib/runtime/.jsoo_runtime.objs/byte
+     --stdlib-dir
+     ../../build)))))
+
+(rule
+ (target js_of_ocaml.dune)
+ (enabled_if
+  (and
+   %{env:OXCAML_BUILD_STDLIB_JSIR=false}
+   (= %{context_name} main)))
+ (deps
+  (glob_files
+   %{workspace_root}/external/ast-dependent-libs/js_of_ocaml/lib/js_of_ocaml/*.ml)
+  (glob_files
+   %{workspace_root}/external/ast-dependent-libs/js_of_ocaml/lib/js_of_ocaml/*.ml-gen)
+  %{workspace_root}/external/ast-dependent-libs/js_of_ocaml/lib/js_of_ocaml/js_of_ocaml.cmxa
+  %{workspace_root}/external/ast-dependent-libs/js_of_ocaml/lib/runtime/jsoo_runtime.cmxa)
+ (action
+  (with-stdout-to
+   %{target}
+   (chdir
+    %{workspace_root}
+    (run
+     %{exe:gen_jsir_lib.exe}
+     --ocaml-bin
+     %{ocaml_bin}
+     --ocaml-where
+     %{ocaml_where}
+     --flags
+     %{env:STDLIB_JSIR_OCAMLOPT_FLAGS=}
+     --name
+     js_of_ocaml
+     --cmxa
+     external/ast-dependent-libs/js_of_ocaml/lib/js_of_ocaml/js_of_ocaml.cmxa
+     --cmi-dir
+     external/ast-dependent-libs/js_of_ocaml/lib/js_of_ocaml/.js_of_ocaml.objs/byte
+     --stdlib-dir
+     ../../build
+     ; Unlike the compiler, js_of_ocaml is built without -principal.
+     --flags
+     -no-principal
+     --dep
+     ../js_of_ocaml-runtime=external/ast-dependent-libs/js_of_ocaml/lib/runtime/jsoo_runtime.cmxa=external/ast-dependent-libs/js_of_ocaml/lib/runtime/.jsoo_runtime.objs/byte)))))
+
 (rule
  (targets
   stdlib_upstream_compatible.dune
@@ -376,7 +452,9 @@
   unix.dune
   str.dune
   ocamlcommon.dune
-  ocamlfrontend.dune)
+  ocamlfrontend.dune
+  jsoo_runtime.dune
+  js_of_ocaml.dune)
  (enabled_if
   (not
    (and
@@ -391,7 +469,9 @@
    (write-file unix.dune "")
    (write-file str.dune "")
    (write-file ocamlcommon.dune "")
-   (write-file ocamlfrontend.dune ""))))
+   (write-file ocamlfrontend.dune "")
+   (write-file jsoo_runtime.dune "")
+   (write-file js_of_ocaml.dune ""))))
 
 (subdir
  build/stdlib_upstream_compatible
@@ -421,6 +501,20 @@
  build/compiler-libs
  (dynamic_include ../../ocamlcommon.dune)
  (dynamic_include ../../ocamlfrontend.dune))
+
+; These are not installed by dune, but by the top-level Makefile (see
+; jsoo-install-shipped). An install stanza would glob for their files, and dune
+; only knows what any package of the build installs once it has evaluated every
+; such glob. That is a dependency cycle: js_of_ocaml is preprocessed by a ppx
+; rewriter, and ppxlib is built from the interfaces that the compiler installs.
+
+(subdir
+ packages/js_of_ocaml-runtime
+ (dynamic_include ../../jsoo_runtime.dune))
+
+(subdir
+ packages/js_of_ocaml
+ (dynamic_include ../../js_of_ocaml.dune))
 
 (install
  (package stdlib-jsir)

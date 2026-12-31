@@ -1,0 +1,100 @@
+; Link the shipped libraries both separately and with -link-jsir. Each
+; invocation writes client.cmi and other intermediates, so isolate them.
+
+(rule
+ (alias runtest)
+ (deps
+  (sandbox always))
+ (action
+  (progn
+   (run
+    %{ocamlopt}
+    -target
+    js_of_ocaml
+    -I
+    +../js_of_ocaml-runtime
+    jsoo_runtime.cmxa-js
+    -I
+    +../js_of_ocaml
+    js_of_ocaml.cmxa-js
+    %{dep:client.ml}
+    -o
+    client.js)
+   (with-stdout-to
+    js.actual
+    (run node client.js))
+   (diff client.expected js.actual))))
+
+(rule
+ (alias runtest)
+ (deps
+  (sandbox always))
+ (action
+  (progn
+   (run
+    %{ocamlopt}
+    -target
+    js_of_ocaml
+    -link-jsir
+    -I
+    +../js_of_ocaml-runtime
+    jsoo_runtime.cmxa-js
+    -I
+    +../js_of_ocaml
+    js_of_ocaml.cmxa-js
+    %{dep:client.ml}
+    -o
+    client.js)
+   (with-stdout-to
+    js-link-jsir.actual
+    (run node client.js))
+   (diff client.expected js-link-jsir.actual))))
+
+(rule
+ (alias runtest)
+ (deps
+  (sandbox always))
+ (action
+  (progn
+   (run
+    %{ocamlopt}
+    -target
+    wasm_of_ocaml
+    -I
+    +../js_of_ocaml-runtime
+    jsoo_runtime.cmxa-wasm
+    -I
+    +../js_of_ocaml
+    js_of_ocaml.cmxa-wasm
+    %{dep:client.ml}
+    -o
+    client.js)
+   (with-stdout-to
+    wasm.actual
+    (run node client.js))
+   (diff client.expected wasm.actual))))
+
+(rule
+ (alias runtest)
+ (deps
+  (sandbox always))
+ (action
+  (progn
+   (run
+    %{ocamlopt}
+    -target
+    wasm_of_ocaml
+    -link-jsir
+    -I
+    +../js_of_ocaml-runtime
+    jsoo_runtime.cmxa-wasm
+    -I
+    +../js_of_ocaml
+    js_of_ocaml.cmxa-wasm
+    %{dep:client.ml}
+    -o
+    client.js)
+   (with-stdout-to
+    wasm-link-jsir.actual
+    (run node client.js))
+   (diff client.expected wasm-link-jsir.actual))))

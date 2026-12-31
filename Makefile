@@ -454,6 +454,14 @@ jsoo-install-shipped: boot-compiler $(PPXLIB_DEPS) $(JSOO_DEPS)
 	$(build_stdlib_jsir) $(dune) install $(ws_main) \
 	  --prefix="$(AST_DEPENDENT_LIBS_PREFIX)" \
 	  --sections=lib_root stdlib-jsir stdlib-wasm
+	@# The js_of_ocaml libraries for JSIR, which dune does not install (see
+	@# $(ast_dependent_libs_root)/stdlib-jsir/dune).
+	for package in js_of_ocaml-runtime js_of_ocaml; do \
+	  build=$(stdlib_jsir_build)/../packages/$$package && \
+	  install -m 644 $$build/*.cmx-js $$build/*.cmx-wasm \
+	    $$build/*.cmxa-* $$build/*.cma-* \
+	    "$(AST_DEPENDENT_LIBS_PREFIX)/lib/$$package" || exit 1; \
+	done
 
 # The tests run in the compiler build too, against the js_of_ocaml it ships
 # (the main context sets up what js_of_ocaml's dune-workspace does). The nix

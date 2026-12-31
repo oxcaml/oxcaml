@@ -58,6 +58,11 @@ libraries with their private dependencies; and the ppxlib stack. The Nix
 `jsoo-smoke-test` check builds and runs `external/ast-dependent-libs/smoke`
 against that package.
 
+The package also ships the `js_of_ocaml` and `js_of_ocaml-runtime` libraries
+built for JSIR (`ocamlopt -target js_of_ocaml` and `-target wasm_of_ocaml`),
+next to their bytecode and native builds, like the compiler's own libraries
+(see `external/ast-dependent-libs/stdlib-jsir/dune`).
+
 Downstream packaging changes:
 
 - `lib/runtime` is its own package, `js_of_ocaml-runtime`, instead of
