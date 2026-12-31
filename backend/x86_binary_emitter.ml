@@ -1498,7 +1498,10 @@ let emit_cqto b =
   buf_int8 b 0x99
 
 let emit_BSWAP b = function
-  | Reg32 reg -> buf_opcodes b [ 0x0F; 0xC8 + reg7 (rd_of_reg64 reg) ]
+  | Reg32 reg ->
+      let reg = rd_of_reg64 reg in
+      emit_rex b (rexb_opcode reg);
+      buf_opcodes b [ 0x0F; 0xC8 + reg7 reg ]
   | Reg64 reg ->
       let reg = rd_of_reg64 reg in
       emit_rex b (rexw lor rexb_opcode reg);
