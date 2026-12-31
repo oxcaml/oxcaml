@@ -33,6 +33,18 @@ let srcdir_path p =
   | None ->
      Filename.make_path (srcdir :: p)
 
+(* Without a source directory, a dune rule can provide only paths that
+   [srcdir_path] makes, through [-override]. A path that a test builds from
+   [${ocamlsrcdir}] must not look like one of those: unless it is overridden
+   itself, the variable is then a name under the placeholder that no rule
+   provides. That makes a test unavailable when such a path is a whole word
+   of a command, a copied file or a [file-exists] path. *)
+let srcdir_variable =
+  match Options.file_override "" with
+  | None when Options.no_ocamlsrcdir ->
+     Filename.make_path [srcdir; "@OCAMLSRCDIR@"]
+  | Some _ | None -> srcdir_path []
+
 let stdlib = srcdir_path ["stdlib"]
 
 let libunix = srcdir_path ["otherlibs"; "unix"]
