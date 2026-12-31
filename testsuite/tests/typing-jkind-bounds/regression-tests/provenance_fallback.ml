@@ -94,7 +94,13 @@ Error: The kind of type "t" is mutable_data
          because of the annotation on the declaration of the type t.
 |}]
 
-(* Each base value has its own wording; these all pick [immediate]. *)
+(* The kind code reports the whole kind of the declaration (here [immediate],
+   from the [int] field or the constant constructors) and names its form. For
+   the unboxed types, the message is misleading: "is immediate because it's an
+   @@unboxed record type" reads as if being unboxed made the kind [immediate].
+   The "because" only names the rule that built the kind; [immediate] comes from
+   the contents. The ikinds twin blames the contents of the unboxed types
+   instead. *)
 
 type t : value mod dynamic = { x : int } [@@unboxed]
 [%%expect {|
