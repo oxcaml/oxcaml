@@ -165,6 +165,7 @@ type s =
     sort_var_mapping: sort_map;
 
     loc: Location.t option;
+    item_names: (string * string) list;
     mutable last_compose: (s * s) option  (* Memoized composition *)
   }
 
@@ -201,6 +202,7 @@ let identity =
     additional_action = No_action;
     sort_var_mapping = Nothing;
     loc = None;
+    item_names = [];
     last_compose = None;
   }
 
@@ -240,6 +242,132 @@ let add_type id p s =
 
 let add_module id p s =
   { s with modules = Path.Map.add (Pident id) p s.modules; last_compose = None }
+
+(* Items generated when cleaning the result of a functor that isn't pure are
+   named after the paths they stand for (see [Mtype]), which may mention the
+   functor's parameters: substituting a path for a parameter also replaces
+   the parameter's name in these names (the only ones containing [.] or
+   [(]), so that they agree with those generated for the applied path. *)
+let add_item_name param name s =
+  { s with item_names = s.item_names @ [param, name]; last_compose = None }
+
+module Item_name = struct
+  type t = Atom of string | Dot of t * string | App of t * t
+
+  exception Unparsable
+
+  let parse str =
+    let len = String.length str in
+    (* The end of the component starting at [i] *)
+    let rec component i depth =
+      if i >= len then i
+      else match str.[i] with
+        | '[' -> component (i + 1) (depth + 1)
+        | ']' -> component (i + 1) (depth - 1)
+        | '.' | '(' | ')' when depth = 0 -> i
+        | _ -> component (i + 1) depth
+    in
+    let rec name i =
+      let j = component i 0 in
+      if j = i then raise Unparsable;
+      rest (Atom (String.sub str i (j - i))) j
+    and rest t i =
+      if i >= len || str.[i] = ')' then t, i
+      else match str.[i] with
+        | '.' ->
+            let j = component (i + 1) 0 in
+            if j = i + 1 then raise Unparsable;
+            rest (Dot (t, String.sub str (i + 1) (j - i - 1))) j
+        | '(' ->
+            let arg, j = name (i + 1) in
+            if j >= len || str.[j] <> ')' then raise Unparsable;
+            rest (App (t, arg)) (j + 1)
+        | _ -> raise Unparsable
+    in
+    match name 0 with
+    | t, i when i = len -> Some t
+    | _ | exception Unparsable -> None
+
+  let rec print b = function
+    | Atom s -> Buffer.add_string b s
+    | Dot (t, s) -> print b t; Buffer.add_char b '.'; Buffer.add_string b s
+    | App (t, u) ->
+        print b t; Buffer.add_char b '('; print b u; Buffer.add_char b ')'
+
+  let rec subst param name = function
+    | Atom s when String.equal s param -> Atom name
+    | Atom _ as t -> t
+    | Dot (t, s) -> Dot (subst param name t, s)
+    | App (t, u) -> App (subst param name t, subst param name u)
+
+  (* Replace the subterms [old] by [new_] *)
+  let rec subst_term old new_ t =
+    if t = old then new_
+    else match t with
+      | Atom _ -> t
+      | Dot (t, s) -> Dot (subst_term old new_ t, s)
+      | App (t, u) -> App (subst_term old new_ t, subst_term old new_ u)
+
+  let to_string t =
+    let b = Buffer.create 64 in
+    print b t;
+    Buffer.contents b
+
+  let is_generated n = String.exists (fun c -> c = '.' || c = '(') n
+end
+
+(* The name [n] of an item of [new_prefix], a path to the same module as
+   [old_prefix] but with different functor arguments, given its name in
+   [old_prefix] (generated names mention the arguments of the applications
+   they come from, see [add_item_name]). *)
+let item_name_in_prefix ~old_prefix ~new_prefix n =
+  if old_prefix == new_prefix || not (Item_name.is_generated n) then n
+  else
+    let rec args (p : Path.t) (p' : Path.t) acc =
+      match p, p' with
+      | Papply (f, a), Papply (f', a') ->
+          let acc =
+            let a = Path.name a and a' = Path.name a' in
+            if String.equal a a' then acc else (a, a') :: acc
+          in
+          args f f' acc
+      | Pdot (p, _), Pdot (p', _) | Pextra_ty (p, _), Pextra_ty (p', _) ->
+          args p p' acc
+      | _ -> acc
+    in
+    match args old_prefix new_prefix [] with
+    | [] -> n
+    | changes ->
+        match Item_name.parse n with
+        | None -> n
+        | Some t ->
+            let t' =
+              List.fold_left (fun t (a, a') ->
+                  match Item_name.parse a with
+                  | None -> t
+                  | Some old ->
+                      Item_name.subst_term old (Item_name.Atom a') t)
+                t changes
+            in
+            if t' = t then n else Item_name.to_string t'
+
+let item_name s n =
+  match s.item_names with
+  | [] -> n
+  | names when Item_name.is_generated n ->
+      begin match Item_name.parse n with
+      | None -> n
+      | Some t ->
+          let t' =
+            List.fold_left (fun t (param, name) -> Item_name.subst param name t)
+              t names
+          in
+          let b = Buffer.create (String.length n) in
+          Item_name.print b t';
+          let n' = Buffer.contents b in
+          if String.equal n n' then n else n'
+      end
+  | _ -> n
 
 let add_modtype_gen p ty s =
   { s with modtypes = Path.Map.add p ty s.modtypes; last_compose = None }
@@ -479,7 +607,9 @@ let modtype_path s path =
       | exception Not_found ->
          match path with
          | Pdot(p, n) ->
-            Pdot(module_path s p, n)
+            let p' = module_path s p in
+            Pdot(p', item_name s
+                       (item_name_in_prefix ~old_prefix:p ~new_prefix:p' n))
          | Papply _ | Pextra_ty _ ->
             fatal_error "Subst.modtype_path"
          | Pident _ -> path
@@ -511,7 +641,9 @@ let rec type_path s path =
      match path with
      | Pident _ -> path
      | Pdot(p, n) ->
-        Pdot(module_path s p, n)
+        let p' = module_path s p in
+        Pdot(p', item_name s
+                   (item_name_in_prefix ~old_prefix:p ~new_prefix:p' n))
      | Papply _ ->
         fatal_error "Subst.type_path"
      | Pextra_ty (p, extra) ->
@@ -1255,10 +1387,20 @@ let rename_bound_idents scoping s sg =
     | Make_local -> rename_ident s
     | Rescope scope -> (fun id -> create_scoped ~scope (name id))
   in
+  let rename_item id =
+    let n = Ident.name id in
+    let n' = item_name s n in
+    if n == n' then rename id
+    else
+      match scoping with
+      | Keep -> Ident.create_scoped ~scope:(Ident.scope id) n'
+      | Make_local -> Ident.create_local n'
+      | Rescope scope -> Ident.create_scoped ~scope n'
+  in
   let rec rename_bound_idents s values sg = function
     | [] -> sg, add_values values s
     | Sig_type(id, td, rs, vis) :: rest ->
-        let id' = rename id in
+        let id' = rename_item id in
         rename_bound_idents
           (add_type id (Pident id') s)
           values
@@ -1272,7 +1414,7 @@ let rename_bound_idents scoping s sg =
           (Sig_module (id', pres, md, rs, vis, ment) :: sg)
           rest
     | Sig_modtype(id, mtd, vis) :: rest ->
-        let id' = rename id in
+        let id' = rename_item id in
         rename_bound_idents
           (add_modtype id (Pident id') s)
           values
@@ -1523,6 +1665,7 @@ and compose s1 s2 =
               fatal_error "compose: composing Saving and Loading"
           end;
           loc = keep_latest_loc s1.loc s2.loc;
+          item_names = s1.item_names @ s2.item_names;
           last_compose = None
         }
       in

@@ -5205,7 +5205,14 @@ and type_one_application ~ctx:(apply_loc,sfunct,md_f,args)
             let subst =
               match param with
               | None -> Subst.identity
-              | Some p -> Subst.add_module p path Subst.identity
+              | Some p ->
+                  let name =
+                    match Env.normalize_module_path None env path with
+                    | path -> Path.name path
+                    | exception Not_found -> Path.name path
+                  in
+                  Subst.add_module p path Subst.identity
+                  |> Subst.add_item_name (Ident.name p) name
             in
             Subst.modtype (Rescope scope) subst mty_res
         | None ->

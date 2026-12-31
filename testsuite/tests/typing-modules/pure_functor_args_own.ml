@@ -1330,3 +1330,131 @@ module Fa' :
         end
     end
 |}]
+
+(* Items generated in the result of a functor that isn't pure are named
+   after its parameters: applying it renames them after the arguments, so
+   that they agree with an interface using the module type directly *)
+module Mk2 (C : S) (D : S) = struct
+  module type S = sig
+    module U : sig type u end
+    module O : sig type t = { word : Pbu(C)(D)(U).Word.t } end
+  end
+end [@@pure]
+module Make2 (C : S) (D : S) : Mk2(C)(D).S = struct
+  let _r = ref 0
+  module U = struct type u = int end
+  module O = struct type t = { word : Pbu(C)(D)(U).Word.t } end
+end
+module Fb (X : S) = struct
+  let r = ref 0
+  module D = Ddr (X)
+  module C = Cfg
+  module A = Make2 (C) (D)
+end
+module Fb' : functor (X : S) -> sig
+  val r : int ref
+  module C = Cfg
+  module D : module type of Ddr (X)
+  module A : Mk2(C)(D).S
+end = Fb
+[%%expect{|
+module Mk2 :
+  functor [@pure] (C : S) (D : S) ->
+    sig
+      module type S =
+        sig
+          module U : sig type u end
+          module O : sig type t = { word : Pbu(C)(D)(U).Word.t; } end
+        end
+    end
+module Make2 :
+  functor (C : S) (D : S) ->
+    sig
+      module U : sig type u end
+      module O :
+        sig
+          type nonrec Pbu(C)(D)(U).Word.t = { w : C.t; d : D.t; u : U.u; }
+          type t = { word : Pbu(C)(D)(U).Word.t; }
+        end
+    end
+module Fb :
+  functor (X : S) ->
+    sig
+      val r : int ref
+      module D : sig type t = X.t list end
+      module C = Cfg
+      module A :
+        sig
+          module U :
+            sig
+              type u = Make2(Cfg)(Ddr(X)).U.u
+              type nonrec Make2(Cfg)(D).U.u = Make2(Cfg)(Ddr(X)).U.u
+            end
+          module O :
+            sig
+              type nonrec Pbu(Cfg)(D)(U).Word.t =
+                Make2(Cfg)(Ddr(X)).O.Pbu(Cfg)(Ddr(X))(U).Word.t = {
+                w : C.t;
+                d : D.t;
+                u : U.u;
+              }
+              type t =
+                Make2(Cfg)(Ddr(X)).O.t = {
+                word : Pbu(Cfg)(D)(U).Word.t;
+              }
+              type nonrec Make2(Cfg)(D).O.Pbu(Cfg)(D)(U).Word.t =
+                Make2(Cfg)(Ddr(X)).O.Pbu(Cfg)(Ddr(X))(U).Word.t = {
+                w : Cfg.t;
+                d : Ddr(X).t;
+                u : Make2(Cfg)(Ddr(X)).U.u;
+              }
+              type nonrec Make2(Cfg)(D).O.t =
+                Make2(Cfg)(Ddr(X)).O.t = {
+                word : Make2(Cfg)(Ddr(X)).O.Pbu(Cfg)(Ddr(X))(U).Word.t;
+              }
+            end
+          type nonrec Make2(Cfg)(D).U.u = Make2(Cfg)(Ddr(X)).U.u
+          type nonrec Make2(Cfg)(D).O.Pbu(Cfg)(D)(U).Word.t =
+            Make2(Cfg)(Ddr(X)).O.Pbu(Cfg)(Ddr(X))(U).Word.t = {
+            w : Cfg.t;
+            d : Ddr(X).t;
+            u : Make2(Cfg)(Ddr(X)).U.u;
+          }
+          type nonrec Make2(Cfg)(D).O.t =
+            Make2(Cfg)(Ddr(X)).O.t = {
+            word : Make2(Cfg)(Ddr(X)).O.Pbu(Cfg)(Ddr(X))(U).Word.t;
+          }
+        end
+      type nonrec Make2(Cfg)(D).U.u = Make2(Cfg)(Ddr(X)).U.u
+      type nonrec Make2(Cfg)(D).O.Pbu(Cfg)(D)(U).Word.t =
+        Make2(Cfg)(Ddr(X)).O.Pbu(Cfg)(Ddr(X))(U).Word.t = {
+        w : Cfg.t;
+        d : Ddr(X).t;
+        u : Make2(Cfg)(Ddr(X)).U.u;
+      }
+      type nonrec Make2(Cfg)(D).O.t =
+        Make2(Cfg)(Ddr(X)).O.t = {
+        word : Make2(Cfg)(Ddr(X)).O.Pbu(Cfg)(Ddr(X))(U).Word.t;
+      }
+    end
+module Fb' :
+  functor (X : S) ->
+    sig
+      val r : int ref
+      module C = Cfg
+      module D : sig type t = X.t list end
+      module A :
+        sig
+          module U : sig type u end
+          module O :
+            sig
+              type nonrec Pbu(Cfg)(D)(U).Word.t = {
+                w : Cfg.t;
+                d : D.t;
+                u : U.u;
+              }
+              type t = { word : Pbu(Cfg)(D)(U).Word.t; }
+            end
+        end
+    end
+|}]

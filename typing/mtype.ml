@@ -677,7 +677,10 @@ let resolve_own_copies (p : Path.t) =
       | None ->
           match q with
           | Pident _ -> q
-          | Pdot (q, s) -> Pdot (subst q, s)
+          | Pdot (q, s) ->
+              let q' = subst q in
+              Pdot (q', Subst.item_name_in_prefix ~old_prefix:q
+                          ~new_prefix:q' s)
           | Papply (f, a) -> Papply (subst f, subst a)
           | Pextra_ty (q, e) -> Pextra_ty (subst q, e)
     in

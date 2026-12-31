@@ -50,6 +50,18 @@ val unsafe: t -> unsafe subst
 
 val add_type: Ident.t -> Path.t -> 'k subst -> 'k subst
 val add_module: Ident.t -> Path.t -> 'k subst -> 'k subst
+
+(** [add_item_name param name s] also replaces [param] by [name] in the names
+    of the items generated for paths when cleaning the result of a functor
+    that isn't pure (names containing [.] or [(]), when substituting a path
+    named [name] for the parameter [param]. *)
+val add_item_name: string -> string -> 'k subst -> 'k subst
+
+(** [item_name_in_prefix ~old_prefix ~new_prefix n] is the name of the item
+    named [n] in [old_prefix] in [new_prefix], the same module with
+    different functor arguments. *)
+val item_name_in_prefix:
+  old_prefix:Path.t -> new_prefix:Path.t -> string -> string
 val add_modtype: Ident.t -> Path.t -> 'k subst -> 'k subst
 val add_jkind: Ident.t -> Path.t -> t -> t
 val add_value: Ident.t -> Path.t -> 'k subst -> 'k subst

@@ -1399,6 +1399,7 @@ let modtype_of_functor_appl fcomp p1 p2 =
             | Named (None, _, _) -> Subst.identity
             | Named (Some param, _, _) ->
                 Subst.add_module param p2 Subst.identity
+                |> Subst.add_item_name (Ident.name param) (Path.name p2)
           in
           Subst.modtype (Rescope scope) subst mty
         in
@@ -3107,7 +3108,9 @@ let components_of_functor_appl ~loc ~f_path ~f_comp ~arg env =
       match f_comp.fcomp_arg with
       | Unit
       | Named (None, _, _) -> Subst.identity
-      | Named (Some param, _, _) -> Subst.add_module param arg Subst.identity
+      | Named (Some param, _, _) ->
+          Subst.add_module param arg Subst.identity
+          |> Subst.add_item_name (Ident.name param) (Path.name arg)
     in
     (* we have to apply eagerly instead of passing sub to [components_of_module]
        because of the call to [check_well_formed_module]. *)
