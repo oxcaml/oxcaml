@@ -582,3 +582,10 @@ let place_all_remaining_lifted_constants expr uacc =
     UA.pop_all_remaining_lifted_constants_to_place uacc
   in
   place_lifted_constants_if_used ~uacc ~body:expr lifted_constants_to_place
+
+let get_my_alloc_region dacc =
+  match DE.closure_info (DA.denv dacc) with
+  | Closure { my_alloc_region; _ } -> my_alloc_region
+  | In_a_set_of_closures_but_not_yet_in_a_specific_closure ->
+    Misc.fatal_error "Inconsistent closure_info in [get_my_alloc_region]"
+  | Not_in_a_closure -> DE.unit_toplevel_alloc_region (DA.denv dacc)

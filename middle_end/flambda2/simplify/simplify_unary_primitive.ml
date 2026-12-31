@@ -21,14 +21,6 @@ module Float = Numeric_types.Float_by_bit_pattern
 module Int32 = Numeric_types.Int32
 module Int64 = Numeric_types.Int64
 
-let get_my_alloc_region dacc =
-  match DE.closure_info (DA.denv dacc) with
-  | Closure { my_alloc_region; _ } -> my_alloc_region
-  | In_a_set_of_closures_but_not_yet_in_a_specific_closure ->
-    Misc.fatal_error
-      "Inconsistent closure_info in [simplify_immutable_block_load0]"
-  | Not_in_a_closure -> DE.unit_toplevel_alloc_region (DA.denv dacc)
-
 let simplify_project_function_slot ~move_from ~move_to ~min_name_mode dacc
     ~original_term ~arg:closure ~arg_ty:closure_ty ~result_var =
   match
@@ -157,7 +149,7 @@ let simplify_unbox_number (boxable_number_kind : K.Boxable_number.t) dacc
       match alloc_mode with
       | Unknown | Proved (Local | Heap_or_local) -> dacc
       | Proved Heap ->
-        let alloc_region = get_my_alloc_region dacc in
+        let alloc_region = Simplify_common.get_my_alloc_region dacc in
         DA.map_denv dacc ~f:(fun denv ->
             DE.add_cse denv
               (P.Eligible_for_cse.create_exn
@@ -1028,7 +1020,7 @@ let[@inline always] simplify_immutable_block_load0
               (* CR alloc_regions: this uses the function's [my_alloc_region] to
                  put in the CSE. This deserves testing with zero_alloc functions
                  to figure out whether this is what we really want. *)
-              let alloc_region = get_my_alloc_region dacc in
+              let alloc_region = Simplify_common.get_my_alloc_region dacc in
               let prim =
                 P.Eligible_for_cse.create
                   (Variadic

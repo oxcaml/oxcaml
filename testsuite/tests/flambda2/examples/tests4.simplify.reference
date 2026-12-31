@@ -21,9 +21,9 @@ let code loopify(never) size(34) newer_version_of(pr2162_2_first_0)
       let prim_1 = %bfloat_arith.add (prim, 0x0p+0) in
       let naked_immediate = %untag_imm (x) in
       goto k (prim_1, naked_immediate)
-    where k (unboxed_float : float, naked_immediate : imm) =
+    where k (b : float, naked_immediate : imm) =
       let prim = %num_conv.[`imm`].[`float`] (naked_immediate) in
-      let prim_1 = %bfloat_arith.sub (prim, unboxed_float) in
+      let prim_1 = %bfloat_arith.sub (prim, b) in
       let float_sub = %box_num.`float`.my_alloc_region (prim_1) in
       goto ret (float_sub)
 in
@@ -48,9 +48,9 @@ let code loopify(never) size(34) newer_version_of(pr2162_2_1)
       let prim_1 = %bfloat_arith.add (prim, 0x0p+0) in
       let naked_immediate = %untag_imm (x) in
       goto k (prim_1, naked_immediate)
-    where k (unboxed_float : float, naked_immediate : imm) =
+    where k (b : float, naked_immediate : imm) =
       let prim = %num_conv.[`imm`].[`float`] (naked_immediate) in
-      let prim_1 = %bfloat_arith.sub (prim, unboxed_float) in
+      let prim_1 = %bfloat_arith.sub (prim, b) in
       let float_sub = %box_num.`float`.my_alloc_region (prim_1) in
       goto ret (float_sub)
 in

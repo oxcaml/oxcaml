@@ -15,8 +15,8 @@ let code loopify(never) size(27) newer_version_of(f_0)
       let prim = %unbox_num.`float` (x) in
       let prim_1 = %bfloat_arith.add (prim, 0x1.5p+5) in
       goto k (prim_1)
-    where k (unboxed_float : float) =
-      let prim = %bfloat_arith.add (unboxed_float, 0x0p+0) in
+    where k (y : float) =
+      let prim = %bfloat_arith.add (y, 0x0p+0) in
       let float_add = %box_num.`float`.my_alloc_region (prim) in
       goto ret (float_add)
 in

@@ -48,25 +48,25 @@ let code loopify(never) size(222) newer_version_of(aabb_hit_2)
   let prim_8 = %bfloat_arith.mul (prim_7, prim_4) in
   (let prim_9 = %float_comp.lt (prim_4, 0x0p+0) in
    switch prim_9
-     | 0 -> k1 (prim_6, prim_6)
-     | 1 -> k1 (prim_8, prim_8))
-    where k1 (unboxed_float : float, unboxed_float_1 : float) =
+     | 0 -> k1 (prim_6)
+     | 1 -> k1 (prim_8))
+    where k1 (switch_result : float) =
       let prim_9 = %unbox_num.`float` (tmin0) in
-      let prim_10 = %float_comp.ge (unboxed_float, prim_9) in
+      let prim_10 = %float_comp.ge (switch_result, prim_9) in
       switch prim_10
         | 0 -> k (prim_9)
-        | 1 -> k (unboxed_float_1)
+        | 1 -> k (switch_result)
     where k (unboxed_float : float) =
       ((let prim_9 = %float_comp.lt (prim_4, 0x0p+0) in
         switch prim_9
-          | 0 -> k1 (prim_8, prim_8)
-          | 1 -> k1 (prim_6, prim_6))
-         where k1 (unboxed_float_1 : float, unboxed_float_2 : float) =
+          | 0 -> k1 (prim_8)
+          | 1 -> k1 (prim_6))
+         where k1 (switch_result : float) =
            let prim_9 = %unbox_num.`float` (tmax0) in
-           let prim_10 = %float_comp.le (unboxed_float_1, prim_9) in
+           let prim_10 = %float_comp.le (switch_result, prim_9) in
            switch prim_10
              | 0 -> k (prim_9)
-             | 1 -> k (unboxed_float_2)
+             | 1 -> k (switch_result)
          where k (unboxed_float_1 : float) =
            let prim_9 = %float_comp.le (unboxed_float_1, unboxed_float) in
            (switch prim_9
@@ -84,30 +84,27 @@ let code loopify(never) size(222) newer_version_of(aabb_hit_2)
                 let prim_18 = %bfloat_arith.mul (prim_17, prim_14) in
                 ((let prim_19 = %float_comp.lt (prim_14, 0x0p+0) in
                   switch prim_19
-                    | 0 -> k1 (prim_16, prim_16)
-                    | 1 -> k1 (prim_18, prim_18))
-                   where k1
-                           (unboxed_float_2 : float, unboxed_float_3 : float) =
+                    | 0 -> k1 (prim_16)
+                    | 1 -> k1 (prim_18))
+                   where k1 (switch_result : float) =
                      let prim_19 =
-                       %float_comp.ge (unboxed_float_2, unboxed_float)
+                       %float_comp.ge (switch_result, unboxed_float)
                      in
                      switch prim_19
                        | 0 -> k (unboxed_float)
-                       | 1 -> k (unboxed_float_3)
+                       | 1 -> k (switch_result)
                    where k (unboxed_float_2 : float) =
                      ((let prim_19 = %float_comp.lt (prim_14, 0x0p+0) in
                        switch prim_19
-                         | 0 -> k1 (prim_18, prim_18)
-                         | 1 -> k1 (prim_16, prim_16))
-                        where k1
-                                (unboxed_float_3 : float,
-                                 unboxed_float_4 : float) =
+                         | 0 -> k1 (prim_18)
+                         | 1 -> k1 (prim_16))
+                        where k1 (switch_result : float) =
                           let prim_19 =
-                            %float_comp.le (unboxed_float_3, unboxed_float_1)
+                            %float_comp.le (switch_result, unboxed_float_1)
                           in
                           switch prim_19
                             | 0 -> k (unboxed_float_1)
-                            | 1 -> k (unboxed_float_4)
+                            | 1 -> k (switch_result)
                         where k (unboxed_float_3 : float) =
                           let prim_19 =
                             %float_comp.le (unboxed_float_3, unboxed_float_2)
@@ -147,36 +144,31 @@ let code loopify(never) size(222) newer_version_of(aabb_hit_2)
                                    %float_comp.lt (prim_24, 0x0p+0)
                                  in
                                  switch prim_29
-                                   | 0 -> k1 (prim_26, prim_26)
-                                   | 1 -> k1 (prim_28, prim_28))
-                                  where k1
-                                          (unboxed_float_4 : float,
-                                           unboxed_float_5 : float) =
+                                   | 0 -> k1 (prim_26)
+                                   | 1 -> k1 (prim_28))
+                                  where k1 (switch_result : float) =
                                     let prim_29 =
                                       %float_comp.ge
-                                        (unboxed_float_4, unboxed_float_2)
+                                        (switch_result, unboxed_float_2)
                                     in
                                     switch prim_29
                                       | 0 -> k (unboxed_float_2)
-                                      | 1 -> k (unboxed_float_5)
+                                      | 1 -> k (switch_result)
                                   where k (unboxed_float_4 : float) =
                                     ((let prim_29 =
                                         %float_comp.lt (prim_24, 0x0p+0)
                                       in
                                       switch prim_29
-                                        | 0 -> k1 (prim_28, prim_28)
-                                        | 1 -> k1 (prim_26, prim_26))
-                                       where k1
-                                               (unboxed_float_5 : float,
-                                                unboxed_float_6 : float) =
+                                        | 0 -> k1 (prim_28)
+                                        | 1 -> k1 (prim_26))
+                                       where k1 (switch_result : float) =
                                          let prim_29 =
                                            %float_comp.le
-                                             (unboxed_float_5,
-                                              unboxed_float_3)
+                                             (switch_result, unboxed_float_3)
                                          in
                                          switch prim_29
                                            | 0 -> k (unboxed_float_3)
-                                           | 1 -> k (unboxed_float_6)
+                                           | 1 -> k (switch_result)
                                        where k (unboxed_float_5 : float) =
                                          let prim_29 =
                                            %float_comp.le

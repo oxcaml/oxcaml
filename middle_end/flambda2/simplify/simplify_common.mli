@@ -187,3 +187,7 @@ val place_required_lifted_constants :
     are placed. *)
 val place_all_remaining_lifted_constants :
   Rebuilt_expr.t -> Upwards_acc.t -> Rebuilt_expr.t * Upwards_acc.t
+
+(** The allocation region variable for the function currently being simplified.
+*)
+val get_my_alloc_region : Downwards_acc.t -> Variable.t
