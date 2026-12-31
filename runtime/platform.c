@@ -414,7 +414,7 @@ uintnat caml_mem_round_up_mapping_size(uintnat size)
 #define Is_page_aligned(size) ((size & (caml_plat_pagesize - 1)) == 0)
 
 #ifdef DEBUG
-static struct lf_skiplist mmap_blocks;
+static struct lf_skiplist mmap_blocks = LF_SKIPLIST_STATIC_INITIALIZER;
 #endif
 
 #ifndef _WIN32
@@ -423,11 +423,12 @@ static struct lf_skiplist mmap_blocks;
 void* caml_mem_map(uintnat size, uintnat flags, const char* name)
 {
 #ifdef DEBUG
-  if (mmap_blocks.head == NULL) {
+  static bool first_call = true;
+  if (first_call) {
     /* The first call to caml_mem_map should be during caml_init_gc
        on startup: before any domains have started. */
     CAMLassert(atomic_load_acquire(&caml_num_domains_running) <= 1);
-    caml_lf_skiplist_init(&mmap_blocks);
+    first_call = false;
   }
 #endif
 

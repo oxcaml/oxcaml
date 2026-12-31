@@ -48,6 +48,9 @@
 #include "caml/misc.h"
 #include <stddef.h>
 
+/* Shorthand */
+#define FWD(cell, level) caml_lf_skiplist_fwd(cell, level)
+
 /* Size of struct lf_skipcell, in bytes, without the forward array */
 #define SIZEOF_LF_SKIPCELL sizeof(struct lf_skipcell)
 
@@ -92,35 +95,24 @@ static int random_level(void) {
 
 /* Initialize a skip list */
 
+struct lf_skipcell_sentinel caml_lf_skiplist_tail =
+  { { CAML_UINTNAT_MAX, 0, NUM_LEVELS - 1, NULL, }, {NULL, } };
+
 void caml_lf_skiplist_init(struct lf_skiplist *sk) {
   atomic_store_relaxed(&sk->search_level, 0);
 
-  /* This concurrent skip list has two sentinel nodes, the first [head] is
-  less than any possible key in the data structure and the second [tail] is
-  greater than any key. */
-  sk->head = caml_stat_alloc_noexc(SIZEOF_LF_SKIPCELL +
-                                   NUM_LEVELS * sizeof(struct lf_skipcell *));
-  if (sk->head == NULL)
-    caml_fatal_error("caml_lf_skiplist_init: out of memory");
-  sk->head->key = 0;
-  sk->head->data = 0;
-  sk->head->top_level = NUM_LEVELS - 1;
-
-  sk->tail = caml_stat_alloc_noexc(SIZEOF_LF_SKIPCELL +
-                                   NUM_LEVELS * sizeof(struct lf_skipcell *));
-  if (sk->tail == NULL)
-    caml_fatal_error("caml_lf_skiplist_init: out of memory");
-  sk->tail->key = CAML_UINTNAT_MAX;
-  sk->tail->data = 0;
-  sk->tail->top_level = NUM_LEVELS - 1;
+  /* This concurrent skip list has two sentinel nodes, the [head] is less
+     than any possible key in the data structure and the [caml_lf_skiplist_tail] is
+     greater than any key. */
+  sk->head.cell.key = 0;
+  sk->head.cell.data = 0;
+  sk->head.cell.top_level = NUM_LEVELS - 1;
 
   sk->garbage_head = NULL;
 
   /* each level in the skip list starts of being just head pointing to tail */
   for (int j = 0; j < NUM_LEVELS; j++) {
-    atomic_store_release(&sk->head->forward[j], sk->tail);
-
-    atomic_store_release(&sk->tail->forward[j], NULL);
+    atomic_store_release(&sk->head.forward[j], &caml_lf_skiplist_tail.cell);
   }
 }
 
@@ -145,7 +137,7 @@ retry:
   while (1) {
     /* start at the the head of the skiplist. This node has a key less than any
        key we could be searching for */
-    pred = sk->head;
+    pred = &sk->head.cell;
     /*
     The algorithm itself is fairly simple, we start at the highest level (i.e
     the top, the level with the fewest nodes) of the skiplist and keep walking
@@ -163,22 +155,22 @@ retry:
     compare-and-swap.
     */
     for (int level = NUM_LEVELS - 1; level >= 0; level--) {
-      curr = LF_SK_UNMARK(atomic_load(&pred->forward[level]));
+      curr = LF_SK_UNMARK(atomic_load(FWD(pred, level)));
       while (1) {
         int is_marked;
 
-        LF_SK_EXTRACT(curr->forward[level], is_marked, succ);
+        LF_SK_EXTRACT(FWD(curr, level), is_marked, succ);
         while (is_marked) {
           int snip =
-            atomic_compare_exchange_strong(&pred->forward[level], &curr, succ);
+            atomic_compare_exchange_strong(FWD(pred, level), &curr, succ);
           if (!snip) {
             goto retry;
           }
 
           /* Now try to load the current node again. We need to check it too
              hasn't been marked. If it has we repeat the process */
-          curr = LF_SK_UNMARK(atomic_load(&pred->forward[level]));
-          LF_SK_EXTRACT(curr->forward[level], is_marked, succ);
+          curr = LF_SK_UNMARK(atomic_load(FWD(pred, level)));
+          LF_SK_EXTRACT(FWD(curr, level), is_marked, succ);
         }
 
         if (curr->key < key) {
@@ -210,7 +202,7 @@ retry:
 static struct lf_skipcell *lf_skiplist_lookup(struct lf_skiplist *sk,
                                               uintnat key,
                                               struct lf_skipcell **pred_out) {
-  struct lf_skipcell *pred = sk->head;
+  struct lf_skipcell *pred = &sk->head.cell;
   struct lf_skipcell *curr = NULL;
   struct lf_skipcell *succ = NULL;
   int marked = 0;
@@ -224,12 +216,12 @@ static struct lf_skipcell *lf_skiplist_lookup(struct lf_skiplist *sk,
      out marked nodes. If we did that for long enough we might leak memory. */
   for (int level = atomic_load_relaxed(&sk->search_level);
        level >= 0; level--) {
-    curr = LF_SK_UNMARK(atomic_load(&pred->forward[level]));
+    curr = LF_SK_UNMARK(atomic_load(FWD(pred, level)));
     while (1) {
-      LF_SK_EXTRACT(curr->forward[level], marked, succ);
+      LF_SK_EXTRACT(FWD(curr, level), marked, succ);
       while (marked) {
         curr = succ;
-        LF_SK_EXTRACT(curr->forward[level], marked, succ);
+        LF_SK_EXTRACT(FWD(curr, level), marked, succ);
       }
       if (curr->key < key) {
         pred = curr;
@@ -248,6 +240,11 @@ static struct lf_skipcell *lf_skiplist_lookup(struct lf_skiplist *sk,
 }
 
 /* Search a skip list */
+
+uintnat* caml_lf_skiplist_find_ptr(struct lf_skiplist *sk, uintnat key) {
+  struct lf_skipcell *found_cell = lf_skiplist_lookup(sk, key, NULL);
+  return found_cell->key == key ? &found_cell->data : NULL;
+}
 
 int caml_lf_skiplist_find(struct lf_skiplist *sk, uintnat key, uintnat *data) {
   const struct lf_skipcell *found_cell = lf_skiplist_lookup(sk, key, NULL);
@@ -270,7 +267,7 @@ int caml_lf_skiplist_find_below(struct lf_skiplist *sk, uintnat k, uintnat *key,
 
   if (curr->key == k) {
     found_cell = curr;
-  } else if (pred != sk->head) {
+  } else if (pred != &sk->head.cell) {
     found_cell = pred;
   } else {
     return 0;
@@ -332,7 +329,7 @@ int caml_lf_skiplist_insert(struct lf_skiplist *sk, uintnat key, uintnat data) {
       new_cell->data = data;
 
       for (int level = 0; level <= top_level; level++) {
-        atomic_store_release(&new_cell->forward[level], succs[level]);
+        atomic_store_release(FWD(new_cell, level), succs[level]);
       }
 
       /* Now we need to actually slip the node in. We start at the bottom-most
@@ -352,7 +349,7 @@ int caml_lf_skiplist_insert(struct lf_skiplist *sk, uintnat key, uintnat data) {
          marked and we would fail the CAS for that reason too. In that case the
          [skiplist_find] earlier on will take care of snipping the node before
          we get back to this point. */
-      if (!atomic_compare_exchange_strong(&pred->forward[0], &succ, new_cell)) {
+      if (!atomic_compare_exchange_strong(FWD(pred, 0), &succ, new_cell)) {
         caml_stat_free(new_cell);
         continue;
       }
@@ -365,7 +362,7 @@ int caml_lf_skiplist_insert(struct lf_skiplist *sk, uintnat key, uintnat data) {
       for (int level = 1; level <= top_level; level++) {
         while (1) {
           pred = preds[level];
-          succ = atomic_load(&new_cell->forward[level]);
+          succ = atomic_load(FWD(new_cell, level));
 
           /* We must not publish stale pointers, so we check `forward[level]`
              agrees with `succs[level]`. */
@@ -379,7 +376,7 @@ int caml_lf_skiplist_insert(struct lf_skiplist *sk, uintnat key, uintnat data) {
             /* Otherwise it means the skiplist was modified around us so we try
                to update the `forward[level]` pointer. */
             if (!atomic_compare_exchange_strong(
-                  &new_cell->forward[level], &succ, succs[level])) {
+                  FWD(new_cell, level), &succ, succs[level])) {
               /* We have not yet linked `new_cell` at this `level` to the
                  skiplist so the only reason it would be modified by someone
                  else would be to mark it for removal. */
@@ -391,10 +388,10 @@ int caml_lf_skiplist_insert(struct lf_skiplist *sk, uintnat key, uintnat data) {
 
           /* Before linking the node we check that the successor has not been
              marked for deletion. */
-          if (!LF_SK_IS_MARKED((uintnat)atomic_load(&succ->forward[level])))
+          if (!LF_SK_IS_MARKED((uintnat)atomic_load(FWD(succ, level))))
           {
             if (atomic_compare_exchange_strong(
-                  &pred->forward[level], &succ, new_cell)) {
+                  FWD(pred, level), &succ, new_cell)) {
               /* If we were able to insert the node then we proceed to the next
                  level.
 
@@ -418,7 +415,7 @@ int caml_lf_skiplist_insert(struct lf_skiplist *sk, uintnat key, uintnat data) {
 
       /* After publishing the node at the top_level we check (once more) that
          the node wasn't just removed concurrently. */
-      succ = atomic_load(&new_cell->forward[top_level]);
+      succ = atomic_load(FWD(new_cell, top_level));
       if (LF_SK_IS_MARKED((uintnat)succ)) {
         goto concurrently_removed;
       }
@@ -463,12 +460,12 @@ int caml_lf_skiplist_remove(struct lf_skiplist *sk, uintnat key) {
          at. We may be raced by another thread deleting the same node and by
          threads inserting new nodes directly after the node we are removing,
          so we need to retry the CAS in a loop to deal with the latter. */
-      LF_SK_EXTRACT(to_remove->forward[level], marked, succ);
+      LF_SK_EXTRACT(FWD(to_remove, level), marked, succ);
 
       while (!marked) {
         atomic_compare_exchange_strong(
-          &to_remove->forward[level], &succ, LF_SK_MARKED(succ));
-        LF_SK_EXTRACT(to_remove->forward[level], marked, succ);
+          FWD(to_remove, level), &succ, LF_SK_MARKED(succ));
+        LF_SK_EXTRACT(FWD(to_remove, level), marked, succ);
       }
     }
 
@@ -476,12 +473,12 @@ int caml_lf_skiplist_remove(struct lf_skiplist *sk, uintnat key) {
        present in the skiplist or not. We try to remove it and if we succeed
        then indicate so to the caller. If not then another thread raced us an
        won. */
-    LF_SK_EXTRACT(to_remove->forward[0], marked, succ);
+    LF_SK_EXTRACT(FWD(to_remove, 0), marked, succ);
     while (1) {
       int mark_success = atomic_compare_exchange_strong(
-        &to_remove->forward[0], &succ, LF_SK_MARKED(succ));
+        FWD(to_remove, 0), &succ, LF_SK_MARKED(succ));
 
-      LF_SK_EXTRACT(to_remove->forward[0], marked, succ);
+      LF_SK_EXTRACT(FWD(to_remove, 0), marked, succ);
 
       if (mark_success) {
         /* We are the thread that has now logically removed the node from the
@@ -511,13 +508,13 @@ int caml_lf_skiplist_remove(struct lf_skiplist *sk, uintnat key) {
 #ifdef DEBUG
 static bool has_marked_node(struct lf_skiplist *sk) {
   for (int level = NUM_LEVELS - 1; level >= 0; level--) {
-    struct lf_skipcell *curr = sk->head;
+    struct lf_skipcell *curr = &sk->head.cell;
 
-    while (curr != sk->tail) {
+    while (curr != &caml_lf_skiplist_tail.cell) {
       int is_marked;
       struct lf_skipcell *succ;
 
-      LF_SK_EXTRACT(curr->forward[level], is_marked, succ);
+      LF_SK_EXTRACT(FWD(curr, level), is_marked, succ);
 
       if (is_marked)
         return true;
@@ -548,4 +545,19 @@ void caml_lf_skiplist_free_garbage(struct lf_skiplist *sk) {
   }
 
   atomic_store_release(&sk->garbage_head, NULL);
+}
+
+void caml_lf_skiplist_empty(struct lf_skiplist *sk) {
+  for (struct lf_skipcell *e = sk->head.forward[0], *next;
+       e != &caml_lf_skiplist_tail.cell;
+       e = next) {
+    next = *FWD(e, 0);
+    CAMLassert(!LF_SK_IS_MARKED((uintptr_t)next));
+    caml_stat_free(e);
+  }
+  for (int i = 0; i <= sk->head.cell.top_level; i++)
+    sk->head.forward[i] = &caml_lf_skiplist_tail.cell;
+  sk->search_level = 0;
+
+  caml_lf_skiplist_free_garbage(sk);
 }
