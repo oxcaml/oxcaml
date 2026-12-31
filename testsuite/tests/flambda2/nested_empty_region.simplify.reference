@@ -1,0 +1,57 @@
+let code use_0 deleted in
+let code f_1 deleted in
+let code inline(never) loopify(never) size(1) newer_version_of(use_0)
+      use_0_1 (_x)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : imm tagged =
+  cont k (0)
+in
+let $camlNested_empty_region__use_1 = closure use_0_1 @use &toplevel in
+let code loopify(never) size(46) newer_version_of(f_1)
+      f_1_1 (n : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : imm tagged =
+  let `region` = %begin_region () in
+  let a = %block.mut.[`0`].my_alloc_region.local[`region`] (n) in
+  apply direct(use_0_1 &my_alloc_region)
+    ($camlNested_empty_region__use_1 : _ -> imm tagged) (a) -> k3 * k1
+    where k3 (param : imm tagged) =
+      cont k2
+    where k2 =
+      ((let prim = %int_comp.le (0, n) in
+        switch prim
+          | 0 -> k2
+          | 1 -> k3
+          where k3 =
+            let prim_1 = %untag_imm (n) in
+            let for_stop_naked = %num_conv.[`imm`].[`int64`] (prim_1) in
+            (cont k3 (0L)
+               where rec k3 (for_counter_naked : int64) =
+                 let Popaque = %opaque (n) in
+                 let for_next_naked =
+                   %int_barith.`int64`.add (for_counter_naked, 1L)
+                 in
+                 let prim_2 =
+                   %int_comp.`int64`.le (for_next_naked, for_stop_naked)
+                 in
+                 switch prim_2
+                   | 0 -> k2
+                   | 1 -> k3 (for_next_naked)))
+         where k2 =
+           (apply direct(use_0_1 &my_alloc_region)
+              ($camlNested_empty_region__use_1 : _ -> imm tagged)
+                (a)
+                -> k3 * k1
+              where k3 (param : imm tagged) =
+                cont k2
+              where k2 =
+                let `unit` = %end_region (`region`) in
+                cont k (0)))
+in
+let $camlNested_empty_region__f_2 = closure f_1_1 @f &toplevel in
+let $camlNested_empty_region =
+  Block 0 ($camlNested_empty_region__use_1, $camlNested_empty_region__f_2)
+in
+cont done ($camlNested_empty_region)
