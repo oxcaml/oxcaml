@@ -23,9 +23,6 @@ module Make (B : Backend.S) : sig
   (** All unreleased scopes, in creation order. *)
   val live : unit -> t list
 
-  (* XCR lstevenson: why are there 3 add functions, instead of just one that
-     takes a packed target? *)
-
   (** [add t targets] ignores duplicates and passes any new targets to
       [B.register] in one batch. Adding to a released scope raises [Failure]. *)
   val add : t -> _ Target.t list -> unit
