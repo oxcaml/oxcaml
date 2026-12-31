@@ -1365,6 +1365,12 @@ module Instruction_name : sig
           [`Reg of [`GP of [< `X | `W | `LR]]] * [`Mem of Addressing_mode.single]
         )
         t
+    | STLR : (pair, [`Reg of [`GP of [< `X | `W]]] * [`Mem of [`Base_reg]]) t
+    | STLUR :
+        ( pair,
+          [`Reg of [`GP of [< `X | `W]]]
+          * [`Mem of [`Offset_nine_signed_unscaled]] )
+        t
     | STRB :
         (pair, [`Reg of [`GP of [< `W]]] * [`Mem of Addressing_mode.single]) t
     | STRH :
@@ -1744,6 +1750,11 @@ module DSL : sig
     [`Mem of [> `Offset_twelve_unsigned_scaled | `Offset_nine_signed_unscaled]]
     Operand.t
     mem_offset_result
+
+  val mem_offset_unscaled :
+    base:[`GP of [< `X | `SP]] Reg.t ->
+    offset:int ->
+    [`Mem of [> `Offset_nine_signed_unscaled]] Operand.t
 
   val mem_symbol :
     base:[`GP of [< `X | `SP]] Reg.t ->

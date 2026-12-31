@@ -1740,6 +1740,12 @@ module Instruction_name = struct
           [`Reg of [`GP of [< `X | `W | `LR]]] * [`Mem of Addressing_mode.single]
         )
         t
+    | STLR : (pair, [`Reg of [`GP of [< `X | `W]]] * [`Mem of [`Base_reg]]) t
+    | STLUR :
+        ( pair,
+          [`Reg of [`GP of [< `X | `W]]]
+          * [`Mem of [`Offset_nine_signed_unscaled]] )
+        t
     | STRB :
         (pair, [`Reg of [`GP of [< `W]]] * [`Mem of Addressing_mode.single]) t
     | STRH :
@@ -2081,6 +2087,8 @@ module Instruction_name = struct
         | SSHR -> "sshr"
         | STP _ -> "stp"
         | STR -> "str"
+        | STLR -> "stlr"
+        | STLUR -> "stlur"
         | STR_simd_and_fp -> "str"
         | STRB -> "strb"
         | STRH -> "strh"
@@ -2542,6 +2550,12 @@ module Instruction_name = struct
       | STR ->
         let (Pair (rt, addr)) = ops in
         [| o rt; o addr |]
+      | STLR ->
+        let (Pair (rt, addr)) = ops in
+        [| o rt; o addr |]
+      | STLUR ->
+        let (Pair (rt, addr)) = ops in
+        [| o rt; o addr |]
       | STRB ->
         let (Pair (rt, addr)) = ops in
         [| o rt; o addr |]
@@ -2706,12 +2720,12 @@ module Instruction = struct
     | REV16 | SBFM | SCVTF | SCVTF_vector | SDIV | UDIV | SHL | SMAX_vector
     | SMIN_vector | SMOV _ | SMULH | SMULL2_vector _ | SMULL_vector _
     | SQADD_vector | SQSUB_vector | SQXTN _ | SQXTN2 _ | SSHL_vector | SSHR
-    | STP _ | STR | STRB | STRH | STR_simd_and_fp | SUBS_immediate
-    | SUBS_shifted_register | SUB_immediate | SUB_shifted_register | SUB_vector
-    | SXTL _ | TST | UADDLP_vector | UBFM | UMAX_vector | UMIN_vector | UMOV _
-    | UMULH | UMULL2_vector _ | UMULL_vector _ | UQADD_vector | UQSUB_vector
-    | UQXTN _ | UQXTN2 _ | USHL_vector | USHR | UXTL _ | XTN _ | XTN2 _ | YIELD
-    | ZIP1 | ZIP2 ->
+    | STP _ | STR | STLR | STLUR | STRB | STRH | STR_simd_and_fp
+    | SUBS_immediate | SUBS_shifted_register | SUB_immediate
+    | SUB_shifted_register | SUB_vector | SXTL _ | TST | UADDLP_vector | UBFM
+    | UMAX_vector | UMIN_vector | UMOV _ | UMULH | UMULL2_vector _
+    | UMULL_vector _ | UQADD_vector | UQSUB_vector | UQXTN _ | UQXTN2 _
+    | USHL_vector | USHR | UXTL _ | XTN _ | XTN2 _ | YIELD | ZIP1 | ZIP2 ->
       None
 end
 
@@ -2800,6 +2814,12 @@ module DSL = struct
     match Validated_mem_offset.create ~scale ~offset with
     | Some validated -> Ok (Validated_mem_offset.to_operand ~base validated)
     | None -> Offset_out_of_range
+
+  (* Force the unscaled signed 9-bit encoding, as required by stlur. *)
+  let mem_offset_unscaled ~(base : [`GP of [< `X | `SP]] Reg.t) ~offset =
+    check_nine_signed_unscaled offset;
+    Operand.Mem
+      (Offset_nine_signed_unscaled (base, Nine_signed_unscaled offset))
 
   let mem_symbol ~(base : [`GP of [< `X | `SP]] Reg.t) ~symbol =
     Operand.Mem (Offset_sym (base, symbol))
