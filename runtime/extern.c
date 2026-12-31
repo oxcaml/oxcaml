@@ -831,10 +831,13 @@ static void extern_rec(struct caml_extern_state* s, value v)
     tag_t tag = Tag_hd(hd);
     mlsize_t sz = Wosize_hd(hd);
     reserved_t reserved = Reserved_hd(hd);
-    /* [Embedded_cont_hd] sets [reserved = 1] so its scannable size is 0.
-       Exclude [Cont_tag] from the mixed-block check so marshaling falls
-       through to [case Cont_tag] and reports a continuation value. */
-    if (tag != Cont_tag && Is_mixed_block_reserved(reserved)) {
+    /* [Embedded_cont_hd] uses [Abstract_tag] with [reserved = 1], which
+       would otherwise trip the mixed-block check below. */
+    if (hd == Embedded_cont_hd) {
+      extern_invalid_argument(s, "output_value: continuation value");
+      break;
+    }
+    if (Is_mixed_block_reserved(reserved)) {
       extern_invalid_argument(s, "output_value: mixed block");
       break;
     }
@@ -932,9 +935,6 @@ static void extern_rec(struct caml_extern_state* s, value v)
       v = Field(v, i);
       continue;
     }
-    case Cont_tag:
-      extern_invalid_argument(s, "output_value: continuation value");
-      break;
     default: {
       extern_header(s, sz, tag);
       s->size_32 += 1 + sz;

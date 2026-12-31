@@ -24,7 +24,7 @@
       (func $caml_raise_with_arg (param $tg (ref eq)) (param $arg (ref eq))))
    (import "obj" "caml_fresh_oo_id"
      (func $caml_fresh_oo_id (param (ref eq)) (result (ref eq))))
-   (import "obj" "cont_tag" (global $cont_tag i32))
+   (import "obj" "abstract_tag" (global $abstract_tag i32))
    (import "obj" "object_tag" (global $object_tag i32))
    (import "obj" "null" (global $null (ref eq)))
    (import "stdlib" "caml_named_value"
@@ -205,7 +205,7 @@
 (@then
             (return_call_ref $function_3
                (local.get $val)
-               (array.new_fixed $block 3 (ref.i31 (global.get $cont_tag))
+               (array.new_fixed $block 3 (ref.i31 (global.get $abstract_tag))
                   (local.get $fiber)
                   (local.get $fiber))
                ;; last_fiber: only ever handed back to %reperform, which
@@ -219,7 +219,7 @@
 (@else
             (return_call_ref $function_2
                (local.get $val)
-               (array.new_fixed $block 3 (ref.i31 (global.get $cont_tag))
+               (array.new_fixed $block 3 (ref.i31 (global.get $abstract_tag))
                   (local.get $fiber)
                   (local.get $fiber))
                (local.tee $f

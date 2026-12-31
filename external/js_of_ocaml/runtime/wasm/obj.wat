@@ -30,8 +30,6 @@
       (func $caml_is_custom (param (ref eq)) (result i32)))
    (import "custom" "caml_dup_custom"
       (func $caml_dup_custom (param (ref eq)) (result (ref eq))))
-   (import "effect" "caml_is_continuation"
-      (func $caml_is_continuation (param (ref eq)) (result i32)))
 (@if (= $effects "cps")
 (@then
    (import "effect" "caml_cps_trampoline"
@@ -97,7 +95,6 @@
             (field $closure (mut (ref null $cps_closure))))))
 
    (global $forcing_tag i32 (i32.const 244))
-   (global $cont_tag (export "cont_tag") i32 (i32.const 245))
    (global $lazy_tag (export "lazy_tag") i32 (i32.const 246))
    (global $closure_tag i32 (i32.const 247))
    (global $object_tag (export "object_tag") i32 (i32.const 248))
@@ -384,8 +381,6 @@
          (then (return (ref.i31 (global.get $custom_tag)))))
       (if (call $caml_is_closure (local.get $v))
          (then (return (ref.i31 (global.get $closure_tag)))))
-      (if (call $caml_is_continuation (local.get $v))
-         (then (return (ref.i31 (global.get $cont_tag)))))
       (ref.i31 (global.get $abstract_tag)))
 
    (func (export "caml_obj_make_forward")

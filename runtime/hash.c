@@ -282,11 +282,6 @@ CAMLprim value caml_hash_exn(value count, value limit, value seed, value obj)
         }
         break;
       }
-      case Cont_tag:
-        /* All continuations hash to the same value,
-           since we have no idea how to distinguish them. */
-        break;
-
       default:
 	if (Is_mixed_block_reserved(Reserved_val(v))) {
 	  caml_invalid_argument("hash: mixed block value");

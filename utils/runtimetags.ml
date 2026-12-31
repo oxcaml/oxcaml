@@ -18,7 +18,7 @@
 let first_non_constant_constructor_tag = 0
 let last_non_constant_constructor_tag = 243
 let forcing_tag = 244
-let cont_tag = 245
+(* Tag 245 (formerly cont_tag) is unused. *)
 let lazy_tag = 246
 let closure_tag = 247
 let object_tag = 248

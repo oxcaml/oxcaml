@@ -20,6 +20,7 @@
       (func $equals (param anyref) (param anyref) (result i32)))
    (import "obj" "forward_tag" (global $forward_tag i32))
    (import "obj" "object_tag" (global $object_tag i32))
+   (import "obj" "abstract_tag" (global $abstract_tag i32))
    (import "obj" "caml_obj_tag"
       (func $caml_obj_tag (param (ref eq)) (result (ref eq))))
    (import "obj" "caml_is_closure"
@@ -27,8 +28,6 @@
    (import "obj" "null" (global $null_value (ref eq)))
    (import "fail" "caml_invalid_argument"
       (func $caml_invalid_argument (param (ref eq))))
-   (import "effect" "caml_is_continuation"
-      (func $caml_is_continuation (param (ref eq)) (result i32)))
    (import "string" "caml_string_compare"
       (func $caml_string_compare
         (param (ref eq)) (param (ref eq)) (result (ref eq))))
@@ -223,7 +222,6 @@
 
    (@string $abstract_value "compare: abstract value")
    (@string $functional_value "compare: functional value")
-   (@string $continuation_value "compare: continuation value")
 
    (func $do_compare_val
       (param $stack (ref $compare_stack))
@@ -430,6 +428,12 @@
                            (array.get $block (local.get $b2) (i32.const 0)))))
                   (drop (br_if $heterogeneous (ref.i31 (i32.const 0))
                      (i32.ne (local.get $t1) (local.get $t2))))
+                  ;; abstract tag
+                  (if (i32.eq (local.get $t1) (global.get $abstract_tag))
+                     (then
+                        (call $clear_compare_stack)
+                        (call $caml_invalid_argument
+                           (global.get $abstract_value))))
                   ;; forward tag
                   (if (i32.eq (local.get $t1) (global.get $forward_tag))
                      (then
@@ -623,14 +627,6 @@
                      (call $clear_compare_stack)
                      (call $caml_invalid_argument
                         (global.get $functional_value))))
-               (if (call $caml_is_continuation (local.get $v1))
-                  (then
-                     (drop (br_if $heterogeneous(ref.i31 (i32.const 0))
-                              (i32.eqz
-                                 (call $caml_is_continuation (local.get $v2)))))
-                     (call $clear_compare_stack)
-                     (call $caml_invalid_argument
-                        (global.get $continuation_value))))
                (ref.i31 (i32.const 0)))) ;; fall through
             ;; heterogeneous comparison
             (local.set $t1
