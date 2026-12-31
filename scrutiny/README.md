@@ -52,6 +52,9 @@ backend/debug/dwarf/call_sites/SCRUTINY
   `-no-experimental-<name>` flags override it. Ordinary compiler flags are
   unaffected. Both `-experimental-universe=<level>` and
   `-experimental-universe <level>` are accepted.
+- Features excluded from universes (see "Review levels and universes") are
+  exempt from the above. These features are only toggled via their own
+  `-{,no-}experimental-<name>` flags.
 - The default test suite runs with every experimental flag off, unless
   explicitly overridden.
 - When a feature is promoted (enabled by default), its flag is renamed
@@ -86,11 +89,12 @@ feature under this workflow.
 
 The flag enables that bundle, including its register-allocation parameter
 settings, then selects `-experimental-universe=ai-reviewed`. These remain
-separate operations: selecting a universe affects only registered features.
-In particular, `-experimental-universe=none` after the testing preset disables
-registered features but leaves the older bundle enabled. Individual flags
-retain their normal command-line ordering: a later feature flag overrides the
-preset, and a later preset replaces earlier feature selections.
+separate operations: selecting a universe affects only registered features not
+excluded from universes. In particular, `-experimental-universe=none` after the
+testing preset disables registered features but leaves the older bundle enabled.
+Individual flags retain their normal command-line ordering: a later feature
+flag overrides the preset, and a later preset replaces earlier feature
+selections.
 
 The preset is intended for CI, regression tests and fuzzing, not as an
 optimization level. Registered features need not be optimizations. Tests using
@@ -123,7 +127,9 @@ search.
 - a type `t` with one constructor per registered feature;
 - `all : t list`, ordered by flag name;
 - `flag_name : t -> string`, the suffix from the registration;
-- `review_level : t -> review_level`, with `Ai_reviewed` and `Human_reviewed`.
+- `review_level : t -> review_level`, with `Ai_reviewed` and `Human_reviewed`;
+- `in_universes : t -> bool`, which is `false` for a feature whose
+  registration says `universe excluded`.
 
 Constructors have a `Feature_` prefix, with `-` replaced by `_` and `.` by
 `'`. For example, `reaper-escape` becomes `Feature_reaper_escape`. This also
@@ -168,15 +174,18 @@ blank lines ignored. Tokens match `[a-z0-9][a-z0-9.-]*`.
 `SCRUTINY`, in each experimental feature's directory:
 
 ```
-flag  ssa-loop-opts
-level ai-reviewed
+flag     ssa-loop-opts
+level    ai-reviewed
+universe included
 ```
 
-Both lines are required. `flag` gives the suffix of the feature's
+All three lines are required. `flag` gives the suffix of the feature's
 `-experimental-` flag. `level` is the feature's review level (next section);
 it is written here so the build can read it without parsing every source
-file, and the checker verifies it against the headers. Duplicate and unknown
-keys are rejected.
+file, and the checker verifies it against the headers. `universe` is either
+`included` or `excluded`; `universe excluded` keeps universes from changing
+the feature's selection (next section). Duplicate and unknown keys are
+rejected.
 
 `scrutiny/` at the repository root holds everything else: this document
 (`scrutiny/README.md`), the model allowlist (`scrutiny/models`), the
@@ -226,18 +235,26 @@ any `.ml`/`.mli`/`.v` file in its directory, computed from the headers:
 The levels are ordered by trust: `human-reviewed` is stricter than
 `ai-reviewed`. A universe is the set of features at or above a level, so the
 `human-reviewed` universe is a subset of the `ai-reviewed` universe, which
-contains every experimental feature.
+contains every experimental feature not excluded from universes (below).
 
 ```
 -experimental-universe=none            # default: no experimental features
 -experimental-universe=human-reviewed  # only features every file of which
                                        # a maintainer has fully reviewed
 -experimental-universe=ai-reviewed     # every experimental feature
+                                       # in universes
 ```
 
 Levels are coarse by design. Finer distinctions (which model, what effort,
 provenance) stay in the per-file headers and `STATUS.md`; a universe only
 asks whether a human has read all of the code.
+
+Some features cannot be on for arbitrary compilations. An alternative backend,
+for example, may need external tools, support only some targets, or replace
+the code that the other features change. Such a feature's `SCRUTINY` says
+`universe excluded`. Universes then leave its selection unchanged, so it is
+enabled only by its own flag, and a later universe does not turn it off. Its
+review level is still computed and checked as for any other feature.
 
 ## Requirements for merging
 
@@ -284,7 +301,8 @@ received. Values:
 
 - `ai:<model>:<effort>`: reviewed by the named model at the given effort;
   the pair must appear in `scrutiny/models`
-- `human`: fully reviewed by a maintainer, to the usual standard
+- `human`: fully reviewed by a maintainer (separate from the author), to the
+  usual standard
 
 At least one `ai:` entry is required; there is no "unreviewed" state, because
 nothing unreviewed is merged.
@@ -325,9 +343,9 @@ It enforces:
 - `scrutiny/models` follows the format above, with valid model and effort
   tokens, no duplicate entries, and no unknown retirement markers or extra
   fields.
-- Every `SCRUTINY` file parses and has exactly one `flag` and one `level`
-  line, with no unknown keys; no two give the same name; no name is `all`,
-  `universe`, or `optimizations`; neither generated option
+- Every `SCRUTINY` file parses and has exactly one `flag`, one `level`, and
+  one `universe` line, with no unknown keys; no two give the same name;
+  no name is `all`, `universe`, or `optimizations`; neither generated option
   (`-experimental-<name>` or `-no-experimental-<name>`) collides with an
   existing driver option; no `SCRUTINY` lies under another registered
   directory.

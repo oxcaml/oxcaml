@@ -22,9 +22,9 @@ module Experimental : sig
 
   val set_enabled : Experimental_feature_registry.t -> enabled:bool -> unit
 
-  (** Reset the selection to features at or above the given review level.
-      [None] disables all registered features. Ordinary compiler flags are
-      unaffected. *)
+  (** Reset the selection of the features in universes to those at or above
+      the given review level. [None] disables all of them. Features excluded
+      from universes and ordinary compiler flags are unaffected. *)
   val set_universe : Experimental_feature_registry.review_level option -> unit
 end
 
