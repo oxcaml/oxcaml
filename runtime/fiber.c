@@ -86,6 +86,10 @@ CHECK_ASM_OFFSET(Stack_dirty_minor_cycle_offset,
                  offsetof(struct stack_info, dirty_minor_cycle));
 CHECK_ASM_OFFSET(Stack_mark_cycle_offset,
                  offsetof(struct stack_info, mark_cycle));
+CHECK_ASM_OFFSET(Stack_dirty_next_offset,
+                 offsetof(struct stack_info, dirty_next));
+CHECK_ASM_OFFSET(Minor_tables_dirty_suspended_stacks_offset,
+                 offsetof(struct caml_minor_tables, dirty_suspended_stacks));
 CHECK_ASM_OFFSET(Handler_value_offset,
                  offsetof(struct stack_handler, handle_value));
 CHECK_ASM_OFFSET(Handler_exception_offset,
@@ -94,6 +98,7 @@ CHECK_ASM_OFFSET(Handler_effect_offset,
                  offsetof(struct stack_handler, handle_effect));
 CHECK_ASM_OFFSET(Handler_parent_offset,
                  offsetof(struct stack_handler, parent));
+CHECK_ASM_OFFSET(Dynamic_cache_dirty, offsetof(dynamic_cache_s, dirty));
 CHECK_ASM_OFFSET(Dynamic_cache, offsetof(dynamic_cache_s, tbl));
 CHECK_ASM_OFFSET(Dynamic_binding_size, sizeof(dynamic_binding_s));
 CHECK_ASM_OFFSET(Dynamic_binding_var, offsetof(dynamic_binding_s, dyn));

@@ -203,6 +203,7 @@ G(name):
 #define Stack_dirty_minor_cycle(reg) \
                                 [reg, #Stack_dirty_minor_cycle_offset]
 #define Stack_mark_cycle(reg)   [reg, #Stack_mark_cycle_offset]
+#define Stack_dirty_next(reg)   [reg, #Stack_dirty_next_offset]
 #define Handler_value(reg)      [reg, #Handler_value_offset]
 #define Handler_exception(reg)  [reg, #Handler_exception_offset]
 #define Handler_effect(reg)     [reg, #Handler_effect_offset]
@@ -366,6 +367,9 @@ G(name):
 
 .macro FLUSH_DYNAMIC_CACHE
         ldr     TMP, Caml_state(dynamic_bindings)
+        ldr     TMP2, [TMP, Dynamic_cache_dirty]
+        cbz     TMP2, L(flush_dynamic_cache_done_\@)
+        str     xzr, [TMP, Dynamic_cache_dirty]
         str     xzr, [TMP, (Dynamic_cache + 0*Dynamic_binding_size + Dynamic_binding_var)]
         str     xzr, [TMP, (Dynamic_cache + 1*Dynamic_binding_size + Dynamic_binding_var)]
         str     xzr, [TMP, (Dynamic_cache + 2*Dynamic_binding_size + Dynamic_binding_var)]
@@ -374,6 +378,7 @@ G(name):
         str     xzr, [TMP, (Dynamic_cache + 5*Dynamic_binding_size + Dynamic_binding_var)]
         str     xzr, [TMP, (Dynamic_cache + 6*Dynamic_binding_size + Dynamic_binding_var)]
         str     xzr, [TMP, (Dynamic_cache + 7*Dynamic_binding_size + Dynamic_binding_var)]
+L(flush_dynamic_cache_done_\@):
 .endm
 
 /* See [caml_tls_update_cache]: set (Caml_state->tls_state) to the nearest TLS.
@@ -387,6 +392,60 @@ G(name):
         b       9b
 8:      str     TMP, Caml_state(tls_state)
 .endm
+
+/* Record [\stk] in [Caml_state->minor_tables->dirty_suspended_stacks] if
+   not already recorded for [caml_minor_cycles_started].
+   Clobbers x11, x12, x13, TMP2 (and x19-x22, TMP under TSan).
+   Preserves x0-x3, x30. */
+#if defined(WITH_THREAD_SANITIZER)
+.macro RECORD_DIRTY_SUSPENDED_STACK stk
+        ADDRGLOBAL(x11, caml_minor_cycles_started)
+        ldr     x11, [x11]
+        ldr     x12, Stack_dirty_minor_cycle(\stk)
+        cmp     x11, x12
+        b.eq    L(record_dirty_done_\@)
+        CFI_REMEMBER_STATE
+        ENTER_FUNCTION
+        mov     x19, x0
+        mov     x20, x1
+        mov     x21, x2
+        mov     x22, x3
+        mov     C_ARG_1, \stk
+        SWITCH_OCAML_TO_C
+        bl      G(caml_record_dirty_suspended_stack)
+        SWITCH_C_TO_OCAML
+        mov     x0, x19
+        mov     x1, x20
+        mov     x2, x21
+        mov     x3, x22
+        LEAVE_FUNCTION
+        CFI_RESTORE_STATE
+L(record_dirty_done_\@):
+.endm
+#else
+.macro RECORD_DIRTY_SUSPENDED_STACK stk
+        ADDRGLOBAL(x11, caml_minor_cycles_started)
+        ldr     x11, [x11]
+        ldr     x12, Stack_dirty_minor_cycle(\stk)
+        cmp     x11, x12
+        b.eq    L(record_dirty_done_\@)
+        add     x13, \stk, #Stack_dirty_minor_cycle_offset
+L(record_dirty_cas_loop_\@):
+        ldaxr   TMP2, [x13]
+        cmp     TMP2, x11
+        b.ne    L(record_dirty_cas_store_\@)
+        clrex
+        b       L(record_dirty_done_\@)
+L(record_dirty_cas_store_\@):
+        stlxr   w12, x11, [x13]
+        cbnz    w12, L(record_dirty_cas_loop_\@)
+        ldr     x11, Caml_state(minor_tables)
+        ldr     x12, [x11, #Minor_tables_dirty_suspended_stacks_offset]
+        str     x12, Stack_dirty_next(\stk)
+        str     \stk, [x11, #Minor_tables_dirty_suspended_stacks_offset]
+L(record_dirty_done_\@):
+.endm
+#endif
 
 /* Updates the oldest saved frame pointer in the target fiber.
 
@@ -1228,25 +1287,9 @@ FUNCTION(caml_perform)
         CFI_STARTPROC
     /*  x0: effect to perform */
         ldr     x2, Caml_state(current_stack) /* x2 := old stack */
-        ADDRGLOBAL(TMP, caml_minor_cycles_started)
-        ldr     TMP, [TMP]
-        ldr     TMP2, Stack_dirty_minor_cycle(x2)
-        cmp     TMP, TMP2
-        b.eq    1f
-        mov     x19, x0
-        mov     x21, x30
-        mov     C_ARG_1, x2
-        SWITCH_OCAML_TO_C
-        bl      G(caml_record_dirty_suspended_stack)
-        SWITCH_C_TO_OCAML
-        mov     x30, x21
-        mov     x0, x19
-        ldr     x2, Caml_state(current_stack) /* x2 := old stack */
-1:      mov     TMP, sp
-        str     TMP, Stack_sp(x2)
+        RECORD_DIRTY_SUSPENDED_STACK x2
         add     x1, x2, #Stack_cont_last_fiber_offset /* x1 := &old_stack->cont_last_fiber */
         add     x3, x2, #1                    /* x3 := Val_ptr(old stack) */
-        str     xzr, Cont_gc_regs(x1)
 L(do_perform):
     /*  x0: effect to perform
         x1: continuation
@@ -1327,6 +1370,7 @@ L(do_perform):
         sub     x10, x1, #Stack_cont_last_fiber_offset /* x10 := head stack */
         ldr     x9, Caml_state(current_stack)
         SWITCH_OCAML_STACKS x9, x10
+        FLUSH_DYNAMIC_CACHE
     /* Recompute the cached TLS state. */
         mov     x8, x10
         UPDATE_TLS_CACHE x8
@@ -1419,24 +1463,8 @@ FUNCTION(caml_reperform)
         sub     TMP, x1, #Stack_cont_last_fiber_offset /* TMP := head stack */
     /* If this is an embedded continuation, record the continuation head in
        dirty_suspended_stacks if not already recorded this minor cycle. */
-1:      ADDRGLOBAL(TMP2, caml_minor_cycles_started)
-        ldr     TMP2, [TMP2]
-        ldr     x9, Stack_dirty_minor_cycle(TMP)
-        cmp     TMP2, x9
-        b.eq    2f
-        mov     x19, x0
-        mov     x20, x1
-        mov     x21, x30
-        mov     x22, x2
-        mov     C_ARG_1, TMP
-        SWITCH_OCAML_TO_C
-        bl      G(caml_record_dirty_suspended_stack)
-        SWITCH_C_TO_OCAML
-        mov     x30, x21
-        mov     x0, x19
-        mov     x1, x20
-        mov     x2, x22
-2:      ldr     TMP, Stack_handler_from_cont(x2)
+1:      RECORD_DIRTY_SUSPENDED_STACK TMP
+        ldr     TMP, Stack_handler_from_cont(x2)
         ldr     x2, Caml_state(current_stack) /* x2 := old stack */
         str     x2, Handler_parent(TMP) /* Append to last_fiber */
         add     x3, x2, 1 /* x3 (last_fiber) := Val_ptr(old stack) */
@@ -1461,8 +1489,8 @@ END_FUNCTION(caml_reperform)
         add     x29, sp, #0
         mov     x24, x0                       /* x24 := the continuation */
     /* Fast path for embedded unique continuations: when not marking (or
-       already marked in this major cycle) and not idled, take Cont_last_fiber
-       directly without a C call. */
+       already marked in this major cycle), not idled, and not a preemption
+       continuation, take Cont_last_fiber directly without a C call. */
         sub     TMP, x0, #Stack_cont_last_fiber_offset /* TMP := head stack */
         ADDRGLOBAL(TMP2, caml_gc_phase)
         ldr     w9, [TMP2]
@@ -1480,10 +1508,10 @@ END_FUNCTION(caml_reperform)
         b.eq    1f
         ldr     TMP2, Stack_idled_from_high(TMP)
         cbnz    TMP2, 1f
+        ldr     x25, Cont_gc_regs(x0)
+        cbnz    x25, 1f
         mov     x9, #1                        /* Val_ptr(NULL) */
         str     x9, Cont_last_fiber(x0)
-        ldr     x25, Cont_gc_regs(x0)
-        str     xzr, Cont_gc_regs(x0)
         mov     x0, TMP
         b       2f
 1:      ldr     x25, Cont_gc_regs(x0)
@@ -1538,10 +1566,17 @@ END_FUNCTION(caml_reperform)
         CFI_ADJUST(-16)
         SWITCH_OCAML_STACKS x9, x0
         FLUSH_DYNAMIC_CACHE
-    /* Recompute the cached TLS state. */
+    /* Recompute the cached TLS state unless resuming a single stack
+       with no TLS (which inherits the parent's already-cached TLS). */
+        cmp     x0, x23
+        b.ne    L(resume_update_tls_\@)
+        ldr     TMP, Stack_tls_state(x0)
+        cbz     TMP, L(resume_tls_done_\@)
+L(resume_update_tls_\@):
         mov     x8, x0
         UPDATE_TLS_CACHE x8
     /* Is this a preemption continuation? */
+L(resume_tls_done_\@):
         cbnz    x25, L(resume_preemption)
 .endm
 

@@ -211,3 +211,26 @@ let () =
   Printf.printf "\n[Dynamic_inside_fiber]\n";
   let module _ = Test_with_temp (Dynamic_inside_fiber) in
   ()
+
+(* An unhandled reperform must flush the dynamic cache when switching back to the original
+   performer. *)
+let () =
+  print_endline "\n# An unhandled reperform flushes the dynamic cache";
+  let d = Dynamic.make () in
+  Dynamic.with_temporarily d 1 ~f:(fun () ->
+    Effect.Deep.match_with
+      (fun () ->
+        Dynamic.with_temporarily d 2 ~f:(fun () ->
+          try Effect.perform (E ()) with
+          | Effect.Unhandled _ ->
+            Printf.printf "after unhandled reperform [expect 2]: %s\n"
+              (print_null (Dynamic.get d))))
+      ()
+      { retc = (fun () -> ());
+        exnc = (fun e -> raise e);
+        effc = (fun (type a) (_ : a Effect.t) ->
+          (* Populate the dynamic cache with the outer binding before
+             the unhandled reperform. *)
+          Printf.printf "in forwarding handler [expect 1]: %s\n"
+            (print_null (Dynamic.get d));
+          None) })

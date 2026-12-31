@@ -127,3 +127,7 @@ with_temporarily still [expect 45]: 45
 after with_temporarily [expect 43]: 43
 after continuation returns [expect 43]: 43
 In pre-existing thread [expect null]: null
+
+# An unhandled reperform flushes the dynamic cache
+in forwarding handler [expect 1]: 1
+after unhandled reperform [expect 2]: 2

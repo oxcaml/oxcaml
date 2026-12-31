@@ -71,6 +71,7 @@ typedef struct dynamic_binding_s {
    TODO: Stephen Dolan's wild plan to use vector instructions to do a fully-
    associative LRU cache. */
 typedef struct dynamic_cache_s {
+  uintnat dirty; /* 0 when all tbl[i].dyn are Val_null, 1 after any insert */
   dynamic_binding_s tbl[DYNAMIC_CACHE_SIZE];
 } dynamic_cache_s, *dynamic_cache_t;
 
