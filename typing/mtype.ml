@@ -692,12 +692,18 @@ let replace_own_copies p =
 (* Types being cleaned again, which must not be replaced by themselves. *)
 let excluded_replacement_targets : Ident.t list ref = ref []
 
-let replace_own_application p =
+let rec replace_own_application (p : Path.t) =
   if not !removing_own_applications then None
   else
     match replace_own_copies p with
     | Some _ as res -> res
     | None ->
+    (* The unboxed version (or inline records) of a replaced type is that of
+       its replacement. *)
+    match p with
+    | Pextra_ty (q, e) ->
+        Option.map (fun r -> Path.Pextra_ty (r, e)) (replace_own_application q)
+    | _ ->
         List.find_map
           (fun (p0, (p' : Path.t)) ->
              if Path.same p0 p
@@ -720,9 +726,32 @@ let () =
     fun p ->
       match replace_own_application p with
       | Some r as res ->
-          if not (List.exists (fun (p', _) -> Path.same p p')
-                    !used_replacements)
-          then used_replacements := (p, r) :: !used_replacements;
+          (* Items are for base types: [t#] comes with [t]. *)
+          let rec base (p : Path.t) (r : Path.t) =
+            match p, r with
+            | Pextra_ty (p, _), Pextra_ty (r, _) -> base p r
+            | Pextra_ty _, _ | _, Pextra_ty _ -> None
+            | _ -> Some (p, r)
+          in
+          (* Only for replacements by types of the result: a path replaced
+             through a copy is the same outside path in an interface. *)
+          let rec own_target (r : Path.t) =
+            match r with
+            | Pident _ -> true
+            | Pdot (q, _) | Pextra_ty (q, _) ->
+                (match q with
+                 | Pident id -> is_own_module id
+                 | _ -> own_target q)
+            | Papply _ -> false
+          in
+          begin match base p r with
+          | Some (p, r)
+            when own_target r
+                 && not (List.exists (fun (p', _) -> Path.same p p')
+                           !used_replacements) ->
+              used_replacements := (p, r) :: !used_replacements
+          | _ -> ()
+          end;
           res
       | None -> None
 
@@ -1198,6 +1227,11 @@ and kind_failure env ids decl =
 (* A type or module type item of the signature being cleaned defined as
    [p], replacing it from now on. *)
 and synthesize env ids (p : Path.t) =
+  match p with
+  | Pextra_ty (q, _) ->
+      (* [t#] comes with [t] *)
+      synthesize env ids q
+  | _ ->
   if Option.is_some (replace_own_application p)
   || Option.is_some (replace_own_modtype p)
   then None

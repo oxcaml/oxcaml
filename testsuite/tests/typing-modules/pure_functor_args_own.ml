@@ -296,28 +296,22 @@ module HC :
     sig
       val r : int ref
       module P : sig type t = X.t end
-      module GP : sig type nonrec G(P).t = G(X).t type t = G(X).t end
-      type nonrec G(P).t = G(X).t
+      module GP : sig type t = G(X).t end
       type u = G(X).t
       module Q : sig module P2 : sig type t = X.t end end
-      type nonrec G(Q.P2).t = G(X).t
       type v = G(X).t
       module W : sig type t = X.t list end
-      type nonrec G(W).t = G(GL(X)).t
       type w = G(GL(X)).t
     end
 module MC :
   sig
     val r : int ref
     module P : sig type t = B.t end
-    module GP : sig type nonrec G(P).t = G(B).t type t = G(B).t end
-    type nonrec G(P).t = G(B).t
+    module GP : sig type t = G(B).t end
     type u = G(B).t
     module Q : sig module P2 : sig type t = B.t end end
-    type nonrec G(Q.P2).t = G(B).t
     type v = G(B).t
     module W : sig type t = B.t list end
-    type nonrec G(W).t = G(GL(B)).t
     type w = G(GL(B)).t
   end
 val f : MC.u -> G(B).t = <fun>
@@ -427,20 +421,13 @@ module HI :
       module Types : sig type t = M.Types.t end
       module Reader :
         sig module Activity : sig type t = M.Reader.Activity.t end end
-      type nonrec G(Types).t = G(M.Types).t
       type x = G(M.Types).t
       val r : int ref
       module Activity : sig type t = M.Reader.Activity.t end
-      module MT :
-        sig
-          type nonrec G(Activity).t = G(M.Reader.Activity).t
-          type t = G(M.Reader.Activity).t
-        end
-      type nonrec G(Reader.Activity).t = G(M.Reader.Activity).t
+      module MT : sig type t = G(M.Reader.Activity).t end
       type u = G(M.Reader.Activity).t
       module L : sig type t = M.Types.t end
       module W : sig type t = L.t list end
-      type nonrec G(W).t = G(GL(M.Types)).t
       type w = G(GL(M.Types)).t
     end
 module HI2 :
@@ -452,14 +439,9 @@ module HI2 :
           module Types : sig type t = E.Types.t end
           module Reader :
             sig module Activity : sig type t = E.Reader.Activity.t end end
-          type nonrec G(Types).t = G(E.Types).t
           type x = G(E.Types).t
         end
-      module D :
-        sig
-          type nonrec G(E'.Types).t = G(E.Types).t
-          type t = G(E.Types).t
-        end
+      module D : sig type t = G(E.Types).t end
     end
 |}]
 
@@ -486,8 +468,7 @@ module HSh :
       module A :
         sig
           module Key : sig type t = M.A.Key.t end
-          module M :
-            sig type nonrec G(Key).t = G(M.A.Key).t type t = G(M.A.Key).t end
+          module M : sig type t = G(M.A.Key).t end
         end
       module P : sig type t = M.P.t end
       module Arg :
@@ -495,11 +476,7 @@ module HSh :
           module A :
             sig
               module Key : sig type t = M.A.Key.t end
-              module M :
-                sig
-                  type nonrec G(Key).t = G(M.A.Key).t
-                  type t = G(M.A.Key).t
-                end
+              module M : sig type t = G(M.A.Key).t end
             end
           module P : sig type t = M.P.t end
         end
@@ -729,6 +706,52 @@ module PC :
       end
   end
 val port : 'a PC.Capture.O.t -> 'a = <fun>
+|}]
+
+(* Unboxed versions of replaced types are those of their replacements, and
+   get no items of their own *)
+module GR (X : S) = struct type t = { a : int; b : X.t } end [@@pure]
+module HU (X : S) = struct
+  let r = ref 0
+  module N = struct type t = X.t end
+  module V = GR (N)
+  module W = struct include V let g (x : GR(N).t#) = x end
+  let f (x : GR(N).t#) = x
+end
+module MU = HU (B)
+let k (y : MU.W.t#) = MU.W.g y
+[%%expect{|
+module GR : functor [@pure] (X : S) -> sig type t = { a : int; b : X.t; } end
+module HU :
+  functor (X : S) ->
+    sig
+      val r : int ref
+      module N : sig type t = X.t end
+      module V : sig type t = { a : int; b : N.t; } end
+      module W :
+        sig
+          type nonrec GR(N).t = V.t = { a : int; b : N.t; }
+          type t = V.t = { a : int; b : N.t; }
+          val g : V.t# -> V.t#
+        end
+      type nonrec GR(N).t = V.t = { a : int; b : N.t; }
+      val f : V.t# -> V.t#
+    end
+module MU :
+  sig
+    val r : int ref
+    module N : sig type t = B.t end
+    module V : sig type t = HU(B).V.t = { a : int; b : N.t; } end
+    module W :
+      sig
+        type nonrec GR(N).t = V.t = { a : int; b : N.t; }
+        type t = V.t = { a : int; b : N.t; }
+        val g : V.t# -> V.t#
+      end
+    type nonrec GR(N).t = V.t = { a : int; b : N.t; }
+    val f : V.t# -> V.t#
+  end
+val k : MU.W.t# -> MU.V.t# = <fun>
 |}]
 
 (* Types defined in inner functors are not used for later occurrences *)
