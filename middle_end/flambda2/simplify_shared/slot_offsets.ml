@@ -204,7 +204,9 @@ module Layout = struct
       assert (Option.is_none startenv);
       (* see comment above *)
       let acc_slots =
-        (offset, slot) :: (offset - 1, Infix_header) :: acc_slots
+        if Function_slot.header_size () = 0
+        then (offset, slot) :: acc_slots
+        else (offset, slot) :: (offset - 1, Infix_header) :: acc_slots
       in
       startenv, acc_slots
     | Value_slot { is_scanned; _ } ->
@@ -366,7 +368,8 @@ end = struct
     let mk (type a) (slot : a slot_desc) ~first_offset_used_including_header =
       let offset =
         match slot with
-        | Function_slot _ -> first_offset_used_including_header + 1
+        | Function_slot _ ->
+          first_offset_used_including_header + Function_slot.header_size ()
         | Unboxed_slot _ | Scannable_value_slot _ ->
           first_offset_used_including_header
       in
@@ -374,7 +377,7 @@ end = struct
 
     let range_used_by (type a) (slot : a slot_desc) (Offset pos) ~slot_size =
       match slot with
-      | Function_slot _ -> pos - 1, pos + slot_size
+      | Function_slot _ -> pos - Function_slot.header_size (), pos + slot_size
       | Unboxed_slot _ | Scannable_value_slot _ -> pos, pos + slot_size
 
     let add_slot_to_exported_offsets (type a) offsets (slot : a slot_desc)
@@ -924,7 +927,8 @@ end = struct
      In this function, for function slots, we manipulate offsets that include
      the header (for both Infix header and Closure header). That means that we
      start the search at offset -1, which is a valid offset for the first
-     function slot.
+     function slot. (For JSIR-Wasm, [Function_slot.header_size] is 0, so the
+     search starts at offset 0.)
 
      Note that since we enforce that each set of closures must have at least one
      function slot (and that function slot must have a smaller offset than value
@@ -935,7 +939,7 @@ end = struct
     (* space needed to fit the slot *)
     let needed_space =
       match slot.desc with
-      | Function_slot _ -> slot.size + 1 (* header word *)
+      | Function_slot _ -> slot.size + Function_slot.header_size ()
       | Unboxed_slot _ | Scannable_value_slot _ -> slot.size
     in
     (* Ensure that for value slots, we are after all function slots. *)
@@ -1005,7 +1009,8 @@ end = struct
   let assign_slot_offset state slot =
     match slot.pos with
     | Unassigned ->
-      let offset = first_available_offset slot ~minimal_offset:~-1 slot.sets in
+      let minimal_offset = -Function_slot.header_size () in
+      let offset = first_available_offset slot ~minimal_offset slot.sets in
       add_slot_offset state slot offset
     | Assigned _pos -> Misc.fatal_error "Slot has already been assigned"
     | Removed ->
