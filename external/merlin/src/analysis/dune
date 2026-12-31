@@ -20,6 +20,7 @@
   merlin_utils
   merlin_index_format
   merlin_sherlodoc
+  merlin_workspace
   ocaml_parsing
   ocaml_preprocess
   query_protocol

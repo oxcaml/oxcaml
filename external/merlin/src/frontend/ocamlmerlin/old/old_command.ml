@@ -99,11 +99,16 @@ let configure (state : buffer) =
     match state.dot_merlins with
     | Some (first :: _) ->
       (* ignore anything but the first one... *)
-      Mconfig.get_external_config first config
+      Mconfig.get_external_config
+        ~config_scope:(Merlin_workspace.Io.Scope.Persistent.global ())
+        first config
     | None | Some [] -> (
       match state.path with
       | None -> config
-      | Some p -> Mconfig.get_external_config p config)
+      | Some p ->
+        Mconfig.get_external_config
+          ~config_scope:(Merlin_workspace.Io.Scope.Persistent.global ())
+          p config)
   in
   List.fold_left ~f:customize ~init:config state.customization
 
@@ -213,6 +218,7 @@ let document_states : (string option * string list option, state) Hashtbl.t =
   Hashtbl.create 7
 
 let dispatch (type a) (context : Context.t) (cmd : a command) : a =
+  Merlin_workspace.Io.Scope.with_query ~name:"request" @@ fun () ->
   let open Context in
   (* Document selection *)
   let state =

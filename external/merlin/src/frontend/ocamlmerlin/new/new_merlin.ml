@@ -87,6 +87,7 @@ let run =
           let start_cpu = Std.time_spent () in
           let start_clock = Unix.gettimeofday () *. 1000. in
           let config, command_args =
+            Merlin_workspace.Io.Scope.with_query ~name:"arguments" @@ fun () ->
             let fails = ref [] in
             let config, command_args =
               Mconfig.parse_arguments ~wd:(Sys.getcwd ())
@@ -104,6 +105,7 @@ let run =
             Mconfig.(config.merlin.log_file)
             ~sections:Mconfig.(config.merlin.log_sections)
           @@ fun () ->
+          Merlin_workspace.Io.Scope.with_query ~name:"request" @@ fun () ->
           Mocaml.flush_caches
             ~older_than:
               (float_of_int (60 * Mconfig.(config.merlin.cache_lifespan)))

@@ -30,8 +30,11 @@ module Make (Input : sig
   type t
   val read : string -> t
   val cache_name : string
+  val cache_kind : File_id.kind
 end) =
 struct
+  let kind = Input.cache_kind
+
   let { Logger.log } =
     Logger.for_section ("File_cache(" ^ Input.cache_name ^ ")")
 
@@ -59,7 +62,7 @@ struct
     file
 
   let read filename =
-    let fid = File_id.get filename in
+    let fid = File_id.get ~kind filename in
     let title = "read" in
     try get_cached_entry ~title fid filename
     with Not_found -> (
@@ -76,7 +79,7 @@ struct
         raise exn)
 
   let check filename =
-    let fid = File_id.get filename in
+    let fid = File_id.get ~kind filename in
     match Hashtbl.find cache filename with
     | exception Not_found -> false
     | fid', latest_use, _file ->
@@ -90,11 +93,13 @@ struct
       end
 
   let get_cached_entry filename =
-    let fid = File_id.get filename in
+    let fid = File_id.get ~kind filename in
     let title = "get_cached_entry" in
     get_cached_entry ~title fid filename
 
   let flush ?older_than () =
+    (* Flush entries from the cache if they are too old or the file on disk has changed
+       since the cache entry was written. *)
     let title = "flush" in
     let limit =
       match older_than with
@@ -102,7 +107,15 @@ struct
       | Some dt -> Unix.time () -. dt
     in
     let add_invalid filename (fid, latest_use, _) invalids =
-      if !latest_use > limit && File_id.check (File_id.get filename) fid then (
+      if
+        !latest_use > limit
+        (* Checking if the file has changed will re-register the file (see
+           [Merlin_workspace.Io]) if it isn't registered in the current scope, which we
+           don't want. Note also that we can't just evict it if it isn't registered - it's
+           possible that the file is registered in a non-active scope. *)
+        && ((not (File_id.is_covered ~kind filename))
+           || File_id.check (File_id.get ~kind filename) fid)
+      then (
         log ~title "keeping %S" filename;
         invalids)
       else (

@@ -21,7 +21,7 @@
   -open Merlin_extend)
  (libraries merlin_config os_ipc ocaml_parsing ocaml_preprocess ocaml_typing
             ocaml_utils merlin_extend merlin_specific merlin_utils
-            merlin_dot_protocol merlin_index_format unix str)
+            merlin_dot_protocol merlin_index_format merlin_workspace unix str)
  (foreign_stubs (language c) (names float32)))
 
 (rule

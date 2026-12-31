@@ -1,0 +1,21 @@
+#!/bin/sh
+
+if [ -n "$MERLIN_TEST_TRACE" ]; then
+  # The `launches` directory is used to communicate the status of the server.
+  # There is one file in the directory for each server invocation.
+  launch="$MERLIN_TEST_TRACE/launches/$$"
+  : > "$launch"
+  if [ -z "$MERLIN_TEST_STRACE" ]; then
+    echo "ocamlmerlin-server: strace is required for running tests, but isn't in PATH" >&2
+    echo strace-missing > "$launch"
+    exit 127
+  fi
+  "$MERLIN_TEST_STRACE" -ff -q --seccomp-bpf \
+    -e trace=%file,clone,clone3 -o "$MERLIN_TEST_TRACE/traces/merlin.$$" \
+    "$MERLIN_TEST_SERVER" "$@"
+  status=$?
+  echo "strace exited with $status" > "$launch"
+  exit $status
+else
+  exec "$MERLIN_TEST_SERVER" "$@"
+fi

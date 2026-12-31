@@ -1063,26 +1063,31 @@ external fs_exact_case : string -> string = "ml_merlin_fs_exact_case"
 external fs_exact_case_basename: string -> string option = "ml_merlin_fs_exact_case_basename"
 
 (* A replacement for sys_file_exists that makes use of stat_cache *)
-module Exists_in_directory = File_cache.Make(struct
+let exists_in_directory =
+  let module Cache = File_cache.Make(struct
     let cache_name = "Exists_in_directory"
+    let cache_kind : File_id.kind = Directory
     type t = string -> bool
+    (* [Io.dir_entries] only has the names Merlin looks up, so any other name, and
+       any relative path with a ['/'], doesn't exist. *)
     let read dir =
-      if Sys.file_exists dir &&
-         Sys.is_directory dir
-      then
-        let cache = Hashtbl.create 4 in
-        (fun filename ->
-           match Hashtbl.find cache filename with
-           | x -> x
-           | exception Not_found ->
-             let exists = Sys.file_exists (Filename.concat dir filename) in
-             Hashtbl.add cache filename exists;
-             exists)
-      else (fun _ -> false)
-  end)
+        let names =
+          Stdlib.String.Set.of_list (Merlin_workspace.Io.dir_entries dir)
+        in
+        (fun filename -> Stdlib.String.Set.mem filename names)
+  end) in
+  fun ~dirname ~basename ->
+    let ~dirname, ~basename =
+      (* Merlin sometimes passes a path instead of just a name as [basename]. *)
+      if String.contains basename '/'
+      then ~dirname:(Filename.concat dirname (Filename.dirname basename)),
+           ~basename:(Filename.basename basename)
+      else ~dirname, ~basename
+    in
+    Cache.read dirname basename
 
 let exact_file_exists ~dirname ~basename =
-  Exists_in_directory.read dirname basename &&
+  exists_in_directory ~dirname ~basename &&
   let path = Filename.concat dirname basename in
   match fs_exact_case_basename path with
   | None ->
@@ -1164,7 +1169,9 @@ let rec expand_glob ~filter acc root = function
   | [] -> root :: acc
   | Glob.Wildwild :: _tl -> (* FIXME: why is tl not used? *)
     let rec append acc root =
-      let items = try Sys.readdir root with Sys_error _ -> [||] in
+      let items =
+        Array.of_list (Merlin_workspace.Io.dir_entries ~all_files:true root)
+      in
       let process acc dir =
         let filename = Filename.concat root dir in
         if filter filename
@@ -1178,7 +1185,9 @@ let rec expand_glob ~filter acc root = function
     let filename = Filename.concat root component in
     expand_glob ~filter acc filename tl
   | pattern :: tl ->
-    let items = try Sys.readdir root with Sys_error _ -> [||] in
+    let items =
+      Array.of_list (Merlin_workspace.Io.dir_entries ~all_files:true root)
+    in
     let process acc dir =
       if Glob.match_pattern pattern dir then
         let root' = Filename.concat root dir in
@@ -1232,7 +1241,7 @@ let find_in_path_rel path name =
     | [] -> raise Not_found
     | dir::rem ->
       let dir = simplify dir in
-      if Exists_in_directory.read dir name
+      if exists_in_directory ~dirname:dir ~basename:name
       then Filename.concat dir name
       else try_dir rem
   in try_dir path

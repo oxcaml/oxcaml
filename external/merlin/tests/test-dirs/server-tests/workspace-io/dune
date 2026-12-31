@@ -1,0 +1,10 @@
+(cram
+ (applies_to :whole_subtree)
+ (setup_scripts setup.sh))
+
+(cram
+ (applies_to project-wide-occurrences)
+ (enabled_if
+  (and
+   %{bin-available:ocaml-index}
+   (<> %{os_type} Win32))))

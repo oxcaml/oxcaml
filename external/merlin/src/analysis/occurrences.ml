@@ -194,18 +194,18 @@ end = struct
       log ~title:"stat_check" "No stats found for file %S." file;
       true
     | Some { size; _ } -> (
-      try
-        let stats = Unix.stat file in
+      match Merlin_workspace.Io.file_stats file with
+      | Some stats ->
         let equal =
           (* This is fast but approximative. A better option would be to check
              [mtime] and then [source_digest] if the times differ. *)
-          Int.equal stats.st_size size
+          Int64.equal stats.size (Int64.of_int size)
         in
         if not equal then
           log ~title:"stat_check"
             "File %s has been modified since the index was built." file;
         equal
-      with Unix.Unix_error _ ->
+      | None ->
         log ~title:"stat_check" "Could not stat file %S" file;
         false)
 

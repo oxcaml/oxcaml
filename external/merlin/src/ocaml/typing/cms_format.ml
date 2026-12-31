@@ -53,7 +53,7 @@ let output_cms oc cms =
   output_value oc (cms : cms_infos)
 
 let read filename =
-  let ic = open_in_bin filename in
+  let ic = Merlin_workspace.Io.open_in_bin filename in
   Misc.try_finally
     ~always:(fun () -> close_in ic)
     (fun () ->

@@ -21,6 +21,10 @@ val make_with_parsetree :
   state:Mocaml.typer_state -> Mconfig.t -> Msource.t -> Mreader.parsetree -> t
 
 val with_pipeline : t -> (unit -> 'a) -> 'a
+
+(** Forgets all typer states and releases their registrations. *)
+val release_all_states : unit -> unit
+
 val for_completion : Msource.position -> t -> t
 
 val raw_source : t -> Msource.t

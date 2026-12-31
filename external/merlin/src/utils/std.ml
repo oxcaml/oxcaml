@@ -847,19 +847,18 @@ end
 let modules_in_path ~ext path =
   let seen = Hashtbl.create 7 in
   List.fold_left ~init:[] path ~f:begin fun results dir ->
-      try
-        Array.fold_left
-          begin fun results file ->
-            if Filename.check_suffix file ext then
-              let name = Filename.chop_extension file in
-              if Hashtbl.mem seen name then results
-              else (
-                Hashtbl.add seen name ();
-                String.capitalize name :: results)
-            else results
-          end
-          results (Sys.readdir dir)
-      with Sys_error _ -> results
+      List.fold_left
+        ~f:begin fun results file ->
+          if Filename.check_suffix file ext then
+            let name = Filename.chop_extension file in
+            if Hashtbl.mem seen name then results
+            else (
+              Hashtbl.add seen name ();
+              String.capitalize name :: results)
+          else results
+        end
+        ~init:results
+        (Merlin_workspace.Io.dir_entries dir)
     end
 
 let file_contents filename =

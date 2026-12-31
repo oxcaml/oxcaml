@@ -197,6 +197,7 @@ module Cache_cache = File_cache.Make (struct
   let read _filename = Cache.create 0
 
   let cache_name = "Cache_cache"
+  let cache_kind : File_id.kind = File
 end)
 
 let ptr_size = 8
@@ -217,7 +218,10 @@ let force_open_store store =
   Option.iter (fun (_, fd) -> close_in fd) !last_open_store;
   last_open_store := None;
   try
-    let fd = open_in_bin store.filename in
+    (* If we're trying to find occurrences of an identifier that is spread across many
+       libraries, this will be slow since fetching the index files will happen
+       sequentially. We should consider finding a way to parallelize this. *)
+    let fd = Merlin_workspace.Io.open_in_bin store.filename in
     seek_in fd (String.length Config.index_magic_number);
     let required_id = File_digest.read fd in
     if File_digest.equal required_id store.id then (
@@ -235,7 +239,8 @@ let open_store store =
   match !last_open_store with
   | Some (store', fd)
     when File_digest.equal store.id store'.id
-         && String.equal store.filename store'.filename -> fd
+         && String.equal store.filename store'.filename
+         && Merlin_workspace.Io.is_file_covered store.filename -> fd
   | Some _ | None -> force_open_store store
 
 let resolve_filename store ~filename =

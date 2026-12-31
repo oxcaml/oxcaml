@@ -9,11 +9,15 @@ homepage: "https://github.com/ocaml/merlin/ocaml-index"
 bug-reports: "https://github.com/ocaml/merlin/issues"
 x-maintenance-intent: ["(latest)"]
 depends: [
-  "dune" {>= "3.17.0"}
+  "dune" {>= "3.21.0"}
   "ocaml" {>= "5.4"}
   "merlin-lib" {= version}
   "yojson" {>= "2.0.0"}
   "odoc" {with-doc}
+  "base" {with-test}
+  "ppx_expect" {with-test}
+  "ppx_here" {with-test}
+  "expect_test_helpers_core" {with-test}
 ]
 build: [
   ["dune" "subst"] {dev}

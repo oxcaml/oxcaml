@@ -40,4 +40,5 @@ include File_cache.Make (struct
   }
 
   let cache_name = "Cmt_cache"
+  let cache_kind : File_id.kind = File
 end)

@@ -10,7 +10,11 @@
  (binaries
   merlin-wrapper ocamlc-wrapper dune-wrapper revert-newlines
   (test-dirs/extract_ranges/extract_ranges.exe as extract_ranges)
-  (test-dirs/show_location/show_location.exe as show_location))
+  (test-dirs/show_location/show_location.exe as show_location)
+  (workspace-trace/ocamlmerlin as ocamlmerlin)
+  (workspace-trace/ocamlmerlin-server as ocamlmerlin-server)
+  (../src/frontend/ocamlmerlin/ocamlmerlin_server.exe as ocamlmerlin-server.real)
+  (workspace-trace/check_workspace_reads.exe as check-workspace-reads))
  (env-vars
   (MERLIN merlin-wrapper)
   (OCAMLC ocamlc-wrapper)
@@ -25,12 +29,15 @@
   %{bin:ocamlc-wrapper}
   %{bin:dune-wrapper}
   %{bin:ocaml-index}
-  %{bin:ocamlmerlin-server}
-  %{bin:ocamlmerlin}
+  .bin/ocamlmerlin
+  .bin/ocamlmerlin-server
+  %{bin:ocamlmerlin-server.real}
+  %{bin:check-workspace-reads}
   %{bin:revert-newlines}
   %{bin:extract_ranges}
   %{bin:show_location}
-  (env_var MERLIN_TEST_OCAML_VERSION)))
+  (env_var MERLIN_TEST_OCAML_VERSION))
+ (setup_scripts workspace-trace/setup.sh))
 
 (cram
  (applies_to with-ppx)

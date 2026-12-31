@@ -30,6 +30,9 @@ module Make (Input : sig
   type t
   val read : string -> t
   val cache_name : string
+
+  (** Whether the cache should treat paths as files or directories. *)
+  val cache_kind : File_id.kind
 end) : sig
   val read : string -> Input.t
   val flush : ?older_than:float -> unit -> unit

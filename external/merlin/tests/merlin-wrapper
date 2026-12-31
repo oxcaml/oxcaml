@@ -20,9 +20,11 @@ if [ ! -d "$MERLIN_TEST_OCAMLLIB_PATH" ]; then
     exit 1
 fi
 
+# The Merlin under test, not one installed with the compiler.
+merlin=$(command -v ocamlmerlin) || exit 1
 export PATH="$MERLIN_TEST_OCAML_PATH/bin:$PATH"
 
-ocamlmerlin "$@" -ocamllib-path "$MERLIN_TEST_OCAMLLIB_PATH" \
+"$merlin" "$@" -ocamllib-path "$MERLIN_TEST_OCAMLLIB_PATH" \
     | jq 'del(.timing)' \
     | jq 'del(.heap_mbytes)' \
     | jq 'del(.cache)' \

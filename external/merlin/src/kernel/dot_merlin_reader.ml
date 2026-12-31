@@ -42,7 +42,7 @@ type file =
 module Cache = File_cache.Make (struct
   type t = file
   let read path =
-    let ic = open_in path in
+    let ic = Merlin_workspace.Io.open_in_bin path in
     let acc = ref [] in
     let recurse = ref false in
     let includes = ref [] in
@@ -123,14 +123,15 @@ module Cache = File_cache.Make (struct
       close_in_noerr ic;
       raise exn
   let cache_name = "Mconfig_dot"
+  let cache_kind : File_id.kind = File
 end)
 
 let find fname =
-  if Sys.file_exists fname && not (Sys.is_directory fname) then Some fname
+  if Merlin_workspace.Io.file_exists fname then Some fname
   else
     let rec loop dir =
       let fname = Filename.concat dir ".merlin" in
-      if Sys.file_exists fname && not (Sys.is_directory fname) then Some fname
+      if Merlin_workspace.Io.file_exists fname then Some fname
       else
         let parent = Filename.dirname dir in
         if parent <> dir then loop parent else None
@@ -356,7 +357,8 @@ let process_one ~cfg { path; directives; _ } =
 let expand =
   let filter path =
     let name = Filename.basename path in
-    name <> "" && name.[0] <> '.' && try Sys.is_directory path with _ -> false
+    name <> "" && name.[0] <> '.'
+    && Option.is_some (Merlin_workspace.Io.dir_stats path)
   in
   fun ~stdlib dir path ->
     let path = expand_directory stdlib path in

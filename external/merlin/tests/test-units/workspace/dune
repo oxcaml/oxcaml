@@ -1,0 +1,7 @@
+(library
+ (name workspace_test)
+ (inline_tests)
+ ; ppx_expect uses the installed ppxlib.print_diff, not the vendored copy.
+ (allow_overlapping_dependencies)
+ (preprocess (pps ppx_expect ppx_here))
+ (libraries merlin-lib.workspace unix threads expect_test_helpers_core base))
