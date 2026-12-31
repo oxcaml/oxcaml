@@ -3,6 +3,7 @@
  flags += " -test-optimizations";
  only-default-codegen;
  flags += " -g -gno-upstream-dwarf";
+ flags += " -dcmm-check-machtypes";
  expect.opt;
 *)
 
