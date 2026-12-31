@@ -51,9 +51,10 @@
 
    See link.sh for the details: it moves all compilation artifacts into a
    simulated content-addressed store (extensionless blob names), writes a
-   manifest, and links the program by bare names only. It also checks that a
-   missing '.a' entry is an error for a non-empty archive, and is accepted for
-   an empty archive.
+   manifest, and links the program by bare names only. It also makes an
+   archive from a unit that is resolved in that way, and checks that a missing
+   '.a' entry is an error for a non-empty archive, and is accepted for an empty
+   archive.
 
    On Linux/x86-64, link.sh additionally links the program with -dissector:
    the dissector reads every link input, so it must classify them by content

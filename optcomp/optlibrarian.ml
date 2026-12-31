@@ -38,7 +38,8 @@ end) : S = struct
       try Load_path.find name
       with Not_found -> raise (Error (File_not_found name))
     in
-    ( Filename.chop_suffix filename Backend.ext_flambda_obj ^ Backend.ext_obj,
+    ( Backend.object_file_of_unit ~requested_filename:name
+        ~resolved_pathname:filename,
       Compilenv.read_unit_info filename )
 
   let create_archive file_list lib_name =

@@ -77,6 +77,14 @@ compile "$@" -I-manifest manifest_no_helper.txt \
   helper.$EXT mylib.$LIBEXT empty.$LIBEXT link_manifest.$EXT \
   -o link_manifest_line.exe
 
+# An archive made from a unit that is resolved through the manifest: the
+# companion 'helper.o' is found through its own entry there too. The program
+# is linked against that archive instead of 'helper.$EXT'.
+compile -I-manifest manifest.txt -a -o helper_lib.$LIBEXT helper.$EXT
+compile "$@" -I-manifest manifest.txt \
+  helper_lib.$LIBEXT mylib.$LIBEXT empty.$LIBEXT link_manifest.$EXT \
+  -o link_manifest_archive.exe
+
 if [ "$EXT" = "cmx" ]; then
   # Negative test: dropping the '.a' entry of a non-empty archive must fail,
   # mentioning the missing file.
