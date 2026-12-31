@@ -1,6 +1,9 @@
-(** A scope is a set of targets to release together. Scopes created by the
-    same application of [Make] share one registration per target and hold a
-    common lock while calling [B.register] and [B.deregister]. *)
+(** A scope is used to collect together registrations made with the backend,
+   which can then be deregistered together by releasing the scope. Scopes avoid
+   making duplicate registrations, even between scopes (provided the scopes come
+   from the same instantiation of the [Make] functor). Scopes are also
+   thread-safe (but not fiber-safe!). *)
+
 module Make (B : Backend.S) : sig
   type t
 
