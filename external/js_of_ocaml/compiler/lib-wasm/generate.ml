@@ -3046,8 +3046,8 @@ module Generate (Target : Target_sig.S) = struct
                       loop (x :: acc) r
                 in
                 loop [] l
-            | IsInt, [ x ] ->
-                if Config.Flag.portable_int ()
+            | IsInt { variant_only }, [ x ] ->
+                if Config.Flag.portable_int () && not variant_only
                 then Value64.check_is_int x
                 else Value.check_is_int x
             | Vectlength kind, [ x ] -> (
@@ -3061,7 +3061,7 @@ module Generate (Target : Target_sig.S) = struct
                     let* ift = Memory.float_array_length (load y) in
                     let* iff = Arith.const 0l in
                     return (W.IfExpr (I32, cond, ift, iff)))
-            | (Not | Lt | Le | Eq | Neq | Ult | Array_get | IsInt | Vectlength _), _ ->
+            | (Not | Lt | Le | Eq | Neq | Ult | Array_get | IsInt _ | Vectlength _), _ ->
                 assert false))
 
   and translate_instr ctx context i =

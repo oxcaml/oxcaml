@@ -126,7 +126,7 @@ type prim =
   | Array_get
   | Extern of string * Optimization_hint.ccall option
   | Not
-  | IsInt
+  | IsInt of { variant_only : bool }
   | Eq
   | Neq
   | Lt

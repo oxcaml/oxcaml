@@ -152,7 +152,7 @@ let unit ~env ~res =
 let is_runtime_call (prim : Jsir.prim) =
   match prim with
   | Extern (name, _) -> not (String.starts_with ~prefix:"%" name)
-  | Vectlength _ | Array_get | Not | IsInt | Eq | Neq | Lt | Le | Ult -> false
+  | Vectlength _ | Array_get | Not | IsInt _ | Eq | Neq | Lt | Le | Ult -> false
 
 let use_prim0 ~env ~res prim args =
   let expr : Jsir.expr = Prim (prim, args) in
@@ -436,7 +436,7 @@ let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
     Some var, env, To_jsir_result.add_instr_exn res (Let (var, expr))
   | Duplicate_block _ | Duplicate_array _ | Obj_dup _ ->
     use_prim' (Extern ("caml_obj_dup", None))
-  | Is_int _ -> use_prim' IsInt
+  | Is_int { variant_only } -> use_prim' (IsInt { variant_only })
   | Is_null ->
     let x, res = prim_arg ~env ~res x in
     use_prim ~env ~res Eq [x; Pc Null_]
