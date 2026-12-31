@@ -82,6 +82,7 @@ end
 module Array_container : Container with kind_ k := float64 = struct
   type ('a : float64) t = 'a array
 
+  (* Array.length is layout polymorphic in Base *)
   let length = Array.length
   let of_array a = a
 end
