@@ -870,12 +870,8 @@ let rec expr env acc (e : Fexpr.expr) : _ * RE.t =
             ~inlining_arguments:(Inlining_arguments.create ~round:0)
             ~poll_attribute:Default ~regalloc_attribute:Default_regalloc
             ~regalloc_param_attribute:Default_regalloc_params ~cold:false
-            ~dbg:Debuginfo.none
-            ~fdo_entry_annotation:
-              (Option.value fdo_entry_annotation
-                 ~default:Fdo_annotation.With_body_hash.empty)
-            ~is_tupled ~is_my_closure_used
-            ~inlining_decision:Never_inline_attribute
+            ~dbg:Debuginfo.none ~fdo_entry_annotation ~is_tupled
+            ~is_my_closure_used ~inlining_decision:Never_inline_attribute
             ~absolute_history:
               (Inlining_history.Absolute.empty (Current_unit.get_cu_exn ()))
             ~relative_history:Inlining_history.Relative.empty ~loopify

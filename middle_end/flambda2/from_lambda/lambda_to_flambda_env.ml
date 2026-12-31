@@ -151,8 +151,8 @@ let fdo_enter_function t ~parent ~binder fn =
   { t with fdo }
 
 let fdo_entry_annotation t =
-  Option.fold ~none:Fdo_annotation.With_body_hash.empty
-    ~some:(fun (_, instrumentation) ->
+  Option.map
+    (fun (_, instrumentation) ->
       Fdo_instrumentation.entry_annotation instrumentation)
     t.fdo
 
