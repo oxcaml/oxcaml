@@ -1,0 +1,15 @@
+File "self_instantiation.ml", line 27, characters 23-24:
+27 | module Loop (X : J) = (X : I)
+                            ^
+Error: Signature mismatch:
+       Modules do not match:
+         sig module type A = I module F : functor (X : I) -> sig end end
+       is not included in
+         I
+       Module type declarations do not match:
+         module type A = I
+       does not match
+         module type A
+       An abstract module type can only be instantiated by a small module
+       type, but this module type is large because it contains the abstract
+       module type A.

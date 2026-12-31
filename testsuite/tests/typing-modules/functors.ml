@@ -1248,10 +1248,11 @@ Error: Signature mismatch:
 
 module F(X:sig type witness module type t module M:t end) = X.M
 
+module type S = sig type witness end
 module PF = struct
   type witness
-  module type t = module type of F
-  module M = F
+  module type t = functor (X:S) (X:S) (X:S) (X:S) (X:S) -> sig end
+  module M(X:S)(X:S)(X:S)(X:S)(X:S) = struct end
 end
 
 module U = F(PF)(PF)(PF)
@@ -1259,17 +1260,15 @@ module U = F(PF)(PF)(PF)
 module F :
   functor (X : sig type witness module type t module M : t end) ->
     (X.t with X.M)
+module type S = sig type witness end
 module PF :
   sig
     type witness
     module type t =
-      functor (X : sig type witness module type t module M : t end) ->
-        (X.t with X.M)
-    module M = F
+      functor (X : S) (X : S) (X : S) (X : S) (X : S) -> sig end
+    module M : functor (X : S) (X : S) (X : S) (X : S) (X : S) -> sig end
   end
-module U :
-  functor (X : sig type witness module type t module M : t end) ->
-    (X.t with X.M)
+module U : functor (X : S) (X : S) (X : S) -> sig end
 |}]
 
 module W = F(PF)(PF)(PF)(PF)(PF)(F)
@@ -1281,18 +1280,18 @@ Error: This application of the functor "F" is ill-typed.
        These arguments:
          PF PF PF PF PF F
        do not match these parameters:
-         (X : ...) (X : ...) (X : ...) (X : ...) (X : ...) (X : $T6) -> ...
+         (X : ...) (X : S) (X : S) (X : S) (X : S) (X : S) -> ...
        1. Module PF matches the expected module type
-       2. Module PF matches the expected module type
-       3. Module PF matches the expected module type
-       4. Module PF matches the expected module type
-       5. Module PF matches the expected module type
+       2. Module PF matches the expected module type S
+       3. Module PF matches the expected module type S
+       4. Module PF matches the expected module type S
+       5. Module PF matches the expected module type S
        6. Modules do not match:
             F :
             functor (X : sig type witness module type t module M : t end) ->
               (X.t with X.M)
           is not included in
-            $T6 = sig type witness module type t module M : t end
+            S
           This module should not be a functor, a structure was expected.
           Moreover, the type of the functor body is incompatible with the
           expected module type.
