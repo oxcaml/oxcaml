@@ -116,6 +116,10 @@ OCaml 5.4.1
   (Tim McGilchrist, reported by mattiasdrp, review by Sadiq Jaffer and
    Zane Hambly)
 
+- #15341: Fix Float.ldexp and Stdlib.ldexp for exponents outside the range
+  of a C int.
+  (Sora Morimoto, review by Olivier Nicole)
+
 OCaml 5.4.0 (9 October 2025)
 ----------------------------
 

@@ -268,6 +268,11 @@ let () =
   assert (F32.equal f (-#4.0s));
   let f = F32.ldexp #2.0s 9 in
   assert (F32.equal f #1024.0s);
+  let inf = F32.of_float32 Stdlib_stable.Float32.infinity in
+  assert (F32.equal (F32.ldexp #1.0s max_int) inf);
+  assert (F32.equal (F32.ldexp #1.0s (1 lsl 32)) inf);
+  assert (F32.equal (F32.ldexp (-#1.0s) max_int) (F32.neg inf));
+  assert (F32.equal (F32.ldexp #1.0s min_int) #0.0s);
 ;;
 
 let () =
