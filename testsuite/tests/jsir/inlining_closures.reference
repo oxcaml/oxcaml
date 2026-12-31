@@ -1,0 +1,16 @@
+set: 40 51 37 21 91
+set: 148 150 118 75 253
+indirect: 57,156,57,42,77
+partial: 91 58
+capture: 4 5 1786 1274 1795
+capture: 5 6 1144 1656 1155
+self: 10 25 30 42
+unboxed slots: 2.5 3 4 5 x s 2.5 3
+unboxed slots: 3.5 4 5 6 y t 3.5 4
+unboxed closure: 2.0 12 23 9.5
+unboxed closure: 3.0 13 24 12.5
+products: 11 22.0 a! 12 23.0 b! 102 203.0 b!
+local: 7 31 6 14
+local rec: 110 0
+many slots: 136 16 20 136 16 20
+partially used: 3 5

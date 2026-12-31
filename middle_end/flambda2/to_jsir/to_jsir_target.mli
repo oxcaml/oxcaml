@@ -42,3 +42,7 @@ val name_constant : string -> Jsir.constant
     that has no component. *)
 val with_void_placeholders :
   [`Complex] Flambda_arity.t -> 'a list -> placeholder:(unit -> 'a) -> 'a list
+
+(** The number of JSIR parameters (excluding the closure) of a function whose
+    parameters have the given arity, counting the void placeholders. *)
+val num_params_with_void_placeholders : [`Complex] Flambda_arity.t -> int
