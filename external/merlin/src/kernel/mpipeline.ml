@@ -522,7 +522,8 @@ let cache_information t =
   let fmt_bool hit = `String (if hit then "hit" else "miss") in
   let io =
     `Assoc
-      [ ("stray_reads", `Int (Merlin_workspace.Io.Scope.Stray.num_stray_reads ()));
+      [ ( "stray_reads",
+          `Int (Merlin_workspace.Io.Scope.Stray.num_stray_reads ()) );
         ( "live_scopes",
           `List
             (List.map (Merlin_workspace.Io.Scope.live_scopes ())

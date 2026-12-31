@@ -357,7 +357,8 @@ let process_one ~cfg { path; directives; _ } =
 let expand =
   let filter path =
     let name = Filename.basename path in
-    name <> "" && name.[0] <> '.'
+    name <> ""
+    && name.[0] <> '.'
     && Option.is_some (Merlin_workspace.Io.dir_stats path)
   in
   fun ~stdlib dir path ->

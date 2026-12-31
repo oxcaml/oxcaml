@@ -56,7 +56,8 @@ let%expect_test "compare orders paths by component" =
   [ "/a-b"; "/a/c"; "/"; "/a/b"; "/a"; "/ab/b"; "/b/a"; "/aa/b" ]
   |> List.map Path.of_string |> List.sort Path.compare
   |> List.iter (fun path -> print_endline (Path.to_string path));
-  [%expect {|
+  [%expect
+    {|
     /
     /a
     /a/b

@@ -1,1 +1,2 @@
-include Io_intf.Io (** @inline *)
+(** @inline *)
+include Io_intf.Io

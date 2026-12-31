@@ -116,8 +116,8 @@ let marg_args_file ~seperator : _ Marg.t =
     | contents ->
       let ~sep, ~trim_cr =
         match seperator with
-        | `Newline -> ~sep:'\n', ~trim_cr:true
-        | `Null -> ~sep:'\000', ~trim_cr:false
+        | `Newline -> (~sep:'\n', ~trim_cr:true)
+        | `Null -> (~sep:'\000', ~trim_cr:false)
       in
       let extra_args = String.split_on_char ~sep contents in
       let extra_args =

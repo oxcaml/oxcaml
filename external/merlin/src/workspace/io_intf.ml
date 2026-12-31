@@ -28,7 +28,8 @@ module type S = sig
       type t
 
       (** Registers nothing. *)
-      val create : name:string -> visible_dirs:string list -> hidden_dirs:string list -> t
+      val create :
+        name:string -> visible_dirs:string list -> hidden_dirs:string list -> t
 
       (** Deregisters everything. If the scope is active, this is deferred until it isn't.
           Release is final: the scope can still be made active, but then everything it

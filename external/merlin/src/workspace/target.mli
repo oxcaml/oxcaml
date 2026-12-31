@@ -3,10 +3,11 @@ module Filter : sig
   type t =
     | All
     | Matching of
-        { extensions : string list
-        (** Match any file whose extension is in this list. (i.e. the name matches the
+        { extensions : string list;
+              (** Match any file whose extension is in this list. (i.e. the name matches the
             glob "*.<extension>") *)
-        ; names : Path.Part.t list (** Match any file whose name is in this list. *)
+          names : Path.Part.t list
+              (** Match any file whose name is in this list. *)
         }
 
   (** [merlin_files] is a filter for all the file types that Merlin cares about. *)
@@ -25,20 +26,12 @@ type listing = private Listing_kind
 
 (** A [Target.t] represents a piece of data that Merlin may request from the backend. *)
 type 'kind t =
-  | File : Path.t -> file t (** Request the contents of a specific file. *)
-  | Files_in :
-      { dir : Path.t
-      ; filter : Filter.t
-      }
-      -> files_in t
-  (** Request the contents of all files in a directory (non-recursively) whose name
+  | File : Path.t -> file t  (** Request the contents of a specific file. *)
+  | Files_in : { dir : Path.t; filter : Filter.t } -> files_in t
+      (** Request the contents of all files in a directory (non-recursively) whose name
       matches the given filter. *)
-  | Listing :
-      { dir : Path.t
-      ; filter : Filter.t
-      }
-      -> listing t
-  (** Request the names of all files in a directory (non-recursively) whose name matches
+  | Listing : { dir : Path.t; filter : Filter.t } -> listing t
+      (** Request the names of all files in a directory (non-recursively) whose name matches
       the given filter. *)
 
 val pp : Format.formatter -> _ t -> unit

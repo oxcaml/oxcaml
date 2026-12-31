@@ -295,7 +295,9 @@ exception End_of_input
 let get_dot_merlin_config ~process_dir =
   log ~title:"get_config" "Reading .merlin from dir %s." process_dir;
   let real_process_dir =
-    Option.value (Merlin_workspace.Io.dir_realpath process_dir) ~default:process_dir
+    Option.value
+      (Merlin_workspace.Io.dir_realpath process_dir)
+      ~default:process_dir
   in
   let dot_merlin = Filename.concat real_process_dir ".merlin" in
   match Dot_merlin_reader.load dot_merlin with
@@ -403,9 +405,8 @@ let find_project_context start_dir =
   let map_workdir dir = function
     | Some dir -> Some dir
     | None ->
-      if
-        List.exists ~f:(has_project_marker ~dir) [ "dune"; "dune-file" ]
-      then Some dir
+      if List.exists ~f:(has_project_marker ~dir) [ "dune"; "dune-file" ] then
+        Some dir
       else None
   in
 
