@@ -1,0 +1,30 @@
+let code g_0 deleted in
+let code call_g_1 deleted in
+let code loopify(never) size(17) newer_version_of(g_0)
+      g_0_1 (c : imm tagged, x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  (let untagged = %untag_imm (c) in
+   switch untagged
+     | 0 -> k
+     | 1 -> k1)
+    where k1 =
+      let int_add = %int_barith.add (x, 1) in
+      goto ret (int_add)
+    where k =
+      let int_add = %int_barith.add (x, 2) in
+      goto ret (int_add)
+in
+let $g_1 = closure g_0_1 @g &toplevel in
+let code loopify(never) size(11) newer_version_of(call_g_1)
+      call_g_1_1 (c : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let untagged = %untag_imm (c) in
+  switch untagged
+    | 0 -> ret (2)
+    | 1 -> ret (1)
+in
+let $call_g_2 = closure call_g_1_1 @call_g &toplevel in
+let $. = Block 0 ($g_1, $call_g_2) in
+goto ret ($.)

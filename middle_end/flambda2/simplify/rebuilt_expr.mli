@@ -48,6 +48,9 @@ val free_names : t -> Name_occurrences.t
 
 val notify_removed : operation:Removed_operations.t -> t -> t
 
+(** Drop the [removed] part of the cost metrics, keeping [size]. *)
+val clear_removed : t -> t
+
 (** This should only be used by [Expr_builder] to make sure occurrences of
     function slots and value slots are recorded. *)
 val create_let :

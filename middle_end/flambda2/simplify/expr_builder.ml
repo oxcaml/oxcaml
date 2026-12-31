@@ -139,19 +139,11 @@ let create_coerced_singleton_let uacc var defining_expr
       generate_outer_binding (Bound_var.name_mode var)
 
 let make_new_let_bindings uacc ~bindings_outermost_first ~body =
-  let notify_removed expr ~original_defining_expr =
-    match (original_defining_expr : Named.t option) with
-    | Some (Prim (prim, _dbg)) ->
-      RE.notify_removed ~operation:(Removed_operations.prim prim) expr
-    | Some (Set_of_closures _) ->
-      RE.notify_removed ~operation:Removed_operations.alloc expr
-    | Some (Simple _ | Static_consts _ | Rec_info _) | None -> expr
-  in
   ListLabels.fold_left (List.rev bindings_outermost_first) ~init:(body, uacc)
     ~f:(fun (expr, uacc) binding ->
       match (binding : Simplified_named.binding_to_place) with
-      | Delete_binding { original_defining_expr } ->
-        notify_removed expr ~original_defining_expr, uacc
+      | Delete_binding { removed_operations } ->
+        RE.notify_removed ~operation:removed_operations expr, uacc
       | Keep_binding
           { let_bound; simplified_defining_expr; original_defining_expr = _ } ->
         let { Simplified_named.named = defining_expr;

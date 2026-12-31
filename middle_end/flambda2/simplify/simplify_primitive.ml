@@ -52,16 +52,8 @@ let try_cse dacc dbg ~original_prim ~min_name_mode ~result_var : cse_result =
       let ty = T.alias_type_of (P.result_kind' original_prim) replace_with in
       let dacc = DA.add_variable dacc result_var ty in
       let result =
-        let cost_metrics =
-          Cost_metrics.notify_removed
-            ~operation:(Removed_operations.prim original_prim)
-            Cost_metrics.zero
-        in
         let machine_width = DE.machine_width (DA.denv dacc) in
-        let simplified_named =
-          Simplified_named.create ~machine_width named
-          |> Simplified_named.update_cost_metrics cost_metrics
-        in
+        let simplified_named = Simplified_named.create ~machine_width named in
         Simplify_primitive_result.create_simplified simplified_named
           ~try_reify:true dacc
       in

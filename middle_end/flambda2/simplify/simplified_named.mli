@@ -61,7 +61,15 @@ type binding_to_place =
         simplified_defining_expr : t;
         original_defining_expr : Named.t option
       }
-  | Delete_binding of { original_defining_expr : Named.t option }
+  | Delete_binding of { removed_operations : Removed_operations.t }
+
+(** The operations present in a simplified defining expression: the operations
+    of the expression itself plus those already recorded as removed in its cost
+    metrics (nested closures). This is what deleting the binding removes; it is
+    counted from the simplified expression only, never from
+    [original_defining_expr] (see the invariant in
+    [Simplify_named.removed_operations]). *)
+val removed_operations_of_simplified_defining_expr : t -> Removed_operations.t
 
 val print_binding_to_place : Format.formatter -> binding_to_place -> unit
 
