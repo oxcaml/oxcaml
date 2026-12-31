@@ -1,11 +1,11 @@
 (* TEST
  {
    stack-allocation;
-   reference = "${test_source_directory}/break_regions.stack.reference";
+   reference = "${test_source_directory}/loop_control_regions.stack.reference";
    native;
  }{
    no-stack-allocation;
-   reference = "${test_source_directory}/break_regions.heap.reference";
+   reference = "${test_source_directory}/loop_control_regions.heap.reference";
    native;
  }
 *)
