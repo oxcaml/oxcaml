@@ -28,7 +28,14 @@ let run args = field "run" (atoms args)
 
 let progn = function [action] -> action | actions -> field "progn" actions
 
-let compile ?output ?(flags = []) source =
+(* The file for the dumps of a compile to [output]. It is in the directory of
+   the rule, as dune requires of its targets. *)
+let dump_file output =
+  String.map (function '/' -> '.' | c -> c) output ^ ".dump"
+
+(* [stderr] is the file for the dumps that [flags] ask for, which the compiler
+   prints on stderr. *)
+let compile ?output ?(flags = []) ?stderr source =
   let mkdir, output =
     match output with
     | None -> [], []
@@ -40,11 +47,16 @@ let compile ?output ?(flags = []) source =
       in
       mkdir, ["-o"; output]
   in
+  let compile =
+    run
+      (["%{bin:ocamlopt.opt}"; "-c"]
+      @ flags @ ["-color"; "never"] @ output
+      @ ["%{dep:" ^ source ^ "}"])
+  in
   mkdir
-  @ [ run
-        (["%{bin:ocamlopt.opt}"; "-c"]
-        @ flags @ ["-color"; "never"] @ output
-        @ ["%{dep:" ^ source ^ "}"]) ]
+  @ [ (match stderr with
+      | None -> compile
+      | Some file -> field "with-stderr-to" [Atom file; compile]) ]
 
 type fexpr =
   { compile : sexp list;
@@ -52,10 +64,10 @@ type fexpr =
   }
 
 (* Compile with counters and the fexpr dump after [pass]. *)
-let fexpr ?output ?(flags = []) ~pass source =
+let fexpr ?output ?(flags = []) ?stderr ~pass source =
   let prefix = Filename.chop_extension (Option.value output ~default:source) in
   { compile =
-      compile ?output
+      compile ?output ?stderr
         ~flags:
           (flags
           @ [ "-fdo-counters";
@@ -75,6 +87,19 @@ let list_annotations ?output ?flags ~pass source =
   let { compile; dump } = fexpr ?output ?flags ~pass source in
   compile @ [annotations ["list"; dump]]
 
+(* Compile to the directory [dir], dumping the fexpr after [pass] and the Cmm,
+   and print the counters in only one of the dumps. Then list the counters of
+   the Cmm, if [list]. *)
+let compare_with_cmm ?(flags = []) ?(list = true) ~dir ~pass source =
+  let output = dir ^ "/" ^ Filename.chop_extension source ^ ".cmx" in
+  let cmm = dump_file output in
+  let { compile; dump } =
+    fexpr ~output ~flags:(flags @ ["-dcmm"]) ~stderr:cmm ~pass source
+  in
+  compile
+  @ [annotations ["compare-sets"; dump; cmm]]
+  @ if list then [annotations ["list"; cmm]] else []
+
 (* {2 Tests} *)
 
 let main_context = List (atoms ["="; "%{context_name}"; "\"main\""])
@@ -92,13 +117,16 @@ let expect name actions =
         field "deps" (atoms [output; corrected]);
         field "action" [field "diff" (atoms [output; corrected])] ] ]
 
-(* Run the program [name ^ ".ml"]; its output is compared as in [expect]. *)
-let unit name =
-  field "executable"
-    [ field "name" [Atom name];
-      field "modules" [Atom name];
-      field "libraries" [Atom "ocamlcommon"] ]
-  :: expect name [run ["./" ^ name ^ ".exe"]]
+(* Run each program [name ^ ".ml"]; its output is compared as in [expect]. The
+   programs can use the module [Test_ir]. *)
+let units names =
+  field "executables"
+    [ field "names" (atoms names);
+      field "modules" (atoms ("test_ir" :: names));
+      field "libraries" [Atom "ocamloptcomp"] ]
+  :: List.concat_map
+       (fun name -> expect name [run ["./" ^ name ^ ".exe"]])
+       names
 
 type named_flags =
   { name : string;
@@ -145,7 +173,7 @@ let codegen ~sources ~(configs : named_flags list) =
     configs
 
 let tests =
-  [ unit "fdo_counters";
+  [ units ["fdo_counters"; "cmm_switch_counters"];
     expect "function_ids"
       (let original = fexpr ~pass:"raw" "function_ids.ml" in
        let edited =
@@ -171,9 +199,24 @@ let tests =
       (list_annotations ~output:"o3_reaper/simplify.cmx"
          ~flags:["-O3"; "-flambda2-reaper"; "-no-reaper-local-fields"]
          ~pass:"reaper" "simplify.ml");
+    (* The Cmm has the counters of the Flambda it is translated from. Also with
+       the inline fast path of [caml_apply], whose two calls share the counter,
+       and at -O3 with the reaper. *)
+    expect "to_cmm"
+      (compare_with_cmm ~dir:"to_cmm" ~pass:"simplify" "constructs.ml"
+      @ compare_with_cmm ~dir:"to_cmm_fast_path"
+          ~flags:["-caml-apply-inline-fast-path"]
+          ~pass:"simplify" "constructs.ml"
+      @ compare_with_cmm ~dir:"to_cmm_o3_reaper"
+          ~flags:["-O3"; "-flambda2-reaper"; "-no-reaper-local-fields"]
+          ~pass:"reaper" ~list:false "simplify.ml");
     codegen
       ~sources:
-        ["body_hash.ml"; "function_ids.ml"; "instrumentation.ml"; "simplify.ml"]
+        [ "body_hash.ml";
+          "constructs.ml";
+          "function_ids.ml";
+          "instrumentation.ml";
+          "simplify.ml" ]
       ~configs:
         [ { name = "default"; flags = [] };
           { name = "o3"; flags = ["-O3"] };

@@ -1,7 +1,7 @@
-(* Extracts the FDO annotations from fexpr dumps (as written with [-fdo-counters
-   -fexpr-print-fdo-counters -fexpr-print-branch-annotations -dfexpr-annot-after
-   raw]), so that tests can check the counters without depending on the rest of
-   the dump.
+(* Extracts the FDO annotations from dumps (fexpr dumps written with
+   [-fdo-counters -fexpr-print-fdo-counters -fexpr-print-branch-annotations], or
+   dumps of the backend IRs), so that tests can check the counters without
+   depending on the rest of the dump.
 
    - [list <dump>] prints every annotation of the dump, in order.
 
@@ -9,7 +9,10 @@
    annotations, then those in only one of them.
 
    - [compare-counters <dump a> <dump b>] checks that the functions with the
-   same body hash in both dumps have the same interior counters, in order. *)
+   same body hash in both dumps have the same interior counters, in order.
+
+   - [compare-sets <dump a> <dump b>] prints the counters in the annotations of
+   only one of the dumps. *)
 
 (* CR-someday yusumez: This is done to not dump the entire fexpr. I still find
    this a bit sad. *)
@@ -45,10 +48,18 @@ module Annotation = struct
   let to_string { kind; contents } = Kind.to_string kind ^ ": " ^ contents
 end
 
-(* The index just after the string literal starting at [i]. *)
+(* The index just after the string literal starting at [i]. Cmm dumps print the
+   string literals of data unescaped, so a literal also ends at the end of its
+   line, and of the dump. *)
 let end_of_string dump i =
   let rec go i =
-    match dump.[i] with '\\' -> go (i + 2) | '"' -> i + 1 | _ -> go (i + 1)
+    if i >= String.length dump
+    then String.length dump
+    else
+      match dump.[i] with
+      | '\\' -> go (i + 2)
+      | '"' | '\n' -> i + 1
+      | _ -> go (i + 1)
   in
   go (i + 1)
 
@@ -215,12 +226,53 @@ let compare_counters a b =
          [ca.function_; positions a ca; positions b cb])
        different)
 
+(* The counters of an annotation's contents, which are separated by spaces
+   outside of names and specializations. A counter in inlined code is the
+   positions of its inlining stack separated by [" <- "]. *)
+let counters_of_contents contents =
+  let length = String.length contents in
+  let rec words i ~start ~depth acc =
+    let word () = String.sub contents start (i - start) :: acc in
+    if i >= length
+    then List.rev (word ())
+    else
+      match contents.[i] with
+      | '"' -> words (end_of_string contents i) ~start ~depth acc
+      | '(' -> words (i + 1) ~start ~depth:(depth + 1) acc
+      | ')' -> words (i + 1) ~start ~depth:(depth - 1) acc
+      | ' ' when depth = 0 -> words (i + 1) ~start:(i + 1) ~depth (word ())
+      | _ -> words (i + 1) ~start ~depth acc
+  in
+  let rec join = function
+    | counter :: "<-" :: position :: rest ->
+      join ((counter ^ " <- " ^ position) :: rest)
+    | counter :: rest -> counter :: join rest
+    | [] -> []
+  in
+  words 0 ~start:0 ~depth:0 []
+  |> List.filter (fun word ->
+      not (String.equal word "" || String.starts_with ~prefix:"body_hash:" word))
+  |> join
+
+let counters file =
+  annotations file
+  |> List.concat_map (fun ({ contents; _ } : Annotation.t) ->
+      counters_of_contents contents)
+  |> List.sort_uniq String.compare
+
+let compare_sets a b =
+  let ca = counters a and cb = counters b in
+  let only_in l1 l2 = List.filter (fun c -> not (List.mem c l2)) l1 in
+  print_lines ("only in " ^ a ^ ":") (only_in ca cb);
+  print_lines ("only in " ^ b ^ ":") (only_in cb ca)
+
 let () =
   match Sys.argv with
   | [| _; "list"; file |] -> list file
   | [| _; "compare-entries"; a; b |] -> compare_entries a b
   | [| _; "compare-counters"; a; b |] -> compare_counters a b
+  | [| _; "compare-sets"; a; b |] -> compare_sets a b
   | _ ->
     failwith
       "usage: fdo_annotations (list <dump> | (compare-entries | \
-       compare-counters) <dump a> <dump b>)"
+       compare-counters | compare-sets) <dump a> <dump b>)"

@@ -189,6 +189,7 @@ fundecl:
            else [ Reduce_code_size ];
          fun_poll = Lambda.Default_poll;
          fun_dbg = debuginfo ();
+         fun_fdo_entry_annotation = None;
          fun_ret_type = $7 } }
 ;
 return_type:
@@ -241,7 +242,8 @@ expr:
                         result_type = $6;
                         region = Lambda.Rc_normal;
                         callees = None;
-                        returns = true
+                        returns = true;
+                        callsite_counter = None
                       },
                       $4 :: List.rev $5, debuginfo ?loc:$3 ()) }
   | LPAREN EXTCALL STRING exprlist machtype RPAREN
