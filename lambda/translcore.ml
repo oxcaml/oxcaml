@@ -594,11 +594,16 @@ let refine_mixed_field_nullability env ty shape pos =
   | _ -> shape
 
 let add_loop_label ~transl_ctx ~loop_label =
-  let static_exception_id = next_raise_count () in
+  let break_exit = next_raise_count () in
+  let continue_exit = next_raise_count () in
   let enclosing_loops =
-    Loop_label_map.add loop_label static_exception_id transl_ctx.enclosing_loops
+    Loop_label_map.add
+      loop_label
+      ~break_exit
+      ~continue_exit
+      transl_ctx.enclosing_loops
   in
-  static_exception_id, { transl_ctx with enclosing_loops }
+  break_exit, continue_exit, { transl_ctx with enclosing_loops }
 
 let rec transl_exp ~transl_ctx layout e =
   transl_exp1 ~transl_ctx ~in_new_scope:false layout e
@@ -1404,13 +1409,18 @@ and transl_exp0 ~in_new_scope ~transl_ctx (layout : Lambda.layout) e =
                 event_before ~scopes expr2
                   (transl_exp ~transl_ctx layout expr2))
   | Texp_while {wh_body; wh_body_sort; wh_cond; wh_label} ->
-      let static_exception_id, body_ctx =
+      let break_exit, continue_exit, body_ctx =
         add_loop_label ~transl_ctx ~loop_label:wh_label
       in
       let wh_body_sort = Jkind.Sort.default_for_transl_and_get wh_body_sort in
       let cond = transl_exp ~transl_ctx Lambda.layout_bool wh_cond in
       let wh_body_layout = layout_exp wh_body_sort wh_body in
       let body = transl_exp ~transl_ctx:body_ctx wh_body_layout wh_body in
+      let body =
+        Lstaticcatch (body,
+          (continue_exit, []),
+          Lconst const_unit, Same_region, layout_unit)
+      in
       let loop =
         Lwhile {
           wh_cond = maybe_region_layout layout_int cond;
@@ -1419,16 +1429,21 @@ and transl_exp0 ~in_new_scope ~transl_ctx (layout : Lambda.layout) e =
         }
       in
       Lstaticcatch (loop,
-        (static_exception_id, []),
+        (break_exit, []),
         Lconst const_unit, Same_region, layout_unit)
   | Texp_for {for_id; for_debug_uid; for_from; for_to; for_dir;
               for_body; for_body_sort; for_label} ->
       let for_body_sort = Jkind.Sort.default_for_transl_and_get for_body_sort in
       let for_body_layout = layout_exp for_body_sort for_body in
-      let static_exception_id, body_ctx =
+      let break_exit, continue_exit, body_ctx =
         add_loop_label ~transl_ctx ~loop_label:for_label
       in
       let body = transl_exp ~transl_ctx:body_ctx for_body_layout for_body in
+      let body =
+        Lstaticcatch (body,
+          (continue_exit, []),
+          Lconst const_unit, Same_region, layout_unit)
+      in
       let loop =
         Lfor {
           for_id;
@@ -1442,7 +1457,7 @@ and transl_exp0 ~in_new_scope ~transl_ctx (layout : Lambda.layout) e =
         }
       in
       Lstaticcatch (loop,
-        (static_exception_id, []),
+        (break_exit, []),
         Lconst const_unit, Same_region, layout_unit)
   | Texp_send(expr, met, pos) ->
       let lam =
@@ -1851,16 +1866,15 @@ and transl_exp0 ~in_new_scope ~transl_ctx (layout : Lambda.layout) e =
         (Location.Doc.loc ~capitalize_first:false)
         e.exp_loc
   | Texp_break loop_label ->
-    let static_exception_id =
-      Loop_label_map.find loop_label transl_ctx.enclosing_loops
+    let break_exit =
+      Loop_label_map.find_break_exit loop_label transl_ctx.enclosing_loops
     in
-    Lstaticraise (static_exception_id, [])
+    Lstaticraise (break_exit, [])
   | Texp_continue loop_label ->
-    (* TODO: temporarily copying break code; this is modified in next commit *)
-    let static_exception_id =
-      Loop_label_map.find loop_label transl_ctx.enclosing_loops
+    let continue_exit =
+      Loop_label_map.find_continue_exit loop_label transl_ctx.enclosing_loops
     in
-    Lstaticraise (static_exception_id, [])
+    Lstaticraise (continue_exit, [])
 
 and pure_module m =
   match m.mod_desc with

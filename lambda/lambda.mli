@@ -1169,17 +1169,24 @@ module Loop_label_map : sig
 
   val empty : t
 
-  val add : Ident.t -> static_label -> t -> t
+  val add :
+    Ident.t ->
+    break_exit:static_label ->
+    continue_exit:static_label ->
+    t ->
+    t
 
   (* Will [fatal_error] if the label is missing *)
-  val find : Ident.t -> t -> static_label
+  val find_break_exit : Ident.t -> t -> static_label
+  val find_continue_exit : Ident.t -> t -> static_label
 end
 
 type transl_ctx =
   {
     scopes: Debuginfo.Scoped_location.scopes;
     enclosing_loops : Loop_label_map.t
-    (* Maps each loop label to the static exception that breaks out of it *)
+    (* Maps each loop label to the pair of static exception handler IDs for
+       handling break_ and continue_ within that loop, respectively. *)
   }
 
 (* Clears the map containing the loop labels. Used defensively in places where a

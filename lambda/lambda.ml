@@ -1348,20 +1348,32 @@ module Loop_label_map : sig
 
   val empty : t
 
-  val add : Ident.t -> static_label -> t -> t
+  val add :
+    Ident.t ->
+    break_exit:static_label ->
+    continue_exit:static_label ->
+    t ->
+    t
 
-  val find : Ident.t -> t -> static_label
+  val find_break_exit : Ident.t -> t -> static_label
+
+  val find_continue_exit : Ident.t -> t -> static_label
 end = struct
-  type t = static_label Ident.Map.t
+  type t = (static_label * static_label) Ident.Map.t
 
   let empty = Ident.Map.empty
 
-  let add = Ident.Map.add
+  let add map ~break_exit ~continue_exit =
+    Ident.Map.add map (break_exit, continue_exit)
 
-  let find id t =
-    match Ident.Map.find_opt id t with
-    | Some x -> x
+  let find_helper ~f label t =
+    match Ident.Map.find_opt label t with
+    | Some x -> f x
     | None -> fatal_error "Loop_label_map.find: missing label"
+
+  let find_break_exit = find_helper ~f:fst
+
+  let find_continue_exit = find_helper ~f:snd
 end
 
 type transl_ctx =
