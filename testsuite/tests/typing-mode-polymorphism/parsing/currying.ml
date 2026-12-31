@@ -153,21 +153,15 @@ Lines 1-5, characters 41-3:
 4 |   let f g = use_global (g 1)
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           val use_global : 'a @ [< global] -> unit @ 'm
-           val f : (int @ 'm -> 'a @ [< global]) @ 'n -> unit @ [> dynamic]
-         end
-       is not included in
-         Inner_local
-       Values do not match:
-         val f : (int @ 'm -> 'a @ [< global]) @ 'n -> unit @ [> dynamic]
-       is not included in
-         val f : (int -> int -> int) @ local -> unit
+       Modules do not match: this module is not included in Inner_local
+       The value "f" does not match its expected declaration
        The type
-         "(int @ 'm -> (int -> int) @ [< global]) @ 'n -> unit @ [> dynamic]"
-       is not compatible with the type "(int -> int -> int) @ local -> unit"
-       Type "int @ 'm -> (int -> int) @ [< global]" is not compatible with type
+         "(int -> (int -> int) @ [< global]) -> ..."
+       is not compatible with the type
+         "(int -> int -> int) @ local -> ..."
+       Type
+         "int -> (int -> int) @ [< global]"
+       is not compatible with type
          "int -> (int -> int) @ local"
        The return mode was expected to be "global" but is "local"
 |}]
@@ -200,28 +194,19 @@ Lines 1-5, characters 51-3:
 4 |   let f g = use_global (g 1)
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           val use_global : 'a @ [< global] -> unit @ 'm
-           val f : (int @ 'm -> 'a @ [< global]) @ 'n -> unit @ [> dynamic]
-         end
-       is not included in
-         Inner_local_poly
-       Values do not match:
-         val f : (int @ 'm -> 'a @ [< global]) @ 'n -> unit @ [> dynamic]
-       is not included in
-         val f : (int @ [> 'm] -> int @ 'n -> int @ [< 'm]) @ local -> unit
+       Modules do not match: this module is not included in Inner_local_poly
+       The value "f" does not match its expected declaration
        The type
-         "(int @ 'm -> (int @ 'n -> int @ [< 'o]) @ [< global]) @ 'p ->
-         unit @ [> dynamic]"
+         "(int @ 'm -> (int @ 'n -> int @ [< 'o]) @ [< global]) -> ..."
        is not compatible with the type
-         "(int @ [< past('q) > 'o] ->
-          (int @ 'n -> int @ [< 'o]) @ [> past('q) | local nonportable unforkable yielding stateful]) @ local ->
-         unit"
-       Type "int @ 'm -> (int @ 'n -> int @ [< 'o]) @ [< global]"
+         "(int @ [< past('p) > 'o] ->
+          (int @ 'n -> int @ [< 'o]) @ [> past('p) | local nonportable unforkable yielding stateful]) @ local ->
+         ..."
+       Type
+         "int @ 'm -> (int @ 'n -> int @ [< 'o]) @ [< global]"
        is not compatible with type
-         "int @ [< past('q) > 'o] ->
-         (int @ 'n -> int @ [< 'o]) @ [> past('q) | local nonportable unforkable yielding stateful]"
+         "int @ [< past('p) > 'o] ->
+         (int @ 'n -> int @ [< 'o]) @ [> past('p) | local nonportable unforkable yielding stateful]"
        The return mode was expected to be "global" but is "local"
 |}]
 
@@ -269,14 +254,13 @@ Lines 1-3, characters 57-3:
 3 | end
 Error: Signature mismatch:
        Modules do not match:
-         sig val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm] end
+         this module
        is not included in
          Explicit_curry_many
-       Values do not match:
-         val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
-       is not included in
-         val fst : 'a @ [< 'm] -> ('b @ 'n -> 'a @ [> 'm]) @ local
-       The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
+       The value "fst" does not match its expected declaration
+       The type
+         "'a @ [< 'm > past('n)] ->
+         ('b @ [> past('o)] -> 'a @ [> 'm]) @ [> close('m) | local]"
        is not compatible with the type
          "'a @ [< 'p & past('n)] -> ('b @ [< past('o)] -> 'a @ [> 'p]) @ local"
        The return mode was expected to be "many" but is "once"
@@ -305,18 +289,13 @@ Lines 1-3, characters 63-3:
 3 | end
 Error: Signature mismatch:
        Modules do not match:
-         sig val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm] end
+         this module
        is not included in
          Explicit_curry_aliased
-       Values do not match:
-         val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
-       is not included in
-         val fst :
-           'a @ [< 'm > aliased] ->
-           ('b @ 'n -> 'a @ [> 'm | aliased]) @ local
+       The value "fst" does not match its expected declaration
        The type
          "'a @ [< 'm > past('n) | aliased] ->
-         'b @ [> past('o)] -> 'a @ [> 'm | aliased]"
+         ('b @ [> past('o)] -> 'a @ [> 'm | aliased]) @ [> close('m) | local]"
        is not compatible with the type
          "'a @ [< 'p & past('n) > aliased] ->
          ('b @ [< past('o)] -> 'a @ [> 'p | aliased]) @ local"
@@ -344,14 +323,13 @@ Lines 1-3, characters 65-3:
 3 | end
 Error: Signature mismatch:
        Modules do not match:
-         sig val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm] end
+         this module
        is not included in
          Explicit_curry_many_arg
-       Values do not match:
-         val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
-       is not included in
-         val fst : 'a @ [< 'm & many] -> ('b @ 'n -> 'a @ [> 'm]) @ local
-       The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
+       The value "fst" does not match its expected declaration
+       The type
+         "'a @ [< 'm > past('n)] ->
+         ('b @ [> past('o)] -> 'a @ [> 'm]) @ [> close('m) | local]"
        is not compatible with the type
          "'a @ [< 'p & past('n) & many] ->
          ('b @ [< past('o)] -> 'a @ [> 'p]) @ local"
@@ -401,14 +379,13 @@ Lines 1-3, characters 61-3:
 3 | end
 Error: Signature mismatch:
        Modules do not match:
-         sig val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm] end
+         this module
        is not included in
          Explicit_curry_global
-       Values do not match:
-         val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
-       is not included in
-         val fst : 'a @ [< 'm] -> ('b @ 'n -> 'a @ [> 'm]) @ once
-       The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
+       The value "fst" does not match its expected declaration
+       The type
+         "'a @ [< 'm > past('n)] ->
+         ('b @ [> past('o)] -> 'a @ [> 'm]) @ [> close('m) | local]"
        is not compatible with the type
          "'a @ [< 'p & past('n)] -> ('b @ [< past('o)] -> 'a @ [> 'p]) @ once"
        The return mode was expected to be "global" but is "local"
@@ -434,14 +411,13 @@ Lines 1-3, characters 66-3:
 3 | end
 Error: Signature mismatch:
        Modules do not match:
-         sig val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm] end
+         this module
        is not included in
          Explicit_curry_global_arg
-       Values do not match:
-         val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
-       is not included in
-         val fst : 'a @ [< 'm & global] -> ('b @ 'n -> 'a @ [> 'm]) @ once
-       The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
+       The value "fst" does not match its expected declaration
+       The type
+         "'a @ [< 'm > past('n)] ->
+         ('b @ [> past('o)] -> 'a @ [> 'm]) @ [> close('m)]"
        is not compatible with the type
          "'a @ [< 'p & past('n) & global] ->
          ('b @ [< past('o)] -> 'a @ [> 'p]) @ once"
@@ -469,16 +445,15 @@ Lines 1-3, characters 55-3:
 3 | end
 Error: Signature mismatch:
        Modules do not match:
-         sig val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm] end
+         this module
        is not included in
          Explicit_curry_var
-       Values do not match:
-         val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
-       is not included in
-         val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
-       The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
+       The value "fst" does not match its expected declaration
+       The type
+         "'a @ [< 'm > past('n)] ->
+         ('b @ [> past('o)] -> 'a @ [> 'm]) @ [> close('m) | local]"
        is not compatible with the type
-         "'a @ [< 'p & past('n)] -> 'b @ [< past('o)] -> 'a @ [> 'p]"
+         "'a @ [< 'p & past('n)] -> ('b @ [< past('o)] -> 'a @ [> 'p]) @ 'q"
        The return mode was expected to be "global" but is "local"
 |}]
 
@@ -504,15 +479,13 @@ Lines 1-3, characters 59-3:
 3 | end
 Error: Signature mismatch:
        Modules do not match:
-         sig val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm] end
+         this module
        is not included in
          Explicit_curry_bound
-       Values do not match:
-         val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
-       is not included in
-         val fst :
-           'a @ [< 'm & 'n] -> ('b @ 'o -> 'a @ [> 'm]) @ [> 'n | local]
-       The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
+       The value "fst" does not match its expected declaration
+       The type
+         "'a @ [< 'm > past('n)] ->
+         ('b @ [> past('o)] -> 'a @ [> 'm]) @ [> close('m) | local]"
        is not compatible with the type
          "'a @ [< 'p & 'q & past('n)] ->
          ('b @ [< past('o)] -> 'a @ [> 'p]) @ [> 'q | local]"

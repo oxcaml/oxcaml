@@ -215,10 +215,6 @@ Lines 1-3, characters 42-3:
 2 |   type t = string
 3 | end..
 Error: Signature mismatch:
-       Modules do not match:
-         sig type t = string end
-       is not included in
-         sig type t : immediate end
        Type declarations do not match:
          type t = string
        is not included in
@@ -239,7 +235,7 @@ Line 1, characters 23-49:
 1 | module M_invalid : S = struct type t = string end;;
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
-       Modules do not match: sig type t = string end is not included in S
+       Modules do not match: this module is not included in S
        Type declarations do not match:
          type t = string
        is not included in
@@ -258,8 +254,7 @@ module FM_invalid = F (struct type t = string end);;
 Line 1, characters 20-50:
 1 | module FM_invalid = F (struct type t = string end);;
                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Modules do not match: sig type t = string end is not included in
-       S
+Error: Modules do not match: the argument is not included in S
      Type declarations do not match:
        type t = string
      is not included in

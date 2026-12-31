@@ -59,10 +59,6 @@ Lines 3-5, characters 6-3:
 4 |   type t : bits8
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig type t : bits8 end
-       is not included in
-         sig type t : bits8 addressable end
        Type declarations do not match:
          type t : bits8
        is not included in
@@ -84,10 +80,6 @@ Lines 3-5, characters 6-3:
 4 |   type t : bits8 addressable
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig type t : bits8 addressable end
-       is not included in
-         sig type t : bits8 end
        Type declarations do not match:
          type t : bits8 addressable
        is not included in
@@ -109,10 +101,6 @@ Lines 3-5, characters 6-3:
 4 |   type t : float64
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig type t : float64 end
-       is not included in
-         sig type t : float64 addressable end
        Type declarations do not match:
          type t : float64
        is not included in
@@ -134,10 +122,6 @@ Lines 3-5, characters 6-3:
 4 |   type t : void addressable
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig type t : void addressable end
-       is not included in
-         sig type t : void end
        Type declarations do not match:
          type t : void addressable
        is not included in
@@ -159,10 +143,6 @@ Lines 3-5, characters 6-3:
 4 |   type t : untagged_immediate
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig type t : untagged_immediate end
-       is not included in
-         sig type t : untagged_immediate addressable end
        Type declarations do not match:
          type t : untagged_immediate
        is not included in
@@ -186,10 +166,6 @@ Lines 3-5, characters 6-3:
 4 |   type t : bits8 addressable
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig type t : bits8 addressable end
-       is not included in
-         sig type t : bits16 addressable end
        Type declarations do not match:
          type t : bits8 addressable
        is not included in
@@ -220,9 +196,9 @@ Line 2, characters 30-33:
                                   ^^^
 Error: The field access "x.f" has type "'a -> 'a"
        but an expression was expected of type "'b -> 'b"
-       The layout of 'a is bits16 addressable
+       The layout of 'b is bits16 addressable
          because of the definition of pc at line 1, characters 0-53.
-       But the layout of 'a must overlap with bits8 addressable
+       But the layout of 'b must overlap with bits8 addressable
          because of the definition of pa at line 1, characters 0-52.
 |}]
 
@@ -235,9 +211,9 @@ Line 2, characters 30-33:
                                   ^^^
 Error: The field access "x.f" has type "'a -> 'a"
        but an expression was expected of type "'b -> 'b"
-       The layout of 'a is bits8
+       The layout of 'b is bits8
          because of the definition of pd at line 1, characters 0-40.
-       But the layout of 'a must overlap with bits8 addressable
+       But the layout of 'b must overlap with bits8 addressable
          because of the definition of pa at line 1, characters 0-52.
 |}]
 
@@ -248,9 +224,9 @@ Line 1, characters 30-33:
                                   ^^^
 Error: The field access "x.f" has type "'a -> 'a"
        but an expression was expected of type "'b -> 'b"
-       The layout of 'a is bits8 addressable
+       The layout of 'b is bits8 addressable
          because of the definition of pa at line 1, characters 0-52.
-       But the layout of 'a must overlap with bits8
+       But the layout of 'b must overlap with bits8
          because of the definition of pd at line 1, characters 0-40.
 |}]
 
@@ -371,10 +347,6 @@ Lines 3-5, characters 6-3:
 4 |   type t : bits8
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig type t : bits8 end
-       is not included in
-         sig type t : any addressable end
        Type declarations do not match:
          type t : bits8
        is not included in
@@ -396,10 +368,6 @@ Lines 3-5, characters 6-3:
 4 |   type t : any
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig type t : any end
-       is not included in
-         sig type t : any addressable end
        Type declarations do not match:
          type t : any
        is not included in

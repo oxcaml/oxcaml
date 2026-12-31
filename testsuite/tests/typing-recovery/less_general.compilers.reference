@@ -7,8 +7,8 @@ File "less_general.ml", line 17, characters 27-43:
 File "less_general.ml", line 19, characters 13-58:
 19 | let _ = poly (let r = ref None in fun x -> r := Some x; x)
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  This argument has type 'b -> 'b which is less general than 'a. 'a -> 'a
+  This argument has type 'a -> 'a which is less general than 'a0. 'a0 -> 'a0
 File "less_general.ml", line 23, characters 12-17:
 23 |   method id x = x
                  ^^^^^
-This method has type 'a -> 'a which is less general than 'b. 'b -> 'a
+This method has type 'b -> 'b which is less general than 'b0. 'b0 -> 'b

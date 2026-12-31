@@ -519,7 +519,8 @@ end
 Line 3, characters 12-17:
 3 |   method id x = x
                 ^^^^^
-Error: This method has type "'a -> 'a" which is less general than "'b. 'b -> 'a"
+Error: This method has type "'b -> 'b" which is less general than
+         "'b0. 'b0 -> 'b"
 |}];;
 
 class id2 (x : 'a) = object
@@ -531,7 +532,8 @@ end
 Line 3, characters 12-17:
 3 |   method id x = x
                 ^^^^^
-Error: This method has type "'a -> 'a" which is less general than "'b. 'b -> 'a"
+Error: This method has type "'b -> 'b" which is less general than
+         "'b0. 'b0 -> 'b"
 |}];;
 
 class id3 x = object
@@ -544,7 +546,8 @@ end
 Line 4, characters 12-17:
 4 |   method id _ = x
                 ^^^^^
-Error: This method has type "'b -> 'b" which is less general than "'a. 'a -> 'a"
+Error: This method has type "'a -> 'a" which is less general than
+         "'a0. 'a0 -> 'a0"
 |}];;
 
 class id4 () = object
@@ -562,7 +565,8 @@ Lines 4-7, characters 12-17:
 5 |     match r with
 6 |       None -> r <- Some x; x
 7 |     | Some y -> y
-Error: This method has type "'b -> 'b" which is less general than "'a. 'a -> 'a"
+Error: This method has type "'a -> 'a" which is less general than
+         "'a0. 'a0 -> 'a0"
 |}];;
 
 class c = object
@@ -831,8 +835,8 @@ type bad = { bad : 'a. 'a option ref; }
 Line 2, characters 17-25:
 2 | let bad = {bad = ref None};;
                      ^^^^^^^^
-Error: This field value has type "'b option ref" which is less general than
-         "'a. 'a option ref"
+Error: This field value has type "'a option ref" which is less general than
+         "'a0. 'a0 option ref"
 |}];;
 
 (* Type variable scope *)
@@ -1177,19 +1181,11 @@ Line 3, characters 2-64:
 3 | = struct let f (x : <m : 'a. 'a * ('a * 'foo)> as 'foo) = () end;;
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
-       Modules do not match:
-         sig val f : (< m : 'a. 'a * ('a * 'b) > as 'b) -> unit end
-       is not included in
-         sig
-           val f : < m : 'b. 'b * ('b * < m : 'c. 'c * 'a > as 'a) > -> unit
-         end
-       Values do not match:
-         val f : (< m : 'a. 'a * ('a * 'b) > as 'b) -> unit
-       is not included in
-         val f : < m : 'b. 'b * ('b * < m : 'c. 'c * 'a > as 'a) > -> unit
-       The type "(< m : 'a. 'a * ('a * 'd) > as 'd) -> unit"
+       The value "f" does not match its expected declaration
+       The type
+         "(< m : 'a. 'a * ('a * 'd) > as 'd) -> ..."
        is not compatible with the type
-         "< m : 'b. 'b * ('b * < m : 'c. 'c * 'e > as 'e) > -> unit"
+         "< m : 'b. ... * (... * < m : 'c. 'c * 'e > as 'e) > -> ..."
        The method "m" has type "'a. 'a * ('a * < m : 'a. 'f >) as 'f",
        but the expected method type was "'c. 'c * ('b * < m : 'c. 'g >) as 'g"
        The universal variable "'b" would escape its scope
@@ -1856,8 +1852,8 @@ let rec foo : 'a . 'a -> 'd = fun x -> x
 Line 1, characters 30-40:
 1 | let rec foo : 'a . 'a -> 'd = fun x -> x
                                   ^^^^^^^^^^
-Error: This definition has type "'b -> 'b" which is less general than
-         "'a. 'a -> 'c"
+Error: This definition has type "'a -> 'a" which is less general than
+         "'a0. 'a0 -> 'b"
 |}]
 
 (* #7741 *)
@@ -1942,8 +1938,8 @@ type pr = { foo : 'a. 'a option ref; }
 Line 2, characters 16-24:
 2 | let x = { foo = ref None }
                     ^^^^^^^^
-Error: This field value has type "'b option ref" which is less general than
-         "'a. 'a option ref"
+Error: This field value has type "'a option ref" which is less general than
+         "'a0. 'a0 option ref"
 |}]
 
 
@@ -2019,8 +2015,8 @@ let explicitly_quantified_row: 'a 'r. (<x:'a; ..> as 'r) -> 'a = fun o -> o#y ()
 Line 1, characters 65-85:
 1 | let explicitly_quantified_row: 'a 'r. (<x:'a; ..> as 'r) -> 'a = fun o -> o#y (); o#x
                                                                      ^^^^^^^^^^^^^^^^^^^^
-Error: This definition has type "'b. < x : 'b; y : unit -> 'c; .. > -> 'b"
-       which is less general than "'a 'd. (< x : 'a; .. > as 'd) -> 'a"
+Error: This definition has type "'a. < x : 'a; y : unit -> 'b; .. > -> 'a"
+       which is less general than "'a 'c. (< x : 'a; .. > as 'c) -> 'a"
 |}]
 
 
@@ -2119,8 +2115,8 @@ let explicitly_quantified_row: 'a 'r. (<x:'a; ..> as 'r) -> 'a = fun o -> o#y ()
 Line 1, characters 65-85:
 1 | let explicitly_quantified_row: 'a 'r. (<x:'a; ..> as 'r) -> 'a = fun o -> o#y (); o#x
                                                                      ^^^^^^^^^^^^^^^^^^^^
-Error: This definition has type "'b. < x : 'b; y : unit -> 'c; .. > -> 'b"
-       which is less general than "'a 'd. (< x : 'a; .. > as 'd) -> 'a"
+Error: This definition has type "'a. < x : 'a; y : unit -> 'b; .. > -> 'a"
+       which is less general than "'a 'c. (< x : 'a; .. > as 'c) -> 'a"
 |}]
 
 
@@ -2219,8 +2215,8 @@ let explicitly_quantified_row: 'a 'r. (<x:'a; ..> as 'r) -> 'a = fun o -> o#y ()
 Line 1, characters 65-85:
 1 | let explicitly_quantified_row: 'a 'r. (<x:'a; ..> as 'r) -> 'a = fun o -> o#y (); o#x
                                                                      ^^^^^^^^^^^^^^^^^^^^
-Error: This definition has type "'b. < x : 'b; y : unit -> 'c; .. > -> 'b"
-       which is less general than "'a 'd. (< x : 'a; .. > as 'd) -> 'a"
+Error: This definition has type "'a. < x : 'a; y : unit -> 'b; .. > -> 'a"
+       which is less general than "'a 'c. (< x : 'a; .. > as 'c) -> 'a"
 |}]
 
 
