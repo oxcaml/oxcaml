@@ -413,7 +413,7 @@ val letop_mixed : int * string * bool = (4, "hi", true)
 
 (* works with recursive construction of recursive data *)
 
-type rec_record = { r : (rec_record * float#) ; i : int }
+type rec_record = { mutable r : (rec_record * float#) ; i : int }
 
 let _ =
   let rec recursive_rec = { r = (recursive_rec, #2.0) ; i = 42 } in
@@ -421,7 +421,7 @@ let _ =
   let fst (x, _) = x in
   assert (recursive_rec == fst recursive_rec.r)
 [%%expect{|
-type rec_record = { r : rec_record * float#; i : int; }
+type rec_record = { mutable r : rec_record * float#; i : int; }
 - : unit = ()
 |}]
 
@@ -433,14 +433,14 @@ let _ =
 - : unit = ()
 |}]
 
-type rec_constr = C of (#(rec_constr option * float#) * int)
+type rec_constr = C of { mutable c : (#(rec_constr option * float#) * int) }
 let _ =
-  let rec recursive = C ( #(Some recursive, #4.0), 2 ) in
+  let rec recursive = C { c = ( #(Some recursive, #4.0), 2 ) } in
   (* no layout poly first, so we need to make our own *)
-  let get = function C (#(opt, _), _) -> Option.get opt in
+  let get = function C { c = (#(opt, _), _) } -> Option.get opt in
   assert (recursive == get recursive)
 [%%expect{|
-type rec_constr = C of (#(rec_constr option * float#) * int)
+type rec_constr = C of { mutable c : #(rec_constr option * float#) * int; }
 - : unit = ()
 |}]
 

@@ -29,8 +29,10 @@ let rec even n = if n = 0 then true else odd (n - 1)
 
 and odd n = if n = 0 then false else even (n - 1)
 
+type cell = { hd : int; mutable tl : cell }
+
 (* A cyclic value. *)
-let rec cycle = 1 :: 2 :: cycle
+let rec cycle = { hd = 1; tl = { hd = 2; tl = cycle } }
 
 module Inner = struct
   let f x = x * 2

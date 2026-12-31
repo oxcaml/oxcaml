@@ -384,6 +384,7 @@ type error =
   | Unsigned_literal of string
   | Illegal_letrec_pat
   | Illegal_letrec_expr
+  | Illegal_letrec_immutable_cycle
   | Illegal_mutable_pat
   | Mixed_poly_nonpoly_bindings
   | Illegal_class_expr

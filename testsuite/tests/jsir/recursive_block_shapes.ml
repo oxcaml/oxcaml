@@ -9,7 +9,7 @@
 (* Recursive dummies must have the same shape as the blocks that replace them:
    JSIR flattens nested products and erases void fields, unlike bytecode. *)
 
-type values = { payload : #(int * #(string * int)); next : values }
+type values = { payload : #(int * #(string * int)); mutable next : values }
 
 let[@inline never] make_values n =
   let rec x = { payload = #(n, #("a", n + 1)); next = x } in
@@ -23,7 +23,7 @@ let () =
   let copy = { payload = x.payload; next = x } in
   assert (Obj.size (Obj.repr x) = Obj.size (Obj.repr copy))
 
-type mixed = { payload : #(int * #(unit# * float#)); next : mixed }
+type mixed = { payload : #(int * #(unit# * float#)); mutable next : mixed }
 
 external box_float : float# -> float = "%box_float"
 
@@ -39,7 +39,7 @@ let () =
   let copy = { payload = x.payload; next = x } in
   assert (Obj.size (Obj.repr x) = Obj.size (Obj.repr copy))
 
-type with_void = { erased : unit#; n : int; next : with_void }
+type with_void = { erased : unit#; n : int; mutable next : with_void }
 
 let[@inline never] make_with_void n =
   let rec x = { erased = #(); n; next = x } in
