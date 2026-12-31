@@ -286,6 +286,16 @@ equal:
 |}]
 
 
+let equal_sub_const x = 10 - x = 3
+[%%expect_asm X86_64{|
+equal_sub_const:
+  cmpq  $15, %rax
+  sete  %al
+  movzbq %al, %rax
+  leaq  1(%rax,%rax), %rax
+  ret
+|}]
+
 let equal_using_compare (x : int) (y : int) =
   Int.compare x y = 0
 [%%expect_asm X86_64{|
