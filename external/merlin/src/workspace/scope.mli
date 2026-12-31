@@ -1,0 +1,45 @@
+(** A scope is used to collect together registrations made with the backend,
+   which can then be deregistered together by releasing the scope. Scopes avoid
+   making duplicate registrations, even between scopes (provided the scopes come
+   from the same instantiation of the [Make] functor). Scopes are also
+   thread-safe (but not fiber-safe!). *)
+
+module Make (B : Backend.S) : sig
+  type t
+
+  val create : name:string -> t
+  val name : t -> string
+
+  (** [release t] deregisters each target that no other scope holds.
+      Wait until no one is using [t] or its handles before releasing it.
+
+      @raise Failure if [t] was already released. *)
+  val release : t -> unit
+
+  (** Number of distinct targets in the scope. A [Files_in] or [Listing]
+      target counts once, regardless of how many files match. *)
+  val num_registrations : t -> int
+
+  (** All unreleased scopes, in creation order. *)
+  val live : unit -> t list
+
+  (** [add t targets] ignores duplicates and passes any new targets to
+      [B.register] in one batch. Adding to a released scope raises [Failure]. *)
+  val add : t -> _ Target.t list -> unit
+
+  (** The [find_*] functions return a handle if the scope covers the file or
+      listing, even if the file or directory doesn't exist. Handles remain
+      valid until [release]. *)
+
+  val find_file : t -> Path.t -> B.Artifact.t option
+
+  (** A file is covered by a [File] target for its path or a [Files_in]
+      target for its parent directory with a filter matching its name. *)
+  val covers_file : t -> Path.t -> bool
+
+  val find_listing : t -> Path.t -> filter:Target.Filter.t -> B.Listing.t option
+
+  (** A listing is covered if both the directory and the filter match
+      a [Listing] target exactly. *)
+  val covers_listing : t -> Path.t -> filter:Target.Filter.t -> bool
+end

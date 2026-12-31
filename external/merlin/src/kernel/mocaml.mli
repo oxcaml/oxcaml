@@ -1,8 +1,14 @@
 (* An instance of load path, environment cache & btype unification log  *)
 type typer_state
 
-val new_state : unit -> typer_state
+val new_state : Mconfig.t -> typer_state
+
 val with_state : typer_state -> (unit -> 'a) -> 'a
+
+(** Deregisters everything the state registered. If the state is used again later, it
+    registers what it needs again. *)
+val release_state : typer_state -> unit
+
 val is_current_state : typer_state -> bool
 
 (* Build settings *)

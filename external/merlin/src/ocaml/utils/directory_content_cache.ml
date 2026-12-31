@@ -2,12 +2,13 @@ include File_cache.Make (struct
     let cache_name = "Directory_content_cache"
     type t = string array
 
-    (* For backward compatibility reason, simulate the behavior of
-       [Misc.find_in_path]: silently ignore directories that don't exist
-       + treat [""] as the current directory. *)
+    (* For backwards compatibility, simulate the behavior of [Misc.find_in_path] by
+       silently ignoring directories that don't exist and treating [""] as the current
+       directory. *)
     let read dir =
-      try
-        Sys.readdir (if dir = "" then Filename.current_dir_name else dir)
-      with Sys_error _ ->
-        [||]
+      Merlin_workspace.Io.dir_entries
+        (if dir = "" then Filename.current_dir_name else dir)
+      |> Array.of_list
+
+    let cache_kind : File_id.kind = Directory
   end)

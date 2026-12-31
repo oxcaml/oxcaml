@@ -29,9 +29,14 @@ module Server = struct
       Logger.log ~section:"server" ~title:"process failed" "%a" Logger.exn exn;
       close_with (-1)
 
+  let get_merlinid () =
+    Merlin_workspace.Io.Scope.with_persistent
+      (Merlin_workspace.Io.Scope.Persistent.global ()) (fun () ->
+        File_id.get ~kind:File Sys.executable_name)
+
   let server_accept merlinid server =
     let rec loop total =
-      let merlinid' = File_id.get Sys.executable_name in
+      let merlinid' = get_merlinid () in
       if total > merlin_timeout || not (File_id.check merlinid merlinid') then
         None
       else
@@ -63,10 +68,17 @@ module Server = struct
     | Some server ->
       (* If the client closes its connection, don't let it kill us with a SIGPIPE. *)
       if Sys.unix then Sys.set_signal Sys.sigpipe Sys.Signal_ignore;
-      loop (File_id.get Sys.executable_name) server
+      loop (get_merlinid ()) server
 end
 
+let setup_io () =
+  Merlin_workspace.Self_check.enable_if_requested ();
+  at_exit (fun () ->
+      Mpipeline.release_all_states ();
+      Merlin_workspace.Self_check.report ())
+
 let main () =
+  setup_io ();
   (* Setup env for extensions *)
   Unix.putenv "__MERLIN_MASTER_PID" (string_of_int (Unix.getpid ()));
   match List.tl (Array.to_list Sys.argv) with

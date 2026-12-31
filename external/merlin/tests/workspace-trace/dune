@@ -1,0 +1,8 @@
+; The tests invoke an ocamlmerlin located in this directory so that it uses the
+; ocamlmerlin-server in this directory.
+(rule
+ (copy ../../src/frontend/ocamlmerlin/ocamlmerlin.exe ocamlmerlin))
+
+(executable
+ (name check_workspace_reads)
+ (libraries merlin-lib.workspace unix))

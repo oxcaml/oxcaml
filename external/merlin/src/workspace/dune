@@ -1,0 +1,4 @@
+(library
+ (name merlin_workspace)
+ (public_name merlin-lib.workspace)
+ (libraries merlin_logger threads unix))

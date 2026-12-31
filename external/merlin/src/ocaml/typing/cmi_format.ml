@@ -183,7 +183,7 @@ let input_cmi_lazy ic =
 
 let read_cmi_lazy filename =
   let open Magic_numbers.Cmi in
-  let ic = open_in_bin filename in
+  let ic = Merlin_workspace.Io.open_in_bin filename in
   try
     let buffer =
       really_input_string ic (String.length Config.cmi_magic_number)

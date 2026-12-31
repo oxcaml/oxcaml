@@ -294,7 +294,12 @@ exception End_of_input
 
 let get_dot_merlin_config ~process_dir =
   log ~title:"get_config" "Reading .merlin from dir %s." process_dir;
-  let dot_merlin = Filename.concat (Unix.realpath process_dir) ".merlin" in
+  let real_process_dir =
+    Option.value
+      (Merlin_workspace.Io.dir_realpath process_dir)
+      ~default:process_dir
+  in
+  let dot_merlin = Filename.concat real_process_dir ".merlin" in
   match Dot_merlin_reader.load dot_merlin with
   | directives -> Ok directives
   | exception Sys_error message ->
@@ -389,6 +394,9 @@ let get_config { workdir; process_dir; configurator } path_abs =
     (postprocess_config cfg, failures)
   | Error message -> (empty_config, [ message ])
 
+let has_project_marker ~dir file_name =
+  Misc.exact_file_exists ~dirname:dir ~basename:file_name
+
 let find_project_context start_dir =
   (* The workdir is the first directory we find which contains a [dune] file.
      We need to keep track of this folder because [dune ocaml-merlin] might be
@@ -397,13 +405,8 @@ let find_project_context start_dir =
   let map_workdir dir = function
     | Some dir -> Some dir
     | None ->
-      let fnames = List.map ~f:(Filename.concat dir) [ "dune"; "dune-file" ] in
-      if
-        List.exists
-          ~f:(fun fname ->
-            Sys.file_exists fname && not (Sys.is_directory fname))
-          fnames
-      then Some dir
+      if List.exists ~f:(has_project_marker ~dir) [ "dune"; "dune-file" ] then
+        Some dir
       else None
   in
 
@@ -413,7 +416,7 @@ let find_project_context start_dir =
         (List.find_map [ ".merlin"; "dune-project"; "dune-workspace" ]
            ~f:(fun f ->
              let fname = Filename.concat dir f in
-             if Sys.file_exists fname && not (Sys.is_directory fname) then
+             if has_project_marker ~dir f then
                (* When reading [.merlin] from [dir] the workdir is always
                   [dir] *)
                let workdir = if f = ".merlin" then None else workdir in

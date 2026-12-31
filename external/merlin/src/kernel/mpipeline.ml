@@ -59,10 +59,19 @@ module Cache = struct
       state
     | exception Not_found ->
       log ~title "nothing cached for this configuration";
-      let state = Mocaml.new_state () in
-      cache := (key, state) :: List.take_n 5 !cache;
+      let state = Mocaml.new_state config in
+      let kept, evicted = List.split_n 5 !cache in
+      cache := (key, state) :: kept;
+      List.iter evicted ~f:(fun (_, state) -> Mocaml.release_state state);
       state
+
+  let clear () =
+    let states = !cache in
+    cache := [];
+    List.iter states ~f:(fun (_, state) -> Mocaml.release_state state)
 end
+
+let release_all_states = Cache.clear
 
 module Reader_phase = struct
   type t =
@@ -122,7 +131,7 @@ module Ppx_phase = struct
 
     let make ~binary ~args ~workdir =
       let qualified_binary = Filename.concat workdir binary in
-      match File_id.get_res qualified_binary with
+      match File_id.get_res ~kind:File qualified_binary with
       | Ok binary_id -> Ok { binary_id; args; workdir }
       | Error err -> Error err
 
@@ -271,6 +280,7 @@ let input_source t = fst (Lazy.force t.source)
 
 let with_pipeline t f =
   Mocaml.with_state t.state @@ fun () ->
+  Merlin_workspace.Io.Scope.with_query ~name:"query" @@ fun () ->
   Mreader.with_ambient_reader t.config (input_source t) f
 
 let get_lexing_pos t pos =
@@ -510,6 +520,21 @@ let cache_information t =
   Cmt_cache.clear_cache_stats ();
   Cmi_cache.clear_cache_stats ();
   let fmt_bool hit = `String (if hit then "hit" else "miss") in
+  let io =
+    `Assoc
+      [ ( "stray_reads",
+          `Int (Merlin_workspace.Io.Scope.Stray.num_stray_reads ()) );
+        ( "live_scopes",
+          `List
+            (List.map (Merlin_workspace.Io.Scope.live_scopes ())
+               ~f:(fun (~name, ~num_registrations:registrations) ->
+                 `Assoc
+                   [ ("name", `String name);
+                     ("registrations", `Int registrations)
+                   ])) );
+        ("typer_states", `Int (List.length !Cache.cache))
+      ]
+  in
   `Assoc
     [ ("reader_phase", fmt_bool !(t.reader_cache_hit));
       ("ppx_phase", fmt_bool !(t.ppx_cache_hit));
@@ -518,5 +543,6 @@ let cache_information t =
       ("cms", cms);
       ("cmi", cmi);
       ("document_overrides_phase", fmt_bool !(t.document_overrides_cache_hit));
-      ("locate_overrides_phase", fmt_bool !(t.locate_overrides_cache_hit))
+      ("locate_overrides_phase", fmt_bool !(t.locate_overrides_cache_hit));
+      ("io", io)
     ]

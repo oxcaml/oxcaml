@@ -180,7 +180,7 @@ type file_content =
   | Unknown
 
 let read ~file =
-  let ic = open_in_bin file in
+  let ic = Merlin_workspace.Io.open_in_bin file in
   Ocaml_utils.Misc.try_finally
     ~always:(fun () -> close_in ic)
     (fun () ->

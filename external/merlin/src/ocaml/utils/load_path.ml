@@ -318,13 +318,13 @@ end = struct
 
   let check include_flags t =
     include_flags_eq include_flags t.include_flags
-    && File_id.check (File_id.get t.path) t.file_id
+    && File_id.check (File_id.get ~kind:Directory t.path) t.file_id
 
   let create include_flags path =
     let files = Array.to_list (Directory_content_cache.read path)
       |> List.map (
         fun basename -> { basename; path = Filename.concat path basename }) in
-    { path; files; file_id = File_id.get path; include_flags }
+    { path; files; file_id = File_id.get ~kind:Directory path; include_flags }
 end
 
 (** Stores cached paths to files *)

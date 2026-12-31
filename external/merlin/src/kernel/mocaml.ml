@@ -1,27 +1,40 @@
 open Std
 open Local_store
 
-(* Instance of environment cache & btype unification log  *)
-
-type typer_state = Local_store.store
+(* Instance of environment cache & btype unification log. [io_scope] holds the files that
+   have been registered (see [Merlin_workspace.Io]) during typing, and de-registers them
+   only when the state is released. *)
+type typer_state =
+  { store : Local_store.store; io_scope : Merlin_workspace.Io.Scope.Typer.t }
 
 let current_state = s_ref None
 
-let new_state () =
-  let store = Local_store.fresh () in
-  Local_store.with_store store (fun () -> current_state := Some store);
-  store
+let new_state config =
+  let state =
+    { store = Local_store.fresh ();
+      io_scope =
+        Merlin_workspace.Io.Scope.Typer.create
+          ~name:("typer state of " ^ config.Mconfig.query.filename)
+          ~visible_dirs:(Mconfig.build_path config)
+          ~hidden_dirs:(Mconfig.hidden_build_path config)
+    }
+  in
+  Local_store.with_store state.store (fun () -> current_state := Some state);
+  state
 
 let with_state state f =
   if Local_store.is_bound () then
     failwith "Mocaml.with_state: another instance is already in use";
-  match Local_store.with_store state f with
+  Merlin_workspace.Io.Scope.with_typer state.io_scope @@ fun () ->
+  match Local_store.with_store state.store f with
   | r ->
     Cmt_format.clear ();
     r
   | exception exn ->
     Cmt_format.clear ();
     reraise exn
+
+let release_state state = Merlin_workspace.Io.Scope.Typer.release state.io_scope
 
 let is_current_state state =
   match !current_state with

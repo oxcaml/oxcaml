@@ -146,6 +146,14 @@ jobs:
         autoconf
         ./configure --prefix=$GITHUB_WORKSPACE/_install
 
+    - name: Install strace for the Merlin tests (Linux)
+      if: env.MERLIN_EMERGENCY_SKIP != 'y' && runner.os == 'Linux'
+      run: |
+        if ! sudo apt-get install -y strace; then
+          sudo apt-get update -y
+          sudo apt-get install -y strace
+        fi
+
     - name: Build and test in release mode (linux)
       if: env.MERLIN_EMERGENCY_SKIP != 'y'
       working-directory: oxcaml/external/merlin

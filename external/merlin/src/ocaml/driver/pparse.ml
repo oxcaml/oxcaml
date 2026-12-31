@@ -42,8 +42,30 @@ let commandline prog args =
   Printf.sprintf "%s %s" prog
     (String.concat ~sep:" " (List.map ~f:Filename.quote args))
 
+(* Make sure the executable that [command] runs (its first word, relative to [workdir])
+   is registered and available locally, and rewrite [command] to run the local copy. *)
+let materialize_command ~workdir command =
+  match String.split_on_char command ~sep:' ' with
+  | [] | "" :: _ -> command
+  | binary :: args ->
+    let path =
+      if Filename.is_relative binary then Filename.concat workdir binary
+      else binary
+    in
+    match Merlin_workspace.Io.local_path path with
+    | None -> command
+    | Some local_path ->
+      if
+        String.equal local_path
+          Merlin_workspace.Path.(to_string (of_string path))
+      then command
+      else String.concat ~sep:" " (Filename.quote local_path :: args)
+
 let apply_rewriter magic ppx (fn_in, failures) =
   let title = "apply_rewriter" in
+  let ppx =
+    { ppx with workval = materialize_command ~workdir:ppx.workdir ppx.workval }
+  in
   let fn_out = Filename.temp_file "camlppx" "" in
   let args = [fn_in; fn_out] in
   let comm = commandline ppx.workval args in
@@ -148,6 +170,7 @@ let apply_rewriters ~ppx ?restore ~tool_name = function
 type ('a, 'b) res = Ok of 'a | Error of 'b
 
 let apply_pp ~workdir ~filename ~source ~pp =
+  let pp = materialize_command ~workdir pp in
   let fn_in = Filename.temp_file "merlinpp" (Filename.basename filename) in
   begin
     let oc = open_out_bin fn_in in

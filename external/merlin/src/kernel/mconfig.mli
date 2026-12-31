@@ -105,7 +105,8 @@ val merge_merlin_config :
   config_path:string ->
   merlin
 
-val get_external_config : string -> t -> t
+val get_external_config :
+  config_scope:Merlin_workspace.Io.Scope.Persistent.t -> string -> t -> t
 
 val normalize : t -> t
 

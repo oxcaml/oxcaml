@@ -996,7 +996,9 @@
 
 ; To allow the boot compiler to be run in bytecode mode (for tests)
 (subdir boot_stublibs
-  (copy_files ../middle_end/flambda2/numbers/floats/dllflambda2_floats_stubs.so)
+  (rule
+    (copy ../middle_end/flambda2/numbers/floats/dllflambda2_floats_stubs.so
+          dllflambda2_floats_stubs.so))
   (copy_files ../middle_end/flambda2/algorithms/dllflambda2_algorithms_stubs.so)
   (copy_files ../middle_end/flambda2/to_jsir/jsoo_imports/dlljsoo_imports_stubs.so)
   (copy_files ../external/owee/dllcompiler_owee_stubs.so)

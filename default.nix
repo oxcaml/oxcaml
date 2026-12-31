@@ -254,7 +254,11 @@ let
           src = merlinSrc;
           duneVersion = "3";
           propagatedBuildInputs = [ ocamlPackages.csexp ];
-          checkInputs = [ ocamlPackages.alcotest ];
+          checkInputs = [
+            ocamlPackages.alcotest
+            ocamlPackages.expect_test_helpers_core
+            ocamlPackages.ppx_expect
+          ];
           doCheck = true;
         };
 
@@ -278,8 +282,14 @@ let
             pkgs.python3
             pkgs.which
             testOcaml
+          ]
+          # The tests check Merlin's file reads with strace on Linux.
+          ++ lib.optional pkgs.stdenv.isLinux pkgs.strace;
+          checkInputs = [
+            ocamlPackages.alcotest
+            ocamlPackages.expect_test_helpers_core
+            ocamlPackages.ppx_expect
           ];
-          checkInputs = [ ocamlPackages.alcotest ];
           doCheck = true;
           checkPhase = ''
             runHook preCheck
@@ -287,6 +297,7 @@ let
               tests/merlin-wrapper \
               tests/ocamlc-wrapper \
               tests/dune-wrapper \
+              tests/workspace-trace/ocamlmerlin-server \
               scripts/combine-merge-conflicts.py \
               src/ocaml-index/tests/ocamlobjinfo-wrapper
             DUNE_CACHE=disabled MERLIN_TEST_OCAML_PATH=${testOcaml} \
@@ -298,9 +309,11 @@ let
             devBuildInputs = [
               ocamlPackages.alcotest
               ocamlPackages.csexp
+              ocamlPackages.expect_test_helpers_core
               ocamlPackages.findlib
               ocamlPackages.menhirLib
               ocamlPackages.menhirSdk
+              ocamlPackages.ppx_expect
               ocamlPackages.yojson
             ];
             devNativeBuildInputs = [
@@ -308,7 +321,8 @@ let
               pkgs.jq
               pkgs.python3
               pkgs.which
-            ];
+            ]
+            ++ lib.optional pkgs.stdenv.isLinux pkgs.strace;
           };
         };
       };

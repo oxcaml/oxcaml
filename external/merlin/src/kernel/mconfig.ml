@@ -107,13 +107,33 @@ let marg_commandline f =
 
 (** The arguments read from the file take the place of the flag, as for the
     compiler's [-args] and [-args0]. *)
-let marg_args_file read : _ Marg.t =
+let marg_args_file ~seperator : _ Marg.t =
  fun args acc ->
   match args with
   | [] -> failwith "expects a file argument"
   | file :: args -> (
-    match read (canonicalize_filename file) with
-    | extra_args -> (Array.to_list extra_args @ args, acc)
+    match Merlin_workspace.Io.read_file (canonicalize_filename file) with
+    | contents ->
+      let ~sep, ~trim_cr =
+        match seperator with
+        | `Newline -> (~sep:'\n', ~trim_cr:true)
+        | `Null -> (~sep:'\000', ~trim_cr:false)
+      in
+      let extra_args = String.split_on_char ~sep contents in
+      let extra_args =
+        (* The last arg may just be an empty string, in which case we should
+           remove it. *)
+        match List.rev extra_args with
+        | "" :: rev_args -> List.rev rev_args
+        | _ -> extra_args
+      in
+      let trim arg =
+        if trim_cr && String.ends_with ~suffix:"\r" arg then
+          String.sub arg ~pos:0 ~len:(String.length arg - 1)
+        else arg
+      in
+      let extra_args = List.map ~f:trim extra_args in
+      (extra_args @ args, acc)
     | exception Sys_error msg -> failwith msg)
 
 (** {1 Merlin high-level settings} *)
@@ -381,7 +401,8 @@ let merge_merlin_config dot merlin ~failures ~config_path =
     config_path = Some config_path
   }
 
-let get_external_config path t =
+let get_external_config ~config_scope path t =
+  Merlin_workspace.Io.Scope.with_persistent config_scope @@ fun () ->
   let path = Misc.canonicalize_filename path in
   let directory = Filename.dirname path in
   match Mconfig_dot.find_project_context directory with
@@ -1190,11 +1211,11 @@ let ocaml_flags =
         | _ -> failwith "expects a module name and a compilation unit"),
       "<name> <unit>  Refer to the compilation unit <unit> as <name>" );
     ( "-args",
-      marg_args_file Arg.read_arg,
+      marg_args_file ~seperator:`Newline,
       "<file> Read additional newline-terminated command line arguments from \
        <file>" );
     ( "-args0",
-      marg_args_file Arg.read_arg0,
+      marg_args_file ~seperator:`Null,
       "<file> Read additional null character terminated command line arguments \
        from <file>" );
     ( "-ppx",
@@ -1364,12 +1385,18 @@ let global_flags =
           let directory = Filename.dirname path in
           let t = { t with query = { query with filename; directory } } in
           Logger.with_log_file t.merlin.log_file ~sections:t.merlin.log_sections
-          @@ fun () -> get_external_config path t),
+          @@ fun () ->
+          get_external_config
+            ~config_scope:(Merlin_workspace.Io.Scope.Persistent.global ())
+            path t),
       "<path> Path of the buffer; extension determines the kind of file \
        (interface or implementation), basename is used as name of the module \
        being definer, directory is used to resolve other relative paths" );
     ( "-dot-merlin",
-      marg_path (fun dotmerlin t -> get_external_config dotmerlin t),
+      marg_path (fun dotmerlin t ->
+          get_external_config
+            ~config_scope:(Merlin_workspace.Io.Scope.Persistent.global ())
+            dotmerlin t),
       "<path> Load <path> as a .merlin; if it is a directory, look for .merlin \
        here or in a parent directory" )
   ]

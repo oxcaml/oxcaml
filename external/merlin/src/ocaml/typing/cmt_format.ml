@@ -483,7 +483,7 @@ let output_cmt oc cmt =
 
 let read filename =
 (*  Printf.fprintf stderr "Cmt_format.read %s\n%!" filename; *)
-  let ic = open_in_bin filename in
+  let ic = Merlin_workspace.Io.open_in_bin filename in
   Misc.try_finally
     ~always:(fun () -> close_in ic)
     (fun () ->

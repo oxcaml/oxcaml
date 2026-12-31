@@ -573,7 +573,7 @@ let move_to (config : Mconfig.t) filename artifact =
       | Some root -> reroot_build_dir ~root sourcefile_in_builddir
     in
     match sourcefile_for_ppx_sourcefile sourcefile_in_builddir with
-    | Some raw_src -> Digest.file raw_src
+    | Some raw_src -> Merlin_workspace.Io.digest raw_src
     | None -> Option.get (Artifact.source_digest artifact)
   in
   File_switching.move_to ~digest filename
@@ -685,7 +685,7 @@ let find_source ~config loc =
         log ~title:"find_source" "Source digest: %s" (Digest.to_hex digest);
 
         List.filter files ~f:(fun f ->
-            let fdigest = Digest.file f in
+            let fdigest = Merlin_workspace.Io.digest f in
             log ~title:"find_source" "  %s (%s)" f (Digest.to_hex fdigest);
             fdigest = digest)
     in
@@ -723,7 +723,7 @@ let find_source ~config loc =
                     Especially useful on OSX case-insensitive FS.
                     FIXME: May be able handle symlinks and non-existing files,
                     CHECK *)
-                match (File_id.get s, File_id.get t) with
+                match (File_id.get ~kind:File s, File_id.get ~kind:File t) with
                 | s', t' when File_id.check s' t' -> 0
                 | _ -> n))
           lst
