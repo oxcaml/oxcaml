@@ -1,0 +1,201 @@
+Entry point: 0
+
+==== 0 () ====
+  v6 = "caml_get_global_predef"("Assert_failure") 
+  v1 = CONST{"generic_array_access.ml"}
+  v3 = CONST{2}
+  v4 = CONST{27}
+  v2 = imm{tag=0; 0 = v1; 1 = v4; 2 = v3}
+  v5 = imm{tag=0; 0 = v6; 1 = v2}
+  v8 = CONST{2}
+  v9 = CONST{28}
+  v7 = imm{tag=0; 0 = v1; 1 = v9; 2 = v8}
+  v10 = imm{tag=0; 0 = v6; 1 = v7}
+  v12 = CONST{2}
+  v13 = CONST{30}
+  v11 = imm{tag=0; 0 = v1; 1 = v13; 2 = v12}
+  v14 = imm{tag=0; 0 = v6; 1 = v11}
+  v16 = CONST{2}
+  v17 = CONST{31}
+  v15 = imm{tag=0; 0 = v1; 1 = v17; 2 = v16}
+  v18 = imm{tag=0; 0 = v6; 1 = v15}
+  v19 = CONST{"b"}
+  v20 = CONST{"a"}
+  v22 = CONST{2}
+  v23 = CONST{39}
+  v21 = imm{tag=0; 0 = v1; 1 = v23; 2 = v22}
+  v24 = imm{tag=0; 0 = v6; 1 = v21}
+  v26 = CONST{2}
+  v27 = CONST{36}
+  v25 = imm{tag=0; 0 = v1; 1 = v27; 2 = v26}
+  v28 = imm{tag=0; 0 = v6; 1 = v25}
+  v29 = CONST{2.5}
+  v30 = CONST{1.5}
+  v33 = fun(v31, v32){2 ()} [hint:(value,int)->value never_inline]
+  v38 = "caml_register_symbol"("Generic_array_access", "camlGeneric_array_access__get_17", v33) 
+  v42 = fun(v39, v40, v41){5 ()} [hint:(value,int,value)->int never_inline]
+  v47 = "caml_register_symbol"("Generic_array_access", "camlGeneric_array_access__set_18", v42) 
+  v51 = fun(v48, v49, v50){9 ()} [hint:(value,value,value)->int never_inline]
+  v77 = "caml_register_symbol"("Generic_array_access", "camlGeneric_array_access__check_19", v51) 
+  v78 = imm{tag=0; 0 = v33; 1 = v42; 2 = v51}
+  v79 = CONST{1.5}
+  v80 = CONST{1.5}
+  v81 = {tag=254; 0 = v80; 1 = v79}
+  v83 = v51!(v81, v30, v29)
+  branch 29 (v83)
+
+==== 1 (v102) ====
+  v103 = "caml_register_global"(v102, "Generic_array_access")
+  stop
+
+==== 2 () ====
+  v34 = "%is_float_array"(v31) 
+  if v34 then 3 () else 4 ()
+
+==== 3 () ====
+  v36 = "caml_floatarray_unsafe_get"(v31, v32)
+  return v36
+
+==== 4 () ====
+  v35 = v31[v32]
+  return v35
+
+==== 5 () ====
+  v43 = "%is_float_array"(v39) 
+  if v43 then 7 () else 8 ()
+
+==== 6 () ====
+  v45 = CONST{0}
+  return v45
+
+==== 7 () ====
+  v44 = "caml_floatarray_unsafe_set"(v39, v40, v41) 
+  branch 6 ()
+
+==== 8 () ====
+  v39[v40] = v41
+  branch 6 ()
+
+==== 9 () ====
+  v53 = CONST{0}
+  v54 = v33!(v48, v53)
+  branch 11 (v54)
+
+==== 10 () ====
+  v58 = CONST{1}
+  v59 = v33!(v48, v58)
+  branch 15 (v59)
+
+==== 11 (v52) ====
+  v56 = "caml_equal"(v52, v49)
+  branch 12 (v56)
+
+==== 12 (v55) ====
+  if v55 then 10 () else 13 ()
+
+==== 13 () ====
+  raise v5
+
+==== 14 () ====
+  v63 = CONST{1}
+  v64 = v42!(v48, v63, v50)
+  branch 19 (v64)
+
+==== 15 (v57) ====
+  v61 = "caml_equal"(v57, v49)
+  branch 16 (v61)
+
+==== 16 (v60) ====
+  if v60 then 14 () else 17 ()
+
+==== 17 () ====
+  raise v10
+
+==== 18 () ====
+  v66 = CONST{0}
+  v67 = v33!(v48, v66)
+  branch 21 (v67)
+
+==== 19 (v62) ====
+  branch 18 ()
+
+==== 20 () ====
+  v71 = CONST{1}
+  v72 = v33!(v48, v71)
+  branch 24 (v72)
+
+==== 21 (v65) ====
+  v69 = "caml_equal"(v65, v49)
+  branch 22 (v69)
+
+==== 22 (v68) ====
+  if v68 then 20 () else 23 ()
+
+==== 23 () ====
+  raise v14
+
+==== 24 (v70) ====
+  v74 = "caml_equal"(v70, v50)
+  branch 25 (v74)
+
+==== 25 (v73) ====
+  v75 = CONST{0}
+  if v73 then 27 () else 26 ()
+
+==== 26 () ====
+  raise v18
+
+==== 27 () ====
+  return v75
+
+==== 28 () ====
+  v84 = "caml_floatarray_unsafe_get"(v81, 1)
+  v85 = "caml_eq_float"(v84, 2.5)
+  if v85 then 30 () else 31 ()
+
+==== 29 (v82) ====
+  branch 28 ()
+
+==== 30 () ====
+  v87 = "caml_make_vect"(2, v30)
+  branch 32 (v87)
+
+==== 31 () ====
+  raise v28
+
+==== 32 (v86) ====
+  v89 = v51!(v86, v30, v29)
+  branch 34 (v89)
+
+==== 33 () ====
+  v90 = "caml_floatarray_unsafe_get"(v86, 1)
+  v91 = "caml_eq_float"(v90, 2.5)
+  if v91 then 35 () else 36 ()
+
+==== 34 (v88) ====
+  branch 33 ()
+
+==== 35 () ====
+  v92 = {tag=0; 0 = v20; 1 = v20}
+  v94 = v51!(v92, v20, v19)
+  branch 38 (v94)
+
+==== 36 () ====
+  raise v24
+
+==== 37 () ====
+  v95 = CONST{1}
+  v96 = CONST{1}
+  v97 = {tag=0; 0 = v96; 1 = v95}
+  v99 = CONST{2}
+  v100 = CONST{1}
+  v101 = v51!(v97, v100, v99)
+  branch 39 (v101)
+
+==== 38 (v93) ====
+  branch 37 ()
+
+==== 39 (v98) ====
+  branch 1 (v78)
+
+
