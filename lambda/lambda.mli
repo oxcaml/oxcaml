@@ -503,8 +503,8 @@ type primitive =
      (i.e., in a heap extension), so stores of scannable values call
      [caml_modify]. *)
   | Pset_pinned_ptr of layout
-  | Pbox of layout * locality_mode
-  | Punbox of layout
+  | Pbox of layout * mutable_flag * locality_mode
+  | Punbox of layout_with_read_semantics
 
 (** This is the same as [Primitive.native_repr] but with [Repr_poly]
     compiled away.
@@ -659,6 +659,13 @@ and block_shape =
 and mixed_block_shape = layout iarray
   (** The layouts of the fields are never [Ptop] or [Pbottom]. *)
 
+(** This is a stop gap until we get proper mutable kinds and enrich layouts to
+    store mutability information. *)
+and layout_with_read_semantics =
+  | Reads of layout * field_read_semantics
+    (** Products in the [layout] are read uniformly with the read semantics. *)
+  | Product_reads of layout_with_read_semantics iarray
+
 (** Compare to [Types.record_representation]. *)
 and record_representation =
   | Record_unboxed
@@ -791,6 +798,8 @@ type boxing_classification =
   | Void_immediate
 
 val classify_boxing : layout -> boxing_classification
+
+val strip_read_semantics : layout_with_read_semantics -> layout
 
 val print_boxed_vector : Format.formatter -> boxed_vector -> unit
 

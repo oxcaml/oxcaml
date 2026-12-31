@@ -2777,9 +2777,8 @@ let get_expr_args_record ~scopes head
       let sem = add_barrier_to_read ubr sem in
       let access, sort, layout =
         match rep_as_box_of with
-        (* CR box: When [Punbox] tracks read semantics, pass [sem] here and
-           in [Translcore] for [Texp_field]. *)
-        | Some layout -> Lprim (Punbox layout, [arg], loc), lbl_sort, lbl_layout
+        | Some layout ->
+          Lprim (Punbox (Reads (layout, sem)), [arg], loc), lbl_sort, lbl_layout
         | None ->
           match lbl_repres with
           | Record_boxed

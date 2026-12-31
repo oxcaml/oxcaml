@@ -1329,7 +1329,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
       | [x; y] ->
         comp_binary_scalar_intrinsic binary (comp_expr x) (comp_expr y)
       | [] | [_] | _ :: _ :: _ -> wrong_arity ~expected:2)
-    | Pbox (layout, _mode) -> (
+    | Pbox (layout, _mut, _mode) -> (
       let arg =
         match args with
         | [arg] -> comp_expr arg
@@ -1355,7 +1355,8 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
             ccall "caml_int32_to_int" (ccall "caml_float32_to_bits_bytecode" x))
           ~ifnot:make_block
       | Block -> make_block arg)
-    | Punbox layout -> (
+    | Punbox reads -> (
+      let layout = Lambda.strip_read_semantics reads in
       let arg =
         match args with
         | [arg] -> comp_expr arg

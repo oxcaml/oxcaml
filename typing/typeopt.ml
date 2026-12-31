@@ -457,6 +457,88 @@ let array_type_mut env ty =
   | Some (Tconstr(p, [_], _)) when Path.same p Predef.path_iarray -> Immutable
   | _ -> Mutable
 
+let lookup_record_mutabilities env p : Lambda.mutable_flag list option =
+  match (Env.find_type p env).type_kind with
+  | Type_record (labels, _, _) ->
+    Some (List.map
+            (fun (lbl : Types.label_declaration) : Lambda.mutable_flag ->
+               if Types.is_mutable lbl.ld_mutable then Mutable else Immutable)
+            labels)
+  | _ -> None
+  | exception Not_found -> None
+
+(* Whether [t box] may be a record with mutable fields. This happens when
+   [t] may be some [r#] (where [r] has mutable fields), hidden by an abstract
+   type or type variable *)
+let rec box_contents_may_hide_record env t =
+  match get_desc (Ctype.expand_head_opt env t) with
+  | Tconstr (p, _, _) ->
+    Path.is_unboxed_version p
+    || begin match (Env.find_type p env).type_kind with
+       | Type_abstract _ ->
+         begin match p with
+         (* If we knew the fields of the record, we would be able to reduce it,
+            so trying to look at the fields here is useless. *)
+         | Pident id -> not (Ident.is_predef id)
+         | Pdot _ | Papply _ | Pextra_ty _ -> true
+         end
+       | Type_record _ | Type_record_unboxed_product _ | Type_variant _
+       | Type_open ->
+         false
+       | exception Not_found -> true
+       end
+  | Tmod (t, _) -> box_contents_may_hide_record env t
+  | Tvar _ | Tunivar _ | Tof_kind _ | Tpoly _ | Trepr _ | Tquote _ | Tsplice _
+  | Tquote_eval _ | Tlink _ | Tsubst _ ->
+    true
+  | Tarrow _ | Ttuple _ | Tunboxed_tuple _ | Tobject _ | Tfield _ | Tnil
+  | Tvariant _ | Tpackage _ | Tbox _ ->
+    false
+
+let box_type_mut env ty : Lambda.mutable_flag =
+  match scrape_poly env ty with
+  | Some (Tbox t) ->
+    if box_contents_may_hide_record env t then Mutable else Immutable
+  | Some (Ttuple _) -> Immutable
+  (* This is the interesting case: when a boxed type [t# box] has reduced to
+     some [t] that may have mutable fields. *)
+  | Some (Tconstr (p, _, _)) ->
+    begin match lookup_record_mutabilities env p with
+    | Some muts when List.for_all (fun mut -> mut = Lambda.Immutable) muts ->
+      Immutable
+    | _ -> Mutable
+    end
+  | _ -> Mutable
+
+let box_type_read_semantics env ty (layout : Lambda.layout) :
+    Lambda.layout_with_read_semantics =
+  (* CR uniqueness: Unlike field reads and record patterns (see [Translcore]
+     and [Matching]), [%unbox] reads immutable fields as [Reads_agree] without
+     consulting a unique barrier. This is fine while overwriting is
+     unimplemented, but must be fixed once it is. *)
+  let read_sem_of_mut : Lambda.mutable_flag -> Lambda.field_read_semantics =
+    function
+    | Immutable | Immutable_unique -> Reads_agree
+    | Mutable -> Reads_vary
+  in
+  let mutabilities =
+    match scrape_poly env ty with
+    | Some (Tconstr (p, _, _)) -> lookup_record_mutabilities env p
+    | _ -> None
+  in
+  match mutabilities, layout with
+  (* Singleton unboxed records are erased before Lambda (see [Translcore]),
+     so [r#] for a record [r] with one label is just its field *)
+  | Some [mut], _ -> Reads (layout, read_sem_of_mut mut)
+  | Some muts, Punboxed_product elements
+    when List.length muts = Iarray.length elements ->
+    Product_reads
+      (Iarray.of_list
+         (List.map2
+            (fun mut element -> Lambda.Reads (element, read_sem_of_mut mut))
+            muts (Iarray.to_list elements)))
+  | (Some _ | None), _ -> Reads (layout, read_sem_of_mut (box_type_mut env ty))
+
 let array_kind exp =
   array_type_kind ~elt_ty:None exp.exp_env exp.exp_loc exp.exp_type
 

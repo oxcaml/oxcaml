@@ -140,8 +140,8 @@ box_unbox_float32:
   ret
 |}]
 
-(* Boxed as blocks, which are treated as mutable, so [box (unbox x)] must
-   allocate a fresh block *)
+(* Boxed as blocks. [box (unbox x)] can fold away only when the type of [x]
+   shows that the block is immutable. *)
 
 let unbox_box_int64 (x : int64_u) = unbox (box x)
 [%%expect_asm X86_64{|
@@ -149,9 +149,9 @@ unbox_box_int64:
   ret
 |}]
 
-(* CR box: If we lower to flambda based on the type (and not just the layout),
-   we could learn that [int64_u] is immutable and thus this can be simplified.
-   Mutable kinds might also improve this situation. See internal ticket 8555. *)
+(* CR box: [box] and [unbox] are immutable here, but this still allocates, as
+   [Typeopt.value_kind] still gives [Pgenval] for [Tbox]. See internal ticket
+   8555. *)
 let box_unbox_int64 (x : int64_u box) = box (unbox x)
 [%%expect_asm X86_64{|
 box_unbox_int64:
@@ -170,21 +170,13 @@ box_unbox_int64:
   ret
 |}]
 
-(* A constant box *)
+(* [int64_u box] can't hide a mutable record, so it is immutable, and a
+   constant box is static *)
 
 let box_constant_int64 () = box #42L
 [%%expect_asm X86_64{|
 box_constant_int64:
-  subq  $8, %rsp
-  subq  $16, %r15
-  cmpq  (%r14), %r15
-  jb    <hidden GC jump pad>
-.L0:
-  leaq  8(%r15), %rax
-  movabsq $72057594037928960, %rbx
-  movq  %rbx, -8(%rax)
-  movq  $42, (%rax)
-  addq  $8, %rsp
+  movq  <hidden PC-relative offset>(%rip), %rax
   ret
 |}]
 
@@ -247,19 +239,6 @@ unbox_box_values:
 let box_unbox_values (x : #(int * string) box) = box (unbox x)
 [%%expect_asm X86_64{|
 box_unbox_values:
-  subq  $8, %rsp
-  movq  %rax, %rbx
-  subq  $24, %r15
-  cmpq  (%r14), %r15
-  jb    <hidden GC jump pad>
-.L0:
-  leaq  8(%r15), %rax
-  movq  $2048, -8(%rax)
-  movq  (%rbx), %rdi
-  movq  %rdi, (%rax)
-  movq  8(%rbx), %rbx
-  movq  %rbx, 8(%rax)
-  addq  $8, %rsp
   ret
 |}]
 
@@ -272,22 +251,6 @@ unbox_box_mixed:
 let box_unbox_mixed (x : #(int64_u * string * float#) box) = box (unbox x)
 [%%expect_asm X86_64{|
 box_unbox_mixed:
-  subq  $8, %rsp
-  movq  %rax, %rbx
-  subq  $32, %r15
-  cmpq  (%r14), %r15
-  jb    <hidden GC jump pad>
-.L0:
-  leaq  8(%r15), %rax
-  movabsq $144115188075858944, %rdi
-  movq  %rdi, -8(%rax)
-  movq  (%rbx), %rdi
-  movq  %rdi, (%rax)
-  movq  8(%rbx), %rdi
-  movq  %rdi, 8(%rax)
-  vmovsd 16(%rbx), %xmm0
-  vmovsd %xmm0, 16(%rax)
-  addq  $8, %rsp
   ret
 |}]
 
@@ -326,76 +289,29 @@ unbox_box_addressable_float:
 let box_unbox_addressable_int8 (x : ai8# box) = box (unbox x)
 [%%expect_asm X86_64{|
 box_unbox_addressable_int8:
-  subq  $8, %rsp
-  movq  %rax, %rbx
-  subq  $16, %r15
-  cmpq  (%r14), %r15
-  jb    <hidden GC jump pad>
-.L0:
-  leaq  8(%r15), %rax
-  movabsq $72057594037928960, %rdi
-  movq  %rdi, -8(%rax)
-  movsbq (%rbx), %rbx
-  movq  %rbx, (%rax)
-  addq  $8, %rsp
   ret
 |}]
 
 let box_unbox_addressable_int32 (x : ai32# box) = box (unbox x)
 [%%expect_asm X86_64{|
 box_unbox_addressable_int32:
-  subq  $8, %rsp
-  movq  %rax, %rbx
-  subq  $16, %r15
-  cmpq  (%r14), %r15
-  jb    <hidden GC jump pad>
-.L0:
-  leaq  8(%r15), %rax
-  movabsq $72057594037928960, %rdi
-  movq  %rdi, -8(%rax)
-  movslq (%rbx), %rbx
-  movq  %rbx, (%rax)
-  addq  $8, %rsp
   ret
 |}]
 
 let box_unbox_addressable_float32 (x : af32# box) = box (unbox x)
 [%%expect_asm X86_64{|
 box_unbox_addressable_float32:
-  subq  $8, %rsp
-  movq  %rax, %rbx
-  subq  $16, %r15
-  cmpq  (%r14), %r15
-  jb    <hidden GC jump pad>
-.L0:
-  leaq  8(%r15), %rax
-  movabsq $72057594037928960, %rdi
-  movq  %rdi, -8(%rax)
-  vmovss (%rbx), %xmm0
-  vmovss %xmm0, (%rax)
-  addq  $8, %rsp
   ret
 |}]
 
 let box_unbox_addressable_float (x : af64# box) = box (unbox x)
 [%%expect_asm X86_64{|
 box_unbox_addressable_float:
-  subq  $8, %rsp
-  movq  %rax, %rbx
-  subq  $16, %r15
-  cmpq  (%r14), %r15
-  jb    <hidden GC jump pad>
-.L0:
-  leaq  8(%r15), %rax
-  movabsq $72057594037928960, %rdi
-  movq  %rdi, -8(%rax)
-  vmovsd (%rbx), %xmm0
-  vmovsd %xmm0, (%rax)
-  addq  $8, %rsp
   ret
 |}]
 
-(* Two reads of an immutable field of a record with mutable fields *)
+(* Reads of an immutable field of a record with mutable fields agree, so
+   [i == i'] folds to [true] *)
 
 type mixed = { mutable m : int64_u; i : string }
 
@@ -407,11 +323,7 @@ let unbox_immutable_field_twice (x : mixed) =
   i == i'
 [%%expect_asm X86_64{|
 unbox_immutable_field_twice:
-  movq  (%rax), %rax
-  cmpq  %rax, %rax
-  sete  %al
-  movzbq %al, %rax
-  leaq  1(%rax,%rax), %rax
+  movl  $3, %eax
   ret
 |}]
 

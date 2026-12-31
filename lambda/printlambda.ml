@@ -249,6 +249,24 @@ let block_shape ppf shape = match shape with
       if Iarray.for_all ((=) (Pvalue Lambda.generic_value)) shape then ()
       else fprintf ppf "@ %a" mixed_block_shape shape
 
+let unboxed_product_reads ppf pp elements =
+  fprintf ppf "@[<hov 1>#(%a)@]"
+    (pp_print_iarray ~pp_sep:(fun ppf () -> fprintf ppf ",@,") pp)
+    elements
+
+(* The layout of [reads], with each part that reads [Reads_vary] marked [mut] *)
+let rec layout_with_read_semantics ppf reads =
+  match reads with
+  | Reads (Paddressable l, sem) ->
+    fprintf ppf "addressable %a" layout_with_read_semantics (Reads (l, sem))
+  | Reads (Punboxed_product layouts, sem) ->
+    unboxed_product_reads ppf layout_with_read_semantics
+      (Iarray.map (fun l -> Reads (l, sem)) layouts)
+  | Reads (l, Reads_agree) -> layout ppf l
+  | Reads (l, Reads_vary) -> fprintf ppf "%a mut" layout l
+  | Product_reads elements ->
+    unboxed_product_reads ppf layout_with_read_semantics elements
+
 let layout_annotation ppf lay_ =
   match lay_ with
   | Pvalue { raw_kind = Pgenval; nullable = Non_nullable } -> ()
@@ -964,13 +982,18 @@ let primitive ppf = function
         layout l
   | Pset_pinned_ptr l ->
       fprintf ppf "(set_pinned_ptr@ %a)" layout l
-  | Pbox (l, mode) ->
-      fprintf ppf "(box%s@ %a)"
-        (locality_kind mode)
+  | Pbox (l, mut, mode) ->
+      let mut =
+        match mut with
+        | Immutable -> ""
+        | Immutable_unique -> "_unique"
+        | Mutable -> "_mut"
+      in
+      fprintf ppf "(box%s%s@ %a)"
+        mut (locality_kind mode)
         layout l
-  | Punbox l ->
-      fprintf ppf "(unbox@ %a)"
-        layout l
+  | Punbox reads ->
+      fprintf ppf "(unbox@ %a)" layout_with_read_semantics reads
 
 let name_of_primitive = function
   | Pscalar i ->

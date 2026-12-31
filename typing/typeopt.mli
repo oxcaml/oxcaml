@@ -44,6 +44,13 @@ val bigarray_specialize_kind_and_layout :
   Env.t -> kind:Lambda.bigarray_kind -> layout:Lambda.bigarray_layout ->
   Types.type_expr -> Lambda.bigarray_kind * Lambda.bigarray_layout
 
+(* Gets the mutability of a boxed type, most relevant for [t# box] = [t]. *)
+val box_type_mut : Env.t -> Types.type_expr -> Lambda.mutable_flag
+
+(* How to read a boxed type as a [layout], refining per field for records *)
+val box_type_read_semantics :
+  Env.t -> Types.type_expr -> Lambda.layout -> Lambda.layout_with_read_semantics
+
 (* CR layouts v7: [layout], [function_return_layout], [function2_return_layout],
    and [layout_of_sort] have had location arguments added just to support the
    void check error message.  These arguments can be removed when we're happy to

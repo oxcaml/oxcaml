@@ -111,9 +111,10 @@ let assert_primitive_contains_no_splices (prim : Lambda.primitive) =
   | Pget_ext_ptr (layout, _)
   | Pset_ext_ptr (layout, _)
   | Pset_pinned_ptr layout
-  | Pbox (layout, _)
-  | Punbox layout ->
+  | Pbox (layout, _, _) ->
     assert_layout_contains_no_splices layout
+  | Punbox reads ->
+    assert_layout_contains_no_splices (Lambda.strip_read_semantics reads)
   | Pmake_unboxed_product layouts | Punboxed_product_field (_, layouts) ->
     Iarray.iter assert_layout_contains_no_splices layouts
   | Pmakeblock (_, _, Shape shape, _)
@@ -861,6 +862,21 @@ and eval_layout env old_layout =
   | Ptop | Punboxed_float _ | Punboxed_or_untagged_integer _ | Punboxed_vector _
   | Punboxed_mask | Pvoid | Pbottom ->
     old_layout
+
+and eval_layout_with_read_semantics env old_reads =
+  match old_reads with
+  | Reads (old_layout, sem) ->
+    let new_layout = eval_layout env old_layout in
+    if new_layout == old_layout then old_reads else Reads (new_layout, sem)
+  | Product_reads old_elements ->
+    let new_elements =
+      Misc.Stdlib.Iarray.map_sharing
+        (eval_layout_with_read_semantics env)
+        old_elements
+    in
+    if new_elements == old_elements
+    then old_reads
+    else Product_reads new_elements
 
 and eval_value_kind env
     ({ raw_kind = old_raw_kind; nullable } as old_value_kind) =
@@ -1613,7 +1629,7 @@ and eval_prim ?name ctx env old_lambda old_prim old_args loc =
       (if new_layout == old_layout
        then old_prim
        else Patomic_compare_set_idx { layout = new_layout; mode })
-  | Pbox (old_layout, mode) ->
+  | Pbox (old_layout, mut, mode) ->
     let new_layout = eval_layout env old_layout in
     dyn
       (if new_layout == old_layout
@@ -1622,17 +1638,18 @@ and eval_prim ?name ctx env old_lambda old_prim old_args loc =
          check_box_layout
            ~loc:(Debuginfo.Scoped_location.to_location loc)
            ~is_unboxing:false new_layout;
-         Pbox (new_layout, mode)))
-  | Punbox old_layout ->
-    let new_layout = eval_layout env old_layout in
+         Pbox (new_layout, mut, mode)))
+  | Punbox old_reads ->
+    let new_reads = eval_layout_with_read_semantics env old_reads in
     dyn
-      (if new_layout == old_layout
+      (if new_reads == old_reads
        then old_prim
        else (
          check_box_layout
            ~loc:(Debuginfo.Scoped_location.to_location loc)
-           ~is_unboxing:true new_layout;
-         Punbox new_layout))
+           ~is_unboxing:true
+           (Lambda.strip_read_semantics new_reads);
+         Punbox new_reads))
   | Pbytes_to_string | Pbytes_of_string | Pignore
   | Pgetglobal (_, Dynamic)
   | Pgetpredef _ | Pmakefloatblock _ | Pmakeufloatblock _ | Pmakelazyblock _
