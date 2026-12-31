@@ -65,8 +65,7 @@ Error: Signature mismatch:
          val const : 'a @ [< 'm] -> 'a @ [> 'm]
        is not included in
          val const : 'a @ 'm -> unit @ 'n
-       The type "'a @ [< 'm] -> 'a @ [> 'm]" is not compatible with the type
-         "'a @ 'n -> unit @ 'o"
+       The type "'a -> 'a" is not compatible with the type "'a @ 'm -> unit @ 'n"
        Type "'a" is not compatible with type "unit"
 |}]
 
