@@ -112,6 +112,7 @@ let classify_field_map fields =
 type rewrite_context =
   { db : Datalog.database;
     unboxing : UA.result;
+    analysis_scope : Analysis_scope.t;
     sets_of_closures_by_function_slot :
       (Code_id_or_name.t * Code_id.t Or_unknown.t) Function_slot.Map.t list
       Function_slot.Map.t
@@ -119,7 +120,7 @@ type rewrite_context =
            have a given function slot *)
   }
 
-let prepare_rewrite_context result all_sets_of_closures =
+let prepare_rewrite_context ~analysis_scope result all_sets_of_closures =
   let sets_of_closures_by_function_slot =
     List.fold_left
       (fun acc set_of_closures ->
@@ -138,7 +139,11 @@ let prepare_rewrite_context result all_sets_of_closures =
           acc set_of_closures)
       Function_slot.Map.empty all_sets_of_closures
   in
-  { db = result.UA.db; unboxing = result; sets_of_closures_by_function_slot }
+  { db = result.UA.db;
+    unboxing = result;
+    analysis_scope;
+    sets_of_closures_by_function_slot
+  }
 
 (* When we rewrite a type corresponding to a given value, we will have the
    following invariants:
@@ -923,10 +928,12 @@ module Rewriter = struct
               function_slot_types
           in
           let is_local_value_slot vs _ =
-            Current_unit.is_current (Value_slot.get_compilation_unit vs)
+            Analysis_scope.contains_unit context.analysis_scope
+              (Value_slot.get_compilation_unit vs)
           in
           let is_local_function_slot fs _ =
-            Current_unit.is_current (Function_slot.get_compilation_unit fs)
+            Analysis_scope.contains_unit context.analysis_scope
+              (Function_slot.get_compilation_unit fs)
           in
           let has_local_fields =
             Value_slot.Map.exists is_local_value_slot value_slot_types
@@ -957,7 +964,7 @@ module Rewriter = struct
                      match code_id with
                      | Or_unknown.Unknown -> false
                      | Or_unknown.Known code_id ->
-                       Current_unit.is_current
+                       Analysis_scope.contains_unit context.analysis_scope
                          (Code_id.get_compilation_unit code_id))
                    code_id_of_function_slots
             then Must_be_local
@@ -1344,7 +1351,10 @@ let rewrite_typing_env context ~unit_symbol:_ typing_env =
   if Lazy.force debug_types
   then Format.eprintf "OLD typing env: %a@." Typing_env.print typing_env;
   let symbol_metadata sym =
-    if not (Current_unit.is_current (Symbol.compilation_unit sym))
+    if
+      not
+        (Analysis_scope.contains_unit context.analysis_scope
+           (Symbol.compilation_unit sym))
     then context, Many_sources_any_usage
     else
       let sym = Code_id_or_name.symbol sym in

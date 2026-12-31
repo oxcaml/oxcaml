@@ -32,6 +32,7 @@ val rewrite_kind_with_subkind :
    that *)
 
 val prepare_rewrite_context :
+  analysis_scope:Analysis_scope.t ->
   Unboxing_analysis.result ->
   (Name.t * Code_id.t Or_unknown.t) Function_slot.Lmap.t list ->
   rewrite_context

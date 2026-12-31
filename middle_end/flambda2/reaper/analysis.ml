@@ -244,7 +244,7 @@ let solve (type f) (problem : f Traverse.Problem.t)
   in
   let types_rewrite_context =
     Traverse.With_types.map
-      (Types_rewriter.prepare_rewrite_context unboxing)
+      (Types_rewriter.prepare_rewrite_context ~analysis_scope unboxing)
       all_sets_of_closures
   in
   let code_changes =
