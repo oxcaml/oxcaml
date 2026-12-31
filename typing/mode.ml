@@ -5020,6 +5020,9 @@ let forget_vars () = S.forget_vars ()
 
 let reset_persistent_id () = S.reset_persistent_id ()
 
+(* The check is on the hot path of creating and generalizing mode variables. *)
+let mode_polymorphism_alpha = Language_extension.Cache.mode_polymorphism_alpha
+
 type monadic = C.monadic =
   { uniqueness : C.Uniqueness.t;
     contention : C.Contention.t;
@@ -6167,10 +6170,7 @@ module Comonadic_gen (Obj : Obj) = struct
 
   let allow_right m = S.allow_right m
 
-  let choose_level level =
-    if Language_extension.(is_at_least Mode_polymorphism Alpha)
-    then level
-    else 0
+  let choose_level level = if mode_polymorphism_alpha () then level else 0
 
   let newvar level =
     let level = choose_level level in
@@ -6210,15 +6210,15 @@ module Comonadic_gen (Obj : Obj) = struct
   let update_level i a = with_log (S.update_level i obj a)
 
   let generalize_topology ~current_level a =
-    if Language_extension.(is_at_least Mode_polymorphism Alpha)
+    if mode_polymorphism_alpha ()
     then S.generalize_topology ~log:None ~current_level a
 
   let generalize ~current_level a =
-    if Language_extension.(is_at_least Mode_polymorphism Alpha)
+    if mode_polymorphism_alpha ()
     then S.generalize ~log:None ~current_level obj a
 
   let generalize_structure ~current_level a =
-    if Language_extension.(is_at_least Mode_polymorphism Alpha)
+    if mode_polymorphism_alpha ()
     then S.generalize_structure ~log:None ~current_level obj a
 
   let instantiate ~copy_scope ~current_level a =
@@ -6373,10 +6373,7 @@ module Monadic_gen (Obj : Obj) = struct
 
   let allow_right m = S.allow_left m
 
-  let choose_level level =
-    if Language_extension.(is_at_least Mode_polymorphism Alpha)
-    then level
-    else 0
+  let choose_level level = if mode_polymorphism_alpha () then level else 0
 
   let newvar level =
     let level = choose_level level in
@@ -6414,15 +6411,15 @@ module Monadic_gen (Obj : Obj) = struct
   let update_level i a = with_log (S.update_level i obj a)
 
   let generalize_topology ~current_level a =
-    if Language_extension.(is_at_least Mode_polymorphism Alpha)
+    if mode_polymorphism_alpha ()
     then S.generalize_topology ~log:None ~current_level a
 
   let generalize ~current_level a =
-    if Language_extension.(is_at_least Mode_polymorphism Alpha)
+    if mode_polymorphism_alpha ()
     then S.generalize ~log:None ~current_level obj a
 
   let generalize_structure ~current_level a =
-    if Language_extension.(is_at_least Mode_polymorphism Alpha)
+    if mode_polymorphism_alpha ()
     then S.generalize_structure ~log:None ~current_level obj a
 
   let instantiate ~copy_scope ~current_level a =

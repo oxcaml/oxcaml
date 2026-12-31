@@ -141,6 +141,13 @@ val is_enabled : 'a t -> bool
 (** Check if a language extension is enabled at least at the given level *)
 val is_at_least : 'a t -> 'a -> bool
 
+(** Cached versions of extension checks that are on hot paths of the compiler.
+    The caches are invalidated whenever the enabled extensions change. *)
+module Cache : sig
+  (** [is_at_least Mode_polymorphism Alpha] *)
+  val mode_polymorphism_alpha : unit -> bool
+end
+
 (** Tooling support: Temporarily enable and disable language extensions; these
     operations are idempotent. Calls to [set], [enable], [disable] inside the
     body of the function argument will also be rolled back when the function
