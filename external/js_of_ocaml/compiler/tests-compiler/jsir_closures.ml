@@ -700,6 +700,162 @@ let%expect_test "set of closures that a closure uses" =
         (ref.i31 (i32.const 0))))
     |}]
 
+(* Flambda code can only refer to symbols, so a lifted closure that captures a
+   toplevel variable reads it back from its closure symbol. [Flow] replaces the
+   projection with the variable, which [Code] can refer to directly. *)
+let%expect_test "value slot projected from a known toplevel closure" =
+  print_wat
+    [ block
+        0
+        [ Let (f_code, code [ x; f_closure ] 1)
+        ; Let (a, get_symbol "a")
+        ; Let (f, set_of_closures [ slot 0 1, f_code ] [ 2, a ])
+        ; register_symbol "f" f
+        ]
+        Stop
+    ; block 1 [ Let (r, project_value_slot f (slot 0 1) 2) ] (Return r)
+    ];
+  [%expect
+    {|
+    (module
+      (import "OCaml" "symbol:Other:a" (global $symbol_Other_a (mut (ref eq))))
+      (elem declare func $f_code)
+      (global $a (mut (ref eq)) (ref.i31 (i32.const 0)))
+      (type $block (array (mut (ref eq))))
+      (type $function_1 (func (param (ref eq) (ref eq)) (result (ref eq))))
+      (type $closure (sub (struct (field (ref $function_1)))))
+      (type $closure_last_arg (sub $closure (struct (field (ref $function_1)))))
+      (type $flambda_closure_1
+        (sub final $closure_last_arg
+          (struct (field (ref $function_1)) (field (ref $block)))))
+      (global $symbol (export "symbol:Test:f") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (func
+        $f_code
+        (param $x (ref eq))
+        (param $f_closure (ref eq))
+        (result (ref eq))
+        (global.get $a))
+      (func
+        $toplevel
+        (export "Test.init")
+        (result (ref eq))
+        (local $f (ref $flambda_closure_1))
+        (global.set $a (global.get $symbol_Other_a))
+        (local.set $f
+          (struct.new $flambda_closure_1 (ref.func $f_code)
+            (array.new_fixed $block 3 (ref.i31 (i32.const 0))
+              (ref.i31 (i32.const 0)) (global.get $a))))
+        (global.set $symbol (local.get $f))
+        (ref.i31 (i32.const 0))))
+    |}]
+
+let%expect_test "value slot projected through a function slot projection" =
+  let f_slot = slot 0 1 in
+  let g_slot = slot 1 2 in
+  print_wat
+    [ block
+        0
+        [ Let (f_code, code [ x; f_closure ] 1)
+        ; Let (g_code, code [ y; z; g_closure ] 2)
+        ; Let (a, get_symbol "a")
+        ; Let (f, set_of_closures [ f_slot, f_code; g_slot, g_code ] [ 2, a ])
+        ; Let (g, project_function_slot f f_slot g_slot)
+        ; register_symbol "g" g
+        ]
+        Stop
+    ; block 1 [] (Return x)
+    ; block 2 [ Let (r, project_value_slot g g_slot 2) ] (Return r)
+    ];
+  [%expect
+    {|
+    (module
+      (import "OCaml" "symbol:Other:a" (global $symbol_Other_a (mut (ref eq))))
+      (elem declare func $g_code $f_code $curry_2 $curry_app_2_1)
+      (global $a (mut (ref eq)) (ref.i31 (i32.const 0)))
+      (type $block (array (mut (ref eq))))
+      (type $function_1 (func (param (ref eq) (ref eq)) (result (ref eq))))
+      (type $closure (sub (struct (field (ref $function_1)))))
+      (type $closure_last_arg (sub $closure (struct (field (ref $function_1)))))
+      (type $flambda_closure_1
+        (sub final $closure_last_arg
+          (struct (field (ref $function_1)) (field (ref $block)))))
+      (type $function_2
+        (func (param (ref eq) (ref eq) (ref eq)) (result (ref eq))))
+      (type $closure_2
+        (sub $closure
+          (struct (field (ref $function_1)) (field (ref $function_2)))))
+      (type $flambda_closure_2
+        (sub final $closure_2
+          (struct (field (ref $function_1)) (field (ref $function_2))
+            (field (ref $block)))))
+      (global $symbol (export "symbol:Test:g") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (func
+        $g_code
+        (param $y (ref eq))
+        (param $z (ref eq))
+        (param $g_closure (ref eq))
+        (result (ref eq))
+        (global.get $a))
+      (func
+        $f_code
+        (param $x (ref eq))
+        (param $f_closure (ref eq))
+        (result (ref eq))
+        (local.get $x))
+      (func
+        $toplevel
+        (export "Test.init")
+        (result (ref eq))
+        (local $g (ref eq))
+        (local $f (ref eq))
+        (local $env (ref $block))
+        (local $closure (ref eq))
+        (global.set $a (global.get $symbol_Other_a))
+        (local.set $env
+          (array.new_fixed $block 3 (ref.i31 (i32.const 0))
+            (ref.i31 (i32.const 0)) (global.get $a)))
+        (local.set $closure
+          (struct.new $flambda_closure_1 (ref.func $f_code) (local.get $env)))
+        (array.set $block (local.get $env) (i32.const 0) (local.get $closure))
+        (array.set $block (local.get $env) (i32.const 1)
+          (struct.new $flambda_closure_2 (ref.func $curry_2) (ref.func $g_code)
+            (local.get $env)))
+        (local.set $f (local.get $closure))
+        (local.set $g
+          (array.get $block
+            (struct.get $flambda_closure_1 1
+              (ref.cast (ref $flambda_closure_1) (local.get $f)))
+            (i32.const 1)))
+        (global.set $symbol (local.get $g))
+        (ref.i31 (i32.const 0)))
+      (type $curry_2_2
+        (sub final $closure_last_arg
+          (struct (field (ref $function_1)) (field (ref $closure_2))
+            (field (ref eq)))))
+      (func
+        $curry_2
+        (param $x (ref eq))
+        (param $f (ref eq))
+        (result (ref eq))
+        (struct.new $curry_2_2 (ref.func $curry_app_2_1)
+          (ref.cast (ref $closure_2) (local.get $f)) (local.get $x)))
+      (func
+        $curry_app_2_1
+        (param $x_0 (ref eq))
+        (param $f (ref eq))
+        (result (ref eq))
+        (local $f$1 (ref $closure_2))
+        (local $a (ref $closure_2))
+        (local.set $f$1
+          (struct.get $curry_2_2 1 (ref.cast (ref $curry_2_2) (local.get $f))))
+        (return_call_ref $function_2
+          (struct.get $curry_2_2 2 (ref.cast (ref $curry_2_2) (local.get $f)))
+          (local.get $x_0) (local.tee $a (local.get $f$1))
+          (struct.get $closure_2 1 (local.get $a)))))
+    |}]
+
 let%expect_test "unboxed floats" =
   let hint : Optimization_hint.closure_hint =
     { params = [ Float ]
