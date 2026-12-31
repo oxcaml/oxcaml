@@ -3849,7 +3849,7 @@ let rec primitive_result_layout (p : primitive) =
   | Preinterpret_tuple_as_boxed_mask -> layout_boxed_mask
   | Ppeek layout -> (
       match layout with
-      | Ppp_tagged_immediate -> layout_int
+      | Ppp_tagged_immediate -> layout_int_or_null
       | Ppp_untagged_immediate -> layout_unboxed_int Untagged_int
       | Ppp_unboxed_float32 -> layout_unboxed_float Unboxed_float32
       | Ppp_unboxed_float -> layout_unboxed_float Unboxed_float64

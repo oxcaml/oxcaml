@@ -1,0 +1,3 @@
+(tests
+ (names primitive_result_layout_test)
+ (libraries ocamlfrontend))
