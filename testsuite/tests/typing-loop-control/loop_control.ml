@@ -4,9 +4,9 @@
  expect.opt;
 *)
 
-(* TESTS RELATED TO HOW break_ IS TYPED: *)
+(* TESTS RELATED TO HOW break_ AND continue_ ARE TYPED: *)
 
-(* break_ cannot be used outside of a loop *)
+(* break_ and continue_ cannot be used outside of a loop *)
 
 let x = break_;;
 [%%expect{|
@@ -14,6 +14,14 @@ Line 1, characters 8-14:
 1 | let x = break_;;
             ^^^^^^
 Error: break_ cannot be used outside of a loop
+|}]
+
+let x = continue_;;
+[%%expect{|
+Line 1, characters 8-17:
+1 | let x = continue_;;
+            ^^^^^^^^^
+Error: continue_ cannot be used outside of a loop
 |}]
 
 let x =
@@ -28,6 +36,17 @@ Error: break_ cannot be used outside of a loop
 |}]
 
 let x =
+  for i = 0 to 10 do () done;
+  continue_;
+  for i = 0 to 10 do () done
+[%%expect{|
+Line 3, characters 2-11:
+3 |   continue_;
+      ^^^^^^^^^
+Error: continue_ cannot be used outside of a loop
+|}]
+
+let x =
   let f () = () in
   f break_
 [%%expect{|
@@ -35,6 +54,16 @@ Line 3, characters 4-10:
 3 |   f break_
         ^^^^^^
 Error: break_ cannot be used outside of a loop
+|}]
+
+let x =
+  let f () = () in
+  f continue_
+[%%expect{|
+Line 3, characters 4-13:
+3 |   f continue_
+        ^^^^^^^^^
+Error: continue_ cannot be used outside of a loop
 |}]
 
 let x =
@@ -48,7 +77,18 @@ Line 2, characters 8-14:
 Error: break_ cannot be used outside of a loop
 |}]
 
-(* break_ can be used in (inner) loop bounds *)
+let x =
+  while continue_ do
+    ()
+  done
+[%%expect{|
+Line 2, characters 8-17:
+2 |   while continue_ do
+            ^^^^^^^^^
+Error: continue_ cannot be used outside of a loop
+|}]
+
+(* break_ and continue_ can be used in (inner) loop bounds *)
 
 let x =
   let n = ref 0 in
@@ -62,7 +102,19 @@ let x =
 val x : int = 0
 |}]
 
-(* break_ triggers the 'nonreturning-statement' warning *)
+let x =
+  let n = ref 0 in
+  for i = 0 to 10 do
+    for j = 0 to continue_ do
+      incr n (* not reached *)
+    done
+  done;
+  !n
+[%%expect{|
+val x : int = 0
+|}]
+
+(* break_ and continue_ trigger the 'nonreturning-statement' warning *)
 
 let x =
   for i = 0 to 10 do
@@ -74,6 +126,21 @@ let x =
 Line 4, characters 10-16:
 4 |     then (break_; Format.printf "unreachable@.")
               ^^^^^^
+Warning 21 [nonreturning-statement]: this statement never returns (or has an unsound type.)
+
+val x : unit = ()
+|}]
+
+let x =
+  for i = 0 to 10 do
+    if i > 3
+    then (continue_; Format.printf "unreachable@.")
+    else ()
+  done
+[%%expect{|
+Line 4, characters 10-19:
+4 |     then (continue_; Format.printf "unreachable@.")
+              ^^^^^^^^^
 Warning 21 [nonreturning-statement]: this statement never returns (or has an unsound type.)
 
 val x : unit = ()
@@ -95,6 +162,24 @@ val x : unit = ()
 |}]
 
 let x =
+  for i = 0 to 3 do
+    Format.printf "hello@.";
+    continue_
+  done
+[%%expect{|
+Line 4, characters 4-13:
+4 |     continue_
+        ^^^^^^^^^
+Warning 21 [nonreturning-statement]: this statement never returns (or has an unsound type.)
+hello
+hello
+hello
+hello
+
+val x : unit = ()
+|}]
+
+let x =
   for i = 0 to 10 do
     let open Stdlib in break_
   done
@@ -107,7 +192,20 @@ Warning 21 [nonreturning-statement]: this statement never returns (or has an uns
 val x : unit = ()
 |}]
 
-(* break_ cannot be separated from its loop by a closure *)
+let x =
+  for i = 0 to 10 do
+    let open Stdlib in continue_
+  done
+[%%expect{|
+Line 3, characters 23-32:
+3 |     let open Stdlib in continue_
+                           ^^^^^^^^^
+Warning 21 [nonreturning-statement]: this statement never returns (or has an unsound type.)
+
+val x : unit = ()
+|}]
+
+(* break_ and continue_ cannot be separated from their loop by a closure *)
 
 let x =
   for i = 0 to 10 do
@@ -123,6 +221,18 @@ Error: break_ cannot be used inside a function (at line 3, characters 10-21).
 
 let x =
   for i = 0 to 10 do
+    let f () = continue_ in
+    f ()
+  done
+[%%expect{|
+Line 3, characters 15-24:
+3 |     let f () = continue_ in
+                   ^^^^^^^^^
+Error: continue_ cannot be used inside a function (at line 3, characters 10-24).
+|}]
+
+let x =
+  for i = 0 to 10 do
     Array.iter (fun _ -> break_) [| 1 ; 2 |]
   done
 [%%expect{|
@@ -134,6 +244,17 @@ Error: break_ cannot be used inside a function (at line 3, characters 15-32).
 
 let x =
   for i = 0 to 10 do
+    Array.iter (fun _ -> continue_) [| 1 ; 2 |]
+  done
+[%%expect{|
+Line 3, characters 25-34:
+3 |     Array.iter (fun _ -> continue_) [| 1 ; 2 |]
+                             ^^^^^^^^^
+Error: continue_ cannot be used inside a function (at line 3, characters 15-35).
+|}]
+
+let x =
+  for i = 0 to 10 do
     ignore (lazy break_)
   done
 [%%expect{|
@@ -141,6 +262,17 @@ Line 3, characters 17-23:
 3 |     ignore (lazy break_)
                      ^^^^^^
 Error: break_ cannot be used inside a lazy expression (at line 3, characters 11-24).
+|}]
+
+let x =
+  for i = 0 to 10 do
+    ignore (lazy continue_)
+  done
+[%%expect{|
+Line 3, characters 17-26:
+3 |     ignore (lazy continue_)
+                     ^^^^^^^^^
+Error: continue_ cannot be used inside a lazy expression (at line 3, characters 11-27).
 |}]
 
 let x =
@@ -157,6 +289,20 @@ Line 5, characters 4-10:
 Error: break_ cannot be used inside a letop (at lines 4-5, characters 4-10).
 |}]
 
+let x =
+  for i = 0 to 10 do
+    let (let*) x f = f x in
+    let* y = 0 in
+    continue_
+  done
+;;
+[%%expect {|
+Line 5, characters 4-13:
+5 |     continue_
+        ^^^^^^^^^
+Error: continue_ cannot be used inside a letop (at lines 4-5, characters 4-13).
+|}]
+
 module type S = sig module F () : sig end end
 
 let x =
@@ -169,6 +315,17 @@ Line 5, characters 56-62:
 5 |     ignore (module struct module F () = struct let () = break_ end end : S)
                                                             ^^^^^^
 Error: break_ cannot be used inside a functor (at line 5, characters 35-66).
+|}]
+
+let x =
+  for i = 0 to 10 do
+    ignore (module struct module F () = struct let () = continue_ end end : S)
+  done
+[%%expect {|
+Line 3, characters 56-65:
+3 |     ignore (module struct module F () = struct let () = continue_ end end : S)
+                                                            ^^^^^^^^^
+Error: continue_ cannot be used inside a functor (at line 3, characters 35-69).
 |}]
 
 #syntax quotations on
@@ -184,6 +341,17 @@ Line 3, characters 9-15:
 Error: break_ cannot be used inside a quoted expression (at line 3, characters 6-18).
 |}]
 
+let f g =
+  for i = 0 to 10 do
+    g <[ continue_ ]>
+  done
+[%%expect {|
+Line 3, characters 9-18:
+3 |     g <[ continue_ ]>
+             ^^^^^^^^^
+Error: continue_ cannot be used inside a quoted expression (at line 3, characters 6-21).
+|}]
+
 #syntax quotations off
 
 let f g =
@@ -195,6 +363,17 @@ Line 3, characters 29-35:
 3 |     g (object val v : unit = break_ end)
                                  ^^^^^^
 Error: break_ cannot be used inside an object (at line 3, characters 6-40).
+|}]
+
+let f g =
+  for i = 0 to 10 do
+    g (object val v : unit = continue_ end)
+  done
+[%%expect {|
+Line 3, characters 29-38:
+3 |     g (object val v : unit = continue_ end)
+                                 ^^^^^^^^^
+Error: continue_ cannot be used inside an object (at line 3, characters 6-43).
 |}]
 
 class d () = object end
@@ -212,6 +391,16 @@ Uncaught exception: Misc.Fatal_error
 
 let f () =
   for i = 0 to 10 do
+    let module M = struct class c = d continue_ end in ()
+  done
+[%%expect {|
+>> Fatal error: Loop_label_map.find: missing label
+Uncaught exception: Misc.Fatal_error
+
+|}]
+
+let f () =
+  for i = 0 to 10 do
     ignore [ break_ for _ in [1; 2; 3] ]
   done
 [%%expect {|
@@ -220,7 +409,17 @@ Uncaught exception: Misc.Fatal_error
 
 |}]
 
-(* break_ can be in a loop inside a function *)
+let f () =
+  for i = 0 to 10 do
+    ignore [ continue_ for _ in [1; 2; 3] ]
+  done
+[%%expect {|
+>> Fatal error: Loop_label_map.find: missing label
+Uncaught exception: Misc.Fatal_error
+
+|}]
+
+(* break_ and continue_ can be in a loop inside a function *)
 
 let x =
   let n = ref 0 in
@@ -236,12 +435,35 @@ let x =
 val x : int = 3
 |}]
 
-(* break_ is typed as 'a *)
+let x =
+  let n = ref 0 in
+  let f () =
+    for i = 0 to 10 do
+      if !n >= 3 then continue_;
+      incr n
+    done;
+    !n
+  in
+  f ()
+[%%expect{|
+val x : int = 3
+|}]
+
+(* break_ and continue_ are typed as 'a *)
 
 let x =
   let f () = Format.printf "not reached@." in
   for i = 0 to 10 do
     f break_
+  done;
+[%%expect{|
+val x : unit = ()
+|}]
+
+let x =
+  let f () = Format.printf "not reached@." in
+  for i = 0 to 10 do
+    f continue_
   done;
 [%%expect{|
 val x : unit = ()
@@ -257,9 +479,29 @@ val x : unit = ()
 |}]
 
 let x =
+  let f (b : bool) = Format.printf "not reached: %b@." b in
+  for i = 0 to 10 do
+    f continue_
+  done;
+[%%expect{|
+val x : unit = ()
+|}]
+
+let x =
   let r = ref 0 in
   for i = 0 to 10 do
     r := break_;
+    r := !r + 1
+  done;
+  !r
+[%%expect{|
+val x : int = 0
+|}]
+
+let x =
+  let r = ref 0 in
+  for i = 0 to 10 do
+    r := continue_;
     r := !r + 1
   done;
   !r
@@ -280,6 +522,30 @@ let x =
 val x : (int * int) list = [(3, 4); (2, 3); (1, 2)]
 |}]
 
+let x =
+  let r = ref [] in
+  for i = 1 to 10 do
+    let pair =
+      if i < 4 then (i, i + 1) else (i, continue_)
+    in
+    r := pair :: !r
+  done;
+  !r
+[%%expect{|
+val x : (int * int) list = [(3, 4); (2, 3); (1, 2)]
+|}]
+
+let x b =
+  let mutable sum = 0 in
+  for i = 0 to 10 do
+    let n = if b then break_ else continue_ in
+    sum <- sum + n
+  done;
+  sum
+[%%expect{|
+val x : bool -> int = <fun>
+|}]
+
 (* while true loops with a break_ are typed as unit *)
 
 let x : string =
@@ -294,6 +560,17 @@ Lines 2-4, characters 2-6:
 4 |   done.
 Error: This expression has type "unit" but an expression was expected of type
          "string"
+|}]
+
+(* while true loops with a continue_ are still typed as 'a *)
+
+let x () : 'a =
+  while true do
+    ignore continue_
+  done
+;;
+[%%expect{|
+val x : unit -> 'a = <fun>
 |}]
 
 (* regular while true loops are still typed as 'a *)
@@ -318,7 +595,7 @@ let x () : 'a =
 val x : unit -> 'a = <fun>
 |}]
 
-(* TESTS RELATED TO HOW break_ AFFECTS LOOP EXECUTION: *)
+(* TESTS RELATED TO HOW break_ AND continue_ AFFECT LOOP EXECUTION: *)
 
 (* break_ breaks the loop *)
 
@@ -440,7 +717,150 @@ let x =
 val x : unit = ()
 |}]
 
-(* combining break_ and other sources of static try/catch *)
+(* continue_ continues the loop *)
+
+let x =
+  for i = 0 to 10 do
+    if i mod 3 = 0 || i mod 5 = 0 then continue_;
+    Format.printf "%d@." i
+  done
+[%%expect {|
+1
+2
+4
+7
+8
+val x : unit = ()
+|}]
+
+let x =
+  let sum_strs lines =
+    let mutable total = 0 in
+    for i = 0 to Array.length lines - 1 do
+      let n =
+        match int_of_string_opt lines.(i) with
+        | Some n -> n
+        | None -> continue_
+      in
+      total <- total + n
+    done;
+    total
+  in
+  sum_strs [| "3"; "7"; "not a number"; "4"; "--"; "6" |]
+[%%expect {|
+val x : int = 20
+|}]
+
+(* continue_ works inside nested loops *)
+
+let x =
+  let count_words lines =
+    let mutable n = 0 in
+    for i = 0 to Array.length lines - 1 do
+      if String.starts_with ~prefix:"#" lines.(i) then continue_;
+      let words = Array.of_list (String.split_on_char ' ' lines.(i)) in
+      for j = 0 to Array.length words - 1 do
+        if words.(j) = "" then continue_;
+        n <- n + 1
+      done
+    done;
+    n
+  in
+  count_words [| "hello  world"; "# a comment"; ""; " foo bar baz " |]
+[%%expect{|
+val x : int = 5
+|}]
+
+let x =
+  let print_perfect_numbers limit =
+    for n = 2 to limit do
+      let mutable d = 0 in
+      let mutable sum = 0 in
+      while d < n - 1 do
+        d <- d + 1;
+        if n mod d <> 0 then continue_;
+        sum <- sum + d
+      done;
+      if sum <> n then continue_;
+      Format.printf "%d@." n
+    done
+  in
+  print_perfect_numbers 500
+[%%expect{|
+6
+28
+496
+val x : unit = ()
+|}]
+
+let x =
+  let longest_word_length s =
+    let mutable i = 0 in
+    let mutable best = 0 in
+    while i < String.length s do
+      if s.[i] = ' ' then (i <- i + 1; continue_);
+      let start = i in
+      while i < String.length s && s.[i] <> ' ' do
+        i <- i + 1
+      done;
+      best <- max best (i - start)
+    done;
+    best
+  in
+  longest_word_length "  the quickest  brown fox "
+[%%expect{|
+val x : int = 8
+|}]
+
+(* break_ and continue_ work together *)
+
+let x =
+  let sum_positive_until_zero a =
+    let mutable sum = 0 in
+    for i = 0 to Array.length a - 1 do
+      if a.(i) = 0 then break_;
+      if a.(i) < 0 then continue_;
+      sum <- sum + a.(i)
+    done;
+    sum
+  in
+  sum_positive_until_zero [| 3; -1; 4; -5; 0; 9 |]
+[%%expect{|
+val x : int = 7
+|}]
+
+let x =
+  let first_word_with_at_least_n_vowels words n =
+    let mutable found = "" in
+    for i = 0 to Array.length words - 1 do
+      let mutable vowels = 0 in
+      for j = 0 to String.length words.(i) - 1 do
+        if not (String.contains "aeiou" words.(i).[j]) then continue_;
+        vowels <- vowels + 1
+      done;
+      if vowels >= n then (found <- words.(i); break_)
+    done;
+    found
+  in
+  first_word_with_at_least_n_vowels [| "sky"; "tree"; "banana"; "audio" |] 3
+[%%expect{|
+val x : String.t = "banana"
+|}]
+
+let x =
+  let mutable checks = 0 in
+  let mutable i = 0 in
+  while (checks <- checks + 1; i < 10) do
+    i <- i + 1;
+    if i mod 2 = 0 then continue_;
+    if i = 7 then break_
+  done;
+  i, checks
+[%%expect{|
+val x : int * int = (7, 7)
+|}]
+
+(* combining break_ and continue_ with other sources of static try/catch *)
 
 let () =
   let f a b =
@@ -454,6 +874,18 @@ let () =
   f true true
 [%%expect{|
 0
+|}]
+
+let () =
+  for i = 0 to 3 do
+    (match i mod 2, i with
+     | 0, _ -> continue_
+     | _ -> ());
+    Format.printf "%d@." i
+  done
+[%%expect{|
+1
+3
 |}]
 
 let x =
@@ -472,6 +904,20 @@ val x : int = 103
 
 let x =
   let n = ref 0 in
+  (try
+     for i = 0 to 10 do
+       incr n;
+       (try if i < 5 then continue_ with Exit -> n := !n + 1000);
+       if i = 7 then raise Exit
+     done
+   with Exit -> n := !n + 100);
+  !n
+[%%expect{|
+val x : int = 108
+|}]
+
+let x =
+  let n = ref 0 in
   for i = 0 to 10 do
     incr n;
     match if i = 2 then raise Not_found else i with
@@ -484,7 +930,37 @@ let x =
 val x : int = 2
 |}]
 
-(* break_ at a non-value type *)
+let x =
+  let n = ref 0 in
+  for i = 0 to 5 do
+    (match if i = 2 then raise Not_found else i with
+     | exception Not_found -> continue_
+     | 4 -> continue_
+     | _ -> ());
+    incr n
+  done;
+  !n
+[%%expect{|
+val x : int = 4
+|}]
+
+let () =
+  let f a =
+    for i = 0 to 5 do
+      (match a, i with
+       | true, 1 -> continue_
+       | true, 3 -> break_
+       | _ -> ());
+      Format.printf "%d@." i
+    done
+  in
+  f true
+[%%expect{|
+0
+2
+|}]
+
+(* break_ and continue_ at a non-value type *)
 
 external unbox : float -> float# = "%unbox_float"
 external box : float# -> float = "%box_float"
@@ -496,9 +972,21 @@ let x =
     acc := !acc +. box u
   done;
   !acc
-
 [%%expect{|
 external unbox : float -> float# = "%unbox_float"
 external box : float# -> float = "%box_float"
 val x : float = 3.
+|}]
+
+let x =
+  let acc = ref 0. in
+  for i = 0 to 5 do
+    let #(n, u) : #(int * float#) =
+      if i mod 2 = 0 then continue_ else #(i, unbox (Float.of_int i))
+    in
+    acc := !acc +. Float.of_int n *. box u
+  done;
+  !acc
+[%%expect{|
+val x : float = 35.
 |}]

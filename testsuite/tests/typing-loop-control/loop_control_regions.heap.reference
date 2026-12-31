@@ -2,3 +2,8 @@
               break while: [0; 0; 0]
    break after iterations: [0; 0; 0]
          break out of try: [0; 0; 0]
+           continue while: [0; 0; 0; 0; 0; 0; 0]
+ continue some iterations: [0; 0; 0; 0; 0; 0; 0; 0; 0]
+      continue out of try: [0; 0; 0; 0; 0; 0; 0]
+ continue from inner cond: [0; 0; 0; 0; 0; 0; 0]
+continue with outer local: [0; 0; 0; 0; 0; 0; 0]
