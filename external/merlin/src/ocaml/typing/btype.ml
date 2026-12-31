@@ -2258,16 +2258,6 @@ module Jkind0 = struct
           add_with_bounds ~type_expr:ld_type ~modality:ld_modalities)
         lbls jkind
 
-    let for_boxed_record lbls =
-      let base =
-        lbls
-        |> List.map (fun { ld_mutable; _ } -> ld_mutable)
-        |> List.fold_left combine_mutability Immutable
-        |> jkind_of_mutability ~why:Boxed_record
-        |> mark_best
-      in
-      add_labels_as_with_bounds lbls base
-
     let for_non_float ~(why : Jkind_intf.History.value_creation_reason) =
       let mod_bounds =
         Mod_bounds.create Mode.Crossing.max
@@ -2283,6 +2273,28 @@ module Jkind0 = struct
           with_bounds = No_with_bounds
         }
         ~annotation:None ~why:(Value_creation why)
+
+    let for_boxed_record lbls rep =
+      if Types.record_might_use_box_primitives lbls rep
+      then
+        (* CR box: be more precise. *)
+        Builtin.scannable ~why:Boxed_record
+      else
+        match rep with
+        | Record_dummy _ ->
+          (* See Note [Record_dummy] in [typing/types.mli] *)
+          for_non_float ~why:Boxed_record
+        | Record_boxed | Record_float | Record_ufloat | Record_mixed _
+        | Record_inlined _ | Record_unboxed | Record_undetermined
+        | Record_variable _ ->
+          let base =
+            lbls
+            |> List.map (fun { ld_mutable; _ } -> ld_mutable)
+            |> List.fold_left combine_mutability Immutable
+            |> jkind_of_mutability ~why:Boxed_record
+            |> mark_best
+          in
+          add_labels_as_with_bounds lbls base
 
   (* Note [With-bounds for GADTs]
      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~

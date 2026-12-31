@@ -581,8 +581,11 @@ val product_of_fields :
   Sort.t Layout.t list ->
   Types.jkind_l
 
-(** Choose an appropriate jkind for a boxed record type *)
-val for_boxed_record : Types.label_declaration list -> Types.jkind_l
+(** Choose an appropriate jkind for a boxed record type. If the representation
+    is [Record_dummy], this is an approximation to be updated later; see Note
+    [Record_dummy] in [typing/types.mli]. *)
+val for_boxed_record :
+  Types.label_declaration list -> Types.record_representation -> Types.jkind_l
 
 (** Choose an appropriate jkind for an [@@unboxed] record type. *)
 val for_at_at_unboxed_record :

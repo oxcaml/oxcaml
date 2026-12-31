@@ -529,7 +529,9 @@ module History = struct
 
   type immediate_or_null_creation_reason = Primitive of Ident.t
 
-  type scannable_creation_reason = Dummy_jkind
+  type scannable_creation_reason =
+    | Dummy_jkind
+    | Boxed_record
 
   (* CR layouts v5: make new void_creation_reasons *)
   type void_creation_reason = |

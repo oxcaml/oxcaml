@@ -92,7 +92,8 @@ let constructor_args ~current_unit priv cd_args cd_res path tag shape vrep
              variant itself *)
           variant_jkind, unboxed_constructor_sort cd_args
         | Variant_boxed _ | Variant_extensible | Variant_with_null ->
-          Jkind.for_boxed_record lbls, Jkind_types.Sort.Const.(some scannable)
+          Jkind.for_boxed_record lbls (Record_inlined (tag, shape, vrep)),
+          Jkind_types.Sort.Const.(some scannable)
       in
       let tdecl =
         {
