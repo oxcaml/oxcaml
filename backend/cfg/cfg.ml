@@ -307,25 +307,14 @@ let iter_blocks_dfs_from_entry cfg ~pre ~post =
     | label, block, successor :: successors ->
       Stack.push (label, block, successors) stack;
       visit successor
-  done;
-  marked
+  done
 
 let iter_blocks_dfs : t -> f:(Label.t -> basic_block -> unit) -> unit =
  fun cfg ~f ->
-  let marked =
-    iter_blocks_dfs_from_entry cfg ~pre:f ~post:(fun _label _block -> ())
-  in
-  (* note: some block may not have been seen since we currently cannot remove
-     all non-reachable blocks. *)
-  if Label.Tbl.length marked <> Label.Tbl.length cfg.blocks
-  then
-    iter_blocks cfg ~f:(fun label block ->
-        if not (Label.Tbl.mem marked label) then f label block)
+  iter_blocks_dfs_from_entry cfg ~pre:f ~post:(fun _label _block -> ())
 
 let iter_blocks_dfs_postorder cfg ~f =
-  ignore
-    (iter_blocks_dfs_from_entry cfg ~pre:(fun _label _block -> ()) ~post:f
-      : unit Label.Tbl.t)
+  iter_blocks_dfs_from_entry cfg ~pre:(fun _label _block -> ()) ~post:f
 
 let fold_blocks t ~f ~init = Label.Tbl.fold f t.blocks init
 
