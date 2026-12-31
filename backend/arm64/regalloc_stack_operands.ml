@@ -35,7 +35,7 @@ let basic (map : spilled_map) (instr : Cfg.basic Cfg.instruction) =
         May_still_have_spilled_registers))
   | Op
       (Specific
-         ( Ifar_poll | Imuladd | Imulsub | Inegmulf | Imuladdf | Inegmuladdf
+         ( Ifar_poll _ | Imuladd | Imulsub | Inegmulf | Imuladdf | Inegmuladdf
          | Imulsubf | Inegmulsubf | Isqrtf | Ifar_alloc _ | Ifar_stackcheck _
          | Ishiftarith (_, _)
          | Ibswap _ | Isignext _ | Isimd _ ))

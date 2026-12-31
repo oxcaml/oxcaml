@@ -45,7 +45,7 @@ module type S = sig
      relaxed generically. It is assumed that these rewrites do not change the
      size of out-of-line code (cf. branch_relaxation.mli). *)
 
-  val relax_poll : unit -> relaxed_instruction
+  val relax_poll : return_label:Cmm.label option -> relaxed_instruction
 
   val relax_allocation :
     num_bytes:int ->

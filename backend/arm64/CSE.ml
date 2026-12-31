@@ -29,7 +29,7 @@ let class_of_operation (op : Operation.t)
   | Specific spec ->
     let op_class : Cfg_cse_target_intf.op_class =
       match spec with
-      | Ifar_poll | Ifar_alloc _ | Ifar_stackcheck _ ->
+      | Ifar_poll _ | Ifar_alloc _ | Ifar_stackcheck _ ->
         (* These far forms are introduced by branch relaxation, during [emit]
            and after CSE, so they must never reach this pass. *)
         Misc.fatal_errorf

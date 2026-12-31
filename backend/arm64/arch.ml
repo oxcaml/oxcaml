@@ -119,7 +119,7 @@ type bswap_bitwidth = Sixteen | Thirtytwo | Sixtyfour
 
 (* Specific operations, including [Simd], must not raise. *)
 type specific_operation =
-  | Ifar_poll
+  | Ifar_poll of { return_label : cmm_label option }
   | Ifar_alloc of
       { bytes : int;
         dbginfo : Cmm.alloc_dbginfo;
@@ -248,8 +248,10 @@ let int_of_bswap_bitwidth = function
 
 let print_specific_operation printreg op ppf arg =
   match op with
-  | Ifar_poll ->
+  | Ifar_poll { return_label = None } ->
     fprintf ppf "(far) poll"
+  | Ifar_poll { return_label = Some lbl } ->
+    fprintf ppf "(far) poll and goto %a" Label.format lbl
   | Ifar_alloc { bytes; dbginfo = _; mode = Heap } ->
     fprintf ppf "(far) alloc %i" bytes
   | Ifar_alloc { bytes; dbginfo = _; mode = Local } ->
@@ -326,7 +328,8 @@ let print_specific_operation printreg op ppf arg =
 
 let specific_operation_name : specific_operation -> string = fun op ->
   match op with
-  | Ifar_poll -> "far poll"
+  | Ifar_poll { return_label = None } -> "far poll"
+  | Ifar_poll { return_label = Some _ } -> "far poll and jump"
   | Ifar_alloc { bytes; dbginfo = _; mode = Heap } ->
       Printf.sprintf "far alloc of %d bytes" bytes
   | Ifar_alloc { bytes; dbginfo = _; mode = Local } ->
@@ -376,7 +379,8 @@ let equal_arith_operation left right =
 
 let equal_specific_operation left right =
   match left, right with
-  | Ifar_poll, Ifar_poll -> true
+  | Ifar_poll { return_label = left }, Ifar_poll { return_label = right } ->
+    Option.equal Label.equal left right
   | Ifar_alloc { bytes = left_bytes; dbginfo = left_dbg; mode = left_mode },
     Ifar_alloc { bytes = right_bytes; dbginfo = right_dbg; mode = right_mode }
     ->
@@ -406,7 +410,7 @@ let equal_specific_operation left right =
   | Isignext left, Isignext right -> Int.equal left right
   | Isimd left, Isimd right -> Simd.equal_operation left right
   | Illvm_intrinsic left, Illvm_intrinsic right -> String.equal left right
-  | (Ifar_alloc _  | Ifar_poll | Ifar_stackcheck _ | Ishiftarith _
+  | (Ifar_alloc _  | Ifar_poll _ | Ifar_stackcheck _ | Ishiftarith _
     | Imuladd | Imulsub | Inegmulf | Imuladdf | Inegmuladdf | Imulsubf
     | Inegmulsubf | Isqrtf | Ibswap _ | Imove8 | Imove16 | Imove32
     | Isignext _ | Isimd _
@@ -418,7 +422,7 @@ let isomorphic_specific_operation op1 op2 =
 (* Specific operations that are pure *)
 
 let operation_is_pure : specific_operation -> bool = function
-  | Ifar_alloc _ | Ifar_poll | Ifar_stackcheck _ -> false
+  | Ifar_alloc _ | Ifar_poll _ | Ifar_stackcheck _ -> false
   | Ishiftarith _ -> true
   | Imuladd -> true
   | Imulsub -> true
@@ -443,7 +447,7 @@ let operation_is_pure : specific_operation -> bool = function
 
 let operation_allocates = function
   | Ifar_alloc _ -> true
-  | Ifar_poll
+  | Ifar_poll _
   | Ifar_stackcheck _
   | Imuladd
   | Imulsub
@@ -465,7 +469,7 @@ let operation_allocates = function
       false
 
 let operation_dbg_in_frame_descr = function
-  | Ifar_alloc _ | Ifar_poll ->
+  | Ifar_alloc _ | Ifar_poll _ ->
       (* As for [Alloc] and [Poll]: the frame descriptors of far allocations
          use the [dbginfo] of the operation, which is compared by
          [equal_specific_operation], and the ones of far polls carry no debug
