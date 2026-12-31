@@ -799,6 +799,8 @@ type boxing_classification =
 
 val classify_boxing : layout -> boxing_classification
 
+val box_value_kind : layout -> mutable_flag -> value_kind_non_null
+
 val strip_read_semantics : layout_with_read_semantics -> layout
 
 val print_boxed_vector : Format.formatter -> boxed_vector -> unit

@@ -1039,6 +1039,21 @@ let rec classify_boxing = function
   | Pbottom -> Misc.fatal_error "Lambda.classify_boxing: Pbottom layout"
   | Psplicevar ident -> fatal_error_unevaluated_splice_var ident
 
+let box_value_kind layout (mut : mutable_flag) =
+  match classify_boxing layout with
+  | Void_immediate | Tagged _ -> Pintval
+  | Boxed_float -> Pboxedfloatval Boxed_float64
+  | Block -> (
+    match mut with
+    (* as with records: only immutable get better value kinds. *)
+    | Mutable -> Pgenval
+    | Immutable | Immutable_unique ->
+      Pvariant
+        { consts = []; non_consts = [0, Constructor_shape_mixed [| layout |]] })
+  (* Unknown how we will box: either an immediate or a block, depending on the
+     target platform. *)
+  | Tagged_int32_if_fits | Tagged_float32_if_fits -> Pgenval
+
 let rec strip_read_semantics = function
   | Reads (layout, _) -> layout
   | Product_reads elements ->
@@ -3935,19 +3950,9 @@ let primitive_result_layout (p : primitive) =
       ( ( Pvoid | Pvalue _ | Punboxed_or_untagged_integer _ | Punboxed_float _
         | Punboxed_product _ | Punboxed_mask | Paddressable _ | Ptop | Pbottom
         | Psplicevar _ ) as layout,
-        _,
-        _ ) -> (
-    match classify_boxing layout with
-    | Void_immediate -> layout_unit
-    | Tagged _ -> layout_int
-    | Boxed_float -> layout_boxed_float Boxed_float64
-    (* CR box: If we add mutability tracking (depending on when specialization
-       happens), we could compute more precise layouts for blocks, like that
-       of a tuple. *)
-    | Block -> layout_block
-    (* Unknown how we will box: either an immediate or a block, depending on
-       the target platform. *)
-    | Tagged_int32_if_fits | Tagged_float32_if_fits -> non_null_value Pgenval)
+        mut,
+        _ ) ->
+    non_null_value (box_value_kind layout mut)
   | Punbox reads -> strip_read_semantics reads
 
 let array_ref_kind mode = function

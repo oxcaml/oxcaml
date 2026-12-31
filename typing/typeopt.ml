@@ -911,6 +911,30 @@ let rec value_kind env ~loc ~visited ~depth ~num_nodes_visited (ty : type_expr)
     num_nodes_visited,
     add_nullability_from_ty env scty
       (value_kind_of_scannable_jkind env (Jkind.disallow_right jkind))
+  | Tbox contents ->
+    let unknown = num_nodes_visited, non_nullable Pgenval in
+    if cannot_proceed () || box_contents_may_hide_record env contents
+    then unknown
+    else begin
+      match
+        (* CR layouts: one day we should kill these [type_jkind] calls *)
+        Typedecl.mixed_block_element_of_jkind env
+          (Ctype.type_jkind env contents)
+      with
+      | None -> unknown
+      | Some element ->
+        fallback_if_missing_cmi ~default:unknown (fun () ->
+          let visited = Numbers.Int.Set.add (get_id ty) visited in
+          let depth = depth + 1 in
+          let num_nodes_visited, layout =
+            value_kind_mixed_block_field env ~loc ~visited ~depth
+              ~num_nodes_visited
+              (Lambda.transl_mixed_product_element element)
+              (Some contents)
+          in
+          num_nodes_visited,
+          non_nullable (Lambda.box_value_kind layout Immutable))
+    end
   | _ ->
     num_nodes_visited,
     add_nullability_from_ty env scty Pgenval

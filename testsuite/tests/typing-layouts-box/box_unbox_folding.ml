@@ -149,30 +149,14 @@ unbox_box_int64:
   ret
 |}]
 
-(* CR box: [box] and [unbox] are immutable here, but this still allocates, as
-   [Typeopt.value_kind] still gives [Pgenval] for [Tbox]. See internal ticket
-   8555. *)
+(* [int64_u box] can't hide a mutable record, so it is immutable *)
 let box_unbox_int64 (x : int64_u box) = box (unbox x)
 [%%expect_asm X86_64{|
 box_unbox_int64:
-  subq  $8, %rsp
-  movq  %rax, %rbx
-  subq  $16, %r15
-  cmpq  (%r14), %r15
-  jb    <hidden GC jump pad>
-.L0:
-  leaq  8(%r15), %rax
-  movabsq $72057594037928960, %rdi
-  movq  %rdi, -8(%rax)
-  movq  (%rbx), %rbx
-  movq  %rbx, (%rax)
-  addq  $8, %rsp
   ret
 |}]
 
-(* [int64_u box] can't hide a mutable record, so it is immutable, and a
-   constant box is static *)
-
+(* An immutable constant box is static *)
 let box_constant_int64 () = box #42L
 [%%expect_asm X86_64{|
 box_constant_int64:
@@ -186,22 +170,9 @@ unbox_box_nativeint:
   ret
 |}]
 
-(* CR box: allocates, as for [box_unbox_int64] *)
 let box_unbox_nativeint (x : nativeint_u box) = box (unbox x)
 [%%expect_asm X86_64{|
 box_unbox_nativeint:
-  subq  $8, %rsp
-  movq  %rax, %rbx
-  subq  $16, %r15
-  cmpq  (%r14), %r15
-  jb    <hidden GC jump pad>
-.L0:
-  leaq  8(%r15), %rax
-  movabsq $72057594037928960, %rdi
-  movq  %rdi, -8(%rax)
-  movq  (%rbx), %rbx
-  movq  %rbx, (%rax)
-  addq  $8, %rsp
   ret
 |}]
 
@@ -211,21 +182,9 @@ unbox_box_value:
   ret
 |}]
 
-(* CR box: allocates, as for [box_unbox_int64] *)
 let box_unbox_value (x : string box) = box (unbox x)
 [%%expect_asm X86_64{|
 box_unbox_value:
-  subq  $8, %rsp
-  movq  %rax, %rbx
-  subq  $16, %r15
-  cmpq  (%r14), %r15
-  jb    <hidden GC jump pad>
-.L0:
-  leaq  8(%r15), %rax
-  movq  $1024, -8(%rax)
-  movq  (%rbx), %rbx
-  movq  %rbx, (%rax)
-  addq  $8, %rsp
   ret
 |}]
 
