@@ -26,6 +26,9 @@
 module Cont_arg : sig
   type t =
     | Function_result
+    | Invalid_extra_arg
+      (* Padding for an extra parameter whose extra argument is invalid because
+         the use is unreachable; the slot carries no dependency. *)
     | Simple of Simple.t
     | New_let_binding of Variable.t * Name_occurrences.t
 

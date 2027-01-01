@@ -26,11 +26,15 @@
 module Cont_arg = struct
   type t =
     | Function_result
+    | Invalid_extra_arg
+      (* Padding for an extra parameter whose extra argument is invalid because
+         the use is unreachable; the slot carries no dependency. *)
     | Simple of Simple.t
     | New_let_binding of Variable.t * Name_occurrences.t
 
   let print ppf = function
     | Function_result -> Format.fprintf ppf "Function_result"
+    | Invalid_extra_arg -> Format.fprintf ppf "Invalid_extra_arg"
     | Simple s -> Simple.print ppf s
     | New_let_binding (v, _) ->
       Format.fprintf ppf "New_let_binding %a" Variable.print v

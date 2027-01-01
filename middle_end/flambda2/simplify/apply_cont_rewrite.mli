@@ -38,6 +38,8 @@ val create :
 
 val does_nothing : t -> bool
 
+val has_invalid_extra_args : t -> Apply_cont_rewrite_id.t -> bool
+
 val get_used_params : t -> Bound_parameters.t * Bound_parameters.t
 
 val get_unused_params : t -> Bound_parameters.t

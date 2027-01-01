@@ -47,7 +47,7 @@ let free_names_of_apply_cont_args
       Numeric_types.Int.Map.fold
         (fun _ (arg : T.Cont_arg.t) free ->
           match arg with
-          | Function_result -> free
+          | Function_result | Invalid_extra_arg -> free
           | New_let_binding _ ->
             free (* Doesn't really matter, already escaping *)
           | Simple s -> (
@@ -100,7 +100,7 @@ let names_used_in_new_let_binding (elt : T.Continuation_info.t) =
           Numeric_types.Int.Map.fold
             (fun _ (arg : T.Cont_arg.t) vars ->
               match arg with
-              | Function_result | Simple _ -> vars
+              | Function_result | Invalid_extra_arg | Simple _ -> vars
               | New_let_binding (_, deps) ->
                 Name_occurrences.fold_variables deps ~init:vars
                   ~f:(fun vars v -> Variable.Set.add v vars))

@@ -123,6 +123,7 @@ let add_continuation_info map _k (elt : T.Continuation_info.t) t
                 match dst with
                 | Simple dst -> add_edge ~src ~dst t
                 | Function_result -> add_root src t
+                | Invalid_extra_arg -> t
                 | New_let_binding (var, _) ->
                   let t = add_root var t in
                   add_edge ~src ~dst:(Simple.var var) t)
