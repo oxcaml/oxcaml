@@ -514,18 +514,33 @@ let record_lifted_constants lifted_constants (t : t) =
 (* Normalisation *)
 (* ************* *)
 
-let add_extra_args_to_call ~extra_args rewrite_id original_args =
+let add_extra_args_to_call ~extra_args ~num_extra_params rewrite_id
+    original_args =
+  let args_acc =
+    if Numeric_types.Int.Map.is_empty original_args
+    then 0, Numeric_types.Int.Map.empty
+    else
+      let max_arg, _ = Numeric_types.Int.Map.max_binding original_args in
+      max_arg + 1, original_args
+  in
+  let add_extra_args extra_args =
+    let _, args =
+      List.fold_left
+        (fun (i, args) extra_arg ->
+          i + 1, Numeric_types.Int.Map.add i extra_arg args)
+        args_acc extra_args
+    in
+    Some args
+  in
   match Apply_cont_rewrite_id.Map.find_or_null rewrite_id extra_args with
   | Null -> Some original_args
-  | This Or_invalid.Invalid -> None
+  | This Or_invalid.Invalid ->
+    (* The extra arguments are invalid, but the original arguments may still be
+       used: keep their dependencies for the dataflow analysis, padding the
+       extra parameter slots with [Invalid_extra_arg]. *)
+    add_extra_args
+      (List.init num_extra_params (fun _ -> T.Cont_arg.Invalid_extra_arg))
   | This (Or_invalid.Ok extra_args) ->
-    let args_acc =
-      if Numeric_types.Int.Map.is_empty original_args
-      then 0, Numeric_types.Int.Map.empty
-      else
-        let max_arg, _ = Numeric_types.Int.Map.max_binding original_args in
-        max_arg + 1, original_args
-    in
     let extra_args =
       List.map
         (function
@@ -536,13 +551,7 @@ let add_extra_args_to_call ~extra_args rewrite_id original_args =
             T.Cont_arg.New_let_binding (v, Name_occurrences.empty))
         extra_args
     in
-    let _, args =
-      List.fold_left
-        (fun (i, args) extra_arg ->
-          i + 1, Numeric_types.Int.Map.add i extra_arg args)
-        args_acc extra_args
-    in
-    Some args
+    add_extra_args extra_args
 
 let normalize_acc ~specialization_map (t : T.Acc.t) =
   let map =
@@ -576,8 +585,11 @@ let normalize_acc ~specialization_map (t : T.Acc.t) =
                 | Null -> rewrite_ids
                 | This epa ->
                   let extra_args = EPA.extra_args epa in
+                  let num_extra_params =
+                    Bound_parameters.cardinal (EPA.extra_params epa)
+                  in
                   Apply_cont_rewrite_id.Map.filter_map
-                    (add_extra_args_to_call ~extra_args)
+                    (add_extra_args_to_call ~extra_args ~num_extra_params)
                     rewrite_ids
               in
               (* We must not leave an empty [Apply_cont_rewrite_id] map here.

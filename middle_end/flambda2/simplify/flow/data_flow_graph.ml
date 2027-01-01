@@ -393,7 +393,7 @@ let add_continuation_info map ~return_continuation ~exn_continuation
                     (Name_occurrences.union prim_free_names
                        (Name_occurrences.singleton_variable var Name_mode.normal))
                     t
-                | Function_result -> t)
+                | Function_result | Invalid_extra_arg -> t)
               args t)
           rewrite_ids t
       else
@@ -440,7 +440,7 @@ let add_continuation_info map ~return_continuation ~exn_continuation
                   let t = add_dependency ~src ~dst:(Name.var var) t in
                   Name_occurrences.fold_names prim_free_names ~init:t
                     ~f:(fun t dst -> add_dependency ~src:(Name.var var) ~dst t)
-                | Function_result -> t)
+                | Function_result | Invalid_extra_arg -> t)
               args t)
           rewrite_ids t)
     apply_cont_args t
