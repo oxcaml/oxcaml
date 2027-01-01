@@ -134,6 +134,16 @@ and call_operation =
         handler_code_sym : string;
         enabled_at_init : bool
       }
+  | Lcondtailcall_imm of
+      { test : Operation.test;
+            (** The test uses the enclosing instruction's operands. A false
+                result falls through to the next instruction. *)
+        func : Cmm.symbol;
+        call_args : Reg.t array;
+            (** Arguments are already in their calling-convention locations. *)
+        call_dbg : Debuginfo.t;
+        call_fdo : Fdo_info.t
+      }
 
 val has_fallthrough : instruction_desc -> bool
 

@@ -134,6 +134,13 @@ and call_operation =
         handler_code_sym : string;
         enabled_at_init : bool
       }
+  | Lcondtailcall_imm of
+      { test : Operation.test;
+        func : Cmm.symbol;
+        call_args : Reg.t array;
+        call_dbg : Debuginfo.t;
+        call_fdo : Fdo_info.t
+      }
 
 let has_fallthrough = function
   | Lreturn | Lbranch _ | Lswitch _ | Lraise _
@@ -141,7 +148,8 @@ let has_fallthrough = function
   | Lcall_op (Ltailcall_imm _)
   | Lepilogue_close ->
     false
-  | Lcall_op (Lcall_ind | Lcall_imm _ | Lextcall _ | Lprobe _)
+  | Lcall_op
+      (Lcall_ind | Lcall_imm _ | Lextcall _ | Lprobe _ | Lcondtailcall_imm _)
   | Lprologue | Lepilogue_open | Lend | Lreloadretaddr | Lentertrap | Lpoptrap _
   | Lop _ | Llabel_for_jump_target _ | Llabel_for_dwarf _
   | Lcondbranch (_, _)

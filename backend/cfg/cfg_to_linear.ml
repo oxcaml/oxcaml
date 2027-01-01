@@ -139,9 +139,24 @@ let mk_float_cond ~lt ~eq ~gt ~uo =
   | false, false, false, true -> Must_be_last
   | true, false, false, true -> Must_be_last
 
+let integer_test_for_label terminator ~lt ~eq ~gt ~imm ~is_signed lbl =
+  match
+    Scalar.Integer_comparison.create is_signed ~lt:(Label.equal lt lbl)
+      ~eq:(Label.equal eq lbl) ~gt:(Label.equal gt lbl)
+  with
+  | Error result ->
+    Misc.fatal_errorf
+      "Cannot linearize terminator: meaningless specification of comparison, \
+       always has result %b:@ %a"
+      result Printcfg.terminator terminator
+  | Ok comp -> (
+    match imm with
+    | None -> Operation.Iinttest comp
+    | Some n -> Operation.Iinttest_imm (comp, n))
+
 let linearize_terminator (func : string)
     (terminator : Cfg.terminator Cfg.instruction)
-    ~(next : Linear_utils.labelled_insn) ~has_epilogue :
+    ~(next : Linear_utils.labelled_insn) ~has_epilogue ~conditional_tailcall :
     L.instruction * Label.t option =
   (* CR-someday gyorsh: refactor, a lot of redundant code for different cases *)
   (* CR-someday gyorsh: for successor labels that are not fallthrough, order of
@@ -309,10 +324,13 @@ let linearize_terminator (func : string)
       let successor_labels =
         Label.Set.singleton lt |> Label.Set.add gt |> Label.Set.add eq
       in
-      match Label.Set.cardinal successor_labels with
-      | 0 -> assert false
-      | 1 -> branch_or_fallthrough [] (Label.Set.min_elt successor_labels), None
-      | 2 | 3 ->
+      match conditional_tailcall, Label.Set.cardinal successor_labels with
+      | Some (op, continuation), _ ->
+        branch_or_fallthrough [L.Lcall_op op] continuation, None
+      | None, 0 -> assert false
+      | None, 1 ->
+        branch_or_fallthrough [] (Label.Set.min_elt successor_labels), None
+      | None, (2 | 3) ->
         (* If fallthrough label is a successor, do not emit a jump for it.
            Otherwise, the last jump could be unconditional. *)
         let last =
@@ -339,26 +357,14 @@ let linearize_terminator (func : string)
           let init = branch_or_fallthrough [] last in
           ( Label.Set.fold
               (fun lbl acc ->
-                match
-                  Scalar.Integer_comparison.create is_signed
-                    ~lt:(Label.equal lt lbl) ~eq:(Label.equal eq lbl)
-                    ~gt:(Label.equal gt lbl)
-                with
-                | Error result ->
-                  Misc.fatal_errorf
-                    "Cannot linearize terminator: meaningless specification of \
-                     comparison, always has result %b:@ %a"
-                    result Printcfg.terminator terminator
-                | Ok comp ->
-                  let test =
-                    match imm with
-                    | None -> Operation.Iinttest comp
-                    | Some n -> Operation.Iinttest_imm (comp, n)
-                  in
-                  L.Lcondbranch (test, lbl) :: acc)
+                let test =
+                  integer_test_for_label terminator ~lt ~eq ~gt ~imm ~is_signed
+                    lbl
+                in
+                L.Lcondbranch (test, lbl) :: acc)
               cond_successor_labels init,
             None )
-      | _ -> assert false)
+      | None, _ -> assert false)
   in
   let desc_list =
     match has_epilogue with
@@ -457,11 +463,79 @@ let loop_headers (cfg : Cfg.t) : Label.Set.t =
     (Cfg_loop_infos.compute_back_edges cfg)
     Label.Set.empty
 
+(* On Linux/amd64, a conditional jump can target the callee of a direct tail
+   call. Check the CFG edge, so the tail-call block can be removed regardless of
+   its position in the layout. *)
+let find_conditional_tailcalls (cfg : Cfg.t) layout =
+  let calls = Label.Tbl.create 0 in
+  let omitted = ref Label.Set.empty in
+  let try_fold (block : Cfg.basic_block) target continuation ~test =
+    let tail = Cfg.get_block_exn cfg target in
+    match[@ocaml.warning "-4"] tail.terminator.desc with
+    | Tailcall_func (Direct func)
+      when (not (String.equal func.sym_name cfg.fun_name))
+           && (not (Label.equal target cfg.entry_label))
+           && (not tail.is_trap_handler) && Option.is_none tail.exn
+           && Label.Set.equal tail.predecessors
+                (Label.Set.singleton block.start)
+           && tail.stack_offset = 0
+           && tail.terminator.stack_offset = 0
+           && DLL.is_empty tail.body ->
+      let op =
+        L.Lcondtailcall_imm
+          { test = test target;
+            func;
+            call_args = tail.terminator.arg;
+            call_dbg = tail.terminator.dbg;
+            call_fdo = tail.terminator.fdo
+          }
+      in
+      Label.Tbl.add calls block.start (op, continuation);
+      omitted := Label.Set.add target !omitted;
+      true
+    | _ -> false
+  in
+  if
+    (* [X86_proc.system] only reflects the operating system: it is also Linux
+       when compiling for Linux/arm64. *)
+    String.equal Config.architecture "amd64"
+    && X86_proc.is_linux X86_proc.system
+    && not (cfg.fun_frame_required || cfg.fun_prologue_required)
+  then
+    DLL.iter layout ~f:(fun label ->
+        let block = Cfg.get_block_exn cfg label in
+        let terminator = block.terminator in
+        match[@ocaml.warning "-4"] terminator.desc with
+        | Int_test { lt; eq; gt; imm; is_signed }
+          when terminator.stack_offset = 0 && Option.is_none block.exn -> (
+          let successors = Cfg.successor_labels ~normal:true ~exn:false block in
+          match Label.Set.elements successors with
+          | [left; right] ->
+            let test =
+              integer_test_for_label terminator ~lt ~eq ~gt ~imm ~is_signed
+            in
+            if not (try_fold block left right ~test)
+            then ignore (try_fold block right left ~test)
+          | _ -> ())
+        | _ -> ());
+  let layout =
+    if Label.Set.is_empty !omitted
+    then layout
+    else
+      let layout = DLL.copy layout in
+      DLL.filter_left layout ~f:(fun label ->
+          not (Label.Set.mem label !omitted));
+      layout
+  in
+  calls, layout
+
 (* CR-someday gyorsh: handle duplicate labels in new layout: print the same
    block more than once. *)
 let run cfg_with_layout =
   let cfg = CL.cfg cfg_with_layout in
-  let layout = CL.layout cfg_with_layout in
+  let conditional_tailcalls, layout =
+    find_conditional_tailcalls cfg (CL.layout cfg_with_layout)
+  in
   let loop_headers = loop_headers cfg in
   let next = ref Linear_utils.labelled_insn_end in
   let tailrec_label = ref None in
@@ -481,6 +555,8 @@ let run cfg_with_layout =
         let terminator, terminator_tailrec_label =
           linearize_terminator cfg.fun_name block.terminator ~next:!next
             ~has_epilogue
+            ~conditional_tailcall:
+              (Label.Tbl.find_opt conditional_tailcalls label)
         in
         (match !tailrec_label, terminator_tailrec_label with
         | (Some _ | None), None -> ()

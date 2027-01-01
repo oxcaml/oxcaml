@@ -1,0 +1,39 @@
+#!/bin/sh
+
+exec > "${output}" 2>&1
+
+# First run the program: its assertions exercise both outcomes of each test.
+"${program}" || exit $?
+
+# Then print the direct tail calls of the functions below, i.e. their jumps to a
+# symbol rather than to a local label.
+asm=${test_build_directory}/conditional_tailcall.s
+awk '
+  # The name in the source file of a function, given its symbol in either the
+  # flat mangling scheme (camlConditional_tailcall__<fn>_<stamps>, then _code
+  # unless -Oclassic) or the structured one
+  # (_CamlU20Conditional_tailcallF<len><fn>D<stamp>_D<stamp>_).
+  function source_name(symbol) {
+    sub(/@PLT$/, "", symbol)
+    if (sub(/^camlConditional_tailcall__/, "", symbol) \
+        || sub(/^_CamlU20Conditional_tailcallF[0-9]+/, "", symbol))
+      sub(/((_[0-9]+)+(_code)?|(D[0-9]+_)+)$/, "", symbol)
+    return symbol
+  }
+  /^[^[:space:].][^:]*:$/ { fn = source_name(substr($0, 1, length($0) - 1)) }
+  $1 == ".cfi_startproc" { calls[fn] = "" }
+  $1 == ".loc" { line = $3 }
+  $1 ~ /^j/ && $2 !~ /^\./ {
+    kind = ($1 == "jmp" ? "unconditional" : "conditional")
+    calls[fn] = calls[fn] " " kind " to " source_name($2) " at line " line
+  }
+  END {
+    n = split("convert shuffled prepared framed trapped signed_regs shared",
+              fns)
+    for (i = 1; i <= n; i++) {
+      fn = fns[i]
+      if (!(fn in calls)) calls[fn] = " not found"
+      print fn ":" (calls[fn] == "" ? " none" : calls[fn])
+    }
+  }
+' "${asm}"

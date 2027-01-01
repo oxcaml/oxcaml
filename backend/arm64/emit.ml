@@ -1624,6 +1624,8 @@ let emit_instr env i =
       | None -> Misc.fatal_error "jump to missing tailrec entry point"
       | Some tailrec_entry_point -> A.ins1 B (local_label tailrec_entry_point)
     else A.ins1 B (symbol (Needs_reloc JUMP26) (symbol_of_cmm_symbol func))
+  | Lcall_op (Lcondtailcall_imm _) ->
+    Misc.fatal_error "Lcondtailcall_imm is only generated for Linux/amd64"
   | Lcall_op (Lextcall { func; alloc; stack_ofs; ty_args; _ }) ->
     (* Fuse each fat-pointer argument, adding its offset register into its base
        register, as part of emitting the call itself: no GC safepoint can
