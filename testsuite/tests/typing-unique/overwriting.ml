@@ -1499,3 +1499,17 @@ Error: This value is "aliased"
          because it is the value (with some modality) at the address at line 4, characters 18-21.
        However, the highlighted expression is expected to be "unique".
 |}]
+
+(* [inherit] is redundant here, so overwriting is unchanged. *)
+type inherit_block = { x : string; inherit i : int8# }
+let update (r : inherit_block @ unique) = overwrite_ r with { i = #1s }
+[%%expect{|
+type inherit_block = { x : string; inherit i : int8#; }
+Line 2, characters 42-71:
+2 | let update (r : inherit_block @ unique) = overwrite_ r with { i = #1s }
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Alert Translcore: Overwrite not implemented.
+>> Fatal error: Location.todo_overwrite_not_implemented
+Uncaught exception: Misc.Fatal_error
+
+|}]

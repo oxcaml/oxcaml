@@ -668,6 +668,7 @@ and record_representation =
   | Record_float
   | Record_ufloat
   | Record_mixed of mixed_block_shape
+    (** Not necessarily a block; see [Types.record_representation]. *)
 
 (** Compare to [Types.constructor_representation]. *)
 and constructor_representation =
@@ -767,15 +768,29 @@ val join_layout : layout -> layout -> layout option
     [Paddressable] when it is already known to be addressable. *)
 val addressable : layout -> layout
 
+(** [Some layout] if the record is represented like a boxed [layout] and the
+    [Pbox]/[Punbox] primitives are used; [None] when the record is represented
+    as an ordinary tag-0 block, using the ordinary block primitives rather than
+    the box primitives. *)
+val record_represented_as_box_of : record_representation -> layout option
+
 (** Makes the layout of an unboxed tuple component addressable *)
 val unboxed_tuple_component_layout : layout -> layout
 
 (** Makes the layout of a record field addressable, unless it is [inherit]. *)
 val record_field_layout : inherit_flag -> layout -> layout
 
-(** [unboxed_product_boxed_like elements] is [None] when [%box] boxes the
-    product as a block, and [Some l] if it boxes it like [l]. *)
-val unboxed_product_boxed_like : mixed_block_shape -> layout option
+(** How a layout is boxed by [Pbox], independent of the target platform. *)
+type boxing_classification =
+  | Block  (** An ordinary tag-0 block *)
+  | Tagged of unboxed_or_untagged_integer
+  | Tagged_int32_if_fits
+      (** Tagged if 32 bits fit in an immediate, and otherwise a tag-0 block *)
+  | Tagged_float32_if_fits
+  | Boxed_float
+  | Void_immediate
+
+val classify_boxing : layout -> boxing_classification
 
 val print_boxed_vector : Format.formatter -> boxed_vector -> unit
 
@@ -1394,6 +1409,8 @@ val pointerness_of_separability
 val transl_mixed_product_element : Types.mixed_block_element -> layout
 
 val transl_mixed_product_shape : Types.mixed_product_shape -> mixed_block_shape
+
+val classify_record_boxing : Types.mixed_product_shape -> boxing_classification
 
 val block_shape_of_value_kinds : value_kind list option -> block_shape
 

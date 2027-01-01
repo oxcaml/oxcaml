@@ -248,6 +248,12 @@ let rec classify ~classify_product env ty layout : _ classification =
           match (Env.find_type p env).type_kind with
           | Type_abstract _ ->
               Any
+          | Type_record (_, Record_mixed shape, _) ->
+              (match Lambda.classify_record_boxing shape with
+               | Void_immediate | Tagged _ -> Immediate
+               | Boxed_float -> Float
+               | Block | Tagged_int32_if_fits | Tagged_float32_if_fits -> Addr)
+          | Type_record (_, Record_undetermined, _) -> Any
           | Type_record _ | Type_variant _ | Type_open ->
               Addr
           | Type_record_unboxed_product _ ->
@@ -1127,7 +1133,7 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
     num_nodes_visited,
     non_nullable (Pvariant { consts = []; non_consts = [tag, fields] })
   in
-  let recompute make_rep =
+  let recompute ~get_operator make_rep =
     match
       List.map (fun (label : Types.label_declaration) ->
         { label with ld_type = Ctype.apply env params label.ld_type args })
@@ -1137,27 +1143,57 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
         (* Reachable if a cmi is missing *)
         num_nodes_visited, non_nullable Pgenval
     | labels ->
-        let types = List.map (fun label -> label.Types.ld_type) labels in
-        match Typedecl.compute_block_shape env types with
+        let fields =
+          List.map
+            (fun (label : Types.label_declaration) ->
+              label.ld_type, get_operator label)
+            labels
+        in
+        match Typedecl.compute_block_shape env fields with
         | `Undetermined ->
-            of_shape num_nodes_visited Lambda.Constructor_shape_undetermined
+            if Types.record_might_use_box_primitives labels rep then
+              num_nodes_visited, non_nullable Pgenval
+            else
+              of_shape num_nodes_visited Lambda.Constructor_shape_undetermined
         | (`Not_mixed | `Mixed _) as shape ->
             value_kind_immutable_record env ~loc ~visited ~depth
               ~num_nodes_visited ~params ~args labels (make_rep shape)
   in
+  let mixed_block shape =
+    let types =
+      Misc.Stdlib.Iarray.of_list_map (fun label -> Some label.Types.ld_type)
+        labels
+    in
+    let num_nodes_visited, fields =
+      value_kind_mixed_block env ~loc ~visited ~depth ~num_nodes_visited
+        ~shape types
+    in
+    of_shape num_nodes_visited fields
+  in
   match rep with
+  | Record_mixed shape ->
+      (match Lambda.classify_record_boxing shape with
+       | Void_immediate | Tagged _ -> num_nodes_visited, non_nullable Pintval
+       | Tagged_int32_if_fits | Tagged_float32_if_fits ->
+           num_nodes_visited, non_nullable Pgenval
+       | Boxed_float ->
+           num_nodes_visited, non_nullable (Pboxedfloatval Boxed_float64)
+       | Block -> mixed_block shape)
   | Record_undetermined ->
-      recompute (function
+      recompute ~get_operator:Types.field_kind_operator (function
         | `Not_mixed -> Types.Record_boxed
         | `Mixed shape -> Types.Record_mixed shape)
   | Record_inlined (tag, Constructor_undetermined, vrep) ->
-      recompute (fun shape ->
-        let shape =
-          match shape with
-          | `Not_mixed -> Types.Constructor_uniform_value
-          | `Mixed shape -> Types.Constructor_mixed shape
-        in
-        Types.Record_inlined (tag, shape, vrep))
+      (* CR zeisbach: consider computing this directly from the label, which
+         would require changing more sites that deal with [Record_inlined] *)
+      recompute ~get_operator:(fun _ -> Jkind_types.Kind_operator.Id)
+        (fun shape ->
+          let shape =
+            match shape with
+            | `Not_mixed -> Types.Constructor_uniform_value
+            | `Mixed shape -> Types.Constructor_mixed shape
+          in
+          Types.Record_inlined (tag, shape, vrep))
   | (Record_unboxed | (Record_inlined (_, _, Variant_unboxed))) -> begin
       (* CR layouts v1.5: This should only be reachable in the case of a missing
          cmi, according to the comment on scrape_ty.  Reevaluate whether it's
@@ -1175,52 +1211,32 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
     Misc.fatal_error
       "Typeopt.value_kind_record: unexpected variable representation"
   | Record_inlined (_, _, Variant_with_null) -> assert false
-  | Record_inlined (_, _, (Variant_boxed _ | Variant_extensible))
-  | Record_boxed | Record_float | Record_ufloat | Record_mixed _ -> begin
+  | Record_inlined (_, Constructor_mixed shape, _) ->
+      mixed_block shape
+  | Record_inlined (_, Constructor_immediate_all_void, _) -> assert false
+  | Record_inlined (_, Constructor_uniform_value, _)
+  | Record_boxed | Record_float | Record_ufloat -> begin
       let num_nodes_visited, fields =
-        match rep with
-        | Record_unboxed | Record_dummy _ | Record_undetermined
-        | Record_variable _
-        | Record_inlined (_, (Constructor_undetermined
-                             | Constructor_variable _
-                             | Constructor_immediate_all_void), _) ->
-            (* The outer match guards against this *)
-            assert false
-        | Record_inlined (_, Constructor_uniform_value, _)
-        | Record_boxed | Record_float | Record_ufloat ->
-            let num_nodes_visited, fields =
-              List.fold_left_map
-                (fun num_nodes_visited (label:Types.label_declaration) ->
-                  let num_nodes_visited = num_nodes_visited + 1 in
-                  let num_nodes_visited, field =
-                    (* We're using the `Pboxedfloatval` value kind for unboxed
-                      floats inside of records. This is kind of a lie, but
-                       that was already happening here due to the float record
-                      optimization. *)
-                    match rep with
-                    | Record_float | Record_ufloat ->
-                      num_nodes_visited,
-                      non_nullable (Pboxedfloatval Boxed_float64)
-                    | Record_inlined _ | Record_boxed ->
-                        value_kind env ~loc ~visited ~depth ~num_nodes_visited
-                          label.ld_type
-                    | Record_mixed _ | Record_unboxed | Record_dummy _
-                    | Record_undetermined | Record_variable _ ->
-                        (* The outer match guards against this *)
-                        assert false
-                  in
-                  num_nodes_visited, field)
-                num_nodes_visited labels
-            in
-            num_nodes_visited, Constructor_shape_uniform fields
-        | Record_inlined (_, Constructor_mixed shape, _)
-        | Record_mixed shape ->
-          value_kind_mixed_block env ~loc ~visited ~depth ~num_nodes_visited
-            ~shape
-              (Misc.Stdlib.Iarray.of_list_map
-                 (fun label -> Some label.Types.ld_type) labels)
+        List.fold_left_map
+          (fun num_nodes_visited (label : Types.label_declaration) ->
+            let num_nodes_visited = num_nodes_visited + 1 in
+            match rep with
+            | Record_float | Record_ufloat ->
+                (* We're using the `Pboxedfloatval` value kind for unboxed
+                   floats inside of records. This is kind of a lie, but
+                   that was already happening here due to the float record
+                   optimization. *)
+                num_nodes_visited, non_nullable (Pboxedfloatval Boxed_float64)
+            | Record_inlined _ | Record_boxed ->
+                value_kind env ~loc ~visited ~depth ~num_nodes_visited
+                  label.ld_type
+            | Record_mixed _ | Record_unboxed | Record_dummy _
+            | Record_undetermined | Record_variable _ ->
+                (* The outer match guards against this *)
+                assert false)
+          num_nodes_visited labels
       in
-      of_shape num_nodes_visited fields
+      of_shape num_nodes_visited (Constructor_shape_uniform fields)
     end
 
 and value_kind_tuple env ~loc ~visited ~depth ~num_nodes_visited elements =
@@ -1228,7 +1244,10 @@ and value_kind_tuple env ~loc ~visited ~depth ~num_nodes_visited elements =
   let tuple_kind constructor_shape =
     non_nullable (Pvariant { consts = []; non_consts = [0, constructor_shape] })
   in
-  match Typedecl.compute_block_shape env types with
+  match
+    Typedecl.compute_block_shape env
+      (List.map (fun ty -> ty, Jkind_types.Kind_operator.Addressable) types)
+  with
   | `Undetermined ->
     (* Some element's layout is unknown (e.g. [any]), so we can't know whether
        the tuple is mixed, but it is still a block with tag 0. *)

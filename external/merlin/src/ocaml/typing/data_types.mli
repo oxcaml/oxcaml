@@ -81,6 +81,9 @@ type unboxed_label_description =
 val label_declaration_of_label_description :
   'a gen_label_description -> label_declaration
 
+(** The declarations of all the labels in the type of the given label *)
+val all_label_declarations : 'a gen_label_description -> label_declaration list
+
 (** This type tracks the distinction between legacy records ([{ field }]) and
     unboxed records ([#{ field }]). Note that [Legacy] includes normal boxed
     records, as well as inlined and [[@@unboxed]] records.

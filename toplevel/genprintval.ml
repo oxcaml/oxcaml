@@ -384,11 +384,18 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
       | _ ->
           Outval_record_mixed (Mixed_block_shape.of_layouts shape)
 
-    let outval_rep_of_field_types env field_types =
-      match Typedecl.compute_block_shape env (field_types ()) with
+    let outval_rep_of_fields env fields =
+      match Typedecl.compute_block_shape env fields with
       | `Not_mixed -> Some Outval_record_boxed
       | `Mixed shape -> Some (outval_mixed_rep shape)
       | `Undetermined -> None
+
+    (* For positions that don't change addressability *)
+    let outval_rep_of_fields_without_making_addressable env field_types =
+      outval_rep_of_fields env
+        (List.map
+           (fun ty -> ty, Jkind_types.Kind_operator.Id)
+           (field_types ()))
 
     let first_field_pos_of_variant : Types.variant_representation -> int =
       function
@@ -407,7 +414,7 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
             | Constructor_mixed shape -> Some (outval_mixed_rep shape)
             | Constructor_immediate_all_void -> Some Outval_record_immediate
             | Constructor_undetermined ->
-                outval_rep_of_field_types env field_types
+                outval_rep_of_fields_without_making_addressable env field_types
             | Constructor_variable _ ->
                 Misc.fatal_error "variable constructor representation"
       in
@@ -415,7 +422,7 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
         (fun rep -> { rep; first_field_pos = first_field_pos_of_variant vrep })
         rep
 
-    let outval_rep_of_record env ~field_types
+    let outval_rep_of_record env ~lbl_list ~field_types
           (rep : Types.record_representation) =
       let not_inlined rep = { rep; first_field_pos = 0 } in
       match rep with
@@ -426,7 +433,12 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
           Some (not_inlined Outval_record_boxed)
       | Record_mixed shape -> Some (not_inlined (outval_mixed_rep shape))
       | Record_undetermined ->
-          Option.map not_inlined (outval_rep_of_field_types env field_types)
+          let fields =
+            List.map2
+              (fun lbl ty -> ty, Types.field_kind_operator lbl)
+              lbl_list (field_types ())
+          in
+          Option.map not_inlined (outval_rep_of_fields env fields)
       | Record_variable _ | Record_dummy _ ->
           Misc.fatal_error "variable or dummy record representation"
 
@@ -455,6 +467,11 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
             Mixed_block_shape.Field_for_printing.of_shape shape ~index:pos
           with
           | Void -> Void_field
+          | Singleton _
+            when not (is_real_block obj) || O.tag obj = Obj.double_tag ->
+              (* A singleton mixed record may itself be an immediate or a
+                 boxed float, rather than a block containing the field. *)
+              Abstract_field
           | Unboxed_product | Singleton _
             when not (Clflags.target_is_native ()) ->
               (* Only native code reorders a mixed block's fields; bytecode
@@ -522,7 +539,9 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
               Oval_stuff "<fun>"
           | Ttuple(labeled_tys) ->
               let field_types () = List.map snd labeled_tys in
-              begin match outval_rep_of_field_types env field_types with
+              begin match
+                outval_rep_of_fields_without_making_addressable env field_types
+              with
               | None -> Oval_stuff "<abstr>"
               | Some rep ->
                   Oval_tuple
@@ -663,7 +682,9 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
               in
               let list_ty = Predef.type_list ty_arg in
               let field_types () = [ty_arg; list_ty] in
-              match outval_rep_of_field_types env field_types with
+              match
+                outval_rep_of_fields_without_making_addressable env field_types
+              with
               | None -> Oval_stuff "<abstr>"
               | Some rep ->
                   Oval_list (List.rev (tree_of_conses [] rep depth obj list_ty))
@@ -867,7 +888,7 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
             let field_types =
               field_types_of_labels env lbl_list type_params ty_list
             in
-            match outval_rep_of_record env ~field_types rep with
+            match outval_rep_of_record env ~lbl_list ~field_types rep with
             | None -> Oval_stuff "<abstr>"
             | Some { rep; first_field_pos } ->
             tree_of_record_fields depth

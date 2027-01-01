@@ -91,7 +91,10 @@ type error =
   | Duplicate_label of string
   | Unboxed_atomic_label
   | Inherit_unsupported
+  | Inherit_in_inlined_record
+  | Inherit_in_unboxed_record
   | Inherit_mutable_label
+  | Inherit_with_represent_as_float_array
   | Recursive_abbrev of string * Env.t * reaching_type_path
   | Cycle_in_def of string * Env.t * reaching_type_path
   | Unboxed_recursion of string * Env.t * reaching_type_path
@@ -602,25 +605,40 @@ let transl_labels (type rep) ~(record_form : rep record_form) ~new_var_jkind
          Error.log_and_raise loc (Duplicate_label name);
        all_labels := String.Set.add name !all_labels)
     lbls;
-  let inherit_allowed =
-    match record_form with
-    | Legacy -> false
-    | Unboxed_product -> List.compare_length_with lbls 1 = 0
+  let inherit_unsupported loc =
+    let err =
+      match (kloc : jkind_sort_loc) with
+      | Inlined_record _ -> Inherit_in_inlined_record
+      | Record { unboxed = true } -> Inherit_in_unboxed_record
+      | Record { unboxed = false } | Record_unboxed_product | Cstr_tuple _
+      | Mixed_product | External | External_with_layout_poly ->
+        Inherit_unsupported
+    in
+    Error.log_and_raise loc err
   in
+  let rec check_inherit_labels = function
+    | [] -> ()
+    | { pld_inherit = Inherited; pld_mutable = Mutable; pld_loc; _ } :: _ ->
+      Error.log_and_raise pld_loc Inherit_mutable_label
+    (* [inherit] (without [mutable]) is allowed on only the last field of a
+       non-[@@unboxed] record. *)
+    | [{ pld_inherit = Inherited; pld_loc; _ }] ->
+      (match (kloc : jkind_sort_loc) with
+       | Record { unboxed = false } | Record_unboxed_product -> ()
+       | Record { unboxed = true } | Inlined_record _ | Cstr_tuple _
+       | Mixed_product | External | External_with_layout_poly ->
+         inherit_unsupported pld_loc)
+    | { pld_inherit = Inherited; pld_loc; _ } :: _ ->
+      inherit_unsupported pld_loc
+    | { pld_inherit = Not_inherited; _ } :: rest -> check_inherit_labels rest
+  in
+  check_inherit_labels lbls;
   let mk {pld_name=name;pld_inherit=inherit_;pld_mutable=mut;
           pld_modalities=modalities;pld_type=arg;pld_loc=loc;
           pld_attributes=attrs} =
     Builtin_attributes.warning_scope attrs
       (fun () ->
          let is_atomic = Builtin_attributes.has_atomic attrs in
-         (match inherit_ with
-          | Not_inherited -> ()
-          | Inherited ->
-            if not inherit_allowed then
-              Error.log_and_raise loc Inherit_unsupported;
-            (match mut with
-             | Mutable -> Error.log_and_raise loc Inherit_mutable_label
-             | Immutable -> ()));
          let mut : mutability =
           let mode = Mode.With_regionality.Comonadic.legacy in
           match mut, is_atomic with
@@ -1275,8 +1293,8 @@ let transl_declaration env sdecl (id, uid) =
               Jkind.Builtin.any ~why:Old_style_unboxed_type
             else
               (* See Note [Record_dummy] in [typing/types.mli] *)
-              Record_dummy { represent_as_float_array },
-              Jkind.for_non_float ~why:Boxed_record
+              let rep = Record_dummy { represent_as_float_array } in
+              rep, Jkind.for_boxed_record lbls' rep
           in
           Ttype_record lbls, Type_record(lbls', rep, None), jkind
       | Ptype_record_unboxed_product lbls ->
@@ -2030,14 +2048,16 @@ let mixed_product_shape loc elts kind =
     check_mixed_product_shape loc shape kind;
     shape) elts
 
-let compute_block_shape env types =
+let compute_block_shape env fields =
   let ts =
     Misc.Stdlib.List.map_option
-      (fun ty ->
-        let jkind = Ctype.type_jkind env ty in
+      (fun (ty, operator) ->
+        let jkind =
+          Jkind.apply_operator_l operator (Ctype.type_jkind env ty)
+        in
         let layout = Jkind.get_layout env jkind in
         Option.bind layout Types.mixed_block_element_of_const_layout)
-      types
+      fields
   in
   match ts with
   | None -> `Undetermined
@@ -2115,7 +2135,7 @@ type unrepresentable_record =
 
 let compute_record_repr
     loc lbl_reprs ~warn
-    ~values ~floats ~atomic_floats ~float64s ~non_float64_unboxed_fields
+    ~values ~floats ~atomic_floats ~addressable_float64s ~other_unboxed_fields
     ~voids ~first_any
     ~represent_as_float_array
   =
@@ -2135,13 +2155,13 @@ let compute_record_repr
   in
   match
     ( ~values, ~floats, ~atomic_floats,
-      ~float64s, ~non_float64_unboxed_fields, ~voids,
+      ~addressable_float64s, ~other_unboxed_fields, ~voids,
       ~first_any )
   with
   | ~first_any:(Some id), .. ->
     Result.Error (Unrepresentable_field (Ident.name id))
   | ~values:false, ~floats:false, ~atomic_floats:false,
-    ~float64s:true, ~non_float64_unboxed_fields:false,
+    ~addressable_float64s:true, ~other_unboxed_fields:false,
     ~voids:false, ~first_any:None ->
     if represent_as_float_array then
       Ok Record_ufloat
@@ -2151,19 +2171,17 @@ let compute_record_repr
       only when they're unboxed.
   *)
   | ~voids:true, ..
-  | ~floats:true, ~float64s:true, ..
-  | ~values:true, ~float64s:true, ..
-  | ~non_float64_unboxed_fields:true, .. ->
+  | ~floats:true, ~addressable_float64s:true, ..
+  | ~values:true, ~addressable_float64s:true, ..
+  | ~other_unboxed_fields:true, .. ->
     mixed_record ()
   (* value-only records are stored as boxed records *)
-  | ~values:true, ~float64s:false, ~non_float64_unboxed_fields:false,
+  | ~values:true, ~addressable_float64s:false, ~other_unboxed_fields:false,
       ~voids:false, .. ->
     Ok Record_boxed
-  (* All-nonatomic-float and all-nonatomic-float64 records are stored as
-      flat float records.
-  *)
+  (* All-nonatomic-float records are stored as flat float records. *)
   | ~values:false, ~floats:true, ~atomic_floats:false,
-      ~float64s:false, ~non_float64_unboxed_fields:false,
+      ~addressable_float64s:false, ~other_unboxed_fields:false,
       ~voids:false, ~first_any:None ->
     Ok Record_float
   (* Records with atomic float fields cannot use flat representation *)
@@ -2172,12 +2190,12 @@ let compute_record_repr
     then Location.prerr_warning loc Warnings.Atomic_float_record_boxed;
     Ok Record_boxed
   | ~values:false, ~floats:false, ~atomic_floats:false,
-      ~float64s:false, ~non_float64_unboxed_fields:false,
+      ~addressable_float64s:false, ~other_unboxed_fields:false,
       ~voids:false, ~first_any:None ->
     Misc.fatal_error "Typedecl.compute_record_repr: empty record"
 
 (* For tracking what types appear in record blocks. All product layouts
-   count only as a [non_float64_unboxed_field], even if it's a
+   count only as an [other_unboxed_field], even if it's a
    [float64 & float64] or [void & void].
 *)
 type element_repr_summary =
@@ -2187,10 +2205,11 @@ type element_repr_summary =
         has layout value and is known to be a float.
      *)
      mutable atomic_floats : bool;
-     mutable float64s : bool;
-     mutable non_float64_unboxed_fields : bool;
-     (* Includes product containing void *)
-     mutable voids : bool;
+     mutable addressable_float64s : bool;
+     mutable other_unboxed_fields : bool;
+     (* Includes [inherit] fields of layout [float64], and all products, even
+        those of [void]s. *)
+    mutable voids : bool;
      mutable first_any : Ident.t option;
   }
 
@@ -2198,13 +2217,16 @@ let compute_repr_summary env lbls =
   let reprs =
     List.map
       (fun ((lbl : Types.label_declaration), jkind) ->
-        let repr = mixed_block_element_of_jkind env jkind in
+        let repr =
+          mixed_block_element_of_jkind env
+            (Jkind.apply_operator_l (Types.field_kind_operator lbl) jkind)
+        in
         { lbl; jkind; repr })
       (update_label_sorts env lbls)
   in
   let repr_summary =
     { values = false; floats = false; atomic_floats = false;
-      float64s = false; non_float64_unboxed_fields = false; voids = false;
+      addressable_float64s = false; other_unboxed_fields = false; voids = false;
       first_any = None;
     }
   in
@@ -2219,11 +2241,12 @@ let compute_repr_summary env lbls =
         | None -> add_any lbl.Types.ld_id
         | Some elt -> begin
           let rec summarize : mixed_block_element -> unit = function
-            | Float64 -> repr_summary.float64s <- true
-            | Float32 | Bits8 | Bits16 | Bits32 | Bits64
+            | Addressable Float64 ->
+                repr_summary.addressable_float64s <- true
+            | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
             | Vec128 | Vec256 | Vec512 | Mask | Word
             | Untagged_immediate | Product _ ->
-                repr_summary.non_float64_unboxed_fields <- true
+                repr_summary.other_unboxed_fields <- true
             | Scannable _ ->
                 (* Fields of type [float] are tracked separately so that
                    all-float records can be [Record_float]. *)
@@ -2272,29 +2295,10 @@ let compute_record_kind (type rep) env loc (form : rep record_form)
   | Legacy, _, Record_dummy _
   | Unboxed_product, _, _ ->
     let reprs, repr_summary = compute_repr_summary env lbls in
-    let jkind =
-      match form with
-      | Legacy ->
-          Jkind.for_boxed_record (List.map (fun { lbl; _ } -> lbl) reprs)
-      | Unboxed_product ->
-        let lbls_with_layouts =
-          List.map
-            (fun { lbl; jkind; _ } ->
-                let layout =
-                  match Jkind.extract_layout env jkind with
-                  | Ok layout -> layout
-                  | Error _ ->
-                      Jkind.Layout.Any Jkind_types.Scannable_axes.max
-                in
-                lbl, layout)
-            reprs
-        in
-        Jkind.for_unboxed_record lbls_with_layouts
-    in
     let rep : (rep, _) Result.t =
       (* CR layouts: improve the readability of this match *)
-      let { values; floats; atomic_floats; float64s;
-             non_float64_unboxed_fields; voids; first_any } = repr_summary
+      let { values; floats; atomic_floats; addressable_float64s;
+             other_unboxed_fields; voids; first_any } = repr_summary
       in
       match form with
       | Legacy ->
@@ -2306,12 +2310,21 @@ let compute_record_kind (type rep) env loc (form : rep record_form)
         in
         let rep =
           compute_record_repr loc reprs ~represent_as_float_array ~warn
-            ~values ~floats ~atomic_floats ~float64s ~non_float64_unboxed_fields
-            ~voids ~first_any
+            ~values ~floats ~atomic_floats ~addressable_float64s
+            ~other_unboxed_fields ~voids ~first_any
         in
-        if represent_as_float_array && rep <> Ok Record_ufloat then
+        if represent_as_float_array && rep <> Ok Record_ufloat then begin
+          List.iter
+            (fun { lbl; repr; _ } ->
+              match repr, lbl.Types.ld_inherit with
+              | Some Float64, Inherited ->
+                Error.log_and_raise lbl.ld_loc
+                  Inherit_with_represent_as_float_array
+              | _ -> ())
+            reprs;
           Error.log_and_raise loc
-            (Bad_represent_as_float_array_attribute);
+            (Bad_represent_as_float_array_attribute)
+        end;
         rep
       | Unboxed_product ->
         (match first_any with
@@ -2327,7 +2340,26 @@ let compute_record_kind (type rep) env loc (form : rep record_form)
          | Legacy -> Record_undetermined
          | Unboxed_product -> Record_unboxed_product_undetermined)
     in
-    List.map (fun { lbl; _ } -> lbl) reprs, rep, jkind
+    let lbls = List.map (fun { lbl; _ } -> lbl) reprs in
+    let jkind =
+      match form with
+      | Legacy -> Jkind.for_boxed_record lbls rep
+      | Unboxed_product ->
+        let lbls_with_layouts =
+          List.map
+            (fun { lbl; jkind; _ } ->
+                let layout =
+                  match Jkind.extract_layout env jkind with
+                  | Ok layout -> layout
+                  | Error _ ->
+                      Jkind.Layout.Any Jkind_types.Scannable_axes.max
+                in
+                lbl, layout)
+            reprs
+        in
+        Jkind.for_unboxed_record lbls_with_layouts
+    in
+    lbls, rep, jkind
   | Legacy, _,
     (Record_boxed | Record_inlined _ | Record_float | Record_mixed _
           | Record_ufloat | Record_unboxed | Record_undetermined
@@ -5705,11 +5737,23 @@ let report_error ~loc = function
       Location.errorf ~loc "Unboxed record labels cannot be atomic"
   | Inherit_unsupported ->
       Location.errorf ~loc
-        "%a is only supported on the sole field of an unboxed record"
+        "%a is only supported on the last field of a record"
         Style.inline_code "inherit"
+  | Inherit_in_inlined_record ->
+      Location.errorf ~loc
+        "%a is not supported on inlined records"
+        Style.inline_code "inherit"
+  | Inherit_in_unboxed_record ->
+      Location.errorf ~loc
+        "%a is not supported on %a records"
+        Style.inline_code "inherit" Style.inline_code "[@@unboxed]"
   | Inherit_mutable_label ->
       Location.errorf ~loc "%a fields cannot be mutable"
         Style.inline_code "inherit"
+  | Inherit_with_represent_as_float_array ->
+      Location.errorf ~loc "%a fields are not allowed in records with %a"
+        Style.inline_code "inherit"
+        Style.inline_code "[@@represent_as_float_array]"
   | Recursive_abbrev (s, env, reaching_path) ->
       let reaching_path = Reaching_path.simplify reaching_path in
       Printtyp.wrap_printing_env ~error:true env @@ fun () ->

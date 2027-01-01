@@ -374,39 +374,26 @@ let read_mixed_field shape ~path block =
   in
   copy_unboxed_product shape ~path read_expr
 
-(* Many groups of layouts are boxed similarly, so we factor out the
-   identification of those groups via [boxing_classification]s *)
-type boxing_classification =
-  | Unchanged
-  | Int32_tagged_if_fits
-  | Float32_tagged_if_fits
-  | Block
-
-let classify_layout_for_boxing ~prim_name (layout : Lambda.layout) =
+let classify_boxing ~prim_name (layout : Lambda.layout) =
   match layout with
-  (* Since unboxed versions are actually boxed, we don't need to do anything.
-     These cases are not mutable, so no need to (deeply) copy. *)
-  | Punboxed_or_untagged_integer (Untagged_int | Untagged_int8 | Untagged_int16)
-  | Punboxed_float Unboxed_float64
-  | Pvoid ->
-    Unchanged
-  | Punboxed_or_untagged_integer Unboxed_int32 -> Int32_tagged_if_fits
-  | Punboxed_float Unboxed_float32 -> Float32_tagged_if_fits
-  (* Everything else is boxed like a record with a single field of that layout,
-     which may be mutable. *)
-  | Pvalue _
-  | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
-  | Punboxed_product _ | Paddressable _ ->
-    Block
   | Punboxed_vector _ | Punboxed_mask ->
     Misc.fatal_errorf
       "Blambda_of_lambda: %s: vector or mask layout %a should have been \
        rejected by [Slambda.check_box_layout]"
       prim_name Printlambda.layout layout
-  | Ptop -> Misc.fatal_errorf "Blambda_of_lambda: %s: Ptop layout" prim_name
-  | Pbottom ->
-    Misc.fatal_errorf "Blambda_of_lambda: %s: Pbottom layout" prim_name
-  | Psplicevar ident -> Lambda.fatal_error_unevaluated_splice_var ident
+  | Punboxed_product _ ->
+    (* CR box: in the future, we would like to box some products without
+       addressable components, like [bits8 inherit & empty], as immediates.
+       Today, there are no inhabited types with such layouts. When we support
+       multiple inherit fields, this will have to change.
+
+       The value kind we give boxes of these layouts is inaccurate today, since
+       we give such boxes [Pintval]. This is not a problem because (a) bytecode
+       does not take advantage of this info, and (b) they are uninhabited. *)
+    Lambda.Block
+  | Pvoid | Pvalue _ | Punboxed_or_untagged_integer _ | Punboxed_float _
+  | Paddressable _ | Ptop | Pbottom | Psplicevar _ ->
+    Lambda.classify_boxing layout
 
 (** [in_place_copy_array_slice ~length ~offset ~array ~elt] evaluates [length],
     then [offset], then [array], binding each to a local. Then, for each [i] in
@@ -1354,13 +1341,15 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
       let make_block field =
         pseudo_event (make_mixed_block ~tag:0 [| layout |] [field])
       in
-      match classify_layout_for_boxing ~prim_name:"Pbox" layout with
-      | Unchanged -> arg
-      | Int32_tagged_if_fits ->
+      match classify_boxing ~prim_name:"Pbox" layout with
+      (* Since unboxed versions are actually boxed, we don't need to do anything.
+         These cases are not mutable, so no need to (deeply) copy. *)
+      | Tagged _ | Boxed_float | Void_immediate -> arg
+      | Tagged_int32_if_fits ->
         if_32_bits_fit_in_immediate arg
           ~ifso:(ccall "caml_int32_to_int")
           ~ifnot:make_block
-      | Float32_tagged_if_fits ->
+      | Tagged_float32_if_fits ->
         if_32_bits_fit_in_immediate arg
           ~ifso:(fun x ->
             ccall "caml_int32_to_int" (ccall "caml_float32_to_bits_bytecode" x))
@@ -1376,13 +1365,13 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
       (* A block is read like the only field of a record whose only field has
          this layout, with [Pmixedfield]. *)
       let read_field block = read_mixed_field [| layout |] ~path:[0] block in
-      match classify_layout_for_boxing ~prim_name:"Punbox" layout with
-      | Unchanged -> arg
-      | Int32_tagged_if_fits ->
+      match classify_boxing ~prim_name:"Punbox" layout with
+      | Tagged _ | Boxed_float | Void_immediate -> arg
+      | Tagged_int32_if_fits ->
         if_32_bits_fit_in_immediate arg
           ~ifso:(ccall "caml_int32_of_int")
           ~ifnot:read_field
-      | Float32_tagged_if_fits ->
+      | Tagged_float32_if_fits ->
         if_32_bits_fit_in_immediate arg
           ~ifso:(fun x ->
             ccall "caml_float32_of_bits_bytecode" (ccall "caml_int32_of_int" x))

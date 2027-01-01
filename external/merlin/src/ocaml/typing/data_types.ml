@@ -100,6 +100,9 @@ let label_declaration_of_label_description lbl =
     ld_uid = lbl.lbl_uid;
   }
 
+let all_label_declarations lbl =
+  Array.to_list (Array.map label_declaration_of_label_description lbl.lbl_all)
+
 type _ record_form =
   | Legacy : record_representation record_form
   | Unboxed_product : record_unboxed_product_representation record_form

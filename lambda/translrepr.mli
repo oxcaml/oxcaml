@@ -28,10 +28,14 @@
 (* Translation of type-level representations to Lambda *)
 
 (* Translate record representations to Lambda, defaulting unfilled
-   sorts and turning generalized sorts into splices. *)
+   sorts and turning generalized sorts into splices. [labels] determine
+   addressability. *)
+(* CR zeisbach: consider alternative of passing in kind operators. this is
+   noisier at call sites, though. *)
 val transl_record_representation :
   Env.t ->
   Location.t ->
+  labels:Data_types.label_description array ->
   Types.record_representation ->
   Lambda.record_representation
 
@@ -42,6 +46,7 @@ val transl_record_representation :
 val transl_record_representation_and_sorts :
   Env.t ->
   Location.t ->
+  labels:Data_types.label_description array ->
   Types.record_representation ->
   Lambda.record_representation * variable_sorts:Jkind.Sort.Const.t array option
 

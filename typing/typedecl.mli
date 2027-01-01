@@ -123,7 +123,7 @@ val mixed_block_element_of_jkind :
 
 (* Does not default sorts or check whether the block can be constructed. *)
 val compute_block_shape :
-    Env.t -> type_expr list ->
+    Env.t -> (type_expr * Jkind_types.Kind_operator.t) list ->
     [ `Not_mixed | `Mixed of mixed_product_shape | `Undetermined ]
 
 type native_repr_kind =
@@ -185,7 +185,10 @@ type error =
   | Duplicate_label of string
   | Unboxed_atomic_label
   | Inherit_unsupported
+  | Inherit_in_inlined_record
+  | Inherit_in_unboxed_record
   | Inherit_mutable_label
+  | Inherit_with_represent_as_float_array
   | Recursive_abbrev of string * Env.t * reaching_type_path
   | Cycle_in_def of string * Env.t * reaching_type_path
   | Unboxed_recursion of string * Env.t * reaching_type_path

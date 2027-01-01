@@ -325,6 +325,7 @@ type error =
         err : Modality.equate_error }
   | Block_path_polymorphic_field of
       block_path_kind * Longident.t
+  | Block_path_inherit_field of block_path_kind * Longident.t
   | Submode_failed of With_regionality.error * submode_reason
   | Curried_application_complete of
       arg_label * Mode.With_locality.error * [`Prefix|`Single_arg|`Entire_apply]
@@ -1826,6 +1827,13 @@ let check_block_path ~loc ~env kind ba uas =
     Error.log_and_raise lid.loc env err
   in
   let check_label_access lid (label : _ gen_label_description) =
+    (* CR address-patterns: We ban all deref patterns through inherit fields.
+       This is over-approximate: we can support deref patterns for all
+       positions that are addressably _stored_, e.g. for an inherit field
+       containing something of addressable kind. *)
+    (match label.lbl_inherit with
+     | Inherited -> error lid (Block_path_inherit_field (kind, lid.txt))
+     | Not_inherited -> ());
     (* Mutable paths to polymorphic fields would allow writing
        non-polymorphic values. Dereference patterns are not supported on
        polymorphic fields at all: we don't want polymorphic types to be the
@@ -7768,7 +7776,11 @@ and type_expect_
           | Record_unboxed
           | Record_inlined (_, _, (Variant_unboxed | Variant_with_null))
             -> false
-          | Record_boxed | Record_float | Record_ufloat | Record_mixed _
+          | Record_mixed _ ->
+            (* CR box: this is imprecise, since singleton [inherit] records
+               may not allocate. As a result, [stack_] is accepted too often. *)
+            true
+          | Record_boxed | Record_float | Record_ufloat
           | Record_inlined (_, _, (Variant_boxed _ | Variant_extensible))
           | Record_undetermined | Record_variable _
             -> true
@@ -8013,6 +8025,13 @@ and type_expect_
       let exp_desc =
         match record_form with
         | Legacy ->
+          (match overwrite with
+           | Overwriting _
+             when record_might_use_box_primitives
+                    (Data_types.all_label_declarations representative_label)
+                    representation ->
+               Error.log_and_raise loc env Overwrite_of_invalid_term
+           | Overwriting _ | No_overwrite | Assigning _ -> ());
           let extended_expression =
             match opt_exp with
             | None -> None
@@ -12129,11 +12148,7 @@ and type_construct ~overwrite ~sexp env (expected_mode : expected_mode) lid sarg
           let (ty_args, ty_res, _) =
             instance_constructor Keep_existentials_flexible constr
           in
-          let dummy_repres =
-            (* This shouldn't be used anywhere, so make it highly unlikely to be
-               accidentally correct *)
-            Types.Constructor_mixed [| Float32 |]
-          in
+          let dummy_repres = Types.dummy_constructor_representation in
           let texp =
             re {
             exp_desc = Texp_construct(lid, constr, dummy_repres, [], None);
@@ -14970,6 +14985,11 @@ let report_error ~loc env =
     Location.errorf ~loc
       "%s do not support polymorphic record fields@ (here %a)."
       (block_path_kind_name kind) quoted_longident lid
+  | Block_path_inherit_field (kind, lid) ->
+    Location.errorf ~loc
+      "%s cannot go through the %a field %a."
+      (block_path_kind_name kind) Style.inline_code "inherit"
+      quoted_longident lid
   | Submode_failed(e, submode_reason) ->
     let Mode.With_regionality.Error (ax, _) =
       Mode.With_regionality.to_simple_error
