@@ -140,8 +140,8 @@ box_unbox_float32:
   ret
 |}]
 
-(* Boxed as blocks, which are treated as mutable, so [box (unbox x)] must
-   allocate a fresh block *)
+(* Boxed as blocks. [box (unbox x)] can fold away only when the type of [x]
+   shows that the block is immutable. *)
 
 let unbox_box_int64 (x : int64_u) = unbox (box x)
 [%%expect_asm X86_64{|
@@ -149,24 +149,18 @@ unbox_box_int64:
   ret
 |}]
 
-(* CR box: If we lower to flambda based on the type (and not just the layout),
-   we could learn that [int64_u] is immutable and thus this can be simplified.
-   Mutable kinds might also improve this situation. See internal ticket 8555. *)
+(* [int64_u box] can't hide a mutable record, so it is immutable *)
 let box_unbox_int64 (x : int64_u box) = box (unbox x)
 [%%expect_asm X86_64{|
 box_unbox_int64:
-  subq  $8, %rsp
-  movq  %rax, %rbx
-  subq  $16, %r15
-  cmpq  (%r14), %r15
-  jb    <hidden GC jump pad>
-.L0:
-  leaq  8(%r15), %rax
-  movabsq $72057594037928960, %rdi
-  movq  %rdi, -8(%rax)
-  movq  (%rbx), %rbx
-  movq  %rbx, (%rax)
-  addq  $8, %rsp
+  ret
+|}]
+
+(* An immutable constant box is static *)
+let box_constant_int64 () = box #42L
+[%%expect_asm X86_64{|
+box_constant_int64:
+  movq  <hidden PC-relative offset>(%rip), %rax
   ret
 |}]
 
@@ -176,9 +170,21 @@ unbox_box_nativeint:
   ret
 |}]
 
+let box_unbox_nativeint (x : nativeint_u box) = box (unbox x)
+[%%expect_asm X86_64{|
+box_unbox_nativeint:
+  ret
+|}]
+
 let unbox_box_value (x : string) = unbox (box x)
 [%%expect_asm X86_64{|
 unbox_box_value:
+  ret
+|}]
+
+let box_unbox_value (x : string box) = box (unbox x)
+[%%expect_asm X86_64{|
+box_unbox_value:
   ret
 |}]
 
@@ -188,9 +194,22 @@ unbox_box_values:
   ret
 |}]
 
+(* [#(int * string) box] is [int * string] *)
+let box_unbox_values (x : #(int * string) box) = box (unbox x)
+[%%expect_asm X86_64{|
+box_unbox_values:
+  ret
+|}]
+
 let unbox_box_mixed (x : #(int64_u * string * float#)) = unbox (box x)
 [%%expect_asm X86_64{|
 unbox_box_mixed:
+  ret
+|}]
+
+let box_unbox_mixed (x : #(int64_u * string * float#) box) = box (unbox x)
+[%%expect_asm X86_64{|
+box_unbox_mixed:
   ret
 |}]
 
@@ -226,6 +245,47 @@ unbox_box_addressable_float:
   ret
 |}]
 
+let box_unbox_addressable_int8 (x : ai8# box) = box (unbox x)
+[%%expect_asm X86_64{|
+box_unbox_addressable_int8:
+  ret
+|}]
+
+let box_unbox_addressable_int32 (x : ai32# box) = box (unbox x)
+[%%expect_asm X86_64{|
+box_unbox_addressable_int32:
+  ret
+|}]
+
+let box_unbox_addressable_float32 (x : af32# box) = box (unbox x)
+[%%expect_asm X86_64{|
+box_unbox_addressable_float32:
+  ret
+|}]
+
+let box_unbox_addressable_float (x : af64# box) = box (unbox x)
+[%%expect_asm X86_64{|
+box_unbox_addressable_float:
+  ret
+|}]
+
+(* Reads of an immutable field of a record with mutable fields agree, so
+   [i == i'] folds to [true] *)
+
+type mixed = { mutable m : int64_u; i : string }
+
+external unbox_mixed : mixed -> mixed# = "%unbox"
+
+let unbox_immutable_field_twice (x : mixed) =
+  let #{ m = _; i } = unbox_mixed x in
+  let #{ m = _; i = i' } = unbox_mixed x in
+  i == i'
+[%%expect_asm X86_64{|
+unbox_immutable_field_twice:
+  movl  $3, %eax
+  ret
+|}]
+
 (* An [inherit] field is not addressable, so it is boxed like the bare number *)
 
 type ii8 = #{ inherit ii8 : int8# }
@@ -236,5 +296,15 @@ let unbox_box_inherit_int8 (x : ii8) = unbox (box x)
 unbox_box_inherit_int8:
   salq  $56, %rax
   sarq  $56, %rax
+  ret
+|}]
+
+(* CR box: redundant sign extension and retagging. See internal ticket 8555. *)
+let box_unbox_inherit_int8 (x : ii8 box) = box (unbox x)
+[%%expect_asm X86_64{|
+box_unbox_inherit_int8:
+  salq  $55, %rax
+  sarq  $55, %rax
+  orq   $1, %rax
   ret
 |}]

@@ -2024,10 +2024,10 @@ let convert_block_creation ~machine_width ~prim_name tag (shape : L.block_shape)
     in
     [Variadic (Make_block (Mixed (tag, kind_shape), mutability, mode), args)]
 
-let convert_block_unboxing ~machine_width tag (shape : L.mixed_block_shape) mut
-    (arg : H.simple_or_prim) : H.expr_primitive list =
-  let num_elements = Iarray.length shape in
-  let shape = Mixed_block_shape.of_layouts shape in
+let convert_block_unboxing ~machine_width tag
+    (reads : L.layout_with_read_semantics) (arg : H.simple_or_prim) :
+    H.expr_primitive list =
+  let shape = Mixed_block_shape.of_layouts [| L.strip_read_semantics reads |] in
   let flattened_reordered_shape =
     Mixed_block_shape.flattened_reordered_shape shape
   in
@@ -2038,20 +2038,26 @@ let convert_block_unboxing ~machine_width tag (shape : L.mixed_block_shape) mut
       (Target_ocaml_int.of_int machine_width
          (Array.length flattened_reordered_shape))
   in
-  let all_indices =
-    List.init num_elements (fun i ->
-        Mixed_block_shape.lookup_path_producing_new_indexes shape [i])
-    |> List.concat
+  let rec loads rev_path (reads : L.layout_with_read_semantics) =
+    match reads with
+    | Reads (_, sem) ->
+      let mut = convert_field_read_semantics sem in
+      List.map
+        (fun index : H.expr_primitive ->
+          let field = Target_ocaml_int.of_int machine_width index in
+          let kind =
+            H.block_access_kind_of_mixed_field_element ~kind_shape ~tag ~size
+              flattened_reordered_shape.(index)
+          in
+          Unary (Block_load { kind; mut; field }, arg))
+        (Mixed_block_shape.lookup_path_producing_new_indexes shape
+           (List.rev rev_path))
+    | Product_reads elements ->
+      List.concat
+        (List.init (Iarray.length elements) (fun i ->
+             loads (i :: rev_path) (Iarray.get elements i)))
   in
-  List.map
-    (fun index : H.expr_primitive ->
-      let field = Target_ocaml_int.of_int machine_width index in
-      let kind =
-        H.block_access_kind_of_mixed_field_element ~kind_shape ~tag ~size
-          flattened_reordered_shape.(index)
-      in
-      Unary (Block_load { kind; mut; field }, arg))
-    all_indices
+  loads [0] reads
 
 (* Primitive conversion *)
 let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
@@ -3634,7 +3640,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
   | Pset_pinned_ptr layout, [[idx]; new_values] ->
     convert_pset_indirect ~machine_width ~dbg prim Into_heap layout
       ~ptr:null_base ~idx ~new_values
-  | Pbox (layout, mode), [args] -> (
+  | Pbox (layout, mutability, mode), [args] -> (
     let mode =
       Alloc_mode.For_allocations.from_lambda mode ~current_alloc_region
         ~current_region
@@ -3651,26 +3657,23 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
         Printlambda.layout layout
     | Block shape, _ ->
       (* A boxed all-void product must be [Immutable] for the middle-end *)
-      (* CR box: we default to [Mutable], but we should consider storing
-         mutability information in the primitive and refining it from the type
-         to get better code generation. For now, we don't, and instead choose to
-         be entirely layout directed. *)
       let mutability =
-        if List.is_empty args then Mutability.Immutable else Mutability.Mutable
+        if List.is_empty args
+        then Mutability.Immutable
+        else Mutability.from_lambda mutability
       in
       convert_block_creation ~machine_width ~prim_name:"Pbox" Tag.Scannable.zero
         (Shape shape) mutability mode args)
-  | Punbox layout, [[arg]] -> (
-    match boxed_representation ~machine_width ~prim_name:"Punbox" layout with
+  | Punbox reads, [[arg]] -> (
+    match
+      boxed_representation ~machine_width ~prim_name:"Punbox"
+        (L.strip_read_semantics reads)
+    with
     | Tagged kind -> [untag_naked ~prim_name:"Punbox" kind arg]
     | Boxed_number kind -> [Unary (Unbox_number kind, arg)]
     | Void_immediate -> []
-    | Block shape ->
-      (* CR box: always [Mutable], see [Pbox] above. In this case, we may
-         actually want to store a list of mutabilities to determine which fields
-         should be read (im)mutably. *)
-      let mut = Mutability.Mutable in
-      convert_block_unboxing ~machine_width Tag.Scannable.zero shape mut arg)
+    | Block _ ->
+      convert_block_unboxing ~machine_width Tag.Scannable.zero reads arg)
   | (Praise _ | Pccall _), _ ->
     Misc.fatal_errorf
       "Closure_conversion.convert_primitive: Primitive %a (%a) shouldn't be \

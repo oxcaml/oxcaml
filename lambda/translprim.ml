@@ -1435,12 +1435,14 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
       (* Layouts containing splices are checked after static evaluation *)
       if not (Lambda.mixed_block_shape_has_splices [| layout |]) then
         Slambda.check_box_layout ~loc ~is_unboxing:false layout;
-      Primitive(Pbox (layout, mode), 1)
+      (* We conservatively say that this may be mutable *)
+      Primitive(Pbox (layout, Mutable, mode), 1)
     | "%unbox" ->
       (* Layouts containing splices are checked after static evaluation *)
       if not (Lambda.mixed_block_shape_has_splices [| layout |]) then
         Slambda.check_box_layout ~loc ~is_unboxing:true layout;
-      Primitive(Punbox layout, 1)
+      (* We conservatively say that this may be mutable *)
+      Primitive(Punbox (Reads (layout, Reads_vary)), 1)
     | s when String.length s > 0 && s.[0] = '%' ->
       (match String.Map.find_opt s (Lazy.force indexing_primitives) with
        | Some prim -> prim ~mode
@@ -2052,6 +2054,16 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
                            mode), arity))
       else None
     end
+  | Primitive (Pbox (layout, mut, mode), arity), _ ->
+    let box_mut = box_type_mut env res_ty in
+    if mut = box_mut then None
+    else Some (Primitive (Pbox (layout, box_mut, mode), arity))
+  | Primitive (Punbox reads, arity), [p] ->
+    let box_reads =
+      box_type_read_semantics env p (Lambda.strip_read_semantics reads)
+    in
+    if reads = box_reads then None
+    else Some (Primitive (Punbox box_reads, arity))
   | Comparison(comp, Compare_generic), p1 :: _ ->
     if (has_constant_constructor
         && simplify_constant_constructor comp) then begin

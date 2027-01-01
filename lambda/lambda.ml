@@ -505,8 +505,8 @@ type primitive =
   | Pget_ext_ptr of layout * Asttypes.mutable_flag
   | Pset_ext_ptr of layout * modify_mode
   | Pset_pinned_ptr of layout
-  | Pbox of layout * locality_mode
-  | Punbox of layout
+  | Pbox of layout * mutable_flag * locality_mode
+  | Punbox of layout_with_read_semantics
 
 and extern_repr =
   | Same_as_ocaml_repr of Jkind.Sort.Const.t
@@ -561,6 +561,10 @@ and block_shape =
   | Shape of mixed_block_shape
 
 and mixed_block_shape = layout iarray
+
+and layout_with_read_semantics =
+  | Reads of layout * field_read_semantics
+  | Product_reads of layout_with_read_semantics iarray
 
 and record_representation =
   | Record_unboxed
@@ -1034,6 +1038,26 @@ let rec classify_boxing = function
   | Ptop -> Misc.fatal_error "Lambda.classify_boxing: Ptop layout"
   | Pbottom -> Misc.fatal_error "Lambda.classify_boxing: Pbottom layout"
   | Psplicevar ident -> fatal_error_unevaluated_splice_var ident
+
+let box_value_kind layout (mut : mutable_flag) =
+  match classify_boxing layout with
+  | Void_immediate | Tagged _ -> Pintval
+  | Boxed_float -> Pboxedfloatval Boxed_float64
+  | Block -> (
+    match mut with
+    (* as with records: only immutable get better value kinds. *)
+    | Mutable -> Pgenval
+    | Immutable | Immutable_unique ->
+      Pvariant
+        { consts = []; non_consts = [0, Constructor_shape_mixed [| layout |]] })
+  (* Unknown how we will box: either an immediate or a block, depending on the
+     target platform. *)
+  | Tagged_int32_if_fits | Tagged_float32_if_fits -> Pgenval
+
+let rec strip_read_semantics = function
+  | Reads (layout, _) -> layout
+  | Product_reads elements ->
+    Punboxed_product (Iarray.map strip_read_semantics elements)
 
 let rec equal_ignorable_product_element_kind k1 k2 =
   match k1, k2 with
@@ -2174,9 +2198,10 @@ let sort_vars_of_primitive = function
   | Patomic_exchange_idx { layout; mode = _ }
   | Patomic_compare_exchange_idx { layout; mode = _ }
   | Patomic_compare_set_idx { layout; mode = _ }
-  | Pbox (layout, _)
-  | Punbox layout ->
+  | Pbox (layout, _, _) ->
       sort_vars_of_layout layout
+  | Punbox reads ->
+      sort_vars_of_layout (strip_read_semantics reads)
   | Pbytes_to_string | Pbytes_of_string | Pignore
   | Pgetglobal _
   | Pgetpredef _ | Pmakefloatblock _ | Pmakeufloatblock _ | Pmakelazyblock _
@@ -3193,7 +3218,7 @@ let primitive_may_allocate : primitive -> locality_mode option = function
   | Punbox_mask -> None
   | Pbox_mask m -> Some m
   | Punbox_unit -> None
-  | Pbox (_, m) ->
+  | Pbox (_, _, m) ->
     (* CR box: [Pbox] doesn't actually allocate when its layout boxes as an
        immediate, so this over-approximates. As a result, [stack_] is accepted
        on such boxes / [inherit] records. *)
@@ -3916,7 +3941,7 @@ let primitive_result_layout (p : primitive) =
   | Pset_ext_ptr _ -> layout_unit
   | Pset_pinned_ptr _ -> layout_unit
   (* This should be updated alongside [implied_box_axes]. *)
-  | Pbox (Punboxed_vector v, _) -> (
+  | Pbox (Punboxed_vector v, _, _) -> (
     match v with
     | Unboxed_vec128 -> layout_boxed_vector Boxed_vec128
     | Unboxed_vec256 -> layout_boxed_vector Boxed_vec256
@@ -3925,19 +3950,10 @@ let primitive_result_layout (p : primitive) =
       ( ( Pvoid | Pvalue _ | Punboxed_or_untagged_integer _ | Punboxed_float _
         | Punboxed_product _ | Punboxed_mask | Paddressable _ | Ptop | Pbottom
         | Psplicevar _ ) as layout,
-        _ ) -> (
-    match classify_boxing layout with
-    | Void_immediate -> layout_unit
-    | Tagged _ -> layout_int
-    | Boxed_float -> layout_boxed_float Boxed_float64
-    (* CR box: If we add mutability tracking (depending on when specialization
-       happens), we could compute more precise layouts for blocks, like that
-       of a tuple. *)
-    | Block -> layout_block
-    (* Unknown how we will box: either an immediate or a block, depending on
-       the target platform. *)
-    | Tagged_int32_if_fits | Tagged_float32_if_fits -> non_null_value Pgenval)
-  | Punbox layout -> layout
+        mut,
+        _ ) ->
+    non_null_value (box_value_kind layout mut)
+  | Punbox reads -> strip_read_semantics reads
 
 let array_ref_kind mode = function
   | Pgenarray -> Pgenarray_ref mode
