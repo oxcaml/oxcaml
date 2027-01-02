@@ -84,3 +84,63 @@ Error: This pattern matches values of type "$a"
          because of the definition of d at line 1, characters 0-24.
        No .cmi file found containing $a.
 |}]
+
+(* Nested alias patterns *)
+let f (x : d) = match x with ((B _ as y) | (A as y)) as d -> (d, y)
+[%%expect {|
+Line 1, characters 33-34:
+1 | let f (x : d) = match x with ((B _ as y) | (A as y)) as d -> (d, y)
+                                     ^
+Error: This pattern matches values of type "$a"
+       but a pattern was expected which matches values of type "('a : value)"
+       The layout of $a is any
+         because the .cmi file for $a is missing.
+       But the layout of $a must be a value layout
+         because of the definition of d at line 1, characters 0-24.
+       No .cmi file found containing $a.
+|}]
+
+type 'a w = WL : d -> [> `Left ] w | WR : d -> [> `Right ] w
+[%%expect {|
+type 'a w = WL : d -> [> `Left ] w | WR : d -> [> `Right ] w
+|}]
+
+(* Constructors without existentials still get refined *)
+let left : [ `Left | `Right ] w -> [ `Left ] w = function
+  | (WL A | WL (B _)) as w -> w
+  | WR _ -> assert false
+[%%expect {|
+Line 2, characters 18-19:
+2 |   | (WL A | WL (B _)) as w -> w
+                      ^
+Error: This pattern matches values of type "$a"
+       but a pattern was expected which matches values of type "('a : value)"
+       The layout of $a is any
+         because the .cmi file for $a is missing.
+       But the layout of $a must be a value layout
+         because of the definition of d at line 1, characters 0-24.
+       No .cmi file found containing $a.
+|}]
+
+type 'a t =
+  | Left : 'e option -> [> `Left ] t
+  | Right : 'e option -> [> `Right ] t
+  | Other : [> `Other ] t
+[%%expect {|
+type 'a t =
+    Left : 'e option -> [> `Left ] t
+  | Right : 'e option -> [> `Right ] t
+  | Other : [> `Other ] t
+|}]
+
+(* Even when a constructor has existentials, patterns whose type can be written
+   without them could still be refined, but we don't do this yet. See
+   oxcaml/oxcaml#8797. *)
+let left_or_right : [ `Left | `Right | `Other ] t -> [ `Left | `Right ] t =
+  function
+  | (Left None | Right None) as t -> t
+  | _ -> assert false
+[%%expect {|
+val left_or_right : [ `Left | `Other | `Right ] t -> [ `Left | `Right ] t =
+  <fun>
+|}]
